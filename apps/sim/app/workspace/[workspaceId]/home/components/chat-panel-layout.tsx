@@ -99,7 +99,8 @@ export function ChatPanelLayout({
 interface ChatPanelControlsProps {
   label: string
   expanded: boolean
-  onToggleExpanded: () => void
+  /** Absent where the chat area has no room for a split, so the panel stays whole. */
+  onToggleExpanded?: () => void
   onClose: () => void
 }
 
@@ -116,17 +117,19 @@ export function ChatPanelControls({
 }: ChatPanelControlsProps) {
   return (
     <>
-      <TabStripAction
-        aria-label={expanded ? 'Restore split view' : `Expand ${label}`}
-        onClick={onToggleExpanded}
-        className='max-md:hidden'
-      >
-        {expanded ? (
-          <Shrink className={RESOURCE_TAB_ICON_CLASS} />
-        ) : (
-          <Expand className={RESOURCE_TAB_ICON_CLASS} />
-        )}
-      </TabStripAction>
+      {onToggleExpanded && (
+        <TabStripAction
+          aria-label={expanded ? 'Restore split view' : `Expand ${label}`}
+          onClick={onToggleExpanded}
+          className='max-md:hidden'
+        >
+          {expanded ? (
+            <Shrink className={RESOURCE_TAB_ICON_CLASS} />
+          ) : (
+            <Expand className={RESOURCE_TAB_ICON_CLASS} />
+          )}
+        </TabStripAction>
+      )}
       <TabStripAction aria-label={`Close ${label}`} onClick={onClose} className='max-md:hidden'>
         <PanelLeft className={cn(RESOURCE_TAB_ICON_CLASS, '-scale-x-100')} />
       </TabStripAction>

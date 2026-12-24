@@ -418,8 +418,9 @@ export function useChatResourcePanel(
       panelFits &&
       isResourceCollapsed,
     desktopTabResourceOptions,
-    isResourceExpanded: !isResourceCollapsed && isResourceExpanded,
-    toggleResourceExpanded,
+    // Without room for a split, the open panel takes the whole chat area and offers no Restore.
+    isResourceExpanded: !isResourceCollapsed && (isResourceExpanded || !panelFits),
+    toggleResourceExpanded: panelFits ? toggleResourceExpanded : undefined,
     collapseResource,
     expandResource,
     selectResourceFromUser,
