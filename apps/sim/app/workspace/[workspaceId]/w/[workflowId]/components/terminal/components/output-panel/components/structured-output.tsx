@@ -26,6 +26,7 @@ import {
   type LargeArrayManifest,
 } from '@/lib/execution/payloads/large-array-manifest-metadata'
 import { isLargeValueRef, type LargeValueRef } from '@/lib/execution/payloads/large-value-ref'
+import { StatusText } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { ROW_STYLES } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/types'
 
 type ValueType = 'null' | 'undefined' | 'array' | 'string' | 'number' | 'boolean' | 'object'
@@ -930,7 +931,7 @@ export const StructuredOutput = memo(function StructuredOutput({
       <div ref={setContainerRef} className={containerClass}>
         <div className={STYLES.row}>
           <span className={STYLES.keyName}>running</span>
-          <Badge variant='green'>Running</Badge>
+          <StatusText tone='active'>Running</StatusText>
         </div>
       </div>
     )

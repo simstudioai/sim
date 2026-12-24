@@ -1,14 +1,7 @@
 'use client'
 
 import { memo } from 'react'
-import { Badge } from '@sim/emcn'
-
-/**
- * Inline running badge for valid content inside a native terminal row button.
- */
-const RunningBadge = memo(function RunningBadge() {
-  return <Badge variant='green'>Running</Badge>
-})
+import { StatusText } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 
 /**
  * Props for StatusDisplay component
@@ -21,7 +14,7 @@ export interface StatusDisplayProps {
 
 /**
  * Reusable status display for terminal rows.
- * Shows Running badge, 'canceled' text, or formatted duration.
+ * Shows Running in the shared active ink, 'canceled' text, or formatted duration.
  */
 export const StatusDisplay = memo(function StatusDisplay({
   isRunning,
@@ -29,7 +22,7 @@ export const StatusDisplay = memo(function StatusDisplay({
   formattedDuration,
 }: StatusDisplayProps) {
   if (isRunning) {
-    return <RunningBadge />
+    return <StatusText tone='active'>Running</StatusText>
   }
   if (isCanceled) {
     return <>canceled</>

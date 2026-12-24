@@ -23,6 +23,10 @@ import { QueryLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
+import {
+  StatusText,
+  type StatusTone,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { workflowEditorPath } from '@/app/workspace/[workspaceId]/logs/utils'
 import { TestRunPicker } from '@/app/workspace/[workspaceId]/tests/components/test-run-picker'
 import { useWorkflowTestRun } from '@/hooks/queries/workflow-tests'
@@ -38,16 +42,13 @@ type RunDetail = NonNullable<WorkflowTestDetail['latestRun']>
 type CaseResult = NonNullable<RunDetail['report']>['tests'][number]
 type CaseState = 'queued' | 'running' | 'pass' | 'fail' | 'skip' | 'none'
 
-const CASE_STATE: Record<
-  CaseState,
-  { label: string; variant: 'green' | 'red' | 'amber' | 'gray' }
-> = {
-  queued: { label: 'Queued', variant: 'gray' },
-  running: { label: 'Running', variant: 'amber' },
-  pass: { label: 'Passed', variant: 'green' },
-  fail: { label: 'Failed', variant: 'red' },
-  skip: { label: 'Skipped', variant: 'gray' },
-  none: { label: 'Not run', variant: 'gray' },
+const CASE_STATE: Record<CaseState, { label: string; tone: StatusTone }> = {
+  queued: { label: 'Queued', tone: 'settled' },
+  running: { label: 'Running', tone: 'active' },
+  pass: { label: 'Passed', tone: 'settled' },
+  fail: { label: 'Failed', tone: 'failed' },
+  skip: { label: 'Skipped', tone: 'settled' },
+  none: { label: 'Not run', tone: 'settled' },
 }
 
 interface TestDashboardProps {
@@ -98,14 +99,12 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
   return (
     <div
       ref={scrollRef}
-      className={cn('@container/dashboard min-h-0 flex-1 overflow-y-auto', scrollFadeClass)}
+      className={cn('min-h-0 flex-1 overflow-y-auto', scrollFadeClass)}
       {...scrollFadeAttributes(edges)}
     >
-      <div className='flex flex-col gap-8 px-4 py-6 @min-[640px]/dashboard:px-8'>
+      <div className='flex flex-col gap-8 px-4 py-6 md:px-page-inline'>
         <div className='flex flex-col gap-4'>
-          <div className='-ml-2'>
-            <TestRunPicker workspaceId={workspaceId} name={name} detail={detail} />
-          </div>
+          <TestRunPicker workspaceId={workspaceId} name={name} detail={detail} />
           <div className='flex min-w-0 flex-wrap gap-6'>
             <Metric label='Passing' value={hasResults ? count('pass') : '—'} />
             <Metric label='Failing' value={hasResults ? count('fail') : '—'} />
@@ -135,13 +134,13 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
           {viewedRunId && selected.error && (
             <QueryLoadError query={selected} fallback="Couldn't load this run" />
           )}
-          {!(viewedRunId && selectedBlocked) && (
+          {!(viewedRunId && selectedBlocked) && (run || cases.length > 0) && (
             <Freshness run={run} loading={Boolean(viewedRunId) && selected.isPending} />
           )}
         </div>
 
         {cases.length === 0 ? (
-          <EmptyLine>No tests yet</EmptyLine>
+          <EmptyLine>No cases yet</EmptyLine>
         ) : (
           <Table>
             <TableHeader>
@@ -163,9 +162,9 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
                     )}
                   </TableCell>
                   <TableCell className='align-top'>
-                    <Badge variant={CASE_STATE[testCase.state].variant} dot>
+                    <StatusText tone={CASE_STATE[testCase.state].tone}>
                       {CASE_STATE[testCase.state].label}
-                    </Badge>
+                    </StatusText>
                   </TableCell>
                   <TableCell className='text-right align-top tabular-nums'>
                     {testCase.result ? formatDuration(testCase.result.durationMs) : '—'}
@@ -212,18 +211,14 @@ function freshnessLine(run: RunDetail | null): { lead: ReactNode; text: string }
   if (!run) return { lead: null, text: 'Not run yet' }
   if (run.status === 'running') {
     return {
-      lead: (
-        <Badge variant='amber' dot>
-          Running
-        </Badge>
-      ),
+      lead: <StatusText tone='active'>Running</StatusText>,
       text: 'Against the latest workflows',
     }
   }
   const when = formatRelativeTime(run.completedAt ?? run.startedAt)
   if (run.status === 'error') {
     return {
-      lead: <Badge variant='red'>Didn't finish</Badge>,
+      lead: <StatusText tone='failed'>Didn't finish</StatusText>,
       text: `${when}: ${run.error ?? 'the run failed'}`,
     }
   }
@@ -232,7 +227,7 @@ function freshnessLine(run: RunDetail | null): { lead: ReactNode; text: string }
       .filter((workflow) => workflow.stale)
       .map((workflow) => workflow.name ?? 'A deleted workflow')
     return {
-      lead: <Badge variant='amber'>Out of date</Badge>,
+      lead: <StatusText tone='settled'>Out of date</StatusText>,
       text:
         changed.length > 0
           ? `${changed.join(', ')} changed after this run ${when}`
@@ -309,7 +304,7 @@ function WorkflowsSection({ workspaceId, workflows }: WorkflowsSectionProps) {
                   </span>
                 </TableCell>
                 <TableCell className='text-right'>
-                  {workflow.stale && <Badge variant='amber'>Out of date</Badge>}
+                  {workflow.stale && <StatusText tone='settled'>Out of date</StatusText>}
                 </TableCell>
               </TableRow>
             )
