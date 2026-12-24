@@ -403,8 +403,7 @@ function NativeSurfaceModalGate({ barrierClaimedRef, onReadyChange }: NativeSurf
 }
 
 /** The dialog scrim: a full-screen dim under every modal, and under the command palette. */
-export const modalScrimClass =
-  'fixed inset-0 z-[var(--z-modal)] bg-[var(--scrim)]'
+export const modalScrimClass = 'fixed inset-0 z-[var(--z-modal)] bg-[var(--scrim)]'
 
 interface ModalOverlayProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay> {
   nativeSurfaceBarrierClaimedRef?: React.MutableRefObject<boolean>
