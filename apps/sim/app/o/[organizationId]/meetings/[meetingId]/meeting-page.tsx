@@ -19,7 +19,7 @@ import { DetailsHeader } from '@/components/details-header/details-header'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
-import { readableData } from '@/lib/api/client/errors'
+import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
@@ -397,7 +397,9 @@ export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
         <EmptyState
           inset='page'
           title={
-            query.data ? 'You no longer have access to this meeting' : 'This meeting is unavailable'
+            isApiClientError(query.error) && query.error.status === 404
+              ? 'Meeting not found'
+              : 'This meeting is unavailable'
           }
         />
       ) : (

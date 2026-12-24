@@ -16,12 +16,12 @@ import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import {
   AddPeopleModal,
   CredentialMembersSection,
-  DetailSection,
   useCredentialDetailForm,
 } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -241,7 +241,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
         actions={actions}
       >
         {loadErrorState}
-        <DetailSection title='Details'>
+        <SettingsSection label='Details'>
           <SettingsField label='Key'>
             <ChipCopyInput value={credential.envKey || ''} copyLabel='Copy key' />
           </SettingsField>
@@ -269,10 +269,10 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
               />
             </SettingsField>
           )}
-        </DetailSection>
+        </SettingsSection>
 
         {!isPersonal && (
-          <DetailSection title='Visibility'>
+          <SettingsSection label='Visibility'>
             <SettingsRow
               htmlFor='secret-unredacted'
               label='Show value in logs and Chat'
@@ -285,7 +285,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
                 disabled={!isWorkspaceSecretAdmin}
               />
             </SettingsRow>
-          </DetailSection>
+          </SettingsSection>
         )}
 
         {!isPersonal && (
