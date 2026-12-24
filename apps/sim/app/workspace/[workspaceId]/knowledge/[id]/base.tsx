@@ -880,7 +880,7 @@ export function KnowledgeBase({
 
   /** Uploading is the only empty-space action, so a viewer who can't upload gets no menu. */
   const handleEmptyContextMenu = (e: React.MouseEvent) => {
-    if (!userPermissions.canEdit || !canUploadDocuments) return
+    if (!userPermissions.hasEditRole || !canUploadDocuments) return
     setContextMenuDocumentId(null)
     baseHandleContextMenu(e)
   }
@@ -1404,7 +1404,7 @@ export function KnowledgeBase({
         knowledgeBaseId={id}
       />
 
-      {showAddConnectorModal && canAddConnector && userPermissions.canEdit && knowledgeBase && (
+      {showAddConnectorModal && canAddConnector && userPermissions.hasEditRole && knowledgeBase && (
         <AddConnectorModal
           open
           onOpenChange={setShowAddConnectorModal}
