@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useState } from 'react'
 import {
   Button,
   ChipModal,
@@ -14,6 +14,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   toast,
+  useCopyToClipboard,
 } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
 import { MessageCopyButton } from '@/components/chat/message-copy-button'
@@ -57,22 +58,13 @@ export const MessageActions = memo(function MessageActions({
     ? { organizationId: params.organizationId }
     : params.workspaceId
   const { chatId, copyOnly, onNavigateToChat } = useChatSurface()
-  const [copiedRequestId, setCopiedRequestId] = useState(false)
+  const { copied: copiedRequestId, copy } = useCopyToClipboard()
   const [pendingFeedback, setPendingFeedback] = useState<'up' | 'down' | null>(null)
   /** The rating given this session; it isn't read back, so it resets on reload. */
   const [rating, setRating] = useState<'up' | 'down' | null>(null)
   const [feedbackText, setFeedbackText] = useState('')
-  const requestIdTimeoutRef = useRef<number | null>(null)
   const submitFeedback = useSubmitCopilotFeedback()
   const forkChat = useForkMothershipChat(owner)
-
-  useEffect(() => {
-    return () => {
-      if (requestIdTimeoutRef.current !== null) {
-        window.clearTimeout(requestIdTimeoutRef.current)
-      }
-    }
-  }, [])
 
   const getClipboardContent = () => {
     const contentToCopy = getCopyContent?.() ?? content
@@ -83,23 +75,13 @@ export const MessageActions = memo(function MessageActions({
 
   const copyRequestId = async () => {
     if (!requestId) return
-    try {
-      await navigator.clipboard.writeText(requestId)
-      setCopiedRequestId(true)
-      if (requestIdTimeoutRef.current !== null) {
-        window.clearTimeout(requestIdTimeoutRef.current)
-      }
-      requestIdTimeoutRef.current = window.setTimeout(() => setCopiedRequestId(false), 1500)
-    } catch {
-      /* clipboard unavailable */
-    }
+    if (!(await copy(requestId))) toast.error("Couldn't copy ID")
   }
 
   const handleFeedbackClick = (type: 'up' | 'down') => {
     if (chatId && userQuery) {
       setPendingFeedback(type)
       setFeedbackText('')
-      setCopiedRequestId(false)
     }
   }
 
@@ -127,7 +109,6 @@ export const MessageActions = memo(function MessageActions({
     if (!open) {
       setPendingFeedback(null)
       setFeedbackText('')
-      setCopiedRequestId(false)
     }
   }
 
