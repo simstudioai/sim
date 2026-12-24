@@ -467,6 +467,35 @@ describe('change-only observations after an action', () => {
     expect(tree(result)).not.toContain('label="Row 59"')
   })
 
+  it('drops restated controls rather than the whole change list when they would not fit', () => {
+    const long = (snapshotId: string, title: string): ComputerUseSnapshot => {
+      const state = buttons(snapshotId, [])
+      for (let index = 0; index < 40; index++)
+        state.nodes.push({
+          elementId: `f${index}`,
+          role: 'AXTextField',
+          label: `Field ${index}`,
+          value: `${index} ${'v'.repeat(510)}`,
+          actions: [],
+          editable: true,
+          windowId: '1',
+          x: 0,
+          y: index * 6,
+          width: 200,
+          height: 6,
+        })
+      state.nodes.push({ elementId: 'title', role: 'AXStaticText', label: title, actions: [] })
+      return state
+    }
+    computerToolResultForModel(long('r1', 'Draft'))
+    const result = computerToolResultForModel(click(long('r2', 'Final')), {
+      ...stable,
+      baseSnapshotId: 'r1',
+    })
+    expect(field(result, 'changedSince')).toBe('r1')
+    expect(tree(result).split('\n')).toEqual(['title AXStaticText label="Final"'])
+  })
+
   it('folds earlier change lists into what the next action is compared against', () => {
     computerToolResultForModel(buttons('d1', labels))
     const renamed = [...labels.slice(0, 5), 'Renamed']
