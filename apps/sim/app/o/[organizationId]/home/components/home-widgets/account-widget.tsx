@@ -1,18 +1,18 @@
 'use client'
 
-import { type ReactNode, useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   Chip,
+  ChipDropdown,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   MenuActionItems,
   OverflowText,
   RowActionsTrigger,
 } from '@sim/emcn'
-import { ChevronDown, EyeOff, Plus, RefreshCw } from '@sim/emcn/icons'
+import { EyeOff, Plus, RefreshCw } from '@sim/emcn/icons'
 import { ResourceLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { HomeWidgetAccount } from '@/lib/api/contracts/organization-home'
@@ -27,8 +27,8 @@ import {
 } from '@/lib/credential-groups/providers'
 import { HOME_WIDGET_ACCOUNT_LIMIT } from '@/lib/organizations/home/limits'
 import { Widget } from '@/app/o/[organizationId]/home/components/home-widgets/widget'
+import { useConnectReview } from '@/app/o/[organizationId]/integrations/use-connect-review'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import {
   useConnectOrganizationAccount,
   useOrganizationAccounts,
@@ -203,62 +203,44 @@ interface ConnectActionProps {
 }
 
 /**
- * Connect in the header: the one app straight away, or a menu of them. An OAuth app opens the same
- * access review organization Connect shows before the provider.
+ * Connect in the header: the one app straight away, or a Connect picker of them. An OAuth app
+ * opens the same access review organization Connect shows before the provider.
  */
 function ConnectAction({ targets }: ConnectActionProps) {
   const { organization } = useOrganizationContext()
   const connect = useConnectOrganizationAccount()
-  const [reviewing, setReviewing] = useState<ConnectTarget | null>(null)
+  const { requestConnect, reviewModal } = useConnectReview()
   if (targets.length === 0) return null
-  const start = (target: ConnectTarget) =>
-    connect.mutate(
-      { organizationId: organization.id, optionId: target.optionId },
-      {
-        onError: (error) => toastError(`Couldn't connect ${target.name}`, error),
-      }
-    )
-  const run = (target: ConnectTarget) => (target.consent ? setReviewing(target) : start(target))
-  const review = reviewing?.consent && (
-    <ConnectOAuthModal
-      mode='reauthorize'
-      open
-      onOpenChange={(open) => {
-        if (!open) setReviewing(null)
-      }}
-      providerId={reviewing.consent.providerId}
-      requiredScopes={reviewing.consent.scopes}
-      serviceName={reviewing.name}
-      serviceIcon={reviewing.icon}
-      onConnect={() => start(reviewing)}
-    />
-  )
-  if (targets.length === 1)
-    return (
-      <>
+  const run = (target: ConnectTarget) =>
+    requestConnect({
+      ...target,
+      onConnect: () =>
+        connect.mutate(
+          { organizationId: organization.id, optionId: target.optionId },
+          { onError: (error) => toastError(`Couldn't connect ${target.name}`, error) }
+        ),
+    })
+  return (
+    <>
+      {targets.length === 1 ? (
         <Chip leftIcon={Plus} disabled={connect.isPending} onClick={() => run(targets[0])}>
           Connect {targets[0].name}
         </Chip>
-        {review}
-      </>
-    )
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Chip leftIcon={Plus} rightIcon={ChevronDown} disabled={connect.isPending}>
-            Connect
-          </Chip>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align='end' width='menu'>
-          {targets.map((target) => (
-            <DropdownMenuItem key={target.optionId} onSelect={() => run(target)}>
-              {target.name}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {review}
+      ) : (
+        <ChipDropdown
+          leftIcon={Plus}
+          placeholder='Connect'
+          showSelectedCheck={false}
+          disabled={connect.isPending}
+          options={targets.map((target) => ({ value: target.optionId, label: target.name }))}
+          onChange={(optionId) => {
+            const target = targets.find((candidate) => candidate.optionId === optionId)
+            if (target) run(target)
+          }}
+          matchTriggerWidth={false}
+        />
+      )}
+      {reviewModal}
     </>
   )
 }

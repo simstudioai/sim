@@ -15,7 +15,7 @@ import {
 } from '@/lib/credential-groups/providers'
 import { liveSearchSavedMemberProvider } from '@/lib/knowledge/live/source-catalog'
 import { AccountToolPermissions } from '@/app/o/[organizationId]/integrations/tool-permissions'
-import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
+import { useConnectReview } from '@/app/o/[organizationId]/integrations/use-connect-review'
 import { DisconnectConfirmModal } from '@/app/workspace/[workspaceId]/integrations/components/disconnect-confirm-modal'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
 import { SavedSearchCredentialModal } from '@/app/workspace/[workspaceId]/integrations/components/saved-search-credential-modal'
@@ -90,7 +90,7 @@ export function IntegrationDetail({
     credentialId?: string
     displayName?: string
   } | null>(null)
-  const [reviewing, setReviewing] = useState(false)
+  const { requestConnect, reviewModal } = useConnectReview()
   const [disconnecting, setDisconnecting] = useState(false)
   const disconnectManaged = useDisconnectPersonalOrganizationAccount()
   const removeSaved = useRemovePersonalSearchCredential()
@@ -132,8 +132,13 @@ export function IntegrationDetail({
     if (!target) return
     if ('savedProviderId' in target) {
       if (savedProvider) setSavedConnection({ providerId: savedProvider })
-    } else if (integration.consent) setReviewing(true)
-    else startConnection()
+    } else
+      requestConnect({
+        name: integration.name,
+        icon: integration.icon,
+        consent: integration.consent,
+        onConnect: startConnection,
+      })
   }
   const handleReconnect = (account: IntegrationAccount) => {
     if (savedProvider) {
@@ -217,12 +222,7 @@ export function IntegrationDetail({
         sitesOf(selected).length > 0 && (
           <IntegrationSection label='Sites'>
             {sitesOf(selected).map((site) => (
-              <ActivityRow
-                key={site.url}
-                readOnly
-                title={site.name}
-                detail={siteHost(site.url)}
-              />
+              <ActivityRow key={site.url} readOnly title={site.name} detail={siteHost(site.url)} />
             ))}
           </IntegrationSection>
         )
@@ -257,18 +257,7 @@ export function IntegrationDetail({
           onConfirm={disconnectSelected}
         />
       )}
-      {integration.consent && (
-        <ConnectOAuthModal
-          mode='reauthorize'
-          open={reviewing}
-          onOpenChange={setReviewing}
-          providerId={integration.consent.providerId}
-          requiredScopes={integration.consent.scopes}
-          serviceName={integration.name}
-          serviceIcon={integration.icon}
-          onConnect={startConnection}
-        />
-      )}
+      {reviewModal}
       {savedConnection && (
         <SavedSearchCredentialModal
           organizationId={organizationId}
