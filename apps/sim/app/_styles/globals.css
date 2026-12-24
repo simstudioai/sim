@@ -166,12 +166,7 @@
   --shadow-kbd-sm: var(--shadow-kbd-sm);
   --shadow-ambient: var(--shadow-ambient);
 
-  /**
-   * The home/chat reading column. The heading, input,
-   * transcript, and its skeleton must all share one value or the footer input
-   * visibly misaligns with the messages above it — so they read this key rather
-   * than repeating a literal.
-   */
+  /** A reading column narrower than the chat thread: the ⌘K palette and a meeting's reading view. */
   --container-chat: 42.5rem;
 
   /**
