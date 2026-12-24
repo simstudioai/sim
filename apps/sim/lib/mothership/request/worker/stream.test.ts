@@ -126,6 +126,7 @@ function createStreamingContext(): StreamingContext {
     messageId: 'msg-1',
     accumulatedContent: '',
     finalAssistantContent: '',
+    answerBreaks: new Map(),
     sawMainToolCall: false,
     contentBlocks: [],
     toolCalls: new Map(),

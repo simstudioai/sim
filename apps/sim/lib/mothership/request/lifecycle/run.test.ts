@@ -2090,6 +2090,88 @@ describe('runCopilotLifecycle', () => {
     )
   })
 
+  describe('interactive answer segments', () => {
+    function streamText(context: StreamingContext, chunk: string) {
+      context.accumulatedContent += chunk
+    }
+
+    function callTool(context: StreamingContext) {
+      context.answerBreaks.set(
+        `tool-${context.answerBreaks.size}`,
+        context.accumulatedContent.length
+      )
+    }
+
+    function runInteractive() {
+      return runCopilotLifecycle(
+        { message: 'hello', messageId: 'stream-1' },
+        {
+          userId: 'user-1',
+          workspaceId: 'ws-1',
+          chatId: 'chat-1',
+          executionId: 'exec-1',
+          runId: 'run-1',
+          executionContext: {
+            userId: 'user-1',
+            workflowId: '',
+            workspaceId: 'ws-1',
+            chatId: 'chat-1',
+          },
+          interactive: true,
+          onError: vi.fn(),
+        }
+      )
+    }
+
+    it.each([
+      ['separates text a tool call splits', ['A.', 'tool', 'B.'], 'A.\n\nB.'],
+      ['adds no blank line after a segment ending in a newline', ['A.\n', 'tool', 'B.'], 'A.\nB.'],
+      [
+        'adds no blank line before a segment starting with a newline',
+        ['A.', 'tool', '\nB.'],
+        'A.\nB.',
+      ],
+      ['skips a tool with no text after it', ['A.', 'tool', 'tool'], 'A.'],
+      ['keeps a single segment unchanged', ['Only answer.'], 'Only answer.'],
+      ['concatenates chunks of one segment unchanged', ['Hel', 'lo ', 'there.'], 'Hello there.'],
+      [
+        'skips a whitespace-only segment between tools',
+        ['A.', 'tool', ' ', 'tool', 'B.'],
+        'A.\n\nB.',
+      ],
+    ])('%s', async (_label, parts, expected) => {
+      mockRunStreamLoop.mockImplementationOnce(
+        async (_url: string, _init: RequestInit, context: StreamingContext): Promise<void> => {
+          parts.forEach((part) => {
+            if (part === 'tool') callTool(context)
+            else streamText(context, part)
+          })
+        }
+      )
+
+      const result = await runInteractive()
+
+      expect(result.content).toBe(expected)
+    })
+
+    it('separates segments of a turn whose stream throws', async () => {
+      mockRunStreamLoop.mockImplementationOnce(
+        async (_url: string, _init: RequestInit, context: StreamingContext): Promise<void> => {
+          streamText(context, 'A.')
+          callTool(context)
+          streamText(context, 'B.')
+          throw new Error('worker connection lost')
+        }
+      )
+
+      const result = await runInteractive()
+
+      expect(result).toEqual(
+        expect.objectContaining({ success: false, cancelled: false, content: 'A.\n\nB.' })
+      )
+    })
+  })
+
   it('uses the final post-tool assistant content for headless results', async () => {
     const executionContext: ExecutionContext = {
       userId: 'user-1',
