@@ -28,7 +28,7 @@ import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { McpIcon } from '@/components/icons'
-import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import {
   canMutateWorkspaceSettingsSection,
   workspaceRoleCapabilities,
@@ -414,6 +414,14 @@ function ServerDetailView({
       <SettingsPanel
         back={{ onSelect: onBack }}
         title={server.name}
+        tabs={
+          <ChipTabs
+            aria-label='Server views'
+            options={SERVER_TABS}
+            value={activeServerTab}
+            onChange={(value) => void setActiveServerTab(value)}
+          />
+        }
         actions={
           canManage
             ? [
@@ -457,21 +465,11 @@ function ServerDetailView({
           />
         )}
         {deployedWorkflowsError && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(
-              deployedWorkflowsError,
-              "Couldn't load deployed workflows"
-            )}
-            isRetrying={deployedWorkflowsQuery.isFetching}
-            onRetry={() => void deployedWorkflowsQuery.refetch()}
+          <QueryLoadError
+            query={deployedWorkflowsQuery}
+            fallback="Couldn't load deployed workflows"
           />
         )}
-        <ChipTabs
-          aria-label='Server views'
-          options={SERVER_TABS}
-          value={activeServerTab}
-          onChange={(value) => void setActiveServerTab(value)}
-        />
 
         {activeServerTab === 'workflows' && (
           <SettingsList
