@@ -210,11 +210,17 @@ interface ChipModalProps {
   /**
    * Panel width preset. Matches the underlying `Modal` widths exactly:
    * `sm` 440 · `md` 560 · `lg` 760 · `xl` 800 · `full` 1200 (px max, `w-[90vw]`
-   * on smaller viewports). `full` also holds one fixed height (84vh), for a canvas or diff
-   * that fills the body. Defaults to `'md'`.
+   * on smaller viewports). Defaults to `'md'`.
    * @default 'md'
    */
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full'
+  /**
+   * Holds the panel at the modal's maximum height (84vh) instead of sizing it to
+   * its content: for a canvas or diff that fills the body, or tabs whose
+   * switching must not resize the dialog. `full` always holds it.
+   * @default size === 'full'
+   */
+  fixedHeight?: boolean
   /** Optional className forwarded to the outer panel ring. */
   className?: string
   /**
@@ -305,6 +311,7 @@ function ChipModal({
   onOpenChange,
   srTitle = 'Dialog',
   size = 'md',
+  fixedHeight = size === 'full',
   className,
   dismissDisabled = false,
   focusOnOpen = true,
@@ -332,7 +339,7 @@ function ChipModal({
         aria-describedby={ariaDescribedBy}
       >
         <ChipModalControlContext.Provider value={control}>
-          <ChipModalSurface className={cn(size === 'full' && 'h-[84vh]', className)}>
+          <ChipModalSurface className={cn(fixedHeight && 'h-[84vh]', className)}>
             {children}
           </ChipModalSurface>
         </ChipModalControlContext.Provider>
