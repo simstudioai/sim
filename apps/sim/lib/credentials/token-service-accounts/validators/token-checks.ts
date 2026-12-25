@@ -27,6 +27,7 @@ import { getDashboardHost } from '@/tools/amplitude/utils'
 import { ashbyAuthHeaders } from '@/tools/ashby/utils'
 import { bambooHRHeaders, bambooHRUrl } from '@/tools/bamboohr/utils'
 import { BITBUCKET_API_BASE, bitbucketHeaders } from '@/tools/bitbucket/utils'
+import { BROWSERLESS_REGIONS } from '@/tools/browserless/utils'
 import { CBINSIGHTS_API_BASE } from '@/tools/cbinsights/utils'
 import { checkrHeaders } from '@/tools/checkr/utils'
 import { convexApiUrl, convexAuthHeaders } from '@/tools/convex/utils'
@@ -1169,6 +1170,19 @@ export const validateRailwayServiceAccount = tokenCheckValidator({
     const [queried] = Object.values(toRecord(record.data))
     return Object.keys(toRecord(queried)).length > 0
   },
+})
+
+/**
+ * Browserless's scraper catalog is free and unmetered: it answers 200 for a valid API token and
+ * 401 otherwise. Any region accepts any token, so the check runs in the chosen one.
+ */
+export const validateBrowserlessServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Browserless',
+  ...vendorRegion(BROWSERLESS_REGIONS),
+  request: ({ apiToken, domain }) => ({
+    url: `${BROWSERLESS_REGIONS.apiBase(domain)}/scrapers`,
+    headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
+  }),
 })
 
 /**

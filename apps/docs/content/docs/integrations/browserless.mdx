@@ -1,0 +1,266 @@
+---
+title: Browserless
+description: Scrape, search, map, and crawl websites with Browserless
+integration:
+  type: "browserless"
+  color: "#FFFFFF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+## Use the block [#usage-instructions]
+
+Scrape any page with Browserless Smart Scrape, which moves from a plain fetch to a real browser, proxies, and CAPTCHA solving only when a page needs it. Search the web and scrape the results, list the URLs on a site, and run crawls that scrape every page they reach.
+
+## Actions
+
+### Browserless Smart Scrape
+
+Scrape a web page with Browserless. It tries a plain fetch first and moves to a real browser, proxies, and CAPTCHA solving only when a page needs them. Returns markdown, HTML, text, links, or structured JSON.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `url` | string | Yes | The page to scrape \(e.g., "https://example.com/pricing") |
+| `formats` | string | No | Comma-separated output formats: markdown, html, rawHtml, rawText, links, images, screenshot, pdf, json, summary. Default: markdown |
+| `onlyMainContent` | boolean | No | Drop navigation, headers, and footers. Default: true |
+| `includeTags` | string | No | Comma-separated CSS selectors to keep \(e.g., "article, .content"\) |
+| `excludeTags` | string | No | Comma-separated CSS selectors to remove \(e.g., "nav, .ads"\) |
+| `waitFor` | number | No | Milliseconds to wait after the page loads before reading it |
+| `proxy` | string | No | Proxy type to use: residential or datacenter |
+| `country` | string | No | Two-letter country code to browse from \(e.g., "us", "de"\) |
+| `blockAds` | boolean | No | Block ads and trackers while loading the page |
+| `jsonPrompt` | string | No | What to extract as JSON \(e.g., "the plan names and monthly prices"\). Adds the json format. |
+| `jsonSchema` | json | No | JSON Schema the extracted JSON should follow. Adds the json format. |
+| `timeout` | number | No | Maximum milliseconds for the whole request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `ok` | boolean | Whether Browserless reached and read the page |
+| `statusCode` | number | HTTP status of the page |
+| `strategy` | string | How the page was read \(for example a plain fetch or a full browser\) |
+| `content` | string | Page content in its native type |
+| `contentType` | string | MIME type of the content |
+| `markdown` | string | Page content as markdown |
+| `html` | string | Cleaned page HTML |
+| `rawText` | string | Plain text of the page |
+| `links` | array | Links found on the page |
+| `images` | array | Image URLs found on the page |
+| `json` | json | Structured data extracted from the page |
+| `summary` | string | Summary of the page |
+| `screenshot` | string | Base64 screenshot when the screenshot format was requested |
+| `metadata` | object | Page metadata |
+|   ↳ `title` | string | Page title |
+|   ↳ `description` | string | Meta description |
+|   ↳ `language` | string | Page language |
+|   ↳ `sourceURL` | string | URL that was fetched |
+|   ↳ `statusCode` | number | HTTP status of the page |
+| `message` | string | Message from Browserless, if any |
+| `failureReason` | string | Why the scrape failed, when it did |
+| `retryable` | boolean | Whether retrying the scrape may succeed |
+| `warning` | string | Warning from Browserless, if any |
+| `units` | number | Browserless units the request used |
+
+</ReferenceDetails>
+
+### Browserless Search
+
+Search the web with Browserless and get ranked results from the web, news, or images. Can also scrape each result page into markdown or HTML in the same call.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `query` | string | Yes | What to search for, up to 500 characters \(e.g., "headless chrome pricing"\) |
+| `limit` | number | No | Results per source. Default: 10. The highest value allowed depends on the Browserless plan. |
+| `sources` | string | No | Comma-separated sources: web, news, images. Default: web |
+| `categories` | string | No | Comma-separated categories to narrow to: github, research, pdf |
+| `tbs` | string | No | Only results from the past day, week, month, or year |
+| `lang` | string | No | Language code for results \(e.g., "en"\) |
+| `country` | string | No | Country code for results \(e.g., "us"\) |
+| `location` | string | No | Place to search from \(e.g., "Toronto, Ontario, Canada"\) |
+| `scrapeFormats` | string | No | Comma-separated formats to scrape each result page into: markdown, html, links, screenshot. Leave empty for results only. |
+| `onlyMainContent` | boolean | No | When scraping results, drop navigation, headers, and footers |
+| `timeout` | number | No | Maximum milliseconds for the whole request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `web` | array | Web results |
+|   ↳ `title` | string | Result title |
+|   ↳ `url` | string | Result URL |
+|   ↳ `description` | string | Result snippet |
+|   ↳ `position` | number | Rank in the results |
+|   ↳ `date` | string | Publish date, for news results |
+|   ↳ `imageUrl` | string | Image URL, for image results |
+|   ↳ `markdown` | string | Page content as markdown, when scraping was requested |
+|   ↳ `html` | string | Page HTML, when scraping was requested |
+|   ↳ `links` | array | Links on the page, when scraping was requested |
+|   ↳ `screenshot` | string | Base64 screenshot of the result page, when the screenshot format was requested |
+| `news` | array | News results |
+|   ↳ `title` | string | Result title |
+|   ↳ `url` | string | Result URL |
+|   ↳ `description` | string | Result snippet |
+|   ↳ `position` | number | Rank in the results |
+|   ↳ `date` | string | Publish date, for news results |
+|   ↳ `imageUrl` | string | Image URL, for image results |
+|   ↳ `markdown` | string | Page content as markdown, when scraping was requested |
+|   ↳ `html` | string | Page HTML, when scraping was requested |
+|   ↳ `links` | array | Links on the page, when scraping was requested |
+|   ↳ `screenshot` | string | Base64 screenshot of the result page, when the screenshot format was requested |
+| `images` | array | Image results |
+|   ↳ `title` | string | Result title |
+|   ↳ `url` | string | Result URL |
+|   ↳ `description` | string | Result snippet |
+|   ↳ `position` | number | Rank in the results |
+|   ↳ `date` | string | Publish date, for news results |
+|   ↳ `imageUrl` | string | Image URL, for image results |
+|   ↳ `markdown` | string | Page content as markdown, when scraping was requested |
+|   ↳ `html` | string | Page HTML, when scraping was requested |
+|   ↳ `links` | array | Links on the page, when scraping was requested |
+|   ↳ `screenshot` | string | Base64 screenshot of the result page, when the screenshot format was requested |
+| `totalResults` | number | Number of results returned |
+| `errorCode` | string | no_results when nothing matched, otherwise empty |
+
+</ReferenceDetails>
+
+### Browserless Map
+
+List the URLs on a website from its sitemap and links, without scraping each page. Useful for picking which pages to scrape or crawl.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `url` | string | Yes | The website to map \(e.g., "https://docs.example.com") |
+| `search` | string | No | Rank URLs by how well they match this text \(e.g., "pricing"\) |
+| `limit` | number | No | Most URLs to return, from 1 to 5000 |
+| `sitemap` | string | No | Use the sitemap: include \(default\), skip, or only |
+| `includeSubdomains` | boolean | No | Include URLs on subdomains. Default: true |
+| `ignoreQueryParameters` | boolean | No | Treat URLs that differ only by query string as one. Default: true |
+| `timeout` | number | No | Maximum milliseconds for the whole request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `links` | array | URLs found on the site |
+|   ↳ `url` | string | Page URL |
+|   ↳ `title` | string | Page title, when known |
+|   ↳ `description` | string | Page description, when known |
+| `count` | number | Number of URLs returned |
+| `timedOut` | boolean | Whether the map stopped early on its time limit |
+| `warning` | string | Warning from Browserless, if any |
+
+</ReferenceDetails>
+
+### Browserless Start Crawl
+
+Start a Browserless crawl that follows links from a URL and scrapes every page it reaches. Returns a crawl ID right away; use Get Crawl to read progress and results.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `url` | string | Yes | Where the crawl starts \(e.g., "https://docs.example.com") |
+| `limit` | number | No | Most pages to crawl. Default: 100 |
+| `maxDepth` | number | No | How many links deep to follow, from 0 to 20. Default: 5 |
+| `includePaths` | string | No | Regex patterns, one per line; only matching paths are crawled \(e.g., "/blog/.*"\) |
+| `excludePaths` | string | No | Regex patterns, one per line, of paths to skip \(e.g., "/tag/.*"\) |
+| `allowSubdomains` | boolean | No | Follow links to subdomains of the starting site |
+| `allowExternalLinks` | boolean | No | Follow links to other websites |
+| `sitemap` | string | No | Use the sitemap: auto \(default\), force, or skip |
+| `delay` | number | No | Milliseconds to wait between pages |
+| `scrapeFormats` | string | No | Comma-separated formats for each page: markdown, html, rawText. Default: markdown |
+| `onlyMainContent` | boolean | No | Drop navigation, headers, and footers from each page. Default: true |
+| `webhookUrl` | string | No | HTTPS endpoint Browserless notifies as the crawl progresses |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `id` | string | Crawl ID to pass to Get Crawl |
+| `url` | string | Starting URL |
+
+</ReferenceDetails>
+
+### Browserless Get Crawl
+
+Read a Browserless crawl's progress and its pages. Each page has a short-lived link to its scraped content.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `crawlId` | string | Yes | Crawl ID returned by Start Crawl or List Crawls |
+| `skip` | number | No | Pages to skip, for reading the next batch \(use nextSkip from the last call\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `status` | string | Crawl status: in-progress, completed, failed, or cancelled |
+| `total` | number | Pages found so far |
+| `completed` | number | Pages scraped so far |
+| `failed` | number | Pages that failed |
+| `expiresAt` | string | When the crawl results expire |
+| `nextSkip` | number | Skip value for the next batch of pages; empty when there are no more |
+| `pages` | array | Crawled pages in this batch |
+|   ↳ `status` | string | Page status |
+|   ↳ `contentUrl` | string | Link to the scraped content; it expires after about an hour |
+|   ↳ `metadata` | object | Page metadata |
+|     ↳ `title` | string | Page title |
+|     ↳ `description` | string | Meta description |
+|     ↳ `language` | string | Page language |
+|     ↳ `sourceURL` | string | URL that was fetched |
+|     ↳ `statusCode` | number | HTTP status of the page |
+|     ↳ `scrapedAt` | string | When the page was scraped |
+|     ↳ `error` | string | Why the page failed |
+
+</ReferenceDetails>
+
+### Browserless List Crawls
+
+List recent Browserless crawls with their status and page counts.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Crawls per page, from 1 to 100. Default: 20 |
+| `cursor` | string | No | nextCursor from the previous call, for the next page |
+| `status` | string | No | Only crawls with this status: in-progress, completed, failed, or cancelled |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `crawls` | array | Crawls, newest first |
+|   ↳ `id` | string | Crawl ID |
+|   ↳ `url` | string | Starting URL |
+|   ↳ `status` | string | Crawl status: in-progress, completed, failed, or cancelled |
+|   ↳ `total` | number | Pages found so far |
+|   ↳ `completed` | number | Pages scraped so far |
+|   ↳ `createdAt` | string | When the crawl started |
+|   ↳ `completedAt` | string | When the crawl finished |
+| `nextCursor` | string | Cursor for the next page; empty when there are no more |
+
+</ReferenceDetails>
+
+
