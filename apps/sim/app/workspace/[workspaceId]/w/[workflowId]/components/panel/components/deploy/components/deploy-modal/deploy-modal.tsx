@@ -6,11 +6,11 @@ import {
   ChipConfirmModal,
   ChipModal,
   ChipModalBody,
+  ChipModalError,
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
   ChipSwitch,
-  FieldError,
   OverflowText,
   Spinner,
   toast,
@@ -574,7 +574,7 @@ export function DeployModal({
         </ChipModalTabs>
 
         <ChipModalBody>
-          <FieldError>{deployError}</FieldError>
+          <ChipModalError>{deployError}</ChipModalError>
           {activeTab === 'general' && (
             <GeneralDeploy
               workflowId={workflowId}

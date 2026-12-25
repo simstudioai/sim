@@ -42,6 +42,7 @@ import {
   isSubBlockFeatureEnabled,
   isSubBlockHidden,
   isSubBlockShownInEditor,
+  isSubBlockVisibleForMode,
   isSubBlockVisibleForTriggerMode,
   normalizeDependencyValue,
   parseDependsOn,
@@ -1200,6 +1201,17 @@ function isSearchSubBlockVisibleForMode({
     return false
   }
 
+  // Same rule as the editor: a basic field outside a basic/advanced pair follows the block's
+  // stored advanced mode, and every other field shows whichever mode it declares.
+  if (subBlockConfig.mode === 'basic') {
+    return isSubBlockVisibleForMode(
+      subBlockConfig as SubBlockConfig,
+      Boolean(block.advancedMode),
+      canonicalIndex,
+      subBlockValues,
+      canonicalModes
+    )
+  }
   return isSubBlockShownInEditor(
     subBlockConfig as SubBlockConfig,
     canonicalIndex,
