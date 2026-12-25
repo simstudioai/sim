@@ -48,12 +48,14 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Upload,
   Volume2,
   VolumeX,
   X,
 } from '@sim/emcn/icons'
 import { useTheme } from 'next-themes'
 import { createPortal } from 'react-dom'
+import { BrowserImportDialog } from '@/components/browser-import/browser-import-dialog'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { Favicon } from '@/components/favicon'
 import { LoadingStatus } from '@/components/ui/loading-status'
@@ -84,6 +86,7 @@ import {
   supportsBrowserPanelAction,
 } from '@/lib/browser-agent/transport'
 import { formatShortcut, hasPrimaryModifier } from '@/lib/core/utils/platform'
+import { getDesktopBridge } from '@/lib/desktop'
 import { browserThemeFor } from '@/lib/desktop/appearance'
 import { trackPanelFocus } from '@/lib/desktop/panel-focus'
 import { truncateSelectionTitle } from '@/lib/mothership/chat/selection-context'
@@ -482,6 +485,9 @@ export function BrowserSession({
   const [panelVisible, setPanelVisible] = useState(false)
   /** Whether the shell has a saved password for the page currently open. */
   const [fillAvailable, setFillAvailable] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [importVersion, setImportVersion] = useState(0)
+  const canImport = Boolean(getDesktopBridge()?.browserImport?.importFromChrome)
   /** The scope whose panel the shell refused because another window holds the browser. */
   const [displacedScopeId, setDisplacedScopeId] = useState<string | null>(null)
   /** Visited hosts worth suggesting, optionally decorated by imported credentials. */
@@ -585,11 +591,13 @@ export function BrowserSession({
   useEffect(
     () =>
       onBrowserToolbarCommand((command) => {
-        // Older desktop builds still offer Import; it opens the import in Passwords.
+        if (command === 'import') {
+          setImportOpen(true)
+          return
+        }
         navigateToSettings({
           section: 'browser',
           ...(command === 'passwords' ? { browserView: 'passwords' } : {}),
-          ...(command === 'import' ? { browserView: 'passwords', browserImport: true } : {}),
         })
       }, scopeId),
     [navigateToSettings, scopeId]
@@ -619,8 +627,8 @@ export function BrowserSession({
     [scopeId]
   )
 
-  // Reloaded whenever the panel comes back on screen, so an import in Passwords settings or a
-  // fresh sign-in elsewhere in the app shows up without a reload.
+  // Reloaded whenever the panel comes back on screen, so an import or a fresh
+  // sign-in elsewhere in the app shows up without a reload.
   useEffect(() => {
     if (!panelVisible) return
     let active = true
@@ -630,7 +638,7 @@ export function BrowserSession({
     return () => {
       active = false
     }
-  }, [panelVisible])
+  }, [panelVisible, importVersion])
 
   /** Debounced live completions never block the immediate local/search row. */
   useEffect(() => {
@@ -1528,6 +1536,13 @@ export function BrowserSession({
                 <KeySquare />
                 Passwords
               </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={afterToolbarClose(() => setImportOpen(true))}
+                disabled={!canImport}
+              >
+                <Upload />
+                Import passwords
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={afterToolbarClose(() => navigateToSettings({ section: 'browser' }))}
@@ -1605,6 +1620,11 @@ export function BrowserSession({
           </section>
         )}
       </div>
+      <BrowserImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImported={async () => setImportVersion((version) => version + 1)}
+      />
       <BrowserPermissionModal
         request={permissionRequest}
         open={permissionModalOpen}

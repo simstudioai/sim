@@ -114,6 +114,7 @@ import { clearCredentials, fillCoordinator, initFillCoordinator } from '@/main/b
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
 import type { ConfigStore } from '@/main/config'
 import { trackInputActivity } from '@/main/input-activity'
+import { desktopFeatures } from '@/shared/platform-features'
 
 const logger = createLogger('BrowserAgentDriver')
 
@@ -1011,6 +1012,9 @@ export function showToolbarMenu(
       },
     },
     { label: 'Passwords', click: () => sendCommand('passwords') },
+    ...(desktopFeatures(process.platform).browserImport
+      ? [{ label: 'Import Passwords', click: () => sendCommand('import') }]
+      : []),
     { type: 'separator' },
     { label: 'Browser Settings', click: () => sendCommand('browser-settings') },
   ]

@@ -94,8 +94,9 @@ interface ResourceOptionsProps {
    * cluster, forming one group with it — e.g. the knowledge view's
    * connected-source badges, or the table's presence avatars, import progress and
    * views menu. With a search the group is pushed right (opposite the search);
-   * without one it stays left-aligned (the table editor). Keep it to badges,
-   * status widgets and view controls; actions belong in `trailing` or `actions`.
+   * without one the aside leads the bar and Filter and Sort sit on the right, as on
+   * every list page. Keep it to badges, status widgets and view controls; actions
+   * belong in `trailing` or `actions`.
    */
   aside?: ReactNode
   /**
@@ -160,6 +161,8 @@ export const ResourceOptions = memo(function ResourceOptions({
     search || sort || filter || aside || asideEnd || selection || hasEnd || hasChips
   if (!hasContent) return null
   const hasMenus = Boolean(aside) || Boolean(filter) || Boolean(sort) || Boolean(asideEnd)
+  /** With no search to push them over, Filter and Sort still sit on the right, the aside left. */
+  const menusRight = !search && (Boolean(filter) || Boolean(sort))
 
   return (
     <div
@@ -209,8 +212,9 @@ export const ResourceOptions = memo(function ResourceOptions({
             {selection}
           </div>
         )}
-        {/* `ml-auto` moves to the end group when present so the menu cluster stays put and
-            only the trailing controls and actions are pushed to the far edge. The last chip
+        {/* `ml-auto` moves to the end group when present, so with a search only the trailing
+            controls and actions are pushed to the far edge; without one Filter and Sort take it
+            and the end group follows them. The last chip
             outsets its padding so its label ends on the table's edge; on a phone the chips are
             icons, so they stay in, centred over the rows' ⋯ column. */}
         {hasMenus && (
@@ -219,6 +223,7 @@ export const ResourceOptions = memo(function ResourceOptions({
               'flex min-w-0 flex-wrap items-center gap-1.5 @4xl/options:shrink-0 @4xl/options:flex-nowrap',
               search && '@max-4xl/options:contents',
               search && !hasEnd && 'ml-auto',
+              menusRight && 'grow',
               !hasEnd && 'md:-mr-2'
             )}
           >
@@ -241,7 +246,8 @@ export const ResourceOptions = memo(function ResourceOptions({
             <div
               className={cn(
                 'flex min-w-0 flex-wrap items-center gap-1 empty:hidden @4xl/options:flex-nowrap',
-                search && '@max-4xl/options:contents'
+                search && '@max-4xl/options:contents',
+                menusRight && 'ml-auto'
               )}
             >
               {isToggleFilter && filter.mode === 'toggle' ? (
@@ -309,7 +315,8 @@ export const ResourceOptions = memo(function ResourceOptions({
         {hasEnd && (
           <div
             className={cn(
-              'ml-auto flex shrink-0 items-center gap-1 md:-mr-2',
+              'flex shrink-0 items-center gap-1 md:-mr-2',
+              !menusRight && 'ml-auto',
               search && '@max-lg/options:basis-full @max-lg/options:justify-end'
             )}
           >
