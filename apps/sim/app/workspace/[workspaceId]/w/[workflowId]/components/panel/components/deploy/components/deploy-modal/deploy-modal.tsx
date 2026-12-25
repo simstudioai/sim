@@ -550,7 +550,7 @@ export function DeployModal({
         srTitle='Workflow deployment'
         aria-describedby={descriptionId}
         size='lg'
-        className='h-[76vh] [&>div]:h-full'
+        fixedHeight
       >
         <ChipModalHeader onClose={handleCloseModal}>Workflow deployment</ChipModalHeader>
 
