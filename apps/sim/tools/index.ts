@@ -2524,6 +2524,11 @@ async function executeToolImplementation(
           piiBlockOutputRedaction: executionContext?.piiBlockOutputRedaction,
           // The child runs under this run's side-effect policy, so its own writes are decided.
           sideEffects: executionContext?.sideEffects,
+          // The child gates on the same person as this run, with the same grants.
+          inheritedGovernedSubject: {
+            capabilityGovernedUserId: executionContext?.metadata.capabilityGovernedUserId,
+            capabilityGovernedHoldsGrants: executionContext?.metadata.capabilityGovernedHoldsGrants,
+          },
         }
       )
       const endTime = new Date()

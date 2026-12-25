@@ -12,6 +12,10 @@ import {
 } from '@sim/testing/mocks/custom-block-operations.mock'
 import { encryptionMock } from '@sim/testing/mocks/encryption.mock'
 import {
+  internalWorkflowsReadDefinitionMock,
+  internalWorkflowsReadDefinitionMockFns,
+} from '@sim/testing/mocks/internal-workflows-read-definition.mock'
+import {
   LoggingSessionMock,
   loggingSessionMock,
   loggingSessionMockFns,
@@ -52,6 +56,7 @@ const pausedChildResult = {
 const mockResolveBillingAttribution = billingAttributionMockFns.mockResolveBillingAttribution
 const { mockGetCustomBlockAuthority } = customBlockOperationsMockFns
 const { mockGetUserEmailById } = usersQueriesMockFns
+const { mockReadWorkflowDefinitionAsExecutor } = internalWorkflowsReadDefinitionMockFns
 const {
   mockSafeStart,
   mockSafeComplete,
@@ -73,7 +78,6 @@ const {
   mockCleanupExecutionBase64Cache,
   mockBuildTraceSpans,
   mockDispose,
-  mockReadWorkflowDefinitionAsExecutor,
   executorOptions,
 } = vi.hoisted(() => ({
   mockExecutorExecute: vi.fn(),
@@ -84,7 +88,6 @@ const {
   mockCleanupExecutionBase64Cache: vi.fn(),
   mockBuildTraceSpans: vi.fn(),
   mockDispose: vi.fn(),
-  mockReadWorkflowDefinitionAsExecutor: vi.fn(),
   executorOptions: [] as Array<Record<string, any>>,
 }))
 
@@ -137,9 +140,7 @@ vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 
 vi.mock('@/lib/users/queries', () => usersQueriesMock)
 
-vi.mock('@/lib/internal/workflows/read-definition', () => ({
-  readWorkflowDefinitionAsExecutor: mockReadWorkflowDefinitionAsExecutor,
-}))
+vi.mock('@/lib/internal/workflows/read-definition', () => internalWorkflowsReadDefinitionMock)
 
 /**
  * Overrides the global registry mock's getBlock so the Serializer can carry the
@@ -680,6 +681,7 @@ describe('WorkflowBlockHandler', () => {
       expect(executorOptions[0].contextExtensions.billingAttribution).toBe(sourceAttribution)
       expect(executorOptions[0].contextExtensions.unrecordedModelCost).toBeUndefined()
       expect(executorOptions[0].contextExtensions.userId).toBe('owner-9')
+      // The child gates on that publisher, never on the consumer run's governed person.
       expect(executorOptions[0].contextExtensions.inheritedGovernedSubject).toBeUndefined()
       expect(executorOptions[0].contextExtensions.workspaceId).toBe('workspace-source')
       expect(executorOptions[0].contextExtensions.executorDelegationOrigin).toEqual({
