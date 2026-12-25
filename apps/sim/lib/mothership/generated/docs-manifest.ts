@@ -158,6 +158,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/enrow.mdx',
   'integrations/exa.mdx',
   'integrations/extend.mdx',
+  'integrations/famulor.mdx',
   'integrations/fathom.mdx',
   'integrations/file.mdx',
   'integrations/findymail.mdx',

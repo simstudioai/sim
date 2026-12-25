@@ -3029,6 +3029,16 @@ export function MillionVerifierIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
+export function FamulorIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 32 32' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <rect width='32' height='32' rx='9' fill='#1FD5FA' />
+      <rect x='4' y='9' width='24' height='14' rx='7' fill='#0F1113' />
+      <circle cx='21' cy='16' r='5.2' fill='#FFFFFF' />
+    </svg>
+  )
+}
+
 export function FathomIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' fill='none'>
