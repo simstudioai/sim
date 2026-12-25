@@ -1,9 +1,5 @@
-import { LoadingStatus } from '@/components/ui'
+import { ChatFallback } from '@/components/home'
 
 export default function OrganizationChatLoading() {
-  return (
-    <div className='flex h-full min-h-0 flex-col bg-[var(--bg)]'>
-      <LoadingStatus>Loading chat…</LoadingStatus>
-    </div>
-  )
+  return <ChatFallback />
 }

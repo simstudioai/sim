@@ -26,6 +26,7 @@ import {
   toSource,
 } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results/utils'
 import { SourceIcon } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip'
+import { useRecordSourceOpen } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import {
   SearchDialog,
@@ -111,6 +112,7 @@ export function OrganizationSearchResults({
   onOpenHelp,
 }: OrganizationSearchResultsProps) {
   const router = useRouter()
+  const recordSourceOpen = useRecordSourceOpen('search')
   const routes = organizationRoutes(organizationId)
   const setOpen = useSearchModalStore((state) => state.setOpen)
   const [value, setValue] = useState('')
@@ -322,7 +324,10 @@ export function OrganizationSearchResults({
                       key={row.id}
                       value={`${RESULT_PREFIX}${row.id}`}
                       className={COMMAND_ITEM_CLASSNAME}
-                      onSelect={() => window.open(row.source.url, '_blank', 'noopener,noreferrer')}
+                      onSelect={() => {
+                        recordSourceOpen(row.source)
+                        window.open(row.source.url, '_blank', 'noopener,noreferrer')
+                      }}
                     >
                       <span className={chipIconSlotClass}>
                         <SourceIcon source={row.source} />

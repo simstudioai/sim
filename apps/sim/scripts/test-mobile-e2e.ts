@@ -892,12 +892,12 @@ async function exerciseViewport(
             composerBounds.x + composerBounds.width <= resourceBounds.x,
             'Wide screens must retain side-by-side chat and resources'
           )
-          const expand = page.getByRole('button', { name: 'Expand resource view', exact: true })
+          const expand = page.getByRole('button', { name: 'Expand panel', exact: true })
           await expand.click()
           await expect(composer).toBeHidden()
           await expectContained(page, resource)
           await expectNoOverflow(page)
-          await page.getByRole('button', { name: 'Restore split view', exact: true }).click()
+          await page.getByRole('button', { name: 'Restore split panel', exact: true }).click()
           await expectContained(page, composer)
           await page.getByRole('button', { name: 'Close resource view', exact: true }).click()
         }

@@ -34,14 +34,17 @@ export function SourceOpenSurfaceProvider({ surface, children }: SourceOpenSurfa
   )
 }
 
-/** Native, keyboard and middle-click navigation share the same source-open boundary. */
-export function useSourceNavigation(source: SourceTagData) {
+/**
+ * Records an opened source in the viewer's Search history and counts the open on `surface`, or on
+ * the surface named above it when none is given.
+ */
+export function useRecordSourceOpen(surface?: SearchOpenSurface) {
   const { recordSource, recordOpen } = useContext(SourceHistoryContext)
-  const surface = useContext(SourceOpenSurfaceContext)
+  const providedSurface = useContext(SourceOpenSurfaceContext)
+  const openSurface = surface ?? providedSurface
   return useCallback(
-    (event: MouseEvent<HTMLAnchorElement>) => {
-      if (event.defaultPrevented || (event.button !== 0 && event.button !== 1)) return
-      recordOpen(source.connectorType, surface)
+    (source: SourceTagData) => {
+      recordOpen(source.connectorType, openSurface)
       recordSource({
         url: source.url,
         title: source.title?.trim() ? truncateAtCodePoint(source.title.trim(), 512, '') : undefined,
@@ -52,16 +55,20 @@ export function useSourceNavigation(source: SourceTagData) {
           ? truncateAtCodePoint(source.connectorType.trim(), 64, '')
           : undefined,
       })
+    },
+    [openSurface, recordSource, recordOpen]
+  )
+}
+
+/** Native, keyboard and middle-click navigation share the same source-open boundary. */
+export function useSourceNavigation(source: SourceTagData) {
+  const recordSourceOpen = useRecordSourceOpen()
+  return useCallback(
+    (event: MouseEvent<HTMLAnchorElement>) => {
+      if (event.defaultPrevented || (event.button !== 0 && event.button !== 1)) return
+      recordSourceOpen(source)
       handleExternalLinkClick(event, source.url)
     },
-    [
-      source.url,
-      source.title,
-      source.siteName,
-      source.connectorType,
-      surface,
-      recordSource,
-      recordOpen,
-    ]
+    [source, recordSourceOpen]
   )
 }

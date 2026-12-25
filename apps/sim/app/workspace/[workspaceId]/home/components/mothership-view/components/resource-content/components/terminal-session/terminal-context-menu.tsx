@@ -8,7 +8,10 @@ import {
 } from '@sim/emcn'
 import { Blimp, Clipboard, Duplicate, Plus, Settings, Trash, X } from '@sim/emcn/icons'
 import { formatShortcut } from '@/lib/core/utils/platform'
-import { ResourceZoomMenuItems } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/resource-zoom-menu-items'
+import {
+  ResourceZoomMenuItems,
+  type ResourceZoomState,
+} from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/resource-zoom-menu-items'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 
 interface TerminalContextMenuProps {
@@ -26,6 +29,7 @@ interface TerminalContextMenuProps {
   onZoomIn: () => void
   onZoomOut: () => void
   onActualSize: () => void
+  zoom: ResourceZoomState
   onNewTab: () => void
   /** Closes this terminal (deliberately offered even for the only one left). */
   onCloseTerminal: () => void
@@ -59,6 +63,7 @@ export function TerminalContextMenu({
   onZoomIn,
   onZoomOut,
   onActualSize,
+  zoom,
   onNewTab,
   onCloseTerminal,
 }: TerminalContextMenuProps) {
@@ -99,6 +104,7 @@ export function TerminalContextMenu({
         onZoomIn={run(onZoomIn)}
         onZoomOut={run(onZoomOut)}
         onActualSize={run(onActualSize)}
+        zoom={zoom}
       />
 
       <DropdownMenuSeparator />

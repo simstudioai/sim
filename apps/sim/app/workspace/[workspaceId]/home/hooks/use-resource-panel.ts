@@ -11,6 +11,7 @@ import {
   useState,
 } from 'react'
 import { useQueryState, useQueryStates } from 'nuqs'
+import { MOTHERSHIP_ADD_CONTEXT_EVENT } from '@/lib/mothership/events'
 import {
   getChatResourceSelectionId,
   type MothershipResource,
@@ -149,8 +150,12 @@ export function useResourcePanelController({
     return () => observer.disconnect()
   }, [])
 
-  const presentResourceEvent = useCallback(
-    (resourceId: string, options: ResourceEventOptions | undefined, mayOpen: boolean) => {
+  /**
+   * Agent activity and live pages open the panel only where it fits beside the conversation; a
+   * narrower chat marks the toggle instead.
+   */
+  const handleResourceEvent = useCallback(
+    (resourceId: string, options?: ResourceEventOptions) => {
       const activeResourceId = effectiveActiveResourceIdRef.current
       const presentation = resolveResourceEventPresentation({
         activeResourceId,
@@ -161,7 +166,8 @@ export function useResourcePanelController({
         selectionOwnedByUser: resourceSelectionOwnedByUserRef.current,
       })
 
-      const keepChatVisible = isResourceCollapsedRef.current && (isMobileViewport() || !mayOpen)
+      const keepChatVisible =
+        isResourceCollapsedRef.current && (isMobileViewport() || !panelFitsRef.current)
       if (presentation.revealPanel && !keepChatVisible) setResourceCollapsed(false)
       if (presentation.markActivity || keepChatVisible) {
         setResourceActivityIds((current) => new Set(current).add(resourceId))
@@ -186,20 +192,6 @@ export function useResourcePanelController({
     [resourceCollapseOwnedByUser, setActiveResourceUrl, setResourceCollapsed, setTableParams]
   )
 
-  /** Agent activity opens the panel only where it fits; a narrower chat marks the toggle instead. */
-  const handleResourceEvent = useCallback(
-    (resourceId: string, options?: ResourceEventOptions) =>
-      presentResourceEvent(resourceId, options, panelFitsRef.current),
-    [presentResourceEvent]
-  )
-
-  /** A live page or shell may need the user, such as to sign in, so it opens at any desktop width. */
-  const handleDesktopTabEvent = useCallback(
-    (resourceId: string, options?: ResourceEventOptions) =>
-      presentResourceEvent(resourceId, options, true),
-    [presentResourceEvent]
-  )
-
   return {
     isCompactLayout,
     activeResourceParam,
@@ -221,8 +213,15 @@ export function useResourcePanelController({
     panelFitsRef,
     chatAreaRef,
     onResourceEvent: handleResourceEvent,
-    onDesktopTabEvent: handleDesktopTabEvent,
   }
+}
+
+interface ChatResourcePanelOptions {
+  /**
+   * This chat's composer takes the context other surfaces add to chat (Ask about this page, Add to
+   * chat), so adding some brings the conversation back into view beside the panel.
+   */
+  receivesAddedContext?: boolean
 }
 
 /** Binds panel interactions to this chat without duplicating its resource state. */
@@ -237,7 +236,8 @@ export function useChatResourcePanel(
     | 'removeResource'
     | 'setActiveResourceId'
   >,
-  controller: ReturnType<typeof useResourcePanelController>
+  controller: ReturnType<typeof useResourcePanelController>,
+  { receivesAddedContext = false }: ChatResourcePanelOptions = {}
 ) {
   const {
     desktopScopeId,
@@ -263,7 +263,7 @@ export function useChatResourcePanel(
     effectiveActiveResourceIdRef,
     panelFits,
     panelFitsRef,
-    onDesktopTabEvent,
+    onResourceEvent,
   } = controller
   /** Whether the open panel takes the whole chat area; every open starts at half. */
   const [isResourceExpanded, setResourceExpanded] = useState(false)
@@ -276,6 +276,18 @@ export function useChatResourcePanel(
     setResourceCollapsed(true)
     setResourceExpanded(false)
   }, [setResourceCollapsed, setResourceCollapseOwnedByUser])
+
+  useEffect(() => {
+    if (!receivesAddedContext) return
+    // Listens without claiming the event: the composer claims it.
+    const showConversation = () => {
+      if (isResourceCollapsedRef.current) return
+      if (panelFitsRef.current && !isMobileViewport()) setResourceExpanded(false)
+      else collapseResource()
+    }
+    window.addEventListener(MOTHERSHIP_ADD_CONTEXT_EVENT, showConversation)
+    return () => window.removeEventListener(MOTHERSHIP_ADD_CONTEXT_EVENT, showConversation)
+  }, [receivesAddedContext, collapseResource])
 
   const toggleResourceExpanded = useCallback(() => {
     resourceSelectionOwnedByUserRef.current = true
@@ -330,7 +342,7 @@ export function useChatResourcePanel(
     removeResource,
     selectResource: selectResourceFromUser,
     showResource: showResourceFromUser,
-    onResourceEvent: onDesktopTabEvent,
+    onResourceEvent,
   }
 
   const addResourceFromUser = useCallback(

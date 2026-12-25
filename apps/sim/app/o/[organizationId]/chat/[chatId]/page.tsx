@@ -1,11 +1,11 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
+import { ChatFallback } from '@/components/home'
 import { getSession } from '@/lib/auth'
 import { getAccessibleCopilotChatAuth } from '@/lib/mothership/chat/lifecycle'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
-import OrganizationChatLoading from '@/app/o/[organizationId]/chat/[chatId]/loading'
 import { OrganizationConversation } from '@/app/o/[organizationId]/components/organization-conversation'
 import { getOrganizationHomeRedirect } from '@/app/o/[organizationId]/home/home-redirect'
 
@@ -37,7 +37,7 @@ export default async function OrganizationChatPage({
   if (homeRedirect) redirect(homeRedirect)
 
   return (
-    <Suspense fallback={<OrganizationChatLoading />}>
+    <Suspense fallback={<ChatFallback />}>
       <OrganizationConversation
         userName={session.user.name ?? undefined}
         chatId={chatId}

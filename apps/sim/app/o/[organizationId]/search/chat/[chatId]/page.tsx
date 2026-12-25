@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
-import { HomeFallback } from '@/components/home'
+import { ChatFallback } from '@/components/home'
 import { getSession } from '@/lib/auth'
 import { getAccessibleCopilotChatAuth } from '@/lib/mothership/chat/lifecycle'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -31,7 +31,7 @@ export default async function OrganizationSearchChatPage({
   if (!chat || chat.type !== 'mothership' || chat.organizationId !== organizationId) notFound()
   if (chat.mode !== 'assistant') redirect(routes.chat(chatId))
   return (
-    <Suspense fallback={<HomeFallback />}>
+    <Suspense fallback={<ChatFallback />}>
       <OrganizationHome userId={session.user.id} userName={session.user.name} chatId={chatId} />
     </Suspense>
   )
