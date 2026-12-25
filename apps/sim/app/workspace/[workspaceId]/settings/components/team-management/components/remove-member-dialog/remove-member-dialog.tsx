@@ -6,6 +6,7 @@ const MAX_LISTED_CREDENTIALS = 3
 
 interface RemoveMemberDialogProps {
   open: boolean
+  /** The member's name, or the organization's when the viewer leaves (the title names it). */
   memberName: string
   isSelfRemoval?: boolean
   isExternalRemoval?: boolean
@@ -42,7 +43,7 @@ export function RemoveMemberDialog({
   isSubmitting = false,
 }: RemoveMemberDialogProps) {
   const title = isSelfRemoval
-    ? 'Leave organization'
+    ? `Leave ${memberName}`
     : isExternalRemoval
       ? 'Remove external member'
       : 'Remove member'
@@ -70,7 +71,7 @@ export function RemoveMemberDialog({
       title={title}
       text={
         isSelfRemoval
-          ? 'You lose access to the organization and its resources. This cannot be undone'
+          ? 'You lose access to its resources'
           : isExternalRemoval
             ? [
                 { text: memberName, bold: true },

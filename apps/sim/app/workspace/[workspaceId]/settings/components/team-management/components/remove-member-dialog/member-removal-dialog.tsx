@@ -9,7 +9,7 @@ const logger = createLogger('MemberRemovalDialog')
 /** Who is being removed from the organization; the viewer themselves when they leave. */
 export interface MemberRemovalTarget {
   userId: string
-  /** Shown in the confirmation: "yourself" when leaving. */
+  /** Shown in the confirmation: the organization's name when the viewer leaves. */
   name: string
   isSelf: boolean
   isExternal: boolean

@@ -530,7 +530,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     },
   },
   {
-    label: 'Sim API keys',
+    label: 'API keys',
     icon: TerminalWindow,
     unified: {
       id: 'apikeys',

@@ -166,11 +166,11 @@ function LiveSearchResults({
   return (
     <div aria-busy={searching} className='flex flex-col'>
       {searching && (
-        <div className='px-2 py-2'>
+        <div className='py-2'>
           <ActivityStatus label={isPending ? 'Searching' : 'Updating results'} isActive />
         </div>
       )}
-      {awaitingRange && <EmptyLine inset='row'>Choose the days to search</EmptyLine>}
+      {awaitingRange && <EmptyLine>Choose the days to search</EmptyLine>}
       {isError && (
         <ResourceLoadError
           message="Couldn't run search"
@@ -180,7 +180,7 @@ function LiveSearchResults({
       )}
       {!suppliedFilters && showFilters && <SearchFilters sourceTypes={sources} />}
       {foundNothing && (
-        <div role='status' className='px-2 py-2 text-sm text-[var(--text-muted)]'>
+        <div role='status' className='py-2 text-sm text-[var(--text-muted)]'>
           {onClearSearch ? (
             <ResourceNoResults
               noun='results'
@@ -198,7 +198,7 @@ function LiveSearchResults({
         </div>
       )}
       {!isFetching && data?.live && accounts.length === 0 && (
-        <EmptyLine inset='row'>
+        <EmptyLine>
           <span role='status'>No connected apps for this search</span>
           <ChipLink
             variant='border-shadow'
@@ -213,14 +213,14 @@ function LiveSearchResults({
         </EmptyLine>
       )}
       {someUnsearched && (documents.length > 0 || noneSearched) && (
-        <p role='status' className='px-2 py-1 text-caption leading-4.5 text-[var(--text-muted)]'>
+        <p role='status' className='py-1 text-caption leading-4.5 text-[var(--text-muted)]'>
           {noneSearched
             ? "Couldn't search your apps"
             : "Some apps couldn't be searched. Showing available results."}
         </p>
       )}
       {!data?.live && data?.retrieval.status === 'partial' && (
-        <p className='px-2 py-1 text-caption leading-4.5 text-[var(--text-muted)]'>
+        <p className='py-1 text-caption leading-4.5 text-[var(--text-muted)]'>
           Results are incomplete. Try a narrower search.
         </p>
       )}
@@ -228,7 +228,7 @@ function LiveSearchResults({
         role='region'
         aria-label='Search results'
         aria-busy={isFetching}
-        className='flex flex-col'
+        className='-mx-2 flex flex-col'
         onKeyDown={handleResultsKeyDown}
       >
         {documents.map((result) => (
@@ -249,7 +249,7 @@ function LiveSearchResults({
         ))}
       </div>
       {settled && onAskAssistant && (foundNothing || (documents.length > 0 && questionLike)) && (
-        <p className='px-2 pt-3 pb-2 text-caption leading-4.5 text-[var(--text-muted)]'>
+        <p className='pt-3 pb-2 text-caption leading-4.5 text-[var(--text-muted)]'>
           {!foundNothing ? (
             <>Search matches keywords. For a direct answer, {askAssistant('ask Assistant')}.</>
           ) : questionLike ? (

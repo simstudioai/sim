@@ -41,6 +41,10 @@ import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/t
 import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-meeting-modal'
 import { formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
+import {
+  meetingsParsers,
+  serializeMeetingsView,
+} from '@/app/o/[organizationId]/meetings/search-params'
 import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/share-meeting-modal'
 import { resumeAction } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
@@ -82,6 +86,12 @@ function describeMeeting({
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+/** The meetings list this meeting was opened from, with its view and search. */
+function useMeetingsHref(organizationId: string): string {
+  const [list] = useQueryStates(meetingsParsers)
+  return serializeMeetingsView(organizationRoutes(organizationId).meetings, list)
 }
 
 interface MeetingViewProps {
@@ -155,7 +165,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
     meeting.importSource === null &&
     !isBeingRecorded
 
-  const meetingsHref = organizationRoutes(organizationId).meetings
+  const meetingsHref = useMeetingsHref(organizationId)
   const toggleTranscript = transcriptOpen
     ? closeTranscript
     : () => void setPanel({ panel: 'transcript', line: null })
@@ -365,6 +375,7 @@ interface MeetingPageProps {
 
 export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
   const query = useMeeting(organizationId, meetingId)
+  const meetingsHref = useMeetingsHref(organizationId)
   const recording = useRecording()
   const ownRecording = recording?.meetingId === meetingId ? recording : null
   const phase = ownRecording?.phase
@@ -396,7 +407,7 @@ export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
   if (!query.error) return <MeetingLoading />
   return (
     <Resource>
-      <DetailsHeader backHref={organizationRoutes(organizationId).meetings} />
+      <DetailsHeader backHref={meetingsHref} />
       {refused ? (
         <EmptyState
           inset='page'

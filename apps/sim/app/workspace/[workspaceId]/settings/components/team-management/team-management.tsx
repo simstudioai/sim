@@ -146,10 +146,10 @@ export function TeamManagement({
     : null
 
   const handleLeave = () => {
-    if (!session?.user) return
+    if (!session?.user || !organization) return
     setRemoval({
       open: true,
-      target: { userId: session.user.id, name: 'yourself', isSelf: true, isExternal: false },
+      target: { userId: session.user.id, name: organization.name, isSelf: true, isExternal: false },
     })
   }
 
@@ -229,15 +229,13 @@ export function TeamManagement({
           placeholder: 'Search members…',
         }}
         actions={[
-          ...(confirmedRole === 'owner' && !isSoleMember
+          ...(confirmedRole === 'owner' && !isSoleMember && roster !== undefined
             ? [
                 {
                   id: 'transfer-ownership',
                   label: 'Transfer ownership',
                   icon: ArrowLeftRight,
                   onSelect: handleOpenTransferDialog,
-                  disabled: roster === undefined,
-                  disabledReason: roster === undefined ? "Members haven't loaded" : undefined,
                 },
               ]
             : []),
