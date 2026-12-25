@@ -591,12 +591,8 @@ function Content({ children, paddingLeft, className, editorRef }: CodeContentPro
  * @param options - Optional overrides
  * @returns Props object to spread onto Editor component
  */
-export function getCodeEditorProps(options?: {
-  isStreaming?: boolean
-  isPreview?: boolean
-  disabled?: boolean
-}) {
-  const { isStreaming = false, isPreview = false, disabled = false } = options || {}
+export function getCodeEditorProps(options?: { isPreview?: boolean; disabled?: boolean }) {
+  const { isPreview = false, disabled = false } = options || {}
 
   return {
     padding: 8,
@@ -607,7 +603,7 @@ export function getCodeEditorProps(options?: {
       'leading-5.25 outline-hidden focus:outline-hidden',
       'min-h-[106px]',
       // Streaming/disabled states
-      (isStreaming || disabled) && 'cursor-not-allowed opacity-40'
+      disabled && 'cursor-not-allowed opacity-40'
     ),
     textareaClassName: cn(
       // Reset browser defaults
@@ -620,7 +616,7 @@ export function getCodeEditorProps(options?: {
       // Font smoothing
       '[-webkit-font-smoothing:antialiased] [-moz-osx-font-smoothing:grayscale]',
       // Disable interaction for streaming/preview/disabled
-      (isStreaming || isPreview || disabled) && 'pointer-events-none'
+      (isPreview || disabled) && 'pointer-events-none'
     ),
   }
 }
