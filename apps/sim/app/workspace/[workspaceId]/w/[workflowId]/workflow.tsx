@@ -1069,14 +1069,23 @@ const WorkflowContent = React.memo(
       ]
     )
 
-    /** Applies auto-layout to the workflow canvas; never while it runs, like the panel's ⋯ menu. */
+    /**
+     * Applies auto-layout to the workflow canvas with the menus' guards: editors only, never while
+     * it runs, and locked blocks give the menus' reason.
+     */
     const handleAutoLayout = useCallback(async () => {
-      if (isExecuting || Object.keys(blocks).length === 0) return
+      if (!effectivePermissions.canEdit || isExecuting || Object.keys(blocks).length === 0) return
+      if (hasLockedBlocks) {
+        toast.error("Couldn't auto layout workflow", {
+          description: 'Unlock blocks to use auto layout',
+        })
+        return
+      }
       const result = await autoLayoutWithFitView()
       if (!result.success && result.error) {
         toast.error("Couldn't auto layout workflow", { description: result.error })
       }
-    }, [isExecuting, blocks, autoLayoutWithFitView])
+    }, [effectivePermissions.canEdit, isExecuting, blocks, hasLockedBlocks, autoLayoutWithFitView])
 
     const debouncedAutoLayout = useCallback(() => {
       const debounceTimer = setTimeout(() => {

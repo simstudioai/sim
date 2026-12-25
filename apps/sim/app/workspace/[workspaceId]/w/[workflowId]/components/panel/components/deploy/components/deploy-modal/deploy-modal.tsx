@@ -8,7 +8,9 @@ import {
   ChipModalBody,
   ChipModalFooter,
   ChipModalHeader,
+  ChipModalTabs,
   ChipSwitch,
+  FieldError,
   OverflowText,
   Spinner,
   toast,
@@ -560,7 +562,7 @@ export function DeployModal({
         <p id={descriptionId} className='sr-only'>
           Configure and manage workflow deployment settings including API, MCP, and chat options.
         </p>
-        <div className='flex shrink-0 px-4 pt-6'>
+        <ChipModalTabs>
           <ChipSwitch
             options={visibleTabs}
             value={activeTab}
@@ -569,16 +571,10 @@ export function DeployModal({
             }}
             aria-label='Deployment settings'
           />
-        </div>
+        </ChipModalTabs>
 
-        <ChipModalBody className='pt-5'>
-          {deployError && (
-            <div role='alert'>
-              <Badge variant='red' dot className='max-w-full truncate'>
-                {deployError}
-              </Badge>
-            </div>
-          )}
+        <ChipModalBody>
+          <FieldError>{deployError}</FieldError>
           {activeTab === 'general' && (
             <GeneralDeploy
               workflowId={workflowId}

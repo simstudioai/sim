@@ -36,6 +36,7 @@ export {
   ChipConfirmModal,
   ChipModal,
   ChipModalBody,
+  ChipModalTabs,
   ChipModalDescription,
   ChipModalError,
   ChipModalField,

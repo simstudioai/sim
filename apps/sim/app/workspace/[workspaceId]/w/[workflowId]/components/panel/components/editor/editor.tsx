@@ -182,7 +182,7 @@ export function Editor() {
 
     return subBlocksForCanonical.some(
       (subBlock) =>
-        subBlock.mode === 'advanced' &&
+        isStandaloneAdvancedMode(subBlock.mode) &&
         (activeSearchTarget.subBlockId === subBlock.id ||
           activeSearchTarget.canonicalSubBlockId === (subBlock.canonicalParamId ?? subBlock.id))
     )
