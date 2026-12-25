@@ -356,12 +356,14 @@ export const WorkflowList = memo(function WorkflowList({
   /** Read through a ref so a folder change doesn't re-render every row through the list context. */
   const folderMapRef = useRef(folderMap)
   folderMapRef.current = folderMap
+  /** A locked folder and everything under it refuse new items, so neither is a destination. */
   const getMoveOptions = useCallback((excludeFolderIds: readonly string[]) => {
     const folders = Object.values(folderMapRef.current)
+    const lockedFolderIds = folders.filter((folder) => folder.locked).map((folder) => folder.id)
     return buildMoveOptionsExcludingSubtrees({
       folders,
       rootLabel: 'Workflows',
-      excludeFolderIds,
+      excludeFolderIds: [...excludeFolderIds, ...lockedFolderIds],
       descendantsByFolderId: buildDescendantIndex(folders),
     })
   }, [])

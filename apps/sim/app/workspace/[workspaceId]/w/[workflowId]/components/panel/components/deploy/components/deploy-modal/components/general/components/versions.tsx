@@ -192,6 +192,7 @@ export function Versions({
                       onSubmit={() => handleSaveRename(v.version)}
                       onCancel={handleCancelRename}
                       disabled={renameMutation.isPending}
+                      className='text-caption'
                     />
                   ) : (
                     <span className={cn('flex min-w-0 items-center gap-1.5', ROW_TEXT_CLASS)}>

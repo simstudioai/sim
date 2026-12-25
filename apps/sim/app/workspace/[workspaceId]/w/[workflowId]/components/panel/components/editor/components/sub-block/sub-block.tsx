@@ -537,7 +537,6 @@ function SubBlockComponent({
               selectorExcludeSelf={config.selectorExcludeSelf}
               dependsOn={config.dependsOn}
               searchable={config.searchable}
-              preserveLabelCase={config.preserveLabelCase}
             />
           </div>
         )

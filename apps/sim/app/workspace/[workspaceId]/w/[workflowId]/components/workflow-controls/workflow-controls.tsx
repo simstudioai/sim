@@ -1,9 +1,12 @@
 'use client'
 
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import {
   Button,
+  ChevronDown,
+  cn,
   Cursor,
+  disclosureChevronClass,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
@@ -67,6 +70,7 @@ export const WorkflowControls = memo(function WorkflowControls({
     }),
   ])
 
+  const [isCanvasModeOpen, setIsCanvasModeOpen] = useState(false)
   const modeLabel = mode === 'hand' ? 'Mover' : 'Pointer'
   const ModeIcon = mode === 'hand' ? Hand : Cursor
 
@@ -77,17 +81,19 @@ export const WorkflowControls = memo(function WorkflowControls({
       onFit={handleFitToView}
     >
       {!isMobile && (
-        <DropdownMenu>
+        <DropdownMenu open={isCanvasModeOpen} onOpenChange={setIsCanvasModeOpen}>
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
               <DropdownMenuTrigger asChild>
                 <Button
                   aria-label={`Canvas mode: ${modeLabel}`}
                   variant='quiet'
-                  size='icon'
-                  className='pointer-coarse:size-11'
+                  className='h-7 gap-0.5 px-1.5 pointer-coarse:h-11'
                 >
                   <ModeIcon className='size-3.5' />
+                  <ChevronDown
+                    className={cn(disclosureChevronClass, isCanvasModeOpen && 'rotate-180')}
+                  />
                 </Button>
               </DropdownMenuTrigger>
             </Tooltip.Trigger>

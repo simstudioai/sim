@@ -622,8 +622,12 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         showCreateFolder={hasEditRole && !isMixedSelection && selectedFolders.size <= 1}
         showRename={hasEditRole && !isMixedSelection && selectedFolders.size <= 1}
         showDuplicate={hasEditRole}
-        duplicateLockReason={
-          canDuplicateSelection ? undefined : 'Unlock the containing folder to duplicate'
+        duplicateDisabledReason={
+          !canDuplicateSelection
+            ? 'Unlock the containing folder to duplicate'
+            : hasExportableContent
+              ? undefined
+              : 'This folder has no workflows'
         }
         showExport
         disableRename={effectiveLocked}
@@ -631,6 +635,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         disableCreateFolder={effectiveLocked || isCreatingFolder}
         disableDuplicate={isDuplicatingSelection || !hasExportableContent || !canDuplicateSelection}
         disableExport={isExporting || !hasExportableContent}
+        exportDisabledReason={hasExportableContent ? undefined : 'This folder has no workflows'}
         showDelete={hasEditRole}
         disableDelete={effectiveLocked || !canDeleteSelection}
         deleteDisabledReason={

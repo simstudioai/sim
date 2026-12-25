@@ -59,12 +59,14 @@ interface ContextMenuProps {
   showDuplicate?: boolean
   showExport?: boolean
   disableExport?: boolean
+  /** Why Export is disabled, when the selection has nothing to export. */
+  exportDisabledReason?: string
   disableMarkAsRead?: boolean
   disableMarkAsUnread?: boolean
   disableRename?: boolean
   disableDuplicate?: boolean
-  /** Why Duplicate is disabled, when a locked folder is the reason. */
-  duplicateLockReason?: string
+  /** Why Duplicate is disabled: a locked folder, or nothing to duplicate. */
+  duplicateDisabledReason?: string
   disableDelete?: boolean
   /** Why Delete is disabled; give it whenever `disableDelete` is set. */
   deleteDisabledReason?: string
@@ -124,11 +126,12 @@ export function ContextMenu({
   showDuplicate = true,
   showExport = false,
   disableExport = false,
+  exportDisabledReason,
   disableMarkAsRead = false,
   disableMarkAsUnread = false,
   disableRename = false,
   disableDuplicate = false,
-  duplicateLockReason,
+  duplicateDisabledReason,
   disableDelete = false,
   deleteDisabledReason,
   editPausedReason,
@@ -193,13 +196,17 @@ export function ContextMenu({
         onCopyId && copyIdAction(onCopyId),
         showExport &&
           onExport &&
-          exportAction(onExport, { count: selectedCount, disabled: disableExport }),
+          exportAction(onExport, {
+            count: selectedCount,
+            disabled: disableExport,
+            disabledReason: exportDisabledReason,
+          }),
         showDuplicate &&
           onDuplicate &&
           duplicateAction(onDuplicate, {
             count: selectedCount,
             disabled: paused || disableDuplicate,
-            disabledReason: editPausedReason ?? duplicateLockReason,
+            disabledReason: editPausedReason ?? duplicateDisabledReason,
           }),
         showRename &&
           onRename &&

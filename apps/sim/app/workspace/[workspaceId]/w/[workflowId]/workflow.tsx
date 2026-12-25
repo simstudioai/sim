@@ -1069,11 +1069,14 @@ const WorkflowContent = React.memo(
       ]
     )
 
-    /** Applies auto-layout to the workflow canvas. */
+    /** Applies auto-layout to the workflow canvas; never while it runs, like the panel's ⋯ menu. */
     const handleAutoLayout = useCallback(async () => {
-      if (Object.keys(blocks).length === 0) return
-      await autoLayoutWithFitView()
-    }, [blocks, autoLayoutWithFitView])
+      if (isExecuting || Object.keys(blocks).length === 0) return
+      const result = await autoLayoutWithFitView()
+      if (!result.success && result.error) {
+        toast.error("Couldn't auto layout workflow", { description: result.error })
+      }
+    }, [isExecuting, blocks, autoLayoutWithFitView])
 
     const debouncedAutoLayout = useCallback(() => {
       const debounceTimer = setTimeout(() => {
@@ -5252,6 +5255,7 @@ const WorkflowContent = React.memo(
                         canUndo={canUndo}
                         canRedo={canRedo}
                         hasLockedBlocks={hasLockedBlocks}
+                        isExecuting={isExecuting}
                         onToggleWorkflowLock={handleToggleWorkflowLock}
                         allBlocksLocked={allBlocksLocked}
                         canAdmin={roleCanAdmin}

@@ -3,12 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Badge,
-  Chip,
   ChipCombobox,
   ChipInput,
   ChipTextarea,
-  cn,
   type ComboboxOption,
+  FieldError,
   Label,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
@@ -24,7 +23,6 @@ import {
 import type { InputFormatField } from '@/lib/workflows/types'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
-import { CreateWorkflowMcpServerModal } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/components/create-workflow-mcp-server-modal'
 import {
   useAddWorkflowMcpTool,
   useDeleteWorkflowMcpTool,
@@ -134,8 +132,7 @@ export function McpDeploy({
   onActiveServerChange,
 }: McpDeployProps) {
   const { workspaceId } = useWorkflowScope()
-  const { canAdmin } = useUserPermissionsContext()
-  const [showCreateModal, setShowCreateModal] = useState(false)
+  const { canAdmin, editPausedReason } = useUserPermissionsContext()
 
   const { data: servers = [], isLoading: isLoadingServers } = useWorkflowMcpServers(workspaceId)
   const addToolMutation = useAddWorkflowMcpTool()
@@ -283,16 +280,23 @@ export function McpDeploy({
     hasServerSelectionChanges ||
     (hasToolConfigurationChanges && selectedServerIdsForForm.length > 0)
 
-  // Explain the greyed Save when the tool name is valid but no server is chosen (and none is saved
-  // to remove) — the one disabled state with no inline guidance beside the field.
+  // Explain the greyed Save when the connection pauses editing, or when the tool name is valid but
+  // no server is chosen (and none is saved to remove).
   const saveDisabledReason = useMemo(() => {
-    if (!canAdmin) return 'Only workspace admins can publish workflows as MCP tools'
+    if (!canAdmin) return editPausedReason ?? null
     if (!toolName.trim() || toolNameError) return null
     if (selectedServerIdsForForm.length === 0 && selectedServerIds.length === 0) {
       return 'Select a server to save this tool'
     }
     return null
-  }, [canAdmin, toolName, toolNameError, selectedServerIdsForForm, selectedServerIds])
+  }, [
+    canAdmin,
+    editPausedReason,
+    toolName,
+    toolNameError,
+    selectedServerIdsForForm,
+    selectedServerIds,
+  ])
 
   useEffect(() => {
     onCanSaveChange?.(canAdmin && hasChanges && !!toolName.trim() && !toolNameError)
@@ -462,13 +466,14 @@ export function McpDeploy({
 
   const selectedServersLabel = useMemo(() => {
     const count = selectedServerIdsForForm.length
-    if (count === 0) return 'Select servers'
+    if (count === 0)
+      return toolName.trim() ? 'Select servers' : 'Enter a tool name to select servers'
     if (count === 1) {
       const server = servers.find((s) => s.id === selectedServerIdsForForm[0])
       return server?.name || '1 server'
     }
     return `${count} servers selected`
-  }, [selectedServerIdsForForm, servers])
+  }, [selectedServerIdsForForm, servers, toolName])
 
   const isPending = pendingServerChanges.size > 0
 
@@ -489,24 +494,7 @@ export function McpDeploy({
   }
 
   if (servers.length === 0) {
-    return (
-      <>
-        <div className='flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]'>
-          {canAdmin
-            ? 'No MCP servers yet'
-            : 'Ask a workspace admin to create an MCP server for your workflows'}
-          {canAdmin && <Chip onClick={() => setShowCreateModal(true)}>New MCP server</Chip>}
-        </div>
-        {canAdmin && (
-          <CreateWorkflowMcpServerModal
-            open={showCreateModal}
-            onOpenChange={setShowCreateModal}
-            workspaceId={workspaceId}
-            canChangeVisibility
-          />
-        )}
-      </>
-    )
+    return <p className='text-sm text-[var(--text-muted)]'>No MCP servers yet</p>
   }
 
   return (
@@ -539,14 +527,7 @@ export function McpDeploy({
           aria-invalid={!!toolNameError}
           error={Boolean(toolNameError)}
         />
-        <p
-          className={cn(
-            'mt-2 text-caption',
-            toolNameError ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
-          )}
-        >
-          {toolNameError ?? 'Use lowercase letters, numbers, and underscores only'}
-        </p>
+        <FieldError className='mt-2'>{toolNameError}</FieldError>
       </div>
 
       <div>
@@ -620,11 +601,6 @@ export function McpDeploy({
             <span className='truncate text-[var(--text-primary)]'>{selectedServersLabel}</span>
           }
         />
-        {!toolName.trim() ? (
-          <p className='mt-2 text-caption text-[var(--text-muted)]'>
-            Enter a tool name to select servers
-          </p>
-        ) : null}
       </div>
 
       {saveErrors.length > 0 && (

@@ -41,7 +41,7 @@ import {
   buildSubBlockValues,
   isSubBlockFeatureEnabled,
   isSubBlockHidden,
-  isSubBlockVisibleForMode,
+  isSubBlockShownInEditor,
   isSubBlockVisibleForTriggerMode,
   normalizeDependencyValue,
   parseDependsOn,
@@ -467,8 +467,7 @@ function getDisplayLabelLeaves({
   if (optionLabels.size === 0) return []
   return getSelectedOptionValues(value, subBlockConfig?.multiSelect).flatMap(
     (selectedValue, index) => {
-      const optionLabel = optionLabels.get(selectedValue)
-      const label = subBlockType === 'dropdown' ? optionLabel?.toLowerCase() : optionLabel
+      const label = optionLabels.get(selectedValue)
       if (!label) return []
       return [
         {
@@ -1201,9 +1200,8 @@ function isSearchSubBlockVisibleForMode({
     return false
   }
 
-  return isSubBlockVisibleForMode(
+  return isSubBlockShownInEditor(
     subBlockConfig as SubBlockConfig,
-    Boolean(block.advancedMode),
     canonicalIndex,
     subBlockValues,
     canonicalModes

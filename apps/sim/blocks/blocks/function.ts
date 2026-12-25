@@ -144,11 +144,6 @@ try {
       paramVisibility: 'user-only',
       multiSelect: true,
       searchable: true,
-      /**
-       * Secret names are case-sensitive because code references the exact `{{NAME}}`,
-       * so the picker must preserve the displayed casing.
-       */
-      preserveLabelCase: true,
       condition: { field: 'secretScope', value: 'selected' },
       placeholder: 'Select secrets this tool can read',
     },

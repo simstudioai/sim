@@ -23,6 +23,7 @@ import { getInputFormatExample as getInputFormatExampleUtil } from '@/lib/workfl
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { CreateApiKeyModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
+import { CreateWorkflowMcpServerModal } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/components/create-workflow-mcp-server-modal'
 import {
   releaseDeployAction,
   tryAcquireDeployAction,
@@ -129,6 +130,7 @@ export function DeployModal({
   const activateVersionInFlightRef = useRef(false)
 
   const [isCreateKeyModalOpen, setIsCreateKeyModalOpen] = useState(false)
+  const [isCreateMcpServerOpen, setIsCreateMcpServerOpen] = useState(false)
   const [isApiInfoModalOpen, setIsApiInfoModalOpen] = useState(false)
   const userPermissions = useUserPermissionsContext()
   const canManageWorkspaceKeys = userPermissions.canAdmin
@@ -175,9 +177,10 @@ export function DeployModal({
     refetch: refetchChatInfo,
   } = useChatDeploymentInfo(workflowId, { enabled: open })
 
-  const { data: mcpServers = [] } = useWorkflowMcpServers(workflowWorkspaceId || '', {
-    enabled: open,
-  })
+  const { data: mcpServers = [], isLoading: isLoadingMcpServers } = useWorkflowMcpServers(
+    workflowWorkspaceId || '',
+    { enabled: open }
+  )
   const hasMcpServers = mcpServers.length > 0
 
   const deployMutation = useDeployWorkflow()
@@ -554,12 +557,11 @@ export function DeployModal({
       >
         <ChipModalHeader onClose={handleCloseModal}>Workflow deployment</ChipModalHeader>
 
-        <ChipModalBody>
-          <p id={descriptionId} className='sr-only'>
-            Configure and manage workflow deployment settings including API, MCP, and chat options.
-          </p>
+        <p id={descriptionId} className='sr-only'>
+          Configure and manage workflow deployment settings including API, MCP, and chat options.
+        </p>
+        <div className='flex shrink-0 px-4 pt-6'>
           <ChipSwitch
-            className='shrink-0'
             options={visibleTabs}
             value={activeTab}
             onChange={(value) => {
@@ -567,6 +569,9 @@ export function DeployModal({
             }}
             aria-label='Deployment settings'
           />
+        </div>
+
+        <ChipModalBody className='pt-5'>
           {deployError && (
             <div role='alert'>
               <Badge variant='red' dot className='max-w-full truncate'>
@@ -608,7 +613,6 @@ export function DeployModal({
               onRefetchChat={handleRefetchChat}
               chatSubmitting={chatSubmitting}
               setChatSubmitting={setChatSubmitting}
-              canRevealPassword={userPermissions.canAdmin}
               onValidationChange={setIsChatFormValid}
               onDeploymentComplete={handleCloseModal}
               onDeployed={handleChatDeployed}
@@ -658,7 +662,7 @@ export function DeployModal({
               onClick: () => setIsApiInfoModalOpen(true),
             }}
             primaryAction={{
-              label: 'Generate API key',
+              label: 'New API key',
               onClick: () => setIsCreateKeyModalOpen(true),
               disabled: createButtonDisabled,
             }}
@@ -685,6 +689,18 @@ export function DeployModal({
             }}
           />
         )}
+        {activeTab === 'mcp' && isDeployed && !isLoadingMcpServers && !hasMcpServers && (
+          <ChipModalFooter
+            onCancel={handleCloseModal}
+            hideCancel
+            primaryAction={{
+              label: 'Create MCP server',
+              onClick: () => setIsCreateMcpServerOpen(true),
+              disabled: !userPermissions.canAdmin,
+              disabledReason: userPermissions.editPausedReason,
+            }}
+          />
+        )}
         {activeTab === 'mcp' && isDeployed && hasMcpServers && (
           <ChipModalFooter
             onCancel={handleCloseModal}
@@ -698,7 +714,7 @@ export function DeployModal({
                 }),
             }}
             primaryAction={{
-              label: mcpToolSubmitting ? 'Saving…' : 'Save tool',
+              label: mcpToolSubmitting ? 'Saving…' : 'Save',
               type: 'submit',
               form: 'mcp-deploy-form',
               disabled: mcpToolSubmitting || !mcpToolCanSave,
@@ -713,7 +729,7 @@ export function DeployModal({
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setUndeployTargetWorkflowId(null)
         }}
-        title='Undeploy API'
+        title='Undeploy workflow'
         text={[
           {
             text: 'Its API endpoint is removed and external users lose access',
@@ -724,6 +740,13 @@ export function DeployModal({
           onClick: handleUndeploy,
           pendingLabel: 'Undeploying…',
         }}
+      />
+
+      <CreateWorkflowMcpServerModal
+        open={isCreateMcpServerOpen}
+        onOpenChange={setIsCreateMcpServerOpen}
+        workspaceId={workflowWorkspaceId || ''}
+        canChangeVisibility
       />
 
       <CreateApiKeyModal
@@ -753,23 +776,18 @@ type DeploymentAttemptStatus = DeploymentOperationSummary['status']
 
 interface StatusBadgeProps {
   isDeployed: boolean
-  needsRedeployment: boolean
   attemptStatus?: DeploymentAttemptStatus
   attemptErrorMessage?: string | null
 }
 
 /**
- * Lifecycle-aware deployment status badge. Pending attempts render amber
- * (labelled Retrying once an attempt has recorded a transient error), failed
- * attempts render red with the failure reason in a tooltip, and a settled
- * live deployment falls back to the Live/Update states.
+ * A deployment attempt still in flight or one that failed. Pending attempts render amber
+ * (labelled Retrying once an attempt has recorded a transient error) and failed attempts red,
+ * each with what it means for the live version in a tooltip. A settled deployment needs no
+ * badge: the versions table marks the live version and the footer offers Update when the
+ * draft changed.
  */
-function StatusBadge({
-  isDeployed,
-  needsRedeployment,
-  attemptStatus,
-  attemptErrorMessage,
-}: StatusBadgeProps) {
+function StatusBadge({ isDeployed, attemptStatus, attemptErrorMessage }: StatusBadgeProps) {
   if (attemptStatus === 'preparing' || attemptStatus === 'activating') {
     const isRetrying = Boolean(attemptErrorMessage)
     return (
@@ -813,13 +831,7 @@ function StatusBadge({
     )
   }
 
-  if (!isDeployed) return null
-
-  return (
-    <Badge variant={needsRedeployment ? 'amber' : 'green'} dot>
-      {needsRedeployment ? 'Update deployment' : 'Live'}
-    </Badge>
-  )
+  return null
 }
 
 interface GeneralFooterProps {
@@ -859,7 +871,6 @@ function GeneralFooter({
     <div className='flex min-w-0 flex-col gap-1'>
       <StatusBadge
         isDeployed={Boolean(isDeployed)}
-        needsRedeployment={needsRedeployment}
         attemptStatus={attemptStatus}
         attemptErrorMessage={attemptErrorMessage}
       />

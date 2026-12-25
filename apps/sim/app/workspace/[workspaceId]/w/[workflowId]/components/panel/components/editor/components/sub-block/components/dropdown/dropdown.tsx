@@ -90,8 +90,6 @@ interface DropdownProps {
   dependsOn?: SubBlockConfig['dependsOn']
   /** Enable search input in dropdown */
   searchable?: boolean
-  /** Render option labels verbatim instead of lowercasing them */
-  preserveLabelCase?: boolean
 }
 
 /**
@@ -118,7 +116,6 @@ export const Dropdown = memo(function Dropdown({
   selectorExcludeSelf,
   dependsOn,
   searchable = false,
-  preserveLabelCase = false,
 }: DropdownProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const { getDeniedOperations, resolveDefaultOperation, isPermissionLoading } = useOperationAccess()
@@ -301,13 +298,12 @@ export const Dropdown = memo(function Dropdown({
   }, [subBlockId, blockConfig, allOptions, getDeniedOperations])
 
   const comboboxOptions = useMemo((): ComboboxOption[] => {
-    const toLabel = (raw: string) => (preserveLabelCase ? raw : raw.toLowerCase())
     return allOptions.map((opt) => {
       if (typeof opt === 'string') {
-        return { label: toLabel(opt), value: opt, hidden: deniedOperationIds.has(opt) }
+        return { label: opt, value: opt, hidden: deniedOperationIds.has(opt) }
       }
       return {
-        label: toLabel(opt.label),
+        label: opt.label,
         value: opt.id,
         icon: 'icon' in opt ? opt.icon : undefined,
         hidden:
@@ -317,13 +313,7 @@ export const Dropdown = memo(function Dropdown({
           (hideOrganizationOperations && ORGANIZATION_OPERATIONS.includes(opt.id)),
       }
     })
-  }, [
-    allOptions,
-    deniedOperationIds,
-    preserveLabelCase,
-    hideOrganizationOperations,
-    hiddenCredentialOptions,
-  ])
+  }, [allOptions, deniedOperationIds, hideOrganizationOperations, hiddenCredentialOptions])
 
   const optionMap = useMemo(() => {
     return new Map(comboboxOptions.map((opt) => [opt.value, opt.label]))
@@ -479,8 +469,7 @@ export const Dropdown = memo(function Dropdown({
     return (
       <div className='flex items-center gap-1 overflow-hidden whitespace-nowrap'>
         {visibleValues.map((selectedValue: string, index) => {
-          const rawLabel = optionMap.get(selectedValue) || selectedValue
-          const label = preserveLabelCase ? rawLabel : rawLabel.toLowerCase()
+          const label = optionMap.get(selectedValue) || selectedValue
           const workflowSearchHighlight = getWorkflowSearchLabelHighlight({
             activeSearchTarget,
             blockId,
@@ -503,15 +492,7 @@ export const Dropdown = memo(function Dropdown({
         )}
       </div>
     )
-  }, [
-    activeSearchTarget,
-    blockId,
-    multiSelect,
-    multiValues,
-    optionMap,
-    preserveLabelCase,
-    subBlockId,
-  ])
+  }, [activeSearchTarget, blockId, multiSelect, multiValues, optionMap, subBlockId])
 
   const singleSelectOverlay = useMemo(() => {
     if (multiSelect || !singleValue) return undefined

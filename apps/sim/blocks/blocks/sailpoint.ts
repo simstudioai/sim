@@ -605,7 +605,6 @@ export const SailPointBlock: BlockConfig = {
         value: 'sailpoint_search_aggregate',
         and: { field: 'aggregationType', value: 'DSL' },
       },
-      mode: 'basic',
       wandConfig: {
         enabled: true,
         prompt:
@@ -630,7 +629,6 @@ export const SailPointBlock: BlockConfig = {
         value: 'sailpoint_search_aggregate',
         and: { field: 'aggregationType', value: 'SAILPOINT' },
       },
-      mode: 'basic',
       wandConfig: {
         enabled: true,
         prompt:

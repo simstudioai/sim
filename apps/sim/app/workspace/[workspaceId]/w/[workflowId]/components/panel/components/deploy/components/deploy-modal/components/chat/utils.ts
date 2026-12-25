@@ -38,5 +38,5 @@ export function shouldConfirmPasswordChange(
 }
 
 export function getPasswordPlaceholder(existingPassword: boolean): string {
-  return existingPassword ? 'Enter new password to change' : 'Enter password'
+  return existingPassword ? 'Leave empty to keep the current password' : 'Enter password'
 }
