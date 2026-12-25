@@ -52,6 +52,17 @@ export function formatTime(value: Date | string | number, timeZone?: string): st
   return format.format(new Date(value))
 }
 
+const preciseTimeFormat = new Intl.DateTimeFormat('en-US', {
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+})
+
+/** `10:10:04 AM`: a run's start or end, where seconds tell short steps apart. */
+export function formatPreciseTime(value: Date | string | number): string {
+  return preciseTimeFormat.format(new Date(value))
+}
+
 /** `6 AM`: an hour mark on a schedule rail, in the viewer's zone or the given `timeZone`. */
 export function formatHour(value: Date | string | number, timeZone?: string): string {
   return new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric' }).format(new Date(value))

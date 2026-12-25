@@ -4857,9 +4857,15 @@ function buildStressQueues(
   })
 }
 
+/** Steps per batch: each batch opens one browser context, so this trades setup cost for balance. */
+const PAGES_BATCH_SIZE = 6
+/** Workers per theme, each pulling the next batch, so no fixed lane decides when the tour ends. */
+const PAGES_WORKERS_PER_THEME = 3
+
 /**
  * The page tour: every surface with its data and empty, in light and dark at 1440, plus a phone
- * pass over the core pages. Three lanes run per theme, so the tour fits its budget.
+ * pass over the core pages. Each theme's lanes are cut into small batches on one queue that three
+ * workers drain, so the tour fits its budget however the steps are spread across lanes.
  */
 async function runPagesTour(
   cookie: string,
@@ -4868,26 +4874,35 @@ async function runPagesTour(
 ) {
   const steps = buildSteps(editorWorkflowId)
   await Promise.all(
-    (['light', 'dark'] as const).flatMap((theme) => [
-      (async () => {
-        await runSteps({ theme, width: 1440, cookie }, steps.pages)
-        await runSteps({ theme, width: 390, cookie }, steps.mobile)
-        await runSteps({ theme, width: 1440, cookie: null }, steps.signedOut)
-      })(),
-      (async () => {
-        await runSteps({ theme, width: 1440, cookie }, steps.settings)
-        await runSteps({ theme, width: 1440, cookie, desktop: true }, steps.desktop)
-        await runSteps({ theme, width: 1440, cookie }, steps.editor)
-      })(),
-      (async () => {
-        await runSteps({ theme, width: 1440, cookie: emptyOwnerCookie }, steps.empty)
-        await runSteps({ theme, width: 1440, cookie }, [...steps.records, ...steps.standalone])
-        await runSteps({ theme, width: 1440, cookie, sidebarCollapsed: true }, steps.collapsed)
-        await runSteps({ theme, width: 1440, cookie: null }, steps.auth)
-        await runSteps({ theme, width: 390, cookie: null }, steps.phone.signedOut)
-        await runSteps({ theme, width: 390, cookie }, steps.phone.signedIn)
-      })(),
-    ])
+    (['light', 'dark'] as const).map(async (theme) => {
+      const runs: LaneRun[] = [
+        { lane: { theme, width: 1440, cookie }, steps: steps.pages },
+        { lane: { theme, width: 1440, cookie }, steps: steps.settings },
+        { lane: { theme, width: 1440, cookie: emptyOwnerCookie }, steps: steps.empty },
+        { lane: { theme, width: 1440, cookie }, steps: [...steps.records, ...steps.standalone] },
+        { lane: { theme, width: 1440, cookie, desktop: true }, steps: steps.desktop },
+        { lane: { theme, width: 1440, cookie }, steps: steps.editor },
+        { lane: { theme, width: 390, cookie }, steps: steps.mobile },
+        { lane: { theme, width: 1440, cookie: null }, steps: steps.signedOut },
+        { lane: { theme, width: 1440, cookie, sidebarCollapsed: true }, steps: steps.collapsed },
+        { lane: { theme, width: 1440, cookie: null }, steps: steps.auth },
+        { lane: { theme, width: 390, cookie: null }, steps: steps.phone.signedOut },
+        { lane: { theme, width: 390, cookie }, steps: steps.phone.signedIn },
+      ]
+      const queue = runs.flatMap(({ lane, steps: laneSteps }) =>
+        Array.from({ length: Math.ceil(laneSteps.length / PAGES_BATCH_SIZE) }, (_, index) => ({
+          lane,
+          steps: laneSteps.slice(index * PAGES_BATCH_SIZE, (index + 1) * PAGES_BATCH_SIZE),
+        }))
+      )
+      await Promise.all(
+        Array.from({ length: PAGES_WORKERS_PER_THEME }, async () => {
+          for (let next = queue.shift(); next; next = queue.shift()) {
+            await runSteps(next.lane, next.steps)
+          }
+        })
+      )
+    })
   )
 }
 

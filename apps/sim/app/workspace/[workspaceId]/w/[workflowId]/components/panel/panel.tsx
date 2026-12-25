@@ -24,7 +24,7 @@ import {
   toast,
   Trash,
 } from '@sim/emcn'
-import { BubbleChatDelay, Code, Download, Play, Plus, X } from '@sim/emcn/icons'
+import { BubbleChatDelay, Download, Play, Plus, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
@@ -790,7 +790,7 @@ export const Panel = memo(function Panel() {
                       },
                       {
                         label: 'Download as code',
-                        icon: Code,
+                        icon: Download,
                         onSelect: handleDownloadSource,
                         disabled: isExporting || !currentWorkflow,
                       },
