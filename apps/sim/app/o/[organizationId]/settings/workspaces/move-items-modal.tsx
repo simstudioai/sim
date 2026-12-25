@@ -257,7 +257,6 @@ export function MoveItemsModal({
               <CheckboxRow
                 id='move-clear-credentials'
                 size='sm'
-                alignStart
                 checked={clearCredentials}
                 disabled={move.isPending}
                 onCheckedChange={(checked) => setClearCredentials(checked === true)}
