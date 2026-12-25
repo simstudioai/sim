@@ -4902,11 +4902,11 @@ function buildStressQueues(
 /** Steps per batch: each batch opens one browser context, so this trades setup cost for balance. */
 const PAGES_BATCH_SIZE = 6
 /** Workers per theme, each pulling the next batch, so no fixed lane decides when the tour ends. */
-const PAGES_WORKERS_PER_THEME = 3
+const PAGES_WORKERS_PER_THEME = 4
 
 /**
  * The page tour: every surface with its data and empty, in light and dark at 1440, plus a phone
- * pass over the core pages. Each theme's lanes are cut into small batches on one queue that three
+ * pass over the core pages. Each theme's lanes are cut into small batches on one queue that four
  * workers drain, so the tour fits its budget however the steps are spread across lanes.
  */
 async function runPagesTour(
