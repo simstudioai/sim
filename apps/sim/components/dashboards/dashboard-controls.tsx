@@ -2,6 +2,7 @@
 
 import { Chip, ChipDropdown } from '@sim/emcn'
 import { Clock, RefreshCw } from '@sim/emcn/icons'
+import { getTimezoneAbbreviation } from '@sim/utils/formatting'
 import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
 import { DASHBOARD_RANGES, type DashboardRange } from '@/lib/dashboards/spec'
 import { DASHBOARD_RANGE_LABELS, type DashboardTimeRange } from '@/lib/dashboards/time'
@@ -41,10 +42,7 @@ export function DashboardControls({
   onRefresh,
 }: DashboardControlsProps) {
   const localTimeZone = getBrowserTimezone()
-  const zoneLabel =
-    new Intl.DateTimeFormat('en-US', { timeZone: localTimeZone, timeZoneName: 'short' })
-      .formatToParts(new Date(range.to))
-      .find((part) => part.type === 'timeZoneName')?.value ?? localTimeZone
+  const zoneLabel = getTimezoneAbbreviation(localTimeZone, new Date(range.to))
   const hasCustomRange = period === 'custom' && !rangeError
   return (
     <div className='flex max-w-full shrink-0 flex-wrap items-center gap-2'>

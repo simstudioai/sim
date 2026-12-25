@@ -13,7 +13,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { formatCount } from '@sim/utils/formatting'
+import { formatCount, formatDateTime } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
@@ -38,7 +38,6 @@ const STATES = {
   failed: { label: 'Sync failed', variant: 'red' },
   paused: { label: 'Paused', variant: 'orange' },
 } as const
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const PHASE_LABELS = {
   users: 'Reading people',
   relationships: 'Reading reporting lines',
@@ -163,7 +162,7 @@ function SyncStatus({ sync, onOpenWarnings }: SyncStatusProps) {
               <div className='flex flex-wrap justify-between gap-x-3 gap-y-1' key={label}>
                 <dt className='text-[var(--text-muted)]'>{label}</dt>
                 <dd className='text-[var(--text-primary)]'>
-                  {value ? <time dateTime={value}>{dateFormat.format(new Date(value))}</time> : '—'}
+                  {value ? <time dateTime={value}>{formatDateTime(new Date(value))}</time> : '—'}
                 </dd>
               </div>
             ))}

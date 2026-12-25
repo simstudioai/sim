@@ -920,7 +920,7 @@ export function KnowledgeBase({
               ...editPaused,
             },
             {
-              label: 'Edit description',
+              label: 'Description',
               icon: FileText,
               onSelect: () => setShowDescriptionModal(true),
               ...editPaused,

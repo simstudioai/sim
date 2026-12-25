@@ -48,6 +48,7 @@ import type { DesktopChatActivity } from '@/lib/api/contracts/desktop-executor'
 import { useSession } from '@/lib/auth/client'
 import { focusVisibleBrowserOmnibox } from '@/lib/browser-agent/renderer-shortcuts'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { formatDayTime } from '@/lib/core/utils/date-display'
 import { formatShortcut } from '@/lib/core/utils/platform'
 import { buildFolderTree, getFolderPathNames } from '@/lib/folders/tree'
 import { DOCS_URL, SLACK_COMMUNITY_URL } from '@/lib/help-links'
@@ -177,14 +178,6 @@ const SEARCH_MODAL_LOG_FILTERS: LogFilters = {
   sortBy: 'date',
   sortOrder: 'desc',
 }
-
-/** Short run/activity date for palette row receipts (logs, chats). */
-const SEARCH_MODAL_DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-})
 
 const DESKTOP_ACTIVITY_COLOR_CLASS: Record<
   Exclude<DesktopChatActivity['state'], 'running'>,
@@ -894,7 +887,7 @@ export const Sidebar = memo(function Sidebar({
       (permissionConfig.hideCopilot || !chatEnabled ? EMPTY_CHATS : fetchedChats).map((t) => ({
         ...t,
         href: `/workspace/${workspaceId}/chat/${t.id}`,
-        date: SEARCH_MODAL_DATE_FORMAT.format(t.updatedAt),
+        date: formatDayTime(t.updatedAt),
       })),
     [fetchedChats, workspaceId, permissionConfig.hideCopilot, chatEnabled]
   )
@@ -1106,7 +1099,7 @@ export const Sidebar = memo(function Sidebar({
       href: log.executionId
         ? `/workspace/${workspaceId}/logs?executionId=${log.executionId}`
         : `/workspace/${workspaceId}/logs`,
-      date: SEARCH_MODAL_DATE_FORMAT.format(new Date(log.createdAt)),
+      date: formatDayTime(log.createdAt),
     }))
   }, [logsPages.data, workspaceId])
 

@@ -89,7 +89,8 @@ function ActivityLogRow({ entry }: { entry: ActivityLogEntry }) {
           // descendants, which would swallow the hover tooltips inside the cells.
           <div className={cn(ROW_CLASS, 'flex-1', hasTrailing && 'pr-0')}>{cells}</div>
         )}
-        {hasTrailing && <span className='flex shrink-0 items-center'>{entry.trailing}</span>}
+        {/* The negative margin lets a 32px chip overhang the row's text line instead of growing it. */}
+        {hasTrailing && <span className='-my-1 flex shrink-0 items-center'>{entry.trailing}</span>}
       </div>
       {expandable && expanded && (
         <div className='px-2 pb-2'>

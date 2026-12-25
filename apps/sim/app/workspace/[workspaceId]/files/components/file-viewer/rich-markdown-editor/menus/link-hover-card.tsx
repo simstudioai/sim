@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom'
-import { cn, MENU_STYLES, useCopyToClipboard } from '@sim/emcn'
+import { cn, MENU_STYLES, OverflowText, useCopyToClipboard } from '@sim/emcn'
 import { Check, Link, Pencil, Unlink } from '@sim/emcn/icons'
 import { getMarkRange } from '@tiptap/core'
 import { type Editor, useEditorState } from '@tiptap/react'
@@ -232,14 +232,13 @@ export function LinkHoverCard({ editor, onOpenLink }: LinkHoverCardProps) {
                 dismiss()
               }}
               rel='noopener noreferrer'
-              title={rawHref}
-              className='max-w-[260px] truncate px-2 text-sm text-[var(--text-primary)] hover:underline'
+              className='max-w-[260px] min-w-0 px-2 text-sm text-[var(--text-primary)] hover:underline'
             >
-              {rawHref}
+              <OverflowText label={rawHref} focusTarget='nearest-interactive' />
             </a>
           ) : (
-            <span className='max-w-[260px] truncate px-2 text-sm text-[var(--text-muted)]'>
-              {rawHref}
+            <span className='max-w-[260px] min-w-0 px-2 text-sm text-[var(--text-muted)]'>
+              <OverflowText label={rawHref} />
             </span>
           )}
           <ToolbarButton

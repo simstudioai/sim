@@ -3511,7 +3511,7 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
         </span>
       }
     >
-      <div>
+      <div className='flex flex-col items-start gap-2'>
         <p className='text-sm text-[var(--badge-amber-text)]'>{data.message}</p>
         {canManageBilling ? (
           <ChipLink
@@ -3523,12 +3523,11 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
             target={opensInNewTab ? '_blank' : undefined}
             rel={opensInNewTab ? 'noopener noreferrer' : undefined}
             aria-label={opensInNewTab ? `${buttonLabel} (opens in a new tab)` : undefined}
-            className='mt-2'
           >
             {buttonLabel}
           </ChipLink>
         ) : (
-          <div className='mt-2 flex flex-col items-start gap-2'>
+          <div className='flex flex-col items-start gap-2'>
             <p className='text-sm text-[var(--text-muted)]'>{unavailableMessage}</p>
             {hostContext && usageGate.isSuccess && usageGate.data.isExceeded && creditLimitKind && (
               <CreditLimitRequestAction

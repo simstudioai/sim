@@ -156,7 +156,7 @@ export function SiteAccessDialog({ onClose, onAccessGranted }: SiteAccessDialogP
     <dialog
       ref={mountAccessDialog}
       aria-labelledby='page-access-title'
-      className='m-auto max-h-[85vh] w-[90vw] max-w-[440px] overflow-visible border-0 bg-transparent p-0 text-inherit backdrop:bg-[var(--scrim,#0000003b)]'
+      className='m-auto max-h-[85vh] w-[90vw] max-w-[440px] overflow-visible border-0 bg-transparent p-0 text-inherit backdrop:bg-[var(--scrim)]'
       onCancel={(event) => {
         event.preventDefault()
         onClose()

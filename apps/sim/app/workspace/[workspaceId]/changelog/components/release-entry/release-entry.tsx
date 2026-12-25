@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { Badge, Chip, cn, EmptyLine, RowActionsMenu } from '@sim/emcn'
+import { formatDay } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { QueryLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -19,8 +20,6 @@ interface ReleaseEntryProps {
   onEditDetails: (release: ChangelogRelease) => void
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
-
 /** One shipped release: the date and version rail, then its title, body, and change lines. */
 export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: ReleaseEntryProps) {
   const saveRef = useRef<(() => Promise<void>) | null>(null)
@@ -32,9 +31,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
   return (
     <article className='grid grid-cols-1 gap-x-10 gap-y-3 border-t border-[var(--border)] pt-12 first:border-t-0 first:pt-0 @min-[760px]/changelog:grid-cols-[132px_minmax(0,1fr)]'>
       <aside className='top-8 flex h-fit flex-col gap-2 @min-[760px]/changelog:sticky'>
-        <span className='text-sm text-[var(--text-primary)]'>
-          {DATE_FORMAT.format(new Date(release.publishedAt))}
-        </span>
+        <span className='text-sm text-[var(--text-primary)]'>{formatDay(release.publishedAt)}</span>
         <div>
           <Badge>{`v${release.version}`}</Badge>
         </div>

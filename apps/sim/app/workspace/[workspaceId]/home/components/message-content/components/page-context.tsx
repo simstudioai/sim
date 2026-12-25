@@ -13,6 +13,7 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { Globe } from '@sim/emcn/icons'
+import { formatDayTime } from '@/lib/core/utils/date-display'
 import { ResourceMention } from '@/app/workspace/[workspaceId]/home/components/message-content/components/resource-mention'
 
 interface PageContextProps {
@@ -63,10 +64,7 @@ export function PageContext({ snapshot, onRemove, label }: PageContextProps) {
               className='text-caption leading-4.5 text-[var(--text-muted)]'
               dateTime={snapshot.capturedAt}
             >
-              {new Date(snapshot.capturedAt).toLocaleString(undefined, {
-                dateStyle: 'short',
-                timeStyle: 'short',
-              })}
+              {formatDayTime(snapshot.capturedAt)}
             </time>
           </div>
           {snapshot.truncated && (
