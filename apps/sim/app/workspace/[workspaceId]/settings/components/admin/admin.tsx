@@ -204,7 +204,7 @@ export function Admin() {
     if (pendingAction?.type !== 'reset-two-factor') return
     const email = pendingUser?.email ?? 'this user'
     await resetTwoFactor.mutateAsync({ userId: pendingAction.userId, email })
-    toast.success(`Two-factor reset for ${email}`, { description: 'They were signed out' })
+    toast.success(`Two-factor reset for ${email}`)
   }
 
   const pendingUserIds = new Set<string>()
