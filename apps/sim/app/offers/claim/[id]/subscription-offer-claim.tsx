@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Checkbox, OverflowText } from '@sim/emcn'
-import { formatCount } from '@sim/utils/formatting'
+import { formatCount, formatDollars } from '@sim/utils/formatting'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
@@ -96,10 +96,7 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
           <span className='au:flex au:justify-between au:gap-4'>
             <span>Invoice</span>
             <strong>
-              {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(
-                details.invoiceAmountUsd
-              )}{' '}
-              / {details.billingInterval}
+              {formatDollars(details.invoiceAmountUsd)} / {details.billingInterval}
             </strong>
           </span>
         )}

@@ -230,7 +230,6 @@
     "croner": "^9.0.0",
     "cronstrue": "3.38.0",
     "csv-parse": "7.0.3",
-    "date-fns": "4.4.0",
     "decimal.js": "10.6.0",
     "diff": "9.0.0",
     "docx": "^9.15.2",

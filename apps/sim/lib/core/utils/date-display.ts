@@ -80,17 +80,41 @@ const weekdayFormat = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
 })
 
+const weekdayWithYearFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+})
+
 /**
- * `Mon, Dec 8` for a `YYYY-MM-DD` calendar date. The date names a day, not an
- * instant, so it is read at noon UTC and shown in UTC: no zone can shift it.
+ * `Mon, Dec 8` for a `YYYY-MM-DD` calendar date, with the year only when it is not this year
+ * (`Mon, Dec 8, 2025`). The date names a day, not an instant, so it is read at noon UTC and
+ * shown in UTC: no zone can shift it.
  */
 export function formatWeekday(date: string): string {
-  return weekdayFormat.format(new Date(`${date}T12:00:00Z`))
+  const format =
+    Number(date.slice(0, 4)) === new Date().getFullYear() ? weekdayFormat : weekdayWithYearFormat
+  return format.format(new Date(`${date}T12:00:00Z`))
 }
 
-/** `Dec 31 6:00 PM`: {@link formatDay} and the time, for rows that need the minute (runs). */
-export function formatDayTime(iso: Date | string | number): string {
-  return `${formatDay(iso)} ${formatTime(iso)}`
+/** `Dec` for a `YYYY-MM-DD` calendar date, read from the string so no zone can shift it. */
+export function formatMonth(date: string): string {
+  return MONTHS[Number(date.slice(5, 7)) - 1]
+}
+
+/**
+ * `Dec 31 6:00 PM`: {@link formatDay} and the time, for rows that need the minute (runs). With a
+ * `timeZone` (a schedule's own), both read in that zone and the year is left out.
+ */
+export function formatDayTime(iso: Date | string | number, timeZone?: string): string {
+  const day = timeZone
+    ? new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric' }).format(
+        new Date(iso)
+      )
+    : formatDay(iso)
+  return `${day} ${formatTime(iso, timeZone)}`
 }
 
 /** `Dec 8 10:00 AM – 10:30 AM`, or both days when the span crosses midnight. */

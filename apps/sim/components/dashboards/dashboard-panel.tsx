@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { EChartsView } from '@/components/charts/echarts-view'
 import { TimeSeriesChart } from '@/components/charts/time-series-chart'
 import { useDashboardInteractions } from '@/components/dashboards/dashboard-interactions'
@@ -48,9 +49,7 @@ interface DashboardPanelProps {
 
 function displayValue(value: string | number | boolean | null | undefined): string {
   if (value === null || value === undefined) return '—'
-  return typeof value === 'number'
-    ? value.toLocaleString(undefined, { maximumFractionDigits: 2 })
-    : String(value)
+  return typeof value === 'number' ? formatCount(Math.round(value * 100) / 100) : String(value)
 }
 
 interface ResultsTableProps {

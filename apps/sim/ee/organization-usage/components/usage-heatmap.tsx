@@ -11,6 +11,7 @@ import {
 } from '@sim/emcn'
 import type { OrganizationUsageCalendar } from '@/lib/api/contracts/organization-usage'
 import { formatApportionedCreditCost } from '@/lib/billing/credits/conversion'
+import { formatMonth, formatWeekday } from '@/lib/core/utils/date-display'
 
 /** Every source's credits, so the theme's blue rather than one source's color; four steps to full ink. */
 const LEVEL_CLASSES = [
@@ -27,21 +28,13 @@ const ARROW_OFFSETS: Record<string, number> = {
   ArrowUp: -1,
   ArrowDown: 1,
 }
-const DAY_FORMAT = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC',
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-  year: 'numeric',
-})
-const MONTH_FORMAT = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short' })
 
 interface UsageHeatmapProps {
   days: OrganizationUsageCalendar['days']
 }
 
 function formatDayUsage(day: OrganizationUsageCalendar['days'][number]) {
-  return `${formatApportionedCreditCost(day.credits, day.hasCost)} on ${DAY_FORMAT.format(new Date(`${day.date}T00:00:00Z`))}`
+  return `${formatApportionedCreditCost(day.credits, day.hasCost)} on ${formatWeekday(day.date)}`
 }
 
 /** Calendar dates stay in UTC for layout; they already describe the viewer's local days. */
@@ -65,7 +58,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
     if (date.getUTCDate() !== 1) return []
     const column = Math.floor((index + offset) / 7)
     if (column > weeks - 3) return []
-    return [{ date: day.date, column, label: MONTH_FORMAT.format(date) }]
+    return [{ date: day.date, column, label: formatMonth(day.date) }]
   })
 
   return (

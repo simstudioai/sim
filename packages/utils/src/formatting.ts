@@ -74,15 +74,15 @@ export function formatDateTime(date: Date, timezone?: string): string {
 }
 
 /**
- * Format a date into a short format
- * @param date - The date to format
- * @returns A formatted date string in the format "MMM D, YYYY"
+ * `Dec 8, 2026`, in the viewer's zone or the given IANA `timeZone` (pin one where the day must
+ * not shift with the machine that renders it, such as a server-sent email).
  */
-export function formatDate(date: Date): string {
+export function formatDate(date: Date, timeZone?: string): string {
   return date.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    timeZone,
   })
 }
 
@@ -234,6 +234,13 @@ export function formatReceivedAt(
 /** A count grouped the one way every row and label shows it: `1,234`. */
 export function formatCount(count: number): string {
   return count.toLocaleString('en-US')
+}
+
+const DOLLAR_FORMAT = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
+/** A US-dollar amount, grouped and to the cent: `$1,234.50`. */
+export function formatDollars(dollars: number): string {
+  return DOLLAR_FORMAT.format(dollars)
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Badge, ChipLink } from '@sim/emcn'
+import { formatDollars } from '@sim/utils/formatting'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import type { OrganizationBillingSummary } from '@/lib/api/contracts/organization'
@@ -139,7 +140,7 @@ export function SeatsSection({ usage, contract }: SeatsSectionProps) {
           <SeatRow label='Contracted seats' value={String(contract.terms.contractSeats)} />
           <SeatRow
             label='Additional seat price'
-            value={`$${(contract.terms.seatPriceCents / 100).toFixed(2)} per seat per month`}
+            value={`${formatDollars(contract.terms.seatPriceCents / 100)} per seat per month`}
           />
           <SeatRow
             label='Additional seats'
