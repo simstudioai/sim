@@ -411,7 +411,7 @@ async function run() {
       assert.equal(before.body.updated, 1)
       const alice =
         await sql`select id from member where organization_id = ${primary.orgId} and user_id = ${aliceUserId}`
-      const focusPath = `${people}/chart?memberId=${string(alice[0]?.id)}`
+      const focusPath = `${people}/${string(alice[0]?.id)}`
       assert.deepEqual((await request(focusPath, { fixture: primary })).body.chain, [])
       const digest = string(before.body.previewDigest)
       await patch(token, `/Users/${aliceId}`, [{ op: 'replace', path: 'title', value: 'Director' }])
@@ -435,7 +435,10 @@ async function run() {
             waitUntil: 'domcontentloaded',
             timeout: 180_000,
           })
-          await page.getByRole('button', { name: 'Import people', exact: true }).click()
+          // The server renders Import before the page hydrates; the chart draws only once the
+          // client has loaded the graph, so a press after it reaches React.
+          await expect(page.getByRole('region', { name: 'Org chart' })).toBeVisible()
+          await page.getByRole('button', { name: 'Import', exact: true }).click()
           const picker = page.getByRole('dialog', { name: 'Import people data' })
           await picker.getByRole('button', { name: 'SCIM provisioning' }).click()
           await page
@@ -443,7 +446,7 @@ async function run() {
             .getByRole('button', { name: 'Preview import' })
             .click()
           const modal = page.getByRole('dialog', { name: 'Review import' })
-          await expect(modal.getByText(/1 profile will be updated/)).toBeVisible()
+          await expect(modal.getByText(/1 profile to update/)).toBeVisible()
           await mkdir(screenshotDir, { recursive: true })
           await page.screenshot({ path: join(screenshotDir, 'provisioned-import.png') })
           await modal.getByRole('button', { name: 'Import', exact: true }).click()
@@ -490,11 +493,15 @@ async function run() {
         request(syncPath, { fixture: primary, contentType: 'application/json', ...options })
       const tick = () => request(cronPath, { token: requiredEnvironment('CRON_SECRET') })
       const chart = async () => {
-        const result = await request(
-          `/api/organizations/${primary.orgId}/people/chart?memberId=${aliceMemberId}`,
-          { fixture: primary }
-        )
-        return record(result.body.person)
+        const result = await request(`/api/organizations/${primary.orgId}/people/graph`, {
+          fixture: primary,
+        })
+        assert(Array.isArray(result.body.people))
+        const people = result.body.people.map(record)
+        const alice = people.find((person) => person.memberId === aliceMemberId)
+        assert(alice, 'Alice must be in the chart')
+        const manager = people.find((person) => person.memberId === alice.managerId) ?? null
+        return { title: alice.title, manager }
       }
       const enterprise = 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'
       const [membership] =
@@ -557,9 +564,9 @@ async function run() {
           await page.goto(
             new URL(`/o/${primary.orgId}/people?focus=${aliceMemberId}`, baseUrl).href
           )
-          await page.getByRole('button', { name: 'Directory sync', exact: true }).click()
+          await page.getByRole('button', { name: 'Sync directory', exact: true }).click()
           const modal = page.getByRole('dialog', { name: 'Directory sync', exact: true })
-          await modal.getByRole('button', { name: 'Retry connection' }).waitFor()
+          await modal.getByRole('button', { name: 'Try again' }).waitFor()
           await page.unroute(statusUrl)
           await page.clock.fastForward(STATUS_REFRESH_MS)
           await expect(modal.getByText('Other warnings in the CSV export')).toBeVisible({
@@ -574,13 +581,14 @@ async function run() {
           const dialogBox = await modal.boundingBox()
           assert(dialogBox && dialogBox.x >= 0 && dialogBox.x + dialogBox.width <= 391)
           assert.equal(record((await chart()).manager).email, bobEmail)
-          await expect(page.getByText('Principal Engineer', { exact: true })).toBeAttached()
+          const details = page.getByLabel('Person details', { exact: true })
+          await expect(details.getByText('Principal Engineer', { exact: true })).toBeAttached()
           await patch(token, `/Users/${aliceId}`, [
             { op: 'replace', path: 'title', value: 'Staff Platform Engineer' },
           ])
           await tick()
           await page.clock.fastForward(STATUS_REFRESH_MS)
-          await expect(page.getByText('Staff Platform Engineer', { exact: true })).toBeAttached({
+          await expect(details.getByText('Staff Platform Engineer', { exact: true })).toBeAttached({
             timeout: 60_000,
           })
           await modal.getByRole('button', { name: 'Disconnect', exact: true }).click()
@@ -624,10 +632,6 @@ async function run() {
         await sql`select id from scim_connection where organization_id = ${fixture.orgId}`
       const prefix = `${generateId()}-scim-`
       const size = 10_004
-      const longPrefix = `Team 49 ${'界'.repeat(2039)}`
-      const longA = `${longPrefix}A`
-      const longB = `${longPrefix}B`
-      const legacy = `Team 60 ${'x'.repeat(220)}`
       const longName = `Person 00050 ${'界'.repeat(450)}`
       const managerEmail = `person${size}@${fixture.domain}`
       const directoryPath = `/api/organizations/${fixture.orgId}/people`
@@ -640,8 +644,7 @@ async function run() {
           select 'scim-' || ${prefix}::text || n, ${source.id}, ${prefix}::text || n, email, true,
             jsonb_build_object('active', true, 'userName', email, 'name', jsonb_build_object('formatted', name),
               'emails', jsonb_build_array(jsonb_build_object('value', email, 'primary', true)),
-              'enterprise', jsonb_build_object('department', case n % 71 when 49 then ${longA} when 50 then ${longB}
-                when 60 then ${legacy} else 'Team ' || lpad((n % 71)::text,2,'0') end) ||
+              'enterprise', jsonb_build_object('department', 'Team ' || lpad((n % 71)::text,2,'0')) ||
                 case when n = ${size} then '{}'::jsonb else jsonb_build_object('manager',
                   jsonb_build_object('value', 'scim-' || ${prefix}::text || ${size}::text)) end),
             lpad(n::text, 5, '0')
@@ -654,56 +657,6 @@ async function run() {
           body: { source: 'scim' },
         })
         assert.equal(record(result.body.sync).state, 'scheduled')
-        const first = (await request(`${directoryPath}/departments`, { fixture })).body
-        assert(Array.isArray(first.departments) && first.departments.length === 50)
-        assert.equal(record(first.departments.at(-1)).name, longB)
-        assert(
-          string(first.nextCursor).length < 512,
-          'A department page cursor must fit in a short URL'
-        )
-        const second = (
-          await request(
-            `${directoryPath}/departments?cursor=${encodeURIComponent(string(first.nextCursor))}`,
-            { fixture }
-          )
-        ).body
-        assert(Array.isArray(second.departments) && second.nextCursor === null)
-        const teams = [...first.departments, ...second.departments].map(record)
-        assert.equal(new Set(teams.map((team) => team.name)).size, 71)
-        assert.equal(
-          teams.reduce((sum, team) => sum + Number(team.count), 0),
-          size
-        )
-        for (const label of [longA, longB]) {
-          const key = string(teams.find((team) => team.name === label)?.departmentKey)
-          assert(key.length <= 64)
-          const path = `${directoryPath}?departmentKey=${encodeURIComponent(key)}`
-          const selected = (await request(path, { fixture })).body
-          assert.equal(selected.selectedDepartment, label)
-          assert(Array.isArray(selected.people) && selected.people.length === 50)
-          assert(selected.people.every((person) => record(person).department === label))
-          const person = record(selected.people[0])
-          const profile = record(
-            (await request(`${directoryPath}/${person.memberId}`, { fixture })).body.person
-          )
-          assert.equal(
-            profile.departmentKey,
-            key,
-            'Profile and facet must link to the same department'
-          )
-          const empty = (await request(`${path}&search=does-not-exist`, { fixture })).body
-          assert.deepEqual(empty.people, [])
-          assert.equal(empty.selectedDepartment, label)
-          await request(
-            `${path}&cursor=${encodeURIComponent(string(selected.nextCursor))}&search=changed`,
-            { fixture, expected: 400 }
-          )
-        }
-        const legacyList = (
-          await request(`${directoryPath}?department=${encodeURIComponent(legacy)}`, { fixture })
-        ).body
-        assert(Array.isArray(legacyList.people) && legacyList.people.length === 50)
-        assert(legacyList.people.every((person) => record(person).department === legacy))
         const byName = (await request(`${directoryPath}?search=person`, { fixture })).body
         assert(Array.isArray(byName.people) && record(byName.people.at(-1)).name === longName)
         assert(
@@ -720,24 +673,18 @@ async function run() {
           Array.isArray(nextNames.people) &&
             record(nextNames.people[0]).email === `person51@${fixture.domain}`
         )
-        const filtered = (
-          await request(`${directoryPath}/departments?search=Team%2070`, { fixture })
-        ).body
-        assert(Array.isArray(filtered.departments) && filtered.departments.length === 1)
         const listed = await request(
           `${directoryPath}?search=${encodeURIComponent(managerEmail)}`,
           { fixture }
         )
         assert(Array.isArray(listed.body.people) && listed.body.people.length === 1)
         const managerId = string(record(listed.body.people[0]).memberId)
-        const page = await request(
-          `${directoryPath}/chart?memberId=${encodeURIComponent(managerId)}&size=4&page=2501`,
-          { fixture }
-        )
-        assert.equal(page.body.totalReports, size - 1)
-        assert.equal(page.body.page, 2501)
-        assert(Array.isArray(page.body.reports) && page.body.reports.length === 3)
-        assert.equal(record(page.body.reports[2]).email, `person10003@${fixture.domain}`)
+        const graph = (await request(`${directoryPath}/graph`, { fixture })).body
+        assert(Array.isArray(graph.people))
+        assert.equal(graph.truncated, false)
+        const reports = graph.people.map(record).filter((person) => person.managerId === managerId)
+        assert.equal(reports.length, size - 1)
+        assert(reports.some((person) => person.email === `person10003@${fixture.domain}`))
       } finally {
         await sql`delete from people_directory_sync where organization_id = ${fixture.orgId}`
         await sql`delete from "user" where id like ${`${prefix}%`}`

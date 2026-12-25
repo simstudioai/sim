@@ -22,7 +22,7 @@ export function ReleaseWorkflows({ workspaceId, workflows }: ReleaseWorkflowsPro
       <button
         type='button'
         onClick={() => setOpen(true)}
-        className='w-fit text-left text-small text-[var(--text-muted)] underline-offset-4 transition-colors hover:text-[var(--text-body)] hover:underline'
+        className='w-fit text-left text-sm text-[var(--text-muted)] underline-offset-4 transition-colors hover:text-[var(--text-primary)] hover:underline'
       >
         {label}
       </button>
@@ -39,9 +39,12 @@ export function ReleaseWorkflows({ workspaceId, workflows }: ReleaseWorkflowsPro
                   href={`/workspace/${workspaceId}/w/${workflow.id}`}
                   className='flex min-w-0 flex-1 underline-offset-4 hover:underline'
                 >
-                  <OverflowText label={workflow.name} className='text-sm text-[var(--text-body)]' />
+                  <OverflowText
+                    label={workflow.name}
+                    className='text-sm text-[var(--text-primary)]'
+                  />
                 </Link>
-                <span className='shrink-0 text-small text-[var(--text-muted)]'>
+                <span className='shrink-0 text-sm text-[var(--text-muted)]'>
                   {workflow.deploymentVersion === null
                     ? 'Not deployed'
                     : `Version ${workflow.deploymentVersion}`}

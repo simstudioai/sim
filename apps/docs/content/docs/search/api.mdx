@@ -22,7 +22,7 @@ Deployments without permission groups allow every organization member.
 
 ## Create a key
 
-1. In a workspace, open **Settings → Sim API keys** and select **Create API key**.
+1. Open **Settings → Personal API keys** and select **Create API key**.
 2. Under **Scopes**, choose **Search**, **Assistant**, or both. Clear **General API** unless the same key also needs the rest of the API. The form lists only the scopes you can use.
 3. Create the key and store it on your server. Sim shows it once.
 
@@ -172,7 +172,7 @@ Continuing an unsaved chat through the Search MCP `chat` tool adds it to your li
 
 ## What is recorded
 
-Searches made with a key don't appear in your recent searches. Searches and Assistant answers count in your organization's adoption report as **Search API**. Answers use credits like the Assistant in the app, and the same usage limits apply. Each search or Assistant call a key makes also adds an [audit log](/platform/enterprise/audit-logs) entry with the person, the key's name, and whether it succeeded, never the question.
+Searches and Assistant answers count in your organization's adoption report as **Search API**. Answers use credits like the Assistant in the app, and the same usage limits apply. Each search or Assistant call a key makes also adds an [audit log](/platform/enterprise/audit-logs) entry with the person, the key's name, and whether it succeeded, never the question.
 
 <Callout type="warn">
 The Search scope controls direct access to Search. A key with the **General API** scope can still reach search results by chatting with Sim, or by running a workflow with the Organization Search block. Both act as the key's owner. To prevent that, withhold **Personal API Keys**.

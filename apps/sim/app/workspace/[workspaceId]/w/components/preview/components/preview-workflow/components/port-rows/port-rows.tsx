@@ -55,10 +55,10 @@ export function PreviewPortRows({
             position={row.type === 'target' ? Position.Left : Position.Right}
             id={row.handleId}
             className={cn(
-              'z-[10]! h-5! w-[7px]! border-none! bg-[var(--workflow-edge)]!',
+              'z-10! h-5! w-[7px]! border-none! bg-[var(--workflow-edge)]!',
               row.type === 'target'
-                ? 'rounded-l-[2px]! rounded-r-none!'
-                : 'rounded-l-none! rounded-r-[2px]!',
+                ? 'rounded-l-xs! rounded-r-none!'
+                : 'rounded-l-none! rounded-r-xs!',
               row.removed && 'opacity-45!'
             )}
             style={{

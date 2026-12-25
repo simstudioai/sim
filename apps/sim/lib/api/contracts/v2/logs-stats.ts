@@ -12,10 +12,7 @@ import {
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
 
-/**
- * The default number of buckets, matching the first-party dashboard so the two
- * surfaces summarize a workspace the same way by default.
- */
+/** The default number of buckets. */
 const DEFAULT_SEGMENT_COUNT = 72
 
 /**

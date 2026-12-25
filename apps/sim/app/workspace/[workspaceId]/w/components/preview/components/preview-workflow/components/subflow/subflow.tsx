@@ -10,9 +10,6 @@ import { DiffStatusLabel } from '@/app/workspace/[workspaceId]/w/components/prev
 import { PreviewPortRows } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow/components/port-rows/port-rows'
 import { usePreviewPortInternals } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow/use-preview-port-internals'
 
-/** Execution status for subflows in preview mode */
-type ExecutionStatus = 'success' | 'error' | 'not-executed'
-
 interface WorkflowPreviewSubflowData extends Record<string, unknown> {
   name: string
   width?: number
@@ -23,8 +20,6 @@ interface WorkflowPreviewSubflowData extends Record<string, unknown> {
   enabled?: boolean
   /** Whether this subflow is selected in preview mode */
   isPreviewSelected?: boolean
-  /** Execution status for highlighting the subflow container */
-  executionStatus?: ExecutionStatus
   /** Comparison status when previewing a version diff */
   diffStatus?: BlockDiffStatus
   removedPorts?: CanvasPort[]

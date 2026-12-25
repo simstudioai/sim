@@ -29,7 +29,6 @@ import {
   usePromptEditor,
 } from '@/app/workspace/[workspaceId]/home/components/user-input/components/prompt-editor'
 import { handleMothershipAddContextEvent } from '@/app/workspace/[workspaceId]/home/components/user-input/mothership-context-event'
-import { useMothershipResize } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-resize'
 import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { useBrowserSessionStore } from '@/stores/browser-session/store'
 
@@ -73,7 +72,7 @@ function Composer() {
   return (
     <div
       id='composer'
-      className='rounded-2xl border border-[var(--border-1)] bg-[var(--white)] px-2.5 py-2 dark:bg-[var(--surface-4)]'
+      className='rounded-2xl border border-[var(--border)] bg-[var(--white)] px-2.5 py-2 dark:bg-[var(--surface-4)]'
     >
       <PromptEditor editor={editor} placeholder='Ask Sim' className='max-h-[200px]' />
     </div>
@@ -82,7 +81,7 @@ function Composer() {
 
 function Chat() {
   return (
-    <section className='flex min-w-[min(400px,100%)] flex-1 flex-col gap-3 p-4' aria-label='Chat'>
+    <section className='flex min-w-0 flex-1 flex-col gap-3 p-4' aria-label='Chat'>
       <div className='flex flex-1 flex-col justify-end gap-3'>
         <WaitForUserCard
           toolCallId='visual-review-wait'
@@ -111,7 +110,7 @@ function BrowserTabStrip() {
       (tabs ?? []).map((tab) => ({
         id: tab.tabId,
         title: browserTabTitle(tab).trim() || 'Browser',
-        icon: <BrowserTabIcon tabId={tab.tabId} scopeId={SCOPE} className='size-[16px] shrink-0' />,
+        icon: <BrowserTabIcon tabId={tab.tabId} scopeId={SCOPE} className='size-4 shrink-0' />,
         active: tab.tabId === activeTabId,
       })),
     [tabs, activeTabId]
@@ -119,7 +118,7 @@ function BrowserTabStrip() {
   return (
     <TabStrip
       tabs={items}
-      variant='floating'
+      dividers={false}
       className={RESOURCE_HEADER_CLASSES.stripGeometry}
       onSelect={(tabId) => sendBrowserPanelAction('switch-tab', { tabId, claim: false }, SCOPE)}
       onClose={(tabId) => sendBrowserPanelAction('close-tab', { tabId }, SCOPE)}
@@ -130,7 +129,6 @@ function BrowserTabStrip() {
 function Fixture() {
   const { setTheme } = useTheme()
   const [ready, setReady] = useState(false)
-  const panel = useMothershipResize(SCOPE, { userId: 'visual-review', collapsed: false })
   useEffect(() => {
     ;(globalThis as FixtureGlobals).setFixtureTheme = setTheme
   }, [setTheme])
@@ -142,13 +140,10 @@ function Fixture() {
     <div className='h-screen' data-ready={ready || undefined}>
       <ChatPanelLayout
         collapsed={false}
-        label='resource view'
-        onToggle={() => undefined}
-        onResize={panel.handleResizePointerDown}
-        onResizeKeyDown={panel.handleResizeKeyDown}
-        onResizeFocus={panel.handleResizeFocus}
+        expanded={false}
+        onOpen={() => undefined}
         panel={
-          <ChatPanelContent ref={panel.mothershipRef} collapsed={false}>
+          <ChatPanelContent collapsed={false} expanded={false}>
             {ready && (
               <div className='flex min-h-0 flex-1 flex-col'>
                 <BrowserTabStrip />

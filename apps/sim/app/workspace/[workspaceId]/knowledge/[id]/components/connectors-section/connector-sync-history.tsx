@@ -1,7 +1,9 @@
 'use client'
 
-import { cn } from '@sim/emcn'
-import { format } from 'date-fns'
+import { ActivityRow, cn, EmptyLine } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type {
   ConnectorData,
   ConnectorDetailData,
@@ -9,18 +11,12 @@ import type {
   MemberSyncLogData,
   SyncLogData,
 } from '@/lib/api/contracts/knowledge/connectors'
+import { countLabel } from '@/lib/core/utils/count-label'
+import { formatDayTime } from '@/lib/core/utils/date-display'
 import {
   CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
   MEMBER_SYNC_STALE_LOCK_TTL_MS,
 } from '@/lib/knowledge/connectors/sync-limits'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useConnectorDetail } from '@/hooks/queries/kb/connectors'
 
 interface ConnectorSyncHistoryProps {
@@ -40,32 +36,30 @@ export function ConnectorSyncHistory({
   )
   const isLoading = !detail && (query.isLoading || query.isPlaceholderData)
   const data = detail ?? query.data
-  if (!detail && query.isError) {
-    return (
-      <SettingsQueryErrorState
-        error={query.error}
-        fallback='Failed to load sync history'
-        isRetrying={query.isFetching}
-        onRetry={() => void query.refetch()}
-        variant='inline'
-      />
-    )
-  }
-  return connector.accessMode === 'members' ? (
-    <MemberSyncHistory
-      logs={isLoading ? [] : (data?.memberSyncLogs ?? [])}
-      members={isLoading ? undefined : data?.members}
-      isLoading={isLoading}
-    />
-  ) : (
-    <SyncHistory logs={isLoading ? [] : (data?.syncLogs ?? [])} isLoading={isLoading} />
+  const loadError = !detail && query.isError && (
+    <QueryLoadError query={query} fallback="Couldn't load sync history" />
+  )
+  if (!detail && isBlockingQueryError(query)) return loadError
+  return (
+    <>
+      {loadError}
+      {connector.accessMode === 'members' ? (
+        <MemberSyncHistory
+          logs={isLoading ? [] : (data?.memberSyncLogs ?? [])}
+          members={isLoading ? undefined : data?.members}
+          isLoading={isLoading}
+        />
+      ) : (
+        <SyncHistory logs={isLoading ? [] : (data?.syncLogs ?? [])} isLoading={isLoading} />
+      )}
+    </>
   )
 }
 
 type SyncLogState = 'running' | 'interrupted' | 'failed' | 'completed' | 'partial' | 'continuing'
 
 const SYNC_LOG_LABELS: Record<SyncLogState, string> = {
-  running: 'In progress...',
+  running: 'In progress…',
   interrupted: 'Interrupted',
   failed: 'Failed',
   completed: 'Completed',
@@ -98,15 +92,17 @@ interface SyncHistoryRowProps {
 
 function SyncHistoryRow({ startedAt, state, description, notice }: SyncHistoryRowProps) {
   return (
-    <SettingsResourceRow
+    <ActivityRow
+      readOnly
+      flush
       title={
         <time dateTime={startedAt}>
-          {format(new Date(startedAt), 'MMM d, h:mm a')}
+          {formatDayTime(startedAt)}
           {state === 'completed' && <span className='sr-only'> · {SYNC_LOG_LABELS[state]}</span>}
         </time>
       }
-      description={[description, notice].filter(Boolean).join(' · ') || undefined}
-      badge={
+      detail={[description, notice].filter(Boolean).join(' · ') || undefined}
+      textMetadata={
         state === 'completed' ? undefined : (
           <span
             className={cn(
@@ -128,14 +124,12 @@ interface SyncHistoryProps {
 }
 
 function SyncHistory({ logs, isLoading }: SyncHistoryProps) {
-  if (isLoading)
-    return <SettingsEmptyState variant='inline'>Loading sync history...</SettingsEmptyState>
-  if (logs.length === 0)
-    return <SettingsEmptyState variant='inline'>No sync history yet</SettingsEmptyState>
+  if (isLoading) return null
+  if (logs.length === 0) return <EmptyLine>No sync history yet</EmptyLine>
 
   const now = Date.now()
   return (
-    <div className={RESOURCE_LIST_STACK}>
+    <div className='flex flex-col gap-0.5'>
       {logs.map((log) => {
         const continuing =
           log.status === 'partial' &&
@@ -146,11 +140,11 @@ function SyncHistory({ logs, isLoading }: SyncHistoryProps) {
           ? 'continuing'
           : getSyncLogState(log, CONNECTOR_SYNC_STALE_LOCK_TTL_MS, now)
         const changes = [
-          log.docsAdded > 0 && `${log.docsAdded} added`,
-          log.docsUpdated > 0 && `${log.docsUpdated} updated`,
-          log.docsDeleted > 0 && `${log.docsDeleted} deleted`,
-          log.docsFailed > 0 && `${log.docsFailed} failed`,
-          log.docsSkipped > 0 && `${log.docsSkipped} skipped`,
+          log.docsAdded > 0 && `${formatCount(log.docsAdded)} added`,
+          log.docsUpdated > 0 && `${formatCount(log.docsUpdated)} updated`,
+          log.docsDeleted > 0 && `${formatCount(log.docsDeleted)} deleted`,
+          log.docsFailed > 0 && `${formatCount(log.docsFailed)} failed`,
+          log.docsSkipped > 0 && `${formatCount(log.docsSkipped)} skipped`,
         ]
           .filter(Boolean)
           .join(' · ')
@@ -183,25 +177,22 @@ interface MemberSyncHistoryProps {
 
 /** Several partial member runs can form one drain; they are not failed syncs. */
 function MemberSyncHistory({ logs, members, isLoading }: MemberSyncHistoryProps) {
-  if (isLoading)
-    return <SettingsEmptyState variant='inline'>Loading sync history...</SettingsEmptyState>
+  if (isLoading) return null
 
   const now = Date.now()
   const accountWarnings = [
     members &&
       members.suspended > 0 &&
-      `${members.suspended} ${members.suspended === 1 ? 'account needs' : 'accounts need'} reconnecting`,
-    members &&
-      members.stale > 0 &&
-      `${members.stale} ${members.stale === 1 ? 'account' : 'accounts'} not synced recently`,
+      `${countLabel(members.suspended, 'account needs', 'accounts need')} reconnecting`,
+    members && members.stale > 0 && `${countLabel(members.stale, 'account')} not synced recently`,
   ]
     .filter(Boolean)
     .join(' · ')
   return (
-    <div className={RESOURCE_LIST_STACK}>
-      {accountWarnings && <SettingsResourceRow title={accountWarnings} />}
+    <div className='flex flex-col gap-0.5'>
+      {accountWarnings && <ActivityRow readOnly flush title={accountWarnings} />}
       {logs.length === 0 ? (
-        <SettingsEmptyState variant='inline'>No sync history yet</SettingsEmptyState>
+        <EmptyLine>No sync history yet</EmptyLine>
       ) : (
         logs.map((log) => {
           const continuing =
@@ -215,22 +206,21 @@ function MemberSyncHistory({ logs, members, isLoading }: MemberSyncHistoryProps)
             ? 'continuing'
             : getSyncLogState(log, MEMBER_SYNC_STALE_LOCK_TTL_MS, now)
           const changes = [
-            log.docsAdded > 0 && `${log.docsAdded} added`,
-            log.docsUpdated > 0 && `${log.docsUpdated} updated`,
+            log.docsAdded > 0 && `${formatCount(log.docsAdded)} added`,
+            log.docsUpdated > 0 && `${formatCount(log.docsUpdated)} updated`,
             log.docsTombstoned + log.docsPurged > 0 &&
-              `${log.docsTombstoned + log.docsPurged} deleted`,
-            (log.docsFailed ?? 0) > 0 && `${log.docsFailed} failed`,
+              `${formatCount(log.docsTombstoned + log.docsPurged)} deleted`,
+            (log.docsFailed ?? 0) > 0 && `${formatCount(log.docsFailed ?? 0)} failed`,
             (log.processingDispatchFailed ?? 0) > 0 &&
-              `${log.processingDispatchFailed} failed to queue`,
+              `${formatCount(log.processingDispatchFailed ?? 0)} failed to queue`,
           ]
             .filter(Boolean)
             .join(' · ')
           const description = [
             changes || (continuing || log.errorMessage ? undefined : 'No changes'),
-            log.membersFailed > 0 &&
-              `${log.membersFailed} ${log.membersFailed === 1 ? 'account' : 'accounts'} failed`,
+            log.membersFailed > 0 && `${countLabel(log.membersFailed, 'account')} failed`,
             log.membersIncomplete > 0 &&
-              `${log.membersIncomplete} ${log.membersIncomplete === 1 ? 'account' : 'accounts'} incomplete`,
+              `${countLabel(log.membersIncomplete, 'account')} incomplete`,
           ]
             .filter(Boolean)
             .join(' · ')

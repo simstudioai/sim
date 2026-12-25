@@ -39,6 +39,7 @@ import {
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 import {
+  recordManagedTokenRejected,
   rejectManagedOAuthToken,
   type ResolvedManagedOAuthToken,
   resolveManagedOAuthToken,
@@ -430,21 +431,13 @@ export async function rejectKnowledgeConnectorMemberToken(
     rejectedAccessToken: input.rejectedAccessToken,
   })
   if (rejected)
-    recordAudit({
+    recordManagedTokenRejected({
+      credentialId: binding.credentialId,
+      organizationId: binding.organizationId,
+      providerId: input.expectedProviderId,
       workspaceId: binding.workspaceId,
-      actorId: null,
-      actorName: 'Knowledge connector sync',
-      action: AuditAction.CREDENTIAL_UPDATED,
-      resourceType: AuditResourceType.CREDENTIAL,
-      resourceId: binding.credentialId,
-      description: 'Marked provider-rejected managed OAuth credential as needing reauthorization',
-      metadata: {
-        organizationId: binding.organizationId,
-        provider: input.expectedProviderId,
-        credentialType: 'managed_oauth',
-        connectorId: input.connectorId,
-        runId: input.runId,
-      },
+      actor: { actorId: null, actorName: 'Knowledge connector sync' },
+      metadata: { connectorId: input.connectorId, runId: input.runId },
     })
   return rejected
 }

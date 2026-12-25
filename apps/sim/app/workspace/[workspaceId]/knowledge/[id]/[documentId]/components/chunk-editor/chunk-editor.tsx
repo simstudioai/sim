@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { handleKeyboardActivation, Label, Switch, toast } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
+import { createPortal } from 'react-dom'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { getKnowledgeChunkContract } from '@/lib/api/contracts/knowledge'
@@ -46,6 +48,11 @@ interface ChunkEditorProps {
   onSaveStatusChange?: (status: 'idle' | 'saving' | 'saved' | 'error') => void
   saveRef: React.MutableRefObject<(() => Promise<void>) | null>
   onCreated?: (chunkId: string) => void
+  /**
+   * The page header's slot, before Save, where the Tokenizer switch and the token count go. Until
+   * it mounts they render nowhere.
+   */
+  statusSlot: HTMLElement | null
 }
 
 export function ChunkEditor({
@@ -59,6 +66,7 @@ export function ChunkEditor({
   onSaveStatusChange,
   saveRef,
   onCreated,
+  statusSlot,
 }: ChunkEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -256,7 +264,7 @@ export function ChunkEditor({
         }}
       >
         {tokenizerOn ? (
-          <div className='mx-auto min-h-full w-full max-w-[48rem] cursor-default px-8 py-6 font-sans text-sm break-words whitespace-pre-wrap text-[var(--text-body)]'>
+          <div className='mx-auto min-h-full w-full max-w-reading cursor-default px-8 py-6 font-sans text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
             {tokenStrings.map((token, index) => (
               <span
                 key={index}
@@ -273,33 +281,36 @@ export function ChunkEditor({
             ref={textareaRef}
             value={editedContent}
             onChange={(e) => setEditedContent(e.target.value)}
+            aria-label='Chunk content'
             placeholder={
-              isCreateMode
-                ? 'Enter the content for this chunk...'
-                : canEdit
-                  ? 'Enter chunk content...'
-                  : isConnectorDocument
-                    ? 'This chunk is synced from a connector and cannot be edited'
-                    : 'Read-only view'
+              isCreateMode || canEdit
+                ? undefined
+                : isConnectorDocument
+                  ? 'This chunk is synced from a connector and cannot be edited'
+                  : 'Read-only view'
             }
-            className='mx-auto block min-h-full w-full max-w-[48rem] resize-none overflow-hidden border-0 bg-transparent px-8 py-6 font-sans text-sm text-[var(--text-body)] outline-hidden placeholder:text-[var(--text-subtle)]'
+            className='mx-auto block min-h-full w-full max-w-reading resize-none overflow-hidden border-0 bg-transparent px-8 py-6 font-sans text-sm text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)]'
             disabled={!canEdit}
             readOnly={!canEdit}
             spellCheck={false}
           />
         )}
       </div>
-      <div className='flex shrink-0 items-center justify-between border-t border-[var(--border)] px-6 py-2.5'>
-        <TokenizerToggle
-          checked={tokenizerOn}
-          onCheckedChange={handleTokenizerChange}
-          hoveredTokenIndex={tokenizerOn ? hoveredTokenIndex : null}
-        />
-        <span className='text-caption text-[var(--text-secondary)]'>
-          {tokenCount.toLocaleString()}
-          {maxChunkSize !== undefined && `/${maxChunkSize.toLocaleString()}`} tokens
-        </span>
-      </div>
+      {statusSlot &&
+        createPortal(
+          <div className='mr-2 flex items-center gap-3'>
+            <TokenizerToggle
+              checked={tokenizerOn}
+              onCheckedChange={handleTokenizerChange}
+              hoveredTokenIndex={tokenizerOn ? hoveredTokenIndex : null}
+            />
+            <span className='text-caption text-[var(--text-muted)] tabular-nums'>
+              {formatCount(tokenCount)}
+              {maxChunkSize !== undefined && `/${formatCount(maxChunkSize)}`} tokens
+            </span>
+          </div>,
+          statusSlot
+        )}
     </div>
   )
 }
@@ -315,10 +326,10 @@ const TokenizerToggle = React.memo(function TokenizerToggle({
 }) {
   return (
     <div className='flex items-center gap-2'>
-      <Label className='text-caption text-[var(--text-secondary)]'>Tokenizer</Label>
+      <Label className='text-caption text-[var(--text-muted)]'>Tokenizer</Label>
       <Switch checked={checked} onCheckedChange={onCheckedChange} />
       {checked && hoveredTokenIndex !== null && (
-        <span className='text-caption text-[var(--text-tertiary)]'>
+        <span className='text-caption text-[var(--text-muted)]'>
           Token #{hoveredTokenIndex + 1}
         </span>
       )}

@@ -10,6 +10,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
+import { LoadingStatus } from '@/components/ui/loading-status'
 
 interface ImportModalProps {
   open: boolean
@@ -78,22 +79,22 @@ export function ImportModal({
       srTitle='Import from your browser'
       dismissDisabled={pending}
     >
-      <ChipModalHeader onClose={() => onOpenChange(false)}>
+      <ChipModalHeader
+        onClose={() => onOpenChange(false)}
+        description='Copies cookies, saved passwords, and address-bar suggestions into Sim. Nothing is uploaded, and passwords stay encrypted on this device'
+      >
         Import from your browser
       </ChipModalHeader>
       <ChipModalBody>
-        <p className='px-2 text-sm text-pretty text-[var(--text-body)]'>
-          Copy cookies, saved passwords, and address-bar suggestions into Sim. Your other browser
-          stays unchanged and nothing is uploaded. Future changes are not synced.
-        </p>
-        <p className='px-2 text-caption text-pretty text-[var(--text-muted)]'>
-          Passwords stay encrypted on this device until you delete them or sign out of Sim. Website
-          sessions may still expire.
-        </p>
-        {(loading || (!error && profiles.length === 0)) && (
-          <p className='px-2 text-small text-[var(--text-muted)]' role='status'>
-            {loading ? 'Looking for browser profiles...' : 'No supported browser profiles found'}
-          </p>
+        {loading ? (
+          <LoadingStatus>Looking for browser profiles…</LoadingStatus>
+        ) : (
+          !error &&
+          profiles.length === 0 && (
+            <p className='px-2 text-sm text-[var(--text-muted)]' role='status'>
+              No supported browser profiles
+            </p>
+          )
         )}
         <ChipModalField
           type='dropdown'
@@ -101,7 +102,6 @@ export function ImportModal({
           options={browsers}
           value={browserId}
           onChange={setPickedBrowserId}
-          placeholder='Select a browser'
           align='start'
           disabled={loading || pending || browsers.length === 0}
         />
@@ -114,7 +114,6 @@ export function ImportModal({
           }))}
           value={profileId}
           onChange={setPickedProfileId}
-          placeholder='Select a profile'
           align='start'
           disabled={loading || pending || profilesForBrowser.length === 0}
         />
@@ -124,7 +123,7 @@ export function ImportModal({
         onCancel={() => onOpenChange(false)}
         cancelDisabled={pending}
         primaryAction={{
-          label: pending ? 'Importing...' : 'Import',
+          label: pending ? 'Importing…' : 'Import',
           disabled: loading || pending || selected === null,
           onClick: () => {
             if (selected) onImport(selected)

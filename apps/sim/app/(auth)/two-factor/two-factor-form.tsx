@@ -3,6 +3,7 @@
 import { type FormEvent, useRef, useState } from 'react'
 import {
   AuthButton,
+  AuthCheckbox,
   AuthLinkButton,
   AuthOTP,
   AuthOTPGroup,
@@ -57,6 +58,7 @@ type Step =
 type CodeMethod = 'totp' | 'backup'
 
 const CODE_INPUT_ID = 'two-factor-code'
+const TRUST_DEVICE_ID = 'two-factor-trust-device'
 /** The expired screen's title already says to sign in again, so its reasons stop short of that. */
 const EXPIRED_REASONS: Record<string, string> = {
   INVALID_TWO_FACTOR_COOKIE: 'Your sign-in expired or was already completed.',
@@ -127,7 +129,7 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
           return
         }
         logger.warn('Could not start required two-factor setup', { error: setupError })
-        setError(describeTwoFactorError(setupError, 'Failed to start setup. Try again.'))
+        setError(describeTwoFactorError(setupError, "Couldn't start setup. Try again."))
       },
     })
   }
@@ -169,7 +171,7 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
             expire(verifyError)
             return
           }
-          setError(describeTwoFactorError(verifyError, 'Failed to verify the code. Try again.'))
+          setError(describeTwoFactorError(verifyError, "Couldn't verify the code. Try again."))
           setCode('')
           requestAnimationFrame(() => document.getElementById(CODE_INPUT_ID)?.focus())
         },
@@ -209,7 +211,7 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
           fullWidth
           onClick={handleStartSetup}
           loading={startSetup.isPending}
-          loadingLabel='Setting up...'
+          loadingLabel='Setting up…'
         >
           Set up authenticator app
         </AuthButton>
@@ -305,25 +307,21 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
         </AuthField>
 
         <label
+          htmlFor={TRUST_DEVICE_ID}
           className={cn(
             'au:flex au:items-center au:gap-2 au:text-[var(--auth-secondary)] au:text-caption',
             busy && 'au:opacity-[var(--auth-disabled)]'
           )}
         >
-          <input
-            ref={trustDeviceRef}
-            type='checkbox'
-            className='au:size-4 au:shrink-0 au:accent-[var(--auth-accent)]'
-            disabled={busy}
-          />
-          Don’t ask again on this device for 30 days
+          <AuthCheckbox id={TRUST_DEVICE_ID} ref={trustDeviceRef} disabled={busy} />
+          Don't ask again on this device for 30 days
         </label>
 
         {notice && <AuthFormMessage type='info'>{notice}</AuthFormMessage>}
 
         <AuthSubmitButton
           loading={busy}
-          loadingLabel={verify.isSuccess ? 'Signing in...' : 'Verifying...'}
+          loadingLabel={verify.isSuccess ? 'Signing in…' : 'Verifying…'}
           disabled={!isComplete}
         >
           {isSetup ? 'Verify and continue' : 'Verify'}

@@ -68,16 +68,6 @@ const DELETED_COLLECTION_OPTIONS = [
   ...CRUNCHBASE_DELETED_COLLECTIONS.map(toCollectionOption),
 ]
 
-const QUERY_WAND_PROMPT = `Generate a Crunchbase Search API "query" array.
-
-Each element is a predicate object: {"type":"predicate","field_id":"...","operator_id":"...","values":[...]}.
-Predicates are combined with AND only; at most 25 are allowed, each with at most 200 values.
-Valid operator_id values: blank, eq, not_eq, gt, gte, lt, lte, starts, contains, not_contains, between, includes, not_includes, includes_all, not_includes_all, domain_eq, not_domain_eq, domain_blank, domain_includes, not_domain_includes.
-"between" takes exactly two values. "blank" takes "true" or "false".
-Use field_ids belonging to the collection being searched — organizations support categories, location_identifiers, founded_on, num_employees_enum, operating_status and rank_org; people support primary_job_title and primary_organization; funding rounds support announced_on, investment_type and money_raised; acquisitions support announced_on, price and acquisition_type.
-
-Return ONLY the JSON array.`
-
 export const CrunchbaseBlock: BlockConfig = {
   type: 'crunchbase',
   hideFromToolbar: true,
@@ -185,11 +175,6 @@ export const CrunchbaseBlock: BlockConfig = {
         '[{"type":"predicate","field_id":"categories","operator_id":"includes","values":["biotechnology"]}]',
       condition: { field: 'operation', value: [...SEARCH_OPERATIONS] },
       required: { field: 'operation', value: [...SEARCH_OPERATIONS] },
-      wandConfig: {
-        enabled: true,
-        prompt: QUERY_WAND_PROMPT,
-        generationType: 'json-array',
-      },
     },
     {
       id: 'entityId',

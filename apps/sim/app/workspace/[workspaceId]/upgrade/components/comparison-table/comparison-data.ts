@@ -1,3 +1,4 @@
+import { formatCount } from '@sim/utils/formatting'
 import { DEFAULT_BILLING_CONCURRENCY_LIMITS } from '@/lib/billing/concurrency-defaults'
 import {
   CREDIT_TIERS,
@@ -18,9 +19,6 @@ function tierByName(name: (typeof CREDIT_TIERS)[number]['name']) {
 
 const PRO_TIER = tierByName('Pro')
 const MAX_TIER = tierByName('Max')
-
-/** Formats a credit count with thousands separators (e.g. 25000 → "25,000"). */
-const formatCredits = (credits: number): string => credits.toLocaleString('en-US')
 
 /** A brand icon rendered in a cell instead of a check/em-dash/text. */
 interface CellIcon {
@@ -83,9 +81,9 @@ export const COMPARISON_SECTIONS: ComparisonSection[] = [
       {
         label: 'Included credits',
         values: [
-          `${formatCredits(DEFAULT_FREE_CREDITS * CREDITS_PER_DOLLAR)} one-time`,
-          `${formatCredits(PRO_TIER.credits)}/month`,
-          `${formatCredits(MAX_TIER.credits)}/month`,
+          `${formatCount(DEFAULT_FREE_CREDITS * CREDITS_PER_DOLLAR)} one-time`,
+          `${formatCount(PRO_TIER.credits)}/month`,
+          `${formatCount(MAX_TIER.credits)}/month`,
           'Custom',
         ],
       },
@@ -97,8 +95,8 @@ export const COMPARISON_SECTIONS: ComparisonSection[] = [
         label: 'Weekly refresh',
         values: [
           false,
-          `+${formatCredits(PRO_TIER.weeklyRefreshCredits)}/week`,
-          `+${formatCredits(MAX_TIER.weeklyRefreshCredits)}/week`,
+          `+${formatCount(PRO_TIER.weeklyRefreshCredits)}/week`,
+          `+${formatCount(MAX_TIER.weeklyRefreshCredits)}/week`,
           false,
         ],
       },
@@ -127,10 +125,10 @@ export const COMPARISON_SECTIONS: ComparisonSection[] = [
       {
         label: 'Concurrent executions',
         values: [
-          DEFAULT_BILLING_CONCURRENCY_LIMITS.free.toLocaleString('en-US'),
-          DEFAULT_BILLING_CONCURRENCY_LIMITS.pro.toLocaleString('en-US'),
-          DEFAULT_BILLING_CONCURRENCY_LIMITS.team.toLocaleString('en-US'),
-          `${DEFAULT_BILLING_CONCURRENCY_LIMITS.enterprise.toLocaleString('en-US')} (customizable)`,
+          formatCount(DEFAULT_BILLING_CONCURRENCY_LIMITS.free),
+          formatCount(DEFAULT_BILLING_CONCURRENCY_LIMITS.pro),
+          formatCount(DEFAULT_BILLING_CONCURRENCY_LIMITS.team),
+          `${formatCount(DEFAULT_BILLING_CONCURRENCY_LIMITS.enterprise)} (customizable)`,
         ],
       },
     ],
@@ -218,15 +216,15 @@ export const COMPARISON_SECTIONS: ComparisonSection[] = [
         values: [false, false, false, true],
       },
       {
-        label: 'SOC2 Compliance',
+        label: 'SOC2 compliance',
         values: [false, false, false, true],
       },
       {
-        label: 'Self-Hosted Enterprise Features',
+        label: 'Self-hosted enterprise features',
         values: [false, false, false, true],
       },
       {
-        label: 'Dedicated Support',
+        label: 'Dedicated support',
         values: [false, false, false, true],
       },
     ],

@@ -96,7 +96,7 @@ function TextListField({
 }: TextListFieldProps) {
   return (
     <div className='flex flex-col gap-1.5'>
-      <Label>{title}</Label>
+      <Label className='text-control'>{title}</Label>
       {items.map((item, index) => (
         <div key={index} className='flex items-center gap-2'>
           {numbered && (
@@ -113,26 +113,26 @@ function TextListField({
             className='min-w-0 flex-1'
           />
           <Button
-            variant='ghost'
+            variant='quiet'
+            size='icon-sm'
+            destructiveHover
+            aria-label={`Remove ${itemName} ${index + 1}`}
             onClick={() => onRemove(index)}
             disabled={disabled}
-            className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
           >
-            <Trash className='size-[14px]' />
-            <span className='sr-only'>
-              Remove {itemName} {index + 1}
-            </span>
+            <Trash className='size-3.5' />
           </Button>
         </div>
       ))}
       <Button
-        variant='ghost'
+        variant='quiet'
+        size='icon-sm'
+        aria-label={`Add ${itemName}`}
         onClick={onAdd}
         disabled={disabled || items.length >= max}
-        className='h-auto self-start p-0'
+        className='self-start'
       >
-        <Plus className='size-[14px]' />
-        <span className='sr-only'>Add {itemName}</span>
+        <Plus className='size-3.5' />
       </Button>
     </div>
   )
@@ -161,7 +161,9 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
   return (
     <>
       <div className='flex flex-col gap-1.5'>
-        <Label id={`${metric.id}-type`}>Type</Label>
+        <Label className='text-control' id={`${metric.id}-type`}>
+          Type
+        </Label>
         <Combobox
           aria-labelledby={`${metric.id}-type`}
           options={KIND_OPTIONS}
@@ -202,7 +204,9 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
             onAdd={() => update({ levels: [...levels, ''] })}
           />
           <div className='flex flex-col gap-1.5'>
-            <Label id={`${metric.id}-min-score`}>Passing level</Label>
+            <Label className='text-control' id={`${metric.id}-min-score`}>
+              Passing level
+            </Label>
             <Combobox
               aria-labelledby={`${metric.id}-min-score`}
               options={[
@@ -222,7 +226,9 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
 
       {kind === 'passfail' && (
         <div className='flex flex-col gap-1.5'>
-          <Label htmlFor={`${metric.id}-min-probability`}>Passing probability</Label>
+          <Label className='text-control' htmlFor={`${metric.id}-min-probability`}>
+            Passing probability
+          </Label>
           <Input
             id={`${metric.id}-min-probability`}
             type='number'
@@ -269,7 +275,9 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
             onAdd={() => update({ labels: [...labels, ''] })}
           />
           <div className='flex flex-col gap-1.5'>
-            <Label id={`${metric.id}-pass-labels`}>Passing labels</Label>
+            <Label className='text-control' id={`${metric.id}-pass-labels`}>
+              Passing labels
+            </Label>
             <Combobox
               aria-labelledby={`${metric.id}-pass-labels`}
               options={labels

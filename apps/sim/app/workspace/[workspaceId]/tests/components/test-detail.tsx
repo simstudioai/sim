@@ -1,17 +1,26 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { toast } from '@sim/emcn'
-import { Columns2, Eye, Pencil, PlayOutline, ShieldCheck } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import { ChipSwitch, toast } from '@sim/emcn'
+import { PlayOutline } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
+import { EmptyState } from '@/components/empty-state/empty-state'
+import { ResourceLoadError } from '@/components/resource-states'
+import { toastError } from '@/lib/api/client/error-toast'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  isNotFoundRead,
+} from '@/lib/api/client/errors'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
+import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   FileViewer,
   type PreviewMode,
+  previewModeOptions,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { TestDashboard } from '@/app/workspace/[workspaceId]/tests/components/test-dashboard'
 import {
   useRefreshWorkflowTest,
@@ -21,8 +30,6 @@ import {
 import { useWorkspaceFileRecord } from '@/hooks/queries/workspace-files'
 import { testRunSelectionKey, useTestRunSelectionStore } from '@/stores/workflow-tests/store'
 
-const FILE_NOT_FOUND_MESSAGE = 'File not found'
-
 interface TestTarget {
   workspaceId: string
   name: string
@@ -31,18 +38,16 @@ interface TestTarget {
 /** Tests run here against the deployed workflows; Sim runs drafts while it edits them. */
 const VERSION = 'deployed' as const
 
-const NEXT_PREVIEW_MODE: Record<PreviewMode, PreviewMode> = {
-  editor: 'split',
-  split: 'preview',
-  preview: 'editor',
-}
-
-/** The test's page: the shared view under a header that switches its mode and runs it. */
+/** The test's page: the shared view under a control bar that switches its mode and runs it. */
 export function TestDetail({ workspaceId, name }: TestTarget) {
   const router = useRouter()
   const query = useWorkflowTest(workspaceId, name)
   const run = useTestRunAction({ workspaceId, name, running: isRunning(query.data) })
   const [previewMode, setPreviewMode] = useState<PreviewMode>('preview')
+  const { hasEditRole } = useUserPermissionsContext()
+  const viewOptions = previewModeOptions({ canEdit: hasEditRole, split: true })
+
+  if (isNotFoundRead(query)) return <ErrorShell title='Test not found' />
 
   return (
     <Resource>
@@ -50,19 +55,21 @@ export function TestDetail({ workspaceId, name }: TestTarget) {
         breadcrumbs={[
           {
             label: 'Tests',
-            icon: ShieldCheck,
             onClick: () => router.push(`/workspace/${workspaceId}/tests`),
           },
           { label: query.data?.test.title ?? name },
         ]}
-        actions={[
-          {
-            text: previewMode === 'editor' ? 'Split' : previewMode === 'split' ? 'Preview' : 'Edit',
-            icon: previewMode === 'editor' ? Columns2 : previewMode === 'split' ? Eye : Pencil,
-            onSelect: () => setPreviewMode((mode) => NEXT_PREVIEW_MODE[mode]),
-          },
-          run,
-        ]}
+      />
+      <Resource.Options
+        aside={
+          <ChipSwitch
+            aria-label='View mode'
+            options={viewOptions}
+            value={previewMode}
+            onChange={setPreviewMode}
+          />
+        }
+        actions={run ? [run] : undefined}
       />
       <TestView workspaceId={workspaceId} name={name} previewMode={previewMode} />
     </Resource>
@@ -73,23 +80,27 @@ interface TestRunActionInput extends TestTarget {
   running: boolean
 }
 
-/** The Run action for one test, shared by the page header and the chat tab. */
+/** The Run action for one test, shared by the page header and the chat tab; `null` for a reader. */
 export function useTestRunAction({ workspaceId, name, running }: TestRunActionInput) {
-  const canEdit = useUserPermissionsContext().canEdit === true
+  const { hasEditRole } = useUserPermissionsContext()
   const runTests = useRunWorkflowTests(workspaceId)
   const unsaved = useTestRunSelectionStore(
     (state) => state.unsavedTests[testRunSelectionKey(workspaceId, name)] === true
   )
   const busy = running || runTests.isPending
+  if (!hasEditRole) return null
   return {
     id: 'run',
     icon: PlayOutline,
-    text: busy ? 'Running...' : unsaved ? 'Unsaved' : 'Run',
-    disabled: !canEdit || busy || unsaved,
+    label: busy ? 'Running…' : 'Run',
+    disabled: busy || unsaved,
+    disabledReason: !busy && unsaved ? 'Save the test to run it' : undefined,
     onSelect: () =>
       runTests.mutate(
         { version: VERSION, names: [name] },
-        { onError: (error) => toast.error(error.message) }
+        {
+          onError: (error) => toastError("Couldn't run test", error),
+        }
       ),
   }
 }
@@ -106,42 +117,42 @@ interface TestViewProps extends TestTarget {
  * A test file shown the way an HTML file is: its source, its results as the preview, or both
  * side by side. The results are what the file declared at its last save. Shared by the test page
  * and its resource tab in Chat. Every save is checked on the server; a refused save keeps the
- * edit and says why above the editor.
+ * edit and says why in a notification that stays until a save lands.
  */
 export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
   const canEdit = useUserPermissionsContext().canEdit === true
   const query = useWorkflowTest(workspaceId, name)
   const refreshTest = useRefreshWorkflowTest(workspaceId, name)
-  const [saveError, setSaveError] = useState<string | null>(null)
   const setUnsaved = useTestRunSelectionStore((state) => state.setUnsaved)
   const testKey = testRunSelectionKey(workspaceId, name)
-  useEffect(() => () => setUnsaved(testKey, false), [setUnsaved, testKey])
+  const saveErrorId = `test-save:${testKey}`
+  useEffect(
+    () => () => {
+      setUnsaved(testKey, false)
+      toast.dismiss(saveErrorId)
+    },
+    [setUnsaved, testKey, saveErrorId]
+  )
   const detail = query.data
   const file = useWorkspaceFileRecord(workspaceId, detail?.test.fileId ?? '', {
     enabled: Boolean(detail),
   })
 
   const error = query.error ?? file.error
-  if (error || file.data === null) {
-    return (
-      <p role='alert' className='p-6 text-small text-[var(--text-error)]'>
-        {error?.message ?? FILE_NOT_FOUND_MESSAGE}
-      </p>
-    )
-  }
+  const loadError = error ? (
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(error, "Couldn't load test")}
+      isRetrying={query.isFetching || file.isFetching}
+      onRetry={() => void (query.error ? query.refetch() : file.refetch())}
+    />
+  ) : null
+  if (isNotFoundRead(query) || file.data === null) return <EmptyState title='Test not found' />
+  if (isBlockingQueryError(query) || isBlockingQueryError(file)) return loadError
   if (!detail || !file.data) return null
 
   return (
     <div className='relative flex min-h-0 flex-1 flex-col'>
-      {saveError && previewMode !== 'preview' && (
-        <div
-          role='alert'
-          className='border-b border-[var(--border)] px-5 py-2.5 text-small text-[var(--text-error)]'
-        >
-          <span className='text-[var(--text-primary)]'>Not saved: </span>
-          <span className='font-mono text-caption whitespace-pre-wrap'>{saveError}</span>
-        </div>
-      )}
+      {loadError}
       <FileViewer
         key={file.data.id}
         file={file.data}
@@ -153,11 +164,11 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
         enableFind
         onDirtyChange={(dirty) => setUnsaved(testKey, dirty)}
         onSaveError={(saveFailure) =>
-          setSaveError(getErrorMessage(saveFailure, 'Failed to save test'))
+          toastError("Couldn't save test", saveFailure, { id: saveErrorId, duration: 0 })
         }
         onSaveStatusChange={(status) => {
           if (status !== 'saved') return
-          setSaveError(null)
+          toast.dismiss(saveErrorId)
           refreshTest()
         }}
       />

@@ -1,19 +1,26 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipCopyInput, ChipInput, ChipTag, toast } from '@sim/emcn'
-import { Link } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
-import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import type { OrganizationDomain } from '@/lib/api/contracts/organization'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { SettingRow } from '@/ee/components/setting-row'
+  ActivityRow,
+  Badge,
+  Chip,
+  ChipConfirmModal,
+  ChipCopyInput,
+  ChipInput,
+  toast,
+} from '@sim/emcn'
+import { Link, ShieldCheck } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsField } from '@/components/settings/settings-field'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { toastError } from '@/lib/api/client/error-toast'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import type { OrganizationDomain } from '@/lib/api/contracts/organization'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   useAddOrganizationDomain,
   useOrganizationDomains,
@@ -21,7 +28,6 @@ import {
   useVerifyOrganizationDomain,
 } from '@/ee/sso/hooks/domains'
 
-/** Ties the "Add a domain" label to its input, so clicking the label focuses it. */
 const ADD_DOMAIN_FIELD_ID = 'sso-add-domain'
 
 interface VerifiedDomainsSectionProps {
@@ -29,77 +35,33 @@ interface VerifiedDomainsSectionProps {
   active?: boolean
 }
 
-interface DomainRowProps {
-  organizationId: string
-  domain: OrganizationDomain
-  onRemove: (domain: OrganizationDomain) => void
+interface DnsRecordProps {
+  domain: OrganizationDomain & { txtRecordValue: string }
 }
 
-function DomainRow({ organizationId, domain, onRemove }: DomainRowProps) {
-  const verifyDomain = useVerifyOrganizationDomain()
-  const isVerified = domain.status === 'verified'
-
-  async function handleVerify() {
-    try {
-      await verifyDomain.mutateAsync({ orgId: organizationId, domainId: domain.id })
-      toast.success(`${domain.domain} verified`)
-    } catch (error) {
-      toast.error(
-        getErrorMessage(error, 'Verification failed. Check the DNS record and try again.')
-      )
-    }
-  }
-
+/** The TXT record a pending domain's owner adds before Verify can pass. */
+function DnsRecord({ domain }: DnsRecordProps) {
   return (
-    <div className='flex flex-col gap-3'>
-      <SettingsResourceRow
-        icon={<Link />}
-        title={domain.domain}
-        description={isVerified ? 'Ownership verified' : 'Awaiting DNS verification'}
-        badge={
-          <ChipTag variant={isVerified ? 'mono' : 'gray'}>
-            {isVerified ? 'Verified' : 'Pending'}
-          </ChipTag>
-        }
-        trailing={
-          <RowActionsMenu
-            label={`${domain.domain} actions`}
-            actions={[{ label: 'Remove', onSelect: () => onRemove(domain), destructive: true }]}
-          />
-        }
-      />
-
-      {/** pl-[46px] indents past SettingsResourceRow's icon gutter (size-9 tile + gap-2.5). */}
-      {!isVerified && domain.txtRecordValue && (
-        <div className='flex flex-col gap-3 pl-[46px]'>
-          <SettingRow
-            label='Host / name'
-            description='Some DNS providers append your zone automatically. If yours does, enter this host with the trailing zone removed.'
-            htmlFor={`${domain.id}-challenge-host`}
-          >
-            <ChipCopyInput
-              id={`${domain.id}-challenge-host`}
-              value={domain.challengeHost}
-              copyLabel='Copy host'
-            />
-          </SettingRow>
-
-          <SettingRow label='Value' htmlFor={`${domain.id}-challenge-value`}>
-            <ChipCopyInput
-              id={`${domain.id}-challenge-value`}
-              value={domain.txtRecordValue}
-              copyLabel='Copy value'
-            />
-          </SettingRow>
-
-          <div>
-            <Chip onClick={handleVerify} disabled={verifyDomain.isPending}>
-              {verifyDomain.isPending ? 'Checking...' : 'Verify'}
-            </Chip>
-          </div>
-        </div>
-      )}
-    </div>
+    <SettingsSection label={`DNS record for ${domain.domain}`}>
+      <SettingsField
+        label='Host / name'
+        htmlFor={`${domain.id}-challenge-host`}
+        hint='If your DNS provider adds your zone, leave it off this host'
+      >
+        <ChipCopyInput
+          id={`${domain.id}-challenge-host`}
+          value={domain.challengeHost}
+          copyLabel='Copy host'
+        />
+      </SettingsField>
+      <SettingsField label='Value' htmlFor={`${domain.id}-challenge-value`}>
+        <ChipCopyInput
+          id={`${domain.id}-challenge-value`}
+          value={domain.txtRecordValue}
+          copyLabel='Copy value'
+        />
+      </SettingsField>
+    </SettingsSection>
   )
 }
 
@@ -110,12 +72,14 @@ export function VerifiedDomainsSection({
   organizationId,
   active = true,
 }: VerifiedDomainsSectionProps) {
-  const { data, isLoading, isError, error, isFetching, refetch } = useOrganizationDomains(
-    organizationId,
-    { enabled: active }
-  )
+  const domainsQuery = useOrganizationDomains(organizationId, { enabled: active })
+  const { error, isFetching, refetch } = domainsQuery
+  const data = readableData(domainsQuery)
   const addDomain = useAddOrganizationDomain()
   const removeDomain = useRemoveOrganizationDomain()
+  const verifyDomain = useVerifyOrganizationDomain()
+  /** Each row's own check, so verifying a second domain never re-enables the first. */
+  const [verifyingIds, setVerifyingIds] = useState<ReadonlySet<string>>(() => new Set())
 
   const [newDomain, setNewDomain] = useState('')
   const [pendingRemovalId, setPendingRemovalId] = useState<string | null>(null)
@@ -133,21 +97,34 @@ export function VerifiedDomainsSection({
     try {
       await addDomain.mutateAsync({ orgId: organizationId, body: { domain: value } })
       setNewDomain((current) => (current.trim() === value ? '' : current))
-      toast.success(`${value} added. Add the DNS record, then verify.`)
+      toast.success(`${value} added`)
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to add domain'))
+      toastError("Couldn't add domain", error)
+    }
+  }
+
+  async function handleVerify(domain: OrganizationDomain) {
+    setVerifyingIds((current) => new Set(current).add(domain.id))
+    try {
+      await verifyDomain.mutateAsync({ orgId: organizationId, domainId: domain.id })
+      toast.success(`${domain.domain} verified`)
+    } catch (error) {
+      toast.error("Couldn't verify domain", {
+        description: getUserFacingErrorMessage(error, 'Check the DNS record and try again'),
+      })
+    } finally {
+      setVerifyingIds((current) => {
+        const next = new Set(current)
+        next.delete(domain.id)
+        return next
+      })
     }
   }
 
   async function handleConfirmRemove() {
     if (!pendingRemoval) return
-    try {
-      await removeDomain.mutateAsync({ orgId: organizationId, domainId: pendingRemoval.id })
-      setPendingRemovalId(null)
-      toast.success(`${pendingRemoval.domain} removed`)
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to remove domain'))
-    }
+    await removeDomain.mutateAsync({ orgId: organizationId, domainId: pendingRemoval.id })
+    toast.success(`${pendingRemoval.domain} removed`)
   }
 
   /** Single source of truth for both the Add chip and the Enter shortcut. */
@@ -155,13 +132,66 @@ export function VerifiedDomainsSection({
 
   return (
     <>
-      <SettingsSection label='Verified domains'>
-        <div className='flex flex-col gap-4.5'>
-          <SettingRow
-            label='Add a domain'
-            description='Verify ownership with a DNS record before using a domain for SSO or provisioning.'
-            htmlFor={ADD_DOMAIN_FIELD_ID}
-          >
+      <div className='flex flex-col gap-6'>
+        {error && (
+          <QueryLoadError
+            query={{ error, isFetching, refetch }}
+            fallback="Couldn't load verified domains"
+          />
+        )}
+        {data && (
+          <>
+            <SettingsList title='Verified domains' empty='No domains yet'>
+              {domains.map((domain) => {
+                const isVerified = domain.status === 'verified'
+                const checking = verifyingIds.has(domain.id)
+                return (
+                  <ActivityRow
+                    key={domain.id}
+                    readOnly
+                    leading={<Link />}
+                    title={domain.domain}
+                    textMetadata={
+                      <Badge variant={isVerified ? 'green' : 'gray'} dot={isVerified}>
+                        {isVerified ? 'Verified' : 'Pending'}
+                      </Badge>
+                    }
+                    actions={
+                      <SettingsRowActions
+                        subject={domain.domain}
+                        actions={[
+                          deleteAction(() => setPendingRemovalId(domain.id), { label: 'Remove' }),
+                          ...(!isVerified && domain.txtRecordValue
+                            ? [
+                                {
+                                  label: checking ? 'Checking…' : 'Verify',
+                                  icon: ShieldCheck,
+                                  primary: true,
+                                  disabled: checking,
+                                  onSelect: () => void handleVerify(domain),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                    }
+                  />
+                )
+              })}
+            </SettingsList>
+            {domains.map((domain) =>
+              domain.status !== 'verified' && domain.txtRecordValue ? (
+                <DnsRecord
+                  key={domain.id}
+                  domain={{ ...domain, txtRecordValue: domain.txtRecordValue }}
+                />
+              ) : null
+            )}
+          </>
+        )}
+
+        {data && (
+          <SettingsSection label='Add a domain'>
             <form
               className='flex items-center gap-2'
               onSubmit={(event) => {
@@ -171,58 +201,33 @@ export function VerifiedDomainsSection({
             >
               <ChipInput
                 id={ADD_DOMAIN_FIELD_ID}
+                aria-label='Add a domain'
                 value={newDomain}
                 onChange={(event) => setNewDomain(event.target.value)}
-                placeholder='acme.com'
+                placeholder='company.com'
                 className='min-w-0 flex-1'
               />
-              <Chip type='submit' variant='primary' disabled={!canAddDomain}>
-                {addDomain.isPending ? 'Adding...' : 'Add domain'}
+              <Chip type='submit' variant='border-shadow' disabled={!canAddDomain}>
+                {addDomain.isPending ? 'Adding…' : 'Add domain'}
               </Chip>
             </form>
-          </SettingRow>
-
-          {isLoading ? (
-            <SettingsEmptyState variant='inline'>Loading domains...</SettingsEmptyState>
-          ) : data === undefined && isError ? (
-            <SettingsQueryErrorState
-              error={error}
-              fallback='Failed to load verified domains'
-              isRetrying={isFetching}
-              onRetry={() => void refetch()}
-              variant='inline'
-            />
-          ) : domains.length === 0 ? (
-            <SettingsEmptyState variant='inline'>No domains yet.</SettingsEmptyState>
-          ) : (
-            <div className='flex flex-col gap-4'>
-              {domains.map((domain) => (
-                <DomainRow
-                  key={domain.id}
-                  organizationId={organizationId}
-                  domain={domain}
-                  onRemove={(domain) => setPendingRemovalId(domain.id)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </SettingsSection>
+          </SettingsSection>
+        )}
+      </div>
 
       <ChipConfirmModal
         open={active && pendingRemoval !== null}
         onOpenChange={(open) => !open && setPendingRemovalId(null)}
         title='Remove domain'
         text={[
-          'Remove ',
+          'Anyone on ',
           { text: pendingRemoval?.domain ?? '', bold: true },
-          '? This immediately disables SSO sign-in for anyone on that domain.',
+          ' stops signing in through SSO immediately',
         ]}
         confirm={{
           label: 'Remove',
           onClick: handleConfirmRemove,
-          pending: removeDomain.isPending,
-          pendingLabel: 'Removing...',
+          pendingLabel: 'Removing…',
         }}
       />
     </>

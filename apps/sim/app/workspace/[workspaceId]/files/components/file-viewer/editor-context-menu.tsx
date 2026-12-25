@@ -1,14 +1,13 @@
 'use client'
 
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-  DropdownMenuTrigger,
+  PositionedMenu,
 } from '@sim/emcn'
 import { Blimp, Clipboard, Duplicate, Scissors, SelectAll } from '@sim/emcn/icons'
+import { formatShortcut } from '@/lib/core/utils/platform'
 
 interface EditorContextMenuProps {
   isOpen: boolean
@@ -39,69 +38,48 @@ export function EditorContextMenu({
   onAddToChat,
 }: EditorContextMenuProps) {
   return (
-    <DropdownMenu open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <div
-          style={{
-            position: 'fixed',
-            left: `${position.x}px`,
-            top: `${position.y}px`,
-            width: '1px',
-            height: '1px',
-            pointerEvents: 'none',
-          }}
-          tabIndex={-1}
-          aria-hidden
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align='start'
-        side='bottom'
-        sideOffset={2}
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        {onAddToChat && (
-          <>
-            <DropdownMenuItem disabled={!hasSelection} onSelect={onAddToChat}>
-              <Blimp />
-              Add to Chat
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        )}
-        {canEdit && (
-          <DropdownMenuItem disabled={!hasSelection} onSelect={onCut}>
-            <Scissors />
-            Cut
-            <DropdownMenuShortcut>⌘X</DropdownMenuShortcut>
+    <PositionedMenu open={isOpen} position={position} onClose={onClose} sideOffset={2}>
+      {onAddToChat && (
+        <>
+          <DropdownMenuItem disabled={!hasSelection} onSelect={onAddToChat}>
+            <Blimp />
+            Add to chat
           </DropdownMenuItem>
-        )}
-        <DropdownMenuItem disabled={!hasSelection} onSelect={onCopy}>
-          <Duplicate />
-          Copy
-          <DropdownMenuShortcut>⌘C</DropdownMenuShortcut>
+          <DropdownMenuSeparator />
+        </>
+      )}
+      {canEdit && (
+        <DropdownMenuItem disabled={!hasSelection} onSelect={onCut}>
+          <Scissors />
+          Cut
+          <DropdownMenuShortcut>{formatShortcut('X')}</DropdownMenuShortcut>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onCopyAll}>
-          <Duplicate />
-          Copy all
-        </DropdownMenuItem>
-        {canEdit && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onPaste}>
-              <Clipboard />
-              Paste
-              <DropdownMenuShortcut>⌘V</DropdownMenuShortcut>
-            </DropdownMenuItem>
-          </>
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onSelectAll}>
-          <SelectAll />
-          Select all
-          <DropdownMenuShortcut>⌘A</DropdownMenuShortcut>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      )}
+      <DropdownMenuItem disabled={!hasSelection} onSelect={onCopy}>
+        <Duplicate />
+        Copy
+        <DropdownMenuShortcut>{formatShortcut('C')}</DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={onCopyAll}>
+        <Duplicate />
+        Copy all
+      </DropdownMenuItem>
+      {canEdit && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={onPaste}>
+            <Clipboard />
+            Paste
+            <DropdownMenuShortcut>{formatShortcut('V')}</DropdownMenuShortcut>
+          </DropdownMenuItem>
+        </>
+      )}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onSelect={onSelectAll}>
+        <SelectAll />
+        Select all
+        <DropdownMenuShortcut>{formatShortcut('A')}</DropdownMenuShortcut>
+      </DropdownMenuItem>
+    </PositionedMenu>
   )
 }

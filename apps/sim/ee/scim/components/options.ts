@@ -14,13 +14,12 @@ export const SETTING_TOGGLES = [
   {
     key: 'lockManualMembership',
     label: 'Lock managed membership',
-    description: 'Prevent manual changes to members and access your identity provider manages.',
+    description: 'Prevent manual changes to members and access your identity provider manages',
   },
   {
     key: 'disableJit',
     label: 'Disable just-in-time provisioning',
-    description:
-      'Prevent SSO from adding new organization members. Existing members can still sign in.',
+    description: 'Prevent SSO from adding new members. Existing members can still sign in.',
   },
 ] as const
 

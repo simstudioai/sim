@@ -563,17 +563,12 @@ export const fileUtilsMockFns = {
     const extension = getExtensionFromMimeType(contentType)
     return extension ? `${fileName}.${extension}` : fileName
   }),
-  mockFormatFileSize: vi.fn(
-    (bytes: number, options?: { includeBytes?: boolean; precision?: number }) => {
-      if (bytes === 0) return '0 Bytes'
-      const k = 1024
-      const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB']
-      const precision = options?.precision ?? 1
-      const i = Math.floor(Math.log(bytes) / Math.log(k))
-      if (i === 0 && !(options?.includeBytes ?? false)) return '0 Bytes'
-      return `${Number.parseFloat((bytes / k ** i).toFixed(precision))} ${sizes[i]}`
-    }
-  ),
+  mockFormatFileSize: vi.fn((bytes: number, options?: { precision?: number }) => {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
+    const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), sizes.length - 1)
+    return `${Number.parseFloat((bytes / 1024 ** i).toFixed(options?.precision ?? 1))} ${sizes[i]}`
+  }),
   mockValidateKnowledgeBaseFile: vi.fn(
     (file: { size: number; name: string }, maxSizeBytes: number = 100 * 1024 * 1024) => {
       if (file.size > maxSizeBytes) {

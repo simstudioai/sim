@@ -59,7 +59,7 @@ export function ConnectorApiKeyInput({
       {isFocused && (
         <div
           aria-hidden
-          className='pointer-events-none absolute inset-0 flex items-center overflow-hidden px-2 text-sm text-[var(--text-body)]'
+          className='pointer-events-none absolute inset-0 flex items-center overflow-hidden px-2 text-sm text-[var(--text-primary)]'
         >
           <div
             ref={(element) => {

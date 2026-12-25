@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
 import type {
   ColumnDefinition,
   TableDefinition,
@@ -42,6 +43,12 @@ interface FetchNextPageResult {
 export interface UseTableReturn {
   tableData: TableDefinition | undefined
   isLoadingTable: boolean
+  /** The table read failed, or null. Set on a failed background refetch too, while `tableData` stays. */
+  tableError: Error | null
+  /** The server answered 404, or the read succeeded with no table. */
+  isTableNotFound: boolean
+  isFetchingTable: boolean
+  refetchTable: () => void
   /** Flattened across every fetched infinite-query page. */
   rows: TableRow[]
   /** Filter-scoped total row count (server COUNT(*) for the active filter); null until loaded. */
@@ -55,11 +62,14 @@ export interface UseTableReturn {
   filter: TablePredicate | null
   isLoadingRows: boolean
   /**
-   * Why the first page of rows failed to load (e.g. a filter the server
-   * rejects), or null. Without it a rejected query is indistinguishable from
-   * an empty result.
+   * Why the rows read failed (e.g. a filter the server rejects), or null. A
+   * failed next page is not reported here: the caller of `fetchNextPage` gets it.
    */
   rowsError: Error | null
+  /** The rows read failed with nothing usable to show, so `rows` is empty. */
+  rowsBlocked: boolean
+  /** A retry of the failed read is in flight. */
+  isFetchingRows: boolean
   refetchRows: () => void
   /**
    * The resolved value's `hasNextPage` reflects the post-fetch cache state —
@@ -97,7 +107,18 @@ export interface UseTableReturn {
  */
 export function useTable({ workspaceId, tableId, queryOptions }: UseTableParams): UseTableReturn {
   const queryClient = useQueryClient()
-  const { data: tableData, isLoading: isLoadingTable } = useTableQuery(workspaceId, tableId)
+  const tableQuery = useTableQuery(workspaceId, tableId)
+  const tableBlocked = isBlockingQueryError(tableQuery)
+  const tableData = tableBlocked ? undefined : tableQuery.data
+  const isLoadingTable = tableQuery.isLoading
+  const tableError = tableQuery.error
+  const isTableNotFound =
+    (tableBlocked && isApiClientError(tableError) && tableError.status === 404) ||
+    (tableQuery.isSuccess && !tableQuery.data)
+  const { refetch: refetchTableQuery } = tableQuery
+  const refetchTable = useCallback(() => {
+    void refetchTableQuery()
+  }, [refetchTableQuery])
 
   // Applied filters outlive the schema they were built against: converting a
   // column to `select`, or toggling its `multiple`, can strand an operator the
@@ -109,15 +130,7 @@ export function useTable({ workspaceId, tableId, queryOptions }: UseTableParams)
     [queryOptions.filter, tableData?.schema?.columns]
   )
 
-  const {
-    data: rowsData,
-    isLoading: isLoadingRows,
-    error: rowsQueryError,
-    refetch,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useInfiniteTableRows({
+  const rowsQuery = useInfiniteTableRows({
     workspaceId,
     tableId,
     pageSize: TABLE_LIMITS.MAX_QUERY_LIMIT,
@@ -125,15 +138,25 @@ export function useTable({ workspaceId, tableId, queryOptions }: UseTableParams)
     sort: queryOptions.sort,
     enabled: Boolean(workspaceId && tableId),
   })
+  const {
+    isLoading: isLoadingRows,
+    error: rowsQueryError,
+    isFetching: isFetchingRows,
+    isFetchNextPageError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = rowsQuery
+  const rowsBlocked = isBlockingQueryError(rowsQuery)
+  const rowsData = rowsBlocked ? undefined : rowsQuery.data
 
   const rows = useMemo<TableRow[]>(
     () => rowsData?.pages.flatMap((p) => p.rows) ?? [],
     [rowsData?.pages]
   )
 
-  // Only a failed first page leaves the grid with nothing to show; a failed
-  // next page or background refetch keeps the rows already loaded.
-  const rowsError = rowsData === undefined ? rowsQueryError : null
+  const rowsError = rowsBlocked || !isFetchNextPageError ? rowsQueryError : null
 
   // Server-side COUNT(*) for the active filter (page 0 only). Null until the first page lands;
   // callers fall back to the table's unfiltered `rowCount`. This is the true "select all" total —
@@ -165,7 +188,7 @@ export function useTable({ workspaceId, tableId, queryOptions }: UseTableParams)
       if (!hasMoreTableRows(pages)) break
       const result = await fetchNextPage()
       if (result.status === 'error') {
-        throw result.error ?? new Error('Failed to load table rows')
+        throw result.error ?? new Error("Couldn't load rows")
       }
       const after = queryClient.getQueryData(opts.queryKey)?.pages.length ?? 0
       if (after <= pages.length) {
@@ -197,7 +220,7 @@ export function useTable({ workspaceId, tableId, queryOptions }: UseTableParams)
         if (countLoadedTableRows(pages) > maxRows || !hasMoreTableRows(pages)) break
         const result = await fetchNextPage()
         if (result.status === 'error') {
-          throw result.error ?? new Error('Failed to load table rows')
+          throw result.error ?? new Error("Couldn't load rows")
         }
         const after = queryClient.getQueryData(opts.queryKey)?.pages.length ?? 0
         if (after <= pages.length) {
@@ -218,7 +241,7 @@ export function useTable({ workspaceId, tableId, queryOptions }: UseTableParams)
   const fetchNextPageWrapped = useCallback(async () => {
     const result = await fetchNextPage()
     if (result.status === 'error') {
-      throw result.error ?? new Error('Failed to fetch next page')
+      throw result.error ?? new Error("Couldn't load more rows")
     }
     return { hasNextPage: Boolean(result.hasNextPage) }
   }, [fetchNextPage])
@@ -271,11 +294,17 @@ export function useTable({ workspaceId, tableId, queryOptions }: UseTableParams)
   return {
     tableData,
     isLoadingTable,
+    tableError,
+    isTableNotFound,
+    isFetchingTable: tableQuery.isFetching,
+    refetchTable,
     rows,
     rowTotal,
     filter,
     isLoadingRows,
     rowsError,
+    rowsBlocked,
+    isFetchingRows,
     refetchRows,
     fetchNextPage: fetchNextPageWrapped,
     hasNextPage: Boolean(hasNextPage),

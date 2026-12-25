@@ -335,7 +335,7 @@ export function createBlockEventHandlers(
     options: { success: boolean; output?: unknown; error?: string }
   ): BlockLog => ({
     blockId: data.blockId,
-    blockName: data.blockName || 'Unknown Block',
+    blockName: data.blockName || 'Unknown block',
     blockType: data.blockType || 'unknown',
     input: data.input || {},
     output: options.output ?? {},
@@ -421,7 +421,7 @@ export function createBlockEventHandlers(
       workflowId,
       blockId: data.blockId,
       executionId: executionIdRef.current,
-      blockName: data.blockName || 'Unknown Block',
+      blockName: data.blockName || 'Unknown block',
       blockType: data.blockType || 'unknown',
       isRunning: true,
       ...extractIterationFields(data),
@@ -834,10 +834,10 @@ export function addExecutionErrorConsoleEntry(
     blockId: isPreExecutionError ? 'validation' : isTimeout ? 'timeout-error' : 'execution-error',
     executionId: params.executionId,
     blockName: isPreExecutionError
-      ? 'Workflow Validation'
+      ? 'Workflow validation'
       : isTimeout
-        ? 'Timeout Error'
-        : 'Run Error',
+        ? 'Timeout error'
+        : 'Run error',
     blockType: isPreExecutionError ? 'validation' : 'error',
   })
 }
@@ -889,7 +889,7 @@ export function addHttpErrorConsoleEntry(
     workflowId: params.workflowId,
     blockId: isValidationError ? 'validation' : 'execution-error',
     executionId: params.executionId,
-    blockName: isValidationError ? 'Workflow Validation' : 'Run Error',
+    blockName: isValidationError ? 'Workflow validation' : 'Run error',
     blockType: isValidationError ? 'validation' : 'error',
   })
 }
@@ -919,7 +919,7 @@ function addCancelledConsoleEntry(addConsole: AddConsoleFn, params: CancelledCon
     workflowId: params.workflowId,
     blockId: 'cancelled',
     executionId: params.executionId,
-    blockName: 'Run Cancelled',
+    blockName: 'Run cancelled',
     blockType: 'cancelled',
   })
 }

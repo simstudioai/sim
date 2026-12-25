@@ -19,6 +19,7 @@ import {
   cn,
   disclosureChevronClass,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { isUserFileDisplayMetadata } from '@/lib/core/utils/user-file'
 import {
@@ -26,10 +27,8 @@ import {
   type LargeArrayManifest,
 } from '@/lib/execution/payloads/large-array-manifest-metadata'
 import { isLargeValueRef, type LargeValueRef } from '@/lib/execution/payloads/large-value-ref'
-import {
-  BADGE_STYLE,
-  ROW_STYLES,
-} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/types'
+import { StatusText } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
+import { ROW_STYLES } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/types'
 
 type ValueType = 'null' | 'undefined' | 'array' | 'string' | 'number' | 'boolean' | 'object'
 
@@ -66,30 +65,29 @@ const CONFIG = {
  * text and the value already state, and left red — the only signal that matters
  * — competing with decoration. Red stays; nothing else is coloured.
  */
-const VALUE_TYPE_BADGE_VARIANT = 'gray-secondary' as const
+const VALUE_TYPE_BADGE_VARIANT = 'gray' as const
 
 /**
  * Styling constants for the output tree — the same chip as a log row.
  *
- * `row` overrides the pill's fixed `h-[30px]` with `h-auto min-h-[30px]`: a
+ * `row` overrides the pill's fixed `h-7.5` with `h-auto min-h-7.5`: a
  * wrapped value grows past one line.
  */
 const STYLES = {
   row: cn(
     'group flex cursor-pointer transition-colors',
     chipGeometryClass,
-    '-mx-2 h-auto min-h-[30px]',
+    '-mx-2 h-auto min-h-7.5',
     chipHoverSurfaceClass
   ),
   chevron: disclosureChevronClass,
-  keyName: 'text-sm text-[var(--text-body)]',
-  badge: BADGE_STYLE,
+  keyName: 'text-sm text-[var(--text-primary)]',
   summary: 'text-sm text-[var(--text-muted)]',
   indent: ROW_STYLES.nested,
-  value: 'min-w-0 py-0.5 text-sm text-[var(--text-body)]',
+  value: 'min-w-0 py-0.5 text-sm text-[var(--text-primary)]',
   emptyValue: 'py-0.5 text-sm text-[var(--text-muted)]',
-  matchHighlight: 'bg-yellow-200/60 dark:bg-yellow-500/40',
-  currentMatchHighlight: 'bg-orange-400',
+  matchHighlight: 'bg-[var(--highlight-search)]',
+  currentMatchHighlight: 'bg-[var(--highlight-search-active)]',
 } as const
 
 const EMPTY_MATCH_INDICES: number[] = []
@@ -112,7 +110,7 @@ function getLargeArrayManifestDisplayValue(manifest: LargeArrayManifest): unknow
   const remainingCount = manifest.totalCount - preview.length
   return [
     ...preview,
-    `[... ${remainingCount.toLocaleString()} more item${remainingCount === 1 ? '' : 's'}]`,
+    `[… ${formatCount(remainingCount)} more item${remainingCount === 1 ? '' : 's'}]`,
   ]
 }
 
@@ -429,9 +427,7 @@ const StructuredNode = memo(function StructuredNode({
         aria-expanded={isExpanded}
       >
         <span className={cn(STYLES.keyName, isError && 'text-[var(--text-error)]')}>{name}</span>
-        <Badge variant={badgeVariant} className={STYLES.badge}>
-          {type}
-        </Badge>
+        <Badge variant={badgeVariant}>{type}</Badge>
         {!isExpanded && collapsedSummary && (
           <span className={STYLES.summary}>{collapsedSummary}</span>
         )}
@@ -689,9 +685,7 @@ function VirtualizedRow({
           <span className={cn(STYLES.keyName, row.isError && 'text-[var(--text-error)]')}>
             {row.key}
           </span>
-          <Badge variant={badgeVariant} className={STYLES.badge}>
-            {row.valueType}
-          </Badge>
+          <Badge variant={badgeVariant}>{row.valueType}</Badge>
           {!row.isExpanded && row.collapsedSummary && (
             <span className={STYLES.summary}>{row.collapsedSummary}</span>
           )}
@@ -938,9 +932,7 @@ export const StructuredOutput = memo(function StructuredOutput({
       <div ref={setContainerRef} className={containerClass}>
         <div className={STYLES.row}>
           <span className={STYLES.keyName}>running</span>
-          <Badge variant='green' className={STYLES.badge}>
-            Running
-          </Badge>
+          <StatusText tone='active'>Running</StatusText>
         </div>
       </div>
     )

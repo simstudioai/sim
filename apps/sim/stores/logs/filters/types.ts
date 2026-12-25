@@ -39,15 +39,3 @@ export type CoreTriggerType = (typeof CORE_TRIGGER_TYPES)[number]
 export const TEST_TRIGGER = 'test' as const satisfies CoreTriggerType
 
 export type TriggerType = CoreTriggerType | 'all' | (string & {})
-
-type LogViewMode = 'logs' | 'dashboard'
-
-/**
- * Non-URL logs view state. The filter state itself (time range, level,
- * workflows, folders, triggers, search) lives in the URL via nuqs
- * (`useLogFilters`); only the view-mode toggle is kept in this store.
- */
-export interface LogViewState {
-  viewMode: LogViewMode
-  setViewMode: (viewMode: LogViewMode) => void
-}

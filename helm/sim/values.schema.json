@@ -484,10 +484,6 @@
               "type": "string",
               "description": "Azure deployment name serving the configured KB embedding model (used only when AZURE_OPENAI_* credentials are set)."
             },
-            "WAND_OPENAI_MODEL_NAME": {
-              "type": "string",
-              "description": "Azure OpenAI deployment AI field generation runs on when AZURE_OPENAI_* is set (default gpt-4o)."
-            },
             "OCR_AZURE_ENDPOINT": {
               "type": "string",
               "description": "Azure Mistral OCR service endpoint."

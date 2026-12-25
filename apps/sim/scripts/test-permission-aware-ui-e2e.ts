@@ -186,13 +186,15 @@ async function run() {
       await check(`${viewer}: knowledge base uploads`, async () => {
         await visit(page, workspaceId, `/knowledge/${knowledgeBaseId}`)
         await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
-        await expect(page.getByRole('button', { name: 'New connector' })).toBeVisible()
-        await expect(page.getByRole('button', { name: 'New documents' })).toHaveCount(offered * 2)
+        await expect(page.getByRole('button', { name: 'Add source' })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Upload documents' })).toHaveCount(
+          offered * 2
+        )
         await capture(page, `${viewer}-knowledge-base`)
       })
 
       await check(`${viewer}: connector choices`, async () => {
-        await page.getByRole('button', { name: 'New connector' }).click()
+        await page.getByRole('button', { name: 'Add source' }).click()
         const dialog = page.getByRole('dialog')
         await expect(dialog.getByText('Notion', { exact: true })).toBeVisible()
         await expect(dialog.getByRole('button', { name: 'Discord', exact: true })).toHaveCount(
@@ -204,7 +206,7 @@ async function run() {
       await check(`${viewer}: a request in place of a blocked connector's form`, async () => {
         const dialog = page
           .getByRole('dialog')
-          .filter({ has: page.getByPlaceholder('Search sources...') })
+          .filter({ has: page.getByPlaceholder('Search sources…') })
         const request = dialog.getByRole('button', { name: 'Request access to Discord' })
         await expect(request).toHaveCount(1 - offered)
         await expect(dialog.getByRole('button', { name: 'Request access to Notion' })).toHaveCount(
@@ -216,7 +218,7 @@ async function run() {
         const pending = dialog.getByRole('link', { name: 'View request for Discord' })
         await expect(pending).toBeVisible()
         await expect(request).toHaveCount(0)
-        await dialog.getByPlaceholder('Search sources...').fill('discord')
+        await dialog.getByPlaceholder('Search sources…').fill('discord')
         await expect(pending).toBeVisible()
         await capture(page, `${viewer}-requested-connector`)
       })
@@ -225,13 +227,13 @@ async function run() {
         await visit(page, workspaceId, `/knowledge/${knowledgeBaseId}?addConnector=discord`)
         const dialog = page.getByRole('dialog')
         await expect(dialog).toBeVisible()
-        await expect(dialog.getByPlaceholder('Search sources...')).toHaveCount(1 - offered)
+        await expect(dialog.getByPlaceholder('Search sources…')).toHaveCount(1 - offered)
       })
 
       await check(`${viewer}: upload field when creating a base`, async () => {
         await visit(page, workspaceId, '/knowledge')
         await expect(page.getByText('Handbook')).toBeVisible({ timeout: 180_000 })
-        await page.getByRole('button', { name: 'New base' }).first().click()
+        await page.getByRole('button', { name: 'New knowledge base' }).first().click()
         const dialog = page.getByRole('dialog')
         await expect(dialog.getByText('Chunking strategy')).toBeVisible()
         await expect(dialog.getByText('Upload documents')).toHaveCount(offered)
@@ -268,7 +270,7 @@ async function run() {
           await access.scrollIntoViewIfNeeded({ timeout: 180_000 })
           await expect(access).toHaveAccessibleName('Fal.ai: Allowed')
           await access.click()
-          await page.getByRole('menuitem', { name: 'Unavailable' }).click()
+          await page.getByRole('menuitemradio', { name: 'Unavailable' }).click()
           await capture(page, 'admin-providers')
           await page.getByRole('button', { name: 'Save' }).click()
           await expect
@@ -289,12 +291,11 @@ async function run() {
         await expect(page.getByRole('button', { name: 'Import CSV' })).toHaveCount(offered)
       })
 
-      await check(`${viewer}: log export and cost`, async () => {
+      await check(`${viewer}: log cost`, async () => {
         await visit(page, workspaceId, '/logs')
         await expect(page.getByRole('button', { name: 'Dashboard' })).toBeVisible({
           timeout: 180_000,
         })
-        await expect(page.getByRole('button', { name: 'Export' })).toHaveCount(offered)
         await expect(page.getByText('Cost', { exact: true })).toHaveCount(offered)
       })
 
@@ -338,10 +339,10 @@ async function run() {
           await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
           return discovered.json()
         }
-        const newConnector = page.getByRole('button', { name: 'New connector' })
+        const newConnector = page.getByRole('button', { name: 'Add source' })
         const picker = page
           .getByRole('dialog')
-          .filter({ has: page.getByPlaceholder('Search sources...') })
+          .filter({ has: page.getByPlaceholder('Search sources…') })
 
         await check('restricted: an approval while the list is open', async () => {
           await restrict({})
@@ -376,7 +377,7 @@ async function run() {
           await visit(page, workspaceId, `/knowledge/${knowledgeBaseId}`)
           await expect(page.getByText('No documents yet')).toBeVisible({ timeout: 180_000 })
           await newConnector.click()
-          const retry = picker.getByRole('button', { name: 'Try again' })
+          const retry = picker.getByRole('button', { name: 'Retry' })
           await expect(retry).toBeVisible()
           await page.unroute(discovery)
           await page.route(discovery, async (route) => {
@@ -416,8 +417,8 @@ async function run() {
           await openBase()
           await newConnector.click()
           await expect(picker.getByText('Notion', { exact: true })).toBeVisible()
-          await picker.getByPlaceholder('Search sources...').fill('discord')
-          await expect(picker.getByText('No sources found')).toBeVisible()
+          await picker.getByPlaceholder('Search sources…').fill('discord')
+          await expect(picker.getByText('No matching sources')).toBeVisible()
         })
       }
       await context.close()

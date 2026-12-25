@@ -2,24 +2,28 @@
 
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import {
-  Checkbox,
+  ActivityRow,
+  CheckboxRow,
   Chip,
   ChipCombobox,
-  ChipInput,
+  ChipDropdown,
   ChipModal,
   ChipModalBody,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
   type ComboboxOption,
+  EmptyLine,
   OverflowText,
+  SearchField,
 } from '@sim/emcn'
-import { ArrowLeft, ChevronDown, ChevronRight, Plus, Search } from '@sim/emcn/icons'
+import { ArrowLeft, Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { RequestAccessAction } from '@/components/access-requests/request-access-action'
 import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-knowledge-connector-access'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
@@ -42,7 +46,6 @@ import {
   ConnectServiceAccountModal,
   useServiceAccountConnectTarget,
 } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
 import { ConnectorApiKeyInput } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/add-connector-modal/connector-api-key-input'
 import {
   derivedAclCapFieldIds,
@@ -61,12 +64,7 @@ import {
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/consts'
 import { useConnectorConfigFields } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-config-fields'
 import { useConnectorScope } from '@/app/workspace/[workspaceId]/knowledge/[id]/hooks/use-connector-scope'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { withBrandIcon } from '@/blocks/brand-icon'
+import { BrandIcon, withBrandIcon } from '@/blocks/brand-icon'
 import {
   getConnectorApiKeyConfig,
   isConnectorCredentialTypeAllowed,
@@ -201,7 +199,6 @@ export function AddConnectorModal({
   const [disabledTagIds, setDisabledTagIds] = useState<Set<string>>(
     () => new Set(draft?.disabledTagIds)
   )
-  const [showMetadata, setShowMetadata] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showOAuthModal, setShowOAuthModal] = useState(false)
   const [serviceAccountField, setServiceAccountField] = useState<'browsing' | 'content' | null>(
@@ -329,17 +326,19 @@ export function AddConnectorModal({
 
   const browsePersonalAccounts =
     isMembersMode && (selectedType === 'jira' || selectedType === 'confluence')
-  const {
-    data: rawCredentials = [],
-    isLoading: credentialsLoading,
-    isFetching: credentialsFetching,
-    error: credentialsError,
-    refetch: refetchCredentials,
-  } = useOAuthCredentials(connectorProviderId ?? undefined, {
+  const credentialsQuery = useOAuthCredentials(connectorProviderId ?? undefined, {
     enabled: Boolean(connectorConfig) && !isApiKeyMode,
     purpose: browsePersonalAccounts ? 'browsing' : undefined,
     ...owner,
   })
+  const {
+    isLoading: credentialsLoading,
+    isFetching: credentialsFetching,
+    error: credentialsError,
+    refetch: refetchCredentials,
+  } = credentialsQuery
+  const credentialsBlocked = isBlockingQueryError(credentialsQuery)
+  const rawCredentials = (credentialsBlocked ? undefined : credentialsQuery.data) ?? []
 
   useCredentialRefreshTriggers(refetchCredentials, connectorProviderId ?? '', scope)
 
@@ -447,14 +446,6 @@ export function AddConnectorModal({
     setShowOAuthModal(true)
   }
 
-  const isOptionalSetupField = (field: ConnectorConfigField) =>
-    (isSearchIndex || connectorConfig?.supportedAccessModes?.length === 1) &&
-    field.setupGroup === 'options' &&
-    Boolean(connectorConfig && !isConnectorFieldRequired(field, connectorConfig, access.accessMode))
-  const hasOptionalSetupFields = connectorConfig?.configFields.some(
-    (field) =>
-      isOptionalSetupField(field) && isFieldVisible(field) && !hiddenCapFieldIds.has(field.id)
-  )
   const configFieldsProps: Omit<ConnectorConfigFieldsProps, 'isFieldVisible'> | null =
     connectorConfig
       ? {
@@ -513,13 +504,11 @@ export function AddConnectorModal({
           isLoading={credentialsLoading}
           disabled={isCreating}
         />
-        {!showCredentialPicker && credentialsError && rawCredentials.length === 0 && (
-          <SettingsQueryErrorState
-            error={credentialsError}
-            fallback='Failed to load accounts'
+        {!showCredentialPicker && credentialsError && (
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(credentialsError, "Couldn't load accounts")}
             isRetrying={credentialsFetching}
             onRetry={() => void refetchCredentials()}
-            variant='inline'
           />
         )}
       </>
@@ -558,7 +547,6 @@ export function AddConnectorModal({
     setApiKeyValue('')
     setUseApiKey(!isSearchIndex)
     setDisabledTagIds(new Set())
-    setShowMetadata(false)
     setCanonicalModes({})
     setError(null)
     setSearchTerm('')
@@ -681,7 +669,7 @@ export function AddConnectorModal({
         ? parseGitLabGroups(finalSourceConfig.group)
         : []
     if (groups.length > MAX_GITLAB_GROUPS) {
-      setError(`Add up to ${MAX_GITLAB_GROUPS} groups at a time.`)
+      setError(`Add up to ${MAX_GITLAB_GROUPS} groups at a time`)
       return
     }
     const { userMapping, projectPermissions } = gitlabPermissions.input
@@ -735,8 +723,8 @@ export function AddConnectorModal({
   }
 
   const submitLabel = () => {
-    if (groupProgress) return `Connecting ${groupProgress.done + 1} of ${groupProgress.total}...`
-    if (isCreating) return isMembersMode ? 'Creating...' : 'Connecting...'
+    if (groupProgress) return `Connecting ${groupProgress.done + 1} of ${groupProgress.total}…`
+    if (isCreating) return isMembersMode ? 'Creating…' : 'Connecting…'
     if (isMembersMode)
       return scope.kind === 'organization'
         ? (searchLabels?.add ?? 'Add connection')
@@ -784,6 +772,9 @@ export function AddConnectorModal({
                   }}
                 />
               )}
+              {connectorConfig && (
+                <BrandIcon icon={connectorConfig.icon} className='size-4 shrink-0' />
+              )}
               {modalTitle}
             </span>
           ) : (
@@ -802,18 +793,16 @@ export function AddConnectorModal({
         >
           {step === 'select-type' ? (
             <div className='flex min-h-0 flex-col px-2'>
-              <ChipInput
-                icon={Search}
-                placeholder='Search sources...'
+              <SearchField
+                placeholder='Search sources…'
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={setSearchTerm}
               />
               <div className='max-h-[390px] min-h-0 [scrollbar-gutter:stable] overflow-y-auto'>
-                <div className='flex flex-col gap-0.5 pt-2.5 pr-1 pb-4.5'>
+                <ul className='m-0 flex list-none flex-col gap-0.5 p-0 pt-2.5 pr-1 pb-4.5'>
                   {availableEntries.map(([type, config]) => (
                     <ConnectorTypeCard
                       key={type}
-                      type={type}
                       config={config}
                       onClick={() => handleSelectType(type)}
                     />
@@ -822,7 +811,6 @@ export function AddConnectorModal({
                     ({ type, config, pendingRequestId, pendingRequestByAnother }) => (
                       <ConnectorTypeCard
                         key={type}
-                        type={type}
                         config={config}
                         trailing={
                           <RequestAccessAction
@@ -836,26 +824,22 @@ export function AddConnectorModal({
                       />
                     )
                   )}
-                  {connectorAccess.hasFailed ? (
-                    <SettingsQueryErrorState
-                      variant='inline'
-                      error={connectorAccess.discovery.error}
-                      isRetrying={connectorAccess.discovery.isFetching}
-                      fallback='Failed to load the sources you can request'
-                      onRetry={() => void connectorAccess.discovery.refetch()}
-                    />
-                  ) : (
-                    availableEntries.length + requestableEntries.length === 0 && (
-                      <SettingsEmptyState variant='inline'>
-                        {connectorAccess.discovery.isLoading
-                          ? 'Loading...'
-                          : term
-                            ? 'No sources found'
-                            : 'No sources available'}
-                      </SettingsEmptyState>
-                    )
-                  )}
-                </div>
+                  <li className='list-none'>
+                    {connectorAccess.hasFailed ? (
+                      <QueryLoadError
+                        query={connectorAccess.discovery}
+                        fallback="Couldn't load sources"
+                      />
+                    ) : (
+                      !connectorAccess.discovery.isLoading &&
+                      availableEntries.length + requestableEntries.length === 0 && (
+                        <EmptyLine>
+                          {term ? 'No matching sources' : 'No sources available'}
+                        </EmptyLine>
+                      )
+                    )}
+                  </li>
+                </ul>
               </div>
             </div>
           ) : connectorConfig ? (
@@ -865,12 +849,13 @@ export function AddConnectorModal({
               )}
               {integrationAvailabilityError && (
                 <ChipModalField type='custom' title='Connection options'>
-                  <SettingsQueryErrorState
-                    error={integrationAvailabilityError}
+                  <ResourceLoadError
+                    message={getUserFacingErrorMessage(
+                      integrationAvailabilityError,
+                      "Couldn't load connection options"
+                    )}
                     isRetrying={isIntegrationAvailabilityFetching}
-                    fallback='Failed to load connection options'
                     onRetry={() => void refetchIntegrationAvailability()}
-                    variant='inline'
                   />
                 </ChipModalField>
               )}
@@ -901,7 +886,7 @@ export function AddConnectorModal({
                     (savedCredentialConfig ||
                       (connectorConfig.auth.mode === 'oauth' && !isMembersMode)) && (
                       <ChipModalField type='custom' title='Authentication'>
-                        <ChipCombobox
+                        <ChipDropdown
                           disabled={isCreating}
                           value={isApiKeyMode ? 'apiKey' : 'oauth'}
                           options={[
@@ -916,16 +901,18 @@ export function AddConnectorModal({
                             setApiKeyValue('')
                             setSelectedCredentialId(null)
                           }}
+                          align='start'
+                          fullWidth
                         />
                       </ChipModalField>
                     )}
                   {isApiKeyMode ? (
-                    <ChipModalField type='custom' title={apiKeyConfig?.label || 'API Key'}>
+                    <ChipModalField type='custom' title={apiKeyConfig?.label || 'API key'}>
                       <ConnectorApiKeyInput
                         value={apiKeyValue}
                         onChange={setApiKeyValue}
                         workspaceId={owner.workspaceId}
-                        placeholder={apiKeyConfig?.placeholder || 'Enter API key'}
+                        placeholder={apiKeyConfig?.placeholder}
                       />
                     </ChipModalField>
                   ) : showCredentialPicker ? (
@@ -939,15 +926,17 @@ export function AddConnectorModal({
                             : (savedCredentialConfig?.label ?? 'Service account')
                       }
                     >
-                      {credentialsError && rawCredentials.length === 0 ? (
-                        <SettingsQueryErrorState
-                          error={credentialsError}
-                          fallback='Failed to load accounts'
+                      {credentialsError && (
+                        <ResourceLoadError
+                          message={getUserFacingErrorMessage(
+                            credentialsError,
+                            "Couldn't load accounts"
+                          )}
                           isRetrying={credentialsFetching}
                           onRetry={() => void refetchCredentials()}
-                          variant='inline'
                         />
-                      ) : (
+                      )}
+                      {!credentialsBlocked && (
                         <ChipCombobox
                           options={[
                             ...credentials.map((cred): ComboboxOption => ({
@@ -988,8 +977,8 @@ export function AddConnectorModal({
                             canConnectOAuth
                               ? `Select ${connectorConfig.name} account`
                               : savedCredentialConfig
-                                ? 'Select a credential'
-                                : 'Select a service account'
+                                ? 'Select credential'
+                                : 'Select service account'
                           }
                           isLoading={credentialsLoading || isIntegrationAvailabilityLoading}
                           disabled={isCreating || !isIntegrationAvailabilityReady}
@@ -1022,91 +1011,51 @@ export function AddConnectorModal({
                       disabled={isCreating}
                     />
                   )}
-                  {!isSearchIndex && contentCredentialField}
+                  {contentCredentialField}
 
                   {configFieldsProps && (
                     <ConnectorConfigFields
                       {...configFieldsProps}
                       isFieldVisible={(field) =>
-                        isFieldVisible(field) &&
-                        !hiddenCapFieldIds.has(field.id) &&
-                        !isOptionalSetupField(field)
+                        isFieldVisible(field) && !hiddenCapFieldIds.has(field.id)
                       }
                     />
                   )}
                   {showGitLabPermissions && (
                     <GitLabPermissionUploads form={gitlabPermissions} disabled={isCreating} />
                   )}
-
-                  {(hasOptionalSetupFields ||
-                    contentCredentialField ||
-                    Boolean(connectorConfig.tagDefinitions?.length)) && (
-                    <>
-                      <div className='px-2'>
-                        <Chip
-                          type='button'
-                          leftIcon={showMetadata ? ChevronDown : ChevronRight}
-                          aria-expanded={showMetadata}
-                          onClick={() => setShowMetadata((visible) => !visible)}
-                        >
-                          {isSearchIndex || hasOptionalSetupFields
-                            ? 'More options'
-                            : 'Document details (optional)'}
-                        </Chip>
-                      </div>
-                      {showMetadata && (
-                        <>
-                          {isSearchIndex && !canSetUpGitHubInstallation && contentCredentialField}
-                          {configFieldsProps && hasOptionalSetupFields && (
-                            <ConnectorConfigFields
-                              {...configFieldsProps}
-                              isFieldVisible={(field) =>
-                                isFieldVisible(field) &&
-                                !hiddenCapFieldIds.has(field.id) &&
-                                isOptionalSetupField(field)
-                              }
+                  {Boolean(connectorConfig.tagDefinitions?.length) && (
+                    <ChipModalField type='custom' title='Metadata tags'>
+                      <div className='flex flex-col'>
+                        {connectorConfig.tagDefinitions?.map((tagDef) => (
+                          <CheckboxRow
+                            key={tagDef.id}
+                            id={`${metadataId}-${tagDef.id}`}
+                            disabled={isCreating}
+                            checked={!disabledTagIds.has(tagDef.id)}
+                            onCheckedChange={(checked) => {
+                              setDisabledTagIds((prev) => {
+                                const next = new Set(prev)
+                                if (checked) {
+                                  next.delete(tagDef.id)
+                                } else {
+                                  next.add(tagDef.id)
+                                }
+                                return next
+                              })
+                            }}
+                          >
+                            <OverflowText
+                              label={tagDef.displayName}
+                              className='flex-1 text-sm text-[var(--text-primary)]'
                             />
-                          )}
-                          {Boolean(connectorConfig.tagDefinitions?.length) && (
-                            <ChipModalField type='custom' title='Metadata tags'>
-                              <div className='flex flex-col gap-2'>
-                                {connectorConfig.tagDefinitions?.map((tagDef) => (
-                                  <label
-                                    key={tagDef.id}
-                                    htmlFor={`${metadataId}-${tagDef.id}`}
-                                    className='flex cursor-pointer items-center gap-2 text-small'
-                                  >
-                                    <Checkbox
-                                      id={`${metadataId}-${tagDef.id}`}
-                                      disabled={isCreating}
-                                      checked={!disabledTagIds.has(tagDef.id)}
-                                      onCheckedChange={(checked) => {
-                                        setDisabledTagIds((prev) => {
-                                          const next = new Set(prev)
-                                          if (checked) {
-                                            next.delete(tagDef.id)
-                                          } else {
-                                            next.add(tagDef.id)
-                                          }
-                                          return next
-                                        })
-                                      }}
-                                    />
-                                    <OverflowText
-                                      label={tagDef.displayName}
-                                      className='flex-1 text-[var(--text-body)]'
-                                    />
-                                  </label>
-                                ))}
-                              </div>
-                            </ChipModalField>
-                          )}
-                        </>
-                      )}
-                    </>
+                          </CheckboxRow>
+                        ))}
+                      </div>
+                    </ChipModalField>
                   )}
 
-                  {!isSearchIndex && (!hasOptionalSetupFields || showMetadata) && (
+                  {!isSearchIndex && (
                     <ChipModalField
                       type='custom'
                       title='Sync frequency'
@@ -1120,9 +1069,8 @@ export function AddConnectorModal({
                             )
                       }
                     >
-                      <ChipSelect
+                      <ChipDropdown
                         fullWidth
-                        dropdownWidth='trigger'
                         aria-label='Sync frequency'
                         value={String(syncInterval)}
                         onChange={(value) => setSyncInterval(Number(value))}
@@ -1166,7 +1114,7 @@ export function AddConnectorModal({
               secondaryActions={setupGuideActions}
               primaryAction={{
                 label: submitLabel(),
-                onClick: handleSubmit,
+                onClick: () => void handleSubmit(),
                 disabled: !canSubmit || isCreating || githubSetup.pending,
               }}
             />
@@ -1222,24 +1170,27 @@ export function AddConnectorModal({
 }
 
 interface ConnectorTypeCardProps {
-  type: string
   config: ConnectorMeta
   /** Opens the connector's setup; leave it out for one the viewer can only request. */
   onClick?: () => void
   trailing?: ReactNode
 }
 
-function ConnectorTypeCard({ type, config, onClick, trailing }: ConnectorTypeCardProps) {
-  return (
-    <SettingsResourceRow
-      iconVariant='custom'
-      icon={<IntegrationTile blockType={type} icon={config.icon} />}
+function ConnectorTypeCard({ config, onClick, trailing }: ConnectorTypeCardProps) {
+  return onClick ? (
+    <ActivityRow
+      density='compact'
+      leading={<BrandIcon icon={config.icon} />}
       title={config.name}
-      description={config.description}
-      onClick={onClick}
-      clickLabel={config.name}
-      navigable={Boolean(onClick)}
-      trailing={trailing}
+      onOpen={onClick}
+    />
+  ) : (
+    <ActivityRow
+      density='compact'
+      leading={<BrandIcon icon={config.icon} />}
+      title={config.name}
+      readOnly
+      actions={trailing}
     />
   )
 }

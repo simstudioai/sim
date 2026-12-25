@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip, ChipInput } from '@sim/emcn'
+import { Button, Chip, ChipInput, FieldError } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
 import type { CustomPiiPattern } from '@/lib/guardrails/pii-entities'
 import { validateRegexPattern } from '@/lib/guardrails/validate-regex'
@@ -46,13 +46,15 @@ export function CustomPatternsEditor({ patterns, onChange }: CustomPatternsEdito
           <div key={index} className='flex flex-col gap-1'>
             <div className='flex items-start gap-2'>
               <ChipInput
-                placeholder='Name'
+                aria-label='Name'
+                placeholder='Employee ID'
                 value={pattern.name}
                 onChange={(e) => updateRow(index, { name: e.target.value })}
                 className='w-[26%]'
               />
               <ChipInput
-                placeholder='Pattern (regex)'
+                aria-label='Pattern'
+                placeholder='EMP-\d{6}'
                 value={pattern.regex}
                 onChange={(e) => updateRow(index, { regex: e.target.value })}
                 inputClassName='font-mono'
@@ -60,21 +62,24 @@ export function CustomPatternsEditor({ patterns, onChange }: CustomPatternsEdito
                 className='flex-1'
               />
               <ChipInput
-                placeholder='SUBSTITUTION_TEXT'
+                aria-label='Replacement'
+                placeholder='EMPLOYEE_ID'
                 value={pattern.replacement}
                 onChange={(e) => updateRow(index, { replacement: e.target.value })}
                 className='w-[26%]'
               />
-              <button
+              <Button
                 type='button'
+                variant='quiet'
+                size='icon'
                 aria-label='Remove pattern'
                 onClick={() => removeRow(index)}
-                className='flex size-[30px] shrink-0 items-center justify-center rounded-md text-[var(--text-icon)] transition-colors hover-hover:bg-[var(--surface-active)] hover-hover:text-[var(--text-error)]'
+                destructiveHover
               >
-                <Trash className='size-[14px]' />
-              </button>
+                <Trash className='size-4' />
+              </Button>
             </div>
-            {error && <span className='text-small text-[var(--text-error)]'>{error}</span>}
+            {error && <FieldError>{error}</FieldError>}
           </div>
         )
       })}

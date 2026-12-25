@@ -29,7 +29,7 @@ import type {
   ChatMessage,
   ChatToolCall,
 } from '@/app/(interfaces)/chat/components/message/message'
-import { CHAT_ERROR_MESSAGES } from '@/app/(interfaces)/chat/constants'
+import { CHAT_ERROR_MESSAGES, CHAT_STOPPED_NOTICE } from '@/app/(interfaces)/chat/constants'
 
 const logger = createLogger('UseChatStreaming')
 
@@ -119,7 +119,7 @@ export function useChatStreaming() {
             {
               ...lastMessage,
               content: latestContent || lastMessage.content,
-              notice: 'Response stopped by user.',
+              notice: CHAT_STOPPED_NOTICE,
               // Preserve any thinking / tools received before Stop.
               thinking: latestThinking || lastMessage.thinking,
               toolCalls: latestTools.length > 0 ? latestTools : lastMessage.toolCalls,

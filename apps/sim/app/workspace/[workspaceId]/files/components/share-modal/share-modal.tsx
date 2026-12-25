@@ -31,9 +31,9 @@ const ACCESS_LABELS: Record<ShareAuthType, string> = {
 }
 
 const PRIMARY_ACTION_LABELS = {
-  share: { idle: 'Share', pending: 'Sharing...' },
-  update: { idle: 'Update', pending: 'Updating...' },
-  unshare: { idle: 'Unshare', pending: 'Unsharing...' },
+  share: { idle: 'Share', pending: 'Sharing…' },
+  update: { idle: 'Update', pending: 'Updating…' },
+  unshare: { idle: 'Unshare', pending: 'Unsharing…' },
 } as const
 
 const PRIMARY_ACTION_SUCCESS_MESSAGES = {
@@ -64,7 +64,7 @@ export function ShareModal({
   } = useFileShare(workspaceId, fileId, { enabled: open })
   const { isCapabilityAllowed } = usePermissionConfig()
   const upsertShare = useUpsertFileShare()
-  const { copied, copy } = useCopyToClipboard({ resetMs: 1500 })
+  const { copied, copy } = useCopyToClipboard()
   const { features } = useDeploymentShape()
 
   const shareReadReady = isFetchedAfterMount && !isShareError
@@ -165,18 +165,17 @@ export function ShareModal({
   }
 
   const accessHint = (() => {
-    if (isShareError) return 'Failed to load sharing settings. Close and try again.'
-    if (modeDisallowed) return 'This sharing method is disabled by an admin.'
-    if (enableBlockedByPolicy) return 'Public sharing is disabled for this workspace by an admin.'
+    if (isShareError) return "Couldn't load sharing settings. Close and try again"
+    if (modeDisallowed) return 'This sharing method is disabled by an admin'
+    if (enableBlockedByPolicy) return 'Public sharing is disabled for this workspace by an admin'
     if (effectiveMode === 'password')
-      return 'Anyone with the link and the password can view and download this file.'
+      return 'Anyone with the link and the password can view and download this file'
     if (effectiveMode === 'email')
-      return 'Only allowed emails can access this file after a one-time code.'
-    if (effectiveMode === 'sso')
-      return 'Only allowed emails signed in via SSO can access this file.'
+      return 'Only allowed emails can access this file after a one-time code'
+    if (effectiveMode === 'sso') return 'Only allowed emails signed in via SSO can access this file'
     return saved?.isActive && !isDirty
-      ? 'Anyone with the link can view and download this file.'
-      : `${saved?.isActive ? 'Update' : 'Share'} to make this file accessible to anyone with the link.`
+      ? 'Anyone with the link can view and download this file'
+      : `${saved?.isActive ? 'Update' : 'Share'} to make this file accessible to anyone with the link`
   })()
 
   return (
@@ -225,16 +224,12 @@ export function ShareModal({
           <ChipModalField
             type='custom'
             title='Password'
-            hint={
-              saved?.hasPassword
-                ? 'Leave blank to keep the current password.'
-                : 'Anyone with the link must enter this password.'
-            }
+            hint={saved?.hasPassword ? 'Leave blank to keep the current password' : undefined}
           >
             <GeneratedPasswordInput
               value={draftPassword}
               onChange={setDraftPassword}
-              placeholder={saved?.hasPassword ? '••••••••' : 'Enter a password'}
+              placeholder={saved?.hasPassword ? '••••••••' : undefined}
               disabled={upsertShare.isPending}
             />
           </ChipModalField>
@@ -247,7 +242,7 @@ export function ShareModal({
             onChange={setDraftEmails}
             validate={validateAllowlistEntry}
             allowDomains
-            placeholder='Enter emails or domains'
+            placeholder='name@company.com or company.com'
             placeholderWithTags='Add email or domain'
             disabled={upsertShare.isPending}
           />
@@ -256,13 +251,13 @@ export function ShareModal({
       <ChipConfirmModal
         open={open && unshareConfirmOpen}
         onOpenChange={setUnshareConfirmOpen}
-        title='Unshare file?'
-        text='Anyone with the link will lose access.'
+        title='Unshare file'
+        text='Anyone with the link loses access'
         confirm={{
           label: 'Unshare',
           onClick: submitPrimaryAction,
           pending: upsertShare.isPending,
-          pendingLabel: 'Unsharing...',
+          pendingLabel: 'Unsharing…',
         }}
       />
     </>

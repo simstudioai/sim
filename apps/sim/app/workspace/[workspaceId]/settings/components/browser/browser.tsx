@@ -2,32 +2,38 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { BROWSER_DATA_KINDS, type BrowserDataKind } from '@sim/browser-protocol'
-import type {
-  BrowserCredentialMetadata,
-  DesktopAppearanceTheme,
-  DesktopPreferences,
-  DesktopZoomPercent,
-} from '@sim/desktop-bridge'
-import { Chip, ChipConfirmModal, Label, Switch, toast } from '@sim/emcn'
-import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
+import { Chip, ChipConfirmModal, OverflowText, Switch, toast } from '@sim/emcn'
+import { FolderOpen, Trash } from '@sim/emcn/icons'
+import { useQueryState } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { getDesktopBridge } from '@/lib/desktop'
-import { AppearanceThemeSelect } from '@/app/workspace/[workspaceId]/settings/components/appearance-theme-select'
+import {
+  browserPasswordParam,
+  browserViewParam,
+} from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { PasswordsView } from '@/app/workspace/[workspaceId]/settings/components/browser/components/passwords-view/passwords-view'
-import { DefaultZoomSelect } from '@/app/workspace/[workspaceId]/settings/components/default-zoom-select'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
+import { useDesktopPreferences } from '@/hooks/use-desktop-preferences'
 
 interface DataRow {
   kind: BrowserDataKind
   label: string
+  description: string
+  /** The confirmation's title and button; the row's own button reads `Delete`. */
   action: string
   /**
-   * What the user actually loses. Not shown in the row — the action names
-   * itself — but spelled out in the confirmation, where it matters.
+   * What the user actually loses. Not shown in the row, but spelled out in the
+   * confirmation, where it matters.
    */
   consequence: string
 }
+
+const PASSWORDS_VIEW = 'passwords'
 
 /**
  * Download history is deliberately absent: files are saved directly to the
@@ -37,56 +43,52 @@ const DATA_ROWS: DataRow[] = [
   {
     kind: 'cookies',
     label: 'Cookies',
+    description: 'Sign the browser out of every site',
     action: 'Delete cookies',
-    consequence: 'sign the browser out of every site it is currently signed into',
+    consequence: 'signs the browser out of every site it is currently signed into',
   },
   {
     kind: 'site-data',
     label: 'Site data',
+    description: 'Erase drafts and preferences sites store',
     action: 'Delete site data',
-    consequence: 'erase the data sites have stored locally, such as drafts and preferences',
+    consequence: 'erases the data sites have stored locally, such as drafts and preferences',
   },
   {
     kind: 'cache',
     label: 'Cached images and files',
+    description: 'Free up space; sites load slower at first',
     action: 'Delete cached images and files',
-    consequence: 'free up space and make sites load more slowly the first time',
+    consequence: 'frees up space and makes sites load more slowly the first time',
   },
 ]
 
 export function Browser() {
-  const params = useParams()
-  const router = useRouter()
-  const searchParams = useSearchParams()
-  const workspaceId = params.workspaceId as string
-  const [preferences, setPreferences] = useState<DesktopPreferences | null>(null)
+  const desktopPreferences = useDesktopPreferences()
+  const { preferences, setPreferences } = desktopPreferences
   const [credentials, setCredentials] = useState<BrowserCredentialMetadata[]>([])
-  const openImport = searchParams.get('browserImport') === '1'
-  const [showPasswords, setShowPasswords] = useState(
-    searchParams.get('browserView') === 'passwords' || openImport
-  )
-  const [confirming, setConfirming] = useState<DataRow | 'all' | null>(
-    searchParams.get('browserClear') === '1' ? 'all' : null
-  )
+  /** The desktop app deep-links `?browserView=passwords` and `?browserImport=1`; keep both keys. */
+  const passwordsSubview = useSettingsSubview({ idParam: browserViewParam.key })
+  const [importParam, setImportParam] = useQueryState('browserImport')
+  const [passwordParam, setPasswordParam] = useQueryState(browserPasswordParam.key)
+  const openImport = importParam === '1'
+  const showPasswords =
+    passwordsSubview.id === PASSWORDS_VIEW || openImport || passwordParam !== null
+  /** `?browserClear=1` (from the Clear browsing data command) opens Clear all; closing drops it. */
+  const [clearParam, setClearParam] = useQueryState('browserClear')
+  const [confirmingRow, setConfirmingRow] = useState<DataRow | 'all' | null>(null)
+  const confirming = confirmingRow ?? (clearParam === '1' ? 'all' : null)
+  const setConfirming = (next: DataRow | 'all' | null) => {
+    setConfirmingRow(next)
+    if (next === null) void setClearParam(null, { history: 'replace' })
+  }
   const [clearPending, setClearPending] = useState(false)
-
-  const { pending: themePending, mutate: setTheme } = useDesktopPreferenceMutation(
-    (bridge, theme: DesktopAppearanceTheme) => bridge.settings.setBrowserTheme(theme),
-    'Could not update browser appearance',
-    setPreferences
-  )
-
-  const { pending: zoomPending, mutate: setDefaultZoom } = useDesktopPreferenceMutation(
-    (bridge, zoom: DesktopZoomPercent) => bridge.settings.setBrowserDefaultZoom(zoom),
-    'Could not update the default browser zoom',
-    setPreferences
-  )
 
   // A cancelled chooser resolves without preferences, which the hook skips.
   const { pending: downloadDirectoryPending, mutate: chooseDownloadDirectory } =
     useDesktopPreferenceMutation(
       (bridge) => bridge.settings.chooseBrowserDownloadDirectory(),
-      'Could not update the browser download location',
+      "Couldn't update the browser download location",
       setPreferences
     )
 
@@ -98,19 +100,12 @@ export function Browser() {
   }, [])
 
   useEffect(() => {
-    const bridge = getDesktopBridge()
-    if (!bridge) {
-      router.replace(`/workspace/${workspaceId}/settings/general`)
-      return
-    }
-    void Promise.all([bridge.settings.getPreferences(), refreshCredentials()])
-      .then(([next]) => setPreferences(next))
-      .catch(() => toast.error('Could not load browser settings'))
-  }, [refreshCredentials, router, workspaceId])
+    void refreshCredentials()
+  }, [refreshCredentials])
 
   const { pending: togglePending, mutate: setEnabled } = useDesktopPreferenceMutation(
     (bridge, enabled: boolean) => bridge.settings.setPreference('browserEnabled', enabled),
-    'Could not update browser settings',
+    "Couldn't update browser settings",
     setPreferences
   )
 
@@ -118,11 +113,11 @@ export function Browser() {
     useDesktopPreferenceMutation(
       async (bridge, enabled: boolean) =>
         bridge.settings.setBrowserSearchSuggestionsEnabled?.(enabled),
-      'Could not update browser search suggestions',
+      "Couldn't update browser search suggestions",
       setPreferences
     )
 
-  const clear = useCallback(async (kinds: readonly BrowserDataKind[]) => {
+  const clear = async (kinds: readonly BrowserDataKind[]) => {
     const desktop = getDesktopBridge()
     if (!desktop) return
     setClearPending(true)
@@ -130,30 +125,20 @@ export function Browser() {
       await desktop.browserAgent.clearBrowsingData(kinds)
       setConfirming(null)
     } catch {
-      toast.error('Could not delete browsing data')
+      toast.error("Couldn't delete browsing data")
     } finally {
       setClearPending(false)
     }
-  }, [])
-
-  const actions = [
-    {
-      id: 'passwords',
-      text: 'Passwords',
-      onSelect: () => setShowPasswords(true),
-      disabled: !preferences,
-    },
-    {
-      id: 'clear-all',
-      text: 'Clear all',
-      variant: 'destructive' as const,
-      onSelect: () => setConfirming('all'),
-      disabled: !preferences || clearPending,
-    },
-  ]
+  }
 
   if (!preferences) {
-    return <SettingsPanel actions={actions} />
+    return (
+      <SettingsPanel>
+        {desktopPreferences.error && (
+          <QueryLoadError query={desktopPreferences} fallback="Couldn't load browser settings" />
+        )}
+      </SettingsPanel>
+    )
   }
 
   if (showPasswords) {
@@ -162,7 +147,16 @@ export function Browser() {
         credentials={credentials}
         initialImportOpen={openImport}
         onChange={setCredentials}
-        onBack={() => setShowPasswords(false)}
+        onBack={() => {
+          if (importParam === null && passwordParam === null) {
+            passwordsSubview.close()
+            return
+          }
+          // A deep link's import, or a stale password the list fell back from, leaves with it.
+          passwordsSubview.close({ history: 'replace' })
+          void setImportParam(null)
+          void setPasswordParam(null)
+        }}
         onImported={refreshCredentials}
       />
     )
@@ -176,86 +170,86 @@ export function Browser() {
 
   return (
     <>
-      <SettingsPanel actions={actions}>
-        <SettingsSection label='General'>
-          <div className='flex flex-col gap-3'>
-            <div className='flex items-center justify-between'>
-              <Label htmlFor='browser-enabled'>Let Chat browse the web</Label>
+      <SettingsPanel>
+        <SettingsSection label='Browsing'>
+          <SettingsRow
+            htmlFor='browser-enabled'
+            label='Web browsing'
+            description='Let Chat browse the web'
+          >
+            <Switch
+              id='browser-enabled'
+              checked={enabled}
+              disabled={togglePending}
+              onCheckedChange={(checked) => void setEnabled(checked)}
+            />
+          </SettingsRow>
+
+          {supportsSearchSuggestions && (
+            <SettingsRow
+              htmlFor='browser-search-suggestions'
+              label='Search suggestions'
+              description='Send address-bar typing to Google for live completions'
+            >
               <Switch
-                id='browser-enabled'
-                checked={enabled}
-                disabled={togglePending}
-                onCheckedChange={(checked) => void setEnabled(checked)}
+                id='browser-search-suggestions'
+                checked={preferences.browserSearchSuggestionsEnabled ?? true}
+                disabled={searchSuggestionsPending}
+                onCheckedChange={(checked) => void setSearchSuggestionsEnabled(checked)}
               />
-            </div>
+            </SettingsRow>
+          )}
 
-            {supportsSearchSuggestions && (
-              <div className='flex items-center justify-between gap-4'>
-                <div className='flex min-w-0 flex-col gap-1'>
-                  <Label htmlFor='browser-search-suggestions'>Search suggestions</Label>
-                  <p className='text-caption text-[var(--text-muted)]'>
-                    Send address-bar typing to Google for live completions
-                  </p>
-                </div>
-                <Switch
-                  id='browser-search-suggestions'
-                  checked={preferences.browserSearchSuggestionsEnabled ?? true}
-                  disabled={searchSuggestionsPending}
-                  onCheckedChange={(checked) => void setSearchSuggestionsEnabled(checked)}
-                />
-              </div>
-            )}
+          <SettingsRow
+            label='Download location'
+            description={
+              <OverflowText label={preferences.browserDownloadDirectory} className='block' />
+            }
+          >
+            <Chip
+              variant='border-shadow'
+              leftIcon={FolderOpen}
+              disabled={downloadDirectoryPending}
+              onClick={() => void chooseDownloadDirectory()}
+            >
+              {downloadDirectoryPending ? 'Choosing…' : 'Change'}
+            </Chip>
+          </SettingsRow>
 
-            <div className='flex items-center justify-between gap-4'>
-              <Label>Theme</Label>
-              <AppearanceThemeSelect
-                ariaLabel='Browser theme'
-                value={preferences.browserTheme}
-                disabled={themePending}
-                onChange={(theme) => void setTheme(theme)}
-              />
-            </div>
-
-            <div className='flex items-center justify-between gap-4'>
-              <Label>Default zoom</Label>
-              <DefaultZoomSelect
-                value={preferences.browserDefaultZoom}
-                onChange={(zoom) => void setDefaultZoom(zoom)}
-                disabled={zoomPending}
-              />
-            </div>
-
-            <div className='flex items-center justify-between gap-4'>
-              <div className='flex min-w-0 flex-col gap-1'>
-                <Label>Download location</Label>
-                <p
-                  className='max-w-[520px] truncate text-caption text-[var(--text-muted)]'
-                  title={preferences.browserDownloadDirectory}
-                >
-                  {preferences.browserDownloadDirectory}
-                </p>
-              </div>
-              <Chip
-                disabled={downloadDirectoryPending}
-                onClick={() => void chooseDownloadDirectory()}
-              >
-                {downloadDirectoryPending ? 'Choosing...' : 'Change'}
-              </Chip>
-            </div>
-          </div>
+          <SettingsRow label='Saved passwords'>
+            <Chip variant='border-shadow' onClick={() => passwordsSubview.open(PASSWORDS_VIEW)}>
+              Manage
+            </Chip>
+          </SettingsRow>
         </SettingsSection>
 
-        <SettingsSection label='Browsing data'>
-          <div className='flex flex-col gap-3'>
-            {DATA_ROWS.map((row) => (
-              <div key={row.kind} className='flex items-center justify-between'>
-                <Label>{row.label}</Label>
-                <Chip disabled={clearPending} onClick={() => setConfirming(row)}>
-                  {row.action}
-                </Chip>
-              </div>
-            ))}
-          </div>
+        <SettingsSection
+          label='Browsing data'
+          actions={
+            <Chip
+              destructiveHover
+              leftIcon={Trash}
+              disabled={clearPending}
+              onClick={() => setConfirming('all')}
+            >
+              Clear all
+            </Chip>
+          }
+        >
+          {DATA_ROWS.map((row) => (
+            <SettingsRow key={row.kind} label={row.label} description={row.description}>
+              <Chip
+                variant='border-shadow'
+                destructiveHover
+                leftIcon={Trash}
+                disabled={clearPending}
+                onClick={() => setConfirming(row)}
+                aria-label={`Delete ${row.label}`}
+              >
+                Delete
+              </Chip>
+            </SettingsRow>
+          ))}
         </SettingsSection>
       </SettingsPanel>
 
@@ -265,19 +259,19 @@ export function Browser() {
         title={target ? target.action : 'Clear all browsing data'}
         defaultAction={target?.kind === 'cache' ? 'confirm' : 'dismiss'}
         text={[
-          'This will ',
+          'This ',
           {
             text: target
               ? target.consequence
-              : 'sign the browser out of every site and erase its cookies, site data, and cache',
+              : 'signs the browser out of every site and erases its cookies, site data, and cache',
             bold: true,
           },
-          '. Your Sim account and saved passwords are not affected.',
+          '. Your Sim account and saved passwords are not affected',
         ]}
         confirm={{
           label: target ? target.action : 'Clear all',
           pending: clearPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
           onClick: () => void clear(target ? [target.kind] : BROWSER_DATA_KINDS),
         }}
       />

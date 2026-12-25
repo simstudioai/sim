@@ -1,23 +1,16 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import {
-  ChipDropdown,
-  type ChipDropdownOption,
-  ChipModal,
-  ChipModalBody,
-  ChipModalError,
-  ChipModalField,
-  ChipModalFooter,
-  ChipModalHeader,
-  toast,
-} from '@sim/emcn'
+import { ChipDropdown, type ChipDropdownOption, ChipModalField, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useSession } from '@/lib/auth/client'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { buildInviteFailureMessage } from '@/lib/invitations/error-messages'
-import { quickValidateEmail } from '@/lib/messaging/email/validation'
 import type { PermissionType } from '@/lib/workspaces/permissions/utils'
+import {
+  InviteDialog,
+  validateInviteEmail,
+} from '@/app/workspace/[workspaceId]/components/invite-modal/invite-dialog'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useSendWorkspaceInvitations } from '@/hooks/queries/invitations'
 import { useOrganizationPlanSeats } from '@/hooks/queries/organization-plan-seats'
@@ -129,9 +122,14 @@ export function InviteModal({
     if (!isOrganizationInvite) {
       return workspaceId ? [{ value: workspaceId, label: workspaceName ?? 'This workspace' }] : []
     }
-    return (adminWorkspaces ?? [])
+    const options = (adminWorkspaces ?? [])
       .filter((workspace) => workspace.inviteMembersEnabled || workspace.id === workspaceId)
       .map((workspace) => ({ value: workspace.id, label: workspace.name }))
+    // The pre-selected workspace keeps its label while the list loads, or when it leaves it out.
+    if (workspaceId && !options.some((option) => option.value === workspaceId)) {
+      options.unshift({ value: workspaceId, label: workspaceName ?? 'This workspace' })
+    }
+    return options
   }, [isOrganizationInvite, adminWorkspaces, workspaceId, workspaceName])
 
   /**
@@ -203,10 +201,8 @@ export function InviteModal({
 
   const validateEmail = useCallback(
     (email: string): string | null => {
-      const formatResult = quickValidateEmail(email)
-      if (!formatResult.isValid) {
-        return formatResult.reason ?? 'Invalid email'
-      }
+      const formatError = validateInviteEmail(email)
+      if (formatError) return formatError
       if (session?.user?.email && session.user.email.toLowerCase() === email) {
         return 'You cannot invite yourself'
       }
@@ -220,14 +216,14 @@ export function InviteModal({
     setErrorMessage(null)
   }, [])
 
-  const handleSend = () => {
+  const handleSend = (toInvite: string[]) => {
     setErrorMessage(null)
-    if (emails.length === 0 || (!organizationOnly && selectedWorkspaceIds.length === 0)) return
+    if (toInvite.length === 0 || (!organizationOnly && selectedWorkspaceIds.length === 0)) return
 
     sendInvitations.mutate(
       {
         workspaceIds: selectedWorkspaceIds,
-        emails,
+        emails: toInvite,
         permission: access,
         ...(membership === 'search'
           ? ({ membership: 'member', seatClass: 'search' } as const)
@@ -254,15 +250,15 @@ export function InviteModal({
           if (result.successful.length > 0 && !emailConfigured) {
             toast.warning("Email isn't set up, so no invite was sent", {
               description: organizationOnly
-                ? 'Ask your server admin to set up email.'
-                : 'Copy the invite link from Teammates and share it.',
+                ? 'Ask your server admin to set up email'
+                : 'Copy the invite link from Teammates and share it',
             })
           }
 
           if (result.failed.length > 0) {
             // Keep the failed addresses in the field, with the reasons, for retry.
             setEmails(result.failed.map((failure) => failure.email))
-            setErrorMessage(buildInviteFailureMessage(result.failed, emails.length))
+            setErrorMessage(buildInviteFailureMessage(result.failed, toInvite.length))
             return
           }
 
@@ -271,7 +267,7 @@ export function InviteModal({
         },
         onError: (error) => {
           logger.error('Failed to invite teammates', { error })
-          setErrorMessage(error.message || 'Failed to send invites. Try again.')
+          setErrorMessage(error.message || "Couldn't send invites. Try again.")
         },
       }
     )
@@ -281,82 +277,73 @@ export function InviteModal({
     !canInvite ||
     Boolean(inviteDisabledReason) ||
     isSubmitting ||
-    emails.length === 0 ||
     (!organizationOnly && selectedWorkspaceIds.length === 0) ||
     (organizationOnly && !canGrantOrganizationAdmin)
 
   return (
-    <ChipModal
+    <InviteDialog
       open={open}
       onOpenChange={onOpenChange}
-      srTitle={`Invite teammates to ${organizationOnly ? 'organization' : workspaceName || 'workspace'}`}
+      title={organizationOnly ? 'Invite members' : 'Invite teammates'}
+      srTitle={
+        organizationOnly
+          ? 'Invite members to organization'
+          : `Invite teammates to ${workspaceName || 'workspace'}`
+      }
+      emails={emails}
+      onEmailsChange={handleEmailsChange}
+      validate={validateEmail}
+      emailsHint={inviteDisabledReason ?? seatLimitReason ?? seatChargeHint}
+      emailsPlaceholder={
+        canInvite ? undefined : inviteDisabledReason || 'Only admins can invite teammates'
+      }
+      emailsDisabled={!canInvite}
+      error={errorMessage}
+      pending={isSubmitting}
+      canSubmit={!isSendDisabled}
+      onSubmit={handleSend}
     >
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Invite teammates</ChipModalHeader>
-      <ChipModalBody>
-        <ChipModalField
-          type='emails'
-          title='Emails'
-          value={emails}
-          onChange={handleEmailsChange}
-          validate={validateEmail}
-          hint={inviteDisabledReason ?? seatLimitReason ?? seatChargeHint}
-          placeholder={
-            canInvite ? 'Enter emails' : inviteDisabledReason || 'Only admins can invite teammates'
-          }
-          disabled={isSubmitting || !canInvite}
-        />
-        {!organizationOnly && (
-          <>
-            <ChipModalField type='custom' title='Workspaces'>
-              <ChipDropdown
-                multiple
-                value={selectedWorkspaceIds}
-                onChange={setSelectedWorkspaceIds}
-                options={workspaceOptions}
-                allLabel='Select workspaces'
-                showAllOption={false}
-                searchable={isOrganizationInvite}
-                searchPlaceholder='Search workspaces...'
-                fullWidth
-                disabled={isSubmitting || !canInvite || workspaceOptions.length <= 1}
-              />
-            </ChipModalField>
-            <ChipModalField
-              type='dropdown'
-              title='Workspace access'
-              options={ACCESS_OPTIONS}
-              value={access}
-              placeholder='Select access'
-              align='start'
-              disabled={isSubmitting || !canInvite}
-              onChange={(next) => setAccess(next as PermissionType)}
+      {!organizationOnly && (
+        <>
+          <ChipModalField type='custom' title='Workspaces'>
+            <ChipDropdown
+              multiple
+              value={selectedWorkspaceIds}
+              onChange={setSelectedWorkspaceIds}
+              options={workspaceOptions}
+              allLabel='Select workspaces'
+              showAllOption={false}
+              searchable={isOrganizationInvite}
+              searchPlaceholder='Search workspaces…'
+              fullWidth
+              disabled={isSubmitting || !canInvite || workspaceOptions.length <= 1}
             />
-          </>
-        )}
-        {isOrganizationInvite && (
+          </ChipModalField>
           <ChipModalField
             type='dropdown'
-            title={organizationOnly ? 'Role' : 'Organization membership'}
-            options={membershipOptions}
-            value={membership}
-            placeholder='Select membership'
+            title='Workspace access'
+            options={ACCESS_OPTIONS}
+            value={access}
+            placeholder='Select access'
             align='start'
-            hint={MEMBERSHIP_HINTS[membership]}
             disabled={isSubmitting || !canInvite}
-            onChange={(next) => setMembership(next as Membership)}
+            onChange={setAccess}
           />
-        )}
-        <ChipModalError>{errorMessage}</ChipModalError>
-      </ChipModalBody>
-      <ChipModalFooter
-        onCancel={() => onOpenChange(false)}
-        cancelDisabled={isSubmitting}
-        primaryAction={{
-          label: isSubmitting ? 'Sending...' : 'Send invites',
-          onClick: handleSend,
-          disabled: isSendDisabled,
-        }}
-      />
-    </ChipModal>
+        </>
+      )}
+      {isOrganizationInvite && (
+        <ChipModalField
+          type='dropdown'
+          title={organizationOnly ? 'Role' : 'Organization membership'}
+          options={membershipOptions}
+          value={membership}
+          placeholder='Select membership'
+          align='start'
+          hint={MEMBERSHIP_HINTS[membership]}
+          disabled={isSubmitting || !canInvite}
+          onChange={setMembership}
+        />
+      )}
+    </InviteDialog>
   )
 }

@@ -22,6 +22,7 @@ vi.mock('@/hooks/queries/github-search-setup', () => ({
     error instanceof ApiClientError && error.status === 403,
   useStartGitHubSearchSetup: () => ({ mutateAsync: mocks.start, isPending: false }),
   useCancelGitHubSearchSetup: () => ({ mutateAsync: mocks.cancel }),
+  useConnectDesktopGitHubSetup: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useGitHubSearchSetup: () => ({
     data: mocks.status,
     error: mocks.error,

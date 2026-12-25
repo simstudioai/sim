@@ -1,6 +1,8 @@
 'use client'
 
 import {
+  activityListClass,
+  ActivityRow,
   Chip,
   ChipLink,
   ChipModal,
@@ -9,14 +11,11 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
+import { readableData } from '@/lib/api/client/errors'
+import { formatDayTimeRange } from '@/lib/core/utils/date-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { formatEventTime } from '@/app/o/[organizationId]/meetings/format'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
-import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useLinkCalendarEvent, useMeetingCalendarEvents } from '@/hooks/queries/meetings'
 
 const TITLE = 'Link calendar event'
@@ -30,24 +29,22 @@ interface LinkEventModalProps {
 /** Picks a meeting's event from those around it on its owner's calendars. */
 export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEventModalProps) {
   const nearby = useMeetingCalendarEvents(organizationId, meetingId)
+  const data = readableData(nearby)
   const link = useLinkCalendarEvent(organizationId, meetingId)
 
   const connect = (label: string) => (
-    <ChipLink variant='border' href={organizationRoutes(organizationId).integrations}>
+    <ChipLink variant='border-shadow' href={organizationRoutes(organizationId).integrations}>
       {label}
     </ChipLink>
   )
 
   const content = () => {
-    if (!nearby.data)
-      return nearby.error ? (
-        <ResourceLoadError message={nearby.error.message} onRetry={() => void nearby.refetch()} />
-      ) : (
-        <LoadingStatus>Loading events…</LoadingStatus>
-      )
-    const { calendars, events } = nearby.data
+    if (!data) return nearby.error ? null : <LoadingStatus>Loading events…</LoadingStatus>
+    const { calendars, events } = data
     if (calendars.length === 0)
-      return <EmptyState title='No calendar connected' action={connect('Connect calendar')} />
+      return nearby.error ? null : (
+        <EmptyState title='No calendar connected' action={connect('Connect calendar')} />
+      )
     const unread = calendars.filter(({ status }) => status !== 'read')
     return (
       <>
@@ -55,7 +52,7 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
           <div
             key={`${provider} ${account}`}
             role='status'
-            className='mb-2 flex items-center gap-2 text-small text-[var(--text-body)]'
+            className='mb-2 flex items-center gap-2 text-sm text-[var(--text-primary)]'
           >
             <p className='min-w-0 flex-1 break-words'>
               {status === 'reconnect'
@@ -66,38 +63,39 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
               connect('Reconnect')
             ) : (
               <Chip
-                variant='border'
+                variant='border-shadow'
                 disabled={nearby.isFetching}
                 onClick={() => void nearby.refetch()}
               >
-                {nearby.isFetching ? 'Retrying...' : 'Retry'}
+                {nearby.isFetching ? 'Retrying…' : 'Try again'}
               </Chip>
             )}
           </div>
         ))}
         {events.length > 0 ? (
-          <div className={RESOURCE_LIST_STACK}>
+          <ul className={activityListClass}>
             {events.map((event) => {
               const title = event.title ?? 'Untitled event'
               const linking = link.isPending && link.variables.eventId === event.eventId
               return (
-                <SettingsResourceRow
+                <ActivityRow
                   key={`${event.calendarId} ${event.eventId}`}
                   title={title}
-                  description={[
-                    linking ? 'Linking...' : formatEventTime(event),
+                  detail={[
+                    linking ? 'Linking…' : formatDayTimeRange(event.startsAt, event.endsAt),
                     calendars.length > 1 && event.account,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
-                  clickLabel={`Link ${title}`}
                   disabled={link.isPending}
-                  onClick={() => link.mutate(event, { onSuccess: onClose })}
+                  onOpen={() => link.mutate(event, { onSuccess: onClose })}
+                  aria-label={`Link ${title}`}
                 />
               )
             })}
-          </div>
+          </ul>
         ) : (
+          !nearby.error &&
           unread.length < calendars.length && <EmptyState title='No events around this meeting' />
         )}
       </>
@@ -114,7 +112,10 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
     >
       <ChipModalHeader onClose={onClose}>{TITLE}</ChipModalHeader>
       <ChipModalBody>
-        <div className='flex min-h-[160px] flex-col px-2'>{content()}</div>
+        <div className='flex min-h-40 flex-col px-2'>
+          {nearby.error && <QueryLoadError query={nearby} fallback="Couldn't load nearby events" />}
+          {content()}
+        </div>
         <ChipModalError>{link.error?.message}</ChipModalError>
       </ChipModalBody>
     </ChipModal>

@@ -1,9 +1,8 @@
 import { AuthResourceIdentity, AuthResourceRow, AuthTag } from '@sim/auth-ui'
-import { ChipTag } from '@sim/emcn'
+import { ActivityRow, Badge } from '@sim/emcn'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import type { InvitationDetails } from '@/lib/api/contracts/invitations'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 
 interface InvitationWorkspaceAccessProps {
   grants: InvitationDetails['grants']
@@ -33,17 +32,17 @@ export function InvitationWorkspaceAccess({
               actions={<AuthTag>{grant.permission} access</AuthTag>}
             />
           ) : (
-            <SettingsResourceRow
+            <ActivityRow
+              readOnly
               flush
-              icon={
+              leading={
                 <IdentityTile
                   initial={getWorkspaceInitial(grant.workspaceName ?? undefined)}
                   logoUrl={grant.workspaceLogoUrl}
                 />
               }
-              iconVariant='custom'
               title={grant.workspaceName || 'Unnamed workspace'}
-              badge={<ChipTag variant='gray'>{grant.permission} access</ChipTag>}
+              textMetadata={<Badge>{grant.permission} access</Badge>}
             />
           )}
         </li>

@@ -2,24 +2,25 @@
 
 import { type ReactNode, useId, useMemo, useState } from 'react'
 import {
-  ChipInput,
+  ActivityRow,
   cn,
+  EmptyLine,
+  focusRingClass,
   Info,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
+  SearchField,
   useScrollEdges,
 } from '@sim/emcn'
-import { ChevronDown, Search } from '@sim/emcn/icons'
+import { ChevronDown } from '@sim/emcn/icons'
 import { CohereIcon, FalIcon } from '@/components/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import type { AccessRequestTarget, PermissionGroupAccessState } from '@/lib/access-requests/targets'
+import { readableData } from '@/lib/api/client/errors'
 import type { PermissionGroupPlatformFeature } from '@/lib/permission-groups/features'
 import type { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { getTileIconColorClass } from '@/blocks/icon-color'
 import type { BlockConfig } from '@/blocks/types'
 import {
   AccessStateSelect,
@@ -74,7 +75,6 @@ interface PermissionRowProps extends PermissionEditorControls {
   description?: string
   icon?: ReactNode
   badge?: ReactNode
-  nested?: boolean
   children?: ReactNode
 }
 
@@ -100,7 +100,6 @@ function PermissionRow({
   description,
   icon,
   badge,
-  nested,
   children,
   ...controls
 }: PermissionRowProps) {
@@ -109,16 +108,12 @@ function PermissionRow({
   const inheritedFrom = controls.getInheritedFrom(target)
   const labelContent = (
     <>
-      <OverflowText
-        label={label}
-        className='text-sm'
-        focusTarget={children ? 'nearest-interactive' : undefined}
-      />
+      <OverflowText label={label} focusTarget={children ? 'nearest-interactive' : undefined} />
       {badge}
       {children && (
         <ChevronDown
           className={cn(
-            'size-[14px] shrink-0 text-[var(--text-icon)] transition-transform motion-reduce:transition-none',
+            'size-3.5 shrink-0 text-[var(--text-icon)] transition-transform motion-reduce:transition-none',
             expanded && 'rotate-180'
           )}
         />
@@ -127,11 +122,11 @@ function PermissionRow({
   )
   return (
     <div className='flex min-w-0 flex-col'>
-      <SettingsResourceRow
+      <ActivityRow
+        readOnly
         density='compact'
-        flush={nested}
-        icon={icon}
-        iconVariant='custom'
+        flush
+        leading={icon}
         title={
           <span className='flex min-w-0 items-center'>
             {children ? (
@@ -140,7 +135,10 @@ function PermissionRow({
                 aria-expanded={expanded}
                 aria-controls={detailsId}
                 onClick={() => setExpanded(!expanded)}
-                className='flex min-h-10 min-w-0 items-center gap-2 rounded-md text-left focus-visible:ring-2 focus-visible:ring-[var(--border)] focus-visible:outline-hidden focus-visible:ring-inset max-md:pointer-coarse:min-h-11'
+                className={cn(
+                  'flex min-h-10 min-w-0 items-center gap-2 rounded-md text-left max-md:pointer-coarse:min-h-11',
+                  focusRingClass
+                )}
               >
                 {labelContent}
               </button>
@@ -162,7 +160,7 @@ function PermissionRow({
             )}
           </span>
         }
-        trailing={
+        actions={
           <AccessStateSelect
             label={label}
             value={controls.getState(target)}
@@ -173,7 +171,7 @@ function PermissionRow({
         }
       />
       {children && expanded && (
-        <div id={detailsId} className='my-2 ml-2 min-w-0 border-l border-[var(--border)] pl-4'>
+        <div id={detailsId} className='my-2 min-w-0 pl-6'>
           {children}
         </div>
       )}
@@ -233,26 +231,25 @@ export function PermissionGrid({
       .sort((a, b) => a.label.localeCompare(b.label))
   }, [items, search])
   const targetFor = (id: string): AccessRequestTarget => ({ kind, id }) as AccessRequestTarget
-  if (loading) return <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
-  if (!items.length) return <SettingsEmptyState variant='inline'>{emptyLabel}</SettingsEmptyState>
+  if (loading) return null
+  if (!items.length) return <EmptyLine>{emptyLabel}</EmptyLine>
   return (
     <div className='flex flex-col gap-2'>
       <div className='flex flex-wrap items-center gap-2'>
-        <ChipInput
-          icon={Search}
+        <SearchField
           placeholder={searchPlaceholder}
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={setSearch}
           className='min-w-0 flex-1'
         />
         <PermissionBulkSelect targets={filtered.map((item) => targetFor(item.id))} {...controls} />
       </div>
-      {!filtered.length && <SettingsEmptyState variant='inline'>No items found</SettingsEmptyState>}
+      {!filtered.length && <EmptyLine>No matching items</EmptyLine>}
       <div
         ref={setScrollElement}
         role='region'
         aria-label='Permission options'
-        className={cn('max-h-[280px] scrollbar-none overflow-y-auto', scrollFadeClass)}
+        className={cn('max-h-70 scrollbar-none overflow-y-auto', scrollFadeClass)}
         {...scrollFadeAttributes(scrollEdges)}
       >
         <div className='flex flex-col gap-0.5'>
@@ -261,7 +258,6 @@ export function PermissionGrid({
               key={item.id}
               target={targetFor(item.id)}
               label={item.label}
-              nested
               {...controls}
             />
           ))}
@@ -277,31 +273,26 @@ interface DynamicProviderModelsProps extends PermissionEditorControls {
 }
 
 function DynamicProviderModels({ provider, workspaceId, ...controls }: DynamicProviderModelsProps) {
-  const { data, isPending, isError, error, isFetching, refetch } = useProviderModels(
-    provider,
-    workspaceId
-  )
+  const models = useProviderModels(provider, workspaceId)
+  const { isPending, error, isFetching, refetch } = models
+  const data = readableData(models)
   const items = useMemo(() => (data?.models ?? []).map((id) => ({ id, label: id })), [data?.models])
-  if (isError && !data) {
-    return (
-      <SettingsQueryErrorState
-        error={error}
-        fallback='Failed to load models'
-        isRetrying={isFetching}
-        onRetry={() => void refetch()}
-        variant='inline'
-      />
-    )
-  }
+  const errorState = error && (
+    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load models" />
+  )
+  if (!data && !isPending) return errorState
   return (
-    <PermissionGrid
-      items={items}
-      kind='model'
-      loading={isPending}
-      searchPlaceholder='Search models...'
-      emptyLabel='No models available'
-      {...controls}
-    />
+    <>
+      {errorState}
+      <PermissionGrid
+        items={items}
+        kind='model'
+        loading={isPending}
+        searchPlaceholder='Search models…'
+        emptyLabel='No models available'
+        {...controls}
+      />
+    </>
   )
 }
 
@@ -338,7 +329,7 @@ export function ProviderRow({ providerId, workspaceId, ...controls }: ProviderRo
         <PermissionGrid
           items={items}
           kind='model'
-          searchPlaceholder='Search models...'
+          searchPlaceholder='Search models…'
           emptyLabel='No models available'
           {...childControls}
         />
@@ -379,7 +370,7 @@ export function BlockIcon({ block }: BlockIconProps) {
       className='flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-sm'
       style={{ background: block.bgColor }}
     >
-      {Icon && <Icon className='size-[9px]! text-white' />}
+      {Icon && <Icon className={cn('size-2.25!', getTileIconColorClass(block.bgColor, true))} />}
     </span>
   )
 }
@@ -403,7 +394,6 @@ export function BlockToolRow({ block, ...controls }: BlockToolRowProps) {
     <PermissionRow
       target={{ kind: 'integration', id: block.type }}
       label={block.name}
-      description={block.description}
       icon={<BlockIcon block={block} />}
       badge={
         block.sourceWorkspaceName ? (
@@ -416,7 +406,7 @@ export function BlockToolRow({ block, ...controls }: BlockToolRowProps) {
         <PermissionGrid
           items={items}
           kind='tool'
-          searchPlaceholder='Search tools...'
+          searchPlaceholder='Search tools…'
           emptyLabel='No tools available'
           {...childControls}
         />

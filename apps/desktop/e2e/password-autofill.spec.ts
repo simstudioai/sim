@@ -262,7 +262,7 @@ test.describe('saved password autofill', () => {
       weight: getComputedStyle(element).fontWeight,
     }))
     expect(geometry).toMatchObject({ x: 0, fillsWindow: true, overflow: false, weight: '400' })
-    expect(geometry.font).toContain('Season Sans')
+    expect(geometry.font).toContain('Geist')
     // As wide as the field on screen, within the bounds a readable list needs.
     const fieldWidth = await app.evaluate(async ({ webContents }, site) => {
       const page = webContents
@@ -449,7 +449,7 @@ test.describe('saved password autofill', () => {
     // A failed fill keeps the picker open to show why.
     await accounts(menu).first().click()
     await expect(menu.getByRole('alert')).toHaveText(
-      'Could not fill this form. Try another account.'
+      "Couldn't fill this form. Try another account."
     )
     // One rejected account leaves the others available.
     await expect(accounts(menu).nth(1)).toBeEnabled()

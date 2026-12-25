@@ -23,7 +23,7 @@ import {
   NOTE_RENAME_EVENT,
   type NoteBlockRequestDetail,
 } from '@/lib/workflows/notes/canvas-requests'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { ActionBar } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/action-bar/action-bar'
 import { useNoteImageUpload } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/note-block/use-note-image-upload'
 import type { WorkflowBlockProps } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-block/types'
@@ -108,6 +108,8 @@ export const NoteBlock = memo(function NoteBlock({ id, data, selected }: NodePro
   const userPermissions = useUserPermissionsContext()
   const isWorkflowRunning = useIsCurrentWorkflowExecuting()
   const canEditWorkflow = userPermissions.canEdit && !data.isWorkflowLocked
+  /** The action bar shows by role; while the connection is down its actions stay, disabled. */
+  const showActionBar = userPermissions.hasEditRole && !data.isWorkflowLocked
   const isProtected = useWorkflowStore(
     useCallback((state) => isWorkflowBlockProtected(id, state.blocks), [id])
   )
@@ -432,16 +434,16 @@ export const NoteBlock = memo(function NoteBlock({ id, data, selected }: NodePro
         searchHighlight={searchHighlight}
         nameSearchRange={nameSearchRange}
         actionBar={
-          <ActionBar
-            blockId={id}
-            blockType={type}
-            disabled={!canEditWorkflow}
-            variant='swell'
-            isWorkflowRunning={isWorkflowRunning}
-            noteColor={noteColor}
-            onNoteColorChange={handleColorChange}
-            onNoteColorMenuOpen={handleNoteSelect}
-          />
+          showActionBar ? (
+            <ActionBar
+              blockId={id}
+              blockType={type}
+              isWorkflowRunning={isWorkflowRunning}
+              noteColor={noteColor}
+              onNoteColorChange={handleColorChange}
+              onNoteColorMenuOpen={handleNoteSelect}
+            />
+          ) : undefined
         }
       />
     </>

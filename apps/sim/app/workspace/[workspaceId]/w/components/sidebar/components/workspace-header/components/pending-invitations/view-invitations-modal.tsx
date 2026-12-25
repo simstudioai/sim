@@ -2,6 +2,8 @@
 
 import { Fragment } from 'react'
 import {
+  ActivityRow,
+  Badge,
   Chip,
   ChipModal,
   ChipModalBody,
@@ -9,13 +11,15 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalSeparator,
-  ChipTag,
+  EmptyLine,
   toast,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
+import { QueryLoadError } from '@/components/resource-states'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { MyInvitation } from '@/lib/api/contracts/invitations'
 import { describeInvitationAcceptance } from '@/lib/invitations/acceptance-notice'
 import { getInvitationErrorMessage } from '@/lib/invitations/error-messages'
@@ -23,11 +27,6 @@ import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
 import { InvitationDisclosure } from '@/app/invite/components/invitation-disclosure'
 import { InvitationWorkspaceAccess } from '@/app/invite/components/invitation-workspace-access'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import {
   useAcceptMyInvitation,
   useDeclineMyInvitation,
@@ -69,22 +68,24 @@ interface ViewInvitationsModalProps {
  */
 export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModalProps) {
   const invitationsQuery = useMyPendingInvitations(open)
-  const invitations = invitationsQuery.data ?? []
+  const invitationsBlocked = isBlockingQueryError(invitationsQuery)
+  const invitations = (invitationsBlocked ? undefined : invitationsQuery.data) ?? []
   const acceptInvitation = useAcceptMyInvitation()
   const declineInvitation = useDeclineMyInvitation()
   const router = useRouter()
 
   const isBusy = acceptInvitation.isPending || declineInvitation.isPending
 
-  const showFailure = (error: unknown, inv: MyInvitation, fallback: string) => {
+  const showFailure = (error: unknown, inv: MyInvitation, title: string) => {
     const code = getErrorMessage(error, '')
-    const message = getInvitationErrorMessage(code, fallback)
+    const description = getInvitationErrorMessage(code, '') || undefined
     if (code !== 'email-not-verified') {
-      toast.error(message)
+      toast.error(title, { description })
       return
     }
     onOpenChange(false)
-    toast.error(message, {
+    toast.error(title, {
+      description,
       action: {
         label: 'Verify email',
         onClick: () => router.push(buildVerifyEmailPath(`/invite/${inv.id}`)),
@@ -105,7 +106,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
       router.push(result.redirectPath)
     } catch (error) {
       logger.error('Failed to accept invitation', { error })
-      showFailure(error, inv, 'Failed to accept invitation. It may have expired.')
+      showFailure(error, inv, "Couldn't accept invitation")
     }
   }
 
@@ -114,7 +115,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
       await declineInvitation.mutateAsync({ invitationId: inv.id })
     } catch (error) {
       logger.error('Failed to decline invitation', { error })
-      showFailure(error, inv, 'Failed to decline invitation')
+      showFailure(error, inv, "Couldn't decline invitation")
     }
   }
 
@@ -122,18 +123,11 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
     <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Pending invitations'>
       <ChipModalHeader onClose={() => onOpenChange(false)}>Invitations</ChipModalHeader>
       <ChipModalBody>
-        {invitationsQuery.isError ? (
-          <SettingsQueryErrorState
-            error={invitationsQuery.error}
-            fallback='Failed to load invitations'
-            isRetrying={invitationsQuery.isFetching}
-            onRetry={() => void invitationsQuery.refetch()}
-            variant='inline'
-          />
-        ) : invitationsQuery.isPending ? (
-          <SettingsEmptyState variant='inline'>Loading invitations...</SettingsEmptyState>
-        ) : invitations.length === 0 ? (
-          <SettingsEmptyState variant='inline'>No pending invitations</SettingsEmptyState>
+        {invitationsQuery.isError && (
+          <QueryLoadError query={invitationsQuery} fallback="Couldn't load invitations" />
+        )}
+        {invitationsBlocked || invitationsQuery.isPending ? null : invitations.length === 0 ? (
+          <EmptyLine>No pending invitations</EmptyLine>
         ) : (
           invitations.map((inv, index) => {
             const isDisclosureMissing = inv.membershipIntent === 'internal' && !inv.joinPreview
@@ -168,9 +162,10 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
                 <section aria-label={`Invitation to ${invitationLabel(inv)}`} className='space-y-4'>
                   <div className='flex flex-wrap items-center gap-3 px-2'>
                     <div className='min-w-0 flex-1 basis-[240px]'>
-                      <SettingsResourceRow
+                      <ActivityRow
+                        readOnly
                         flush
-                        icon={
+                        leading={
                           singleWorkspaceGrant && (
                             <IdentityTile
                               initial={getWorkspaceInitial(
@@ -180,14 +175,11 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
                             />
                           )
                         }
-                        iconVariant='custom'
                         title={invitationLabel(inv)}
-                        description={inv.inviterName ? `Invited by ${inv.inviterName}` : 'Invited'}
-                        badge={
+                        detail={inv.inviterName ? `Invited by ${inv.inviterName}` : 'Invited'}
+                        textMetadata={
                           singleWorkspaceGrant && (
-                            <ChipTag variant='gray'>
-                              {singleWorkspaceGrant.permission} access
-                            </ChipTag>
+                            <Badge>{singleWorkspaceGrant.permission} access</Badge>
                           )
                         }
                       />
@@ -226,7 +218,7 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
       {invitations.length === 0 && (
         <ChipModalFooter
           defaultAction='dismiss'
-          cancelLabel='Done'
+          cancelLabel='Close'
           onCancel={() => onOpenChange(false)}
         />
       )}

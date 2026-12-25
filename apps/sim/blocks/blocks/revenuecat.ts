@@ -148,17 +148,6 @@ export const RevenueCatBlock: BlockConfig = {
         value: 'grant_entitlement',
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix epoch timestamp in milliseconds based on the user's description.
-The timestamp should represent the absolute end time for the entitlement.
-Examples:
-- "in 7 days" -> current time plus 604800000 milliseconds
-- "next month" -> current time plus 2592000000 milliseconds
-- "end of 2026" -> 1798761600000
-
-Return ONLY the numeric timestamp, no text.`,
-      },
     },
     {
       id: 'startTimeMs',
@@ -170,18 +159,6 @@ Return ONLY the numeric timestamp, no text.`,
         value: 'grant_entitlement',
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix epoch timestamp in milliseconds based on the user's description.
-The timestamp should represent the start time of a promotional entitlement.
-Setting a start time in the past allows shorter effective durations.
-Examples:
-- "right now" -> current time in milliseconds
-- "1 hour ago" -> current time minus 3600000 milliseconds
-- "yesterday" -> current time minus 86400000 milliseconds
-
-Return ONLY the numeric timestamp, no text.`,
-      },
     },
     {
       id: 'fetchToken',
@@ -290,13 +267,6 @@ Return ONLY the numeric timestamp, no text.`,
         value: 'create_purchase',
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix epoch timestamp in milliseconds based on the user's description.
-Used by RevenueCat to resolve attribute conflicts on a posted purchase.
-
-Return ONLY the numeric timestamp, no text.`,
-      },
     },
     {
       id: 'isRestore',
@@ -349,21 +319,6 @@ Return ONLY the numeric timestamp, no text.`,
         field: 'operation',
         value: 'update_subscriber_attributes',
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of RevenueCat subscriber attributes based on the user's description.
-Each attribute key maps to an object with a "value" field (string) and an "updated_at_ms" field (Unix epoch ms; required by the API for conflict resolution — use the current timestamp unless the user specifies otherwise).
-Reserved attribute keys start with "$": $email, $displayName, $phoneNumber, $mediaSource, $campaign, $adGroup, $ad, $keyword, $creative, $iterableUserId, $iterableCampaignId, $iterableTemplateId, $onesignalId, $airshipChannelId, $cleverTapId, $firebaseAppInstanceId.
-Custom attributes use plain keys without "$".
-
-Examples:
-- "set email to john@example.com and name to John" ->
-  {"$email": {"value": "john@example.com", "updated_at_ms": 1709195668093}, "$displayName": {"value": "John", "updated_at_ms": 1709195668093}}
-- "set plan to premium and team to acme" ->
-  {"plan": {"value": "premium", "updated_at_ms": 1709195668093}, "team": {"value": "acme", "updated_at_ms": 1709195668093}}
-
-Return ONLY valid JSON - no explanations, no extra text.`,
-      },
     },
     {
       id: 'extendByDays',
@@ -385,13 +340,6 @@ Return ONLY valid JSON - no explanations, no extra text.`,
         value: 'defer_google_subscription',
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix epoch timestamp in milliseconds based on the user's description.
-The timestamp should represent the new absolute expiry time of the subscription.
-
-Return ONLY the numeric timestamp, no text.`,
-      },
     },
     {
       id: 'platform',

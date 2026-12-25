@@ -9,7 +9,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Info,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatCreditsLabel } from '@/lib/billing/credits/conversion'
@@ -111,7 +110,7 @@ function WorkspaceBudgetContent({
       savedLimit={seeded ? (data?.creditLimit ?? null) : undefined}
       loadError={
         !seeded && isError && !isFetching
-          ? getErrorMessage(error, 'Failed to load the budget')
+          ? getErrorMessage(error, "Couldn't load the budget")
           : null
       }
       onRetry={() => void refetch()}
@@ -159,9 +158,9 @@ function WorkspaceBudgetForm({
 
   const validationError = isValid
     ? null
-    : 'Enter a whole number of credits, or leave blank for no budget.'
+    : 'Enter a whole number of credits, or leave blank for no budget'
   const saveError = updateBudget.error
-    ? getErrorMessage(updateBudget.error, 'Failed to update the budget')
+    ? getErrorMessage(updateBudget.error, "Couldn't update the budget. Try again")
     : null
 
   const save = (creditLimit: number | null) =>
@@ -179,7 +178,7 @@ function WorkspaceBudgetForm({
         <ChipModalFooter
           onCancel={onClose}
           cancelDisabled={isSaving}
-          secondaryActions={loadError ? [{ label: 'Retry', onClick: onRetry }] : undefined}
+          secondaryActions={loadError ? [{ label: 'Try again', onClick: onRetry }] : undefined}
           primaryAction={{
             label: isSaving ? 'Removing…' : 'Remove budget',
             onClick: () => save(null),
@@ -197,16 +196,7 @@ function WorkspaceBudgetForm({
         <ChipModalField
           type='input'
           inputMode='numeric'
-          title={
-            <span className='inline-flex items-center gap-1.5'>
-              Credit budget
-              <Info side='top'>
-                {
-                  'Maximum credits per month for all runs in this workspace. Member credit limits do not apply here. 1,000 credits = $5.'
-                }
-              </Info>
-            </span>
-          }
+          title='Credit budget'
           value={draft}
           onChange={(value) => {
             setEdited(true)
@@ -215,8 +205,8 @@ function WorkspaceBudgetForm({
           placeholder='No budget'
           hint={
             changedUnderneath
-              ? `Changed to ${savedLimit === null ? 'no budget' : formatCreditsLabel(savedLimit)} since you opened this.`
-              : 'Leave blank for no budget.'
+              ? `Changed to ${savedLimit === null ? 'no budget' : formatCreditsLabel(savedLimit)} since you opened this`
+              : "Most credits per month for all runs in this workspace; member credit limits don't apply. 1,000 credits is $5. Leave blank for no budget"
           }
           disabled={isLoading || isSaving}
         />
@@ -225,7 +215,7 @@ function WorkspaceBudgetForm({
       <ChipModalFooter
         onCancel={onClose}
         cancelDisabled={isSaving}
-        secondaryActions={loadError ? [{ label: 'Retry', onClick: onRetry }] : undefined}
+        secondaryActions={loadError ? [{ label: 'Try again', onClick: onRetry }] : undefined}
         primaryAction={{
           label: isSaving ? 'Saving…' : 'Save',
           onClick: () => save(parsedLimit),

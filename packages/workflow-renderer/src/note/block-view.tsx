@@ -104,8 +104,8 @@ const NOTE_REMARK_PLUGINS = [remarkGfm, remarkBreaks]
  * not interactive until you click into it, and then the editor owns the control.
  */
 const NOTE_TASK_CHECKBOX_CLASS = [
-  'mt-[3px] inline-grid size-[16px] shrink-0 appearance-none place-content-center',
-  'rounded-[3px] border border-[var(--border-1)] bg-transparent',
+  'mt-[3px] inline-grid size-4 shrink-0 appearance-none place-content-center',
+  'rounded-[3px] border border-[var(--border)] bg-transparent',
   'checked:border-[var(--text-primary)] checked:bg-[var(--text-primary)]',
   "checked:after:size-[10px] checked:after:bg-[var(--surface-2)] checked:after:content-['']",
   'checked:after:[clip-path:polygon(14%_44%,0_65%,50%_100%,100%_16%,80%_0%,43%_62%)]',
@@ -183,7 +183,7 @@ const NOTE_COMPONENTS = {
     </h1>
   ),
   h2: ({ children }: { children?: ReactNode }) => (
-    <h2 className='mt-2.5 mb-2.5 text-base font-semibold break-words text-current first:mt-0'>
+    <h2 className='mt-2.5 mb-2.5 text-md font-semibold break-words text-current first:mt-0'>
       {children}
     </h2>
   ),
@@ -1057,10 +1057,10 @@ export function NoteBlockView({
                     }}
                     className='nodrag nopan nowheel pointer-events-none ml-1 size-[24px] shrink-0 rounded-md border-none bg-transparent p-0 text-current opacity-0 transition-[background-color,color,opacity,transform] duration-150 group-hover:pointer-events-auto group-hover:opacity-70 group-data-[node-selected]:pointer-events-auto group-data-[node-selected]:opacity-70 active:scale-[0.96] hover-hover:bg-current/10 hover-hover:opacity-100'
                   >
-                    <span className='relative size-[14px]'>
+                    <span className='relative size-3.5'>
                       <Expand
                         className={cn(
-                          'absolute inset-0 size-[14px] transition-[opacity,scale,filter] duration-200 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none',
+                          'absolute inset-0 size-3.5 transition-[opacity,scale,filter] duration-200 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none',
                           isExpanded
                             ? 'scale-[0.25] opacity-0 blur-[4px]'
                             : 'scale-100 opacity-100 blur-none'
@@ -1068,7 +1068,7 @@ export function NoteBlockView({
                       />
                       <ChevronsDownUp
                         className={cn(
-                          'absolute inset-0 size-[14px] transition-[opacity,scale,filter] duration-200 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none',
+                          'absolute inset-0 size-3.5 transition-[opacity,scale,filter] duration-200 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none',
                           isExpanded
                             ? 'scale-100 opacity-100 blur-none'
                             : 'scale-[0.25] opacity-0 blur-[4px]'
@@ -1077,9 +1077,7 @@ export function NoteBlockView({
                     </span>
                   </Button>
                 </Tooltip.Trigger>
-                <Tooltip.Content side='right'>
-                  {isExpanded ? 'Collapse note' : 'Expand note'}
-                </Tooltip.Content>
+                <Tooltip.Content>{isExpanded ? 'Collapse note' : 'Expand note'}</Tooltip.Content>
               </Tooltip.Root>
             )}
           </div>

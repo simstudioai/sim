@@ -1,3 +1,4 @@
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import {
   EMPTY_PINNED_WORKSPACE_IDS,
   useOrderedWorkspacesQuery,
@@ -10,15 +11,17 @@ import {
  * order the workspace switcher uses — narrowed to those the organization owns.
  */
 export function useOrganizationWorkspaces(organizationId: string) {
-  const { data = [], isLoading, isLoadingError, refetch } = useOrderedWorkspacesQuery()
+  const workspacesQuery = useOrderedWorkspacesQuery()
   const { data: pinnedWorkspaceIds = EMPTY_PINNED_WORKSPACE_IDS } = usePinnedWorkspaceIds()
-  const workspaces = data.filter((workspace) => workspace.organizationId === organizationId)
+  const workspaces = (readableData(workspacesQuery) ?? []).filter(
+    (workspace) => workspace.organizationId === organizationId
+  )
 
   return {
     workspaces,
     pinnedWorkspaceIds,
-    isLoading,
-    isFailed: isLoadingError,
-    refetch,
+    isLoading: workspacesQuery.isLoading,
+    isFailed: isBlockingQueryError(workspacesQuery),
+    refetch: workspacesQuery.refetch,
   }
 }

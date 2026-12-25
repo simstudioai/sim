@@ -1,6 +1,6 @@
 'use client'
 
-import { AuthAccountMenu, AuthButton as Chip, AuthIcon } from '@sim/auth-ui'
+import { AuthAccountMenu, AuthButton, AuthIcon } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
   OAUTH_SCOPE_DESCRIPTIONS,
@@ -75,13 +75,13 @@ export function OAuthConsentView({
   if (reason || client.isError) {
     return (
       <AuthHeader
-        title='Unable to connect'
+        title="Couldn't connect"
         description={
           reason
             ? REFUSAL_MESSAGES[reason]
             : getErrorMessage(
                 client.error,
-                'Sim could not identify the app. Start again from the app.'
+                "Sim couldn't identify the app. Start again from the app."
               )
         }
       />
@@ -96,8 +96,8 @@ export function OAuthConsentView({
   if (!appName) {
     return (
       <AuthHeader
-        title='Unable to connect'
-        description='Sim could not identify the app. Start again from the app asking for access.'
+        title="Couldn't connect"
+        description="Sim couldn't identify the app. Start again from the app asking for access."
       />
     )
   }
@@ -175,7 +175,7 @@ export function OAuthConsentView({
           >
             Allow
           </AuthSubmitButton>
-          <Chip
+          <AuthButton
             type='button'
             variant='border'
             fullWidth
@@ -184,14 +184,14 @@ export function OAuthConsentView({
             onClick={() => decide(false)}
           >
             {consent.isPending && consent.variables === false ? 'Declining…' : 'Deny'}
-          </Chip>
+          </AuthButton>
         </div>
         {(consent.isError || switchAccount.isError) && (
           <div role='alert'>
             <AuthFormMessage type='error' align='center'>
               {getErrorMessage(
                 consent.error ?? switchAccount.error,
-                'Something went wrong. Please try again.'
+                'Something went wrong. Try again.'
               )}
             </AuthFormMessage>
           </div>

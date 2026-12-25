@@ -30,6 +30,7 @@ import {
   type TokenServiceAccountField,
 } from '@/lib/credentials/token-service-accounts/descriptors'
 import { ClientCredentialsFields } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/client-credentials-fields'
+import { SECRET_TEXTAREA_CLASS } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/styles'
 import { withBrandIcon } from '@/blocks/brand-icon'
 import {
   useCreateScopedCredential,
@@ -267,7 +268,7 @@ function TokenServiceAccountModalForm({
           descriptor,
           code,
           onSubmitCredentials
-            ? getErrorMessage(err, 'Failed to save connection. Try again.')
+            ? getErrorMessage(err, "Couldn't save connection. Try again")
             : undefined,
           authMethod ?? undefined
         )
@@ -292,7 +293,7 @@ function TokenServiceAccountModalForm({
             title='Authentication'
             value={authMethod ?? undefined}
             onChange={(value) => {
-              setSelectedAuthMethod(value as TokenServiceAccountAuthMethod)
+              setSelectedAuthMethod(value)
               if (error) setError(null)
             }}
             options={[
@@ -337,7 +338,7 @@ function TokenServiceAccountModalForm({
                     if (error) setError(null)
                   }}
                   placeholder={tokenField.placeholder}
-                  className='min-h-[120px] font-mono'
+                  className={SECRET_TEXTAREA_CLASS}
                   // Spell-check and autofill would ship a pasted private key to third parties.
                   spellCheck={false}
                   autoComplete='off'
@@ -390,7 +391,6 @@ function TokenServiceAccountModalForm({
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -406,8 +406,8 @@ function TokenServiceAccountModalForm({
           },
         ]}
         primaryAction={{
-          label: isPending ? 'Adding...' : `Add ${descriptor.connectNoun}`,
-          onClick: handleSubmit,
+          label: isPending ? 'Adding…' : `Add ${descriptor.connectNoun}`,
+          onClick: () => void handleSubmit(),
           disabled: isDisabled,
         }}
       />

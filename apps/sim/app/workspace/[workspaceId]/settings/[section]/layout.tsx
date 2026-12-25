@@ -1,8 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
-import {
-  SettingsHeaderProvider,
-  SettingsHeaderShell,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
+import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settings/settings-header'
 import { resolveSettingsSection } from '@/app/workspace/[workspaceId]/settings/navigation'
 
 /**
@@ -11,14 +8,14 @@ import { resolveSettingsSection } from '@/app/workspace/[workspaceId]/settings/n
 const TOP_LEVEL_REDIRECTS: Readonly<Record<string, (workspaceId: string) => string>> = {
   integrations: (workspaceId) => `/workspace/${workspaceId}/integrations`,
   skills: (workspaceId) => `/workspace/${workspaceId}/skills`,
-  /** Cookie preferences moved into General. */
-  privacy: (workspaceId) => `/workspace/${workspaceId}/settings/general?view=privacy`,
+  /** Privacy settings are a section of General. */
+  privacy: (workspaceId) => `/workspace/${workspaceId}/settings/general`,
   'authorized-apps': (workspaceId) =>
     `/workspace/${workspaceId}/settings/general?view=authorized-apps`,
 }
 
 /**
- * Persistent chrome for the settings panel pages: the header bar, title, description, scroll
+ * Persistent chrome for the settings panel pages: the header bar, title, scroll
  * region and centered column. Scoped to `[section]` so detail routes (e.g.
  * `secrets/[credentialId]`) keep their own chrome.
  *

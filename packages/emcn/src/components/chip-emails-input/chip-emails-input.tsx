@@ -4,25 +4,6 @@ import * as React from 'react'
 import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
 import { TagInput, type TagItem } from '../tag-input/tag-input'
 
-const ENTER_PREFIX = 'enter'
-
-/**
- * Derives the post-first-chip placeholder from the initial placeholder so
- * consumers don't have to spell both. Tries an `'Enter <noun>s'` →
- * `'Add <noun>'` singularize; falls back to a generic `'Add another'`.
- *
- * Deliberately string ops rather than a regex — `/^Enter\s+(.+?)s?$/` has
- * polynomial backtracking on whitespace-heavy input (CodeQL js/redos).
- */
-function derivePlaceholderWithTags(placeholder: string): string {
-  const rest = placeholder.slice(ENTER_PREFIX.length)
-  const noun = rest.trim()
-  const startsWithEnter = placeholder.slice(0, ENTER_PREFIX.length).toLowerCase() === ENTER_PREFIX
-  if (!startsWithEnter || rest === noun || !noun) return 'Add another'
-  const singular = noun.toLowerCase().endsWith('s') ? noun.slice(0, -1) : noun
-  return `Add ${singular}`
-}
-
 export interface ChipEmailsInputProps {
   /** Current list of accepted entries. */
   value: string[]
@@ -40,13 +21,9 @@ export interface ChipEmailsInputProps {
    * @default false
    */
   allowDomains?: boolean
-  /** Placeholder shown when no chips exist. Defaults to `'Enter emails'`. */
+  /** Placeholder shown when no chips exist. */
   placeholder?: string
-  /**
-   * Placeholder shown once at least one chip exists. Defaults to a singularized
-   * form of {@link ChipEmailsInputProps.placeholder}; pass this when that
-   * derivation reads awkwardly.
-   */
+  /** Placeholder shown once at least one chip exists; defaults to `Add another`. */
   placeholderWithTags?: string
   /**
    * Chip surface. `'block'` is the taller multi-row form variant.
@@ -59,6 +36,11 @@ export interface ChipEmailsInputProps {
   autoFocus?: boolean
   /** HTML `id` for the inner input, for label association. */
   id?: string
+  /**
+   * The typed text not yet a chip, on every keystroke and `''` once it commits, so a form can
+   * count a typed address before Enter or blur turns it into one.
+   */
+  onDraftChange?: (draft: string) => void
 }
 
 /**
@@ -76,12 +58,13 @@ export function ChipEmailsInput({
   onChange,
   validate,
   allowDomains = false,
-  placeholder = 'Enter emails',
+  placeholder,
   placeholderWithTags,
   variant = 'block',
   disabled,
   autoFocus,
   id,
+  onDraftChange,
 }: ChipEmailsInputProps) {
   const [items, setItems] = React.useState<TagItem[]>(() =>
     value.map((v) => ({ value: v, isValid: true }))
@@ -161,7 +144,10 @@ export function ChipEmailsInput({
     return results
   }
 
-  const handleAdd = (raw: string): boolean => addValues([raw])[0] ?? false
+  const handleAdd = (raw: string): boolean => {
+    onDraftChange?.('')
+    return addValues([raw])[0] ?? false
+  }
 
   const handleAddMany = (rawValues: string[]) => {
     addValues(rawValues)
@@ -187,8 +173,9 @@ export function ChipEmailsInput({
       onAdd={handleAdd}
       onAddMany={handleAddMany}
       onRemove={handleRemove}
+      onInputChange={onDraftChange}
       placeholder={placeholder}
-      placeholderWithTags={placeholderWithTags ?? derivePlaceholderWithTags(placeholder)}
+      placeholderWithTags={placeholderWithTags}
       disabled={disabled}
       autoFocus={autoFocus}
       id={id}

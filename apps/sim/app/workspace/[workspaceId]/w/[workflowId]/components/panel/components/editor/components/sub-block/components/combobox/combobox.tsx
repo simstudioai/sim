@@ -37,7 +37,7 @@ const ZOOM_DURATION = 0
 const EMPTY_OPTIONS: ComboBoxOption[] = []
 
 const CREATE_ACTION_LABEL: Record<NonNullable<SubBlockConfig['createAction']>, string> = {
-  sandbox: 'Create Sandbox',
+  sandbox: 'New sandbox',
 }
 
 /**
@@ -111,7 +111,7 @@ export const ComboBox = memo(function ComboBox({
   isPreview = false,
   previewValue,
   disabled,
-  placeholder = 'Type or select an option...',
+  placeholder = 'Type or select an option…',
   config,
   selectorKey,
   selectorExcludeSelf,
@@ -515,7 +515,7 @@ export const ComboBox = memo(function ComboBox({
     })
     return (
       <div className='flex w-full [scrollbar-width:none] items-center truncate'>
-        {SelectedIcon && <SelectedIcon className='mr-2 size-3 shrink-0' />}
+        {SelectedIcon && <SelectedIcon className='mr-2 size-4 shrink-0' />}
         <div className='truncate'>
           {formatDisplayText(displayLabel, {
             accessiblePrefixes,

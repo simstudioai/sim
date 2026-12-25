@@ -1,37 +1,27 @@
 'use client'
 
-import { Database, FolderPlus, Plus } from '@sim/emcn/icons'
+import { FolderPlus, Plus } from '@sim/emcn/icons'
 import { FOLDERED_RESOURCE_HEADERS } from '@/app/workspace/[workspaceId]/components/folders/foldered-resources'
 import {
   type ChromeActionSpec,
   ResourceChromeFallback,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
+import { KNOWLEDGE_BASE_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/knowledge-base-columns'
 
 const KNOWLEDGE_HEADER = FOLDERED_RESOURCE_HEADERS.knowledge_base
 
-const COLUMNS = [
-  { id: 'name', header: 'Name' },
-  { id: 'documents', header: 'Documents', widthMultiplier: 0.6 },
-  { id: 'tokens', header: 'Tokens', widthMultiplier: 0.6 },
-  { id: 'connectors', header: 'Connectors', widthMultiplier: 0.7 },
-  { id: 'created', header: 'Created' },
-  { id: 'owner', header: 'Owner' },
-  { id: 'updated', header: 'Last updated' },
-]
-
 const ACTIONS: ChromeActionSpec[] = [
-  { text: 'New folder', icon: FolderPlus },
-  { text: 'New base', icon: Plus, variant: 'primary' },
+  { label: 'New folder', icon: FolderPlus },
+  { label: 'New knowledge base', icon: Plus },
 ]
 
 export default function KnowledgeLoading() {
   return (
     <ResourceChromeFallback
-      icon={Database}
       title={KNOWLEDGE_HEADER.rootLabel}
-      columns={COLUMNS}
+      columns={KNOWLEDGE_BASE_COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search knowledge bases...'
+      searchPlaceholder='Search knowledge bases…'
       hasSort
       hasFilter
     />

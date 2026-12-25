@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  ActivityRow,
   Badge,
-  Button,
-  ChipButtonGroup,
-  ChipButtonGroupItem,
+  Chip,
   ChipConfirmModal,
+  ChipDropdown,
   ChipInput,
   ChipModal,
   ChipModalBody,
@@ -14,40 +14,48 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipModalTabs,
-  ChipSelect,
-  Code,
+  ChipSwitch,
+  ChipTabs,
+  cn,
   type ComboboxOption,
-  Label,
-  useCopyToClipboard,
+  EmptyLine,
+  focusRingOutsetClass,
+  OverflowText,
+  Tooltip,
 } from '@sim/emcn'
-import { ArrowLeft, Check, Clipboard, Plus, Server } from '@sim/emcn/icons'
+import { Check, Plus, Server } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { McpIcon } from '@/components/icons'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import { QueryLoadError } from '@/components/resource-states'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
+import { SettingsField } from '@/components/settings/settings-field'
+import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { toastError } from '@/lib/api/client/error-toast'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { deleteAction, editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   mcpServerIdParam,
-  mcpServerIdUrlKeys,
   serverTabParam,
   serverTabUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { CreateApiKeyModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { ConnectClientSection } from '@/app/workspace/[workspaceId]/settings/components/connect-client'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { CreateWorkflowMcpServerModal } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/components'
+import { workflowMcpAccessHint } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/utils'
 import { useApiKeys } from '@/hooks/queries/api-keys'
 import { useCreateMcpServer } from '@/hooks/queries/mcp'
 import {
@@ -65,8 +73,15 @@ import {
 
 const logger = createLogger('WorkflowMcpServers')
 
+const SERVER_TABS = [
+  { value: 'details', label: 'Details' },
+  { value: 'workflows', label: 'Workflows' },
+] as const
+
 interface ServerDetailViewProps {
   canManage: boolean
+  /** Why managing is paused (the connection is down): the commands stay, disabled with it. */
+  pausedReason?: string
   canChangeVisibility: boolean
   workspaceId: string
   serverId: string
@@ -79,8 +94,18 @@ interface ServerDetailViewProps {
 
 type McpClientType = 'sim' | 'cursor' | 'codex' | 'claude-code' | 'claude-desktop' | 'vscode'
 
+const MCP_CLIENT_OPTIONS: { value: McpClientType; label: string }[] = [
+  { value: 'cursor', label: 'Cursor' },
+  { value: 'codex', label: 'Codex' },
+  { value: 'claude-code', label: 'Claude Code' },
+  { value: 'claude-desktop', label: 'Claude Desktop' },
+  { value: 'vscode', label: 'VS Code' },
+  { value: 'sim', label: 'Sim' },
+]
+
 function ServerDetailView({
   canManage,
+  pausedReason,
   canChangeVisibility,
   workspaceId,
   serverId,
@@ -88,21 +113,22 @@ function ServerDetailView({
   onDelete,
   isDeleting,
 }: ServerDetailViewProps) {
-  const { data, isLoading, error } = useWorkflowMcpServer(workspaceId, serverId)
-  const { data: deployedWorkflows = [], isLoading: isLoadingWorkflows } =
-    useDeployedWorkflows(workspaceId)
+  const serverQuery = useWorkflowMcpServer(workspaceId, serverId)
+  const { isLoading, isFetching, error, refetch } = serverQuery
+  const data = readableData(serverQuery)
+  const deployedWorkflowsQuery = useDeployedWorkflows(workspaceId)
+  const { isLoading: isLoadingWorkflows, error: deployedWorkflowsError } = deployedWorkflowsQuery
+  const deployedWorkflows = readableData(deployedWorkflowsQuery) ?? []
   const deleteToolMutation = useDeleteWorkflowMcpTool()
   const addToolMutation = useAddWorkflowMcpTool()
   const updateToolMutation = useUpdateWorkflowMcpTool()
   const updateServerMutation = useUpdateWorkflowMcpServer()
 
-  const { data: apiKeysData } = useApiKeys(workspaceId, 'workspace')
+  const apiKeysQuery = useApiKeys(workspaceId, 'workspace')
+  const apiKeysData = readableData(apiKeysQuery)
   const [showCreateApiKeyModal, setShowCreateApiKeyModal] = useState(false)
 
   const existingKeyNames = (apiKeysData?.workspaceKeys ?? []).map((key) => key.name)
-  const allowPersonalApiKeys = false
-  const canManageWorkspaceKeys = canManage
-  const defaultKeyType = 'workspace'
 
   const addToWorkspaceMutation = useCreateMcpServer()
   const [addedToWorkspace, setAddedToWorkspace] = useState(false)
@@ -116,7 +142,6 @@ function ServerDetailView({
     }
   }, [])
 
-  const { copied: copiedConfig, copy: copyConfig } = useCopyToClipboard()
   const [activeConfigTab, setActiveConfigTab] = useState<McpClientType>('cursor')
   const [toolToDelete, setToolToDelete] = useState<WorkflowMcpTool | null>(null)
   const [toolToView, setToolToView] = useState<WorkflowMcpTool | null>(null)
@@ -157,16 +182,11 @@ function ServerDetailView({
 
   const handleDeleteTool = async () => {
     if (!toolToDelete) return
-    try {
-      await deleteToolMutation.mutateAsync({
-        workspaceId,
-        serverId,
-        toolId: toolToDelete.id,
-      })
-      setToolToDelete(null)
-    } catch (err) {
-      logger.error('Failed to delete tool:', err)
-    }
+    await deleteToolMutation.mutateAsync({
+      workspaceId,
+      serverId,
+      toolId: toolToDelete.id,
+    })
   }
 
   const handleAddWorkflow = async () => {
@@ -219,6 +239,7 @@ function ServerDetailView({
       setEditingParameterDescriptions({})
     } catch (err) {
       logger.error('Failed to update tool:', err)
+      toastError("Couldn't save workflow", err)
     }
   }
 
@@ -247,7 +268,6 @@ function ServerDetailView({
     return deployedWorkflows.filter((w) => !existingWorkflowIds.has(w.id))
   }, [deployedWorkflows, tools])
   const canAddWorkflow = availableWorkflows.length > 0
-  const showAddDisabledTooltip = !canAddWorkflow && deployedWorkflows.length > 0
 
   const workflowOptions: ComboboxOption[] = useMemo(() => {
     return availableWorkflows.map((w) => ({
@@ -255,10 +275,6 @@ function ServerDetailView({
       value: w.id,
     }))
   }, [availableWorkflows])
-
-  const selectedWorkflow = useMemo(() => {
-    return availableWorkflows.find((w) => w.id === selectedWorkflowId)
-  }, [availableWorkflows, selectedWorkflowId])
 
   const getConfigSnippet = useCallback(
     (client: McpClientType, isPublic: boolean, serverName: string): string => {
@@ -331,13 +347,6 @@ function ServerDetailView({
     [mcpServerUrl]
   )
 
-  const handleCopyConfig = useCallback(
-    (isPublic: boolean, serverName: string) => {
-      void copyConfig(getConfigSnippet(activeConfigTab, isPublic, serverName))
-    },
-    [activeConfigTab, getConfigSnippet, copyConfig]
-  )
-
   const handleOpenEditServer = useCallback(() => {
     if (data?.server) {
       setEditServerName(data.server.name)
@@ -360,6 +369,7 @@ function ServerDetailView({
       setShowEditServer(false)
     } catch (err) {
       logger.error('Failed to update server:', err)
+      toastError("Couldn't save server", err)
     }
   }
 
@@ -381,13 +391,16 @@ function ServerDetailView({
   )
 
   if (isLoading) {
-    return <SettingsPanel back={{ text: 'MCP servers', icon: ArrowLeft, onSelect: onBack }} />
+    return <SettingsPanel back={{ onSelect: onBack }} />
   }
 
-  if (error || !data) {
+  if (!data) {
     return (
-      <SettingsPanel back={{ text: 'MCP servers', icon: ArrowLeft, onSelect: onBack }}>
-        <SettingsEmptyState>Failed to load server details</SettingsEmptyState>
+      <SettingsPanel back={{ onSelect: onBack }}>
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
+          fallback="Couldn't load server details"
+        />
       </SettingsPanel>
     )
   }
@@ -397,133 +410,215 @@ function ServerDetailView({
   return (
     <>
       <SettingsPanel
-        back={{ text: 'MCP servers', icon: ArrowLeft, onSelect: onBack }}
+        back={{ onSelect: onBack }}
         title={server.name}
+        tabs={
+          <ChipTabs
+            aria-label='Server views'
+            options={SERVER_TABS}
+            value={activeServerTab}
+            onChange={(value) => void setActiveServerTab(value)}
+          />
+        }
         actions={
           canManage
             ? [
-                { text: 'Edit server', onSelect: handleOpenEditServer },
+                editAction(handleOpenEditServer, {
+                  disabled: Boolean(pausedReason),
+                  disabledReason: pausedReason,
+                }),
                 {
-                  text: 'Add workflows',
+                  label: 'Add workflow',
                   icon: Plus,
                   variant: 'primary',
                   onSelect: () => setShowAddWorkflow(true),
-                  disabled: !canAddWorkflow,
-                  tooltip: showAddDisabledTooltip
-                    ? 'All deployed workflows have been added to this server.'
-                    : undefined,
+                  disabled: !canAddWorkflow || Boolean(pausedReason),
+                  disabledReason: pausedReason
+                    ? pausedReason
+                    : canAddWorkflow
+                      ? undefined
+                      : isLoadingWorkflows
+                        ? 'Workflows are loading'
+                        : deployedWorkflows.length > 0
+                          ? 'All deployed workflows have been added to this server'
+                          : 'Deploy a workflow first',
                 },
                 ...(onDelete
                   ? [
-                      {
-                        id: 'delete',
-                        text: isDeleting ? 'Deleting...' : 'Delete',
-                        onSelect: onDelete,
-                        disabled: isDeleting,
-                      },
+                      deleteAction(onDelete, {
+                        label: isDeleting ? 'Deleting…' : 'Delete',
+                        disabled: isDeleting || Boolean(pausedReason),
+                        disabledReason: pausedReason,
+                      }),
                     ]
                   : []),
               ]
             : []
         }
       >
-        <div className='flex min-h-0 flex-1 flex-col'>
-          <ChipModalTabs
-            tabs={[
-              { value: 'details', label: 'Details' },
-              { value: 'workflows', label: 'Workflows' },
-            ]}
-            value={activeServerTab}
-            onChange={(value) => void setActiveServerTab(value as 'workflows' | 'details')}
+        {error && (
+          <QueryLoadError
+            query={{ error, isFetching, refetch }}
+            fallback="Couldn't load server details"
           />
+        )}
+        {deployedWorkflowsError && (
+          <QueryLoadError
+            query={deployedWorkflowsQuery}
+            fallback="Couldn't load deployed workflows"
+          />
+        )}
 
-          <div className='min-h-[300px] pt-4'>
-            {activeServerTab === 'workflows' && (
-              <div className='flex flex-col gap-4.5'>
-                {tools.length === 0 ? (
-                  <p className='text-sm text-[var(--text-muted)]'>No workflows added yet</p>
-                ) : (
-                  <div className={RESOURCE_LIST_STACK}>
-                    {tools.map((tool) => (
-                      <SettingsResourceRow
-                        key={tool.id}
-                        title={tool.toolName}
-                        description={tool.toolDescription || 'No description'}
-                        trailing={
-                          canManage ? (
-                            <RowActionsMenu
-                              label='Tool actions'
-                              actions={[
-                                { label: 'Edit', onSelect: () => handleOpenToolEdit(tool) },
-                                {
-                                  label: 'Remove',
-                                  destructive: true,
-                                  disabled: deleteToolMutation.isPending,
-                                  onSelect: () => setToolToDelete(tool),
-                                },
-                              ]}
-                            />
-                          ) : undefined
-                        }
-                      />
-                    ))}
-                  </div>
-                )}
-
-                {deployedWorkflows.length === 0 && !isLoadingWorkflows && (
-                  <p className='mt-1 text-caption text-[var(--text-muted)]'>
-                    Deploy a workflow first to add it to this server.
-                  </p>
-                )}
-              </div>
+        {activeServerTab === 'workflows' && (
+          <SettingsList
+            title='Workflows'
+            empty={
+              deployedWorkflows.length === 0 && !isLoadingWorkflows && !deployedWorkflowsError
+                ? 'Deploy a workflow first to add it to this server'
+                : 'No workflows yet'
+            }
+          >
+            {tools.map((tool) =>
+              canManage ? (
+                <ActivityRow
+                  key={tool.id}
+                  title={tool.toolName}
+                  detail={tool.toolDescription || undefined}
+                  disabled={Boolean(pausedReason)}
+                  onOpen={() => handleOpenToolEdit(tool)}
+                  actions={
+                    <SettingsRowActions
+                      subject={tool.toolName}
+                      actions={[
+                        deleteAction(() => setToolToDelete(tool), {
+                          label: 'Remove',
+                          disabled: deleteToolMutation.isPending || Boolean(pausedReason),
+                          disabledReason: pausedReason,
+                        }),
+                      ]}
+                    />
+                  }
+                />
+              ) : (
+                <ActivityRow
+                  key={tool.id}
+                  readOnly
+                  title={tool.toolName}
+                  detail={tool.toolDescription || undefined}
+                />
+              )
             )}
+          </SettingsList>
+        )}
 
-            {activeServerTab === 'details' && (
-              <div className='flex flex-col gap-4.5'>
-                <div className='grid grid-cols-[1fr_1fr_1fr] gap-x-6 gap-y-3.5'>
-                  <SettingsField label='Server name'>{server.name}</SettingsField>
-                  <SettingsField label='Transport'>Streamable-HTTP</SettingsField>
-                  <SettingsField label='Access'>
-                    {server.isPublic ? 'Public' : 'Private'}
-                  </SettingsField>
-                </div>
+        {activeServerTab === 'details' && (
+          <>
+            <SettingsSection label='Server'>
+              <SettingsField label='Transport'>Streamable-HTTP</SettingsField>
+              <SettingsField label='Access'>{server.isPublic ? 'Public' : 'Private'}</SettingsField>
 
-                {server.description?.trim() && (
-                  <SettingsField label='Description'>{server.description}</SettingsField>
-                )}
+              {server.description?.trim() && (
+                <SettingsField label='Description'>{server.description}</SettingsField>
+              )}
 
-                <SettingsField label='URL' breakAll>
-                  {mcpServerUrl}
-                </SettingsField>
+              <SettingsField label='URL' breakAll>
+                {mcpServerUrl}
+              </SettingsField>
+            </SettingsSection>
 
-                <div>
-                  <div className='mb-[6.5px] flex items-center justify-between'>
-                    <span className='block pl-0.5 text-small text-[var(--text-muted)]'>
-                      MCP client
-                    </span>
-                  </div>
-                  <ChipButtonGroup
-                    value={activeConfigTab}
-                    onValueChange={(v) => setActiveConfigTab(v as McpClientType)}
-                  >
-                    <ChipButtonGroupItem value='cursor'>Cursor</ChipButtonGroupItem>
-                    <ChipButtonGroupItem value='codex'>Codex</ChipButtonGroupItem>
-                    <ChipButtonGroupItem value='claude-code'>Claude Code</ChipButtonGroupItem>
-                    <ChipButtonGroupItem value='claude-desktop'>Claude Desktop</ChipButtonGroupItem>
-                    <ChipButtonGroupItem value='vscode'>VS Code</ChipButtonGroupItem>
-                    <ChipButtonGroupItem value='sim'>Sim</ChipButtonGroupItem>
-                  </ChipButtonGroup>
-                </div>
-
-                {activeConfigTab === 'sim' ? (
-                  <div className='rounded-lg border border-[var(--border-1)] p-4'>
-                    <div className='flex flex-col gap-3'>
-                      <p className='text-small text-[var(--text-secondary)]'>
-                        Add this server to this workspace's MCP tools to use it in the MCP block.
-                      </p>
-                      <Button
-                        variant='primary'
-                        className='self-start'
+            <SettingsSection label='Connect an app'>
+              <ConnectClientSection
+                clients={MCP_CLIENT_OPTIONS}
+                value={activeConfigTab}
+                onChange={setActiveConfigTab}
+                config={
+                  activeConfigTab === 'sim'
+                    ? null
+                    : {
+                        kind: 'code',
+                        code: getConfigSnippet(activeConfigTab, server.isPublic, server.name),
+                        language:
+                          activeConfigTab === 'claude-code'
+                            ? 'bash'
+                            : activeConfigTab === 'codex'
+                              ? 'toml'
+                              : 'json',
+                        overlay: activeConfigTab === 'cursor' && (
+                          <a
+                            href={getCursorInstallUrl(server.isPublic, server.name)}
+                            className={cn(
+                              'absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-5)] ring-[length:var(--border-width)] ring-[var(--border)]',
+                              focusRingOutsetClass
+                            )}
+                          >
+                            <img
+                              src='https://cursor.com/deeplink/mcp-install-dark.svg'
+                              alt='Add to Cursor'
+                              className='h-6.5 rounded-md align-middle'
+                            />
+                          </a>
+                        ),
+                      }
+                }
+                hint={
+                  activeConfigTab === 'sim' ||
+                  (server.isPublic && activeConfigTab !== 'codex') ? undefined : (
+                    <>
+                      {activeConfigTab === 'codex' && server.isPublic && (
+                        <>
+                          Add this to <span className='font-mono'>~/.codex/config.toml</span>
+                        </>
+                      )}
+                      {!server.isPublic && (
+                        <>
+                          {activeConfigTab === 'codex' ? (
+                            <>
+                              Add this to <span className='font-mono'>~/.codex/config.toml</span>{' '}
+                              and set the SIM_API_KEY environment variable to a Sim API key
+                            </>
+                          ) : (
+                            'Replace $SIM_API_KEY with a Sim API key'
+                          )}
+                          {canManage && (
+                            <>
+                              , or{' '}
+                              <Tooltip.Root>
+                                <Tooltip.Trigger asChild>
+                                  <button
+                                    type='button'
+                                    aria-disabled={pausedReason ? true : undefined}
+                                    onClick={() => {
+                                      if (!pausedReason) setShowCreateApiKeyModal(true)
+                                    }}
+                                    className={cn(
+                                      'underline',
+                                      pausedReason
+                                        ? 'cursor-not-allowed text-[var(--text-muted)]'
+                                        : 'hover-hover:text-[var(--text-primary)]'
+                                    )}
+                                  >
+                                    create one now
+                                  </button>
+                                </Tooltip.Trigger>
+                                {pausedReason && <Tooltip.Content>{pausedReason}</Tooltip.Content>}
+                              </Tooltip.Root>
+                            </>
+                          )}
+                        </>
+                      )}
+                    </>
+                  )
+                }
+              >
+                {activeConfigTab === 'sim' && (
+                  <div className='flex flex-col gap-2'>
+                    <SettingsRow
+                      label='Workspace MCP tools'
+                      description="Use this server in this workspace's MCP block"
+                    >
+                      <Chip
+                        variant='border-shadow'
+                        leftIcon={addedToWorkspace ? Check : Server}
                         disabled={addToWorkspaceMutation.isPending || addedToWorkspace}
                         onClick={async () => {
                           try {
@@ -551,126 +646,41 @@ function ServerDetailView({
                           }
                         }}
                       >
-                        {addToWorkspaceMutation.isPending ? (
-                          'Adding...'
-                        ) : addedToWorkspace ? (
-                          <>
-                            <Check className='mr-1.5 size-[14px]' />
-                            Added to workspace
-                          </>
-                        ) : (
-                          <>
-                            <Server className='mr-1.5 size-[14px]' />
-                            Add to workspace
-                          </>
+                        {addToWorkspaceMutation.isPending
+                          ? 'Adding…'
+                          : addedToWorkspace
+                            ? 'Added to workspace'
+                            : 'Add to workspace'}
+                      </Chip>
+                    </SettingsRow>
+                    {addToWorkspaceMutation.isError && (
+                      <p className='text-caption text-[var(--text-error)]'>
+                        {getUserFacingErrorMessage(
+                          addToWorkspaceMutation.error,
+                          "Couldn't add server. Try again"
                         )}
-                      </Button>
-                      {addToWorkspaceMutation.isError && (
-                        <p className='text-caption text-[var(--text-error)]'>
-                          {addToWorkspaceMutation.error?.message || 'Failed to add server'}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <div className='mb-[6.5px] flex items-center justify-between'>
-                      <span className='block pl-0.5 text-sm text-[var(--text-primary)]'>
-                        Configuration
-                      </span>
-                      <Button
-                        variant='ghost'
-                        aria-label={copiedConfig ? 'Configuration copied' : 'Copy configuration'}
-                        onClick={() => handleCopyConfig(server.isPublic, server.name)}
-                        iconPadding='md'
-                        className='-my-1.5'
-                      >
-                        {copiedConfig ? (
-                          <Check className='size-[14px]' />
-                        ) : (
-                          <Clipboard className='size-[14px]' />
-                        )}
-                      </Button>
-                    </div>
-                    <div className='relative'>
-                      <Code.Viewer
-                        code={getConfigSnippet(activeConfigTab, server.isPublic, server.name)}
-                        language={
-                          activeConfigTab === 'claude-code'
-                            ? 'bash'
-                            : activeConfigTab === 'codex'
-                              ? 'toml'
-                              : 'json'
-                        }
-                        wrapText
-                        className='min-h-0! rounded-sm border border-[var(--border-1)]'
-                      />
-                      {activeConfigTab === 'cursor' && (
-                        <a
-                          href={getCursorInstallUrl(server.isPublic, server.name)}
-                          className='absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-5)] ring-[length:var(--border-width)] ring-[var(--border-1)] focus-visible:ring-2 focus-visible:ring-[var(--selection)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-2)] focus-visible:outline-hidden'
-                        >
-                          <img
-                            src='https://cursor.com/deeplink/mcp-install-dark.svg'
-                            alt='Add to Cursor'
-                            className='h-[26px] rounded-md align-middle'
-                          />
-                        </a>
-                      )}
-                    </div>
-                    {activeConfigTab === 'codex' && server.isPublic && (
-                      <p className='mt-2 text-caption text-[var(--text-muted)]'>
-                        Add this to <span className='font-mono'>~/.codex/config.toml</span>.
-                      </p>
-                    )}
-                    {!server.isPublic && (
-                      <p className='mt-2 text-caption text-[var(--text-muted)]'>
-                        {activeConfigTab === 'codex' ? (
-                          <>
-                            Add this to <span className='font-mono'>~/.codex/config.toml</span> and
-                            set the SIM_API_KEY environment variable to a Sim API key
-                          </>
-                        ) : (
-                          'Replace $SIM_API_KEY with a Sim API key'
-                        )}
-                        {canManage && (
-                          <>
-                            , or{' '}
-                            <button
-                              type='button'
-                              onClick={() => setShowCreateApiKeyModal(true)}
-                              className='underline hover-hover:text-[var(--text-secondary)]'
-                            >
-                              create one now
-                            </button>
-                          </>
-                        )}
-                        {activeConfigTab === 'codex' && '.'}
                       </p>
                     )}
                   </div>
                 )}
-              </div>
-            )}
-          </div>
-        </div>
+              </ConnectClientSection>
+            </SettingsSection>
+          </>
+        )}
       </SettingsPanel>
       {canManage && (
         <ChipConfirmModal
           open={!!toolToDelete}
           onOpenChange={(open) => !open && setToolToDelete(null)}
-          srTitle='Remove workflow'
           title='Remove workflow'
           text={[
-            'Remove ',
-            { text: toolToDelete?.toolName ?? 'this workflow', bold: true },
-            ' from this server? It stays deployed, and you can add it back later.',
+            { text: toolToDelete?.toolName ?? 'This workflow', bold: true },
+            ' leaves this server but stays deployed, and you can add it back later',
           ]}
           confirm={{
             label: 'Remove',
             onClick: handleDeleteTool,
-            pending: deleteToolMutation.isPending,
-            pendingLabel: 'Removing...',
+            pendingLabel: 'Removing…',
           }}
         />
       )}
@@ -695,7 +705,6 @@ function ServerDetailView({
               title='Description'
               value={editingDescription}
               onChange={setEditingDescription}
-              placeholder='Describe what this tool does...'
               minHeight={80}
             />
 
@@ -707,44 +716,32 @@ function ServerDetailView({
                 const properties = schema?.properties
                 const hasParams = properties && Object.keys(properties).length > 0
                 return hasParams ? (
-                  <div className='flex flex-col gap-2'>
+                  <div className='flex flex-col gap-3'>
                     {Object.entries(properties).map(([name, prop]) => (
-                      <div
-                        key={name}
-                        className='overflow-hidden rounded-sm border border-[var(--border-1)]'
-                      >
-                        <div className='flex items-center justify-between bg-[var(--surface-4)] px-2.5 py-[5px]'>
-                          <div className='flex min-w-0 flex-1 items-center gap-2'>
-                            <span className='block truncate text-base text-[var(--text-tertiary)]'>
-                              {name}
-                            </span>
-                            <Badge variant='type' size='sm'>
-                              {prop.type || 'any'}
-                            </Badge>
-                          </div>
+                      <div key={name} className='flex flex-col gap-2'>
+                        <div className='flex min-w-0 items-center gap-2'>
+                          <OverflowText
+                            label={name}
+                            className='text-sm text-[var(--text-primary)]'
+                          />
+                          <Badge>{prop.type || 'any'}</Badge>
                         </div>
-                        <div className='rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
-                          <div className='flex flex-col gap-1.5'>
-                            <Label>Description</Label>
-                            <ChipInput
-                              value={editingParameterDescriptions[name] || ''}
-                              onChange={(e) =>
-                                setEditingParameterDescriptions((prev) => ({
-                                  ...prev,
-                                  [name]: e.target.value,
-                                }))
-                              }
-                              placeholder={`Enter description for ${name}`}
-                            />
-                          </div>
-                        </div>
+                        <ChipInput
+                          aria-label={`Description for ${name}`}
+                          value={editingParameterDescriptions[name] || ''}
+                          onChange={(e) =>
+                            setEditingParameterDescriptions((prev) => ({
+                              ...prev,
+                              [name]: e.target.value,
+                            }))
+                          }
+                          placeholder='Description'
+                        />
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className='text-sm text-[var(--text-muted)]'>
-                    No inputs configured for this workflow.
-                  </p>
+                  <EmptyLine>No inputs for this workflow</EmptyLine>
                 )
               })()}
             </ChipModalField>
@@ -752,8 +749,8 @@ function ServerDetailView({
           <ChipModalFooter
             onCancel={() => setToolToView(null)}
             primaryAction={{
-              label: updateToolMutation.isPending ? 'Saving...' : 'Save',
-              onClick: handleSaveToolEdit,
+              label: updateToolMutation.isPending ? 'Saving…' : 'Save',
+              onClick: () => void handleSaveToolEdit(),
               disabled: isSaveToolDisabled,
             }}
           />
@@ -780,23 +777,24 @@ function ServerDetailView({
           </ChipModalHeader>
           <ChipModalBody>
             <ChipModalField type='custom' title='Workflow'>
-              <ChipSelect
+              <ChipDropdown
                 options={workflowOptions}
                 value={selectedWorkflowId || undefined}
                 onChange={(value: string) => setSelectedWorkflowId(value)}
-                placeholder='Select a workflow...'
+                placeholder='Select workflow'
                 searchable
-                searchPlaceholder='Search workflows...'
+                searchPlaceholder='Search workflows…'
                 disabled={addToolMutation.isPending}
                 fullWidth
-                dropdownWidth='trigger'
                 align='start'
-                displayLabel={selectedWorkflow?.name}
               />
             </ChipModalField>
             <ChipModalError>
               {addToolMutation.isError
-                ? addToolMutation.error?.message || 'Failed to add workflow'
+                ? getUserFacingErrorMessage(
+                    addToolMutation.error,
+                    "Couldn't add workflow. Try again"
+                  )
                 : null}
             </ChipModalError>
           </ChipModalBody>
@@ -806,8 +804,8 @@ function ServerDetailView({
               setSelectedWorkflowId(null)
             }}
             primaryAction={{
-              label: addToolMutation.isPending ? 'Adding...' : 'Add workflow',
-              onClick: handleAddWorkflow,
+              label: addToolMutation.isPending ? 'Adding…' : 'Add workflow',
+              onClick: () => void handleAddWorkflow(),
               disabled: !selectedWorkflowId || addToolMutation.isPending,
             }}
           />
@@ -831,39 +829,38 @@ function ServerDetailView({
               required
               value={editServerName}
               onChange={setEditServerName}
-              placeholder='e.g., My MCP server'
             />
             <ChipModalField
               type='textarea'
               title='Description'
               value={editServerDescription}
               onChange={setEditServerDescription}
-              placeholder='Describe what this MCP server does (optional)'
               minHeight={60}
             />
-            <ChipModalField type='custom' title='Access'>
-              <div className='flex flex-col gap-1.5'>
-                <ChipButtonGroup
+            <ChipModalField
+              type='custom'
+              title='Access'
+              hint={workflowMcpAccessHint(editServerIsPublic)}
+            >
+              {(aria) => (
+                <ChipSwitch
+                  {...aria}
                   value={editServerIsPublic ? 'public' : 'private'}
-                  onValueChange={(value) => setEditServerIsPublic(value === 'public')}
+                  onChange={(value) => setEditServerIsPublic(value === 'public')}
                   disabled={!canChangeVisibility}
-                >
-                  <ChipButtonGroupItem value='private'>Private</ChipButtonGroupItem>
-                  <ChipButtonGroupItem value='public'>Public</ChipButtonGroupItem>
-                </ChipButtonGroup>
-                <p className='text-caption text-[var(--text-muted)]'>
-                  {editServerIsPublic
-                    ? 'Anyone with the URL can call this server without authentication'
-                    : 'Clients sign in with OAuth, or send a Sim API key in the X-API-Key header'}
-                </p>
-              </div>
+                  options={[
+                    { value: 'private', label: 'Private' },
+                    { value: 'public', label: 'Public' },
+                  ]}
+                />
+              )}
             </ChipModalField>
           </ChipModalBody>
           <ChipModalFooter
             onCancel={() => setShowEditServer(false)}
             primaryAction={{
-              label: updateServerMutation.isPending ? 'Saving...' : 'Save',
-              onClick: handleSaveServerEdit,
+              label: updateServerMutation.isPending ? 'Saving…' : 'Save',
+              onClick: () => void handleSaveServerEdit(),
               disabled:
                 !editServerName.trim() ||
                 updateServerMutation.isPending ||
@@ -880,9 +877,9 @@ function ServerDetailView({
           onOpenChange={setShowCreateApiKeyModal}
           workspaceId={workspaceId}
           existingKeyNames={existingKeyNames}
-          allowPersonalApiKeys={allowPersonalApiKeys}
-          canManageWorkspaceKeys={canManageWorkspaceKeys}
-          defaultKeyType={defaultKeyType}
+          allowPersonalApiKeys={false}
+          canManageWorkspaceKeys
+          defaultKeyType='workspace'
           fullAccessOnly
         />
       )}
@@ -898,18 +895,24 @@ export function WorkflowMcpServers() {
   const params = useParams()
   const workspaceId = params.workspaceId as string
   const workspacePermissions = useUserPermissionsContext()
-  const canAdmin = canMutateWorkspaceSettingsSection('workflow-mcp-servers', workspacePermissions)
+  const canAdmin = canMutateWorkspaceSettingsSection(
+    'workflow-mcp-servers',
+    workspaceRoleCapabilities(workspacePermissions)
+  )
+  const { editPausedReason } = workspacePermissions
 
-  const { data: servers = [], isLoading, error } = useWorkflowMcpServers(workspaceId)
-  const { data: deployedWorkflows = [] } = useDeployedWorkflows(workspaceId)
+  const serversQuery = useWorkflowMcpServers(workspaceId)
+  const { isLoading, isFetching, error, refetch } = serversQuery
+  const serversData = readableData(serversQuery)
+  const servers = serversData ?? []
+  const deployedWorkflowsQuery = useDeployedWorkflows(workspaceId)
+  const deployedWorkflows = readableData(deployedWorkflowsQuery) ?? []
   const deleteServerMutation = useDeleteWorkflowMcpServer()
 
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const [showAddModal, setShowAddModal] = useState(false)
-  const [selectedServerId, setSelectedServerId] = useQueryState(mcpServerIdParam.key, {
-    ...mcpServerIdParam.parser,
-    ...mcpServerIdUrlKeys,
-  })
+  const subview = useSettingsSubview({ idParam: mcpServerIdParam.key })
+  const selectedServerId = subview.id
   const [serverToDelete, setServerToDelete] = useState<WorkflowMcpServer | null>(null)
   const [deletingServers, setDeletingServers] = useState<Set<string>>(() => new Set())
   /** Cleared alongside the server id on close so the tab never lingers on the list URL. */
@@ -933,59 +936,45 @@ export function WorkflowMcpServers() {
 
   const handleDeleteServer = async () => {
     if (!serverToDelete) return
-
-    setDeletingServers((prev) => new Set(prev).add(serverToDelete.id))
-    setServerToDelete(null)
-
+    const serverId = serverToDelete.id
+    setDeletingServers((prev) => new Set(prev).add(serverId))
     try {
-      await deleteServerMutation.mutateAsync({
-        workspaceId,
-        serverId: serverToDelete.id,
-      })
+      await deleteServerMutation.mutateAsync({ workspaceId, serverId })
       // Deleting from the detail view leaves a dead id in the URL; on reload the
       // detail branch mounts against a server that no longer exists.
-      if (selectedServerId === serverToDelete.id) {
+      if (selectedServerId === serverId) {
         void setServerTab(null, { history: 'replace' })
-        void setSelectedServerId(null, { history: 'replace' })
+        subview.close()
       }
-    } catch (err) {
-      logger.error('Failed to delete server:', err)
     } finally {
       setDeletingServers((prev) => {
         const next = new Set(prev)
-        next.delete(serverToDelete.id)
+        next.delete(serverId)
         return next
       })
     }
   }
 
-  const hasServers = servers.length > 0
-  const showNoResults = searchTerm.trim() && filteredServers.length === 0 && hasServers
+  const showNoResults = searchTerm.trim() && filteredServers.length === 0 && servers.length > 0
 
   /**
    * Render the detail view only while the id can still resolve — while the
    * list loads (a fresh deep link) or when the server exists in it. A stale id
    * (deleted server restored from an old history entry or a dead link) falls
    * back to the list instead of a failed detail view; the lingering param is
-   * harmless and gets overwritten by the next selection. Closing replaces the
-   * URL so Back leaves the section rather than reopening the detail view.
+   * harmless and gets overwritten by the next selection. Closing returns to the
+   * list's own entry, so Back leaves the section rather than reopening the detail view.
    */
   const selectedServerResolves =
     selectedServerId !== null && (isLoading || servers.some((s) => s.id === selectedServerId))
 
-  // Delete is reachable from both the list and the detail header, so the confirm
-  // modal has to render in whichever branch is mounted.
+  // Delete lives in the detail header only; list rows open the detail.
   const deleteConfirmModal = canAdmin ? (
     <ChipConfirmModal
       open={!!serverToDelete}
       onOpenChange={(open) => !open && setServerToDelete(null)}
-      srTitle='Delete MCP server'
-      title='Delete MCP server'
-      text={[
-        'Delete ',
-        { text: serverToDelete?.name ?? 'this server', bold: true },
-        '? This cannot be undone.',
-      ]}
+      title={`Delete ${serverToDelete?.name ?? 'MCP server'}`}
+      text='It stops serving its tools to every connected client. This cannot be undone'
       confirm={{ label: 'Delete', onClick: handleDeleteServer }}
     />
   ) : null
@@ -996,12 +985,13 @@ export function WorkflowMcpServers() {
       <>
         <ServerDetailView
           canManage={canAdmin}
+          pausedReason={editPausedReason}
           canChangeVisibility={workspacePermissions.canAdmin}
           workspaceId={workspaceId}
           serverId={selectedServerId}
           onBack={() => {
             void setServerTab(null, { history: 'replace' })
-            void setSelectedServerId(null, { history: 'replace' })
+            subview.close()
           }}
           onDelete={selectedServer ? () => setServerToDelete(selectedServer) : undefined}
           isDeleting={deletingServers.has(selectedServerId)}
@@ -1011,17 +1001,19 @@ export function WorkflowMcpServers() {
     )
   }
 
-  const actions: SettingsAction[] = canAdmin
-    ? [
-        {
-          text: 'Add server',
-          icon: Plus,
-          variant: 'primary',
-          onSelect: () => setShowAddModal(true),
-          disabled: isLoading,
-        },
-      ]
-    : []
+  const actions: SettingsAction[] =
+    canAdmin && !isLoading && serversData !== undefined
+      ? [
+          {
+            label: 'New server',
+            icon: Plus,
+            variant: 'primary',
+            disabled: Boolean(editPausedReason),
+            disabledReason: editPausedReason,
+            onSelect: () => setShowAddModal(true),
+          },
+        ]
+      : []
 
   return (
     <>
@@ -1029,56 +1021,39 @@ export function WorkflowMcpServers() {
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search servers...',
+          placeholder: 'Search servers…',
         }}
         actions={actions}
       >
-        <div className='min-h-0 flex-1'>
-          {error ? (
-            <SettingsEmptyState>
-              {getErrorMessage(error, 'Failed to load MCP servers')}
-            </SettingsEmptyState>
-          ) : isLoading ? null : !hasServers ? (
-            <SettingsEmptyState>No MCP servers yet</SettingsEmptyState>
-          ) : (
-            <div className={RESOURCE_LIST_STACK}>
-              {filteredServers.map((server) => {
-                const count = server.toolCount || 0
-                const toolsLabel = `${count} tool${count !== 1 ? 's' : ''}`
-                return (
-                  <SettingsResourceRow
-                    key={server.id}
-                    icon={<McpIcon className='text-[var(--text-icon)]' />}
-                    iconFilled
-                    title={server.name}
-                    description={toolsLabel}
-                    onClick={() => {
-                      // A lingering ?server-tab= (dead deep link) must not re-target the next open — reset it in the same batched push.
-                      void setServerTab(null)
-                      void setSelectedServerId(server.id)
-                    }}
-                    clickLabel={`Open ${server.name}`}
-                    navigable
-                    // The badge sits at the row's end, not beside the name — the
-                    // title truncates, so a long name would clip it out of view.
-                    badge={
-                      server.isPublic ? (
-                        <Badge variant='outline' size='sm'>
-                          Public
-                        </Badge>
-                      ) : undefined
-                    }
-                  />
-                )
-              })}
-              {showNoResults && (
-                <SettingsEmptyState variant='inline'>
-                  No servers found matching "{searchTerm}"
-                </SettingsEmptyState>
-              )}
-            </div>
-          )}
-        </div>
+        {error && (
+          <QueryLoadError
+            query={{ error, isFetching, refetch }}
+            fallback="Couldn't load MCP servers"
+          />
+        )}
+        {!serversData || isLoading ? null : showNoResults ? (
+          <EmptyLine>No matching servers</EmptyLine>
+        ) : (
+          <SettingsList empty='No published servers yet'>
+            {filteredServers.map((server) => {
+              const count = server.toolCount || 0
+              return (
+                <ActivityRow
+                  key={server.id}
+                  leading={<McpIcon />}
+                  title={server.name}
+                  detail={`${count} tool${count !== 1 ? 's' : ''}`}
+                  textMetadata={server.isPublic ? <Badge>Public</Badge> : undefined}
+                  onOpen={() => {
+                    // A lingering ?server-tab= (dead deep link) must not re-target the next open — reset it in the same batched push.
+                    void setServerTab(null)
+                    subview.open(server.id)
+                  }}
+                />
+              )
+            })}
+          </SettingsList>
+        )}
       </SettingsPanel>
 
       {canAdmin && (
@@ -1090,8 +1065,6 @@ export function WorkflowMcpServers() {
           canChangeVisibility={workspacePermissions.canAdmin}
         />
       )}
-
-      {deleteConfirmModal}
     </>
   )
 }

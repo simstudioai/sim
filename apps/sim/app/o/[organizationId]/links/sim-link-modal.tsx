@@ -3,16 +3,14 @@
 import { useId, useState } from 'react'
 import { SIM_LINK_NAME_MAX_LENGTH } from '@sim/browser-extension-protocol'
 import {
-  Checkbox,
+  CheckboxRow,
   ChipModal,
   ChipModalBody,
-  ChipModalDescription,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { SIM_DOCS_URL } from '@sim/utils/site'
 import { isApiClientError } from '@/lib/api/client/errors'
 import type { SimLink, SimLinkBody } from '@/lib/api/contracts/sim-links'
 import {
@@ -26,12 +24,6 @@ import { useCreateSimLink, useUpdateSimLink } from '@/hooks/queries/sim-links'
 
 type Field = 'name' | 'url' | 'defaultUrl' | 'description'
 
-const SIM_LINKS_DOCS_URL = `${SIM_DOCS_URL}/search/sim-links`
-
-function openDocs() {
-  window.open(SIM_LINKS_DOCS_URL, '_blank', 'noopener,noreferrer')
-}
-
 interface SimLinkModalProps {
   organizationId: string
   onClose: () => void
@@ -41,7 +33,6 @@ interface SimLinkModalProps {
   initialName?: string
   /** Prefills the destination of a new link, such as a search result's address. */
   initialUrl?: string
-  organizationName?: string
   onSaved?: () => void
 }
 
@@ -63,7 +54,6 @@ export function SimLinkModal({
   link,
   initialName,
   initialUrl,
-  organizationName,
   onSaved,
 }: SimLinkModalProps) {
   const create = useCreateSimLink(organizationId)
@@ -101,7 +91,7 @@ export function SimLinkModal({
   }
 
   const title = link ? `Edit ${link.name}` : 'New link'
-  const [actionLabel, pendingLabel] = link ? ['Save', 'Saving'] : ['Create', 'Creating']
+  const [actionLabel, pendingLabel] = link ? ['Save', 'Saving…'] : ['Create', 'Creating…']
 
   return (
     <ChipModal
@@ -112,9 +102,6 @@ export function SimLinkModal({
     >
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
-        {organizationName && (
-          <ChipModalDescription>Create this link in {organizationName}.</ChipModalDescription>
-        )}
         <ChipModalField
           type='input'
           disabled={mutation.isPending}
@@ -136,7 +123,7 @@ export function SimLinkModal({
             value={draft.defaultUrl ?? ''}
             onChange={(value) => change('defaultUrl', value || null)}
             error={errors.defaultUrl}
-            hint={`Opens when no value fills ${SIM_LINK_VARIABLE}.`}
+            hint={`Opens when no value fills ${SIM_LINK_VARIABLE}`}
           />
         )}
         <ChipModalField
@@ -154,7 +141,6 @@ export function SimLinkModal({
           type='input'
           disabled={mutation.isPending}
           title='Description'
-          placeholder='What is this link for?'
           maxLength={SIM_LINK_DESCRIPTION_MAX_LENGTH}
           value={draft.description ?? ''}
           onChange={(value) => change('description', value)}
@@ -164,35 +150,31 @@ export function SimLinkModal({
           type='custom'
           title='Access'
           hint={
-            canManage ? undefined : 'Only the creator or an organization admin can change access.'
+            canManage ? undefined : 'Only the creator or an organization admin can change access'
           }
         >
           {(aria) => (
-            <div className='flex flex-col gap-2'>
-              <label htmlFor={unlistedId} className='flex cursor-pointer items-center gap-2'>
-                <Checkbox
-                  id={unlistedId}
-                  checked={draft.unlisted}
-                  aria-describedby={aria['aria-describedby']}
-                  disabled={!canManage || mutation.isPending}
-                  onCheckedChange={(checked) => change('unlisted', checked === true)}
-                />
-                <span className='text-small text-[var(--text-primary)]'>
-                  Hide from the Links page
-                </span>
-              </label>
-              <label htmlFor={restrictEditId} className='flex cursor-pointer items-center gap-2'>
-                <Checkbox
-                  id={restrictEditId}
-                  checked={draft.restrictEdit}
-                  aria-describedby={aria['aria-describedby']}
-                  disabled={!canManage || mutation.isPending}
-                  onCheckedChange={(checked) => change('restrictEdit', checked === true)}
-                />
-                <span className='text-small text-[var(--text-primary)]'>
+            <div className='flex flex-col'>
+              <CheckboxRow
+                id={unlistedId}
+                checked={draft.unlisted}
+                aria-describedby={aria['aria-describedby']}
+                disabled={!canManage || mutation.isPending}
+                onCheckedChange={(checked) => change('unlisted', checked === true)}
+              >
+                <span className='text-sm text-[var(--text-primary)]'>Hide from the Links page</span>
+              </CheckboxRow>
+              <CheckboxRow
+                id={restrictEditId}
+                checked={draft.restrictEdit}
+                aria-describedby={aria['aria-describedby']}
+                disabled={!canManage || mutation.isPending}
+                onCheckedChange={(checked) => change('restrictEdit', checked === true)}
+              >
+                <span className='text-sm text-[var(--text-primary)]'>
                   Only the creator and admins can edit
                 </span>
-              </label>
+              </CheckboxRow>
             </div>
           )}
         </ChipModalField>
@@ -200,7 +182,6 @@ export function SimLinkModal({
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}
-        secondaryActions={[{ label: 'Learn more', onClick: openDocs }]}
         primaryAction={{
           label: mutation.isPending ? pendingLabel : actionLabel,
           disabled: mutation.isPending,

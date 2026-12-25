@@ -1,6 +1,6 @@
 'use client'
 
-import { Database, FileText, Plus } from '@sim/emcn/icons'
+import { Plus } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { FOLDERED_RESOURCE_HEADERS } from '@/app/workspace/[workspaceId]/components/folders/foldered-resources'
 import {
@@ -8,32 +8,25 @@ import {
   ResourceChromeFallback,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
+import { CHUNK_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/chunk-columns'
 
 const KNOWLEDGE_HEADER = FOLDERED_RESOURCE_HEADERS.knowledge_base
 
-const COLUMNS = [
-  { id: 'content', header: 'Content' },
-  { id: 'index', header: 'Index', widthMultiplier: 0.6 },
-  { id: 'tokens', header: 'Tokens', widthMultiplier: 0.6 },
-  { id: 'status', header: 'Status', widthMultiplier: 0.75 },
-]
-
-const ACTIONS: ChromeActionSpec[] = [{ text: 'New chunk', icon: Plus, variant: 'primary' }]
+const ACTIONS: ChromeActionSpec[] = [{ label: 'New chunk', icon: Plus }]
 
 const BREADCRUMBS: BreadcrumbItem[] = [
-  { label: KNOWLEDGE_HEADER.rootLabel, icon: Database, onClick: noop },
-  { label: '…', icon: Database },
-  { label: '…', terminal: true },
+  { label: KNOWLEDGE_HEADER.rootLabel, onClick: noop },
+  { label: '…' },
+  { label: '…' },
 ]
 
 export default function DocumentLoading() {
   return (
     <ResourceChromeFallback
-      icon={FileText}
       breadcrumbs={BREADCRUMBS}
-      columns={COLUMNS}
+      columns={CHUNK_COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search chunks...'
+      searchPlaceholder='Search chunks…'
       hasSort
       hasFilter
     />

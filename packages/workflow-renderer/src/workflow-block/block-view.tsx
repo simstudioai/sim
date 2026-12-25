@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Badge, ChipTag, cn, handleKeyboardActivation, Switch, Tooltip } from '@sim/emcn'
+import { Badge, cn, handleKeyboardActivation, Switch, Tooltip } from '@sim/emcn'
 import { Ban, Lock } from '@sim/emcn/icons'
 import { WorkflowTypeTag } from '@sim/workflow-renderer/workflow-type'
 import {
@@ -105,16 +105,16 @@ function BlockStateIndicator({ label, Icon }: BlockStateIndicatorProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <ChipTag
+        <Badge
           variant='workflow'
           tone='neutral'
           className='size-5 shrink-0 justify-center p-0'
           aria-label={label}
         >
-          <Icon className='size-[12px] shrink-0' />
-        </ChipTag>
+          <Icon className='size-3 shrink-0' />
+        </Badge>
       </Tooltip.Trigger>
-      <Tooltip.Content side='top'>
+      <Tooltip.Content>
         <span className='text-sm'>{label}</span>
       </Tooltip.Content>
     </Tooltip.Root>
@@ -295,7 +295,7 @@ export interface WorkflowBlockViewProps {
    */
   chips?: ReactNode
   /**
-   * Block-kind label (e.g. "Table", "Agent") shown as a ChipTag on the header
+   * Block-kind label (e.g. "Table", "Agent") shown as a Badge on the header
    * right. Hidden when it matches the block name to avoid duplication.
    */
   typeLabel?: string
@@ -658,7 +658,7 @@ export function WorkflowBlockView({
           <div
             aria-hidden='true'
             data-workflow-action-bar-bridge=''
-            className='pointer-events-auto absolute inset-x-0 -top-[28px] z-10 h-[28px]'
+            className='pointer-events-auto absolute inset-x-0 -top-7 z-10 h-7'
           />
           <div
             ref={actionMenuHostRef}
@@ -676,7 +676,7 @@ export function WorkflowBlockView({
         onClick={onSelect}
         onKeyDown={onSelect ? (event) => handleKeyboardActivation(event, onSelect) : undefined}
         className={cn(
-          'workflow-drag-handle relative z-[20] w-[250px] cursor-grab rounded-2xl select-none [&:active]:cursor-grabbing'
+          'workflow-drag-handle relative z-20 w-[250px] cursor-grab rounded-2xl select-none [&:active]:cursor-grabbing'
         )}
         /* The card is sized by its own content, floored at the shortest
            silhouette the border can paint — below that the perimeter has no
@@ -731,7 +731,7 @@ export function WorkflowBlockView({
         )}
         {isPending && (
           <div className='absolute -top-6 left-1/2 z-10 -translate-x-1/2 rounded-t-md bg-amber-500 px-2 py-0.5 text-xs text-white'>
-            Next Step
+            Next step
           </div>
         )}
 
@@ -840,7 +840,7 @@ export function WorkflowBlockView({
                         onDeployChild?.()
                       }}
                     >
-                      {isDeploying ? 'Deploying...' : !childIsDeployed ? 'undeployed' : 'redeploy'}
+                      {isDeploying ? 'Deploying…' : !childIsDeployed ? 'Not deployed' : 'Redeploy'}
                     </Badge>
                   </Tooltip.Trigger>
                   <Tooltip.Content>
@@ -883,14 +883,16 @@ export function WorkflowBlockView({
                     Webhook
                   </Badge>
                 </Tooltip.Trigger>
-                <Tooltip.Content side='top' className='max-w-[300px]'>
+                <Tooltip.Content className='max-w-[300px]'>
                   {webhookProvider && webhookPath ? (
                     <>
                       <p className='text-sm'>{webhookProviderName} Webhook</p>
-                      <p className='mt-1 text-xs text-muted-foreground'>Path: {webhookPath}</p>
+                      <p className='mt-1 text-caption text-[var(--text-muted)]'>
+                        Path: {webhookPath}
+                      </p>
                     </>
                   ) : (
-                    <p className='text-sm text-muted-foreground'>
+                    <p className='text-sm text-[var(--text-muted)]'>
                       This workflow is triggered by a webhook.
                     </p>
                   )}
@@ -923,14 +925,6 @@ export function WorkflowBlockView({
                 </Tooltip.Content>
               </Tooltip.Root>
             )}
-            {/* {isActive && (
-              <div className='mr-0.5 ml-2 flex size-[16px] items-center justify-center'>
-                <div
-                  className='size-full animate-spin-slow rounded-full border-[2.5px] border-[rgba(255,102,0,0.25)] border-t-[var(--warning)]'
-                  aria-hidden='true'
-                />
-              </div>
-            )} */}
           </div>
         </div>
 
@@ -968,7 +962,7 @@ export function WorkflowBlockView({
             )}
             {showErrorRow && (
               <div
-                className='flex h-[24px] shrink-0 items-center justify-between rounded-[6px] bg-[var(--surface-5)] pr-1 pl-2 dark:bg-[var(--surface-4)]'
+                className='flex h-6 shrink-0 items-center justify-between rounded-md bg-[var(--surface-tint)] pr-1 pl-2'
                 /* The card is a drag handle and the row holds a control, so the
                    pointer must not start a node drag here. */
                 onPointerDown={(event) => event.stopPropagation()}

@@ -10,10 +10,13 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Label,
+  CopyButton,
   toast,
-  useCopyToClipboard,
 } from '@sim/emcn'
+import { Ban, KeySquare, Phone } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import {
   BACKUP_CODES_HINT,
   describeTwoFactorError,
@@ -24,6 +27,7 @@ import {
   type TwoFactorEnrollment,
 } from '@/components/two-factor'
 import { TwoFactorQrCode } from '@/components/two-factor/qr-code'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import {
@@ -51,7 +55,8 @@ export function TwoFactorSettings() {
   const organizationId = getActiveOrganizationId(session) ?? undefined
   const passwordAccount = useHasPasswordAccount(userId)
   const policy = useOrganizationTwoFactorPolicy(organizationId)
-  const requiredByOrganization = policy.data?.isEnforced === true
+  const policyFailed = isBlockingQueryError(policy)
+  const requiredByOrganization = !policyFailed && policy.data?.isEnforced === true
   const hasPassword = passwordAccount.data === true
 
   const startSetup = useStartTwoFactorSetup()
@@ -73,62 +78,74 @@ export function TwoFactorSettings() {
       {
         onSuccess: () => setDialog('setup'),
         onError: (error) =>
-          toast.error(describeTwoFactorError(error, 'Could not start two-factor setup')),
+          toast.error("Couldn't start two-factor setup", {
+            description: describeTwoFactorError(error, '') || undefined,
+          }),
       }
     )
   }
 
   /** Whether the account has a password decides what the modals ask for, so never guess it. */
-  const passwordUnknown = passwordAccount.isPending || passwordAccount.isError
+  const passwordUnknown = passwordAccount.data === undefined
   /** Wait for the policy before offering Turn off, so it never flashes and disappears or shows on a failed load. */
   const policyPending = Boolean(organizationId) && !policy.data
 
   return (
     <>
-      <div className='flex flex-col gap-2 md:flex-row md:items-center md:justify-between'>
-        <div className='flex items-center gap-2'>
-          <Label>Two-factor authentication</Label>
-          {enabled && <span className='text-caption text-[var(--text-muted)]'>On</span>}
-        </div>
-        <div className='flex flex-wrap items-center gap-2'>
-          {passwordAccount.isError ? (
-            <>
-              <span role='alert' className='text-caption text-[var(--text-error)]'>
-                Couldn’t load your sign-in methods
+      <SettingsRow label='Two-factor authentication' description={enabled ? 'On' : undefined}>
+        {passwordAccount.isError && passwordUnknown ? (
+          <QueryLoadError query={passwordAccount} fallback="Couldn't load your sign-in methods" />
+        ) : enabled ? (
+          <>
+            {policyFailed ? (
+              <QueryLoadError
+                query={policy}
+                fallback="Couldn't load your organization's two-factor policy"
+              />
+            ) : requiredByOrganization ? (
+              <span className='text-caption text-[var(--text-muted)]'>
+                Required by your organization
               </span>
-              <Chip onClick={() => void passwordAccount.refetch()}>
-                {passwordAccount.isFetching ? 'Retrying…' : 'Try again'}
-              </Chip>
-            </>
-          ) : enabled ? (
-            <>
-              <Chip onClick={() => setDialog('replace')} disabled={passwordUnknown}>
-                Change authenticator app
-              </Chip>
-              <Chip onClick={() => setDialog('regenerate')} disabled={passwordUnknown}>
-                Regenerate backup codes
-              </Chip>
-              {policy.isError && !policy.data ? (
-                <Chip onClick={() => void policy.refetch()}>
-                  {policy.isFetching ? 'Retrying…' : 'Retry policy check'}
-                </Chip>
-              ) : policyPending ? null : requiredByOrganization ? (
-                <span className='text-caption text-[var(--text-muted)]'>
-                  Required by your organization
-                </span>
-              ) : (
-                <Chip onClick={() => setDialog('disable')} disabled={passwordUnknown}>
-                  Turn off
-                </Chip>
-              )}
-            </>
-          ) : (
-            <Chip onClick={handleSetUp} disabled={passwordUnknown || startSetup.isPending}>
-              {startSetup.isPending && !dialog ? 'Setting up...' : 'Set up'}
-            </Chip>
-          )}
-        </div>
-      </div>
+            ) : null}
+            <SettingsRowActions
+              subject='two-factor authentication'
+              actions={[
+                ...(policyFailed || policyPending || requiredByOrganization
+                  ? []
+                  : [
+                      {
+                        label: 'Turn off',
+                        icon: Ban,
+                        destructive: true,
+                        disabled: passwordUnknown,
+                        onSelect: () => setDialog('disable'),
+                      },
+                    ]),
+                {
+                  label: 'Change app',
+                  icon: Phone,
+                  disabled: passwordUnknown,
+                  onSelect: () => setDialog('replace'),
+                },
+                {
+                  label: 'New backup codes',
+                  icon: KeySquare,
+                  disabled: passwordUnknown,
+                  onSelect: () => setDialog('regenerate'),
+                },
+              ]}
+            />
+          </>
+        ) : (
+          <Chip
+            variant='border-shadow'
+            onClick={handleSetUp}
+            disabled={passwordUnknown || startSetup.isPending}
+          >
+            {startSetup.isPending && !dialog ? 'Setting up…' : 'Set up'}
+          </Chip>
+        )}
+      </SettingsRow>
 
       {dialog === 'setup' && (
         <SetupModal enrollment={enrollment} startSetup={startSetup} onClose={closeDialog} />
@@ -187,7 +204,6 @@ function SetupModal({ enrollment, startSetup, onClose }: SetupModalProps) {
               type='input'
               inputType='password'
               title='Password'
-              placeholder='Enter password'
               value={password}
               onChange={(value) => {
                 setPassword(value)
@@ -197,7 +213,7 @@ function SetupModal({ enrollment, startSetup, onClose }: SetupModalProps) {
               disabled={busy}
               error={
                 startSetup.error
-                  ? describeTwoFactorError(startSetup.error, 'Could not start setup')
+                  ? describeTwoFactorError(startSetup.error, "Couldn't start setup. Try again")
                   : undefined
               }
             />
@@ -206,7 +222,7 @@ function SetupModal({ enrollment, startSetup, onClose }: SetupModalProps) {
             onCancel={onClose}
             cancelDisabled={busy}
             primaryAction={{
-              label: startSetup.isPending ? 'Checking...' : 'Continue',
+              label: startSetup.isPending ? 'Checking…' : 'Continue',
               onClick: handlePassword,
               disabled: !password || busy,
             }}
@@ -276,7 +292,7 @@ function ConfirmNewSecret({
           <ChipModalField
             type='input'
             title='Authentication code'
-            placeholder='Enter 6-digit code'
+            placeholder='123456'
             value={code}
             onChange={(value) => {
               setCode(normalizeTotpCode(value))
@@ -288,7 +304,7 @@ function ConfirmNewSecret({
             disabled={busy}
             error={
               confirmSetup.error
-                ? describeTwoFactorError(confirmSetup.error, 'Could not verify the code')
+                ? describeTwoFactorError(confirmSetup.error, "Couldn't verify the code. Try again")
                 : undefined
             }
           />
@@ -299,7 +315,7 @@ function ConfirmNewSecret({
           ? { onCancel: onClose, cancelDisabled: busy }
           : { hideCancel: true as const })}
         primaryAction={{
-          label: busy ? 'Verifying...' : confirmLabel,
+          label: busy ? 'Verifying…' : confirmLabel,
           onClick: handleConfirm,
           disabled: code.length !== TOTP_CODE_LENGTH || busy,
         }}
@@ -318,7 +334,7 @@ function EnrollmentDetails({ enrollment }: { enrollment: TwoFactorEnrollment }) 
         </ChipModalDescription>
         <TwoFactorQrCode
           uri={enrollment.totpURI}
-          className='size-[176px] self-center rounded-lg border border-[var(--border)]'
+          className='size-44 self-center rounded-lg border border-[var(--border)]'
         />
       </div>
       {secret && (
@@ -330,17 +346,14 @@ function EnrollmentDetails({ enrollment }: { enrollment: TwoFactorEnrollment }) 
 }
 
 function BackupCodes({ codes }: { codes: string[] }) {
-  const { copied, copy } = useCopyToClipboard()
   return (
     <ChipModalField
       type='custom'
       title='Backup codes'
-      titleActions={
-        <Chip onClick={() => void copy(codes.join('\n'))}>{copied ? 'Copied' : 'Copy all'}</Chip>
-      }
+      titleActions={<CopyButton value={codes.join('\n')} label='Copy backup codes' />}
       hint={BACKUP_CODES_HINT}
     >
-      <ul className='grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-[var(--border)] px-3 py-2 font-mono text-small text-[var(--text-primary)]'>
+      <ul className='grid grid-cols-2 gap-x-4 gap-y-0.5 rounded-md bg-[var(--surface-5)] p-2 font-mono text-sm text-[var(--text-primary)]'>
         {codes.map((backupCode) => (
           <li key={backupCode}>{backupCode}</li>
         ))}
@@ -370,15 +383,15 @@ const STEP_UP_LABELS: Record<StepUpAction, string> = {
 }
 
 const STEP_UP_PENDING_LABELS: Record<StepUpAction, string> = {
-  regenerate: 'Regenerating...',
-  replace: 'Checking...',
-  disable: 'Turning off...',
+  regenerate: 'Regenerating…',
+  replace: 'Checking…',
+  disable: 'Turning off…',
 }
 
 const STEP_UP_FAILURES: Record<StepUpAction, string> = {
-  regenerate: 'Could not regenerate backup codes',
-  replace: 'Could not change your authenticator app',
-  disable: 'Could not turn off two-factor authentication',
+  regenerate: "Couldn't regenerate backup codes. Try again",
+  replace: "Couldn't change your authenticator app. Try again",
+  disable: "Couldn't turn off two-factor authentication. Try again",
 }
 
 interface StepUpModalProps {
@@ -471,7 +484,6 @@ function StepUpModal({ action, hasPassword, onClose }: StepUpModalProps) {
                 type='input'
                 inputType='password'
                 title='Password'
-                placeholder='Enter password'
                 value={password}
                 onChange={(value) => {
                   setPassword(value)
@@ -484,7 +496,6 @@ function StepUpModal({ action, hasPassword, onClose }: StepUpModalProps) {
             <ChipModalField
               type='input'
               title='Authentication or backup code'
-              placeholder='Enter code'
               value={code}
               onChange={(value) => {
                 setCode(value)

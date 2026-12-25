@@ -1,10 +1,14 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   getOrganizationActivityBreakdownContract,
   getOrganizationActivitySummaryContract,
 } from '@/lib/api/contracts/organization-activity'
-import type { ActivityDimension, ActivitySort } from '@/lib/billing/core/organization-activity'
+import {
+  ACTIVITY_MAX_PAGE,
+  type ActivityDimension,
+  type ActivitySort,
+} from '@/lib/billing/core/organization-activity'
 import {
   organizationUsageKeys,
   type OrganizationUsageWindowKey,
@@ -26,7 +30,6 @@ const organizationActivityKeys = {
     window: OrganizationUsageWindowKey,
     dimension: ActivityDimension,
     sort: ActivitySort,
-    page: number,
     workspaceId?: string
   ) =>
     [
@@ -35,7 +38,6 @@ const organizationActivityKeys = {
       workspaceId ?? '',
       dimension,
       sort,
-      page,
     ] as const,
 }
 
@@ -62,29 +64,31 @@ export function useOrganizationActivitySummary(
   })
 }
 
+/** The activity breakdown, one page at a time, up to the server's last page. */
 export function useOrganizationActivityBreakdown(
   organizationId: string,
   window: OrganizationUsageWindowKey,
   dimension: ActivityDimension,
   sort: ActivitySort,
-  page: number,
   { enabled = true, workspaceId }: ActivityQueryOptions = {}
 ) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: organizationActivityKeys.breakdown(
       organizationId,
       window,
       dimension,
       sort,
-      page,
       workspaceId
     ),
-    queryFn: ({ signal }) =>
+    queryFn: ({ pageParam, signal }) =>
       requestJson(getOrganizationActivityBreakdownContract, {
         params: { id: organizationId },
-        query: { ...window, workspaceId, dimension, sort, page },
+        query: { ...window, workspaceId, dimension, sort, page: pageParam },
         signal,
       }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) =>
+      lastPage.hasMore && pages.length <= ACTIVITY_MAX_PAGE ? pages.length : undefined,
     enabled: Boolean(organizationId) && enabled,
     staleTime: ORGANIZATION_ACTIVITY_STALE_TIME,
   })

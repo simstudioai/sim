@@ -78,8 +78,7 @@ described in the `add-selector` skill ("Wire the UI declaration").
 
 ## Tests and report
 
-Use existing Vitest/route/React Query patterns. Preserve valuable provider tests, but do not demand a
-per-selector authorization matrix. Shared executor tests should cover ordering, references,
+Preserve valuable provider tests, but do not demand a per-selector authorization matrix. Shared executor tests should cover ordering, references,
 credential binding, sanitization, and safe errors; adapter tests should cover only special provider
 behavior.
 

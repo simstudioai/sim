@@ -9,12 +9,14 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Skeleton,
   toast,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { SlackIcon } from '@/components/icons'
+import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui/loading-status'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { WorkspaceCredential } from '@/lib/api/contracts'
 import type { OrganizationCredential } from '@/lib/api/contracts/organization-credentials'
 import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
@@ -27,11 +29,11 @@ import {
 import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { ConnectSlackBotModal } from '@/app/workspace/[workspaceId]/integrations/components/connect-slack-bot-modal/connect-slack-bot-modal'
-import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
 import { SlackSearchSetupWizard } from '@/ee/slack-search/components/slack-search-setup-wizard'
 import { useSlackSearchInstallations } from '@/ee/slack-search/hooks/slack-search'
 import { useStartSlackCredentialGroupConfiguration } from '@/hooks/queries/credential-groups'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
+import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import { credentialGroupKeys } from '@/hooks/queries/utils/credential-group-queries'
 import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
 import { slackSearchKeys } from '@/hooks/queries/utils/slack-search-keys'
@@ -67,16 +69,16 @@ function getSlackManagedUsersFailureNotification(reason?: string): {
 } {
   return reason === 'provider_error'
     ? { message: 'Slack authorization canceled', variant: 'warning' }
-    : { message: 'Slack app verification failed. Try again.', variant: 'error' }
+    : { message: "Couldn't verify the Slack app", variant: 'error' }
 }
 
 /** `optionActive` is undefined until the organization has a Slack sign-in option. */
 function memberAccountsMessage(previousAppSetup: boolean, optionActive: boolean | undefined) {
   if (previousAppSetup)
-    return 'Remove app setup on the Slack source to clear the previous Slack app first.'
-  if (optionActive === undefined) return 'Verify member permissions in your Slack workspace.'
-  if (!optionActive) return 'Enable Slack in Credential Groups first.'
-  return 'Verify member permissions. Members must reconnect if the app or permissions change.'
+    return 'Remove app setup on the Slack source to clear the previous Slack app first'
+  if (optionActive === undefined) return 'Verify member permissions in your Slack workspace'
+  if (!optionActive) return 'Enable Slack in credential groups first'
+  return 'Verify member permissions. Members must reconnect if the app or permissions change'
 }
 
 function isSlackManagedUsersMessage(value: unknown): value is SlackManagedUsersMessage {
@@ -244,11 +246,13 @@ export function SlackManagedUsersModal({
       (!organizationSetup &&
         (!verifiedCredentialId || message.slackBotCredentialId !== verifiedCredentialId))
     ) {
-      toast.error('Slack app verification failed. Try again.')
+      toast.error("Couldn't verify the Slack app")
       return
     }
     if (!organizationSetup && !bots.some((bot) => bot.id === verifiedCredentialId)) {
-      toast.error('The verified Slack app is no longer available.')
+      toast.error("Couldn't verify the Slack app", {
+        description: 'The verified Slack app is no longer available',
+      })
       return
     }
     if (scope.kind === 'organization') {
@@ -371,8 +375,7 @@ export function SlackManagedUsersModal({
         onOpenChange(false)
         reset()
       } catch (failure) {
-        if (!controller.signal.aborted)
-          toast.error(getErrorMessage(failure, 'Could not connect Slack'))
+        if (!controller.signal.aborted) toastError("Couldn't connect Slack", failure)
       } finally {
         if (nativeAbort.current === controller) {
           nativeAbort.current = null
@@ -383,7 +386,7 @@ export function SlackManagedUsersModal({
     }
     const opened = window.open('about:blank', 'slack-managed-users', 'width=720,height=760')
     if (!opened) {
-      toast.error('Allow popups to verify the Slack app')
+      toast.error("Couldn't verify the Slack app", { description: 'Allow pop-ups for Sim' })
       return
     }
     popup.current = opened
@@ -407,14 +410,14 @@ export function SlackManagedUsersModal({
         expectedState.current = null
         expectedCredentialId.current = null
         setPending(false)
-        toast.error('Slack authorization expired. Try again.')
+        toast.error("Couldn't verify the Slack app", { description: 'Authorization expired' })
       }, AUTHORIZATION_TIMEOUT_MS)
     } catch (authorizationError) {
       if (popup.current !== opened) return
       opened.close()
       popup.current = null
       setPending(false)
-      toast.error(getErrorMessage(authorizationError, 'Could not start Slack authorization'))
+      toastError("Couldn't start Slack authorization", authorizationError)
     }
   }
 
@@ -438,13 +441,11 @@ export function SlackManagedUsersModal({
         ? accounts
         : null
   const title = organizationSetup ? 'Set up Slack app' : 'Set up Slack'
-  const primaryLabel = isLoading
-    ? 'Loading...'
-    : pending
-      ? 'Waiting for Slack...'
-      : sharedAppNeedsUpdate || (sharedAppWithoutBot && memberOption)
-        ? 'Update member access'
-        : 'Verify and add'
+  const primaryLabel = pending
+    ? 'Waiting for Slack…'
+    : sharedAppNeedsUpdate || (sharedAppWithoutBot && memberOption)
+      ? 'Update member access'
+      : 'Verify and add'
   const primaryDisabled =
     isLoading ||
     noBots ||
@@ -472,23 +473,16 @@ export function SlackManagedUsersModal({
           {organizationSetup ? (
             checkingSetup ? (
               <ChipModalField type='custom' title='Sim Search app'>
-                <p role='status' className='text-sm text-[var(--text-secondary)]'>
-                  Checking the installed Slack app…
-                </p>
+                <LoadingStatus>Checking the installed Slack app…</LoadingStatus>
               </ChipModalField>
             ) : failedSetup ? (
-              <ChipModalField
-                type='custom'
-                title='Sim Search app'
-                error={failedSetup.error?.message}
-              >
-                <Chip onClick={() => void failedSetup.refetch()} disabled={failedSetup.isFetching}>
-                  Retry
-                </Chip>
-              </ChipModalField>
+              <QueryLoadError
+                query={failedSetup}
+                fallback="Couldn't check the installed Slack app"
+              />
             ) : sharedAppWithoutBot ? (
               <ChipModalField type='custom' title='Member accounts'>
-                <p className='text-sm text-[var(--text-secondary)]'>
+                <p className='text-sm text-[var(--text-muted)]'>
                   {memberAccountsMessage(
                     previousAppSetup,
                     memberOption && memberOption.status === 'active'
@@ -496,10 +490,9 @@ export function SlackManagedUsersModal({
                 </p>
               </ChipModalField>
             ) : needsApp ? (
-              <ChipModalField type='custom' title='Install Sim Search first'>
-                <p className='text-sm text-[var(--text-secondary)]'>
-                  Install the Sim Search app in your Slack workspace to use the bot and connect
-                  Slack accounts.
+              <ChipModalField type='custom' title='Sim Search app'>
+                <p className='text-sm text-[var(--text-muted)]'>
+                  Not installed in your Slack workspace
                 </p>
               </ChipModalField>
             ) : (
@@ -516,18 +509,18 @@ export function SlackManagedUsersModal({
                       label: app.teamName,
                       icon: SlackIcon,
                     }))}
-                    placeholder='Select the Slack workspace'
+                    placeholder='Select Slack workspace'
                     required
                   />
                 ) : (
                   <ChipModalField type='custom' title='Sim Search app'>
-                    <p className='text-sm text-[var(--text-body)]'>
+                    <p className='text-sm text-[var(--text-primary)]'>
                       Installed in {selectedApp?.teamName}
                     </p>
                   </ChipModalField>
                 )}
                 <ChipModalField type='custom' title='Member accounts'>
-                  <p className='text-sm text-[var(--text-secondary)]'>
+                  <p className='text-sm text-[var(--text-muted)]'>
                     {sharedAppInstalled
                       ? sharedAppNeedsUpdate
                         ? 'Verify member permissions. Members must reconnect if the app or permissions change.'
@@ -542,17 +535,8 @@ export function SlackManagedUsersModal({
                 </ChipModalField>
               </>
             )
-          ) : isLoading ? (
-            <div className='flex flex-col gap-[9px] px-2'>
-              <Skeleton className='h-4 w-24 rounded' />
-              <Skeleton className='h-[30px] w-full rounded-lg' />
-            </div>
-          ) : noBots ? (
-            <ChipModalField
-              type='custom'
-              title='Slack app'
-              hint='Set up a Slack app so members can connect their accounts.'
-            >
+          ) : isLoading ? null : noBots ? (
+            <ChipModalField type='custom' title='Slack app'>
               <Chip onClick={() => setAppSetupOpen(true)}>Set up Slack app</Chip>
             </ChipModalField>
           ) : (
@@ -567,7 +551,7 @@ export function SlackManagedUsersModal({
                   label: bot.displayName,
                   icon: SlackIcon,
                 }))}
-                placeholder='Select a Slack app'
+                placeholder='Select Slack app'
                 disabled={pending}
                 required
               />
@@ -587,8 +571,8 @@ export function SlackManagedUsersModal({
                       ]}
                       hint={
                         effectiveAccess === 'search'
-                          ? 'Read messages members can access. Changing access requires members to reconnect.'
-                          : 'Read and write Slack content for workflows. Changing access requires members to reconnect.'
+                          ? 'Read messages members can access. Changing access requires members to reconnect'
+                          : 'Read and write Slack content for workflows. Changing access requires members to reconnect'
                       }
                       disabled={pending}
                     />
@@ -598,7 +582,6 @@ export function SlackManagedUsersModal({
                     title='Client ID'
                     value={clientId}
                     onChange={setClientId}
-                    placeholder='Paste the client ID'
                     autoComplete='off'
                     disabled={pending}
                     required
@@ -609,7 +592,6 @@ export function SlackManagedUsersModal({
                     title='Client secret'
                     value={clientSecret}
                     onChange={setClientSecret}
-                    placeholder='Paste the client secret'
                     autoComplete='off'
                     disabled={pending}
                     required

@@ -11,20 +11,20 @@ import type {
   BrowserPasskeyPrompt,
 } from '@sim/browser-protocol'
 import {
-  Checkbox,
+  CheckboxRow,
   Chip,
   ChipConfirmModal,
+  ChipDropdown,
+  type ChipDropdownOption,
   ChipModal,
   ChipModalBody,
   ChipModalDescription,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSelect,
-  type ChipSelectOption,
-  Label,
 } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
+import { formatDate } from '@sim/utils/formatting'
 import { BrowserNotice } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-notice'
 
 /** Keeps a click or keystroke aimed at the page from answering a prompt as it appears. */
@@ -84,7 +84,6 @@ function HttpAuthPromptModal({ prompt, open, onRespond }: PromptModalProps<Brows
         <ChipModalField
           type='input'
           title='Username'
-          placeholder='Enter username'
           value={username}
           onChange={setUsername}
           autoComplete='username'
@@ -94,12 +93,11 @@ function HttpAuthPromptModal({ prompt, open, onRespond }: PromptModalProps<Brows
           type='input'
           inputType='password'
           title='Password'
-          placeholder='Enter password'
           value={password}
           onChange={setPassword}
           autoComplete='current-password'
           maxLength={1024}
-          error={prompt.retry ? 'Incorrect username or password.' : undefined}
+          error={prompt.retry ? 'Incorrect username or password' : undefined}
         />
       </ChipModalBody>
       <ChipModalFooter
@@ -121,7 +119,7 @@ interface ChoicePromptModalProps {
   description: string
   fieldTitle: string
   placeholder: string
-  options: ChipSelectOption[]
+  options: ChipDropdownOption[]
   hintFor?: (choiceId: string) => string | undefined
   cancelLabel?: string
   onCancel: () => void
@@ -167,13 +165,12 @@ function ChoicePromptModal({
           hint={choiceId ? hintFor?.(choiceId) : undefined}
           submitOnEnter={false}
         >
-          <ChipSelect
+          <ChipDropdown
             options={options}
             value={choiceId || undefined}
             onChange={setChoiceId}
             placeholder={placeholder}
             fullWidth
-            dropdownWidth='trigger'
             align='start'
           />
         </ChipModalField>
@@ -205,7 +202,7 @@ function PasskeyPromptModal({ prompt, open, onRespond }: PromptModalProps<Browse
       title='Sign in with a passkey'
       description={`Choose the account to sign in to ${prompt.relyingPartyId}.`}
       fieldTitle='Account'
-      placeholder='Choose an account'
+      placeholder='Select account'
       options={prompt.accounts.map((account) => ({
         label: passkeyAccountLabel(account),
         value: account.id,
@@ -226,15 +223,15 @@ function ClientCertificatePromptModal({
   const hintFor = (choiceId: string) => {
     const chosen = prompt.certificates.find((certificate) => certificate.id === choiceId)
     if (!chosen) return undefined
-    return `Issued by ${chosen.issuer || 'unknown issuer'} · Expires ${new Date(chosen.expiresAt).toLocaleDateString()}`
+    return `Issued by ${chosen.issuer || 'unknown issuer'} · Expires ${formatDate(new Date(chosen.expiresAt))}`
   }
   return (
     <ChoicePromptModal
       open={open}
-      title='Select a certificate'
+      title='Sign in with a certificate'
       description={`${prompt.host} is asking you to identify yourself.`}
       fieldTitle='Certificate'
-      placeholder='Choose a certificate'
+      placeholder='Select certificate'
       options={prompt.certificates.map((certificate) => ({
         label: certificate.subject || certificate.id,
         value: certificate.id,
@@ -262,8 +259,8 @@ function ExternalAppPromptModal({
     <ChipConfirmModal
       open={open}
       onOpenChange={(next) => !next && onRespond(prompt.requestId, { allowed: false })}
-      title={`Open ${prompt.appName}?`}
-      text={[{ text: prompt.origin, bold: true }, ' wants to open this app.']}
+      title={`Open ${prompt.appName}`}
+      text={[{ text: prompt.origin, bold: true }, ' wants to open this app']}
       defaultAction='dismiss'
       confirm={{
         label: 'Open',
@@ -278,14 +275,13 @@ function ExternalAppPromptModal({
       }}
     >
       {prompt.canAlwaysAllow && (
-        <div className='flex items-center gap-2 px-2'>
-          <Checkbox
-            id={checkboxId}
-            checked={alwaysAllow}
-            onCheckedChange={(checked) => setAlwaysAllow(checked === true)}
-          />
-          <Label htmlFor={checkboxId}>Always allow on this site</Label>
-        </div>
+        <CheckboxRow
+          id={checkboxId}
+          checked={alwaysAllow}
+          onCheckedChange={(checked) => setAlwaysAllow(checked === true)}
+        >
+          <span className='text-sm text-[var(--text-primary)]'>Always allow on this site</span>
+        </CheckboxRow>
       )}
     </ChipConfirmModal>
   )
@@ -355,6 +351,7 @@ export function BrowserAppLaunchNoticeBar({ notice, onRespond }: BrowserAppLaunc
             Open
           </Chip>
           <Chip
+            iconOnly
             leftIcon={X}
             aria-label={`Don't open ${notice.appName}`}
             onClick={() => onRespond(notice.requestId, { allowed: false })}

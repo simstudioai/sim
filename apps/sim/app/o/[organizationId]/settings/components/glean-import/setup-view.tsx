@@ -1,19 +1,15 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import {
-  Chip,
-  ChipConfirmModal,
-  ChipDropdown,
-  ChipModalError,
-  Label,
-  Switch,
-  toast,
-} from '@sim/emcn'
-import { CircleAlert } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import { Banner, Chip, ChipConfirmModal, ChipDropdown, Switch } from '@sim/emcn'
+import { Trash } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type {
   GleanImportSettings,
   UpdateGleanImportSettingsBody,
@@ -22,15 +18,9 @@ import {
   describeInterval,
   IMPORT_INTERVALS,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import {
-  LoadFailed,
-  Notice,
-  RefreshFailed,
-} from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import { OrganizationContent } from '@/app/o/[organizationId]/settings/components/glean-import/organization-content'
+import { RefreshFailed } from '@/app/o/[organizationId]/settings/components/glean-import/refresh-failed'
 import { RegistrationModal } from '@/app/o/[organizationId]/settings/components/glean-import/registration-modal'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useGleanImportSettings,
   useGleanOrganizationImport,
@@ -48,11 +38,12 @@ interface SetupViewProps {
 export function SetupView({ organizationId, tabs, onOpenOwnImport }: SetupViewProps) {
   const query = useGleanImportSettings(organizationId)
   const organizationImport = useGleanOrganizationImport(organizationId)
-  if (query.data) {
+  const settings = readableData(query)
+  if (settings) {
     return (
       <LoadedSetup
         organizationId={organizationId}
-        settings={query.data}
+        settings={settings}
         organizationImport={organizationImport}
         query={query}
         onOpenOwnImport={onOpenOwnImport}
@@ -61,39 +52,9 @@ export function SetupView({ organizationId, tabs, onOpenOwnImport }: SetupViewPr
     )
   }
   return (
-    <SettingsPanel>
-      {tabs}
-      {query.isError ? (
-        <LoadFailed
-          message="Couldn't load the setup"
-          isRetrying={query.isFetching}
-          onRetry={() => void query.refetch()}
-        />
-      ) : (
-        <SettingsEmptyState variant='inline'>Loading the setup</SettingsEmptyState>
-      )}
+    <SettingsPanel tabs={tabs}>
+      {query.isError ? <QueryLoadError query={query} fallback="Couldn't load the setup" /> : null}
     </SettingsPanel>
-  )
-}
-
-interface SetupRowProps {
-  title: string
-  /** The control's ID, where pressing the title should work it. */
-  htmlFor?: string
-  detail: string
-  children: ReactNode
-}
-
-/** One thing to set about Glean, with its control at the end. */
-function SetupRow({ title, htmlFor, detail, children }: SetupRowProps) {
-  return (
-    <li className='flex items-center justify-between gap-4 border-b border-[var(--border)] px-3 py-3 last:border-b-0'>
-      <div className='flex min-w-0 flex-col gap-1'>
-        <Label htmlFor={htmlFor}>{title}</Label>
-        <p className='text-caption text-pretty text-[var(--text-muted)]'>{detail}</p>
-      </div>
-      <div className='shrink-0'>{children}</div>
-    </li>
   )
 }
 
@@ -125,84 +86,67 @@ function LoadedSetup({
 
   const save = (body: UpdateGleanImportSettingsBody) =>
     update.mutate(body, {
+      // The server decides who sees this page in their settings by whether it was set up.
       onSuccess: () => {
-        setDialog(null)
-        // The server decides who sees this page in their settings by whether it was set up.
         if (body.enabled !== undefined) router.refresh()
       },
-      onError: (error) => {
-        // The dialog that turns importing off shows its own error.
-        if (body.enabled !== false) toast.error(getErrorMessage(error, "Couldn't save the setup"))
-      },
+      onError: (error) => toastError("Couldn't save the setup", error),
     })
 
   const describeImporting = () => {
     if (enabled && !registered) {
-      return "On, but Glean isn't set up, so nobody can sign in or import yet."
+      return "Glean isn't set up, so nobody can sign in or import yet"
     }
-    if (enabled) return 'On. Each member chooses what to bring over from their own Glean.'
-    return registered
-      ? 'Off. Nobody can import, and what came over before stays in Sim.'
-      : 'Off. Set up Glean first.'
+    if (!enabled && !registered) return 'Set up Glean first'
+    return undefined
   }
 
-  const closeDialog = () => {
-    if (!update.isPending && !remove.isPending) setDialog(null)
-  }
+  const closeDialog = () => setDialog(null)
 
   return (
     <>
-      <SettingsPanel>
-        {tabs}
+      <SettingsPanel tabs={tabs}>
         <RefreshFailed queries={[query, organizationImport]} />
         <SettingsSection label='Glean'>
-          <ul className='rounded-lg border border-[var(--border)]'>
-            <SetupRow
-              title='Connection'
-              detail={
-                registered
-                  ? 'Glean is set up. Members can sign in with their own account.'
-                  : "Add your company's Glean. Members can't sign in until you do."
-              }
-            >
-              {registered ? (
-                <Chip
-                  onClick={() => {
-                    remove.reset()
-                    setDialog('remove')
-                  }}
-                >
-                  Remove
-                </Chip>
-              ) : (
-                <Chip variant='primary' onClick={() => setDialog('register')}>
-                  Set up Glean
-                </Chip>
-              )}
-            </SetupRow>
-            <SetupRow
-              title='Import into Sim'
-              htmlFor='glean-import-enabled'
-              detail={describeImporting()}
-            >
-              <Switch
-                id='glean-import-enabled'
-                checked={enabled}
-                disabled={update.isPending || (!registered && !enabled)}
-                onCheckedChange={(checked) => {
-                  if (checked) return save({ enabled: true })
-                  update.reset()
-                  setDialog('off')
-                }}
-              />
-            </SetupRow>
-            <SetupRow
-              title='How often'
-              detail='New and changed items come over automatically. Members can also sync any time.'
-            >
+          <SettingsRow
+            label='Connection'
+            description={registered ? undefined : "Members can't sign in until Glean is set up"}
+          >
+            {registered ? (
+              <Chip
+                variant='border-shadow'
+                leftIcon={Trash}
+                destructiveHover
+                onClick={() => setDialog('remove')}
+              >
+                Remove
+              </Chip>
+            ) : (
+              <Chip variant='border-shadow' onClick={() => setDialog('register')}>
+                Set up Glean
+              </Chip>
+            )}
+          </SettingsRow>
+          <SettingsRow
+            label='Import into Sim'
+            htmlFor='glean-import-enabled'
+            description={describeImporting()}
+          >
+            <Switch
+              id='glean-import-enabled'
+              checked={enabled}
+              disabled={update.isPending || (!registered && !enabled)}
+              onCheckedChange={(checked) => {
+                if (checked) return save({ enabled: true })
+                setDialog('off')
+              }}
+            />
+          </SettingsRow>
+          <SettingsRow label='How often'>
+            <div className='w-45'>
               <ChipDropdown
-                matchTriggerWidth={false}
-                align='end'
+                align='start'
+                fullWidth
                 options={
                   isOffered
                     ? intervals
@@ -216,20 +160,17 @@ function LoadedSetup({
                 onChange={(value) => save({ syncIntervalMinutes: Number(value) })}
                 aria-label='How often to import'
               />
-            </SetupRow>
-          </ul>
-          {enabled && !personalWorkspacesEnabled && (
-            <div className='mt-3'>
-              <Notice tone='warning' icon={CircleAlert}>
-                Personal workspaces are turned off for your organization, so documents, project
-                files, agents, chats and projects only come over for members who already have one.
-                Contact support to turn them on. Everything else comes over for everyone.
-              </Notice>
             </div>
-          )}
+          </SettingsRow>
         </SettingsSection>
+        {enabled && !personalWorkspacesEnabled && (
+          <Banner
+            role='status'
+            text='Personal workspaces are turned off for your organization, so documents, project files, agents, chats and projects only come over for members who already have one. Contact support to turn them on. Everything else comes over for everyone.'
+          />
+        )}
         {/* Otherwise the notice above already says that the page did not load. */}
-        {!(query.isError && organizationImport.isLoadingError) && (
+        {!(query.isError && isBlockingQueryError(organizationImport)) && (
           <OrganizationContent
             organizationId={organizationId}
             query={organizationImport}
@@ -243,36 +184,29 @@ function LoadedSetup({
       <ChipConfirmModal
         open={dialog === 'remove'}
         onOpenChange={closeDialog}
-        title='Remove the Glean connection'
-        text='Everyone is signed out of Glean, and importing stops until you set it up again and they reconnect. What they imported stays.'
+        title='Remove Glean connection'
+        text='Everyone is signed out of Glean, and importing stops until you set it up again and they reconnect. What they imported stays'
         confirm={{
           label: 'Remove',
-          pendingLabel: 'Removing...',
-          pending: remove.isPending,
-          onClick: () =>
-            remove.mutate(
-              { organizationId, connectorId: 'glean' },
-              { onSuccess: () => setDialog(null) }
-            ),
+          pendingLabel: 'Removing…',
+          onClick: () => remove.mutateAsync({ organizationId, connectorId: 'glean' }),
         }}
-      >
-        <ChipModalError>{remove.error?.message}</ChipModalError>
-      </ChipConfirmModal>
+      />
       <ChipConfirmModal
         open={dialog === 'off'}
         onOpenChange={closeDialog}
         title='Turn off importing'
-        text='Every import stops, and nobody can start one. What came over stays in Sim, and imports resume when you turn it back on. Members stay signed in to Glean; remove the Glean connection to sign them out.'
+        text='Every import stops, and nobody can start one. What came over stays in Sim, and imports resume when you turn it back on. Members stay signed in to Glean; remove the Glean connection to sign them out'
         confirm={{
           label: 'Turn off',
-          pendingLabel: 'Turning off...',
-          pending: update.isPending,
+          pendingLabel: 'Turning off…',
           variant: 'primary',
-          onClick: () => save({ enabled: false }),
+          onClick: async () => {
+            await update.mutateAsync({ enabled: false })
+            router.refresh()
+          },
         }}
-      >
-        <ChipModalError>{update.error?.message}</ChipModalError>
-      </ChipConfirmModal>
+      />
     </>
   )
 }

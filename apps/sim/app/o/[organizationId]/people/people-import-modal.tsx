@@ -60,7 +60,7 @@ function ImportIssueList({ result, spreadsheet }: ImportIssueListProps) {
       ref={listRef}
       {...scrollFadeAttributes(edges)}
       className={cn(
-        'max-h-[200px] overflow-y-auto rounded-sm border border-[var(--border)] p-2',
+        'max-h-50 overflow-y-auto rounded-lg border border-[var(--border)] p-2',
         scrollFadeClass
       )}
     >
@@ -69,7 +69,9 @@ function ImportIssueList({ result, spreadsheet }: ImportIssueListProps) {
           {spreadsheet && <span className='text-[var(--text-muted)]'>Row {issue.row}</span>}{' '}
           <span
             className={cn(
-              issue.severity === 'skipped' ? 'text-[var(--text-error)]' : 'text-[var(--text-body)]'
+              issue.severity === 'skipped'
+                ? 'text-[var(--text-error)]'
+                : 'text-[var(--text-primary)]'
             )}
           >
             {issue.email ? `${issue.email}: ` : ''}
@@ -196,7 +198,7 @@ function SourceImportModal({
       }
       const result = await importPeople.submit(body)
       if (apply) {
-        toast.success(`Updated ${countLabel(result.updated, 'profile')}`)
+        toast.success(`${countLabel(result.updated, 'profile')} updated`)
         onClose()
       } else {
         setPreview(result)
@@ -204,7 +206,7 @@ function SourceImportModal({
     } catch (cause) {
       if (source !== 'file' && apply && isApiClientError(cause) && cause.status === 409)
         setPreview(null)
-      setError(getErrorMessage(cause, 'Failed to import people data'))
+      setError(getErrorMessage(cause, "Couldn't import people data"))
     } finally {
       busy.current = false
       setReading(false)
@@ -238,11 +240,11 @@ function SourceImportModal({
             </ChipModalDescription>
             <ChipModalField type='custom' title='Preview'>
               {() => (
-                <div className='flex flex-col gap-2 text-small'>
-                  <p className='font-medium text-[var(--text-body)]'>
+                <div className='flex flex-col gap-2 text-sm'>
+                  <p className='text-[var(--text-primary)]'>
                     {done
-                      ? 'No profiles to update.'
-                      : `${countLabel(preview.updated, 'profile')} will be updated.`}
+                      ? 'No profiles to update'
+                      : `${countLabel(preview.updated, 'profile')} to update`}
                   </p>
                   <p className='text-[var(--text-muted)]'>
                     {[
@@ -290,7 +292,7 @@ function SourceImportModal({
                 ? `${sheet.fileName} · Choose another file`
                 : 'Drop a file here or click to browse'
             }
-            description='CSV or Excel with an email column, plus any of title, department, location, start date, and manager email.'
+            description='CSV or Excel with an email column, plus any of title, department, location, start date, and manager email'
             onChange={([file]) => file && void submit(false, file)}
           />
         )}
@@ -307,8 +309,8 @@ function SourceImportModal({
         primaryAction={{
           label: pending
             ? preview
-              ? 'Importing...'
-              : 'Reading...'
+              ? 'Importing…'
+              : 'Reading…'
             : done
               ? 'Done'
               : preview

@@ -90,7 +90,7 @@ export function CompareVersionsModal({
   const isLoading =
     (base.kind === 'version' && baseQuery.isLoading) ||
     (target.kind === 'version' && targetQuery.isLoading)
-  const loadError = baseQuery.error ?? targetQuery.error
+  const failedRead = [baseQuery, targetQuery].find((query) => query.isError)
 
   return (
     <WorkflowComparisonModal
@@ -106,7 +106,7 @@ export function CompareVersionsModal({
             align='start'
             aria-label={`Compare from ${optionLabel(options, sideToValue(base))}`}
           />
-          <ArrowRight className='size-[12px] shrink-0 text-[var(--text-icon)]' />
+          <ArrowRight className='size-3.5 shrink-0 text-[var(--text-icon)]' />
           <ChipDropdown
             options={options}
             value={sideToValue(target)}
@@ -119,7 +119,7 @@ export function CompareVersionsModal({
       baseState={baseState}
       targetState={targetState}
       isLoading={isLoading}
-      error={loadError}
+      failedRead={failedRead}
       comparisonKey={`${sideToValue(base)}:${sideToValue(target)}`}
     />
   )

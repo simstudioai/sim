@@ -1,6 +1,6 @@
 ---
 name: react-query-best-practices
-description: Audit React Query usage for best practices — key factories, staleTime, mutations, and server state ownership
+description: Audit and fix React Query usage (key factories, staleTime, enabled guards, prefetch, mutations, server-state ownership). Use when reviewing or writing hooks under `hooks/queries/`, or as the React Query pass of `/cleanup`.
 argument-hint: "[scope] [fix=true|false]"
 ---
 
@@ -11,10 +11,6 @@ Arguments:
 - fix: whether to apply fixes (default: true). Set to false to only propose changes.
 
 User arguments: $ARGUMENTS
-
-## Context
-
-This codebase uses React Query (TanStack Query) as the single source of truth for all server state. All query hooks live in `hooks/queries/`. Zustand is used only for client-only UI state. Server data must never be duplicated into useState or Zustand outside of mutation callbacks that coordinate cross-store state.
 
 ## References
 
@@ -37,8 +33,7 @@ Enforce `.claude/rules/sim-queries.md` (key factory with `all` + plural prefixes
 - Server prefetches must call the authorized use case, apply the route presenter/response schema, and reuse the client's exact key, mapper, and stale time. Keep all fallible auth/read/parse work inside `queryFn` so an optional warm cannot fail the page, and never bypass a route that redacts fields.
 
 ### Mutations
-Enforce `.claude/rules/sim-queries.md` "Mutation Hook" (targeted invalidation, `onMutate`/`onError` rollback, mutation objects out of `useCallback` deps). Additionally:
-- Plain mutations invalidate in `onSuccess`; optimistic mutations reconcile in `onSettled` (fires on success and error) with rollback in `onError` — see `.claude/rules/sim-queries.md` "Mutation Hook" / "Optimistic Updates"
+Enforce `.claude/rules/sim-queries.md` "Mutation Hook" (targeted invalidation; plain mutations invalidate in `onSuccess`), "Optimistic Updates" (`onMutate`/`onError` rollback, reconcile in `onSettled`), and "useCallback Dependencies" (mutation objects out of deps).
 
 ### Server state ownership
 - Never copy query data into useState. Use query data directly in components.

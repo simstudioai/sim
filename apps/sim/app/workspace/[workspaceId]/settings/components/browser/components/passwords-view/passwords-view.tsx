@@ -2,19 +2,18 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
-import { ArrowLeft, ChipConfirmModal, Plus, toast } from '@sim/emcn'
+import { ActivityRow, ChipConfirmModal, EmptyLine } from '@sim/emcn'
+import { Trash, Upload } from '@sim/emcn/icons'
 import { BrowserCredentialIcon } from '@/components/browser-credential-icon'
 import { BrowserImportDialog } from '@/components/browser-import/browser-import-dialog'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { getDesktopBridge } from '@/lib/desktop'
+import { browserPasswordParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { PasswordDetail } from '@/app/workspace/[workspaceId]/settings/components/browser/components/password-detail/password-detail'
 import { SiteChoices } from '@/app/workspace/[workspaceId]/settings/components/browser/components/site-choices/site-choices'
 import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_GRID,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 
 function pluralize(count: number, noun: string): string {
@@ -43,23 +42,17 @@ export function PasswordsView({
   onImported,
 }: PasswordsViewProps) {
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const subview = useSettingsSubview({ idParam: browserPasswordParam.key })
   const [confirmingDeleteAll, setConfirmingDeleteAll] = useState(false)
-  const [deleteAllPending, setDeleteAllPending] = useState(false)
   const [importOpen, setImportOpen] = useState(initialImportOpen)
 
   const forgetAll = useCallback(async () => {
     const bridge = getDesktopBridge()?.browserCredentials
     if (!bridge) return
-    setDeleteAllPending(true)
     try {
       onChange(await bridge.forgetAll())
-      setConfirmingDeleteAll(false)
-      toast.success('Deleted every saved password')
     } catch {
-      toast.error('Could not delete saved passwords')
-    } finally {
-      setDeleteAllPending(false)
+      throw new Error("Couldn't delete saved passwords")
     }
   }, [onChange])
 
@@ -72,15 +65,9 @@ export function PasswordsView({
     )
   }, [credentials, searchTerm])
 
-  const selected = credentials.find(({ id }) => id === selectedId) ?? null
+  const selected = credentials.find(({ id }) => id === subview.id) ?? null
   if (selected) {
-    return (
-      <PasswordDetail
-        credential={selected}
-        onBack={() => setSelectedId(null)}
-        onForgotten={onChange}
-      />
-    )
+    return <PasswordDetail credential={selected} onBack={subview.close} onForgotten={onChange} />
   }
 
   const canImport = Boolean(getDesktopBridge()?.browserImport?.importFromChrome)
@@ -88,26 +75,25 @@ export function PasswordsView({
   return (
     <>
       <SettingsPanel
-        back={{ text: 'Browser', icon: ArrowLeft, onSelect: onBack }}
+        back={{ onSelect: onBack }}
         title='Passwords'
-        description='Saved logins for the built-in browser, encrypted on this device.'
-        search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search passwords...' }}
+        search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search passwords…' }}
         actions={[
           ...(credentials.length > 0
             ? [
                 {
-                  text: 'Delete all',
-                  variant: 'destructive' as const,
+                  label: 'Delete all',
+                  icon: Trash,
+                  destructive: true,
                   onSelect: () => setConfirmingDeleteAll(true),
-                  disabled: deleteAllPending,
                 },
               ]
             : []),
           ...(canImport
             ? [
                 {
-                  text: 'Import',
-                  icon: Plus,
+                  label: 'Import',
+                  icon: Upload,
                   variant: 'primary' as const,
                   onSelect: () => setImportOpen(true),
                 },
@@ -115,35 +101,20 @@ export function PasswordsView({
             : []),
         ]}
       >
-        {credentials.length === 0 ? (
-          <SettingsEmptyState>
-            {canImport
-              ? 'No saved passwords yet. Import them from another browser.'
-              : 'No saved passwords yet'}
-          </SettingsEmptyState>
+        {filtered.length === 0 && credentials.length > 0 ? (
+          <EmptyLine>No matching passwords</EmptyLine>
         ) : (
-          <>
-            <div className={RESOURCE_LIST_GRID}>
-              {filtered.map((credential) => (
-                <SettingsResourceRow
-                  key={credential.id}
-                  icon={<BrowserCredentialIcon icon={credential.icon} />}
-                  iconFill
-                  title={siteLabel(credential.origin)}
-                  description={credential.username || 'No username'}
-                  onClick={() => setSelectedId(credential.id)}
-                  clickLabel={`Open ${siteLabel(credential.origin)}`}
-                  navigable
-                />
-              ))}
-            </div>
-
-            {filtered.length === 0 && (
-              <SettingsEmptyState variant='inline'>
-                No passwords found matching &ldquo;{searchTerm}&rdquo;
-              </SettingsEmptyState>
-            )}
-          </>
+          <SettingsList empty='No saved passwords yet'>
+            {filtered.map((credential) => (
+              <ActivityRow
+                key={credential.id}
+                leading={<BrowserCredentialIcon icon={credential.icon} />}
+                title={siteLabel(credential.origin)}
+                detail={credential.username || 'No username'}
+                onOpen={() => subview.open(credential.id)}
+              />
+            ))}
+          </SettingsList>
         )}
         {/* Deleting a password drops its agent sign-in too, so the list reloads with them. */}
         <SiteChoices key={credentials.length} />
@@ -158,13 +129,12 @@ export function PasswordsView({
         text={[
           'This permanently deletes ',
           { text: `all ${pluralize(credentials.length, 'saved password')}`, bold: true },
-          ' from this device, along with the sites Chat can sign in to and the sites never saved. Your accounts on those sites are not affected.',
+          ' from this device, along with the sites Chat can sign in to and the sites never saved. Your accounts on those sites are not affected',
         ]}
         confirm={{
           label: 'Delete all',
-          pending: deleteAllPending,
-          pendingLabel: 'Deleting...',
-          onClick: () => void forgetAll(),
+          pendingLabel: 'Deleting…',
+          onClick: forgetAll,
         }}
       />
     </>

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { statsQueryParamsSchema } from '@/lib/api/contracts/logs'
 import { v2LogStatsQuerySchema } from '@/lib/api/contracts/v2/logs-stats'
 
 const WORKSPACE_ID = 'a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64'
@@ -11,10 +10,9 @@ const WORKSPACE_ID = 'a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64'
  * zero, `1e9` allocated two billion-element arrays, and a fractional value
  * indexed between buckets.
  */
-describe.each([
-  ['the public contract', v2LogStatsQuerySchema],
-  ['the first-party contract', statsQueryParamsSchema],
-])('%s bounds segmentCount', (_label, schema) => {
+describe('the public contract bounds segmentCount', () => {
+  const schema = v2LogStatsQuerySchema
+
   it('rejects zero, which would divide by zero deriving the bucket width', () => {
     expect(schema.safeParse({ workspaceId: WORKSPACE_ID, segmentCount: '0' }).success).toBe(false)
   })

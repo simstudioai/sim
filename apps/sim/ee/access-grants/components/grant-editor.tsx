@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import {
+  activityListClass,
+  ActivityRow,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
@@ -12,15 +14,27 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipSwitch,
   ChipTextarea,
+  EmptyLine,
+  FieldError,
+  Label,
+  SearchField,
+  Switch,
   toast,
 } from '@sim/emcn'
-import { ArrowLeft, Plus, Search } from '@sim/emcn/icons'
+import { Calendar, Plus, Users } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
 import { EndDateField } from '@/components/access-grants/end-date-field'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import {
   ACCESS_GRANT_NAME_MAX_LENGTH,
@@ -28,20 +42,11 @@ import {
   MAX_ACCESS_GRANT_MEMBERS_PER_CALL,
 } from '@/lib/access-grants/constants'
 import { describeEnd, hasEnded } from '@/lib/access-grants/end-date'
+import { toastError } from '@/lib/api/client/error-toast'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
 import { useAccessItemCatalog } from '@/ee/access-control/hooks/access-catalog'
@@ -56,7 +61,6 @@ import {
 import { GrantItemPicker } from '@/ee/access-grants/components/grant-item-picker'
 import { formatPeople, plural } from '@/ee/access-grants/lib/counts'
 import { describeGrantItem, planGrantItems } from '@/ee/access-grants/lib/items'
-import { SettingRow } from '@/ee/components/setting-row'
 import { useScimGroupMappings } from '@/ee/scim/hooks/scim'
 import {
   type AccessGrantDetail,
@@ -74,11 +78,6 @@ import { useScimConnection } from '@/hooks/queries/scim'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 const logger = createLogger('AccessGrantEditor')
-
-const WHERE_OPTIONS = [
-  { value: 'everywhere', label: 'Everywhere' },
-  { value: 'workspaces', label: 'Chosen workspaces' },
-] as const
 
 interface GrantDraft {
   name: string
@@ -144,36 +143,36 @@ export function GrantEditor({ organizationId, grantId, ...props }: GrantEditorPr
   const grant = useAccessGrant(organizationId, grantId)
   const workspaceIds = grant.data?.grant.workspaceIds ?? []
   const workspaces = useOrganizationWorkspacesByIds(organizationId, workspaceIds)
-  const back = { text: 'Grants', icon: ArrowLeft, onSelect: props.onBack }
+  const back = { onSelect: props.onBack }
 
   if (!grantId) return <GrantForm organizationId={organizationId} grant={null} {...props} />
-  if (grant.isError || workspaces.isError) {
-    const error = grant.error ?? workspaces.error
+  const loadError = (grant.isError || workspaces.isError) && (
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(grant.error ?? workspaces.error, "Couldn't load grant")}
+      isRetrying={grant.isFetching || workspaces.isFetching}
+      onRetry={() => void (grant.isError ? grant.refetch() : workspaces.refetch())}
+    />
+  )
+  if (isBlockingQueryError(grant) || isBlockingQueryError(workspaces)) {
     return (
       <SettingsPanel back={back} title='Grant'>
-        <SettingsQueryErrorState
-          error={error}
-          fallback='Failed to load grant'
-          isRetrying={grant.isFetching || workspaces.isFetching}
-          onRetry={() => void (grant.isError ? grant.refetch() : workspaces.refetch())}
-        />
+        {loadError}
       </SettingsPanel>
     )
   }
   if (!grant.data || (workspaceIds.length > 0 && !workspaces.data)) {
-    return (
-      <SettingsPanel back={back} title='Grant'>
-        <SettingsEmptyState variant='inline'>Loading grant...</SettingsEmptyState>
-      </SettingsPanel>
-    )
+    return <SettingsPanel back={back} title='Grant' />
   }
   return (
-    <GrantForm
-      organizationId={organizationId}
-      grant={grant.data.grant}
-      initialWorkspaces={workspaces.data ?? []}
-      {...props}
-    />
+    <>
+      {loadError}
+      <GrantForm
+        organizationId={organizationId}
+        grant={grant.data.grant}
+        initialWorkspaces={workspaces.data ?? []}
+        {...props}
+      />
+    </>
   )
 }
 
@@ -220,6 +219,7 @@ function GrantForm({
     null
   )
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [removingPerson, setRemovingPerson] = useState<StagedPerson | null>(null)
 
   const update = (changes: Partial<GrantDraft>) =>
     setDraft((previous) => ({ ...previous, ...changes }))
@@ -257,16 +257,16 @@ function GrantForm({
   const dirty = Object.values(changed).some(Boolean) || staged.length > 0
   const endsAtPast = changed.endsAt && draft.endsAt !== null && hasEnded(draft.endsAt)
   const blockers: [boolean, string][] = [
-    [!name, 'Add a name.'],
-    [!reason, 'Add a reason.'],
-    [draft.items.length === 0, 'Choose at least one item.'],
+    [!name, 'Add a name'],
+    [!reason, 'Add a reason'],
+    [draft.items.length === 0, 'Choose at least one item'],
     [
       planned.length > MAX_ACCESS_GRANT_ITEMS,
-      `A grant holds at most ${MAX_ACCESS_GRANT_ITEMS} items, prerequisites included.`,
+      `A grant holds at most ${MAX_ACCESS_GRANT_ITEMS} items, prerequisites included`,
     ],
-    [!draft.everywhere && draft.workspaces.length === 0, 'Choose at least one workspace.'],
-    [everywhereOnly.length > 0, 'Some items need Everywhere.'],
-    [endsAtPast, 'Pick today or a later date.'],
+    [!draft.everywhere && draft.workspaces.length === 0, 'Choose at least one workspace'],
+    [everywhereOnly.length > 0, 'Some items need Everywhere'],
+    [endsAtPast, 'Pick today or a later date'],
   ]
   const blocker = blockers.find(([blocked]) => blocked)?.[1] ?? null
   const saving = createGrant.isPending || updateGrant.isPending
@@ -351,15 +351,13 @@ function GrantForm({
       setDraft(saved)
     } catch (error) {
       logger.error('Failed to save access grant', error)
-      toast.error("Couldn't save grant", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
-      })
+      toastError("Couldn't save grant", error)
     }
   }
 
   const handleAddPeople = async (members: OrganizationMemberOption[]) => {
     if (addPeopleEndsAt && hasEnded(addPeopleEndsAt)) {
-      setAddPeopleError('Pick today or a later date.')
+      setAddPeopleError('Pick today or a later date')
       return
     }
     const total = grant
@@ -367,7 +365,7 @@ function GrantForm({
       : new Set([...staged.map((person) => person.userId), ...members.map((m) => m.userId)]).size
     if (total > MAX_ACCESS_GRANT_MEMBERS_PER_CALL) {
       setAddPeopleError(
-        `Add at most ${MAX_ACCESS_GRANT_MEMBERS_PER_CALL.toLocaleString()} people at a time.`
+        `Add at most ${formatCount(MAX_ACCESS_GRANT_MEMBERS_PER_CALL)} people at a time`
       )
       return
     }
@@ -391,12 +389,12 @@ function GrantForm({
       if (kept > 0)
         toast.info(
           kept === 1
-            ? '1 person was already on this grant and kept their end date.'
-            : `${kept} people were already on this grant and kept their end dates.`
+            ? '1 person was already on this grant and kept their end date'
+            : `${kept} people were already on this grant and kept their end dates`
         )
     } catch (error) {
       logger.error('Failed to add people to access grant', error)
-      setAddPeopleError(getErrorMessage(error, 'Failed to add people'))
+      setAddPeopleError(getErrorMessage(error, "Couldn't add people. Try again"))
     }
   }
 
@@ -419,44 +417,39 @@ function GrantForm({
     }
   }
 
-  const handleRemovePerson = async (userId: string) => {
-    if (!grant) {
-      setStaged((previous) => previous.filter((person) => person.userId !== userId))
-      return
-    }
-    try {
-      await removeMember.mutateAsync({ organizationId, grantId: grant.id, userId })
-    } catch (error) {
-      logger.error('Failed to remove person from access grant', error)
-      toast.error("Couldn't remove person", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
-      })
-    }
+  /** Unsaved people leave at once; a saved grant's person is removed after a confirm. */
+  const handleRemovePerson = (person: StagedPerson) => {
+    if (grant) setRemovingPerson(person)
+    else setStaged((previous) => previous.filter((entry) => entry.userId !== person.userId))
+  }
+
+  const confirmRemovePerson = async () => {
+    if (!grant || !removingPerson) return
+    await removeMember.mutateAsync({
+      organizationId,
+      grantId: grant.id,
+      userId: removingPerson.userId,
+    })
   }
 
   const handleDelete = async () => {
     if (!grant) return
-    try {
-      await deleteGrant.mutateAsync({ organizationId, grantId: grant.id })
-      setConfirmDelete(false)
-      onBack()
-    } catch (error) {
-      logger.error('Failed to delete access grant', error)
-      toast.error("Couldn't delete grant", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
-      })
-    }
+    await deleteGrant.mutateAsync({ organizationId, grantId: grant.id })
+    onBack()
   }
 
-  const people: StagedPerson[] = grant ? (grantMembers.data?.members ?? []) : staged
+  const grantMembersBlocked = isBlockingQueryError(grantMembers)
+  const people: StagedPerson[] = grant
+    ? ((grantMembersBlocked ? undefined : grantMembers.data?.members) ?? [])
+    : staged
   const endDateInvalid = endDateFor?.endsAt ? hasEnded(endDateFor.endsAt) : false
 
   return (
     <>
       <SettingsPanel
-        back={{ text: 'Grants', icon: ArrowLeft, onSelect: () => guard.guardBack(onBack) }}
+        back={{ onSelect: () => guard.guardBack(onBack) }}
         title={grant?.name ?? 'New grant'}
-        description={reach}
+        meta={reach}
         actions={[
           ...saveDiscardActions({
             dirty,
@@ -469,154 +462,152 @@ function GrantForm({
           }),
           ...(grant
             ? [
-                {
-                  id: 'delete',
-                  text: deleteGrant.isPending ? 'Deleting...' : 'Delete',
-                  onSelect: () => setConfirmDelete(true),
+                deleteAction(() => setConfirmDelete(true), {
+                  label: deleteGrant.isPending ? 'Deleting…' : 'Delete',
                   disabled: deleteGrant.isPending,
-                },
+                }),
               ]
             : []),
         ]}
       >
         <SettingsSection label='Details'>
-          <div className='flex flex-col gap-4'>
-            <SettingRow
-              label='Name'
-              error={draft.name !== '' && !name ? 'Name is required.' : undefined}
-            >
-              <ChipInput
-                value={draft.name}
-                onChange={(event) => update({ name: event.target.value })}
-                placeholder='e.g., Finance analysts'
-                maxLength={ACCESS_GRANT_NAME_MAX_LENGTH}
-              />
-            </SettingRow>
-            <SettingRow label='Reason'>
-              <ChipTextarea
-                value={draft.reason}
-                onChange={(event) => update({ reason: event.target.value })}
-                placeholder='e.g., Quarter-end reporting needs the Snowflake block'
-                maxLength={1000}
-                rows={2}
-              />
-            </SettingRow>
-            <SettingRow label='Ends' optional>
-              <EndDateField value={draft.endsAt} onChange={(endsAt) => update({ endsAt })} />
-            </SettingRow>
+          <div className='flex flex-col gap-2'>
+            <Label htmlFor='grant-name' className='leading-5'>
+              Name
+            </Label>
+            <ChipInput
+              id='grant-name'
+              value={draft.name}
+              onChange={(event) => update({ name: event.target.value })}
+              maxLength={ACCESS_GRANT_NAME_MAX_LENGTH}
+            />
+            {draft.name !== '' && !name && <FieldError>Name is required</FieldError>}
+          </div>
+          <div className='flex flex-col gap-2'>
+            <Label htmlFor='grant-reason' className='leading-5'>
+              Reason
+            </Label>
+            <ChipTextarea
+              id='grant-reason'
+              value={draft.reason}
+              onChange={(event) => update({ reason: event.target.value })}
+              maxLength={1000}
+              rows={2}
+            />
+          </div>
+          <div className='flex flex-col gap-2'>
+            <Label asChild className='leading-5'>
+              <span>
+                Ends<span className='ml-1 text-[var(--text-muted)]'>(optional)</span>
+              </span>
+            </Label>
+            <EndDateField value={draft.endsAt} onChange={(endsAt) => update({ endsAt })} />
           </div>
         </SettingsSection>
 
-        <SettingsSection
-          label={`Items (${planned.length})`}
-          action={
-            <Chip variant='primary' leftIcon={Plus} onClick={() => setPickerOpen(true)}>
-              Add
-            </Chip>
-          }
-        >
-          <div className='flex flex-col gap-3'>
-            <p className='text-small text-[var(--text-muted)]'>
-              Grants unlock only items a permission group marks Can request.
-            </p>
-            {access.blacklistedProviders.isPending && planned.length > 0 ? (
-              <SettingsEmptyState variant='inline'>Loading items...</SettingsEmptyState>
-            ) : planned.length === 0 ? (
-              <SettingsEmptyState variant='inline'>No items yet</SettingsEmptyState>
-            ) : (
-              <div className={RESOURCE_LIST_STACK}>
-                {planned.map((item) => {
+        <div className='flex flex-col gap-2'>
+          <SettingsList
+            title='Items'
+            empty={
+              access.blacklistedProviders.isPending && planned.length > 0
+                ? undefined
+                : 'No items yet'
+            }
+            actions={
+              <Chip leftIcon={Plus} onClick={() => setPickerOpen(true)}>
+                Add
+              </Chip>
+            }
+          >
+            {access.blacklistedProviders.isPending
+              ? null
+              : planned.map((item) => {
                   const description = describe(item.key)
                   const parent = item.includedForKey && describe(item.includedForKey).label
-                  const actions = [
-                    ...(grant
-                      ? [
-                          {
-                            label: 'Who has this',
-                            onSelect: () => guard.guardBack(() => onViewItem(item.key)),
-                          },
-                        ]
-                      : []),
-                    ...(parent
-                      ? []
-                      : [
-                          {
-                            label: 'Remove',
-                            destructive: true,
-                            onSelect: () =>
-                              update({ items: draft.items.filter((key) => key !== item.key) }),
-                          },
-                        ]),
-                  ]
                   return (
-                    <SettingsResourceRow
+                    <ActivityRow
+                      density='regular'
                       key={item.key}
-                      density='compact'
+                      readOnly
                       title={description.label}
-                      description={
+                      detail={
                         parent
                           ? `${description.kind} · Included for ${parent}`
                           : everywhereOnly.includes(item.key)
                             ? `${description.kind} · Needs Everywhere`
                             : description.kind
                       }
-                      trailing={
-                        actions.length > 0 ? (
-                          <RowActionsMenu
-                            label={`${description.label} actions`}
-                            actions={actions}
+                      actions={
+                        grant || !parent ? (
+                          <SettingsRowActions
+                            subject={description.label}
+                            actions={[
+                              ...(parent
+                                ? []
+                                : [
+                                    deleteAction(
+                                      () =>
+                                        update({
+                                          items: draft.items.filter((key) => key !== item.key),
+                                        }),
+                                      { label: 'Remove' }
+                                    ),
+                                  ]),
+                              ...(grant
+                                ? [
+                                    {
+                                      label: 'Who has this',
+                                      icon: Users,
+                                      primary: true,
+                                      onSelect: () => guard.guardBack(() => onViewItem(item.key)),
+                                    },
+                                  ]
+                                : []),
+                            ]}
                           />
                         ) : undefined
                       }
                     />
                   )
                 })}
-              </div>
-            )}
-          </div>
-        </SettingsSection>
+          </SettingsList>
+          <p className='text-caption text-[var(--text-muted)]'>
+            Grants unlock only items a permission group marks Can request
+          </p>
+        </div>
 
-        <SettingsSection
-          label='Where'
-          action={
-            <ChipSwitch
-              aria-label='Where the grant applies'
-              size='compact'
-              options={WHERE_OPTIONS}
-              value={draft.everywhere ? 'everywhere' : 'workspaces'}
-              onChange={(value) => update({ everywhere: value === 'everywhere' })}
+        <SettingsSection label='Where'>
+          <SettingsRow
+            label='Everywhere'
+            htmlFor='grant-everywhere'
+            description={
+              draft.everywhere
+                ? 'Every workspace, and outside workspaces'
+                : 'Only in the workspaces chosen below'
+            }
+          >
+            <Switch
+              id='grant-everywhere'
+              checked={draft.everywhere}
+              onCheckedChange={(everywhere) => update({ everywhere })}
             />
-          }
-        >
-          {draft.everywhere ? (
-            <p className='text-small text-[var(--text-muted)]'>
-              Every workspace, and outside workspaces.
-            </p>
-          ) : (
-            <div className='flex flex-col gap-2'>
-              <WorkspaceSelect
-                aria-label='Workspaces'
-                organizationId={organizationId}
-                selected={draft.workspaces}
-                onChange={(workspaces) => update({ workspaces })}
-                allowAllWorkspaces={false}
-              />
-              {everywhereOnly.length > 0 && (
-                <p role='alert' className='text-caption text-[var(--text-error)]'>
-                  {everywhereOnly.map((key) => describe(key).label).join(', ')}{' '}
-                  {everywhereOnly.length === 1 ? 'needs' : 'need'} Everywhere.
-                </p>
-              )}
-            </div>
+          </SettingsRow>
+          {!draft.everywhere && (
+            <WorkspaceSelect
+              aria-label='Workspaces'
+              organizationId={organizationId}
+              selected={draft.workspaces}
+              onChange={(workspaces) => update({ workspaces })}
+              allowAllWorkspaces={false}
+            />
           )}
         </SettingsSection>
 
         <SettingsSection
-          label={`People (${namedCount})`}
-          action={
+          label='People'
+          actions={
             grant?.personalUserId ? undefined : (
               <Chip
-                variant='primary'
                 leftIcon={Plus}
                 onClick={() => {
                   setAddPeopleEndsAt(null)
@@ -629,12 +620,11 @@ function GrantForm({
             )
           }
         >
-          <div className='flex flex-col gap-3'>
-            {!grant?.personalUserId &&
-              (directory.isSuccess || savedDirectoryGroup) &&
-              directoryGroups.length > 0 && (
-                <div className='flex items-center justify-between gap-3'>
-                  <span className='text-sm text-[var(--text-body)]'>Directory group</span>
+          {!grant?.personalUserId &&
+            (directory.isSuccess || savedDirectoryGroup) &&
+            directoryGroups.length > 0 && (
+              <SettingsRow label='Directory group'>
+                <div className='w-45'>
                   <ChipDropdown
                     aria-label='Directory group'
                     value={draft.directoryGroupId ?? ''}
@@ -646,78 +636,55 @@ function GrantForm({
                         label: `${group.displayName} (${group.memberCount})`,
                       })),
                     ]}
+                    fullWidth
                     matchTriggerWidth={false}
                   />
                 </div>
-              )}
-            {grant && (grant.memberCount > 0 || peopleSearch) && (
-              <ChipInput
-                icon={Search}
-                aria-label='Search people'
-                placeholder='Search people...'
-                value={peopleSearch}
-                onChange={(event) => setPeopleSearch(event.target.value)}
-              />
+              </SettingsRow>
             )}
-            {grantMembers.isError && !grantMembers.isFetchNextPageError ? (
-              <SettingsQueryErrorState
-                error={grantMembers.error}
-                fallback='Could not load people'
-                isRetrying={grantMembers.isFetching}
-                onRetry={() => void grantMembers.refetch()}
-                variant='inline'
-              />
-            ) : grant && grantMembers.isPending ? (
-              <SettingsEmptyState variant='inline'>Loading people...</SettingsEmptyState>
-            ) : people.length === 0 ? (
-              <SettingsEmptyState variant='inline'>
-                {peopleSearch ? `No people matching "${peopleSearch}"` : 'No people yet'}
-              </SettingsEmptyState>
-            ) : (
-              <div className='-mx-2 flex flex-col gap-y-0.5'>
-                {people.map((person) => (
-                  <MemberRow
-                    key={person.userId}
-                    name={person.name || person.email}
-                    email={person.email}
-                    image={person.image ?? null}
-                    status={describeEnd(person.endsAt)}
-                    menu={
-                      <RowActionsMenu
-                        label='Person actions'
-                        actions={[
-                          ...(grant
-                            ? [
-                                {
-                                  label: 'View access',
-                                  onSelect: () =>
-                                    guard.guardBack(() => onViewMember(person.userId)),
-                                },
-                              ]
-                            : []),
-                          {
-                            label: 'Change end date',
-                            onSelect: () => {
-                              updateMember.reset()
-                              setEndDateFor({ userId: person.userId, endsAt: person.endsAt })
-                            },
-                          },
-                          {
-                            label: 'Remove',
-                            destructive: true,
-                            onSelect: () => void handleRemovePerson(person.userId),
-                          },
-                        ]}
-                      />
-                    }
-                  />
-                ))}
-              </div>
-            )}
-            {grant && (
-              <SettingsListPagination {...grantMembers} fallback='Could not load more people' />
-            )}
-          </div>
+          {grant && (grant.memberCount > 0 || peopleSearch) && (
+            <SearchField
+              placeholder='Search people…'
+              value={peopleSearch}
+              onChange={setPeopleSearch}
+            />
+          )}
+          {grantMembers.isError && (grantMembersBlocked || !grantMembers.isFetchNextPageError) && (
+            <QueryLoadError query={grantMembers} fallback="Couldn't load people" />
+          )}
+          {grantMembersBlocked ? null : grant && grantMembers.isPending ? null : people.length ===
+            0 ? (
+            <EmptyLine>{peopleSearch ? 'No matching people' : 'No people yet'}</EmptyLine>
+          ) : (
+            <ul className={activityListClass}>
+              {people.map((person) => (
+                <MemberRow
+                  key={person.userId}
+                  name={person.name}
+                  email={person.email}
+                  image={person.image}
+                  status={describeEnd(person.endsAt) || undefined}
+                  actions={[
+                    deleteAction(() => handleRemovePerson(person), { label: 'Remove' }),
+                    {
+                      label: 'Change end date',
+                      icon: Calendar,
+                      onSelect: () => {
+                        updateMember.reset()
+                        setEndDateFor({ userId: person.userId, endsAt: person.endsAt })
+                      },
+                    },
+                  ]}
+                  onOpen={
+                    grant ? () => guard.guardBack(() => onViewMember(person.userId)) : undefined
+                  }
+                />
+              ))}
+            </ul>
+          )}
+          {grant && !grantMembersBlocked && (
+            <SettingsListPagination {...grantMembers} fallback="Couldn't load more people" />
+          )}
         </SettingsSection>
       </SettingsPanel>
 
@@ -738,12 +705,12 @@ function GrantForm({
         onOpenChange={setAddingPeople}
         organizationId={organizationId}
         existingMemberUserIds={new Set(people.map((person) => person.userId))}
-        everyoneAddedLabel='Everyone in the organization is already on this grant.'
+        everyoneAddedLabel='Everyone in the organization is already on this grant'
         onAdd={(members) => void handleAddPeople(members)}
         isAdding={addMembers.isPending}
         errorMessage={addPeopleError}
       >
-        <ChipModalField type='custom' title='Access ends'>
+        <ChipModalField type='custom' title='Ends'>
           <EndDateField value={addPeopleEndsAt} onChange={setAddPeopleEndsAt} />
         </ChipModalField>
       </AddMembersModal>
@@ -756,20 +723,20 @@ function GrantForm({
       >
         <ChipModalHeader onClose={() => setEndDateFor(null)}>Change end date</ChipModalHeader>
         <ChipModalBody>
-          <ChipModalField type='custom' title='Access ends'>
+          <ChipModalField type='custom' title='Ends'>
             <EndDateField
               value={endDateFor?.endsAt ?? null}
               onChange={(endsAt) => setEndDateFor((current) => current && { ...current, endsAt })}
             />
           </ChipModalField>
           <ChipModalError>
-            {endDateInvalid ? 'Pick today or a later date.' : updateMember.error?.message}
+            {endDateInvalid ? 'Pick today or a later date' : updateMember.error?.message}
           </ChipModalError>
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => setEndDateFor(null)}
           primaryAction={{
-            label: updateMember.isPending ? 'Saving...' : 'Save',
+            label: updateMember.isPending ? 'Saving…' : 'Save',
             onClick: () => void handleChangeEndDate(),
             disabled: updateMember.isPending || endDateInvalid,
           }}
@@ -777,22 +744,31 @@ function GrantForm({
       </ChipModal>
 
       <ChipConfirmModal
-        open={confirmDelete}
-        onOpenChange={() => setConfirmDelete(false)}
-        srTitle='Delete grant'
-        title='Delete grant'
+        open={removingPerson !== null}
+        onOpenChange={(open) => !open && setRemovingPerson(null)}
+        title='Remove person'
         text={[
-          'Delete ',
+          { text: removingPerson?.email ?? '', bold: true },
+          ' loses what ',
           { text: grant?.name ?? '', bold: true },
-          '? ',
-          { text: 'Everyone on it loses what it gives.', error: true },
-          ' This cannot be undone.',
+          ' gives',
         ]}
         confirm={{
+          label: 'Remove',
+          onClick: confirmRemovePerson,
+          pendingLabel: 'Removing…',
+        }}
+      />
+
+      <ChipConfirmModal
+        open={confirmDelete}
+        onOpenChange={() => setConfirmDelete(false)}
+        title={`Delete ${grant?.name ?? 'grant'}`}
+        text='Everyone on it loses what it gives. This cannot be undone'
+        confirm={{
           label: 'Delete',
-          onClick: () => void handleDelete(),
-          pending: deleteGrant.isPending,
-          pendingLabel: 'Deleting...',
+          onClick: handleDelete,
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

@@ -1,20 +1,12 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import {
-  Chip,
-  ChipInput,
-  ChipModal,
-  ChipModalBody,
-  ChipModalError,
-  ChipModalField,
-  ChipModalHeader,
-  toast,
-} from '@sim/emcn'
-import { Search } from '@sim/emcn/icons'
+import { useEffect, useRef } from 'react'
+import { ChipModalField, EmptyLine, toast } from '@sim/emcn'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import {
   type ResourceScope,
@@ -22,10 +14,7 @@ import {
   resourceScopeKey,
 } from '@/lib/core/resource-scope'
 import { getSearchConnectionLabels } from '@/lib/knowledge/connectors/connection-labels'
-import {
-  getConnectorAccessAvailability,
-  SEARCH_SOURCE_TYPES,
-} from '@/lib/knowledge/connectors/search-connectors'
+import { getConnectorAccessAvailability } from '@/lib/knowledge/connectors/search-connectors'
 import {
   managedSourceParam,
   searchSetupAccessParam,
@@ -34,15 +23,7 @@ import {
 import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { allowlistDenies } from '@/lib/permission-groups/capabilities'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SourceSetupModal } from '@/app/o/[organizationId]/settings/components/integrations/source-setup-modal'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import { usePrepareSearchSource, useSearchIndex } from '@/hooks/queries/kb/connectors'
@@ -98,7 +79,6 @@ export function SearchSourceSetup({
     managedSourceParam.key,
     managedSourceParam.parser.withOptions({ history: 'replace' })
   )
-  const [search, setSearch] = useState('')
   const attemptedPreparation = useRef<string | null>(null)
   const router = useRouter()
   const prepare = usePrepareSearchSource()
@@ -129,7 +109,8 @@ export function SearchSourceSetup({
       router.replace(routes.searchSource(managedSource))
     }
   }, [redirectManagement, organizationId, managedSource, router, setManagedSource])
-  const open = selectedType !== null || managedSource !== null
+  /** An empty `addConnector` names no source, so it opens nothing; the header's Add source picks one. */
+  const open = Boolean(selectedType) || managedSource !== null
   const index = useSearchIndex(scope, {
     enabled: canAdmin && open && !redirectManagement && !redirectPersonalSetup,
   })
@@ -140,7 +121,7 @@ export function SearchSourceSetup({
     if (selectedType !== null) void setSelectedType(null)
     if (managedSource !== null) void setManagedSource(null)
   }
-  const failedQuery = index.isError ? index : null
+  const failedQuery = isBlockingQueryError(index) ? index : null
   const initialMode = (type: string) =>
     type === 'github' || type === 'slack' || setup['source-access'] === 'members'
       ? ('members' as const)
@@ -247,7 +228,10 @@ export function SearchSourceSetup({
                 {
                   onSuccess: () => router.push(destination),
                   onError: (error) => {
-                    toast.error(`Source added but search is not ready: ${error.message}`)
+                    toast.error("Couldn't get search ready", {
+                      description:
+                        `The source was added. ${getUserFacingErrorMessage(error, '')}`.trim(),
+                    })
                     router.push(destination)
                   },
                 }
@@ -271,163 +255,59 @@ export function SearchSourceSetup({
     return null
   }
 
-  const normalizedSearch = search.trim().toLowerCase()
-  const visibleTypes = SEARCH_SOURCE_TYPES.filter(
-    ([type, meta]) =>
-      !allowlistDenies(allowedConnectors, type) &&
-      (setup['source-access'] === 'members' ||
-        meta.mirrorsSourceAcls ||
-        type === 'slack' ||
-        type === 'github') &&
-      `${meta.name} ${meta.description}`.toLowerCase().includes(normalizedSearch)
-  )
-
   return (
-    <ChipModal
-      open
-      dismissDisabled={prepare.isPending}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) close()
-      }}
-      srTitle='Add source'
-    >
-      <ChipModalHeader onClose={close}>
-        {selectedType
+    <SourceSetupModal
+      title={
+        selectedType
           ? getSearchConnectionLabels(selectedType, selectedAccessMode).title
-          : 'Add source'}
-      </ChipModalHeader>
-      <ChipModalBody>
-        {failedQuery ? (
-          <ChipModalField type='custom' title='Source setup'>
-            <SettingsQueryErrorState
-              error={failedQuery.error}
-              fallback='Could not load source setup'
-              isRetrying={failedQuery.isFetching}
-              onRetry={() => void failedQuery.refetch()}
-              variant='inline'
-            />
-          </ChipModalField>
-        ) : integrationAvailabilityError ? (
-          <ChipModalField type='custom' title='Connection availability'>
-            <SettingsQueryErrorState
-              error={integrationAvailabilityError}
-              isRetrying={isIntegrationAvailabilityFetching}
-              fallback='Could not load connection availability'
-              onRetry={() => void refetchIntegrationAvailability()}
-              variant='inline'
-            />
-          </ChipModalField>
-        ) : isIntegrationAvailabilityLoading ? (
-          <ChipModalField type='custom' title='Sources'>
-            <SettingsEmptyState variant='inline'>Loading sources</SettingsEmptyState>
-          </ChipModalField>
-        ) : managedSource ? (
-          <ChipModalField type='custom' title='Source'>
-            <SettingsEmptyState variant='inline'>
-              {index.isPending ? 'Loading source' : 'This source is no longer available.'}
-            </SettingsEmptyState>
-          </ChipModalField>
-        ) : selectedType ? (
-          <ChipModalField type='custom' title='Source setup'>
-            {!selectedAvailable ? (
-              <SettingsEmptyState variant='inline'>
-                Not available in this {scope.kind}
-              </SettingsEmptyState>
-            ) : prepare.error ? (
-              <SettingsQueryErrorState
-                error={prepare.error}
-                fallback='Could not prepare source setup'
-                isRetrying={preparing}
-                onRetry={() => {
-                  if (!canPrepareSelected || !selectedAccessMode || !userId || preparing) return
-                  prepareSource({
-                    ...resourceScopeFields(scope),
-                    connectorType: selectedType,
-                    accessMode: selectedAccessMode,
-                  })
-                }}
-                variant='inline'
-              />
-            ) : (
-              <SettingsEmptyState variant='inline'>Loading source setup</SettingsEmptyState>
+          : 'Add source'
+      }
+      srTitle='Add source'
+      onClose={close}
+      pending={prepare.isPending}
+      footer={false}
+    >
+      {failedQuery ? (
+        <ChipModalField type='custom' title='Source setup'>
+          <QueryLoadError query={failedQuery} fallback="Couldn't load source setup" />
+        </ChipModalField>
+      ) : integrationAvailabilityError ? (
+        <ChipModalField type='custom' title='Connection availability'>
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(
+              integrationAvailabilityError,
+              "Couldn't load connection availability"
             )}
+            isRetrying={isIntegrationAvailabilityFetching}
+            onRetry={() => void refetchIntegrationAvailability()}
+          />
+        </ChipModalField>
+      ) : isIntegrationAvailabilityLoading ? null : managedSource ? (
+        index.isPending ? null : (
+          <ChipModalField type='custom' title='Source'>
+            <EmptyLine>Source not found</EmptyLine>
           </ChipModalField>
-        ) : (
-          <>
-            <ChipModalField type='custom' title='Find a source' submitOnEnter={false}>
-              <ChipInput
-                icon={Search}
-                placeholder='Find a source'
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </ChipModalField>
-            <ChipModalField type='custom' title='Sources'>
-              <div className={RESOURCE_LIST_STACK}>
-                {visibleTypes.map(([type, meta]) => {
-                  const { admin: central, members } = getConnectorAccessAvailability(
-                    meta,
-                    integrationAvailability,
-                    {
-                      memberAccessAvailable,
-                      mirroredAccessAvailable,
-                      oauthServiceAvailability,
-                      isIntegrationAvailabilityReady,
-                    }
-                  )
-                  const available = initialMode(type) === 'members' ? members : central
-                  return (
-                    <SettingsResourceRow
-                      key={type}
-                      iconVariant='custom'
-                      icon={<IntegrationTile blockType={type} icon={meta.icon} />}
-                      title={meta.name}
-                      description={
-                        !available
-                          ? `Not available in this ${scope.kind}`
-                          : central
-                            ? meta.adminSetupHint
-                            : undefined
-                      }
-                      disabled={!available}
-                      trailing={
-                        available ? (
-                          <Chip
-                            variant='primary'
-                            disabled={prepare.isPending || index.isPending}
-                            onClick={() => {
-                              if (knowledgeBaseId)
-                                void setSelectedType(searchSetupParam.parser.parse(type))
-                              else
-                                prepare.mutate(
-                                  {
-                                    ...resourceScopeFields(scope),
-                                    connectorType: type,
-                                    accessMode: initialMode(type),
-                                  },
-                                  {
-                                    onSuccess: () =>
-                                      void setSelectedType(searchSetupParam.parser.parse(type)),
-                                  }
-                                )
-                            }}
-                          >
-                            Set up
-                          </Chip>
-                        ) : undefined
-                      }
-                    />
-                  )
-                })}
-                {visibleTypes.length === 0 && (
-                  <SettingsEmptyState variant='inline'>No matching sources</SettingsEmptyState>
-                )}
-              </div>
-            </ChipModalField>
-            <ChipModalError>{prepare.error?.message}</ChipModalError>
-          </>
-        )}
-      </ChipModalBody>
-    </ChipModal>
+        )
+      ) : selectedType ? (
+        <ChipModalField type='custom' title='Source setup'>
+          {!selectedAvailable ? (
+            <EmptyLine>Not available in this {scope.kind}</EmptyLine>
+          ) : prepare.error ? (
+            <ResourceLoadError
+              message={getUserFacingErrorMessage(prepare.error, "Couldn't prepare source setup")}
+              isRetrying={preparing}
+              onRetry={() => {
+                if (!canPrepareSelected || !selectedAccessMode || !userId || preparing) return
+                prepareSource({
+                  ...resourceScopeFields(scope),
+                  connectorType: selectedType,
+                  accessMode: selectedAccessMode,
+                })
+              }}
+            />
+          ) : null}
+        </ChipModalField>
+      ) : null}
+    </SourceSetupModal>
   )
 }

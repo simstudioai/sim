@@ -15,7 +15,7 @@ When your block accepts file uploads, use the basic/advanced mode pattern with `
   mode: 'basic',
   multiple: false,
   required: true,
-  condition: { field: 'operation', value: 'upload' },
+  condition: { field: 'operation', value: 'service_upload' },
 },
 // Advanced mode: Reference from other blocks
 {
@@ -26,7 +26,7 @@ When your block accepts file uploads, use the basic/advanced mode pattern with `
   placeholder: 'Reference file (e.g., {{file_block.output}})',
   mode: 'advanced',
   required: true,
-  condition: { field: 'operation', value: 'upload' },
+  condition: { field: 'operation', value: 'service_upload' },
 },
 ```
 
@@ -55,7 +55,7 @@ When several fields are mutually exclusive alternatives, mark them all `required
 "exactly one" at execution — a conditionally-required canonical pair rejects the workflow before the
 other paths ever get a chance to supply the value.
 
-The block-wide `canonicalParamId` constraints (group membership, one pair per canonical id, shared `required`) are in SKILL.md → canonicalParamId Pattern.
+The block-wide `canonicalParamId` constraints (group membership, one pair per canonical id, shared `required`) are `.claude/rules/sim-integrations.md` → Hard rules.
 
 ## Normalizing File Input in tools.config
 
@@ -69,7 +69,7 @@ import { normalizeFileInput } from '@/blocks/utils'
 tools: {
   access: ['service_upload'],
   config: {
-    tool: (params) => `service_${params.operation}`,
+    tool: (params) => params.operation,
     params: (params) => {
       // Read the CANONICAL id, not the subblock ids
       const { file: fileParam, ...rest } = params

@@ -41,7 +41,7 @@ Use whichever your identity provider supports. The [provider guides](#provider-g
 | **Provider ID** | Letters, numbers, and dashes, unique across Sim, such as `acme-okta` |
 | **Issuer URL** | Your identity provider's HTTPS issuer URL |
 | **Domain** | The verified email domain served by this connection, such as `acme.com` |
-| **On first SSO sign-in** | **Automatic** adds new organization members; **Invite only** authenticates without adding membership. See [membership behavior](#membership-and-account-linking). |
+| **On first sign-in** | **Automatic** adds new organization members; **Invite only** authenticates without adding membership. See [membership behavior](#membership-and-account-linking). |
 
 For OIDC, also enter **Client ID** and **Client secret**. Sim discovers authorization, token, UserInfo, and JWKS endpoints from `{issuer}/.well-known/openid-configuration`. **Advanced options** sets **Scopes** (default `openid,profile,email`) and can override the discovered endpoints.
 
@@ -217,7 +217,7 @@ An OIDC dashboard tile can use the provider's **Initiate login URL**, which star
 
 ## Membership and account linking
 
-Under **First sign-in → On first SSO sign-in**, choose:
+Under **First sign-in → On first sign-in**, choose:
 
 | Mode | Organization membership |
 | --- | --- |
@@ -232,7 +232,7 @@ An active SCIM connection can override **Automatic** with **Disable just-in-time
 
 ## Require single sign-on
 
-In **Sign-in**, set **Allowed sign-in methods** to **Single sign-on**. This needs an identity provider on a verified domain.
+In **Sign-in requirement**, turn on **Require SSO**. This needs an identity provider on a verified domain.
 
 - It applies at sign-in, so current sessions stay active. To end them, use **Sign out all members** in **Settings → Organization → Security**.
 - Members who try password, email code, or social sign-in are sent to the identity provider.

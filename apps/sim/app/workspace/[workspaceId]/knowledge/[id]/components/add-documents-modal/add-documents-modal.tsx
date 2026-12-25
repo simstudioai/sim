@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import {
+  activityListClass,
+  ActivityRow,
   Button,
   ChipModal,
   ChipModalBody,
@@ -9,9 +11,9 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  cn,
+  Spinner,
 } from '@sim/emcn'
-import { Loader, RefreshCw, X } from '@sim/emcn/icons'
+import { RefreshCw, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
 import {
@@ -98,7 +100,7 @@ export function AddDocumentsModal({ open, onOpenChange, knowledgeBaseId }: AddDo
         return
       }
       logger.error('Error processing files:', error)
-      setFileError('Failed to process files. Try again.')
+      setFileError("Couldn't process files. Try again.")
     }
   }
 
@@ -143,83 +145,76 @@ export function AddDocumentsModal({ open, onOpenChange, knowledgeBaseId }: AddDo
   }
 
   return (
-    <ChipModal open={open} onOpenChange={handleOpenChange} srTitle='New documents' size='md'>
-      <ChipModalHeader onClose={() => handleOpenChange(false)}>New documents</ChipModalHeader>
+    <ChipModal open={open} onOpenChange={handleOpenChange} srTitle='Upload documents' size='md'>
+      <ChipModalHeader onClose={() => handleOpenChange(false)}>Upload documents</ChipModalHeader>
 
       <ChipModalBody>
         <ChipModalField
           type='file'
-          title='Upload documents'
+          title='Files'
           accept={ACCEPT_ATTRIBUTE}
           multiple
           onChange={processFiles}
-          description='PDF, DOC, DOCX, TXT, CSV, XLS, XLSX, MD, PPT, PPTX, HTML, JSONL (max 20 files, 100MB each, 500MB total)'
+          description='Up to 20 files, 100MB each, 500MB total'
           error={fileError}
         />
 
         {files.length > 0 && (
           <ChipModalField type='custom' title='Selected files'>
-            <div className='flex flex-col gap-2'>
+            <ul className={activityListClass}>
               {files.map((file, index) => {
                 const fileStatus = uploadProgress.fileStatuses?.[index]
-                const isFailed = fileStatus?.status === 'failed'
                 const isRetrying = retryingIndexes.has(index)
+                const isFailed = fileStatus?.status === 'failed' && !isRetrying
                 const isProcessing = fileStatus?.status === 'uploading' || isRetrying
 
                 return (
-                  <div
+                  <ActivityRow
                     key={`${file.name}-${file.size}`}
-                    className={cn(
-                      'flex items-center gap-2 rounded-sm border p-2',
-                      isFailed && !isRetrying && 'border-[var(--text-error)]'
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'min-w-0 flex-1 truncate text-caption',
-                        isFailed && !isRetrying && 'text-[var(--text-error)]'
-                      )}
-                      title={file.name}
-                    >
-                      {file.name}
-                    </span>
-                    <span className='shrink-0 text-xs text-[var(--text-muted)]'>
-                      {formatFileSize(file.size)}
-                    </span>
-                    <div className='flex shrink-0 items-center gap-1'>
-                      {isProcessing ? (
-                        <Loader className='size-4 text-[var(--text-muted)]' animate />
+                    readOnly
+                    density='compact'
+                    title={
+                      isFailed ? (
+                        <span className='text-[var(--text-error)]'>{file.name}</span>
+                      ) : (
+                        file.name
+                      )
+                    }
+                    textMetadata={formatFileSize(file.size)}
+                    actions={
+                      isProcessing ? (
+                        <Spinner />
                       ) : (
                         <>
                           {isFailed && (
                             <Button
-                              aria-label='Retry upload'
+                              aria-label={`Retry uploading ${file.name}`}
                               type='button'
-                              variant='ghost'
-                              className='size-4 p-0'
+                              variant='quiet'
+                              size='icon-sm'
                               onClick={() => handleRetryFile(index)}
                               disabled={isUploading}
                             >
-                              <RefreshCw className='size-3' />
+                              <RefreshCw className='size-3.5' />
                             </Button>
                           )}
                           <Button
-                            aria-label='Remove file'
+                            aria-label={`Remove ${file.name}`}
                             type='button'
-                            variant='ghost'
-                            className='size-4 p-0'
+                            variant='quiet'
+                            size='icon-sm'
                             onClick={() => removeFile(index)}
                             disabled={isUploading}
                           >
                             <X className='size-3.5' />
                           </Button>
                         </>
-                      )}
-                    </div>
-                  </div>
+                      )
+                    }
+                  />
                 )
               })}
-            </div>
+            </ul>
           </ChipModalField>
         )}
 
@@ -232,12 +227,12 @@ export function AddDocumentsModal({ open, onOpenChange, knowledgeBaseId }: AddDo
         primaryAction={{
           label: isUploading
             ? uploadProgress.stage === 'uploading'
-              ? `Uploading ${uploadProgress.filesCompleted}/${uploadProgress.totalFiles}...`
+              ? `Uploading ${uploadProgress.filesCompleted}/${uploadProgress.totalFiles}…`
               : uploadProgress.stage === 'processing'
-                ? 'Processing...'
-                : 'Uploading...'
+                ? 'Processing…'
+                : 'Uploading…'
             : 'Upload',
-          onClick: handleUpload,
+          onClick: () => void handleUpload(),
           disabled: files.length === 0 || isUploading,
         }}
       />

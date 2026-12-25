@@ -1,5 +1,5 @@
 /**
- * Dashboard stats against real PostgreSQL: grouping by `workflow_id` and
+ * Log stats against real PostgreSQL: grouping by `workflow_id` and
  * joining names once per group answers exactly what the read did when it
  * grouped by the name joined on every row — for every filter, for
  * runs whose workflow was deleted or never recorded, and past the
@@ -20,7 +20,6 @@ import { compareStrings } from '@sim/utils/string'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MAX_STATS_WORKFLOWS } from '@/lib/api/contracts/logs'
-import { buildFilterConditions, type LogFilterParams } from '@/lib/logs/filters'
 import { folderScopeCondition, type LogFolderScope } from '@/lib/logs/folder-scope'
 import { handledErrorSpanCondition } from '@/lib/logs/handled-errors'
 import { buildLogFilters, type LogFilters } from '@/lib/logs/public-filters'
@@ -112,11 +111,16 @@ async function expectSameStats(where: SQL | undefined, countHandledErrors = fals
 
   expect(canonical(after)).toEqual(canonical(before))
 
-  const options = { maxWorkflows: MAX_STATS_WORKFLOWS, includeHandledErrors: countHandledErrors }
+  const options = {
+    maxWorkflows: MAX_STATS_WORKFLOWS,
+    includeEmpty: true,
+    includeHandledErrors: countHandledErrors,
+  }
   const expected = buildDashboardStats(canonical(before), WINDOW, SEGMENT_COUNT, options)
   expect(buildDashboardStats(canonical(after), WINDOW, SEGMENT_COUNT, options)).toEqual(expected)
-  expect(buildDashboardStats(canonical(after), WINDOW, SEGMENT_COUNT)).toEqual(
-    buildDashboardStats(canonical(before), WINDOW, SEGMENT_COUNT)
+  const everyWorkflow = { maxWorkflows: Number.POSITIVE_INFINITY, includeEmpty: true }
+  expect(buildDashboardStats(canonical(after), WINDOW, SEGMENT_COUNT, everyWorkflow)).toEqual(
+    buildDashboardStats(canonical(before), WINDOW, SEGMENT_COUNT, everyWorkflow)
   )
   return { before, after }
 }
@@ -240,7 +244,7 @@ afterAll(async () => {
   await db.delete(user).where(eq(user.id, ids.owner))
 })
 
-describe('dashboard stats segments', () => {
+describe('log stats segments', () => {
   it('keeps runs of deleted and unrecorded workflows in one named series', async () => {
     const { after } = await expectSameStats(scopedTo(undefined))
 
@@ -255,51 +259,13 @@ describe('dashboard stats segments', () => {
       canonical(after),
       WINDOW,
       SEGMENT_COUNT,
-      { maxWorkflows: MAX_STATS_WORKFLOWS }
+      { maxWorkflows: MAX_STATS_WORKFLOWS, includeEmpty: true }
     )
 
     expect(workflowsTruncated).toBe(true)
     expect(stats.workflows).toHaveLength(MAX_STATS_WORKFLOWS)
     expect(stats.workflows.at(-1)?.workflowName).toMatch(/^Workflow \d{3}$/)
   })
-
-  const dashboardCases: Array<[string, Omit<LogFilterParams, 'workspaceId'>]> = [
-    ['no filter', {}],
-    ['an error level', { level: 'error' }],
-    ['an info level', { level: 'info' }],
-    ['workflow ids', { workflowIds: workflowIds.slice(0, 4).join(',') }],
-    ['folder ids', { folderIds: `${ids.folder},${ids.childFolder}` }],
-    ['a workflow name search', { workflowName: 'Workflow 01' }],
-    ['a folder name search', { folderName: FOLDER_NAME }],
-    ['triggers', { triggers: 'api,webhook' }],
-    ['the all-triggers sentinel', { triggers: 'all' }],
-    [
-      'a date range',
-      { startDate: runAt(3, 0).toISOString(), endDate: runAt(15, 30).toISOString() },
-    ],
-    ['a cost bound', { costOperator: '>=', costValue: 0.04 }],
-    ['a duration bound', { durationOperator: '>', durationValue: 500 }],
-    ['an execution id search', { search: `${prefix}-exec` }],
-    [
-      'folder, trigger, level, and date together',
-      {
-        folderIds: ids.folder,
-        triggers: 'api,schedule,manual',
-        level: 'info',
-        startDate: runAt(1, 0).toISOString(),
-      },
-    ],
-  ]
-
-  it.each(dashboardCases)(
-    'answers the dashboard route the same under %s',
-    async (_case, params) => {
-      const filterParams: LogFilterParams = { ...params, workspaceId: ids.workspace }
-      await expectSameStats(
-        scopedTo(buildFilterConditions(filterParams, { useSimpleLevelFilter: true }))
-      )
-    }
-  )
 
   const publicCases: Array<[string, Omit<LogFilters, 'workspaceId'>, LogFolderScope | undefined]> =
     [

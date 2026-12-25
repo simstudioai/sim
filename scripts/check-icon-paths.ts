@@ -20,8 +20,9 @@
  */
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = path.resolve(import.meta.dir, '..')
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** Defaults to the shared icon module; overridable via argv for testing. */
 const ICONS_FILE = process.argv[2]
   ? path.resolve(process.argv[2])
@@ -93,7 +94,7 @@ interface PathError {
  * Validate a single `d` string. Returns the first structural error, or `null`
  * when the path is well-formed.
  */
-function validatePath(d: string): PathError | null {
+export function validatePath(d: string): PathError | null {
   let i = skipSep(d, 0)
   if (i >= d.length) return { reason: 'empty path data', offset: 0 }
 
@@ -226,4 +227,4 @@ async function main() {
   process.exit(1)
 }
 
-main()
+if (import.meta.main) main()

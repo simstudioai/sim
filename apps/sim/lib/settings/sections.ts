@@ -37,7 +37,7 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
     },
   ],
   organization: [
-    { id: 'general', label: 'Organization identity', uiSection: 'members' },
+    { id: 'general', label: 'Organization name and logo', uiSection: 'identity' },
     { id: 'members', label: 'Members and invitations', uiSection: 'members' },
     {
       id: 'workspaces',
@@ -127,7 +127,7 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
     },
     {
       id: 'search-slack',
-      label: 'Search in Slack',
+      label: 'Sim Search in Slack',
       uiSection: 'search-slack',
       userSetup: 'Slack installation requires its OAuth setup UI.',
     },
@@ -144,7 +144,7 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
     },
   ],
   workspace: [
-    { id: 'general', label: 'Workspace name and logo' },
+    { id: 'general', label: 'Workspace name and logo', uiSection: 'workspace' },
     {
       id: 'teammates',
       label: 'Teammates',
@@ -250,11 +250,5 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
       cli: ['workspaces lineage', 'workspaces fork', 'workspaces pull', 'workspaces push'],
     },
     { id: 'custom-blocks', label: 'Custom blocks', uiSection: 'custom-blocks' },
-    {
-      id: 'self-host',
-      label: 'Self-hosting',
-      uiSection: 'self-host',
-      userSetup: 'Managed deployment changes use the existing setup UI.',
-    },
   ],
 }

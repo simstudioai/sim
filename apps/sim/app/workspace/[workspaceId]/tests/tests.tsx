@@ -1,17 +1,17 @@
 'use client'
 
-import { useMemo } from 'react'
-import { Chip, toast } from '@sim/emcn'
+import { useMemo, useState } from 'react'
+import { PositionedMenu } from '@sim/emcn'
 import { PlayOutline, ShieldCheck } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { WorkflowTestRecord } from '@/lib/api/contracts/workflow-tests'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
-import {
-  ResourceNoResults,
-  TestsEmptyState,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import type {
   SearchConfig,
   SortConfig,
@@ -19,11 +19,16 @@ import type {
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
 import {
   Resource,
-  type ResourceColumn,
   type ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import { TestStatusBadge } from '@/app/workspace/[workspaceId]/tests/components/test-status-badge'
+import {
+  copyIdAction,
+  copyRecordId,
+  openInNewTabAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
+import { TEST_COLUMNS, TESTS_SEARCH_PLACEHOLDER } from '@/app/workspace/[workspaceId]/tests/columns'
+import { TestStatusText } from '@/app/workspace/[workspaceId]/tests/components/test-status-text'
 import {
   testsParsers,
   testsSortParams,
@@ -31,18 +36,10 @@ import {
 } from '@/app/workspace/[workspaceId]/tests/search-params'
 import { useRunWorkflowTests, useWorkflowTests } from '@/hooks/queries/workflow-tests'
 import { useWorkspaceMembersQuery } from '@/hooks/queries/workspace'
+import { useContextMenu } from '@/hooks/use-context-menu'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useUrlSort } from '@/hooks/use-url-sort'
-
-const COLUMNS: ResourceColumn[] = [
-  { id: 'name', header: 'Name' },
-  { id: 'status', header: 'Status' },
-  { id: 'cases', header: 'Cases' },
-  { id: 'owner', header: 'Created by' },
-  { id: 'lastRun', header: 'Last run' },
-  { id: 'updated', header: 'Last updated' },
-]
 
 const SORT_OPTIONS = [
   { id: 'name', label: 'Name' },
@@ -72,7 +69,7 @@ interface TestsProps {
 
 export function Tests({ workspaceId }: TestsProps) {
   const router = useRouter()
-  const canEdit = useUserPermissionsContext().canEdit === true
+  const { hasEditRole } = useUserPermissionsContext()
   const [{ search }, setFilters] = useQueryStates(testsParsers, testsUrlKeys)
   const setSearch = useDebouncedSearchSetter((value, options) =>
     setFilters({ search: value }, options)
@@ -80,8 +77,12 @@ export function Tests({ workspaceId }: TestsProps) {
   const debouncedSearch = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS)
   const { sort, dir, activeSort, onSort, onClear } = useUrlSort(testsSortParams, testsUrlKeys)
   const query = useWorkflowTests(workspaceId)
+  const testsData = readableData(query)
   const { data: members } = useWorkspaceMembersQuery(workspaceId)
   const runTests = useRunWorkflowTests(workspaceId)
+  const contextMenu = useContextMenu()
+  const [menuTestName, setMenuTestName] = useState<string | null>(null)
+  const testPath = (name: string) => `/workspace/${workspaceId}/tests/${name}`
 
   const membersById = useMemo(
     () => new Map((members ?? []).map((member) => [member.userId, member])),
@@ -90,7 +91,7 @@ export function Tests({ workspaceId }: TestsProps) {
 
   const tests = useMemo(() => {
     const term = debouncedSearch.trim().toLowerCase()
-    const matching = (query.data ?? []).filter(
+    const matching = (testsData ?? []).filter(
       (test) => !term || test.title.toLowerCase().includes(term) || test.name.includes(term)
     )
     const key = SORT_KEYS[sort]
@@ -100,16 +101,16 @@ export function Tests({ workspaceId }: TestsProps) {
       const right = key(b)
       return left < right ? -direction : left > right ? direction : 0
     })
-  }, [query.data, debouncedSearch, sort, dir])
+  }, [testsData, debouncedSearch, sort, dir])
 
   const rows: ResourceRow[] = useMemo(
     () =>
       tests.map((test) => ({
         id: test.name,
         cells: {
-          name: { icon: <ShieldCheck className='size-[14px]' />, label: test.title },
-          status: { content: <TestStatusBadge status={test.status} /> },
-          cases: { label: String(test.caseCount) },
+          name: { icon: <ShieldCheck className='size-3.5' />, label: test.title },
+          status: { content: <TestStatusText status={test.status} /> },
+          cases: { label: formatCount(test.caseCount) },
           owner: ownerCell(test.createdByUserId, membersById),
           lastRun: timeCell(lastRunAt(test)),
           updated: timeCell(test.updatedAt),
@@ -122,45 +123,56 @@ export function Tests({ workspaceId }: TestsProps) {
     value: search,
     onChange: setSearch,
     onClearAll: () => setSearch(''),
-    placeholder: 'Search tests...',
+    placeholder: TESTS_SEARCH_PLACEHOLDER,
   }
   const sortConfig: SortConfig = { options: SORT_OPTIONS, active: activeSort, onSort, onClear }
-  const running = runTests.isPending || (query.data ?? []).some((test) => test.status === 'running')
+  const running = runTests.isPending || (testsData ?? []).some((test) => test.status === 'running')
+
+  const loadError = query.error && <QueryLoadError query={query} fallback="Couldn't load tests" />
 
   return (
     <Resource>
-      <Resource.Header
-        icon={ShieldCheck}
-        title='Tests'
-        actions={[
-          {
-            id: 'run-all',
-            text: running ? 'Running...' : 'Run all',
-            icon: PlayOutline,
-            disabled: !canEdit || running || (query.data ?? []).length === 0,
-            onSelect: () =>
-              runTests.mutate(
-                { version: 'deployed' },
-                { onError: (error) => toast.error(error.message) }
-              ),
-          },
-        ]}
+      <Resource.Header title='Tests' />
+      <Resource.Options
+        search={searchConfig}
+        sort={sortConfig}
+        actions={
+          hasEditRole
+            ? [
+                {
+                  id: 'run-all',
+                  label: running ? 'Running…' : 'Run all',
+                  icon: PlayOutline,
+                  disabled: running || (testsData ?? []).length === 0,
+                  disabledReason: running ? undefined : 'No tests to run',
+                  onSelect: () =>
+                    runTests.mutate(
+                      { version: 'deployed' },
+                      {
+                        onError: (error) => toastError("Couldn't run tests", error),
+                      }
+                    ),
+                },
+              ]
+            : undefined
+        }
       />
-      <Resource.Options search={searchConfig} sort={sortConfig} />
       <Resource.Table
-        columns={COLUMNS}
+        columns={TEST_COLUMNS}
         rows={rows}
-        onRowClick={(name) => router.push(`/workspace/${workspaceId}/tests/${name}`)}
+        onRowClick={(name) => router.push(testPath(name))}
+        onRowContextMenu={(event, name) => {
+          setMenuTestName(name)
+          contextMenu.handleContextMenu(event)
+        }}
         emptyState={
-          query.error ? (
-            <div role='alert' className='flex flex-col items-center gap-3 p-6'>
-              <p className='text-small text-[var(--text-error)]'>{query.error.message}</p>
-              <Chip onClick={() => query.refetch()}>Retry</Chip>
-            </div>
-          ) : query.data?.length === 0 ? (
-            <TestsEmptyState />
-          ) : debouncedSearch.trim() && query.data?.length ? (
+          !testsData ? (
+            loadError || undefined
+          ) : testsData.length === 0 ? (
+            'No tests yet'
+          ) : debouncedSearch.trim() && testsData.length ? (
             <ResourceNoResults
+              noun='tests'
               search={debouncedSearch}
               filterCount={0}
               onClear={() => setSearch('')}
@@ -168,6 +180,20 @@ export function Tests({ workspaceId }: TestsProps) {
           ) : undefined
         }
       />
+      {testsData && loadError}
+      {menuTestName && (
+        <PositionedMenu
+          open={contextMenu.isOpen}
+          position={contextMenu.position}
+          onClose={contextMenu.closeMenu}
+          actions={() => [
+            openInNewTabAction(() =>
+              window.open(testPath(menuTestName), '_blank', 'noopener,noreferrer')
+            ),
+            copyIdAction(() => copyRecordId(menuTestName)),
+          ]}
+        />
+      )}
     </Resource>
   )
 }

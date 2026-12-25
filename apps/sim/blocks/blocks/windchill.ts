@@ -568,13 +568,6 @@ export const WindchillBlock: BlockConfig = {
       mode: 'advanced',
       description:
         'Comma-separated normalized fields: ID, Name, Number, Title, Description, State, VersionID, Revision, Version, Latest, CheckoutState, FolderName, or FolderLocation',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list using only these Windchill document fields: ID, Name, Number, Title, Description, State, VersionID, Revision, Version, Latest, CheckoutState, FolderName, FolderLocation. Return ONLY the comma-separated field names - no explanations, no extra text.',
-        placeholder: 'Describe which document fields you need...',
-        generationType: 'odata-expression',
-      },
     },
     {
       id: 'filter',
@@ -583,13 +576,6 @@ export const WindchillBlock: BlockConfig = {
       placeholder: "State/Value eq 'RELEASED'",
       condition: { field: 'operation', value: 'windchill_list_documents' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Windchill REST Services OData $filter expression using document properties and standard OData comparison and logical operators. Do not include the $filter= prefix. Return ONLY the OData filter expression - no explanations, no extra text.',
-        placeholder: 'Describe which Windchill documents to match...',
-        generationType: 'odata-expression',
-      },
     },
     {
       id: 'orderBy',
@@ -598,13 +584,6 @@ export const WindchillBlock: BlockConfig = {
       placeholder: 'Name asc',
       condition: { field: 'operation', value: 'windchill_list_documents' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Windchill REST Services OData $orderby expression as comma-separated document property names followed by asc or desc. Do not include the $orderby= prefix. Return ONLY the OData order-by expression - no explanations, no extra text.',
-        placeholder: 'Describe how the documents should be sorted...',
-        generationType: 'odata-expression',
-      },
     },
     {
       id: 'top',

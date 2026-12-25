@@ -6,6 +6,7 @@ import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { setRecordValue } from '@/lib/core/utils/records'
 import {
   getPersonalEnvCredentialMetadata,
@@ -815,7 +816,7 @@ export const upsertWorkspaceEnvironmentUseCase = defineAuthorizedWorkspaceUseCas
           action: AuditAction.ENVIRONMENT_UPDATED,
           resourceType: AuditResourceType.ENVIRONMENT,
           resourceId: context.workspaceId,
-          description: `Updated ${result.keys.length} workspace environment variable(s)`,
+          description: `Updated ${countLabel(result.keys.length, 'workspace environment variable')}`,
           metadata: {
             variableCount: result.keys.length,
             updatedKeys: result.keys,
@@ -871,7 +872,7 @@ export const removeWorkspaceEnvironmentUseCase = defineAuthorizedWorkspaceUseCas
           action: AuditAction.ENVIRONMENT_DELETED,
           resourceType: AuditResourceType.ENVIRONMENT,
           resourceId: context.workspaceId,
-          description: `Removed ${result.keys.length} workspace environment variable(s)`,
+          description: `Removed ${countLabel(result.keys.length, 'workspace environment variable')}`,
           metadata: {
             removedKeys: result.keys,
             remainingKeysCount: result.remainingKeysCount,

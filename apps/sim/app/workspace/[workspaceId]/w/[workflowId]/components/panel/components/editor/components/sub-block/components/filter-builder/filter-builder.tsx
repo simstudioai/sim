@@ -1,12 +1,13 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { Button } from '@sim/emcn'
+import { Button, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useTableColumns } from '@/lib/table/hooks'
 import type { FilterRule } from '@/lib/table/query-builder/constants'
 import { useFilterBuilder } from '@/lib/table/query-builder/use-query-builder'
 import { useCanonicalSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-canonical-sub-block-value'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
@@ -45,6 +46,7 @@ export function FilterBuilder({
   const value = isPreview ? previewValue : storeValue
   const rules: FilterRule[] = Array.isArray(value) ? value : []
   const isReadOnly = isPreview || disabled
+  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
 
   const { comparisonOptions, logicalOptions, addRule, removeRule, updateRule } = useFilterBuilder({
     columns,
@@ -82,16 +84,23 @@ export function FilterBuilder({
   )
 
   if (rules.length === 0) {
-    if (isReadOnly) return null
     return (
-      <Button
-        variant='ghost'
-        onClick={addRule}
-        className='h-7 w-full justify-start gap-1.5 border border-dashed border-[var(--border-1)] text-small text-[var(--text-muted)]'
-      >
-        <Plus className='size-[14px]' />
-        Add filter condition
-      </Button>
+      <EmptyLine>
+        No filter conditions
+        {!rowEditing.hidden && (
+          <Button
+            variant='quiet'
+            size='sm'
+            onClick={addRule}
+            disabled={Boolean(rowEditing.blockedReason)}
+            disabledReason={rowEditing.blockedReason}
+            className='ml-auto'
+          >
+            <Plus className='size-3.5' />
+            Add condition
+          </Button>
+        )}
+      </EmptyLine>
     )
   }
 

@@ -1,9 +1,12 @@
 'use client'
 
 import { type MouseEvent, useEffect, useRef, useState } from 'react'
-import { Button, Chip, cn, ComposerActionButton } from '@sim/emcn'
-import { ArrowUp, StopFilled, X } from '@sim/emcn/icons'
+import { Button, Chip, cn, ComposerSubmitButton } from '@sim/emcn'
+import { X } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
+import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
+import { readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { useSession } from '@/lib/auth/client'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
@@ -11,8 +14,6 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import { SearchInputBar } from '@/app/o/[organizationId]/components/search-input-bar'
 import { linkedLine } from '@/app/o/[organizationId]/meetings/[meetingId]/line-link'
 import { serializeMeetingView } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
-import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
-import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
 import { SourceOpenSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import { SearchIntegrationConnection } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
@@ -53,7 +54,7 @@ function AskComposer({
     <div className='flex flex-col items-start gap-2'>
       {live && (
         <Chip
-          variant='outline'
+          variant='border-shadow'
           shape='round'
           disabled={asking || answering}
           onClick={() => onAsk(CATCH_ME_UP)}
@@ -68,23 +69,16 @@ function AskComposer({
         onSubmit={() => onAsk(question)}
         placeholder='Ask anything'
         aria-label='Ask about this meeting'
-        leadingControls={<></>}
+        leadingControls={null}
         submitControl={
-          answering ? (
-            <ComposerActionButton type='button' aria-label='Stop answering' active onClick={onStop}>
-              <StopFilled className='block size-[14px] fill-white dark:fill-black' />
-            </ComposerActionButton>
-          ) : (
-            <ComposerActionButton
-              type='button'
-              aria-label='Ask'
-              active={canAsk}
-              disabled={!canAsk}
-              onClick={() => onAsk(question)}
-            >
-              <ArrowUp className='block size-[16px] text-white dark:text-black' />
-            </ComposerActionButton>
-          )
+          <ComposerSubmitButton
+            running={answering}
+            onStop={onStop}
+            canSubmit={canAsk}
+            onSubmit={() => onAsk(question)}
+            submitLabel='Ask'
+            stopLabel='Stop answering'
+          />
         }
       />
     </div>
@@ -179,6 +173,7 @@ function AskChat({ organizationId, meeting, chatId, onLineSelect, onAnswer }: As
         isSending={chat.isSending}
         isLoading={messages.length === 0 && chat.isChatHistoryPending}
         onRetryLoad={chat.retryChatHistory}
+        isRetryingLoad={chat.isRetryingChatHistory}
         onSubmit={(text) => void ask(text)}
         onStopGeneration={() => void chat.stopGeneration()}
         messageQueue={messageQueue}
@@ -217,13 +212,22 @@ function AskChat({ organizationId, meeting, chatId, onLineSelect, onAnswer }: As
 export function Ask(props: AskProps) {
   const { organizationId, meeting } = props
   const chat = useMeetingChat(organizationId, meeting.id)
-  if (chat.isPending) return <LoadingStatus>Loading chat…</LoadingStatus>
-  if (chat.isError)
-    return <ResourceLoadError message={chat.error.message} onRetry={() => void chat.refetch()} />
+  const chatId = readableData(chat)
   return (
-    <SourceOpenSurfaceProvider surface='assistant'>
-      <AskChat key={chat.data} {...props} chatId={chat.data} />
-    </SourceOpenSurfaceProvider>
+    <>
+      {chat.error && (
+        <div className='px-4'>
+          <QueryLoadError query={chat} fallback="Couldn't load the chat" />
+        </div>
+      )}
+      {chatId ? (
+        <SourceOpenSurfaceProvider surface='assistant'>
+          <AskChat key={chatId} {...props} chatId={chatId} />
+        </SourceOpenSurfaceProvider>
+      ) : (
+        !chat.error && <LoadingStatus>Loading chat…</LoadingStatus>
+      )}
+    </>
   )
 }
 
@@ -238,14 +242,14 @@ export function AskPanel({ className, onClose, ...props }: AskPanelProps) {
     <aside
       aria-label='Ask'
       className={cn(
-        'flex min-h-0 w-[400px] shrink-0 flex-col border-[var(--border)] @max-3xl:w-full @3xl:border-l',
+        'flex min-h-0 w-100 shrink-0 flex-col border-[var(--border)] @max-3xl:w-full @3xl:border-l',
         className
       )}
     >
-      <div className='flex h-[44px] shrink-0 items-center gap-1 px-4'>
-        <h2 className='min-w-0 flex-1 text-sm text-[var(--text-body)]'>Ask</h2>
-        <Button variant='quiet' size='icon' aria-label='Close Ask' onClick={onClose}>
-          <X className='size-[14px]' />
+      <div className='flex h-12 shrink-0 items-center gap-1 px-4'>
+        <h2 className='min-w-0 flex-1 text-sm text-[var(--text-primary)]'>Ask</h2>
+        <Button variant='quiet' size='icon-sm' aria-label='Close Ask' onClick={onClose}>
+          <X className='size-3.5' />
         </Button>
       </div>
       <Ask {...props} />

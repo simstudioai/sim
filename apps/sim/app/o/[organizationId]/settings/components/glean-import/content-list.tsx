@@ -1,8 +1,11 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Checkbox, ChipLink, cn, Expandable, ExpandableContent, Label, Switch } from '@sim/emcn'
+import { Checkbox, ChipLink, cn, Expandable, ExpandableContent, Switch } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
 import type {
   GleanImport,
   GleanImportItem,
@@ -103,22 +106,20 @@ function SectionRow({
     if (found === 0) return 'None'
     if (hasImported && selected > 0) {
       const done = Math.min(selected, importedSelected)
-      return `${done.toLocaleString()} of ${selected.toLocaleString()} imported`
+      return `${formatCount(done)} of ${formatCount(selected)} imported`
     }
     if (hasImported) {
-      return imported > 0
-        ? `${imported.toLocaleString()} imported`
-        : `${found.toLocaleString()} found`
+      return imported > 0 ? `${formatCount(imported)} imported` : `${formatCount(found)} found`
     }
     return selected > 0 && selected < found
-      ? `${selected.toLocaleString()} of ${found.toLocaleString()}`
-      : found.toLocaleString()
+      ? `${formatCount(selected)} of ${formatCount(found)}`
+      : formatCount(found)
   }
 
   return (
-    <li className='border-b border-[var(--border)] last:border-b-0'>
+    <li>
       <Expandable expanded={open && canChoose}>
-        <div className='flex items-start gap-2.5 px-3 py-3'>
+        <div className='flex items-start gap-2'>
           <Checkbox
             className='mt-0.5'
             aria-label={`Import ${label}`}
@@ -133,24 +134,24 @@ function SectionRow({
             disabled={!canChoose}
             onClick={() => setOpen(!open)}
           >
-            <span className={canChoose ? 'text-[var(--text-body)]' : 'text-[var(--text-muted)]'}>
+            <span className={canChoose ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'}>
               {label}
             </span>
             <span
               className={cn(
                 'text-right sm:row-span-2',
-                canChoose ? 'text-[var(--text-body)]' : 'text-[var(--text-muted)]'
+                canChoose ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
               )}
             >
               {describeCount()}
               {hasImported && deleted > 0 && (
                 <span className='block text-caption text-[var(--text-muted)]'>
-                  {deleted.toLocaleString()} deleted in Sim
+                  {formatCount(deleted)} deleted in Sim
                 </span>
               )}
               {hasImported && blocked === null && failed > 0 && (
                 <span className='block text-caption text-[var(--text-error)]'>
-                  {failed.toLocaleString()} failed
+                  {formatCount(failed)} failed
                 </span>
               )}
             </span>
@@ -168,8 +169,8 @@ function SectionRow({
           </button>
           <span
             className={cn(
-              'flex h-5 w-[128px] shrink-0 items-center text-sm text-[var(--text-muted)] max-sm:hidden',
-              canOpen && '-ml-2 w-[136px]'
+              'flex h-5 w-32 shrink-0 items-center text-sm text-[var(--text-muted)] max-sm:hidden',
+              canOpen && '-ml-2 w-34'
             )}
           >
             <Destination organizationId={organizationId} destination={destination}>
@@ -180,19 +181,19 @@ function SectionRow({
             type='button'
             tabIndex={-1}
             aria-hidden
-            className={cn('mt-[3px] shrink-0', !canChoose && 'invisible')}
+            className={cn('mt-0.75 shrink-0', !canChoose && 'invisible')}
             onClick={() => setOpen(!open)}
           >
             <ChevronDown
               className={cn(
-                'size-[14px] text-[var(--text-icon)] transition-transform',
+                'size-3.5 text-[var(--text-icon)] transition-transform',
                 open && canChoose && 'rotate-180'
               )}
             />
           </button>
         </div>
         {canOpen && (
-          <div className='pb-2 pl-[30px] sm:hidden'>
+          <div className='pt-2 pl-6 sm:hidden'>
             <Destination organizationId={organizationId} destination={destination}>
               {landsIn}
             </Destination>
@@ -226,7 +227,7 @@ interface ContentListProps {
 export function ContentList({ organizationId, state, report, asOf }: ContentListProps) {
   const update = useUpdateGleanImportSelection(organizationId)
   return (
-    <ul className='overflow-hidden rounded-lg border border-[var(--border)]'>
+    <ul className='flex flex-col gap-6'>
       {sectionsOf(state).map((section) => {
         const counts = report.sections.find((row) => row.section === section)
         if (!counts) return null
@@ -259,26 +260,26 @@ export function ContentList({ organizationId, state, report, asOf }: ContentList
 interface KeepImportingProps {
   organizationId: string
   state: GleanImport
+  report: GleanImportReport
 }
 
 /** The person's own say in what comes over by itself. An admin decides how often. */
-export function KeepImporting({ organizationId, state }: KeepImportingProps) {
+export function KeepImporting({ organizationId, state, report }: KeepImportingProps) {
   const update = useUpdateGleanImportSelection(organizationId)
+  const someDeselected = report.sections.some(({ found, selected }) => selected < found)
   return (
-    <div className='flex items-center justify-between gap-4 rounded-lg border border-[var(--border)] px-3 py-3'>
-      <div className='flex flex-col gap-1'>
-        <Label htmlFor='glean-keep-importing'>Keep importing</Label>
-        <p className='text-caption text-pretty text-[var(--text-muted)]'>
-          New and changed items come over{' '}
-          {describeInterval(state.syncIntervalMinutes).toLowerCase()}. Anything you deselect stays
-          out.
-        </p>
-      </div>
-      <Switch
-        id='glean-keep-importing'
-        checked={state.keepImporting}
-        onCheckedChange={(checked) => update.mutate({ body: { keepImporting: checked } })}
-      />
-    </div>
+    <SettingsSection label='Updates'>
+      <SettingsRow
+        label='Keep importing'
+        htmlFor='glean-keep-importing'
+        description={`New and changed items sync ${describeInterval(state.syncIntervalMinutes).toLowerCase()}${someDeselected ? '. Anything you deselect stays out' : ''}`}
+      >
+        <Switch
+          id='glean-keep-importing'
+          checked={state.keepImporting}
+          onCheckedChange={(checked) => update.mutate({ body: { keepImporting: checked } })}
+        />
+      </SettingsRow>
+    </SettingsSection>
   )
 }

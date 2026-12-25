@@ -1,21 +1,17 @@
 'use client'
 
 import { useEffect } from 'react'
-import {
-  ChipModal,
-  ChipModalBody,
-  ChipModalField,
-  ChipModalFooter,
-  ChipModalHeader,
-} from '@sim/emcn'
+import { ChipModalField } from '@sim/emcn'
 import { useQueryState } from 'nuqs'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import {
   searchSetupParam,
   searchSetupReturnParam,
 } from '@/lib/knowledge/connectors/search-setup-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { connectedAccountsParam } from '@/app/o/[organizationId]/settings/components/integrations/search-params'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SourceSetupModal } from '@/app/o/[organizationId]/settings/components/integrations/source-setup-modal'
 import { SlackManagedUsersModal } from '@/ee/credential-groups/components/slack-managed-users-modal'
 import {
   useEnsureOrganizationAccounts,
@@ -44,9 +40,10 @@ export function OrganizationSlackAccountSetup() {
     isPending: setupPending,
   } = useEnsureOrganizationAccounts()
   const prepared = preparedAccounts?.credentialGroup
-  const group =
-    accounts.data?.credentialGroup ??
-    (prepared?.organizationId === organization.id ? prepared : undefined)
+  const group = isBlockingQueryError(accounts)
+    ? undefined
+    : (accounts.data?.credentialGroup ??
+      (prepared?.organizationId === organization.id ? prepared : undefined))
   const needsSetup = open && accounts.isSuccess && !group
   useEffect(() => {
     if (needsSetup && setupIdle) ensureAccounts({ organizationId: organization.id })
@@ -61,52 +58,43 @@ export function OrganizationSlackAccountSetup() {
   if (!open) return null
   if (group)
     return (
-      <SlackManagedUsersModal
-        open
-        organizationId={organization.id}
-        credentialGroupId={group.id}
-        bots={[]}
-        isLoading={false}
-        error={null}
-        initialCredentialId={
-          group.options.find((option) => option.provider === 'slack')?.slackBotCredentialId ??
-          undefined
-        }
-        initialRequiredScopes={
-          group.options.find((option) => option.provider === 'slack')?.requiredScopes
-        }
-        onOpenChange={(next) => {
-          if (!next) close()
-        }}
-      />
+      <>
+        {accounts.error && <QueryLoadError query={accounts} fallback="Couldn't load Slack setup" />}
+        <SlackManagedUsersModal
+          open
+          organizationId={organization.id}
+          credentialGroupId={group.id}
+          bots={[]}
+          isLoading={false}
+          error={null}
+          initialCredentialId={
+            group.options.find((option) => option.provider === 'slack')?.slackBotCredentialId ??
+            undefined
+          }
+          initialRequiredScopes={
+            group.options.find((option) => option.provider === 'slack')?.requiredScopes
+          }
+          onOpenChange={(next) => {
+            if (!next) close()
+          }}
+        />
+      </>
     )
   const error = accounts.error ?? setupError
   if (!error) return null
   return (
-    <ChipModal
-      open
-      onOpenChange={(next) => {
-        if (!next) close()
-      }}
-      srTitle='Set up Slack app'
-    >
-      <ChipModalHeader onClose={close}>Set up Slack app</ChipModalHeader>
-      <ChipModalBody>
-        <ChipModalField type='custom' title='Slack app'>
-          <SettingsQueryErrorState
-            error={error}
-            fallback='Could not load Slack setup'
-            isRetrying={accounts.isFetching || setupPending}
-            onRetry={() =>
-              accounts.error
-                ? void accounts.refetch()
-                : ensureAccounts({ organizationId: organization.id })
-            }
-            variant='inline'
-          />
-        </ChipModalField>
-      </ChipModalBody>
-      <ChipModalFooter onCancel={close} defaultAction='dismiss' />
-    </ChipModal>
+    <SourceSetupModal title='Set up Slack app' srTitle='Set up Slack app' onClose={close}>
+      <ChipModalField type='custom' title='Slack app'>
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(error, "Couldn't load Slack setup")}
+          isRetrying={accounts.isFetching || setupPending}
+          onRetry={() =>
+            accounts.error
+              ? void accounts.refetch()
+              : ensureAccounts({ organizationId: organization.id })
+          }
+        />
+      </ChipModalField>
+    </SourceSetupModal>
   )
 }

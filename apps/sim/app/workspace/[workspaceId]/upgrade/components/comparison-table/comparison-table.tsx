@@ -1,8 +1,7 @@
 'use client'
-import { chipVariants, cn } from '@sim/emcn'
+import { Chip, cn } from '@sim/emcn'
 import { Check } from '@sim/emcn/icons'
 import { SlackIcon } from '@/components/icons'
-import { BillingPeriodToggle } from '@/app/workspace/[workspaceId]/upgrade/components/billing-period-toggle/billing-period-toggle'
 import {
   type CellValue,
   COMPARISON_SECTIONS,
@@ -39,16 +38,6 @@ export interface ComparisonTableProps {
    */
   maxPrice: string
   /**
-   * Whether annual billing is currently selected.
-   * Shared with the page-level {@link BillingPeriodToggle} via a single state source.
-   */
-  isAnnual: boolean
-  /**
-   * Invoked when the in-table billing toggle changes.
-   * Should point to the same setter as the page-level toggle.
-   */
-  onIsAnnualChange: (isAnnual: boolean) => void
-  /**
    * Resolved CTA per plan column, mirroring the upgrade-page plan cards. Plans
    * without an entry (e.g. Free) render no button.
    */
@@ -62,25 +51,25 @@ function Cell({ value }: { value: CellValue }) {
   if (value === true) {
     return (
       <span className='flex justify-center text-[var(--text-primary)]'>
-        <Check className='size-[14px] shrink-0' />
+        <Check className='size-3.5 shrink-0' />
       </span>
     )
   }
   if (value === false) {
     return (
-      <span className='flex justify-center text-base text-[var(--text-muted)] select-none'>—</span>
+      <span className='flex justify-center text-sm text-[var(--text-muted)] select-none'>—</span>
     )
   }
   if (typeof value === 'object') {
     const Icon = CELL_ICONS[value.icon]
     return (
       <span className='flex justify-center'>
-        <Icon className='size-[14px] shrink-0' />
+        <Icon className='size-3.5 shrink-0' />
       </span>
     )
   }
   return (
-    <span className='block text-center text-small text-[var(--text-primary)] tabular-nums'>
+    <span className='block text-center text-sm text-[var(--text-primary)] tabular-nums'>
       {value}
     </span>
   )
@@ -88,46 +77,31 @@ function Cell({ value }: { value: CellValue }) {
 
 /**
  * Full plan-comparison table. Renders all sections from {@link COMPARISON_SECTIONS}
- * mapped over generically — no per-cell copy-paste. Prices for Pro and Max are
- * supplied as props so they stay in sync with the billing-period toggle in the
- * parent page.
- *
- * The top-left cell contains a "Compare plans" heading, a subtitle, and a
- * {@link BillingPeriodToggle} that shares state with the page-level toggle via
- * the `isAnnual` / `onIsAnnualChange` props.
+ * mapped over generically — no per-cell copy-paste. The top-left cell holds the "Compare plans"
+ * heading; Pro and Max prices arrive as props from the page's one billing-period toggle.
  *
  * @example
  * ```tsx
  * <ComparisonTable
  *   proPrice={`$${proPrice}`}
  *   maxPrice={`$${maxPrice}`}
- *   isAnnual={state.isAnnual}
- *   onIsAnnualChange={state.setIsAnnual}
  *   ctas={{ Pro: proCta, Max: maxCta, Enterprise: enterpriseCta }}
  * />
  * ```
  */
-export function ComparisonTable({
-  proPrice,
-  maxPrice,
-  isAnnual,
-  onIsAnnualChange,
-  ctas,
-}: ComparisonTableProps) {
+export function ComparisonTable({ proPrice, maxPrice, ctas }: ComparisonTableProps) {
   const runtimePrices: Partial<Record<PlanName, string>> = {
     Pro: proPrice,
     Max: maxPrice,
   }
 
   return (
-    <div className='w-full overflow-x-auto rounded-xl border border-[var(--border-1)]'>
+    <div className='w-full overflow-x-auto rounded-card border border-[var(--border)]'>
       {/* CSS grid: 1 label col + 4 equal plan cols */}
       <div className='grid min-w-[640px] grid-cols-[1fr_repeat(4,minmax(0,1fr))]'>
         {/* ── Column headers ── */}
-        {/* Top-left cell: title and billing toggle */}
-        <div className='flex h-full flex-col justify-between gap-3 border-r border-[var(--border)] bg-[var(--surface-1)] px-4 py-4'>
-          <span className='text-base text-[var(--text-primary)]'>Compare plans</span>
-          <BillingPeriodToggle isAnnual={isAnnual} onChange={onIsAnnualChange} />
+        <div className='flex h-full border-r border-[var(--border)] bg-[var(--surface-1)] px-4 py-4'>
+          <span className='text-sm text-[var(--text-primary)]'>Compare plans</span>
         </div>
 
         {PLAN_COLUMNS.map((col) => {
@@ -137,23 +111,23 @@ export function ComparisonTable({
           return (
             <div
               key={col.name}
-              className='flex flex-col items-center gap-1 bg-[var(--surface-2)] px-3 py-4 text-center'
+              className='flex flex-col items-center gap-3 bg-[var(--surface-2)] px-3 py-4 text-center'
             >
-              <span className='text-base text-[var(--text-primary)]'>{col.name}</span>
-              <span className='text-md text-[var(--text-primary)] tabular-nums'>{price}</span>
+              <div className='flex flex-col items-center gap-1'>
+                <span className='text-sm text-[var(--text-primary)]'>{col.name}</span>
+                <span className='text-sm text-[var(--text-primary)] tabular-nums'>{price}</span>
+              </div>
               {cta && (
-                <button
-                  type='button'
+                <Chip
+                  variant={cta.variant}
+                  fullWidth
                   onClick={cta.onClick}
                   disabled={cta.disabled}
                   aria-label={`${cta.label}, ${col.name}`}
-                  className={cn(
-                    chipVariants({ variant: cta.variant, fullWidth: true }),
-                    'mt-2 w-full justify-center'
-                  )}
+                  className='justify-center'
                 >
                   {cta.label}
-                </button>
+                </Chip>
               )}
             </div>
           )
@@ -166,15 +140,15 @@ export function ComparisonTable({
             <div
               className={cn(
                 'border-r border-[var(--border)] bg-[var(--surface-1)] px-4 py-2',
-                sectionIdx > 0 && 'border-t border-[var(--border-1)]'
+                sectionIdx > 0 && 'border-t border-[var(--border)]'
               )}
             >
-              <span className='text-small text-[var(--text-primary)]'>{section.title}</span>
+              <span className='text-sm text-[var(--text-primary)]'>{section.title}</span>
             </div>
             <div
               className={cn(
                 'col-span-4 bg-[var(--surface-2)]',
-                sectionIdx > 0 && 'border-t border-[var(--border-1)]'
+                sectionIdx > 0 && 'border-t border-[var(--border)]'
               )}
             />
 
@@ -185,10 +159,10 @@ export function ComparisonTable({
                 <div
                   className={cn(
                     'flex items-center border-r border-[var(--border)] bg-[var(--surface-1)] px-4 py-2.5',
-                    rowIdx < section.rows.length - 1 && 'border-b border-[var(--border-1)]'
+                    rowIdx < section.rows.length - 1 && 'border-b border-[var(--border)]'
                   )}
                 >
-                  <span className='text-small text-[var(--text-body)]'>{row.label}</span>
+                  <span className='text-sm text-[var(--text-primary)]'>{row.label}</span>
                 </div>
 
                 {/* Plan cells */}
@@ -197,7 +171,7 @@ export function ComparisonTable({
                     key={PLAN_COLUMNS[colIdx].name}
                     className={cn(
                       'flex items-center justify-center bg-[var(--surface-2)] px-3 py-2.5',
-                      rowIdx < section.rows.length - 1 && 'border-b border-[var(--border-1)]'
+                      rowIdx < section.rows.length - 1 && 'border-b border-[var(--border)]'
                     )}
                   >
                     <Cell value={value} />

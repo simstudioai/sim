@@ -5,10 +5,8 @@ import {
   CONNECT_QUERY_PARAM,
 } from '@/app/workspace/[workspaceId]/integrations/connect-route'
 import type { IntegrationSearchItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
+import { DEFAULT_BLOCK_TILE_COLOR } from '@/blocks/accent'
 import type { WorkspaceCredential } from '@/hooks/queries/credentials'
-
-/** Fallback brand color for credentials whose integration metadata cannot be resolved. */
-const FALLBACK_BG_COLOR = '#6B7280'
 
 /**
  * Module-level base array of resolvable integrations (entries without a
@@ -87,7 +85,7 @@ export function buildConnectedAccountSearchItems(
         id: credential.id,
         name: credential.displayName,
         icon: display.icon,
-        bgColor: display.integration?.bgColor ?? FALLBACK_BG_COLOR,
+        bgColor: display.integration?.bgColor ?? DEFAULT_BLOCK_TILE_COLOR,
         href: `/workspace/${workspaceId}/integrations/connected/${credential.id}`,
       },
     ]

@@ -213,7 +213,6 @@ export const OneDriveBlock: BlockConfig = {
       title: 'Values',
       type: 'code',
       language: 'json',
-      generationType: 'json-object',
       placeholder: 'Enter a JSON array of rows (e.g., [["A1","B1"],["A2","B2"]])',
       condition: {
         field: 'operation',
@@ -222,13 +221,6 @@ export const OneDriveBlock: BlockConfig = {
           field: 'mimeType',
           value: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         },
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of arrays that can be written directly into an Excel worksheet.',
-        placeholder: 'Describe the table you want to generate...',
-        generationType: 'json-object',
       },
       required: false,
     },
@@ -640,13 +632,6 @@ export const OneDriveBlock: BlockConfig = {
       placeholder: '2026-12-31T23:59:59Z (leave empty for no expiration)',
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_share_link', 'invite'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 UTC timestamp in yyyy-MM-ddTHH:mm:ssZ format for when the sharing link should expire, based on the user description. Return ONLY the timestamp string.',
-        placeholder: 'Describe when the link should expire (e.g., "in 7 days")...',
-        generationType: 'timestamp',
-      },
     },
     // Delete File Fields - File Selector (basic mode)
     {

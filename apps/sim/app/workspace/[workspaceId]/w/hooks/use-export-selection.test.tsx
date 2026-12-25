@@ -190,7 +190,7 @@ describe('exporting a selection and importing it back', () => {
     unreadableWorkflowIds = new Set(['wf-sales-report'])
 
     await act(() => hooks.exportSelection(['wf-root'], ['sales']))
-    expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith('Failed to export 1 of 3 items', {
+    expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith("Couldn't export 1 of 3 items", {
       description: 'Sales report: Access denied',
     })
 

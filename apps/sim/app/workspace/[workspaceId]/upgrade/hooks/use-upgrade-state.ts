@@ -1,8 +1,7 @@
 'use client'
-import { useCallback, useEffect, useState } from 'react'
-import { toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import { billingSwitchPlanContract } from '@/lib/api/contracts/subscription'
 import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
@@ -93,14 +92,13 @@ export function useUpgradeState({
 
   const isLegacyPlan = subscription.plan === 'pro' || subscription.plan === 'team'
 
-  /**
-   * Keeps the toggle aligned when the host context refreshes after a plan change.
-   */
-  useEffect(() => {
-    if (subscription.isPaid) {
-      setIsAnnual(ownerBilling.billingInterval === 'year')
-    }
-  }, [ownerBilling.billingInterval, subscription.isPaid])
+  // Keep the toggle aligned when the host context refreshes after a plan change.
+  const billedPeriod = `${ownerBilling.isPaid}:${ownerBilling.billingInterval}`
+  const [prevBilledPeriod, setPrevBilledPeriod] = useState(billedPeriod)
+  if (prevBilledPeriod !== billedPeriod) {
+    setPrevBilledPeriod(billedPeriod)
+    if (ownerBilling.isPaid) setIsAnnual(ownerBilling.billingInterval === 'year')
+  }
 
   /**
    * A non-redirect plan switch settles server-side immediately, so every read that
@@ -133,7 +131,7 @@ export function useUpgradeState({
             : {}),
         })
       } catch (error) {
-        toast.error(getErrorMessage(error, 'Unknown error occurred'))
+        toastError("Couldn't upgrade", error)
       }
     },
     [handleUpgrade, hostContext.hostOrganizationId, isAnnual]
@@ -144,9 +142,7 @@ export function useUpgradeState({
   const handleSwitchInterval = useCallback(
     async (interval: 'month' | 'year') => {
       if (isLegacyPlan) {
-        throw new Error(
-          'Interval switching is not available on legacy plans. Please upgrade first.'
-        )
+        throw new Error('Interval switching is not available on legacy plans. Upgrade first.')
       }
       await requestJson(billingSwitchPlanContract, {
         body: { targetPlanName: subscription.plan, interval, workspaceId },
@@ -184,7 +180,7 @@ export function useUpgradeState({
       })
       await refreshBillingState()
     } catch (e) {
-      toast.error(getErrorMessage(e, 'Failed to upgrade'))
+      toastError("Couldn't upgrade", e)
     }
   }, [subscription.isTeam, isAnnual, refreshBillingState, workspaceId])
 
@@ -200,7 +196,7 @@ export function useUpgradeState({
       })
       await refreshBillingState()
     } catch (e) {
-      toast.error(getErrorMessage(e, 'Failed to switch plan'))
+      toastError("Couldn't switch plan", e)
     }
   }, [subscription.plan, subscription.isTeam, refreshBillingState, workspaceId])
 

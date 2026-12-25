@@ -1,38 +1,37 @@
 'use client'
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
   Button,
   Chip,
   ChipCombobox,
   ChipCopyInput,
+  ChipDropdown,
   ChipInput,
-  ChipSelect,
-  ChipSwitch,
   ChipTextarea,
-  Expandable,
-  ExpandableContent,
-  Label,
+  FieldError,
   Switch,
   toast,
 } from '@sim/emcn'
-import { ArrowLeft, ChevronDown, Eye, EyeOff } from '@sim/emcn/icons'
+import { CircleCheck, Eye, EyeOff, Globe } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsField } from '@/components/settings/settings-field'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { AutofillDecoy } from '@/components/ui'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { SsoProviderView, SsoRegistrationBody } from '@/lib/api/contracts/auth'
 import { SSO_TRUSTED_PROVIDERS } from '@/lib/auth/sso/constants'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { REDACTED_MARKER } from '@/lib/core/security/redaction'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { SettingRow } from '@/ee/components/setting-row'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useConfigureSSO } from '@/ee/sso/hooks/sso'
 
 const logger = createLogger('SSO')
@@ -106,7 +105,9 @@ function ClientSecretField({
             storedHint ? `Saved client secret ending ${storedHint}` : 'Saved client secret'
           }
         />
-        <Chip onClick={onReplace}>Replace</Chip>
+        <Chip variant='border-shadow' onClick={onReplace}>
+          Replace
+        </Chip>
       </div>
     )
   }
@@ -116,7 +117,6 @@ function ClientSecretField({
       <ChipInput
         id={CLIENT_SECRET_FIELD_ID}
         type='text'
-        placeholder='Enter client secret'
         className='min-w-0 flex-1'
         value={value}
         name='sso_client_key'
@@ -138,18 +138,21 @@ function ClientSecretField({
             <Button
               type='button'
               variant='quiet'
-              size='icon'
+              size='icon-sm'
               onClick={() => setIsRevealed((s) => !s)}
               aria-label={isRevealed ? 'Hide client secret' : 'Show client secret'}
             >
-              {isRevealed ? <EyeOff className='size-[14px]' /> : <Eye className='size-[14px]' />}
+              {isRevealed ? <EyeOff className='size-3.5' /> : <Eye className='size-3.5' />}
             </Button>
           ) : undefined
         }
       />
-      {/** Not "Cancel" — the header already owns that label for discarding the
-          whole edit, and these two do very different things. */}
-      {hasStoredSecret && <Chip onClick={onCancelReplace}>Keep saved</Chip>}
+      {/** Not "Discard" — the header owns that label for the whole edit. */}
+      {hasStoredSecret && (
+        <Chip variant='border-shadow' onClick={onCancelReplace}>
+          Keep saved
+        </Chip>
+      )}
     </div>
   )
 }
@@ -197,17 +200,102 @@ type SeatClass = NonNullable<SsoProviderView['jitSeatClass']>
 
 function firstSignInText(isAutomatic: boolean, seatClass: SeatClass): string {
   if (!isAutomatic) {
-    return 'Invite or provision new members before they sign in. Existing members keep their access.'
+    return 'Invite or provision new members before they sign in. Existing members keep access.'
   }
   return seatClass === 'search'
-    ? 'New users join as Members with Sim Search only and use no seat.'
-    : 'New users join as Members and use a seat. Grant workspace access separately.'
+    ? 'New users join with Sim Search only and use no seat. SCIM rules can turn this off.'
+    : 'New users join as Members and use a seat, without workspace access. SCIM rules can turn this off.'
+}
+
+type ProviderFormData = typeof DEFAULT_FORM_DATA
+
+/**
+ * The saved provider as form values, or null when its stored configuration can't be parsed.
+ * Blank mapping fields mean "use the protocol default", so only a stored value that differs is
+ * carried over; otherwise saving would rewrite a default as an explicit override.
+ */
+function providerFormData(provider: SsoProviderView): ProviderFormData | null {
+  try {
+    let clientId = ''
+    let clientSecret = ''
+    let scopes = 'openid,profile,email'
+    let entryPoint = ''
+    let cert = ''
+    let callbackUrl = ''
+    let audience = ''
+    let wantAssertionsSigned = true
+    let idpMetadata = ''
+    let mapping: { id?: string; email?: string; name?: string } = {}
+    let identifierFormat = ''
+    let authorizationEndpoint = ''
+    let tokenEndpoint = ''
+    let jwksEndpoint = ''
+
+    if (provider.providerType === 'oidc' && provider.oidcConfig) {
+      const config = JSON.parse(provider.oidcConfig)
+      clientId = config.clientId || ''
+      clientSecret = config.clientSecret === REDACTED_MARKER ? '' : config.clientSecret || ''
+      scopes = config.scopes?.join(',') || 'openid,profile,email'
+      mapping = config.mapping ?? {}
+      authorizationEndpoint = config.authorizationEndpoint || ''
+      tokenEndpoint = config.tokenEndpoint || ''
+      jwksEndpoint = config.jwksEndpoint || ''
+    } else if (provider.providerType === 'saml' && provider.samlConfig) {
+      const config = JSON.parse(provider.samlConfig)
+      entryPoint = config.entryPoint || ''
+      cert = config.cert || ''
+      callbackUrl = config.callbackUrl || ''
+      audience = config.audience || ''
+      wantAssertionsSigned = config.wantAssertionsSigned ?? true
+      /** Two stored shapes: `{ metadata }` from the route, a bare string from older rows. Narrow on type, not truthiness — `{ metadata: '' }` is falsy at `.metadata` but truthy as an object, putting an object in a string field. */
+      idpMetadata =
+        typeof config.idpMetadata === 'string'
+          ? config.idpMetadata
+          : (config.idpMetadata?.metadata ?? '')
+      mapping = config.mapping ?? {}
+      identifierFormat = config.identifierFormat || ''
+    }
+
+    const defaults = provider.providerType === 'saml' ? SAML_DEFAULT_MAPPING : OIDC_DEFAULT_MAPPING
+    const overrideOf = (value: string | undefined, fallback: string) =>
+      value && value !== fallback ? value : ''
+
+    return {
+      providerType: provider.providerType ?? 'oidc',
+      providerId: provider.providerId ?? '',
+      issuerUrl: provider.issuer ?? '',
+      domain: provider.domain ?? '',
+      clientId,
+      clientSecret,
+      scopes,
+      entryPoint,
+      cert,
+      callbackUrl,
+      audience,
+      wantAssertionsSigned,
+      idpMetadata,
+      mapId: overrideOf(mapping.id, defaults.id),
+      mapEmail: overrideOf(mapping.email, defaults.email),
+      mapName: overrideOf(mapping.name, defaults.name),
+      identifierFormat,
+      authorizationEndpoint,
+      tokenEndpoint,
+      jwksEndpoint,
+      jitProvisioningEnabled: provider.jitProvisioningEnabled ?? true,
+      jitSeatClass: provider.jitSeatClass ?? 'platform',
+    }
+  } catch (err) {
+    logger.error('Failed to parse provider config', { error: err })
+    return null
+  }
 }
 
 interface SsoProviderSettingsProps {
   organizationId: string
   existingProvider?: SsoProviderView
   active: boolean
+  /** The page's view tabs, on the page itself and not on a provider's detail. */
+  tabs?: ReactNode
   onOpenDomains: () => void
   /** Called with the provider id once a create or update is saved. */
   onSaved?: (providerId: string) => void
@@ -226,22 +314,24 @@ export function SsoProviderSettings({
   organizationId,
   existingProvider,
   active,
+  tabs,
   onOpenDomains,
   onSaved,
   onBack,
   onDelete,
   onMakePrimary,
 }: SsoProviderSettingsProps) {
-  const existingJitProvisioningEnabled = existingProvider?.jitProvisioningEnabled ?? true
   const { instanceOrganization } = useDeploymentShape()
   const configureSSOMutation = useConfigureSSO()
 
-  const [isEditing, setIsEditing] = useState(false)
-  const [showAdvanced, setShowAdvanced] = useState(false)
-  const [showMapping, setShowMapping] = useState(false)
+  /** A saved provider opens straight into its form; the parent keys this component by provider. */
+  const isEditing = existingProvider !== undefined
+  const [savedFormData] = useState(() =>
+    existingProvider ? providerFormData(existingProvider) : DEFAULT_FORM_DATA
+  )
 
-  const [formData, setFormData] = useState(DEFAULT_FORM_DATA)
-  const [originalFormData, setOriginalFormData] = useState(DEFAULT_FORM_DATA)
+  const [formData, setFormData] = useState(savedFormData ?? DEFAULT_FORM_DATA)
+  const [originalFormData, setOriginalFormData] = useState(savedFormData ?? DEFAULT_FORM_DATA)
   const [showErrors, setShowErrors] = useState(false)
 
   const [isReplacingClientSecret, setIsReplacingClientSecret] = useState(false)
@@ -283,7 +373,7 @@ export function SsoProviderSettings({
         out.push('Issuer URL must use HTTPS.')
       }
     } catch {
-      out.push('Enter a valid issuer URL like https://your-identity-provider.com/oauth2/default')
+      out.push('Enter a valid issuer URL, like https://your-identity-provider.com/oauth2/default')
     }
     return out
   }
@@ -347,12 +437,8 @@ export function SsoProviderSettings({
     Object.values(errs).some((l) => l.length > 0)
 
   const handleDiscard = () => {
-    setIsEditing(false)
-    setFormData(DEFAULT_FORM_DATA)
-    setOriginalFormData(DEFAULT_FORM_DATA)
+    setFormData(originalFormData)
     setShowErrors(false)
-    setShowAdvanced(false)
-    setShowMapping(false)
     setIsReplacingClientSecret(false)
   }
 
@@ -362,10 +448,7 @@ export function SsoProviderSettings({
 
     setShowErrors(true)
     const validation = validateAll(formData)
-    if (hasAnyErrors(validation)) {
-      if (validation.scopes.length > 0) setShowAdvanced(true)
-      return
-    }
+    if (hasAnyErrors(validation)) return
 
     try {
       const providerType = formData.providerType || 'oidc'
@@ -430,15 +513,14 @@ export function SsoProviderSettings({
       logger.info('SSO provider configured', { providerId: formData.providerId })
       toast.success(isEditing ? 'Identity provider updated' : 'Identity provider added')
       onSaved?.(formData.providerId)
-      setFormData(DEFAULT_FORM_DATA)
-      setOriginalFormData(DEFAULT_FORM_DATA)
+      /** The saved secret is never sent back, so the committed form keeps the field blank. */
+      const committed = isEditing ? { ...formData, clientSecret: '' } : DEFAULT_FORM_DATA
+      setFormData(committed)
+      setOriginalFormData(committed)
       setShowErrors(false)
-      setIsEditing(false)
-      setShowAdvanced(false)
       setIsReplacingClientSecret(false)
     } catch (err) {
-      const message = getErrorMessage(err, 'Failed to save identity provider')
-      toast.error(message)
+      toastError("Couldn't save identity provider", err)
       logger.error('Failed to configure SSO provider', { error: err })
     }
   }
@@ -468,775 +550,497 @@ export function SsoProviderSettings({
     (isSaml && formData.callbackUrl) ||
     `${getBaseUrl()}/api/auth/${isSaml ? 'sso/saml2/callback' : 'sso/callback'}/${formData.providerId || existingProvider?.providerId || 'provider-id'}`
 
-  const handleEdit = () => {
-    if (!existingProvider) return
+  const ownerActions: SettingsAction[] = [
+    ...(onMakePrimary
+      ? [{ label: 'Make primary', icon: CircleCheck, onSelect: onMakePrimary }]
+      : []),
+    ...(onDelete ? [deleteAction(onDelete)] : []),
+  ]
 
-    try {
-      let clientId = ''
-      let clientSecret = ''
-      let scopes = 'openid,profile,email'
-      let entryPoint = ''
-      let cert = ''
-      let callbackUrl = ''
-      let audience = ''
-      let wantAssertionsSigned = true
-      let idpMetadata = ''
-      /** Blank means "use the protocol default", so only carry over a stored value that differs — otherwise editing rewrites a default as an explicit override. */
-      let mapping: { id?: string; email?: string; name?: string } = {}
-      let identifierFormat = ''
-      let authorizationEndpoint = ''
-      let tokenEndpoint = ''
-      let jwksEndpoint = ''
-
-      if (existingProvider.providerType === 'oidc' && existingProvider.oidcConfig) {
-        const config = JSON.parse(existingProvider.oidcConfig)
-        clientId = config.clientId || ''
-        clientSecret = config.clientSecret === REDACTED_MARKER ? '' : config.clientSecret || ''
-        scopes = config.scopes?.join(',') || 'openid,profile,email'
-        mapping = config.mapping ?? {}
-        authorizationEndpoint = config.authorizationEndpoint || ''
-        tokenEndpoint = config.tokenEndpoint || ''
-        jwksEndpoint = config.jwksEndpoint || ''
-      } else if (existingProvider.providerType === 'saml' && existingProvider.samlConfig) {
-        const config = JSON.parse(existingProvider.samlConfig)
-        entryPoint = config.entryPoint || ''
-        cert = config.cert || ''
-        callbackUrl = config.callbackUrl || ''
-        audience = config.audience || ''
-        wantAssertionsSigned = config.wantAssertionsSigned ?? true
-        /** Two stored shapes: `{ metadata }` from the route, a bare string from older rows. Narrow on type, not truthiness — `{ metadata: '' }` is falsy at `.metadata` but truthy as an object, putting an object in a string field. */
-        idpMetadata =
-          typeof config.idpMetadata === 'string'
-            ? config.idpMetadata
-            : (config.idpMetadata?.metadata ?? '')
-        mapping = config.mapping ?? {}
-        identifierFormat = config.identifierFormat || ''
-      }
-
-      const defaults =
-        existingProvider.providerType === 'saml' ? SAML_DEFAULT_MAPPING : OIDC_DEFAULT_MAPPING
-      const overrideOf = (value: string | undefined, fallback: string) =>
-        value && value !== fallback ? value : ''
-
-      const snapshot = {
-        providerType: existingProvider.providerType ?? 'oidc',
-        providerId: existingProvider.providerId ?? '',
-        issuerUrl: existingProvider.issuer ?? '',
-        domain: existingProvider.domain ?? '',
-        clientId,
-        clientSecret,
-        scopes,
-        entryPoint,
-        cert,
-        callbackUrl,
-        audience,
-        wantAssertionsSigned,
-        idpMetadata,
-        mapId: overrideOf(mapping.id, defaults.id),
-        mapEmail: overrideOf(mapping.email, defaults.email),
-        mapName: overrideOf(mapping.name, defaults.name),
-        identifierFormat,
-        authorizationEndpoint,
-        tokenEndpoint,
-        jwksEndpoint,
-        jitProvisioningEnabled: existingProvider.jitProvisioningEnabled ?? true,
-        jitSeatClass: existingProvider.jitSeatClass ?? 'platform',
-      }
-      setFormData(snapshot)
-      setOriginalFormData(snapshot)
-      setIsEditing(true)
-      setShowErrors(false)
-      setShowAdvanced(false)
-      setIsReplacingClientSecret(false)
-      setShowMapping(Boolean(snapshot.mapId || snapshot.mapEmail || snapshot.mapName))
-    } catch (err) {
-      logger.error('Failed to parse provider config', { error: err })
-      toast.error('Failed to load provider configuration')
-    }
-  }
-
-  if (existingProvider && !isEditing) {
-    const detailActions: SettingsAction[] = [
-      { text: 'Edit', variant: 'primary', onSelect: handleEdit },
-      ...(onMakePrimary
-        ? [{ text: 'Make primary', onSelect: onMakePrimary } satisfies SettingsAction]
-        : []),
-      ...(onDelete
-        ? [{ text: 'Delete', variant: 'destructive', onSelect: onDelete } satisfies SettingsAction]
-        : []),
-    ]
-    const isOidcProvider = (existingProvider.providerType ?? 'oidc') === 'oidc'
-    const encodedProviderId = encodeURIComponent(existingProvider.providerId ?? '')
-    const providerCallbackUrl =
-      (existingProvider.providerType === 'saml' &&
-        readProviderConfigString(existingProvider.samlConfig, 'callbackUrl')) ||
-      `${getBaseUrl()}/api/auth/${existingProvider.providerType === 'saml' ? 'sso/saml2/callback' : 'sso/callback'}/${existingProvider.providerId}`
-
+  if (existingProvider && !savedFormData) {
     return (
-      <div className='flex flex-col gap-7'>
+      <div className='flex flex-col gap-6'>
         {active &&
           (onBack ? (
             <SettingsPanel
-              back={{ text: 'Identity providers', icon: ArrowLeft, onSelect: onBack }}
+              back={{ onSelect: onBack }}
               title={existingProvider.providerId ?? 'Identity provider'}
-              actions={detailActions}
+              actions={ownerActions}
             />
           ) : (
-            <SettingsPanel actions={detailActions} />
+            <SettingsPanel tabs={tabs} actions={ownerActions} />
           ))}
-
-        <SettingsSection label='Identity provider'>
-          <div className='flex flex-col gap-4.5'>
-            <SettingsField label='Provider ID'>{existingProvider.providerId}</SettingsField>
-            <SettingsField label='Provider type'>
-              {(existingProvider.providerType ?? 'oidc').toUpperCase()}
-            </SettingsField>
-            <SettingsField label='Domain'>{existingProvider.domain}</SettingsField>
-            <SettingsField label='Issuer URL' breakAll>
-              {existingProvider.issuer}
-            </SettingsField>
-
-            <SettingRow
-              htmlFor='sso-callback-url'
-              label={
-                existingProvider.providerType === 'saml' ? 'ACS URL (Reply URL)' : 'Callback URL'
-              }
-            >
-              <ChipCopyInput
-                id='sso-callback-url'
-                value={providerCallbackUrl}
-                copyLabel='Copy callback URL'
-              />
-              <p className='text-caption text-[var(--text-muted)]'>
-                Add this to your identity provider.
-              </p>
-            </SettingRow>
-
-            {existingProvider.providerType === 'saml' && (
-              <SettingRow label='SP entity ID' htmlFor='sso-entity-id'>
-                <ChipCopyInput id='sso-entity-id' value={getBaseUrl()} copyLabel='Copy entity ID' />
-              </SettingRow>
-            )}
-
-            {isOidcProvider && (
-              <SettingRow htmlFor='sso-initiate-login-url' label='Initiate login URL'>
-                <ChipCopyInput
-                  id='sso-initiate-login-url'
-                  value={`${getBaseUrl()}/sso/launch/${encodedProviderId}`}
-                  copyLabel='Copy initiate login URL'
-                />
-                <p className='text-caption text-[var(--text-muted)]'>
-                  Add this to your identity provider to open Sim from its app dashboard.
-                </p>
-              </SettingRow>
-            )}
-
-            {onMakePrimary && (
-              <SettingRow htmlFor='sso-test-link' label='Test sign-in link'>
-                <ChipCopyInput
-                  id='sso-test-link'
-                  value={`${getBaseUrl()}/sso?provider=${encodedProviderId}`}
-                  copyLabel='Copy test sign-in link'
-                />
-                <p className='text-caption text-[var(--text-muted)]'>
-                  {`People at ${existingProvider.domain} still sign in through the primary provider. Share this link to try this one first.`}
-                </p>
-              </SettingRow>
-            )}
-          </div>
-        </SettingsSection>
-
-        <SettingsSection label='First sign-in'>
-          <SettingRow
-            label='On first SSO sign-in'
-            labelTooltip='SCIM provisioning rules can turn off automatic membership.'
-          >
-            <p className='text-small text-[var(--text-body)]'>
-              {existingJitProvisioningEnabled ? 'Automatic' : 'Invite only'}
-            </p>
-            <p className='text-caption text-[var(--text-muted)]'>
-              {firstSignInText(
-                existingJitProvisioningEnabled,
-                existingProvider?.jitSeatClass ?? 'platform'
-              )}
-            </p>
-          </SettingRow>
-        </SettingsSection>
+        <FieldError>
+          Couldn't read this provider's saved configuration. Delete it and add it again.
+        </FieldError>
       </div>
     )
   }
 
+  const encodedProviderId = encodeURIComponent(existingProvider?.providerId ?? '')
+
   const formActions: SettingsAction[] = [
-    ...(isEditing && !hasChanges
-      ? [
-          {
-            text: 'Cancel',
-            onSelect: handleDiscard,
-            disabled: configureSSOMutation.isPending,
-          } satisfies SettingsAction,
-        ]
-      : []),
+    ...ownerActions,
     ...saveDiscardActions({
       dirty: hasChanges,
       saving: configureSSOMutation.isPending,
       /** Never disabled on validation errors: showErrors is only set by handleSubmit, so disabling Save left a greyed button and no message. */
-      saveLabel: isEditing ? 'Update' : 'Save',
-      savingLabel: isEditing ? 'Updating...' : 'Saving...',
+      creating: !isEditing,
       onSave: () => void handleSubmit(),
       onDiscard: handleDiscard,
     }),
   ]
 
   return (
-    <>
-      <form onSubmit={handleSubmit} autoComplete='off' className='flex flex-col gap-7'>
-        <input
-          type='text'
-          name='fakeusernameremembered'
-          autoComplete='username'
-          className='pointer-events-none absolute -left-[9999px] opacity-0'
-          tabIndex={-1}
-          readOnly
-        />
-        <input
-          type='password'
-          name='fakepasswordremembered'
-          autoComplete='current-password'
-          className='pointer-events-none absolute -left-[9999px] opacity-0'
-          tabIndex={-1}
-          readOnly
-        />
-        <input
-          type='email'
-          name='fakeemailremembered'
-          autoComplete='email'
-          className='pointer-events-none absolute -left-[9999px] opacity-0'
-          tabIndex={-1}
-          readOnly
-        />
-        <input type='text' name='hidden' className='hidden' autoComplete='off' />
+    <form onSubmit={handleSubmit} autoComplete='off' className='flex flex-col gap-6'>
+      <AutofillDecoy />
 
-        {active &&
-          (onBack ? (
-            <SettingsPanel
-              back={{
-                text: 'Identity providers',
-                icon: ArrowLeft,
-                onSelect: () => guard.guardBack(onBack),
-              }}
-              title={existingProvider?.providerId ?? 'New identity provider'}
-              actions={formActions}
-            />
-          ) : (
-            <SettingsPanel actions={formActions} />
-          ))}
+      {active &&
+        (onBack ? (
+          <SettingsPanel
+            back={{ onSelect: () => guard.guardBack(onBack) }}
+            title={existingProvider?.providerId ?? 'Add identity provider'}
+            actions={formActions}
+          />
+        ) : (
+          <SettingsPanel tabs={tabs} actions={formActions} />
+        ))}
 
-        <fieldset disabled={configureSSOMutation.isPending} className='flex min-w-0 flex-col gap-7'>
-          {!existingProvider && (
-            <div className='flex flex-wrap items-center justify-between gap-2'>
-              <p className='text-caption text-[var(--text-muted)]'>
-                Use a verified email domain for this connection.
-              </p>
-              <Chip onClick={onOpenDomains}>Manage domains</Chip>
+      <fieldset disabled={configureSSOMutation.isPending} className='flex min-w-0 flex-col gap-6'>
+        <SettingsSection label='Identity provider'>
+          <SettingsRow label='Provider type'>
+            <div className='w-45'>
+              <ChipDropdown
+                aria-label='Provider type'
+                align='start'
+                value={formData.providerType}
+                onChange={(value: string) =>
+                  handleInputChange('providerType', value as 'oidc' | 'saml')
+                }
+                options={[
+                  { label: 'OIDC', value: 'oidc' },
+                  { label: 'SAML', value: 'saml' },
+                ]}
+                fullWidth
+              />
             </div>
-          )}
+          </SettingsRow>
 
-          <SettingsSection label='Identity provider'>
-            <div className='flex flex-col gap-4.5'>
-              <SettingRow
-                label='Provider type'
-                labelTooltip='Choose the protocol configured in your identity provider.'
-              >
-                <ChipSelect
-                  aria-label='Provider type'
-                  align='start'
-                  value={formData.providerType}
-                  onChange={(value: string) =>
-                    handleInputChange('providerType', value as 'oidc' | 'saml')
-                  }
-                  options={[
-                    { label: 'OIDC', value: 'oidc' },
-                    { label: 'SAML', value: 'saml' },
-                  ]}
-                  placeholder='Select provider type'
-                />
-              </SettingRow>
+          <SettingsField
+            label='Provider ID'
+            htmlFor='sso-provider-id'
+            hint={isEditing ? undefined : 'Unique across Sim. Cannot be changed later'}
+            error={
+              showErrors && errors.providerId.length > 0 ? errors.providerId.join(' ') : undefined
+            }
+          >
+            {isEditing ? (
+              <ChipCopyInput
+                id='sso-provider-id'
+                value={formData.providerId}
+                copyLabel='Copy provider ID'
+              />
+            ) : (
+              <ChipCombobox
+                inputProps={{ id: 'sso-provider-id', 'aria-label': 'Provider ID' }}
+                value={formData.providerId}
+                onChange={(value: string) => handleInputChange('providerId', value)}
+                options={PROVIDER_ID_SUGGESTIONS}
+                placeholder='acme-entra'
+                editable
+              />
+            )}
+          </SettingsField>
 
-              <SettingRow
-                label='Provider ID'
-                htmlFor='sso-provider-id'
+          <SettingsField
+            label='Issuer URL'
+            htmlFor='sso-issuer'
+            error={
+              showErrors && errors.issuerUrl.length > 0 ? errors.issuerUrl.join(' ') : undefined
+            }
+          >
+            <ChipInput
+              id='sso-issuer'
+              type='url'
+              placeholder='https://your-identity-provider.com'
+              value={formData.issuerUrl}
+              name='sso_issuer_endpoint'
+              autoComplete='off'
+              autoCapitalize='none'
+              spellCheck={false}
+              readOnly
+              onFocus={(e) => e.target.removeAttribute('readOnly')}
+              onChange={(e) => handleInputChange('issuerUrl', e.target.value)}
+              error={showErrors && errors.issuerUrl.length > 0}
+            />
+          </SettingsField>
+
+          <SettingsField
+            label='Domain'
+            hint='The verified email domain your members use to sign in'
+            htmlFor='sso-domain'
+            error={showErrors && errors.domain.length > 0 ? errors.domain.join(' ') : undefined}
+          >
+            <div className='flex min-w-0 items-center gap-2'>
+              <ChipInput
+                id='sso-domain'
+                type='text'
+                placeholder='company.com'
+                value={formData.domain}
+                name='sso_identity_domain'
+                autoComplete='off'
+                autoCapitalize='none'
+                spellCheck={false}
+                readOnly
+                onFocus={(e) => e.target.removeAttribute('readOnly')}
+                onChange={(e) => handleInputChange('domain', e.target.value)}
+                error={showErrors && errors.domain.length > 0}
+                className='min-w-0 flex-1'
+              />
+              {!existingProvider && (
+                <Chip variant='border-shadow' leftIcon={Globe} onClick={onOpenDomains}>
+                  Manage domains
+                </Chip>
+              )}
+            </div>
+          </SettingsField>
+
+          {formData.providerType === 'oidc' ? (
+            <>
+              <SettingsField
+                label='Client ID'
+                htmlFor='sso-client-id'
                 error={
-                  showErrors && errors.providerId.length > 0
-                    ? errors.providerId.join(' ')
+                  showErrors && errors.clientId.length > 0 ? errors.clientId.join(' ') : undefined
+                }
+              >
+                <ChipInput
+                  id='sso-client-id'
+                  type='text'
+                  value={formData.clientId}
+                  name='sso_client_identifier'
+                  autoComplete='off'
+                  autoCapitalize='none'
+                  spellCheck={false}
+                  readOnly
+                  onFocus={(e) => e.target.removeAttribute('readOnly')}
+                  onChange={(e) => handleInputChange('clientId', e.target.value)}
+                  error={showErrors && errors.clientId.length > 0}
+                />
+              </SettingsField>
+
+              <SettingsField
+                label='Client secret'
+                htmlFor={CLIENT_SECRET_FIELD_ID}
+                hint={
+                  isReplacingClientSecret ? 'Replaces the saved secret when you save' : undefined
+                }
+                error={
+                  showErrors && errors.clientSecret.length > 0
+                    ? errors.clientSecret.join(' ')
                     : undefined
                 }
               >
-                {isEditing ? (
-                  <>
-                    <ChipCopyInput
-                      id='sso-provider-id'
-                      value={formData.providerId}
-                      copyLabel='Copy provider ID'
-                    />
-                    <p className='text-caption text-[var(--text-muted)]'>
-                      Cannot be changed after saving.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <ChipCombobox
-                      inputProps={{ id: 'sso-provider-id', 'aria-label': 'Provider ID' }}
-                      value={formData.providerId}
-                      onChange={(value: string) => handleInputChange('providerId', value)}
-                      options={PROVIDER_ID_SUGGESTIONS}
-                      placeholder='Select or enter a provider ID'
-                      editable
-                    />
-                    <p className='text-caption text-[var(--text-muted)]'>
-                      Unique across Sim, e.g. acme-entra. Cannot be changed later.
-                    </p>
-                  </>
-                )}
-              </SettingRow>
-
-              <SettingRow
-                label='Issuer URL'
-                htmlFor='sso-issuer'
-                error={
-                  showErrors && errors.issuerUrl.length > 0 ? errors.issuerUrl.join(' ') : undefined
-                }
-              >
-                <ChipInput
-                  id='sso-issuer'
-                  type='url'
-                  placeholder='https://your-identity-provider.com'
-                  value={formData.issuerUrl}
-                  name='sso_issuer_endpoint'
-                  autoComplete='off'
-                  autoCapitalize='none'
-                  spellCheck={false}
-                  readOnly
-                  onFocus={(e) => e.target.removeAttribute('readOnly')}
-                  onChange={(e) => handleInputChange('issuerUrl', e.target.value)}
-                  error={showErrors && errors.issuerUrl.length > 0}
+                <ClientSecretField
+                  hasStoredSecret={hasStoredClientSecret}
+                  storedHint={storedClientSecretHint}
+                  isReplacing={isReplacingClientSecret}
+                  onReplace={() => setIsReplacingClientSecret(true)}
+                  onCancelReplace={handleKeepSavedSecret}
+                  value={formData.clientSecret}
+                  onChange={(next) => handleInputChange('clientSecret', next)}
+                  hasError={showErrors && errors.clientSecret.length > 0}
                 />
-              </SettingRow>
+              </SettingsField>
 
-              <SettingRow
-                label='Domain'
-                labelTooltip='The verified email domain your members use to sign in.'
-                htmlFor='sso-domain'
-                error={showErrors && errors.domain.length > 0 ? errors.domain.join(' ') : undefined}
+              <SettingsField
+                label='Scopes'
+                htmlFor='sso-scopes'
+                hint='Comma-separated'
+                error={showErrors && errors.scopes.length > 0 ? errors.scopes.join(' ') : undefined}
               >
                 <ChipInput
-                  id='sso-domain'
+                  id='sso-scopes'
                   type='text'
-                  placeholder='company.com'
-                  value={formData.domain}
-                  name='sso_identity_domain'
+                  placeholder='openid,profile,email'
+                  value={formData.scopes}
                   autoComplete='off'
                   autoCapitalize='none'
                   spellCheck={false}
-                  readOnly
-                  onFocus={(e) => e.target.removeAttribute('readOnly')}
-                  onChange={(e) => handleInputChange('domain', e.target.value)}
-                  error={showErrors && errors.domain.length > 0}
+                  onChange={(e) => handleInputChange('scopes', e.target.value)}
+                  error={showErrors && errors.scopes.length > 0}
                 />
-              </SettingRow>
-
-              {formData.providerType === 'oidc' ? (
-                <>
-                  <SettingRow
-                    label='Client ID'
-                    htmlFor='sso-client-id'
-                    error={
-                      showErrors && errors.clientId.length > 0
-                        ? errors.clientId.join(' ')
-                        : undefined
-                    }
-                  >
-                    <ChipInput
-                      id='sso-client-id'
-                      type='text'
-                      placeholder='Enter client ID'
-                      value={formData.clientId}
-                      name='sso_client_identifier'
-                      autoComplete='off'
-                      autoCapitalize='none'
-                      spellCheck={false}
-                      readOnly
-                      onFocus={(e) => e.target.removeAttribute('readOnly')}
-                      onChange={(e) => handleInputChange('clientId', e.target.value)}
-                      error={showErrors && errors.clientId.length > 0}
-                    />
-                  </SettingRow>
-
-                  <SettingRow
-                    label='Client secret'
-                    htmlFor={CLIENT_SECRET_FIELD_ID}
-                    description={
-                      isReplacingClientSecret
-                        ? 'Replaces the saved secret when you save.'
-                        : undefined
-                    }
-                    error={
-                      showErrors && errors.clientSecret.length > 0
-                        ? errors.clientSecret.join(' ')
-                        : undefined
-                    }
-                  >
-                    <ClientSecretField
-                      hasStoredSecret={hasStoredClientSecret}
-                      storedHint={storedClientSecretHint}
-                      isReplacing={isReplacingClientSecret}
-                      onReplace={() => setIsReplacingClientSecret(true)}
-                      onCancelReplace={handleKeepSavedSecret}
-                      value={formData.clientSecret}
-                      onChange={(next) => handleInputChange('clientSecret', next)}
-                      hasError={showErrors && errors.clientSecret.length > 0}
-                    />
-                  </SettingRow>
-
-                  <div className='flex flex-col gap-2'>
-                    <Chip
-                      onClick={() => setShowAdvanced((value) => !value)}
-                      rightIcon={ChevronDown}
-                      aria-expanded={showAdvanced}
-                      aria-controls='sso-advanced'
-                      className='w-fit'
-                    >
-                      Advanced options
-                    </Chip>
-
-                    <Expandable expanded={showAdvanced}>
-                      <ExpandableContent id='sso-advanced'>
-                        <div className='flex flex-col gap-4.5 pt-2'>
-                          <SettingRow
-                            label='Scopes'
-                            htmlFor='sso-scopes'
-                            error={
-                              showErrors && errors.scopes.length > 0
-                                ? errors.scopes.join(' ')
-                                : undefined
-                            }
-                          >
-                            <ChipInput
-                              id='sso-scopes'
-                              type='text'
-                              placeholder='openid,profile,email'
-                              value={formData.scopes}
-                              autoComplete='off'
-                              autoCapitalize='none'
-                              spellCheck={false}
-                              onChange={(e) => handleInputChange('scopes', e.target.value)}
-                              error={showErrors && errors.scopes.length > 0}
-                            />
-                            <p className='text-caption text-[var(--text-muted)]'>
-                              Comma-separated.
-                            </p>
-                          </SettingRow>
-                          <SettingRow
-                            label='Authorization endpoint'
-                            htmlFor='sso-authorization'
-                            optional
-                          >
-                            <ChipInput
-                              id='sso-authorization'
-                              type='url'
-                              placeholder='Discovered from the issuer'
-                              value={formData.authorizationEndpoint}
-                              autoComplete='off'
-                              autoCapitalize='none'
-                              spellCheck={false}
-                              onChange={(e) =>
-                                handleInputChange('authorizationEndpoint', e.target.value)
-                              }
-                            />
-                          </SettingRow>
-
-                          <SettingRow label='Token endpoint' htmlFor='sso-token' optional>
-                            <ChipInput
-                              id='sso-token'
-                              type='url'
-                              placeholder='Discovered from the issuer'
-                              value={formData.tokenEndpoint}
-                              autoComplete='off'
-                              autoCapitalize='none'
-                              spellCheck={false}
-                              onChange={(e) => handleInputChange('tokenEndpoint', e.target.value)}
-                            />
-                          </SettingRow>
-
-                          <SettingRow label='JWKS endpoint' htmlFor='sso-jwks' optional>
-                            <ChipInput
-                              id='sso-jwks'
-                              type='url'
-                              placeholder='Discovered from the issuer'
-                              value={formData.jwksEndpoint}
-                              autoComplete='off'
-                              autoCapitalize='none'
-                              spellCheck={false}
-                              onChange={(e) => handleInputChange('jwksEndpoint', e.target.value)}
-                            />
-                          </SettingRow>
-                        </div>
-                      </ExpandableContent>
-                    </Expandable>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <SettingRow
-                    label='Entry point URL'
-                    htmlFor='sso-entry-point'
-                    error={
-                      showErrors && errors.entryPoint.length > 0
-                        ? errors.entryPoint.join(' ')
-                        : undefined
-                    }
-                  >
-                    <ChipInput
-                      id='sso-entry-point'
-                      type='url'
-                      placeholder='https://idp.example.com/sso/saml'
-                      value={formData.entryPoint}
-                      autoComplete='off'
-                      autoCapitalize='none'
-                      spellCheck={false}
-                      onChange={(e) => handleInputChange('entryPoint', e.target.value)}
-                      error={showErrors && errors.entryPoint.length > 0}
-                    />
-                  </SettingRow>
-
-                  <SettingRow
-                    label='Identity provider certificate'
-                    htmlFor='sso-cert'
-                    error={showErrors && errors.cert.length > 0 ? errors.cert.join(' ') : undefined}
-                  >
-                    <ChipTextarea
-                      id='sso-cert'
-                      placeholder={'-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----'}
-                      value={formData.cert}
-                      autoComplete='off'
-                      autoCapitalize='none'
-                      spellCheck={false}
-                      onChange={(e) => handleInputChange('cert', e.target.value)}
-                      className='min-h-20'
-                      error={showErrors && errors.cert.length > 0}
-                      rows={3}
-                    />
-                  </SettingRow>
-
-                  <div className='flex flex-col gap-2'>
-                    <Chip
-                      onClick={() => setShowAdvanced((value) => !value)}
-                      rightIcon={ChevronDown}
-                      aria-expanded={showAdvanced}
-                      aria-controls='sso-advanced'
-                      className='w-fit'
-                    >
-                      Advanced options
-                    </Chip>
-
-                    <Expandable expanded={showAdvanced}>
-                      <ExpandableContent id='sso-advanced'>
-                        <div className='flex flex-col gap-4.5 pt-2'>
-                          <SettingRow label='Audience (entity ID)' htmlFor='sso-audience' optional>
-                            <ChipInput
-                              id='sso-audience'
-                              type='text'
-                              placeholder='Enter audience'
-                              value={formData.audience}
-                              autoComplete='off'
-                              autoCapitalize='none'
-                              spellCheck={false}
-                              onChange={(e) => handleInputChange('audience', e.target.value)}
-                            />
-                          </SettingRow>
-
-                          <SettingRow
-                            label='Callback URL override'
-                            htmlFor='sso-callback-override'
-                            optional
-                          >
-                            <ChipInput
-                              id='sso-callback-override'
-                              type='url'
-                              placeholder={`${getBaseUrl()}/api/auth/sso/saml2/callback/provider-id`}
-                              value={formData.callbackUrl}
-                              autoComplete='off'
-                              autoCapitalize='none'
-                              spellCheck={false}
-                              onChange={(e) => handleInputChange('callbackUrl', e.target.value)}
-                            />
-                          </SettingRow>
-
-                          <div className='flex items-center justify-between gap-4'>
-                            <Label htmlFor='sso-signed-assertions'>
-                              Require signed SAML assertions
-                            </Label>
-                            <Switch
-                              id='sso-signed-assertions'
-                              checked={formData.wantAssertionsSigned}
-                              onCheckedChange={(checked) =>
-                                handleInputChange('wantAssertionsSigned', checked)
-                              }
-                            />
-                          </div>
-
-                          <SettingRow label='NameID format' optional>
-                            <ChipSelect
-                              aria-label='NameID format'
-                              align='start'
-                              value={formData.identifierFormat}
-                              onChange={(value: string) =>
-                                handleInputChange('identifierFormat', value)
-                              }
-                              options={[...SAML_NAMEID_FORMATS]}
-                              placeholder='Provider default'
-                            />
-                          </SettingRow>
-
-                          <SettingRow label='IdP metadata XML' htmlFor='sso-metadata' optional>
-                            <ChipTextarea
-                              id='sso-metadata'
-                              placeholder='Paste IdP metadata XML'
-                              value={formData.idpMetadata}
-                              autoComplete='off'
-                              autoCapitalize='none'
-                              spellCheck={false}
-                              onChange={(e) => handleInputChange('idpMetadata', e.target.value)}
-                              className='min-h-15'
-                              rows={2}
-                            />
-                          </SettingRow>
-                        </div>
-                      </ExpandableContent>
-                    </Expandable>
-                  </div>
-                </>
-              )}
-
-              <SettingRow
-                label={isSaml ? 'ACS URL (Reply URL)' : 'Callback URL'}
-                htmlFor='sso-callback-url'
-              >
-                <ChipCopyInput
-                  id='sso-callback-url'
-                  value={callbackUrl}
-                  copyLabel='Copy callback URL'
+              </SettingsField>
+              <SettingsField label='Authorization endpoint (optional)' htmlFor='sso-authorization'>
+                <ChipInput
+                  id='sso-authorization'
+                  type='url'
+                  placeholder='Discovered from the issuer'
+                  value={formData.authorizationEndpoint}
+                  autoComplete='off'
+                  autoCapitalize='none'
+                  spellCheck={false}
+                  onChange={(e) => handleInputChange('authorizationEndpoint', e.target.value)}
                 />
-                <p className='text-caption text-[var(--text-muted)]'>
-                  Add this to your identity provider.
-                </p>
-              </SettingRow>
+              </SettingsField>
 
-              {/** Sim publishes no SP metadata document; these are the values it would carry. */}
-              {isSaml && (
-                <SettingRow label='SP entity ID' htmlFor='sso-entity-id'>
-                  <ChipCopyInput
-                    id='sso-entity-id'
-                    value={getBaseUrl()}
-                    copyLabel='Copy entity ID'
-                  />
-                </SettingRow>
-              )}
+              <SettingsField label='Token endpoint (optional)' htmlFor='sso-token'>
+                <ChipInput
+                  id='sso-token'
+                  type='url'
+                  placeholder='Discovered from the issuer'
+                  value={formData.tokenEndpoint}
+                  autoComplete='off'
+                  autoCapitalize='none'
+                  spellCheck={false}
+                  onChange={(e) => handleInputChange('tokenEndpoint', e.target.value)}
+                />
+              </SettingsField>
 
-              <div className='flex flex-col gap-2'>
-                <Chip
-                  onClick={() => setShowMapping((value) => !value)}
-                  rightIcon={ChevronDown}
-                  aria-expanded={showMapping}
-                  aria-controls='sso-mapping'
-                  className='w-fit'
-                >
-                  Attribute mapping
-                </Chip>
-
-                <Expandable expanded={showMapping}>
-                  <ExpandableContent id='sso-mapping'>
-                    <div className='flex flex-col gap-4.5 pt-2'>
-                      <SettingRow label='Email attribute' htmlFor='sso-email-attribute' optional>
-                        <ChipInput
-                          id='sso-email-attribute'
-                          type='text'
-                          placeholder={mappingDefaults.email}
-                          value={formData.mapEmail}
-                          autoComplete='off'
-                          autoCapitalize='none'
-                          spellCheck={false}
-                          onChange={(e) => handleInputChange('mapEmail', e.target.value)}
-                        />
-                      </SettingRow>
-
-                      <SettingRow label='Name attribute' htmlFor='sso-name-attribute' optional>
-                        <ChipInput
-                          id='sso-name-attribute'
-                          type='text'
-                          placeholder={mappingDefaults.name}
-                          value={formData.mapName}
-                          autoComplete='off'
-                          autoCapitalize='none'
-                          spellCheck={false}
-                          onChange={(e) => handleInputChange('mapName', e.target.value)}
-                        />
-                      </SettingRow>
-
-                      <SettingRow label='User ID attribute' htmlFor='sso-id-attribute' optional>
-                        <ChipInput
-                          id='sso-id-attribute'
-                          type='text'
-                          placeholder={mappingDefaults.id}
-                          value={formData.mapId}
-                          autoComplete='off'
-                          autoCapitalize='none'
-                          spellCheck={false}
-                          onChange={(e) => handleInputChange('mapId', e.target.value)}
-                        />
-                        <p className='text-caption text-[var(--text-muted)]'>
-                          Must be stable and unique per user. Changing it later re-links accounts.
-                        </p>
-                      </SettingRow>
-                    </div>
-                  </ExpandableContent>
-                </Expandable>
-              </div>
-            </div>
-          </SettingsSection>
-
-          <SettingsSection label='First sign-in'>
-            <SettingRow
-              label='On first SSO sign-in'
-              labelTooltip='SCIM provisioning rules can turn off automatic membership.'
-            >
-              <ChipSwitch
-                value={formData.jitProvisioningEnabled ? 'automatic' : 'invite-only'}
-                onChange={(value) =>
-                  handleInputChange('jitProvisioningEnabled', value === 'automatic')
+              <SettingsField label='JWKS endpoint (optional)' htmlFor='sso-jwks'>
+                <ChipInput
+                  id='sso-jwks'
+                  type='url'
+                  placeholder='Discovered from the issuer'
+                  value={formData.jwksEndpoint}
+                  autoComplete='off'
+                  autoCapitalize='none'
+                  spellCheck={false}
+                  onChange={(e) => handleInputChange('jwksEndpoint', e.target.value)}
+                />
+              </SettingsField>
+            </>
+          ) : (
+            <>
+              <SettingsField
+                label='Entry point URL'
+                htmlFor='sso-entry-point'
+                error={
+                  showErrors && errors.entryPoint.length > 0
+                    ? errors.entryPoint.join(' ')
+                    : undefined
                 }
-                aria-label='SSO member provisioning mode'
-                options={[
-                  { value: 'automatic', label: 'Automatic' },
-                  { value: 'invite-only', label: 'Invite only' },
-                ]}
-              />
-              <p className='text-caption text-[var(--text-muted)]'>
-                {firstSignInText(formData.jitProvisioningEnabled, formData.jitSeatClass)}
-              </p>
-            </SettingRow>
-            {formData.jitProvisioningEnabled && !instanceOrganization && (
-              <SettingRow label='Access for new members'>
-                <ChipSwitch
-                  value={formData.jitSeatClass}
-                  onChange={(value) => handleInputChange('jitSeatClass', value)}
-                  aria-label='Access for new SSO members'
-                  options={SEAT_CLASS_OPTIONS}
+              >
+                <ChipInput
+                  id='sso-entry-point'
+                  type='url'
+                  placeholder='https://idp.example.com/sso/saml'
+                  value={formData.entryPoint}
+                  autoComplete='off'
+                  autoCapitalize='none'
+                  spellCheck={false}
+                  onChange={(e) => handleInputChange('entryPoint', e.target.value)}
+                  error={showErrors && errors.entryPoint.length > 0}
                 />
-              </SettingRow>
-            )}
-          </SettingsSection>
-        </fieldset>
-      </form>
-    </>
+              </SettingsField>
+
+              <SettingsField
+                label='Identity provider certificate'
+                htmlFor='sso-cert'
+                error={showErrors && errors.cert.length > 0 ? errors.cert.join(' ') : undefined}
+              >
+                <ChipTextarea
+                  id='sso-cert'
+                  placeholder={'-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----'}
+                  value={formData.cert}
+                  autoComplete='off'
+                  autoCapitalize='none'
+                  spellCheck={false}
+                  onChange={(e) => handleInputChange('cert', e.target.value)}
+                  className='min-h-20'
+                  error={showErrors && errors.cert.length > 0}
+                  rows={3}
+                />
+              </SettingsField>
+
+              <SettingsField label='Audience entity ID (optional)' htmlFor='sso-audience'>
+                <ChipInput
+                  id='sso-audience'
+                  type='text'
+                  value={formData.audience}
+                  autoComplete='off'
+                  autoCapitalize='none'
+                  spellCheck={false}
+                  onChange={(e) => handleInputChange('audience', e.target.value)}
+                />
+              </SettingsField>
+
+              <SettingsField
+                label='Callback URL override (optional)'
+                htmlFor='sso-callback-override'
+              >
+                <ChipInput
+                  id='sso-callback-override'
+                  type='url'
+                  placeholder={`${getBaseUrl()}/api/auth/sso/saml2/callback/provider-id`}
+                  value={formData.callbackUrl}
+                  autoComplete='off'
+                  autoCapitalize='none'
+                  spellCheck={false}
+                  onChange={(e) => handleInputChange('callbackUrl', e.target.value)}
+                />
+              </SettingsField>
+
+              <SettingsRow
+                label='Signed assertions'
+                description='Reject SAML assertions the provider did not sign'
+                htmlFor='sso-signed-assertions'
+              >
+                <Switch
+                  id='sso-signed-assertions'
+                  checked={formData.wantAssertionsSigned}
+                  onCheckedChange={(checked) => handleInputChange('wantAssertionsSigned', checked)}
+                />
+              </SettingsRow>
+
+              <SettingsRow label='NameID format'>
+                <div className='w-45'>
+                  <ChipDropdown
+                    aria-label='NameID format'
+                    align='start'
+                    value={formData.identifierFormat}
+                    onChange={(value: string) => handleInputChange('identifierFormat', value)}
+                    options={[...SAML_NAMEID_FORMATS]}
+                    placeholder='Provider default'
+                    fullWidth
+                    matchTriggerWidth={false}
+                  />
+                </div>
+              </SettingsRow>
+
+              <SettingsField label='IdP metadata XML (optional)' htmlFor='sso-metadata'>
+                <ChipTextarea
+                  id='sso-metadata'
+                  value={formData.idpMetadata}
+                  autoComplete='off'
+                  autoCapitalize='none'
+                  spellCheck={false}
+                  onChange={(e) => handleInputChange('idpMetadata', e.target.value)}
+                  className='min-h-15'
+                  rows={2}
+                />
+              </SettingsField>
+            </>
+          )}
+
+          <SettingsField
+            label={isSaml ? 'ACS URL (Reply URL)' : 'Callback URL'}
+            htmlFor='sso-callback-url'
+          >
+            <ChipCopyInput
+              id='sso-callback-url'
+              value={callbackUrl}
+              copyLabel='Copy callback URL'
+            />
+          </SettingsField>
+
+          {/** Sim publishes no SP metadata document; these are the values it would carry. */}
+          {isSaml && (
+            <SettingsField label='SP entity ID' htmlFor='sso-entity-id'>
+              <ChipCopyInput id='sso-entity-id' value={getBaseUrl()} copyLabel='Copy entity ID' />
+            </SettingsField>
+          )}
+
+          {existingProvider && existingProvider.providerType !== 'saml' && !isSaml && (
+            <SettingsField
+              htmlFor='sso-initiate-login-url'
+              label='Initiate login URL'
+              hint='Add this to your identity provider to open Sim from its app dashboard'
+            >
+              <ChipCopyInput
+                id='sso-initiate-login-url'
+                value={`${getBaseUrl()}/sso/launch/${encodedProviderId}`}
+                copyLabel='Copy initiate login URL'
+              />
+            </SettingsField>
+          )}
+
+          {existingProvider && onMakePrimary && (
+            <SettingsField
+              htmlFor='sso-test-link'
+              label='Test sign-in link'
+              hint={`People at ${existingProvider.domain} still sign in through the primary provider. Share this link to try this one first`}
+            >
+              <ChipCopyInput
+                id='sso-test-link'
+                value={`${getBaseUrl()}/sso?provider=${encodedProviderId}`}
+                copyLabel='Copy test sign-in link'
+              />
+            </SettingsField>
+          )}
+
+          <SettingsField label='Email attribute (optional)' htmlFor='sso-email-attribute'>
+            <ChipInput
+              id='sso-email-attribute'
+              type='text'
+              placeholder={mappingDefaults.email}
+              value={formData.mapEmail}
+              autoComplete='off'
+              autoCapitalize='none'
+              spellCheck={false}
+              onChange={(e) => handleInputChange('mapEmail', e.target.value)}
+            />
+          </SettingsField>
+
+          <SettingsField label='Name attribute (optional)' htmlFor='sso-name-attribute'>
+            <ChipInput
+              id='sso-name-attribute'
+              type='text'
+              placeholder={mappingDefaults.name}
+              value={formData.mapName}
+              autoComplete='off'
+              autoCapitalize='none'
+              spellCheck={false}
+              onChange={(e) => handleInputChange('mapName', e.target.value)}
+            />
+          </SettingsField>
+
+          <SettingsField
+            label='User ID attribute (optional)'
+            htmlFor='sso-id-attribute'
+            hint='Must be stable and unique per user. Changing it later re-links accounts'
+          >
+            <ChipInput
+              id='sso-id-attribute'
+              type='text'
+              placeholder={mappingDefaults.id}
+              value={formData.mapId}
+              autoComplete='off'
+              autoCapitalize='none'
+              spellCheck={false}
+              onChange={(e) => handleInputChange('mapId', e.target.value)}
+            />
+          </SettingsField>
+        </SettingsSection>
+
+        <SettingsSection label='First sign-in'>
+          <SettingsRow
+            label='Join automatically'
+            htmlFor='sso-jit-provisioning'
+            description={firstSignInText(formData.jitProvisioningEnabled, formData.jitSeatClass)}
+          >
+            <Switch
+              id='sso-jit-provisioning'
+              checked={formData.jitProvisioningEnabled}
+              onCheckedChange={(checked) => handleInputChange('jitProvisioningEnabled', checked)}
+            />
+          </SettingsRow>
+          {formData.jitProvisioningEnabled && !instanceOrganization && (
+            <SettingsRow label='Access for new members'>
+              <div className='w-45'>
+                <ChipDropdown
+                  aria-label='Access for new SSO members'
+                  align='start'
+                  value={formData.jitSeatClass}
+                  onChange={(value: string) => handleInputChange('jitSeatClass', value)}
+                  options={[...SEAT_CLASS_OPTIONS]}
+                  fullWidth
+                />
+              </div>
+            </SettingsRow>
+          )}
+        </SettingsSection>
+      </fieldset>
+    </form>
   )
 }

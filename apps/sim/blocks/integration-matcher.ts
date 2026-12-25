@@ -103,7 +103,7 @@ export function getIntegrationMatcher(): IntegrationMatcher {
  * that should chip must opt in here. Idempotent: names already prefixed with
  * `@` are left untouched.
  */
-export function mentionifyIntegrations(text: string): string {
+function mentionifyIntegrations(text: string): string {
   const { regex } = getIntegrationMatcher()
   if (!regex || !text) return text
   return text.replace(regex, (match: string, _name: string, offset: number) =>
@@ -112,7 +112,7 @@ export function mentionifyIntegrations(text: string): string {
 }
 
 /**
- * Stores a CURATED prompt (a suggested action, template, or showcase CTA — never
+ * Stores a CURATED prompt (a template or showcase CTA — never
  * free-form user prose) for the home chat input to consume after navigation,
  * running it through {@link mentionifyIntegrations} first so its integration
  * names chip with brand icons on arrival.

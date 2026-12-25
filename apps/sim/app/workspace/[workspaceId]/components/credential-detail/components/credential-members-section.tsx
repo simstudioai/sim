@@ -1,25 +1,30 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, toast } from '@sim/emcn'
+import { ChipConfirmModal } from '@sim/emcn'
+import { LogOut } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import {
   credentialRoleLockReason,
   MEMBER_ROLE_OPTIONS,
   type MemberRole,
-  MemberRow,
-  type MemberRowAction,
 } from '@/components/permissions'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import type { RowAction } from '@/components/settings/settings-row-actions'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
+import { RoleSelect } from '@/app/workspace/[workspaceId]/settings/components/team-management/components/role-select/role-select'
 import {
   useLeaveCredential,
   useRemoveWorkspaceCredentialMember,
   useUpsertWorkspaceCredentialMember,
   useWorkspaceCredentialMembers,
 } from '@/hooks/queries/credentials'
-import { DetailSection } from './detail-section'
 
 const logger = createLogger('CredentialMembersSection')
 
@@ -45,13 +50,16 @@ export function CredentialMembersSection({
 }: CredentialMembersSectionProps) {
   const router = useRouter()
   const { data: session } = useSession()
-  const { data: members = [], isPending: membersLoading } =
-    useWorkspaceCredentialMembers(credentialId)
+  const roster = useWorkspaceCredentialMembers(credentialId)
+  const members = roster.data ?? []
   const upsertMember = useUpsertWorkspaceCredentialMember()
   const removeMember = useRemoveWorkspaceCredentialMember()
   const leaveCredential = useLeaveCredential()
 
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false)
+  const [pendingRemoval, setPendingRemoval] = useState<{ userId: string; name: string } | null>(
+    null
+  )
 
   const viewerId = session?.user?.id
   const activeMembers = members.filter((member) => member.status === 'active')
@@ -64,97 +72,120 @@ export function CredentialMembersSection({
     try {
       await upsertMember.mutateAsync({ credentialId, userId, role })
     } catch (error) {
-      toast.error('Failed to update role', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
+      toastError("Couldn't update role", error)
       logger.error('Failed to change member role', error)
     }
   }
 
-  const handleRemoveMember = async (userId: string) => {
-    try {
-      await removeMember.mutateAsync({ credentialId, userId })
-    } catch (error) {
-      toast.error('Failed to remove member', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
-      logger.error('Failed to remove credential member', error)
-    }
+  const handleConfirmLeave = async () => {
+    await leaveCredential.mutateAsync(credentialId)
+    router.push(leaveHref)
   }
 
-  const handleConfirmLeave = async () => {
-    try {
-      await leaveCredential.mutateAsync(credentialId)
-      setIsLeaveConfirmOpen(false)
-      router.push(leaveHref)
-    } catch (error) {
-      toast.error('Failed to leave credential', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
-      logger.error('Failed to leave credential', error)
-    }
-  }
+  const loadError = roster.error && (
+    <QueryLoadError query={roster} fallback="Couldn't load members" />
+  )
+
+  if (isBlockingQueryError(roster)) return loadError
+  if (!roster.data) return null
 
   return (
-    <DetailSection title={`Members (${activeMembers.length})`}>
-      {membersLoading ? null : (
-        <div className='flex flex-col gap-2'>
-          {activeMembers.map((member) => {
-            const lockReason = credentialRoleLockReason(member.roleSource)
-            const roleLocked =
-              member.role === 'admin' &&
-              member.roleSource !== 'workspace-admin' &&
-              explicitAdminCount <= 1
-            const actionDisabled = roleLocked || lockReason !== null
-            const action: MemberRowAction | null =
-              member.userId === viewerId
-                ? {
+    <>
+      {loadError}
+      <SettingsList title='Members'>
+        {activeMembers.map((member) => {
+          const lockReason = credentialRoleLockReason(member.roleSource)
+          const roleLocked =
+            member.role === 'admin' &&
+            member.roleSource !== 'workspace-admin' &&
+            explicitAdminCount <= 1
+          const actionDisabled = roleLocked || lockReason !== null
+          const actions: RowAction[] =
+            member.userId === viewerId
+              ? [
+                  {
                     label: 'Leave',
+                    icon: LogOut,
+                    destructive: true,
                     disabled: actionDisabled,
                     disabledReason:
                       lockReason ??
-                      (roleLocked ? 'Make someone else an admin before leaving' : null),
+                      (roleLocked ? 'Make someone else an admin before leaving' : undefined),
                     onSelect: () => setIsLeaveConfirmOpen(true),
+                  },
+                ]
+              : isAdmin
+                ? [
+                    deleteAction(
+                      () =>
+                        setPendingRemoval({
+                          userId: member.userId,
+                          name: member.userName || member.userEmail || 'this member',
+                        }),
+                      { label: 'Remove', disabled: actionDisabled }
+                    ),
+                  ]
+                : []
+          return (
+            <MemberRow
+              key={member.id}
+              name={member.userName}
+              email={member.userEmail ?? member.userId}
+              image={member.userImage}
+              role={
+                <RoleSelect
+                  value={member.role}
+                  options={MEMBER_ROLE_OPTIONS}
+                  editable={isAdmin && !actionDisabled}
+                  lockReason={lockReason}
+                  pending={
+                    upsertMember.isPending && upsertMember.variables?.userId === member.userId
                   }
-                : isAdmin
-                  ? {
-                      label: 'Remove',
-                      disabled: actionDisabled,
-                      onSelect: () => handleRemoveMember(member.userId),
-                    }
-                  : null
-            return (
-              <MemberRow
-                key={member.id}
-                member={{ ...member, userImage: member.userImage ?? null }}
-                roleOptions={MEMBER_ROLE_OPTIONS}
-                lockReason={lockReason}
-                showActions={showActions}
-                action={action}
-                roleDisabled={!isAdmin || actionDisabled}
-                onRoleChange={(role) => handleChangeMemberRole(member.userId, role)}
-              />
-            )
-          })}
-        </div>
-      )}
+                  onChange={(role) => handleChangeMemberRole(member.userId, role as MemberRole)}
+                  aria-label={`Role of ${member.userEmail ?? member.userName ?? member.userId}`}
+                />
+              }
+              actions={showActions ? actions : undefined}
+            />
+          )
+        })}
+      </SettingsList>
+
+      <ChipConfirmModal
+        open={pendingRemoval !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRemoval(null)
+        }}
+        title='Remove member'
+        text={[
+          { text: pendingRemoval?.name ?? 'This member', bold: true },
+          ' loses access to ',
+          { text: credentialName, bold: true },
+        ]}
+        confirm={{
+          label: 'Remove',
+          onClick: () =>
+            pendingRemoval &&
+            removeMember.mutateAsync({ credentialId, userId: pendingRemoval.userId }),
+          pendingLabel: 'Removing…',
+        }}
+      />
 
       <ChipConfirmModal
         open={isLeaveConfirmOpen}
         onOpenChange={setIsLeaveConfirmOpen}
         title='Leave credential'
         text={[
-          'Leave ',
+          'You lose access to ',
           { text: credentialName, bold: true },
-          '? You will lose access until an admin adds you back.',
+          ' until an admin adds you back',
         ]}
         confirm={{
           label: 'Leave',
           onClick: handleConfirmLeave,
-          pending: leaveCredential.isPending,
-          pendingLabel: 'Leaving...',
+          pendingLabel: 'Leaving…',
         }}
       />
-    </DetailSection>
+    </>
   )
 }

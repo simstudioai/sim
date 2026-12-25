@@ -1,11 +1,14 @@
 'use client'
 
-import { Chip, ChipLink } from '@sim/emcn'
+import { ChipLink } from '@sim/emcn'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
+import { ResourceLoadError } from '@/components/resource-states'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { ExtensionChat } from '@/app/extension/[workspaceId]/chat'
 import ExtensionLoading from '@/app/extension/loading'
+import { ExtensionNotice } from '@/app/extension/notice'
 import { ExtensionSessionExpired } from '@/app/extension/providers'
+import { ExtensionUnavailable } from '@/app/extension/unavailable'
 import { ChatPlanModal } from '@/app/workspace/[workspaceId]/home/components/chat-plan-modal'
 import { BlockVisibilityLoader } from '@/app/workspace/[workspaceId]/providers/block-visibility-loader'
 import { CustomBlocksLoader } from '@/app/workspace/[workspaceId]/providers/custom-blocks-loader'
@@ -24,29 +27,36 @@ interface ExtensionWorkspaceProps {
 }
 
 export function ExtensionWorkspace({ workspaceId }: ExtensionWorkspaceProps) {
-  const { data, isPending, error, refetch } = useWorkspaceHostContextQuery(workspaceId, {
-    refetchInterval: WORKSPACE_HOST_CONTEXT_STALE_TIME,
-    refetchOnWindowFocus: true,
-  })
+  const { data, isPending, isFetching, error, refetch } = useWorkspaceHostContextQuery(
+    workspaceId,
+    {
+      refetchInterval: WORKSPACE_HOST_CONTEXT_STALE_TIME,
+      refetchOnWindowFocus: true,
+    }
+  )
   if (isApiClientError(error) && error.status === 401) return <ExtensionSessionExpired />
   if (isPending) return <ExtensionLoading />
   const accessDenied = isApiClientError(error) && (error.status === 403 || error.status === 404)
-  if (accessDenied || !data) {
+  if (accessDenied) return <ExtensionUnavailable scope='workspace' onRetry={() => void refetch()} />
+  const loadError = error && (
+    <ResourceLoadError
+      message="Couldn't load this workspace"
+      onRetry={() => void refetch()}
+      isRetrying={isFetching}
+    />
+  )
+  if (!data) {
     return (
-      <main className='flex h-dvh flex-col items-center justify-center gap-4 bg-[var(--bg)] p-6 text-small text-[var(--text-body)]'>
-        <p>This workspace is unavailable.</p>
-        <Chip onClick={() => void refetch()}>Retry</Chip>
-        <ChipLink href='/extension'>Choose another workspace</ChipLink>
+      <main className='flex h-dvh flex-col gap-3 bg-[var(--bg)] p-3'>
+        {loadError}
+        <ChipLink href='/extension' className='self-start'>
+          Choose another workspace
+        </ChipLink>
       </main>
     )
   }
-  if (data.deployment?.chatEnabled === false) {
-    return (
-      <main className='flex h-dvh items-center justify-center bg-[var(--bg)] p-6 text-small text-[var(--text-muted)]'>
-        Chat is not enabled.
-      </main>
-    )
-  }
+  if (data.deployment?.chatEnabled === false)
+    return <ExtensionNotice title='Chat is not enabled' loadError={loadError} />
   return (
     <WorkspaceHostProvider workspaceId={workspaceId} initialContext={data}>
       <WorkspacePermissionsProvider workspaceId={workspaceId}>
@@ -59,7 +69,11 @@ export function ExtensionWorkspace({ workspaceId }: ExtensionWorkspaceProps) {
           configKey='hideCopilot'
           navigationAction={<ChipLink href='/extension'>Back to chat</ChipLink>}
         >
-          <ExtensionChat workspaceId={workspaceId} workspaceName={data.workspace.name} />
+          <ExtensionChat
+            workspaceId={workspaceId}
+            workspaceName={data.workspace.name}
+            loadError={loadError}
+          />
         </PermissionAccessBoundary>
         <ChatPlanModal />
       </WorkspacePermissionsProvider>

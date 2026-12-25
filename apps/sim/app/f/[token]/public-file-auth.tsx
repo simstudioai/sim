@@ -38,7 +38,7 @@ export function PublicFileAuth({ token }: PublicFileAuthProps) {
   }
 
   return (
-    <PublicFileAuthShell title='Password required' subtitle='This file is password-protected'>
+    <PublicFileAuthShell title='Password required'>
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -54,7 +54,6 @@ export function PublicFileAuth({ token }: PublicFileAuthProps) {
             autoComplete='current-password'
             autoCapitalize='none'
             autoCorrect='off'
-            placeholder='Enter password'
             value={password}
             disabled={authenticate.isPending}
             error={Boolean(error)}
@@ -67,7 +66,7 @@ export function PublicFileAuth({ token }: PublicFileAuthProps) {
         <AuthSubmitButton
           disabled={!password.trim()}
           loading={authenticate.isPending}
-          loadingLabel='Authenticating...'
+          loadingLabel='Authenticating…'
         >
           Continue
         </AuthSubmitButton>

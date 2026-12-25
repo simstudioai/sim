@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
-import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { collectSelectedFolders } from '@/lib/folders/tree'
+import { saveBlob } from '@/lib/uploads/client/download'
 import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
 import { toastFailedItems } from '@/app/workspace/[workspaceId]/w/hooks/toast-failed-items'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
@@ -57,8 +57,7 @@ export function useExportSelection({ workspaceId, onSuccess }: UseExportSelectio
       setIsExporting(true)
       try {
         if (!workspaceIdRef.current) return
-        const { downloadFile, exportFolderToZip, fetchWorkflowsForExport } =
-          await loadImportExport()
+        const { exportFolderToZip, fetchWorkflowsForExport } = await loadImportExport()
         const folders = collectSelectedFolders(folderIds, getFolderMap(workspaceIdRef.current))
         const exportedFolderIds = new Set(folders.map((folder) => folder.id))
         const selectedWorkflowIds = new Set(workflowIds)
@@ -89,7 +88,7 @@ export function useExportSelection({ workspaceId, onSuccess }: UseExportSelectio
         toastFailedItems('export', failed, workflowsToExport.length)
         if (failed.length === workflowsToExport.length) return
 
-        downloadFile(zipBlob, `${exportName}.zip`, 'application/zip')
+        saveBlob(zipBlob, `${exportName}.zip`)
 
         const { clearSelection, clearFolderSelection } = useFolderStore.getState()
         clearSelection()
@@ -103,9 +102,7 @@ export function useExportSelection({ workspaceId, onSuccess }: UseExportSelectio
         onSuccessRef.current?.()
       } catch (error) {
         logger.error('Error exporting selection:', { error })
-        toast.error('Failed to export', {
-          description: getErrorMessage(error, 'Try again.'),
-        })
+        toastError("Couldn't export", error)
       } finally {
         setIsExporting(false)
       }

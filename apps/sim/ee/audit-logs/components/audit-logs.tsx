@@ -1,36 +1,36 @@
 'use client'
 
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import {
   Badge,
   Button,
-  Calendar,
   Chip,
-  ChipCombobox,
-  ChipInput,
-  ChipSelect,
+  ChipDropdown,
   type ComboboxOption,
+  EmptyLine,
   OverflowText,
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
   toast,
 } from '@sim/emcn'
-import { Download, RefreshCw, Search, X } from '@sim/emcn/icons'
+import { Download, RefreshCw, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { formatDateTime } from '@sim/utils/formatting'
+import { formatCount, formatDateTime } from '@sim/utils/formatting'
 import { isRecordLike } from '@sim/utils/object'
 import { useQueryStates } from 'nuqs'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { AuditLogPage } from '@/lib/api/contracts/audit-logs'
-import { formatDateShort } from '@/lib/core/utils/date-display'
+import { saveBlob } from '@/lib/uploads/client/download'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import type { EnterpriseAuditLogEntry } from '@/app/api/v1/audit-logs/format'
+import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
 import {
   ActivityLog,
   type ActivityLogEntry,
 } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useOrganizationWorkspace } from '@/ee/access-control/hooks/permission-groups'
 import { RESOURCE_TYPE_OPTIONS } from '@/ee/audit-logs/constants'
@@ -50,8 +50,6 @@ import type { TimeRange } from '@/stores/logs/filters/types'
 
 const logger = createLogger('AuditLogs')
 
-const REFRESH_SPINNER_DURATION_MS = 1000
-
 /** Trimmed to the most commonly used granularities so the menu fits without scrolling. */
 const TIME_RANGE_OPTIONS: ComboboxOption[] = [
   { value: 'All time', label: 'All time' },
@@ -64,15 +62,37 @@ const TIME_RANGE_OPTIONS: ComboboxOption[] = [
   { value: 'Custom range', label: 'Custom range' },
 ]
 
+/** `workspace_file` → `Workspace File`; `environment` reads `Secret`, the product's name for it. */
 function formatResourceType(type: string): string {
   return type
     .split('_')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .map((w) => (w === 'environment' ? 'Secret' : w.charAt(0).toUpperCase() + w.slice(1)))
     .join(' ')
 }
 
+/**
+ * Words an event name spells in lower case that read as acronyms or brands, or that the product
+ * calls something else (`environment` events are changes to secrets).
+ */
+const ACTION_WORDS: Readonly<Record<string, string>> = {
+  api: 'API',
+  aws: 'AWS',
+  byok: 'BYOK',
+  environment: 'secret',
+  mcp: 'MCP',
+  oauth: 'OAuth',
+  scim: 'SCIM',
+  sso: 'SSO',
+}
+
+/** `personal_api_key.created` → `Personal API key created`. */
 function formatAction(action: string): string {
-  return action.replace(/[._]/g, ' ')
+  const words = action
+    .split(/[._]/)
+    .filter(Boolean)
+    .map((word) => ACTION_WORDS[word] ?? word)
+  const label = words.join(' ')
+  return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
 function formatMetadataLabel(key: string): string {
@@ -85,7 +105,7 @@ function formatMetadataLabel(key: string): string {
 function formatPrimitiveValue(value: string | number | boolean | null): string {
   if (value === null) return '-'
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
-  if (typeof value === 'number') return value.toLocaleString()
+  if (typeof value === 'number') return formatCount(value)
   return value
 }
 
@@ -113,7 +133,7 @@ function renderMetadataValue(value: unknown) {
     }
 
     return (
-      <pre className='min-w-0 flex-1 overflow-x-auto text-xs break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
+      <pre className='min-w-0 flex-1 overflow-x-auto text-caption break-all whitespace-pre-wrap text-[var(--text-muted)]'>
         {JSON.stringify(value, null, 2)}
       </pre>
     )
@@ -142,14 +162,14 @@ function renderMetadataValue(value: unknown) {
     }
 
     return (
-      <pre className='min-w-0 flex-1 overflow-x-auto text-xs break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
+      <pre className='min-w-0 flex-1 overflow-x-auto text-caption break-all whitespace-pre-wrap text-[var(--text-muted)]'>
         {JSON.stringify(value, null, 2)}
       </pre>
     )
   }
 
   return (
-    <pre className='min-w-0 flex-1 overflow-x-auto text-xs break-all whitespace-pre-wrap text-[var(--text-secondary)]'>
+    <pre className='min-w-0 flex-1 overflow-x-auto text-caption break-all whitespace-pre-wrap text-[var(--text-muted)]'>
       {JSON.stringify(value, null, 2)}
     </pre>
   )
@@ -173,10 +193,9 @@ interface ActionBadgeProps {
 
 function ActionBadge({ action }: ActionBadgeProps) {
   const [, verb] = action.split('.')
-  const variant =
-    verb === 'deleted' || verb === 'removed' || verb === 'revoked' ? 'red' : 'gray-secondary'
+  const variant = verb === 'deleted' || verb === 'removed' || verb === 'revoked' ? 'red' : 'gray'
   return (
-    <Badge variant={variant} size='sm' className='shrink-0'>
+    <Badge variant={variant} className='shrink-0'>
       {formatAction(action)}
     </Badge>
   )
@@ -188,7 +207,7 @@ function auditLogDetails(entry: EnterpriseAuditLogEntry): ReactNode {
   return (
     <>
       <div className='flex gap-2'>
-        <span className='w-[100px] shrink-0 text-[var(--text-muted)]'>Resource</span>
+        <span className='w-25 shrink-0 text-[var(--text-muted)]'>Resource</span>
         <span className='text-[var(--text-primary)]'>
           {formatResourceType(entry.resourceType)}
           {entry.resourceId && (
@@ -198,12 +217,12 @@ function auditLogDetails(entry: EnterpriseAuditLogEntry): ReactNode {
       </div>
       {entry.resourceName && (
         <div className='flex gap-2'>
-          <span className='w-[100px] shrink-0 text-[var(--text-muted)]'>Name</span>
+          <span className='w-25 shrink-0 text-[var(--text-muted)]'>Name</span>
           <span className='text-[var(--text-primary)]'>{entry.resourceName}</span>
         </div>
       )}
       <div className='flex gap-2'>
-        <span className='w-[100px] shrink-0 text-[var(--text-muted)]'>Actor</span>
+        <span className='w-25 shrink-0 text-[var(--text-muted)]'>Actor</span>
         <span className='text-[var(--text-primary)]'>
           {entry.actorName || 'Unknown'}
           {entry.actorEmail && (
@@ -213,15 +232,13 @@ function auditLogDetails(entry: EnterpriseAuditLogEntry): ReactNode {
       </div>
       {entry.description && (
         <div className='flex gap-2'>
-          <span className='w-[100px] shrink-0 text-[var(--text-muted)]'>Description</span>
+          <span className='w-25 shrink-0 text-[var(--text-muted)]'>Description</span>
           <span className='text-[var(--text-primary)]'>{entry.description}</span>
         </div>
       )}
       {metadataEntries.map(([key, value]) => (
         <div key={key} className='flex gap-2'>
-          <span className='w-[100px] shrink-0 text-[var(--text-muted)]'>
-            {formatMetadataLabel(key)}
-          </span>
+          <span className='w-25 shrink-0 text-[var(--text-muted)]'>{formatMetadataLabel(key)}</span>
           <div className='min-w-0 flex-1'>{renderMetadataValue(value)}</div>
         </div>
       ))}
@@ -265,7 +282,10 @@ export function presentableAuditEntries(
 
 export function AuditLogs({ organizationId }: AuditLogsProps) {
   const [urlFilters, setUrlFilters] = useQueryStates(auditLogFilterParsers, auditLogFilterUrlKeys)
-  const { types: selectedTypes } = urlFilters
+  /** Types from a link that no option offers are dropped, so the chip never says "All types" over a hidden filter. */
+  const selectedTypes = urlFilters.types.filter((type) =>
+    RESOURCE_TYPE_OPTIONS.some((option) => option.value === type)
+  )
   const customStartDate = urlFilters.startDate ?? ''
   const customEndDate = urlFilters.endDate ?? ''
   /**
@@ -286,21 +306,9 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
   const scopedWorkspaceQuery = useOrganizationWorkspace(organizationId, workspaceScope)
   const scopedWorkspace = scopedWorkspaceQuery.data ?? undefined
 
-  const [datePickerOpen, setDatePickerOpen] = useState(false)
-  const dateRangeAppliedRef = useRef(false)
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const debouncedSearch = useDebounce(searchTerm, SEARCH_DEBOUNCE_MS).trim()
-  const [isVisuallyRefreshing, setIsVisuallyRefreshing] = useState(false)
-  const refreshTimersRef = useRef<Set<number> | null>(null)
-  refreshTimersRef.current ??= new Set<number>()
-  const refreshTimers = refreshTimersRef.current
   const [isExporting, setIsExporting] = useState(false)
-
-  useEffect(() => {
-    return () => {
-      for (const timerId of refreshTimers) window.clearTimeout(timerId)
-    }
-  }, [refreshTimers])
 
   /*
     Not memoized: this object is only ever hashed, never compared by identity — React
@@ -353,62 +361,31 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
   /** The feed can answer the scope the URL asks for — the gate on reading or exporting. */
   const isScopeAnswerable =
     !isWorkspaceScopePending && !isWorkspaceScopeUnresolved && !isWorkspaceScopeUnavailable
+  const auditLogs = useAuditLogs(
+    organizationId,
+    filters,
+    !isWorkspaceScopePending && !isWorkspaceScopeUnresolved
+  )
   const {
-    data,
+    error,
     isLoading,
+    isFetching,
     isPlaceholderData,
     isFetchingNextPage,
+    isFetchNextPageError,
     hasNextPage,
     fetchNextPage,
     refetch,
-  } = useAuditLogs(organizationId, filters, !isWorkspaceScopePending && !isWorkspaceScopeUnresolved)
+  } = auditLogs
+  const loadBlocked = isBlockingQueryError(auditLogs)
+  const data = loadBlocked ? undefined : auditLogs.data
 
   const allEntries = useMemo(
     () => presentableAuditEntries(data?.pages, isScopeAnswerable),
     [data, isScopeAnswerable]
   )
 
-  const typeDisplayLabel =
-    selectedTypes.length === 0
-      ? 'All types'
-      : selectedTypes.length === 1
-        ? RESOURCE_TYPE_OPTIONS.find((t) => t.value === selectedTypes[0])?.label || '1 selected'
-        : `${selectedTypes.length} types`
-
-  const timeDisplayLabel =
-    timeRange === 'Custom range' && customStartDate && customEndDate
-      ? `${formatDateShort(customStartDate)} - ${formatDateShort(customEndDate)}`
-      : timeRange
-
-  const handleTimeRangeChange = (value: string) => {
-    if (value === 'Custom range') {
-      setDatePickerOpen(true)
-    } else {
-      void setUrlFilters({ timeRange: value as TimeRange, startDate: null, endDate: null })
-    }
-  }
-
-  const handleDateRangeApply = (start: string, end: string) => {
-    dateRangeAppliedRef.current = true
-    void setUrlFilters({ timeRange: 'Custom range', startDate: start, endDate: end })
-    setDatePickerOpen(false)
-  }
-
-  /**
-   * Cancel is a pure close: the URL only ever holds 'Custom range' after Apply
-   * wrote both bounds atomically, so there is never a pending state to revert.
-   */
-  const handleDatePickerCancel = () => {
-    setDatePickerOpen(false)
-  }
-
   const handleRefresh = () => {
-    setIsVisuallyRefreshing(true)
-    const timerId = window.setTimeout(() => {
-      setIsVisuallyRefreshing(false)
-      refreshTimers.delete(timerId)
-    }, REFRESH_SPINNER_DURATION_MS)
-    refreshTimers.add(timerId)
     const pending: Promise<unknown>[] = []
     /*
       `refetch` ignores `enabled`, so this has to repeat the gate. While the scope is
@@ -427,14 +404,6 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
     })
   }
 
-  const handleLoadMore = () => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage().catch((error: unknown) => {
-        logger.error('Failed to load more audit logs', { error })
-      })
-    }
-  }
-
   const handleExportCsv = async () => {
     setIsExporting(true)
     try {
@@ -451,22 +420,18 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
       // boundary-raw-fetch: downloads a CSV blob and reads a response header before saving — a plain anchor navigation can't do either
       const response = await fetch(`/api/audit-logs/export?${params.toString()}`)
       if (!response.ok) {
-        toast.error('Failed to export audit logs')
+        toast.error("Couldn't export audit logs")
         return
       }
       if (response.headers.get('X-Export-Truncated') === '1') {
-        toast.info('Export cut short. Narrow the date range to get everything.')
+        toast.info('Export cut short', {
+          description: 'Narrow the date range to get everything',
+        })
       }
 
-      const blob = await response.blob()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
+      saveBlob(await response.blob(), `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`)
+    } catch (error) {
+      toastError("Couldn't export audit logs", error)
     } finally {
       setIsExporting(false)
     }
@@ -476,7 +441,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
     <SettingsPanel
       actions={[
         {
-          text: 'Export',
+          label: 'Export',
           icon: Download,
           onSelect: () => void handleExportCsv(),
           /*
@@ -488,127 +453,116 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
             !isScopeAnswerable || allEntries.length === 0 || isExporting || isPlaceholderData,
         },
       ]}
-    >
-      <div className='flex items-center gap-2'>
-        <ChipInput
-          icon={Search}
-          className='min-w-0 flex-1'
-          placeholder='Search audit logs...'
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-        <ChipSelect
-          options={RESOURCE_TYPE_OPTIONS}
-          multiSelect
-          multiSelectValues={selectedTypes}
-          onMultiSelectChange={(values) => void setUrlFilters({ types: values })}
-          placeholder='All types'
-          displayLabel={typeDisplayLabel}
-          searchable
-          searchPlaceholder='Search types...'
-          showAllOption
-          allOptionLabel='All types'
-          align='start'
-        />
-        {workspaceScope && (
-          /*
-            A deep-linked scope, not a picker: the organization can hold hundreds of
-            workspaces, so this narrows the feed only when a link asks it to and
-            offers exactly one action — take it back off. Trailing `X` and a bounded
-            width, matching the app's other removable filter chips; the label names
-            the dimension because a bare workspace name gives no clue what it scopes.
-          */
-          <Chip
-            rightIcon={X}
-            onClick={() => void setUrlFilters({ workspace: null })}
-            aria-label='Clear the workspace filter'
-            className='max-w-[280px] shrink-0'
-          >
-            {/* Rendered for an unresolved scope too, or a bad link would leave the
-                feed closed with no control to reopen it. */}
-            <OverflowText
-              label={`Workspace: ${scopedWorkspace?.name ?? (isWorkspaceScopeUnavailable ? 'unavailable' : 'not found')}`}
-              className='block min-w-0'
+      search={{
+        value: searchTerm,
+        onChange: setSearchTerm,
+        placeholder: 'Search audit logs…',
+        trailing: (
+          <>
+            <ChipDropdown
+              variant='ghost'
+              aria-label='Resource types'
+              options={RESOURCE_TYPE_OPTIONS}
+              multiple
+              value={selectedTypes}
+              onChange={(values) => void setUrlFilters({ types: values })}
+              searchable
+              searchPlaceholder='Search types…'
+              showAllOption
+              allLabel='All types'
+              align='start'
+              matchTriggerWidth={false}
             />
-          </Chip>
-        )}
-        <div className='relative'>
-          {/* ChipCombobox (Radix Popover, non-modal), not ChipSelect (Radix
-              DropdownMenu, modal by default) — a modal trigger closing in the
-              same tick that opens the Calendar popover below traps it behind
-              the modal's focus lock, so "Custom range" silently did nothing. */}
-          <ChipCombobox
-            options={TIME_RANGE_OPTIONS}
-            value={timeRange}
-            onChange={handleTimeRangeChange}
-            placeholder='All time'
-            overlayLabel={timeDisplayLabel}
-            overlayContent={timeDisplayLabel}
-            maxHeight={320}
-            align='start'
-          />
-          <Popover
-            open={datePickerOpen}
-            onOpenChange={(isOpen) => {
-              if (!isOpen) {
-                if (dateRangeAppliedRef.current) {
-                  dateRangeAppliedRef.current = false
-                } else {
-                  handleDatePickerCancel()
-                }
+            {workspaceScope && (
+              /*
+                A deep-linked scope, not a picker: the organization can hold hundreds of
+                workspaces, so this narrows the feed only when a link asks it to and
+                offers exactly one action — take it back off. Trailing `X` and a bounded
+                width, matching the app's other removable filter chips; the label names
+                the dimension because a bare workspace name gives no clue what it scopes.
+              */
+              <Chip
+                rightIcon={X}
+                onClick={() => void setUrlFilters({ workspace: null })}
+                aria-label='Clear the workspace filter'
+                className='max-w-70 shrink-0'
+              >
+                {/* Rendered for an unresolved scope too, or a bad link would leave the
+                    feed closed with no control to reopen it. */}
+                <OverflowText
+                  label={`Workspace: ${scopedWorkspace?.name ?? (isWorkspaceScopeUnavailable ? 'unavailable' : 'not found')}`}
+                  className='block min-w-0'
+                />
+              </Chip>
+            )}
+            <DateRangeFilter
+              options={TIME_RANGE_OPTIONS}
+              variant='ghost'
+              customValue='Custom range'
+              value={timeRange}
+              startDate={customStartDate}
+              endDate={customEndDate}
+              showTime
+              onPresetChange={(value) =>
+                void setUrlFilters({
+                  timeRange: value as TimeRange,
+                  startDate: null,
+                  endDate: null,
+                })
               }
-            }}
-          >
-            <PopoverAnchor className='pointer-events-none absolute inset-0' />
-            <PopoverContent align='start' sideOffset={4} className='w-auto p-0'>
-              <Calendar
-                mode='range'
-                showTime
-                startDate={customStartDate}
-                endDate={customEndDate}
-                onRangeChange={handleDateRangeApply}
-                onCancel={handleDatePickerCancel}
-              />
-            </PopoverContent>
-          </Popover>
-        </div>
-        <Button
-          variant='ghost'
-          onClick={handleRefresh}
-          disabled={isVisuallyRefreshing}
-          aria-label='Refresh audit logs'
-        >
-          <RefreshCw animate={isVisuallyRefreshing} className='size-[14px]' />
-        </Button>
-      </div>
-
-      <ActivityLog
-        entries={allEntries.map(toActivityEntry)}
-        emptyState={
-          isLoading || isWorkspaceScopePending ? undefined : isWorkspaceScopeUnavailable ? (
-            <SettingsEmptyState>
-              Failed to load that workspace. Refresh to try again.
-            </SettingsEmptyState>
-          ) : isWorkspaceScopeUnresolved ? (
-            <SettingsEmptyState>
-              That workspace is not part of this organization.
-            </SettingsEmptyState>
-          ) : debouncedSearch ? (
-            <SettingsEmptyState variant='inline'>No audit logs found</SettingsEmptyState>
-          ) : (
-            <SettingsEmptyState>No audit logs found</SettingsEmptyState>
-          )
-        }
-        footer={
-          hasNextPage ? (
-            <div className='flex justify-center py-4'>
-              <Button variant='ghost' onClick={handleLoadMore} disabled={isFetchingNextPage}>
-                {isFetchingNextPage ? 'Loading...' : 'Load more'}
-              </Button>
-            </div>
-          ) : undefined
-        }
-      />
+              onRangeChange={(start, end) =>
+                void setUrlFilters({ timeRange: 'Custom range', startDate: start, endDate: end })
+              }
+            />
+            <Button
+              variant='quiet'
+              size='icon'
+              onClick={handleRefresh}
+              aria-label='Refresh audit logs'
+            >
+              <RefreshCw className='size-4' />
+            </Button>
+          </>
+        ),
+      }}
+    >
+      {error && (loadBlocked || !isFetchNextPageError) && (
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
+          fallback="Couldn't load audit logs"
+        />
+      )}
+      {loadBlocked ? null : isWorkspaceScopeUnavailable ? (
+        <QueryLoadError query={scopedWorkspaceQuery} fallback="Couldn't load that workspace" />
+      ) : isLoading || isWorkspaceScopePending ? null : (
+        <SettingsSection label='Activity'>
+          <ActivityLog
+            entries={allEntries.map(toActivityEntry)}
+            emptyState={
+              isWorkspaceScopeUnresolved ? (
+                <EmptyLine>That workspace is not part of this organization</EmptyLine>
+              ) : debouncedSearch ||
+                selectedTypes.length > 0 ||
+                workspaceScope ||
+                timeRange !== DEFAULT_AUDIT_TIME_RANGE ? (
+                <EmptyLine>No matching audit logs</EmptyLine>
+              ) : (
+                <EmptyLine>No audit logs yet</EmptyLine>
+              )
+            }
+          />
+        </SettingsSection>
+      )}
+      {!loadBlocked && (
+        <SettingsListPagination
+          hasNextPage={hasNextPage}
+          isFetchingNextPage={isFetchingNextPage}
+          isFetchNextPageError={isFetchNextPageError}
+          error={error}
+          fetchNextPage={fetchNextPage}
+          fallback="Couldn't load more audit logs"
+        />
+      )}
     </SettingsPanel>
   )
 }

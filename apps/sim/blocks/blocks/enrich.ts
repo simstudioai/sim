@@ -515,12 +515,6 @@ export const EnrichBlock: BlockConfig = {
       placeholder: 'full time, part time',
       condition: { field: 'operation', value: 'search_jobs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the job types to include',
-        prompt:
-          'Convert the request into a comma-separated list of LinkedIn job types (e.g., full time, part time, contract, internship, temporary). Return ONLY the comma-separated list - no explanations, no extra text.',
-      },
     },
     {
       id: 'workplaceTypes',
@@ -529,12 +523,6 @@ export const EnrichBlock: BlockConfig = {
       placeholder: 'on site, remote',
       condition: { field: 'operation', value: 'search_jobs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the workplace types to include',
-        prompt:
-          'Convert the request into a comma-separated list of LinkedIn workplace types (on site, remote, hybrid). Return ONLY the comma-separated list - no explanations, no extra text.',
-      },
     },
     {
       id: 'experienceLevels',
@@ -543,12 +531,6 @@ export const EnrichBlock: BlockConfig = {
       placeholder: 'internship, associate',
       condition: { field: 'operation', value: 'search_jobs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the experience levels to include',
-        prompt:
-          'Convert the request into a comma-separated list of LinkedIn experience levels (internship, entry level, associate, mid-senior level, director, executive). Return ONLY the comma-separated list - no explanations, no extra text.',
-      },
     },
     {
       id: 'jobCompanyIds',
@@ -557,12 +539,6 @@ export const EnrichBlock: BlockConfig = {
       placeholder: '2048, 3050',
       condition: { field: 'operation', value: 'search_jobs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the companies to filter by',
-        prompt:
-          'Convert the request into a comma-separated list of LinkedIn company IDs (numeric). Return ONLY the comma-separated list - no explanations, no extra text.',
-      },
     },
     {
       id: 'start',

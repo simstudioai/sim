@@ -1,21 +1,27 @@
 'use client'
 
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { ChipModal, ChipModalHeader, cn, toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
+import { useRouter } from 'next/navigation'
 import { createSerializer, useQueryStates } from 'nuqs'
 import { AssistantActionReviewProvider } from '@/components/assistant-actions'
+import { ChatFallback, HomeFallback, OrganizationLanding } from '@/components/home'
+import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { getWorkspaceHostContextContract } from '@/lib/api/contracts/workspaces'
 import { BrowserStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
-import {
-  getMothershipAttachmentPreviewUrl,
-  getMothershipAttachmentUrl,
-} from '@/lib/mothership/chat/attachment-preview'
 import { createSearchResource } from '@/lib/mothership/resources/search'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
@@ -24,26 +30,32 @@ import {
   ASSISTANT_IMAGE_MAX_BYTES,
   ASSISTANT_IMAGE_MAX_COUNT,
   ASSISTANT_IMAGE_MAX_TOTAL_BYTES,
+  ASSISTANT_UNSUPPORTED_FILES_TOAST_ID,
   isAssistantImageType,
 } from '@/lib/uploads/shared/assistant-images'
-import { OrganizationLanding } from '@/app/o/[organizationId]/components/organization-landing'
-import { Composer } from '@/app/o/[organizationId]/home/components/composer'
+import {
+  CustomizeHomeMenu,
+  useHomeWidgetChoices,
+} from '@/app/o/[organizationId]/home/components/home-widgets'
+import {
+  organizationHomeParsers,
+  organizationHomeUrlKeys,
+  serializeOrganizationHome,
+} from '@/app/o/[organizationId]/home/search-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import {
-  organizationSearchParsers,
-  organizationSearchUrlKeys,
-} from '@/app/o/[organizationId]/search/search-params'
+import { ChatHeader } from '@/app/workspace/[workspaceId]/home/components/chat-header'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
+import { ChatSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
-import {
-  SourceOpenSurfaceProvider,
-  useSearchHistoryActions,
-} from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
+import { SourceOpenSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
 import { SearchIntegrationConnection } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/search-integration-connection'
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
 import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
-import { SuggestedActions } from '@/app/workspace/[workspaceId]/home/components/suggested-actions'
-import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
+import {
+  UserInput,
+  type UserInputHandle,
+} from '@/app/workspace/[workspaceId]/home/components/user-input'
+import { chatUrl } from '@/app/workspace/[workspaceId]/home/hooks/chat-url'
 import {
   getMothershipUseChatOptions,
   useChat,
@@ -66,20 +78,17 @@ import type {
   WorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/types'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
-import { useFileAttachments } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
-import { mentionifyIntegrations } from '@/blocks/integration-matcher'
 import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
-import { type PrepareChatSubmission, useComposerSubmission } from '@/hooks/use-composer-submission'
+import { COMPOSER_PROMPT_PLACEHOLDER } from '@/hooks/use-animated-placeholder'
+import type { PrepareChatSubmission } from '@/hooks/use-composer-submission'
 import { useHydrated } from '@/hooks/use-hydrated'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import type { ChatContext } from '@/stores/panel'
 
-/** Search's onboarding list, loaded only in assistant mode, which needs Search. */
-const GetStarted = dynamic(
+/** What Home shows under the composer, loaded with the landing of the conversation on screen. */
+const HomeSections = dynamic(
   () =>
-    import('@/app/o/[organizationId]/home/components/get-started/get-started').then(
-      (m) => m.GetStarted
-    ),
+    import('@/app/o/[organizationId]/home/components/home-sections').then((m) => m.HomeSections),
   { loading: () => null }
 )
 
@@ -90,7 +99,7 @@ export interface OrganizationSummaryRequest {
 }
 
 const serializeSearchConversation = createSerializer({
-  ...organizationSearchParsers,
+  ...organizationHomeParsers,
   ...searchFilterParsers,
   [resourceParam.key]: resourceParam.parser,
 })
@@ -102,9 +111,14 @@ interface OrganizationConversationProps {
   userName?: string
   chatId?: string
   requestMode: ChatRequestMode
+  /** Home's top bar over the landing: the mode tabs and New. A chat shows its title instead. */
   header?: ReactNode
+  /** Starts over from a chat's top bar; without it, New opens this mode's Home. */
+  onNew?: () => void
+  newPending?: boolean
   panelOptions?: {
-    homeLayout?: boolean
+    /** The Chrome new tab's Home layout, with the new tab extension's origins for Most visited. */
+    homeLayout?: { origins: readonly string[] }
     header: ReactNode
     attachments?: ReactNode
     resourceActions?: ReactNode
@@ -128,7 +142,8 @@ export function OrganizationConversation(props: OrganizationConversationProps) {
     (props.requestMode === 'assistant' ? !searchAccess.memberScoped : !canBuild)
   )
     return null
-  if (isRestoredChatEntry || !isClient) return <HomeFallback header={props.header} />
+  if (isRestoredChatEntry || !isClient)
+    return props.chatId ? <ChatFallback /> : <HomeFallback header={props.header} />
   return (
     <SourceOpenSurfaceProvider surface={props.requestMode === 'assistant' ? 'assistant' : 'agent'}>
       <OrganizationConversationContent
@@ -144,6 +159,8 @@ function OrganizationConversationContent({
   chatId,
   requestMode: destinationMode,
   header,
+  onNew,
+  newPending = false,
   active = true,
   summaryRequest,
   onSummaryConsumed,
@@ -154,6 +171,7 @@ function OrganizationConversationContent({
     canBuild,
     viewer: { userId },
   } = useOrganizationContext()
+  const router = useRouter()
   const embedded = Boolean(panelOptions)
   const compact = embedded && !panelOptions?.homeLayout
   const planEnabled = useFeatureFlag('mothership-plan-mode')
@@ -161,76 +179,86 @@ function OrganizationConversationContent({
   const requestMode =
     destinationMode === 'agent' && !chatId && planEnabled && planning ? 'plan' : destinationMode
   const [searchParams] = useQueryStates(
-    { ...organizationSearchParsers, ...searchFilterParsers },
-    organizationSearchUrlKeys
+    { ...organizationHomeParsers, ...searchFilterParsers },
+    organizationHomeUrlKeys
   )
   const { q, source, updated, from, to } = searchParams
-  const controller = useResourcePanelController()
+  const controller = useResourcePanelController({ ownsUrl: active })
   const queryClient = useQueryClient()
+  const showResolvedChat = (id: string) =>
+    window.history.replaceState(
+      null,
+      '',
+      destinationMode === 'assistant'
+        ? serializeSearchConversation(organizationRoutes(organization.id).searchChat(id), {
+            ...searchParams,
+            mode: 'assistant',
+            resource: controller.activeResourceState[0],
+          })
+        : chatUrl({ organizationId: organization.id }, id, destinationMode)
+    )
+  /** A chat admitted while its mode is hidden takes the URL only once that mode is shown again. */
+  const hiddenResolvedChatId = useRef<string | null>(null)
   const chat = useChat({ organizationId: organization.id }, chatId, {
     ...getMothershipUseChatOptions({
       requestMode,
-      getChatUrl:
-        destinationMode === 'assistant'
-          ? (id) =>
-              serializeSearchConversation(organizationRoutes(organization.id).searchChat(id), {
-                ...searchParams,
-                mode: active ? 'assistant' : 'search',
-                resource: controller.activeResourceState[0],
-              })
-          : undefined,
       onResourceEvent: controller.onResourceEvent,
       activeResourceState: controller.activeResourceState,
     }),
     ...(panelOptions
       ? { projectsDesktopTabs: false, onChatIdResolved: panelOptions.onChatIdResolved }
-      : {}),
+      : {
+          onChatIdResolved: (id: string) => {
+            if (active) showResolvedChat(id)
+            else hiddenResolvedChatId.current = id
+          },
+        }),
   })
+  const showHiddenResolvedChat = useEffectEvent(() => {
+    if (!hiddenResolvedChatId.current) return
+    showResolvedChat(hiddenResolvedChatId.current)
+    hiddenResolvedChatId.current = null
+  })
+  useEffect(() => {
+    if (active) showHiddenResolvedChat()
+  }, [active])
   const newDraftId = !embedded && destinationMode === 'assistant' ? 'search-assistant' : 'home'
   const draftPrefix = panelOptions ? `${panelOptions.draftNamespace}:` : ''
   const initialDraftKey = `${draftPrefix}${userId}:organization:${organization.id}:${chatId ?? newDraftId}`
   const draftKey = `${draftPrefix}${userId}:organization:${organization.id}:${chat.resolvedChatId ?? chatId ?? newDraftId}`
-  const [legacyDraftKey] = useState(() => {
-    if (panelOptions || chatId) return null
-    const key = `${userId}:organization:${organization.id}:new`
-    if (!useMothershipDraftsStore.getState().drafts[key]) return null
+  /** Moves a draft saved under the old key before the composer's mount-only restore effect reads it. */
+  useLayoutEffect(() => {
+    if (panelOptions || chatId) return
+    const store = useMothershipDraftsStore.getState()
+    const legacyKey = `${userId}:organization:${organization.id}:new`
+    if (!store.drafts[legacyKey]) return
     const persisted = toRecord(BrowserStorage.getItem<unknown>('organization-chat-mode', null))
     const modes = toRecord(toRecord(persisted.state).modes)
     const legacyMode =
       !canBuild || modes[`${userId}:${organization.id}`] === 'assistant' ? 'assistant' : 'agent'
-    return legacyMode === destinationMode ? key : null
-  })
-  const savedDraft = useMothershipDraftsStore.getState().drafts
-  const initialDraft =
-    savedDraft[draftKey] ??
-    savedDraft[initialDraftKey] ??
-    (legacyDraftKey ? savedDraft[legacyDraftKey] : undefined)
-  const draft = useMothershipDraftsStore(
-    (state) =>
-      (
-        state.drafts[draftKey] ??
-        state.drafts[initialDraftKey] ??
-        (legacyDraftKey ? state.drafts[legacyDraftKey] : undefined)
-      )?.text ?? ''
-  )
-  const setDraft = useCallback(
-    (text: string, contexts?: ChatContext[]) => {
-      const store = useMothershipDraftsStore.getState()
-      store.setDraft(draftKey, { ...store.drafts[draftKey], text, contexts })
-    },
-    [draftKey]
-  )
-  const [restoredContexts, setRestoredContexts] = useState<ChatContext[]>(
-    () => initialDraft?.contexts ?? []
-  )
-  useEffect(() => {
-    const store = useMothershipDraftsStore.getState()
-    if (legacyDraftKey) store.migrateDraft(legacyDraftKey, initialDraftKey)
-    store.migrateDraft(initialDraftKey, draftKey)
-  }, [initialDraftKey, draftKey, legacyDraftKey])
+    if (legacyMode === destinationMode) store.migrateDraft(legacyKey, initialDraftKey)
+  }, []) // intentional mount-only migration
+  const composerRef = useRef<UserInputHandle>(null)
   const hasChat = Boolean(chatId || chat.messages.length)
+  const chatHeader =
+    hasChat && !embedded ? (
+      <ChatHeader
+        owner={{ organizationId: organization.id }}
+        chatId={chat.resolvedChatId ?? chatId}
+        newPending={newPending}
+        onNew={
+          onNew ??
+          (() =>
+            router.push(
+              serializeOrganizationHome(organizationRoutes(organization.id).home, {
+                mode: destinationMode === 'assistant' ? 'assistant' : 'agent',
+              })
+            ))
+        }
+      />
+    ) : undefined
   const assistantSearchLevel = 'fast'
-  const panel = useChatResourcePanel(chat, controller, userId)
+  const panel = useChatResourcePanel(chat, controller)
   const addResource = panel.addResourceFromUser
   /** Restore an explicitly selected results tab before the first turn; closing it clears the URL. */
   useEffect(() => {
@@ -261,12 +289,12 @@ function OrganizationConversationContent({
   ])
   const selectResource = async (ref: WorkspaceResourceRef) => {
     if (!ref.workspaceId) {
-      toast.error('Failed to open this resource')
+      toast.error("Couldn't open this resource")
       return
     }
     const destination = panelOptions ? window.open('about:blank', '_blank') : null
     if (panelOptions && !destination) {
-      toast.error('Allow pop-ups to open this resource in Sim.')
+      toast.error("Couldn't open this resource", { description: 'Allow pop-ups for Sim' })
       return
     }
     if (destination) destination.opener = null
@@ -276,13 +304,15 @@ function OrganizationConversationContent({
       })
       if (host.hostOrganizationId !== organization.id) {
         destination?.close()
-        toast.error('This resource is outside this organization.')
+        toast.error("Couldn't open this resource", {
+          description: 'It is outside this organization',
+        })
         return
       }
       const resource = await fetchWorkspaceResourceRef(queryClient, ref.workspaceId, ref)
       if (!resource) {
         destination?.close()
-        toast.error(`"${ref.title}" was not found in its workspace`)
+        toast.error(`Couldn't find "${ref.title}" in its workspace`)
         return
       }
       if (destination) {
@@ -300,45 +330,17 @@ function OrganizationConversationContent({
       } else addResource({ ...resource, workspaceId: ref.workspaceId })
     } catch {
       destination?.close()
-      toast.error(`Failed to open "${ref.title}". Check your access and try again.`)
+      toast.error(`Couldn't open "${ref.title}"`, {
+        description: 'Check your access and try again',
+      })
     }
   }
   const fileDropTarget = useRef<HTMLElement>(null)
-  const submission = useComposerSubmission({ mode: requestMode })
-  const files = useFileAttachments({
-    fileDropTarget: embedded ? fileDropTarget : undefined,
-    disabled: submission.pending,
-    userId,
-    organizationId: organization.id,
-    requestMode,
-    initialAttachments: initialDraft?.fileAttachments,
-  })
-  useEffect(() => {
-    const store = useMothershipDraftsStore.getState()
-    const fileAttachments = files.attachedFiles.flatMap((file) =>
-      !file.uploading && file.key
-        ? [
-            {
-              id: file.id,
-              key: file.key,
-              filename: file.name,
-              media_type: file.type,
-              size: file.size,
-              path: file.path,
-            },
-          ]
-        : []
-    )
-    store.setDraft(draftKey, {
-      ...(store.drafts[draftKey] ?? { text: '' }),
-      fileAttachments,
-    })
-  }, [draftKey, files.attachedFiles])
   useChatErrorToast({ error: chat.error })
-  const { recordQuery } = useSearchHistoryActions()
   const { sendMessage } = chat
   const { mutate: markRead } = useMarkMothershipChatRead({ organizationId: organization.id })
   const firstName = userName?.split(' ')[0] ?? ''
+  const widgetChoices = useHomeWidgetChoices(active && !hasChat && !compact)
 
   useEffect(() => {
     if (active && chat.resolvedChatId && !chat.isSending) markRead(chat.resolvedChatId)
@@ -386,7 +388,6 @@ function OrganizationConversationContent({
     assistantSearch?: WorkspaceSearchFilters
   ) => {
     if (requestMode !== 'assistant' && !canBuild) return
-    if (requestMode === 'assistant') recordQuery(message)
     if (requestMode !== 'assistant' && !panelOptions) panel.prepareResourceViewForAgentTurn()
     void sendMessage(message, fileAttachments, contexts, {
       requestMode,
@@ -394,38 +395,33 @@ function OrganizationConversationContent({
       ...(assistantSearch ? { assistantSearch } : {}),
     })
   }
-  const submit = (text: string, contexts?: ChatContext[]) => {
-    if (files.attachedFiles.some((file) => file.uploading)) return false
+  const submit = (
+    text: string,
+    attachments: FileAttachmentForApi[] = [],
+    contexts?: ChatContext[]
+  ) => {
     if (requestMode === 'assistant') {
-      if (files.attachedFiles.some((file) => !isAssistantImageType(file.type))) {
-        toast.error('Remove unsupported files to use Assistant.')
+      if (attachments.some((file) => !isAssistantImageType(file.media_type))) {
+        toast.error("Couldn't send message", {
+          description: 'Remove unsupported files to use Assistant',
+          id: ASSISTANT_UNSUPPORTED_FILES_TOAST_ID,
+        })
         return false
       }
       try {
-        assertMultiFileUploadAdmission(files.attachedFiles, {
-          maxFiles: ASSISTANT_IMAGE_MAX_COUNT,
-          maxFileBytes: ASSISTANT_IMAGE_MAX_BYTES,
-          maxTotalBytes: ASSISTANT_IMAGE_MAX_TOTAL_BYTES,
-        })
+        assertMultiFileUploadAdmission(
+          attachments.map((file) => ({ name: file.filename, size: file.size })),
+          {
+            maxFiles: ASSISTANT_IMAGE_MAX_COUNT,
+            maxFileBytes: ASSISTANT_IMAGE_MAX_BYTES,
+            maxTotalBytes: ASSISTANT_IMAGE_MAX_TOTAL_BYTES,
+          }
+        )
       } catch (error) {
-        toast.error(getErrorMessage(error, 'Check the attached images before sending.'))
+        toastError("Couldn't send message", error)
         return false
       }
     }
-    const attachments: FileAttachmentForApi[] = files.attachedFiles.flatMap((file) =>
-      file.key
-        ? [
-            {
-              id: file.id,
-              key: file.key,
-              filename: file.name,
-              media_type: file.type,
-              size: file.size,
-              path: file.path,
-            },
-          ]
-        : []
-    )
     const commit = ({
       message,
       contexts: preparedContexts,
@@ -434,11 +430,8 @@ function OrganizationConversationContent({
       contexts?: ChatContext[]
     }) => {
       if (!message && !attachments.length) return false
-      useMothershipDraftsStore.getState().clearDraft(draftKey)
       send(message, attachments.length ? attachments : undefined, preparedContexts)
       panelOptions?.onSubmitted()
-      setRestoredContexts([])
-      files.clearAttachedFiles()
     }
     return panelOptions?.prepareSubmission
       ? panelOptions.prepareSubmission(text.trim(), contexts, commit)
@@ -447,60 +440,68 @@ function OrganizationConversationContent({
 
   const editQueuedMessage = (id: string) => {
     const queued = chat.editQueuedMessage(id)
-    if (queued) {
-      setDraft(queued.content, queued.contexts)
-      setRestoredContexts(queued.contexts ?? [])
-      files.restoreAttachedFiles(
-        (queued.fileAttachments ?? []).map((file) => ({
-          id: file.id,
-          key: file.key,
-          name: file.filename,
-          type: file.media_type,
-          size: file.size,
-          path:
-            file.path ||
-            getMothershipAttachmentPreviewUrl(file) ||
-            getMothershipAttachmentUrl(file),
-          previewUrl: getMothershipAttachmentPreviewUrl(file),
-          uploading: false,
-        }))
-      )
-    }
+    if (queued) composerRef.current?.loadQueuedMessage(queued)
     return queued
   }
 
+  /**
+   * The composer is memoised, and this component re-renders on every streamed chunk, so its
+   * callbacks keep one identity and read the latest chat through a ref.
+   */
+  const latestRef = useRef({ chat, submit, editQueuedMessage })
+  useLayoutEffect(() => {
+    latestRef.current = { chat, submit, editQueuedMessage }
+  })
+  const getMessages = useCallback(() => latestRef.current.chat.messages, [])
+  const handleSubmit = useCallback<typeof submit>(
+    (...args) => latestRef.current.submit(...args),
+    []
+  )
+  const handleEditQueuedTail = useCallback(() => {
+    const { chat, editQueuedMessage } = latestRef.current
+    const tail = chat.messageQueue.at(-1)
+    return tail ? Boolean(editQueuedMessage(tail.id)) : false
+  }, [])
+  const handleSendQueuedHead = useCallback(() => {
+    void latestRef.current.chat.sendNow()
+  }, [])
+  const handleStopGeneration = useCallback(() => {
+    void latestRef.current.chat.stopGeneration()
+  }, [])
+  const togglePlanning = useCallback(() => setPlanning((value) => !value), [])
+
   const composer = (
-    <Composer
-      requestMode={requestMode}
-      submission={submission}
-      compact={compact}
-      attachments={panelOptions?.attachments}
-      resourceActions={panelOptions?.resourceActions}
-      toolbarActions={panelOptions?.toolbarActions}
-      onPlanChange={
-        !hasChat && destinationMode === 'agent' && planEnabled
-          ? () => setPlanning((value) => !value)
-          : undefined
-      }
-      value={draft}
-      restoredContexts={restoredContexts}
-      messages={chat.messages}
-      onEditQueuedTail={() => {
-        const tail = chat.messageQueue.at(-1)
-        return tail ? Boolean(editQueuedMessage(tail.id)) : false
-      }}
-      files={files}
-      isInitialView={!hasChat}
-      isSending={chat.isSending}
-      onChange={setDraft}
-      onSubmit={submit}
-      onSendQueuedHead={() => {
-        void chat.sendNow()
-      }}
-      onStop={() => {
-        void chat.stopGeneration()
-      }}
-    />
+    <ChatSurfaceProvider userId={userId} chatId={chat.resolvedChatId}>
+      <UserInput
+        ref={composerRef}
+        organizationId={organization.id}
+        requestMode={requestMode}
+        draftScopeKey={draftKey}
+        fileDropTarget={embedded ? fileDropTarget : undefined}
+        attachments={panelOptions?.attachments}
+        resourceActions={panelOptions?.resourceActions}
+        toolbarActions={panelOptions?.toolbarActions}
+        onPlanChange={
+          !hasChat && destinationMode === 'agent' && planEnabled ? togglePlanning : undefined
+        }
+        getMessages={getMessages}
+        onEditQueuedTail={handleEditQueuedTail}
+        isInitialView={!hasChat && !compact}
+        placeholder={
+          requestMode === 'assistant'
+            ? hasChat
+              ? 'Ask a follow-up…'
+              : 'Ask about your sources…'
+            : compact && !hasChat
+              ? COMPOSER_PROMPT_PLACEHOLDER
+              : undefined
+        }
+        isSending={chat.isSending}
+        onSubmit={handleSubmit}
+        onSendQueuedHead={handleSendQueuedHead}
+        onStopGeneration={handleStopGeneration}
+      />
+    </ChatSurfaceProvider>
   )
 
   const content = (
@@ -519,7 +520,7 @@ function OrganizationConversationContent({
           enabled={requestMode === 'assistant'}
         >
           <MothershipChat
-            reserveResourceHeader={!header}
+            reserveResourceHeader={!chatHeader}
             onNavigateToChat={panelOptions?.onNavigateToChat}
             layout={compact ? 'copilot-view' : undefined}
             onViewSources={(messageId, requestId) =>
@@ -535,10 +536,9 @@ function OrganizationConversationContent({
             isSending={chat.isSending}
             isLoading={Boolean(chatId) && !chat.messages.length && chat.isChatHistoryPending}
             onRetryLoad={chat.retryChatHistory}
+            isRetryingLoad={chat.isRetryingChatHistory}
             onSubmit={send}
-            onStopGeneration={() => {
-              void chat.stopGeneration()
-            }}
+            onStopGeneration={handleStopGeneration}
             messageQueue={chat.messageQueue}
             editingQueuedId={chat.editingQueuedId}
             dispatchingHeadId={chat.dispatchingHeadId}
@@ -551,36 +551,39 @@ function OrganizationConversationContent({
             composer={composer}
             onWorkspaceResourceSelect={requestMode !== 'assistant' ? selectResource : undefined}
             initialScrollBlocked={!panelOptions && panel.initialScrollBlocked}
+            active={active}
           />
         </AssistantActionReviewProvider>
       ) : compact ? (
         <>
           <div className='flex flex-1 items-center justify-center px-5'>
-            <h1 className='text-lg'>How can I help?</h1>
+            <h1 className='text-lg font-medium'>How can I help?</h1>
           </div>
           <ComposerScrollArea className='px-3 pb-3'>{composer}</ComposerScrollArea>
         </>
       ) : (
         <OrganizationLanding
           heading={
-            requestMode === 'assistant'
-              ? `Search ${organization.name}`
-              : requestMode === 'plan'
-                ? `What should we understand and plan${firstName ? `, ${firstName}` : ''}?`
-                : `What should we get done${firstName ? `, ${firstName}` : ''}?`
+            requestMode === 'plan'
+              ? `What should we understand and plan${firstName ? `, ${firstName}` : ''}?`
+              : undefined
           }
+          firstName={firstName || undefined}
+          header={header}
+          action={<CustomizeHomeMenu choices={widgetChoices} />}
         >
           {composer}
-          <div className='relative md:absolute md:inset-x-0 md:top-full'>
-            {requestMode !== 'assistant' ? (
-              <SuggestedActions
-                organizationId={organization.id}
-                onSelectPrompt={(prompt) => setDraft(mentionifyIntegrations(prompt))}
-              />
-            ) : (
-              !embedded && <GetStarted />
-            )}
-          </div>
+          {active && (
+            <HomeSections
+              widgets={widgetChoices}
+              newTab={
+                panelOptions?.homeLayout && {
+                  origins: panelOptions.homeLayout.origins,
+                  onOpenChat: panelOptions.onNavigateToChat,
+                }
+              }
+            />
+          )}
         </OrganizationLanding>
       )}
     </div>
@@ -592,7 +595,7 @@ function OrganizationConversationContent({
     return (
       <main
         ref={fileDropTarget}
-        className='ph-no-capture flex h-dvh min-w-0 flex-col overflow-hidden bg-[var(--bg)] text-[var(--text-body)]'
+        className='ph-no-capture flex h-dvh min-w-0 flex-col overflow-hidden bg-[var(--bg)] text-[var(--text-primary)]'
       >
         {panelOptions.header}
         {content}
@@ -618,7 +621,7 @@ function OrganizationConversationContent({
   }
   return (
     <ChatResourcePanel
-      header={header}
+      header={chatHeader}
       allowBuildControls={requestMode !== 'assistant' && canBuild}
       organizationId={organization.id}
       chat={chat}

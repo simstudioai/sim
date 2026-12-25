@@ -2,16 +2,16 @@
 
 import {
   type Dispatch,
-  type KeyboardEvent,
-  type PointerEvent,
   type SetStateAction,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
 import { useQueryState, useQueryStates } from 'nuqs'
+import { MOTHERSHIP_ADD_CONTEXT_EVENT } from '@/lib/mothership/events'
 import {
   getChatResourceSelectionId,
   type MothershipResource,
@@ -21,7 +21,6 @@ import {
   shouldActivateResourceEvent,
   type useChat,
 } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
-import { useMothershipResize } from '@/app/workspace/[workspaceId]/home/hooks/use-mothership-resize'
 import {
   resolveResourceEventPresentation,
   resolveResourceSelectionUpdate,
@@ -32,13 +31,24 @@ import {
   tableDetailUrlKeys,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/search-params'
 import { isMobileViewport, useIsMobile } from '@/hooks/use-is-mobile'
-import { MOTHERSHIP_WIDTH } from '@/stores/constants'
 
-/** Narrowest chat area that holds the conversation and the panel at their own minimum widths. */
-const SIDE_BY_SIDE_MIN_WIDTH = MOTHERSHIP_WIDTH.CHAT_MIN + MOTHERSHIP_WIDTH.MIN
+/** Narrowest chat area whose halves still hold a readable conversation and resource side by side. */
+const SIDE_BY_SIDE_MIN_WIDTH = 760
+
+interface ResourcePanelControllerOptions {
+  /**
+   * Whether this panel's selection lives in `?resource=`. A conversation mounted out of view
+   * (organization Home keeps Agent and Assistant both mounted) keeps its selection in memory, so
+   * it never reads or rewrites the visible conversation's URL; it hands its selection to the URL
+   * when it comes back into view.
+   */
+  ownsUrl?: boolean
+}
 
 /** URL selection and event attention are installed before the chat starts streaming. */
-export function useResourcePanelController() {
+export function useResourcePanelController({
+  ownsUrl = true,
+}: ResourcePanelControllerOptions = {}) {
   const isCompactLayout = useIsMobile()
   /**
    * URL is the single source of truth for the selected resource. `Home` renders
@@ -48,13 +58,37 @@ export function useResourcePanelController() {
    * `window.history.replaceState` param-mutation effect. The page wraps `Home`
    * in Suspense for the `useSearchParams` requirement.
    */
-  const [activeResourceParam, setResourceParam] = useQueryState(resourceParam.key, {
+  const [urlResourceParam, setResourceParam] = useQueryState(resourceParam.key, {
     ...resourceParam.parser,
     ...resourceUrlKeys,
   })
   const [, setTableParams] = useQueryStates(tableDetailParsers, tableDetailUrlKeys)
+  const [localResourceParam, setLocalResourceParam] = useState(urlResourceParam)
+  /**
+   * Out of view, keep the URL's selection; back in view, put this panel's selection in the URL.
+   * Until that write lands the URL still holds the other conversation's resource, so the panel
+   * keeps showing its own.
+   */
+  const [ownedUrl, setOwnedUrl] = useState(ownsUrl)
+  const [handOffPending, setHandOffPending] = useState(false)
+  if (ownedUrl !== ownsUrl) {
+    setOwnedUrl(ownsUrl)
+    setHandOffPending(ownsUrl)
+    if (!ownsUrl) setLocalResourceParam(urlResourceParam)
+  }
+  const readsUrl = ownsUrl && !handOffPending
+  const activeResourceParam = readsUrl ? urlResourceParam : localResourceParam
   const activeResourceParamRef = useRef(activeResourceParam)
-  activeResourceParamRef.current = activeResourceParam
+  const ownsUrlRef = useRef(readsUrl)
+  useLayoutEffect(() => {
+    activeResourceParamRef.current = activeResourceParam
+    ownsUrlRef.current = readsUrl
+  })
+  useEffect(() => {
+    if (!handOffPending) return
+    void setResourceParam(localResourceParam)
+    setHandOffPending(false)
+  }, [handOffPending, localResourceParam, setResourceParam])
   /**
    * Strips any leftover URL fragment on selection change, preserving the old
    * effect's `url.hash = ''` (the only hash usage on this surface) without a
@@ -69,6 +103,10 @@ export function useResourcePanelController() {
     (action) => {
       const nextResourceId = resolveResourceSelectionUpdate(activeResourceParamRef.current, action)
       activeResourceParamRef.current = nextResourceId
+      if (!ownsUrlRef.current) {
+        setLocalResourceParam(nextResourceId)
+        return
+      }
       if (typeof window !== 'undefined' && window.location.hash) {
         const { pathname, search } = window.location
         window.history.replaceState(window.history.state, '', `${pathname}${search}`)
@@ -112,8 +150,12 @@ export function useResourcePanelController() {
     return () => observer.disconnect()
   }, [])
 
-  const presentResourceEvent = useCallback(
-    (resourceId: string, options: ResourceEventOptions | undefined, mayOpen: boolean) => {
+  /**
+   * Agent activity and live pages open the panel only where it fits beside the conversation; a
+   * narrower chat marks the toggle instead.
+   */
+  const handleResourceEvent = useCallback(
+    (resourceId: string, options?: ResourceEventOptions) => {
       const activeResourceId = effectiveActiveResourceIdRef.current
       const presentation = resolveResourceEventPresentation({
         activeResourceId,
@@ -124,7 +166,8 @@ export function useResourcePanelController() {
         selectionOwnedByUser: resourceSelectionOwnedByUserRef.current,
       })
 
-      const keepChatVisible = isResourceCollapsedRef.current && (isMobileViewport() || !mayOpen)
+      const keepChatVisible =
+        isResourceCollapsedRef.current && (isMobileViewport() || !panelFitsRef.current)
       if (presentation.revealPanel && !keepChatVisible) setResourceCollapsed(false)
       if (presentation.markActivity || keepChatVisible) {
         setResourceActivityIds((current) => new Set(current).add(resourceId))
@@ -137,7 +180,7 @@ export function useResourcePanelController() {
           return next
         })
       }
-      if (presentation.activateResource && options?.tableViewId) {
+      if (presentation.activateResource && options?.tableViewId && ownsUrlRef.current) {
         /** A live view request replaces the host URL's previous table selection. */
         void setTableParams({ view: options.tableViewId, sort: null, dir: null })
       }
@@ -147,20 +190,6 @@ export function useResourcePanelController() {
       }
     },
     [resourceCollapseOwnedByUser, setActiveResourceUrl, setResourceCollapsed, setTableParams]
-  )
-
-  /** Agent activity opens the panel only where it fits; a narrower chat marks the toggle instead. */
-  const handleResourceEvent = useCallback(
-    (resourceId: string, options?: ResourceEventOptions) =>
-      presentResourceEvent(resourceId, options, panelFitsRef.current),
-    [presentResourceEvent]
-  )
-
-  /** A live page or shell may need the user, such as to sign in, so it opens at any desktop width. */
-  const handleDesktopTabEvent = useCallback(
-    (resourceId: string, options?: ResourceEventOptions) =>
-      presentResourceEvent(resourceId, options, true),
-    [presentResourceEvent]
   )
 
   return {
@@ -184,8 +213,15 @@ export function useResourcePanelController() {
     panelFitsRef,
     chatAreaRef,
     onResourceEvent: handleResourceEvent,
-    onDesktopTabEvent: handleDesktopTabEvent,
   }
+}
+
+interface ChatResourcePanelOptions {
+  /**
+   * This chat's composer takes the context other surfaces add to chat (Ask about this page, Add to
+   * chat), so adding some brings the conversation back into view beside the panel.
+   */
+  receivesAddedContext?: boolean
 }
 
 /** Binds panel interactions to this chat without duplicating its resource state. */
@@ -201,7 +237,7 @@ export function useChatResourcePanel(
     | 'setActiveResourceId'
   >,
   controller: ReturnType<typeof useResourcePanelController>,
-  userId?: string
+  { receivesAddedContext = false }: ChatResourcePanelOptions = {}
 ) {
   const {
     desktopScopeId,
@@ -227,10 +263,10 @@ export function useChatResourcePanel(
     effectiveActiveResourceIdRef,
     panelFits,
     panelFitsRef,
-    onDesktopTabEvent,
+    onResourceEvent,
   } = controller
-  const { mothershipRef, handleResizePointerDown, handleResizeKeyDown, handleResizeFocus } =
-    useMothershipResize(desktopScopeId, { userId, collapsed: isResourceCollapsed })
+  /** Whether the open panel takes the whole chat area; every open starts at half. */
+  const [isResourceExpanded, setResourceExpanded] = useState(false)
   effectiveActiveResourceIdRef.current = activeResourceId
   const resourceAttentionChatIdRef = useRef(resolvedChatId)
 
@@ -238,7 +274,25 @@ export function useChatResourcePanel(
     setResourceCollapseOwnedByUser(true)
     resourceSelectionOwnedByUserRef.current = true
     setResourceCollapsed(true)
+    setResourceExpanded(false)
   }, [setResourceCollapsed, setResourceCollapseOwnedByUser])
+
+  useEffect(() => {
+    if (!receivesAddedContext) return
+    // Listens without claiming the event: the composer claims it.
+    const showConversation = () => {
+      if (isResourceCollapsedRef.current) return
+      if (panelFitsRef.current && !isMobileViewport()) setResourceExpanded(false)
+      else collapseResource()
+    }
+    window.addEventListener(MOTHERSHIP_ADD_CONTEXT_EVENT, showConversation)
+    return () => window.removeEventListener(MOTHERSHIP_ADD_CONTEXT_EVENT, showConversation)
+  }, [receivesAddedContext, collapseResource])
+
+  const toggleResourceExpanded = useCallback(() => {
+    resourceSelectionOwnedByUserRef.current = true
+    setResourceExpanded((expanded) => !expanded)
+  }, [])
 
   const clearResourceActivity = useCallback((resourceId: string) => {
     setResourceActivityIds((current) => {
@@ -288,7 +342,7 @@ export function useChatResourcePanel(
     removeResource,
     selectResource: selectResourceFromUser,
     showResource: showResourceFromUser,
-    onResourceEvent: onDesktopTabEvent,
+    onResourceEvent,
   }
 
   const addResourceFromUser = useCallback(
@@ -298,22 +352,6 @@ export function useChatResourcePanel(
       showResourceFromUser(getChatResourceSelectionId(resource))
     },
     [addResource, showResourceFromUser]
-  )
-
-  const handleResourceResizePointerDown = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      resourceSelectionOwnedByUserRef.current = true
-      handleResizePointerDown(event)
-    },
-    [handleResizePointerDown]
-  )
-
-  const handleResourceResizeKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
-      handleResizeKeyDown(event)
-      if (event.defaultPrevented) resourceSelectionOwnedByUserRef.current = true
-    },
-    [handleResizeKeyDown]
   )
 
   const handleResourceInteraction = useCallback(() => {
@@ -332,6 +370,7 @@ export function useChatResourcePanel(
       setResourceCollapsed(true)
     }
     if (!resolvedChatId || (previousChatId && previousChatId !== resolvedChatId)) {
+      setResourceExpanded(false)
       setResourceCollapseOwnedByUser(false)
       resourceSelectionOwnedByUserRef.current = false
       setResourceActivityIds(new Set())
@@ -370,6 +409,7 @@ export function useChatResourcePanel(
   useEffect(() => {
     if (resources.length === 0 && !isResourceCollapsedRef.current) {
       setResourceCollapsed(true)
+      setResourceExpanded(false)
     }
   }, [resources, setResourceCollapsed])
 
@@ -390,14 +430,13 @@ export function useChatResourcePanel(
       panelFits &&
       isResourceCollapsed,
     desktopTabResourceOptions,
-    mothershipRef,
+    // Without room for a split, the open panel takes the whole chat area and offers no Restore.
+    isResourceExpanded: !isResourceCollapsed && (isResourceExpanded || !panelFits),
+    toggleResourceExpanded: panelFits ? toggleResourceExpanded : undefined,
     collapseResource,
     expandResource,
     selectResourceFromUser,
     addResourceFromUser,
-    handleResourceResizePointerDown,
-    handleResourceResizeKeyDown,
-    handleResourceResizeFocus: handleResizeFocus,
     handleResourceInteraction,
     prepareResourceViewForAgentTurn,
   }

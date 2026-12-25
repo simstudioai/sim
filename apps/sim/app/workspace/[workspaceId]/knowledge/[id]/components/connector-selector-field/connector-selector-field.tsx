@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption } from '@sim/emcn'
+import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption, FieldError } from '@sim/emcn'
 import { isEqual } from 'es-toolkit'
 import { useParams } from 'next/navigation'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
@@ -169,10 +169,12 @@ export function ConnectorSelectorField({
     surfaceId: `connector:${field.id}`,
   })
 
-  const emptyMessage = getEmptyMessage(field.title.toLowerCase(), {
-    error,
-    truncated,
-  })
+  const emptyMessage = getEmptyMessage(field.title.toLowerCase(), truncated)
+  const isLoadingList =
+    isEnabled &&
+    (isLoading ||
+      (Boolean(error) && isFetching) ||
+      (options.length === 0 && isLoadingSelectedOptions))
 
   const comboboxOptions = useMemo<ComboboxOption[]>(() => {
     const base = options.map((opt) => ({ label: opt.label, value: opt.id }))
@@ -242,7 +244,7 @@ export function ConnectorSelectorField({
         message:
           result.status === 'partial'
             ? 'Too many results to select all. Select items individually or enter keys.'
-            : 'Failed to load all options. Try again.',
+            : "Couldn't load all options. Try again.",
       })
       return
     }
@@ -279,7 +281,7 @@ export function ConnectorSelectorField({
           onMultiSelectChange={handleChange}
           searchable
           onSearchChange={handleSearchChange}
-          searchPlaceholder={`Search ${field.title.toLowerCase()}...`}
+          searchPlaceholder={`Search ${field.title.toLowerCase()}…`}
           placeholder={
             !credentialId
               ? 'Connect an account first'
@@ -288,20 +290,19 @@ export function ConnectorSelectorField({
                 : field.placeholder || `Select ${field.title.toLowerCase()}`
           }
           disabled={disabled || !credentialId || !depsResolved}
-          isLoading={isEnabled && (isLoading || (options.length === 0 && isLoadingSelectedOptions))}
-          hasMore={hasMore || Boolean(error)}
+          isLoading={isLoadingList}
+          hasMore={hasMore}
           isLoadingMore={isFetchingMore}
           isLoadingAll={isLoadingAll}
           truncated={truncated}
-          onLoadMore={error ? refetch : loadMore}
-          onLoadAll={error ? refetch : loadAll}
+          onLoadMore={loadMore}
+          onLoadAll={loadAll}
           emptyMessage={emptyMessage}
-          error={error?.message}
+          error={error ? error.message || "Couldn't load options" : null}
+          onRetry={() => void refetch()}
         />
         {bulkError && isEqual(bulkError.context, context) && (
-          <p role='alert' className='text-caption text-[var(--text-error)]'>
-            {bulkError.message}
-          </p>
+          <FieldError>{bulkError.message}</FieldError>
         )}
       </div>
     )
@@ -316,7 +317,7 @@ export function ConnectorSelectorField({
       onChange={handleChange}
       searchable
       onSearchChange={handleSearchChange}
-      searchPlaceholder={`Search ${field.title.toLowerCase()}...`}
+      searchPlaceholder={`Search ${field.title.toLowerCase()}…`}
       placeholder={
         !credentialId
           ? 'Connect an account first'
@@ -325,29 +326,23 @@ export function ConnectorSelectorField({
             : field.placeholder || `Select ${field.title.toLowerCase()}`
       }
       disabled={disabled || !credentialId || !depsResolved}
-      isLoading={isEnabled && (isLoading || (options.length === 0 && isLoadingSelectedOptions))}
-      hasMore={hasMore || Boolean(error)}
+      isLoading={isLoadingList}
+      hasMore={hasMore}
       isLoadingMore={isFetchingMore}
       isLoadingAll={isLoadingAll}
       truncated={truncated}
-      onLoadMore={error ? refetch : loadMore}
-      onLoadAll={error ? refetch : loadAll}
+      onLoadMore={loadMore}
+      onLoadAll={loadAll}
       emptyMessage={emptyMessage}
-      error={error?.message}
+      error={error ? error.message || "Couldn't load options" : null}
+      onRetry={() => void refetch()}
     />
   )
 }
 
-function getEmptyMessage(
-  noun: string,
-  state: {
-    error: Error | null
-    truncated: boolean
-  }
-): string {
-  if (state.error) return 'Failed to load options. Try again.'
-  if (state.truncated) return 'Too many to list. Try a more exact term.'
-  return `No ${noun} found`
+function getEmptyMessage(noun: string, truncated: boolean): string {
+  if (truncated) return 'Too many to list. Try a more exact term'
+  return `No matching ${noun}`
 }
 
 function resolveDepValue(

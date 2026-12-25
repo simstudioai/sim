@@ -20,7 +20,6 @@ import {
   CANVAS_Z_INDEX_MODE,
   CONTAINER_CHILD_Z_BASE,
   EDGE_Z_BASE,
-  EDGE_Z_MAX,
   getEdgeZIndexForTarget,
   sortNodesParentsFirst,
   useCanvasColorMode,
@@ -60,9 +59,6 @@ export function getLeftmostBlockId(workflowState: WorkflowState | null | undefin
   return leftmostId
 }
 
-/** Execution status for edges/nodes in the preview */
-type ExecutionStatus = 'success' | 'error' | 'not-executed'
-
 /** Calculates nesting depth, handling nested subflows. */
 function calculateNestingDepth(
   block: BlockState,
@@ -100,8 +96,6 @@ interface PreviewWorkflowProps {
   onPaneClick?: () => void
   /** Cursor style to show when hovering the canvas */
   cursorStyle?: 'default' | 'pointer' | 'grab'
-  /** Map of executed block IDs to their status for highlighting the execution path */
-  executedBlocks?: Record<string, { status: string; output?: unknown }>
   /** Currently selected block ID for highlighting */
   selectedBlockId?: string | null
   /** Skips expensive subblock computations for thumbnails/template previews */
@@ -173,7 +167,7 @@ function FitViewOnChange({ nodeIds, fitPadding, containerRef }: FitViewOnChangeP
   return null
 }
 
-/** Readonly workflow visualization with execution status highlighting. */
+/** Readonly workflow visualization. */
 export function PreviewWorkflow({ workspaceId, ...props }: PreviewWorkflowProps) {
   return (
     <PreviewScope workspaceId={workspaceId}>
@@ -195,7 +189,6 @@ function PreviewWorkflowContent({
   onNodeContextMenu,
   onPaneClick,
   cursorStyle = 'grab',
-  executedBlocks,
   selectedBlockId,
   lightweight = false,
   blockDiffStatus,
@@ -240,93 +233,6 @@ function PreviewWorkflowContent({
       ids: Object.keys(workflowState.parallels || {}).join(','),
     }
   }, [workflowState.parallels, isValidWorkflowState])
-
-  /** Map of subflow ID to child block IDs */
-  const subflowChildrenMap = useMemo(() => {
-    if (!isValidWorkflowState) return new Map<string, string[]>()
-
-    const map = new Map<string, string[]>()
-    for (const [blockId, block] of Object.entries(workflowState.blocks || {})) {
-      const parentId = block?.data?.parentId
-      if (parentId) {
-        const children = map.get(parentId) || []
-        children.push(blockId)
-        map.set(parentId, children)
-      }
-    }
-    return map
-  }, [workflowState.blocks, isValidWorkflowState])
-
-  /** Maps base block IDs to execution data, handling parallel iteration variants (blockId₍n₎). */
-  const blockExecutionMap = useMemo(() => {
-    if (!executedBlocks) return new Map<string, { status: string; output?: unknown }>()
-
-    const map = new Map<string, { status: string; output?: unknown }>()
-    for (const [key, value] of Object.entries(executedBlocks)) {
-      // Extract base ID (remove iteration suffix like ₍0₎)
-      const baseId = key.includes('₍') ? key.split('₍')[0] : key
-      // Keep first match or error status (error takes precedence)
-      const existing = map.get(baseId)
-      if (!existing || value.status === 'error') {
-        map.set(baseId, value)
-      }
-    }
-    return map
-  }, [executedBlocks])
-
-  /** Derives subflow status from children. Recursively checks nested subflows. Error takes precedence. */
-  const getSubflowExecutionStatus = useMemo(() => {
-    const derive = (
-      subflowId: string,
-      visited: Set<string> = new Set()
-    ): ExecutionStatus | undefined => {
-      if (visited.has(subflowId)) return undefined
-      visited.add(subflowId)
-
-      const childIds = subflowChildrenMap.get(subflowId)
-      if (!childIds?.length) return undefined
-
-      const childStatuses: string[] = []
-      for (const childId of childIds) {
-        const direct = blockExecutionMap.get(childId)
-        if (direct) {
-          childStatuses.push(direct.status)
-        } else {
-          const childBlock = workflowState.blocks?.[childId]
-          if (childBlock?.type === 'loop' || childBlock?.type === 'parallel') {
-            const nested = derive(childId, visited)
-            if (nested) childStatuses.push(nested)
-          }
-        }
-      }
-
-      if (childStatuses.length === 0) return undefined
-      if (childStatuses.some((s) => s === 'error')) return 'error'
-      if (childStatuses.every((s) => s === 'success')) return 'success'
-      return undefined
-    }
-    return derive
-  }, [subflowChildrenMap, blockExecutionMap, workflowState.blocks])
-
-  /** Gets block status. Subflows derive status from children. */
-  const getBlockExecutionStatus = useMemo(() => {
-    return (blockId: string): { status: string; executed: boolean } | undefined => {
-      const directStatus = blockExecutionMap.get(blockId)
-      if (directStatus) {
-        return { status: directStatus.status, executed: true }
-      }
-
-      const block = workflowState.blocks?.[blockId]
-      if (block?.type === 'loop' || block?.type === 'parallel') {
-        const subflowStatus = getSubflowExecutionStatus(blockId)
-        if (subflowStatus) {
-          return { status: subflowStatus, executed: true }
-        }
-      }
-
-      return undefined
-    }
-  }, [workflowState.blocks, getSubflowExecutionStatus, blockExecutionMap])
 
   const edgesStructure = useMemo(() => {
     if (!isValidWorkflowState) return { count: 0, ids: '' }
@@ -380,15 +286,6 @@ function PreviewWorkflowContent({
           removedPortsByBlock
         )
 
-        // Check for direct error on the subflow block itself (e.g., loop resolution errors)
-        // before falling back to children-derived status
-        const blockExecution = blockExecutionMap.get(blockId)
-        const subflowExecutionStatus: ExecutionStatus | undefined =
-          blockExecution?.status === 'error'
-            ? 'error'
-            : (getSubflowExecutionStatus(blockId) ??
-              (blockExecution ? (blockExecution.status as ExecutionStatus) : undefined))
-
         nodeArray.push({
           id: blockId,
           type: 'subflowNode',
@@ -406,7 +303,6 @@ function PreviewWorkflowContent({
             kind: block.type as 'loop' | 'parallel',
             enabled: block.enabled ?? true,
             isPreviewSelected: isSelected,
-            executionStatus: subflowExecutionStatus,
             diffStatus: blockDiffStatus?.[blockId],
             removedPorts: removedPortsByBlock?.[blockId],
             lightweight,
@@ -416,22 +312,6 @@ function PreviewWorkflowContent({
       }
 
       const isSelected = selectedBlockId === blockId
-
-      let executionStatus: ExecutionStatus | undefined
-      if (executedBlocks) {
-        const blockExecution = executedBlocks[blockId]
-        if (blockExecution) {
-          if (blockExecution.status === 'error') {
-            executionStatus = 'error'
-          } else if (blockExecution.status === 'success') {
-            executionStatus = 'success'
-          } else {
-            executionStatus = 'not-executed'
-          }
-        } else {
-          executionStatus = 'not-executed'
-        }
-      }
 
       const nodeType = block.type === 'note' ? 'noteBlock' : 'workflowBlock'
 
@@ -453,7 +333,6 @@ function PreviewWorkflowContent({
           horizontalHandles: block.horizontalHandles ?? false,
           enabled: block.enabled ?? true,
           isPreviewSelected: isSelected,
-          executionStatus,
           subBlockValues: block.subBlocks,
           errorEnabled: block.errorEnabled === true,
           hasErrorConnection: blocksWithErrorEdge.has(blockId),
@@ -472,9 +351,7 @@ function PreviewWorkflowContent({
     parallelsStructure,
     workflowState.blocks,
     isValidWorkflowState,
-    executedBlocks,
     selectedBlockId,
-    getSubflowExecutionStatus,
     workflowMap,
     workflowLabelsReady,
     errorSourceBlockKey,
@@ -486,52 +363,6 @@ function PreviewWorkflowContent({
 
   const edges: Edge[] = useMemo(() => {
     if (!isValidWorkflowState) return []
-
-    const getEdgeExecutionStatus = (edge: {
-      source: string
-      target: string
-      sourceHandle?: string | null
-    }): ExecutionStatus | undefined => {
-      if (blockExecutionMap.size === 0) return undefined
-
-      const targetStatus = getBlockExecutionStatus(edge.target)
-      if (!targetStatus?.executed) return 'not-executed'
-
-      const sourceStatus = getBlockExecutionStatus(edge.source)
-      if (!sourceStatus?.executed) return 'not-executed'
-
-      const handle = edge.sourceHandle
-      if (!handle) {
-        return sourceStatus.status === 'success' ? 'success' : 'not-executed'
-      }
-
-      const sourceOutput = blockExecutionMap.get(edge.source)?.output as
-        Record<string, any> | undefined
-
-      if (handle.startsWith('condition-')) {
-        const conditionValue = handle.substring('condition-'.length)
-        return sourceOutput?.selectedOption === conditionValue ? 'success' : 'not-executed'
-      }
-
-      if (handle.startsWith('router-')) {
-        const routeId = handle.substring('router-'.length)
-        return sourceOutput?.selectedRoute === routeId ? 'success' : 'not-executed'
-      }
-
-      switch (handle) {
-        case 'error':
-          return sourceStatus.status === 'error' ? 'error' : 'not-executed'
-        case 'source':
-          return sourceStatus.status === 'success' ? 'success' : 'not-executed'
-        case 'loop-start-source':
-        case 'loop-end-source':
-        case 'parallel-start-source':
-        case 'parallel-end-source':
-          return 'success'
-        default:
-          return sourceStatus.status === 'success' ? 'success' : 'not-executed'
-      }
-    }
 
     /*
      * Deployment versions and run snapshots are raw jsonb blobs that never
@@ -551,17 +382,10 @@ function PreviewWorkflowContent({
       ...ordered.filter((edge) => edgeDiffStatus?.[edge.id] !== 'removed'),
     ]
     return edgesInPaintOrder.map((edge) => {
-      const status = getEdgeExecutionStatus(edge)
       const isErrorEdge = edge.sourceHandle === 'error'
       const isGhost = edgeDiffStatus?.[edge.id] === 'removed'
       /* A ghost sits under every live line so a rewired port shows the new edge on top. */
-      const baseZIndex = isGhost
-        ? EDGE_Z_BASE - 1
-        : status === 'success'
-          ? EDGE_Z_MAX
-          : isErrorEdge
-            ? EDGE_Z_BASE + 2
-            : EDGE_Z_BASE
+      const baseZIndex = isGhost ? EDGE_Z_BASE - 1 : isErrorEdge ? EDGE_Z_BASE + 2 : EDGE_Z_BASE
       const targetBlock = workflowState.blocks[edge.target]
       const targetContainerZIndex =
         targetBlock?.type === 'loop' || targetBlock?.type === 'parallel'
@@ -575,15 +399,13 @@ function PreviewWorkflowContent({
         sourceHandle: edge.sourceHandle,
         targetHandle: edge.targetHandle,
         data: {
-          ...(status ? { executionStatus: status } : {}),
           ...(edgeDiffStatus?.[edge.id] ? { diffStatus: edgeDiffStatus[edge.id] } : {}),
           sourceHandle: edge.sourceHandle,
         },
         /* Inside the shared edge band, so a line clears the opaque container it
-           crosses and still passes behind cards. Execution status orders edges
-           within the band: a successful path draws over an error one, which
-           draws over an unexecuted one. A Loop/Parallel target overrides that
-           ordering so its node paints over the incoming segment. */
+           crosses and still passes behind cards; an error edge draws over a plain
+           one. A Loop/Parallel target overrides that ordering so its node paints
+           over the incoming segment. */
         zIndex: getEdgeZIndexForTarget(baseZIndex, targetContainerZIndex),
       }
     })
@@ -592,8 +414,6 @@ function PreviewWorkflowContent({
     workflowState.blocks,
     workflowState.edges,
     isValidWorkflowState,
-    blockExecutionMap,
-    getBlockExecutionStatus,
     edgeDiffStatus,
   ])
 
@@ -601,11 +421,9 @@ function PreviewWorkflowContent({
     return (
       <div
         style={{ height, width }}
-        className='flex items-center justify-center rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900'
+        className='flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-sm text-[var(--text-muted)]'
       >
-        <div className='text-center text-gray-500 dark:text-gray-400'>
-          <div className='text-lg'>Preview not available</div>
-        </div>
+        Preview not available
       </div>
     )
   }

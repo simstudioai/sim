@@ -494,7 +494,7 @@ async function offerMoveToApplications(
     })
     void showShellDialog({
       type: 'error',
-      message: 'Could not move Sim to Applications',
+      message: "Couldn't move Sim to Applications",
       detail: 'Drag Sim into your Applications folder in Finder, then open it from there.',
     })
   }
@@ -1409,7 +1409,7 @@ export function checkForUpdatesInteractive(
       case 'error':
         void showDialog({
           type: 'error',
-          message: 'Could not check for updates',
+          message: "Couldn't check for updates",
           detail: 'Something went wrong reaching the update server. Try again later.',
         })
         return
@@ -1418,7 +1418,7 @@ export function checkForUpdatesInteractive(
           type: 'info',
           buttons: ['OK'],
           defaultId: 0,
-          message: 'You’re up to date!',
+          message: "You're up to date!",
           detail: `Sim ${app.getVersion()} is currently the newest version available.`,
         })
     }

@@ -13,7 +13,13 @@ import {
 } from '@sim/db/schema'
 import { normalizeEmail, WHITESPACE_CHARACTER_CLASS } from '@sim/utils/string'
 import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
-import { PEOPLE_IMPORT_MAX_ROWS, type Person, type PersonSummary } from '@/lib/api/contracts/people'
+import {
+  PEOPLE_GRAPH_MAX_PEOPLE,
+  PEOPLE_IMPORT_MAX_ROWS,
+  type PeopleGraph,
+  type Person,
+  type PersonSummary,
+} from '@/lib/api/contracts/people'
 import {
   type CursorKey,
   keysetOrderBy,
@@ -76,12 +82,12 @@ const PROFILE_LOCK_TIMEOUT_MS = 5_000
 /** Eight bound parameters a row keeps a chunk far below Postgres's 65,535-parameter limit. */
 const UPSERT_CHUNK_SIZE = 5_000
 
-type PersonRow = Omit<Person, 'joinedAt' | 'departmentKey'> & {
+type PersonRow = Omit<Person, 'joinedAt'> & {
   joinedMs: number | null
   sortName: string
 }
 
-export type PersonRecord = Omit<Person, 'joinedAt' | 'departmentKey'> & { joinedAt: Date | null }
+export type PersonRecord = Omit<Person, 'joinedAt'> & { joinedAt: Date | null }
 
 const ACTIVE_USER = isNull(user.suspendedAt)
 const SUMMARY_FIELDS = sql`p.id AS "memberId", p.user_id AS "userId", p.name, p.email, p.image, p.title`
@@ -141,18 +147,6 @@ function identityRelations(organizationId: string) {
     )
   `
 }
-
-/** A leader has visible reports and no visible manager, including when their stored manager is suspended. */
-const ROOT_LINKS = sql`
-  root_links AS (
-    SELECT id, member_id, directory_id, manager_id, sort_name FROM (
-      SELECT l.*, ref.self, bool_or(ref.self) OVER node AS present, bool_or(NOT ref.self) OVER node AS has_reports
-      FROM links l CROSS JOIN LATERAL (VALUES (l.id,true), (l.manager_id,false)) ref(key,self)
-      WINDOW node AS (PARTITION BY ref.key)
-    ) nodes GROUP BY id, member_id, directory_id, manager_id, sort_name
-    HAVING bool_or(self AND has_reports) AND NOT bool_or(NOT self AND present)
-  ),
-`
 
 /** Whether the `links` row `l` is the person an account or directory ID names. */
 function isPerson(personId: string) {
@@ -337,20 +331,14 @@ function startedFilter({ startedAfter, startedBefore }: PeopleScope) {
 export async function listPeople(
   organizationId: string,
   {
-    department,
-    departmentKey,
     scope,
     cursorKeys,
     ...peopleScope
   }: PeopleScope & {
-    department?: string
-    departmentKey?: string
-    scope?: 'roots' | 'members'
+    scope?: 'members'
     cursorKeys?: CursorKey[]
   }
-): Promise<KeysetPage<PersonRecord> & { selectedDepartment: string | null }> {
-  if (departmentKey && department)
-    throw new OrchestrationError('validation', 'Choose a department by name or by key.')
+): Promise<KeysetPage<PersonRecord>> {
   if (cursorKeys?.length === 1 && typeof cursorKeys[0] === 'string') {
     const [anchor] = await db.execute<{ name: string }>(sql`
       WITH ${identityRelations(organizationId)} SELECT sort_name AS name FROM links WHERE id=${cursorKeys[0]}
@@ -362,24 +350,17 @@ export async function listPeople(
       )
     cursorKeys = [anchor.name, cursorKeys[0]]
   }
-  const departmentFilter = departmentKey
-    ? eq(sql`encode(sha256(convert_to(p.department,'UTF8')),'hex')`, departmentKey)
-    : department
-      ? eq(sql`p.department`, department)
-      : undefined
   const { underId } = peopleScope
   const where = and(
     ...scopeFilters(peopleScope),
     startedFilter(peopleScope),
-    departmentFilter,
     scope === 'members' ? sql`p.user_id IS NOT NULL` : undefined,
     resumeKeyset(PEOPLE_KEYS, cursorKeys, 'asc')
   )
-  const roots = scope === 'roots'
   const rows = await db.execute<PersonRow>(sql`
-    WITH RECURSIVE ${identityRelations(organizationId)}, ${roots ? ROOT_LINKS : sql``}
+    WITH RECURSIVE ${identityRelations(organizationId)},
       ${underId ? underRelations(underId) : sql``}
-      ${profileRelations(roots ? sql`root_links` : underId ? sql`under_links` : sql`links`)},
+      ${profileRelations(underId ? sql`under_links` : sql`links`)},
     page AS MATERIALIZED (
       SELECT p.* FROM people p ${where ? sql`WHERE ${where}` : sql``}
       ORDER BY ${sql.join(keysetOrderBy(PEOPLE_KEYS, 'asc'), sql`, `)} LIMIT ${PAGE_SIZE + 1}
@@ -394,22 +375,10 @@ export async function listPeople(
     ORDER BY ${sql.join(keysetOrderBy(PEOPLE_KEYS, 'asc'), sql`, `)}
   `)
   const page = keysetPage(PEOPLE_KEYS, rows, PAGE_SIZE)
-  let selectedDepartment = department ?? rows[0]?.department ?? null
-  if (departmentKey && !rows.length && !cursorKeys) {
-    const [selected] = await db.execute<{ name: string }>(sql`
-      WITH ${identityRelations(organizationId)}, ${profileRelations()}
-      SELECT p.department AS name FROM people p WHERE ${departmentFilter} LIMIT 1
-    `)
-    selectedDepartment = selected?.name ?? null
-  }
   const keys = page.nextCursorKeys
   // Oversized names resume from the same member in the scoped directory without sending the name in a URL.
   const nextCursorKeys = keys && Buffer.byteLength(JSON.stringify(keys)) > 512 ? [keys[1]] : keys
-  return {
-    data: page.data.map(toPerson),
-    nextCursorKeys,
-    selectedDepartment: department || departmentKey ? selectedDepartment : null,
-  }
+  return { data: page.data.map(toPerson), nextCursorKeys }
 }
 
 /** The profile fields a count can break people down by, each read as the person's profile shows it. */
@@ -655,27 +624,6 @@ export async function listPeopleChanges(
   }
 }
 
-type Department = { name: string; count: number }
-
-export async function listDepartments(
-  organizationId: string,
-  { search, offset = 0 }: { search?: string; offset?: number }
-) {
-  if (!Number.isSafeInteger(offset) || offset < 0)
-    throw new OrchestrationError('validation', 'Invalid department page offset.')
-  const term = search?.trim()
-  const rows = await db.execute<Department>(sql`
-    WITH ${identityRelations(organizationId)}, ${profileRelations()}
-    SELECT p.department AS name, count(*)::int AS count FROM people p
-    WHERE p.department IS NOT NULL ${term ? sql`AND ${searchFilter(sql`p.department`, term)}` : sql``}
-    GROUP BY p.department ORDER BY count DESC, p.department LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}
-  `)
-  return {
-    data: rows.slice(0, PAGE_SIZE),
-    nextOffset: rows.length > PAGE_SIZE ? offset + PAGE_SIZE : null,
-  }
-}
-
 /** A directory person as an expert search names them. */
 export type DirectoryIdentity = Pick<
   PersonRecord,
@@ -775,7 +723,7 @@ export async function getPerson(
 export async function getChartBranch(
   tx: DbTransaction,
   organizationId: string,
-  focus: { memberId: string } | { userId: string },
+  memberId: string,
   requestedPage: number,
   size: number,
   { withOrgSize = false }: { withOrgSize?: boolean } = {}
@@ -789,13 +737,9 @@ export async function getChartBranch(
     orgSize: number | null
     page: number
   }
-  const predicate =
-    'memberId' in focus
-      ? isPerson(focus.memberId)
-      : sql`l.member_id = (SELECT m.id FROM ${member} m WHERE m.organization_id = ${organizationId} AND m.user_id = ${focus.userId} LIMIT 1)`
   const [row] = await tx.execute<BranchRow>(sql`
     WITH RECURSIVE ${identityRelations(organizationId)},
-    focus AS (SELECT l.* FROM links l WHERE ${predicate} LIMIT 1),
+    focus AS (SELECT l.* FROM links l WHERE ${isPerson(memberId)} LIMIT 1),
     ${withOrgSize ? sql`${descendantRelations(sql`SELECT id FROM focus`)},` : sql``}
     native_ancestors(id, depth) AS (
       SELECT member_id, 0 FROM focus WHERE member_id IS NOT NULL
@@ -854,6 +798,71 @@ export async function getChartBranch(
     FROM person CROSS JOIN pagination pg
   `)
   return row ? { ...row, person: toPerson(row.person) } : null
+}
+
+/** The deepest reporting chain a graph read follows; anyone further down is listed after it. */
+const MAX_GRAPH_DEPTH = 64
+/**
+ * A graph node's text is cut to this length, and a longer image link is dropped, so a full graph
+ * stays small. A graph with cut text says so, and its search asks the server, which reads it whole.
+ */
+const GRAPH_TEXT_MAX_LENGTH = 120
+const GRAPH_IMAGE_MAX_LENGTH = 1024
+/** The longest valid email address (RFC 5321), so a malformed stored address can't bloat the graph. */
+const GRAPH_EMAIL_MAX_LENGTH = 320
+
+type PeopleGraphPerson = PeopleGraph['people'][number]
+
+/**
+ * Everyone in the organization's reporting structure, at most {@link PEOPLE_GRAPH_MAX_PEOPLE}, read
+ * from the same edges every chart read uses. Each level comes before the next, so a cut at the cap
+ * drops the deepest people first and never keeps someone whose manager it dropped. A manager the
+ * graph doesn't hold (suspended, or in a reporting loop the cut broke) reads as none.
+ */
+export async function getPeopleGraph(
+  organizationId: string,
+  viewerUserId: string
+): Promise<PeopleGraph> {
+  const rows = await db.execute<PeopleGraphPerson & { viewer: boolean; cut: boolean }>(sql`
+    WITH RECURSIVE ${identityRelations(organizationId)},
+    graph_links AS MATERIALIZED (
+      SELECT DISTINCT ON (l.id) l.id, l.member_id, l.directory_id, l.manager_id, l.sort_name
+      FROM links l ORDER BY l.id
+    ),
+    levels(id, depth) AS (
+      SELECT g.id, 0 FROM graph_links g
+      WHERE g.manager_id IS NULL OR NOT EXISTS (SELECT 1 FROM graph_links m WHERE m.id = g.manager_id)
+      UNION ALL
+      SELECT g.id, v.depth + 1 FROM levels v JOIN graph_links g ON g.manager_id = v.id
+      WHERE v.depth < ${MAX_GRAPH_DEPTH}
+    ),
+    ranked AS MATERIALIZED (
+      SELECT g.*, v.depth FROM graph_links g
+      LEFT JOIN (SELECT id, min(depth) AS depth FROM levels GROUP BY id) v ON v.id = g.id
+      ORDER BY v.depth NULLS LAST, g.sort_name, g.id LIMIT ${PEOPLE_GRAPH_MAX_PEOPLE + 1}
+    ),
+    ${profileRelations(sql`ranked`)}
+    SELECT p.id AS "memberId", p.manager_id AS "managerId", left(p.name, ${GRAPH_TEXT_MAX_LENGTH}) AS name,
+      left(p.email, ${GRAPH_EMAIL_MAX_LENGTH}) AS email, left(p.title, ${GRAPH_TEXT_MAX_LENGTH}) AS title,
+      left(p.department, ${GRAPH_TEXT_MAX_LENGTH}) AS department,
+      left(p.location, ${GRAPH_TEXT_MAX_LENGTH}) AS location,
+      CASE WHEN length(p.image) <= ${GRAPH_IMAGE_MAX_LENGTH} THEN p.image END AS image,
+      coalesce(p.user_id = ${viewerUserId}, false) AS viewer,
+      coalesce(greatest(length(p.name), length(p.title), length(p.department), length(p.location)) > ${GRAPH_TEXT_MAX_LENGTH}
+        OR length(p.email) > ${GRAPH_EMAIL_MAX_LENGTH}, false) AS cut
+    FROM people p ORDER BY p.depth NULLS LAST, p.sort_name, p.id
+  `)
+  const kept = rows.slice(0, PEOPLE_GRAPH_MAX_PEOPLE)
+  const ids = new Set(kept.map((person) => person.memberId))
+  return {
+    people: kept.map(({ viewer, cut, managerId, ...person }) => ({
+      ...person,
+      managerId: managerId && ids.has(managerId) ? managerId : null,
+    })),
+    truncated: rows.length > PEOPLE_GRAPH_MAX_PEOPLE,
+    textCut: kept.some((person) => person.cut),
+    viewerId: kept.find((person) => person.viewer)?.memberId ?? null,
+  }
 }
 
 /**

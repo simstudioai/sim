@@ -2,15 +2,16 @@
 
 import { useState } from 'react'
 import {
-  Chip,
-  ChipInput,
+  ActivityRow,
   ChipModal,
   ChipModalBody,
   ChipModalError,
-  ChipModalField,
   ChipModalHeader,
+  SearchField,
 } from '@sim/emcn'
-import { Search } from '@sim/emcn/icons'
+import { Plus } from '@sim/emcn/icons'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
@@ -24,12 +25,6 @@ import {
   type CredentialGroupProvider,
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { CredentialGroupProviderTile } from '@/ee/credential-groups/components/credential-group-provider-tile'
 
 export type OrganizationAccountProviderChoice =
   | { kind: 'oauth'; provider: CredentialGroupProvider }
@@ -100,58 +95,42 @@ export function OrganizationAccountProviderCatalog({
       <ChipModalHeader onClose={onClose} closeDisabled={pending}>
         Add integration
       </ChipModalHeader>
-      <ChipModalBody className='h-[480px] max-h-[70dvh] flex-none overflow-hidden'>
-        <ChipModalField
-          type='custom'
-          title='Find an integration'
-          submitOnEnter={false}
-          className='shrink-0'
-        >
-          <ChipInput
-            icon={Search}
-            aria-label='Search integrations'
-            placeholder='Search integrations'
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </ChipModalField>
-        <ChipModalField type='custom' title='Available integrations' className='min-h-0 flex-1'>
-          <div className='-mx-2 min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto px-2'>
-            <div className={RESOURCE_LIST_STACK}>
-              {providers.map(({ name, icon: Icon, choice }) => (
-                <SettingsResourceRow
-                  key={
-                    choice.kind === 'oauth'
-                      ? `oauth:${choice.provider}`
-                      : `mcp:${choice.connectorId}`
-                  }
-                  iconVariant='custom'
-                  icon={
-                    <CredentialGroupProviderTile
-                      provider={choice.kind === 'oauth' ? choice.provider : choice.connectorId}
-                      icon={Icon}
-                    />
-                  }
-                  title={name}
-                  trailing={
-                    <Chip
-                      aria-label={`Add ${name}`}
-                      disabled={pending}
-                      onClick={() => onAdd(choice)}
-                    >
-                      Add
-                    </Chip>
-                  }
-                />
-              ))}
-              {!providers.length && (
-                <SettingsEmptyState variant='inline'>
-                  {query ? 'No integrations found' : 'All available integrations have been added'}
-                </SettingsEmptyState>
-              )}
-            </div>
-          </div>
-        </ChipModalField>
+      <ChipModalBody className='h-120 max-h-[70dvh] flex-none overflow-hidden'>
+        <div className='shrink-0'>
+          <SearchField placeholder='Search integrations…' value={search} onChange={setSearch} />
+        </div>
+        <div className='-mx-2 min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto px-2'>
+          <SettingsList
+            empty={
+              query ? 'No matching integrations' : 'All available integrations have been added'
+            }
+          >
+            {providers.map(({ name, icon: Icon, choice }) => (
+              <ActivityRow
+                key={
+                  choice.kind === 'oauth' ? `oauth:${choice.provider}` : `mcp:${choice.connectorId}`
+                }
+                readOnly
+                leading={<Icon />}
+                title={name}
+                actions={
+                  <SettingsRowActions
+                    subject={name}
+                    actions={[
+                      {
+                        label: 'Add',
+                        icon: Plus,
+                        primary: true,
+                        disabled: pending,
+                        onSelect: () => onAdd(choice),
+                      },
+                    ]}
+                  />
+                }
+              />
+            ))}
+          </SettingsList>
+        </div>
         <ChipModalError>{error}</ChipModalError>
       </ChipModalBody>
     </ChipModal>

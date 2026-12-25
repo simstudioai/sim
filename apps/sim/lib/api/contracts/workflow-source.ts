@@ -13,9 +13,9 @@ import { workflowIdParamsSchema } from '@/lib/api/contracts/workflows'
 
 /**
  * Workflow source: a stored draft printed as TypeScript against the workflow SDK, with its
- * identity lock. The shapes mirror `@sim/workflow-code`'s
- * `WorkflowLockV1` and `SourceBase`, which own them (each shape is checked against its type, see
- * {@link ShapeOf}); the internal route (the canvas Code tab) and the v2 route share these schemas.
+ * identity lock. The shapes mirror `@sim/workflow-code`'s `WorkflowLockV1` and `SourceBase`,
+ * which own them (each shape is checked against its type, see {@link ShapeOf}); the internal
+ * route (the editor's Download as code) and the v2 route share these schemas.
  */
 
 export const workflowSourceQuerySchema = z

@@ -1,39 +1,39 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Chip, toast } from '@sim/emcn'
+import { ActivityRow, EmptyLine, toast } from '@sim/emcn'
+import { Plus, RefreshCw, Unlink } from '@sim/emcn/icons'
+import { useRouter } from 'next/navigation'
+import { DetailsPage } from '@/components/details-header/details-header'
+import { EmptyState } from '@/components/empty-state/empty-state'
+import type { SettingsAction } from '@/components/settings/settings-header'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { MemberIntegration } from '@/lib/credential-groups/member-integrations'
 import {
   credentialGroupGrantSpansSites,
   findCredentialGroupProviderFromProviderId,
 } from '@/lib/credential-groups/providers'
 import { liveSearchSavedMemberProvider } from '@/lib/knowledge/live/source-catalog'
-import { AccountConnectionActions } from '@/app/o/[organizationId]/integrations/account-connection-actions'
-import { AccountToolPermissionsContent } from '@/app/o/[organizationId]/integrations/accounts/[credentialId]/tool-permissions'
-import {
-  CredentialDetailHeading,
-  CredentialDetailLayout,
-} from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
+import { AccountToolPermissions } from '@/app/o/[organizationId]/integrations/tool-permissions'
+import { useConnectReview } from '@/app/o/[organizationId]/integrations/use-connect-review'
+import { DisconnectConfirmModal } from '@/app/workspace/[workspaceId]/integrations/components/disconnect-confirm-modal'
+import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
 import { SavedSearchCredentialModal } from '@/app/workspace/[workspaceId]/integrations/components/saved-search-credential-modal'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components/settings-field'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { BrandIcon } from '@/blocks/brand-icon'
 import {
   useConnectOrganizationAccount,
+  useDisconnectPersonalOrganizationAccount,
   useReconnectPersonalOrganizationAccount,
 } from '@/hooks/queries/organization-accounts'
+import { useRemovePersonalSearchCredential } from '@/hooks/queries/personal-search-integrations'
 
 interface IntegrationDetailProps {
   organizationId: string
   integration: MemberIntegration
   accountId: string | null
   accountHref: (accountId: string) => string
-  back: ReactNode
+  /** Where Back goes: the account's integration, or the list. */
+  backHref: string
   children?: ReactNode
 }
 
@@ -74,17 +74,15 @@ export function IntegrationDetail({
   integration,
   accountId,
   accountHref,
-  back,
+  backHref,
   children,
 }: IntegrationDetailProps) {
   const connect = useConnectOrganizationAccount()
   const reconnect = useReconnectPersonalOrganizationAccount()
-  const onError = (error: Error) => toast.error(error.message)
+  const onError = (error: Error) => toastError("Couldn't connect account", error)
   const selected = accountId
     ? integration.accounts.find((account) => account.credentialId === accountId)
-    : integration.accounts.length === 1
-      ? integration.accounts[0]
-      : undefined
+    : undefined
   const target = integration.connectionTarget
   const savedProvider = savedProviderIdFor(integration.provider)
   const [savedConnection, setSavedConnection] = useState<{
@@ -92,20 +90,32 @@ export function IntegrationDetail({
     credentialId?: string
     displayName?: string
   } | null>(null)
+  const { requestConnect, reviewModal } = useConnectReview()
+  const [disconnecting, setDisconnecting] = useState(false)
+  const disconnectManaged = useDisconnectPersonalOrganizationAccount()
+  const removeSaved = useRemovePersonalSearchCredential()
+  const router = useRouter()
   const empty = !integration.accounts.length
   const unavailableReason =
     empty && !accountId && !integration.managed && !integration.ready
-      ? integration.description
+      ? integration.availability
       : undefined
-  const connectionPending = connect.isPending || reconnect.isPending
-  const canConnect = Boolean(target) && integration.ready && !connectionPending
+  const disconnectPending = disconnectManaged.isPending || removeSaved.isPending
+  const connectionPending = connect.isPending || reconnect.isPending || disconnectPending
+  const pendingReason = disconnectPending ? 'Disconnecting…' : 'Connecting…'
+  /** Why Connect is unavailable: the organization's policy, the account limit, or a connection in flight. */
+  const connectReason = !integration.ready
+    ? (integration.availability ?? 'Not available')
+    : !target
+      ? empty
+        ? 'Not available'
+        : 'Account limit reached'
+      : connectionPending
+        ? pendingReason
+        : undefined
 
-  const handleConnect = () => {
-    if (!target) return
-    if ('savedProviderId' in target) {
-      if (savedProvider) setSavedConnection({ providerId: savedProvider })
-      return
-    }
+  const startConnection = () => {
+    if (!target || 'savedProviderId' in target) return
     const message = integration.accounts.some(acceptsRepeatLogin)
       ? `${integration.name} access updated. If you don't see the account you expected, sign in to it with the provider first, then try again.`
       : `${integration.name} connected`
@@ -113,6 +123,22 @@ export function IntegrationDetail({
       { organizationId, ...target },
       { onError, onSuccess: () => toast.success(message) }
     )
+  }
+  /**
+   * A saved credential opens its own form and an OAuth option its access review first; an MCP
+   * server starts at once.
+   */
+  const handleConnect = () => {
+    if (!target) return
+    if ('savedProviderId' in target) {
+      if (savedProvider) setSavedConnection({ providerId: savedProvider })
+    } else
+      requestConnect({
+        name: integration.name,
+        icon: integration.icon,
+        consent: integration.consent,
+        onConnect: startConnection,
+      })
   }
   const handleReconnect = (account: IntegrationAccount) => {
     if (savedProvider) {
@@ -129,101 +155,109 @@ export function IntegrationDetail({
     })
   }
 
-  const accountActions = (account: IntegrationAccount) => (
-    <AccountConnectionActions
-      key={account.credentialId}
-      organizationId={organizationId}
-      integrationName={integration.name}
-      account={account}
-      saved={Boolean(savedProvider)}
-      onReconnect={() => handleReconnect(account)}
-      canReconnect={integration.reconnectAccountIds.includes(account.credentialId)}
-      connectionPending={connectionPending}
-    />
-  )
+  const accountActions = (account: IntegrationAccount): SettingsAction[] => [
+    ...(integration.reconnectAccountIds.includes(account.credentialId)
+      ? [
+          {
+            id: 'reconnect',
+            label: 'Reconnect',
+            icon: RefreshCw,
+            disabled: connectionPending,
+            disabledReason: pendingReason,
+            onSelect: () => handleReconnect(account),
+          },
+        ]
+      : []),
+    {
+      id: 'delete',
+      label: 'Disconnect',
+      icon: Unlink,
+      destructive: true,
+      disabled: connectionPending,
+      disabledReason: pendingReason,
+      onSelect: () => setDisconnecting(true),
+    },
+  ]
+  const disconnectSelected = async () => {
+    if (!selected) return
+    const body = { credentialId: selected.credentialId, organizationId }
+    await (savedProvider ? removeSaved.mutateAsync(body) : disconnectManaged.mutateAsync(body))
+    router.replace(backHref)
+  }
+
+  const connectAction: SettingsAction = {
+    id: 'connect',
+    label: 'Connect',
+    icon: Plus,
+    disabled: connectReason !== undefined,
+    disabledReason: connectReason,
+    onSelect: handleConnect,
+  }
 
   return (
-    <CredentialDetailLayout back={back}>
+    <DetailsPage
+      backHref={backHref}
+      subject={
+        selected && !integration.managed
+          ? {
+              title: selected.displayName,
+              detail: `${integration.name} · ${accountSummary(selected)}`,
+              leading: <BrandIcon icon={integration.icon} />,
+              actions: accountActions(selected),
+            }
+          : {
+              title: integration.name,
+              detail: integration.description,
+              leading: <BrandIcon icon={integration.icon} />,
+              actions: integration.managed || accountId ? undefined : [connectAction],
+            }
+      }
+    >
       {children}
-      <CredentialDetailHeading
-        title={integration.name}
-        subtitle={unavailableReason ? undefined : integration.description}
-        leading={<IntegrationTile blockType={integration.provider} icon={integration.icon} />}
-      />
       {integration.managed ? (
-        <SettingsEmptyState variant='inline'>Organization managed</SettingsEmptyState>
+        <EmptyLine>Organization managed</EmptyLine>
+      ) : accountId && !selected ? (
+        <EmptyState inset='none' title='Account not found' />
+      ) : selected ? (
+        sitesOf(selected).length > 0 && (
+          <IntegrationSection label='Sites'>
+            {sitesOf(selected).map((site) => (
+              <ActivityRow key={site.url} readOnly title={site.name} detail={siteHost(site.url)} />
+            ))}
+          </IntegrationSection>
+        )
+      ) : empty ? (
+        <EmptyLine>{unavailableReason ?? 'No account connected'}</EmptyLine>
       ) : (
-        <SettingsSection
-          label={accountId ? 'Account' : 'Accounts'}
-          action={
-            target && !empty && !accountId ? (
-              <Chip disabled={!canConnect} onClick={handleConnect}>
-                Add account
-              </Chip>
-            ) : undefined
-          }
-        >
-          {accountId && !selected ? (
-            <SettingsEmptyState variant='inline'>
-              This account is no longer connected.
-            </SettingsEmptyState>
-          ) : empty ? (
-            <SettingsEmptyState variant='inline'>
-              <div className='flex flex-col items-center gap-2'>
-                <span>{unavailableReason ?? 'No account connected'}</span>
-                <Chip variant='primary' disabled={!canConnect} onClick={handleConnect}>
-                  {`Connect ${integration.name}`}
-                </Chip>
-              </div>
-            </SettingsEmptyState>
-          ) : selected ? (
-            <div className='flex flex-col gap-4'>
-              <div className='flex flex-wrap items-center justify-between gap-3'>
-                <SettingsField
-                  label={selected.status === 'needs_reauth' ? 'Reconnect needed' : 'Connected'}
-                  breakAll
-                >
-                  {selected.displayName}
-                </SettingsField>
-                {accountActions(selected)}
-              </div>
-              {sitesOf(selected).length > 0 && (
-                <SettingsField label='Sites'>
-                  <ul className='flex flex-col gap-1'>
-                    {sitesOf(selected).map((site) => (
-                      <li key={site.url} className='text-sm break-all text-[var(--text-body)]'>
-                        {site.name}{' '}
-                        <span className='text-[var(--text-muted)]'>{siteHost(site.url)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </SettingsField>
-              )}
-            </div>
-          ) : (
-            <div className={RESOURCE_LIST_STACK}>
-              {integration.accounts.map((account) => (
-                <SettingsResourceRow
-                  key={account.credentialId}
-                  title={account.displayName}
-                  description={accountSummary(account)}
-                  trailing={accountActions(account)}
-                  href={accountHref(account.credentialId)}
-                  clickLabel={`Open ${account.displayName} account`}
-                  navigable
-                />
-              ))}
-            </div>
-          )}
-        </SettingsSection>
+        <IntegrationSection label='Connected'>
+          {integration.accounts.map((account) => (
+            <ActivityRow
+              key={account.credentialId}
+              leading={<BrandIcon icon={integration.icon} />}
+              title={account.displayName}
+              detail={accountSummary(account)}
+              href={accountHref(account.credentialId)}
+              aria-label={`Open ${account.displayName} account`}
+            />
+          ))}
+        </IntegrationSection>
       )}
       {selected && integration.permissionAccountIds.includes(selected.credentialId) && (
-        <AccountToolPermissionsContent
+        <AccountToolPermissions
           key={selected.credentialId}
           organizationId={organizationId}
           credentialId={selected.credentialId}
         />
       )}
+      {selected && (
+        <DisconnectConfirmModal
+          open={disconnecting}
+          onOpenChange={setDisconnecting}
+          name={selected.displayName}
+          onConfirm={disconnectSelected}
+        />
+      )}
+      {reviewModal}
       {savedConnection && (
         <SavedSearchCredentialModal
           organizationId={organizationId}
@@ -232,6 +266,6 @@ export function IntegrationDetail({
           onCreated={() => setSavedConnection(null)}
         />
       )}
-    </CredentialDetailLayout>
+    </DetailsPage>
   )
 }

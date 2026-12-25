@@ -12,13 +12,8 @@ import type { LogLevel, TimeRange, TriggerType } from '@/stores/logs/filters/typ
 const DEFAULT_TIME_RANGE: TimeRange = 'All time'
 
 /**
- * The logs filter state, sourced entirely from typed URL query params via nuqs.
- *
- * This replaces the former hand-rolled `useFilterStore` URL sync (`syncWithURL`
- * / `initializeFromURL` / `popstate`). The URL is now the single source of
- * truth — initialization, serialization, and back/forward navigation are all
- * handled by nuqs. The action surface mirrors the previous store so consumers
- * migrate with minimal churn.
+ * The logs filter state, held in typed URL query params (nuqs): the URL is the single
+ * source of truth, so a reload, a shared link and back/forward all restore it.
  */
 export interface UseLogFilters {
   timeRange: TimeRange
@@ -32,7 +27,6 @@ export interface UseLogFilters {
 
   setTimeRange: (timeRange: TimeRange) => void
   setDateRange: (startDate: string | undefined, endDate: string | undefined) => void
-  clearDateRange: () => void
   setLevel: (level: LogLevel) => void
   setWorkflowIds: (workflowIds: string[]) => void
   toggleWorkflowId: (workflowId: string) => void
@@ -73,10 +67,6 @@ export function useLogFilters(): UseLogFilters {
     },
     [setFilters]
   )
-
-  const clearDateRange = useCallback(() => {
-    setFilters({ timeRange: DEFAULT_TIME_RANGE, startDate: null, endDate: null })
-  }, [setFilters])
 
   const setLevel = useCallback((level: LogLevel) => setFilters({ level }), [setFilters])
 
@@ -167,7 +157,6 @@ export function useLogFilters(): UseLogFilters {
       searchQuery: filters.search,
       setTimeRange,
       setDateRange,
-      clearDateRange,
       setLevel,
       setWorkflowIds,
       toggleWorkflowId,
@@ -182,7 +171,6 @@ export function useLogFilters(): UseLogFilters {
       filters,
       setTimeRange,
       setDateRange,
-      clearDateRange,
       setLevel,
       setWorkflowIds,
       toggleWorkflowId,

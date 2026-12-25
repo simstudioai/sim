@@ -11,6 +11,7 @@ vi.mock('@/lib/api/client/errors', () => ({
   isValidationError: vi.fn(() => false),
   isApiClientError: vi.fn(() => false),
   extractValidationIssues: vi.fn(() => []),
+  getUserFacingErrorMessage: vi.fn(() => ''),
 }))
 
 vi.mock('@/app/workspace/providers/socket-provider', () => ({

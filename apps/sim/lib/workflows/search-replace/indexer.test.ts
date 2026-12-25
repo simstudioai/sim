@@ -333,8 +333,8 @@ describe('indexWorkflowSearchMatches', () => {
       expect.objectContaining({
         subBlockId: 'operation',
         valuePath: [],
-        searchText: 'send email',
-        rawValue: 'email',
+        searchText: 'Send Email',
+        rawValue: 'Email',
         editable: false,
         reason: 'Display labels cannot be replaced',
       }),
@@ -395,12 +395,11 @@ describe('indexWorkflowSearchMatches', () => {
       name: 'Mode Block',
       position: { x: 0, y: 0 },
       enabled: true,
-      advancedMode: false,
       triggerMode: false,
       outputs: {},
       subBlocks: {
         basicOnly: { id: 'basicOnly', type: 'short-input', value: 'visible-basic' },
-        advancedOnly: { id: 'advancedOnly', type: 'short-input', value: 'hidden-advanced' },
+        advancedOnly: { id: 'advancedOnly', type: 'short-input', value: 'visible-advanced' },
         triggerOnly: { id: 'triggerOnly', type: 'short-input', value: 'hidden-trigger' },
         triggerManual: { id: 'triggerManual', type: 'short-input', value: 'hidden-trigger-manual' },
         triggerConfig: {
@@ -444,7 +443,6 @@ describe('indexWorkflowSearchMatches', () => {
       }).filter((match) => match.blockId === 'mode-1')
     ).toEqual([])
 
-    workflow.blocks['mode-1'].advancedMode = true
     const advancedMatches = indexWorkflowSearchMatches({
       workflow,
       query: 'advanced',
@@ -460,7 +458,8 @@ describe('indexWorkflowSearchMatches', () => {
 
     expect(advancedMatches).toHaveLength(1)
     expect(advancedMatches[0].subBlockId).toBe('advancedOnly')
-    expect(basicMatches).toEqual([])
+    expect(basicMatches).toHaveLength(1)
+    expect(basicMatches[0].subBlockId).toBe('basicOnly')
 
     workflow.blocks['mode-1'].triggerMode = true
     const triggerMatches = indexWorkflowSearchMatches({
@@ -554,8 +553,8 @@ describe('indexWorkflowSearchMatches', () => {
       expect.objectContaining({
         subBlockId: 'operation',
         valuePath: [],
-        searchText: 'send email',
-        rawValue: 'send',
+        searchText: 'Send Email',
+        rawValue: 'Send',
         editable: false,
         reason: 'Display labels cannot be replaced',
       }),

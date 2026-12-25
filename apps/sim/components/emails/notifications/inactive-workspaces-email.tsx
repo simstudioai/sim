@@ -1,4 +1,5 @@
 import { Text } from '@react-email/components'
+import { formatCount } from '@sim/utils/formatting'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
 
@@ -41,7 +42,7 @@ export function InactiveWorkspacesEmail({
       showUnsubscribe={true}
     >
       <Text style={baseStyles.paragraph}>
-        {total.toLocaleString()} {noun} had no visits and no runs in the last 90 days in{' '}
+        {formatCount(total)} {noun} had no visits and no runs in the last 90 days in{' '}
         <EmailStrong>{organizationName}</EmailStrong>. Nothing has been changed. Review them and
         delete the ones nobody needs.
       </Text>
@@ -55,7 +56,7 @@ export function InactiveWorkspacesEmail({
       ))}
       {total > workspaces.length ? (
         <Text style={baseStyles.paragraph}>
-          {`And ${(total - workspaces.length).toLocaleString()} more.`}
+          {`And ${formatCount(total - workspaces.length)} more.`}
         </Text>
       ) : null}
       <EmailButton href={reviewLink}>Review inactive workspaces</EmailButton>

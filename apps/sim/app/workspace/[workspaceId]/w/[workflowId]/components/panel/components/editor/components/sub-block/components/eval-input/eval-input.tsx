@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
-import { Button, cn, Input, Label, Textarea, Tooltip } from '@sim/emcn'
+import { cn, Input, Label, Textarea } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { getMetricNameProblem, getMetricProblems } from '@/lib/workflows/evaluator-metrics'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import {
   createMetric,
   type EvalMetric,
@@ -11,6 +12,7 @@ import {
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
@@ -33,6 +35,7 @@ export function EvalInput({
 }: EvalInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const [storeValue, setStoreValue] = useSubBlockValue<EvalMetric[]>(blockId, subBlockId)
+  const rowEditing = useCardRowEditing(isPreview, isPreview || disabled)
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
   const descriptionInputRefs = useRef<Record<string, HTMLTextAreaElement>>({})
   const descriptionOverlayRefs = useRef<Record<string, HTMLDivElement>>({})
@@ -63,7 +66,7 @@ export function EvalInput({
       valuePath: [metricIndex, ...metricPath],
     })
 
-  const renderFieldLabel = (label: string) => <Label>{label}</Label>
+  const renderFieldLabel = (label: string) => <Label className='text-control'>{label}</Label>
 
   // Shown once the metric has a name, so a fresh card does not open in an error state.
   const metricProblems = (index: number): string[] => {
@@ -134,39 +137,25 @@ export function EvalInput({
   }
 
   const renderMetricHeader = (metric: EvalMetric, index: number) => (
-    <div className='flex items-center justify-between overflow-hidden rounded-t-[4px] border-b border-[var(--border-1)] bg-[var(--surface-4)] px-2.5 py-[5px]'>
-      <span className='text-sm text-[var(--text-tertiary)]'>Metric {index + 1}</span>
-      <div className='flex items-center gap-2'>
-        <Tooltip.Root key={`add-${metric.id}`}>
-          <Tooltip.Trigger asChild>
-            <Button
-              variant='ghost'
-              onClick={addMetric}
-              disabled={isPreview || disabled}
-              className='h-auto p-0'
-            >
-              <Plus className='size-[14px]' />
-              <span className='sr-only'>Add metric</span>
-            </Button>
-          </Tooltip.Trigger>
-          <Tooltip.Content>Add metric</Tooltip.Content>
-        </Tooltip.Root>
-
-        <Tooltip.Root key={`remove-${metric.id}`}>
-          <Tooltip.Trigger asChild>
-            <Button
-              variant='ghost'
-              onClick={() => removeMetric(metric.id)}
-              disabled={isPreview || disabled || metrics.length === 1}
-              className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-            >
-              <Trash className='size-[14px]' />
-              <span className='sr-only'>Delete metric</span>
-            </Button>
-          </Tooltip.Trigger>
-          <Tooltip.Content>Delete metric</Tooltip.Content>
-        </Tooltip.Root>
-      </div>
+    <div className='flex items-center justify-between overflow-hidden rounded-t-sm border-b border-[var(--border)] bg-[var(--surface-4)] px-2.5 py-1.25'>
+      <span className='text-sm text-[var(--text-muted)]'>Metric {index + 1}</span>
+      {!rowEditing.hidden && (
+        <div className='flex items-center gap-2'>
+          <CardRowActions
+            blockedReason={rowEditing.blockedReason}
+            actions={[
+              { label: 'Add metric', icon: Plus, onClick: addMetric },
+              {
+                label: 'Delete metric',
+                icon: Trash,
+                onClick: () => removeMetric(metric.id),
+                disabled: metrics.length === 1,
+                destructive: true,
+              },
+            ]}
+          />
+        </div>
+      )}
     </div>
   )
 
@@ -176,11 +165,11 @@ export function EvalInput({
         <div
           key={metric.id}
           data-metric-id={metric.id}
-          className='group relative overflow-visible rounded-sm border border-[var(--border-1)]'
+          className='group relative overflow-visible rounded-sm border border-[var(--border)]'
         >
           {renderMetricHeader(metric, index)}
 
-          <div className='flex flex-col gap-2 border-[var(--border-1)] px-2.5 pt-1.5 pb-2.5'>
+          <div className='flex flex-col gap-2 px-2.5 pt-1.5 pb-2.5'>
             <div key={`name-${metric.id}`} className='flex flex-col gap-1.5'>
               {renderFieldLabel('Name')}
               <div className='relative'>
@@ -190,12 +179,12 @@ export function EvalInput({
                   onChange={(e) => updateMetric(metric.id, 'name', e.target.value)}
                   placeholder='Accuracy'
                   disabled={isPreview || disabled}
-                  className='[letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50'
+                  className='[letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]'
                 />
                 <div
                   className={cn(
                     'pointer-events-none absolute inset-0 flex items-center overflow-hidden px-3 text-sm',
-                    (isPreview || disabled) && 'opacity-50'
+                    (isPreview || disabled) && 'opacity-40'
                   )}
                 >
                   <span className='truncate'>
@@ -239,7 +228,7 @@ export function EvalInput({
                         placeholder='How accurate is the response?'
                         disabled={isPreview || disabled}
                         className={cn(
-                          'min-h-[80px] [letter-spacing:inherit] whitespace-pre-wrap text-transparent caret-foreground'
+                          'min-h-[80px] [letter-spacing:inherit] whitespace-pre-wrap text-transparent caret-[var(--text-primary)]'
                         )}
                         rows={3}
                       />
@@ -291,7 +280,7 @@ export function EvalInput({
             {metric.type === undefined && (
               <div className='grid grid-cols-2 gap-2'>
                 <div className='flex flex-col gap-1.5'>
-                  {renderFieldLabel('Min Value')}
+                  {renderFieldLabel('Min value')}
                   <div className='relative'>
                     <Input
                       type='text'
@@ -302,7 +291,7 @@ export function EvalInput({
                       autoComplete='off'
                       data-form-type='other'
                       name='eval-range-min'
-                      className='[letter-spacing:inherit] text-transparent caret-foreground'
+                      className='[letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
                     />
                     <div className='pointer-events-none absolute inset-0 flex items-center truncate px-2 py-1.5 font-sans text-sm'>
                       {formatDisplayText(String(metric.range?.min ?? ''), {
@@ -312,7 +301,7 @@ export function EvalInput({
                   </div>
                 </div>
                 <div className='flex flex-col gap-1.5'>
-                  {renderFieldLabel('Max Value')}
+                  {renderFieldLabel('Max value')}
                   <div className='relative'>
                     <Input
                       type='text'
@@ -323,7 +312,7 @@ export function EvalInput({
                       autoComplete='off'
                       data-form-type='other'
                       name='eval-range-max'
-                      className='[letter-spacing:inherit] text-transparent caret-foreground'
+                      className='[letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
                     />
                     <div className='pointer-events-none absolute inset-0 flex items-center truncate px-2 py-1.5 font-sans text-sm'>
                       {formatDisplayText(String(metric.range?.max ?? ''), {

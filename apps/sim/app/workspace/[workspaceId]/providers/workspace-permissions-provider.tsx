@@ -1,20 +1,24 @@
 'use client'
 
 import type React from 'react'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useToast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
+import {
+  type ConnectedUserPermissions,
+  WorkspacePermissionsContext,
+} from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { useSocket } from '@/app/workspace/providers/socket-provider'
 import { useStableFlag } from '@/hooks/use-stable-flag'
-import { useUserPermissions, type WorkspaceUserPermissions } from '@/hooks/use-user-permissions'
+import { useUserPermissions } from '@/hooks/use-user-permissions'
 import { useOperationQueueStore } from '@/stores/operation-queue/store'
 
 const logger = createLogger('WorkspacePermissionsProvider')
 
 /**
- * Anti-flicker timing for the "Reconnecting..." toast. Socket.IO flips
+ * Anti-flicker timing for the "Reconnecting…" toast. Socket.IO flips
  * `isReconnecting` on any disconnect — including sub-second transport hiccups
  * that recover on the first retry — so we delay surfacing the toast until the
  * drop has lasted long enough to matter, then hold it on screen long enough to
@@ -78,18 +82,8 @@ function usePersistentErrorToast(message: string | null, options?: PersistentToa
   useEffect(() => dismiss, [dismiss])
 }
 
-interface WorkspacePermissionsContextType {
-  userPermissions: WorkspaceUserPermissions & { isOfflineMode?: boolean }
-}
-
-const WorkspacePermissionsContext = createContext<WorkspacePermissionsContextType>({
-  userPermissions: {
-    canRead: false,
-    canEdit: false,
-    canAdmin: false,
-    userPermissions: 'read',
-  },
-})
+/** Why an edit control the viewer's role allows is disabled while the connection is down. */
+const EDIT_PAUSED_REASON = 'Connection lost. Refresh the page.'
 
 interface WorkspacePermissionsProviderProps {
   workspaceId?: string
@@ -127,9 +121,9 @@ export function WorkspacePermissionsProvider({
     isOfflineMode || isFileViewer
       ? null
       : showReconnecting
-        ? 'Reconnecting...'
+        ? 'Reconnecting…'
         : isRetryingWorkflowJoin
-          ? 'Joining workflow...'
+          ? 'Joining workflow…'
           : null
 
   usePersistentErrorToast(realtimeStatusMessage)
@@ -139,26 +133,33 @@ export function WorkspacePermissionsProvider({
     description: 'Recent changes may not have been saved. Refresh to reconnect.',
     action: { label: 'Refresh', onClick: () => window.location.reload() },
   })
-  usePersistentErrorToast(isJoinBlocked ? 'Failed to connect to workflow' : null, {
-    description: 'Changes cannot be saved. Refresh to try again.',
+  usePersistentErrorToast(isJoinBlocked ? "Couldn't connect to workflow" : null, {
+    description: "Changes can't be saved. Refresh to try again.",
     action: { label: 'Refresh', onClick: () => window.location.reload() },
   })
 
   const baseUserPermissions = useUserPermissions(hostContext.viewer.permission)
 
-  const userPermissions = useMemo((): WorkspaceUserPermissions & { isOfflineMode?: boolean } => {
+  const userPermissions = useMemo((): ConnectedUserPermissions => {
+    const roles = {
+      hasEditRole: baseUserPermissions.canEdit,
+      hasAdminRole: baseUserPermissions.canAdmin,
+    }
     if (isOfflineMode || isJoinBlocked) {
       return {
         ...baseUserPermissions,
+        ...roles,
         canEdit: false,
         canAdmin: false,
         canRead: baseUserPermissions.canRead,
         isOfflineMode,
+        editPausedReason: baseUserPermissions.canEdit ? EDIT_PAUSED_REASON : undefined,
       }
     }
 
     return {
       ...baseUserPermissions,
+      ...roles,
       isOfflineMode: false,
     }
   }, [baseUserPermissions, isOfflineMode, isJoinBlocked])
@@ -170,33 +171,4 @@ export function WorkspacePermissionsProvider({
       {children}
     </WorkspacePermissionsContext.Provider>
   )
-}
-
-/**
- * Accesses workspace permissions data and operations from context.
- * Must be used within a WorkspacePermissionsProvider.
- */
-export function useWorkspacePermissionsContext(): WorkspacePermissionsContextType {
-  const context = useContext(WorkspacePermissionsContext)
-  if (!context) {
-    throw new Error(
-      'useWorkspacePermissionsContext must be used within a WorkspacePermissionsProvider'
-    )
-  }
-  return context
-}
-
-export function useOptionalWorkspacePermissionsContext(): WorkspacePermissionsContextType | null {
-  return useContext(WorkspacePermissionsContext)
-}
-
-/**
- * Accesses the current user's computed permissions including offline mode status.
- * Convenience hook that extracts userPermissions from the context.
- */
-export function useUserPermissionsContext(): WorkspaceUserPermissions & {
-  isOfflineMode?: boolean
-} {
-  const { userPermissions } = useWorkspacePermissionsContext()
-  return userPermissions
 }

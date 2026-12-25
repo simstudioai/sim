@@ -56,7 +56,7 @@ beforeEach(() => {
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
-  act(() => root.render(<Chat />))
+  act(() => root.render(<Chat canEditWorkflow />))
 })
 
 afterEach(() => {
@@ -69,9 +69,7 @@ afterEach(() => {
 })
 
 function input() {
-  const element = container.querySelector<HTMLInputElement>(
-    'input[placeholder="Type a message..."]'
-  )
+  const element = container.querySelector<HTMLInputElement>('input[placeholder="Type a message…"]')
   if (!element) throw new Error('Chat composer missing')
   return element
 }

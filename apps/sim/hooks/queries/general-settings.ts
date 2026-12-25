@@ -75,24 +75,6 @@ export function useSnapToGridSize(): number {
   return data?.snapToGridSize ?? 0
 }
 
-export function useShowActionBar(): boolean {
-  const { data } = useGeneralSettings()
-  return data?.showActionBar ?? true
-}
-
-/**
- * Whether the canvas camera animates to center a block when it is clicked.
- *
- * Scoped to clicks only. Arrow-key navigation and block creation deliberately
- * keep following the camera regardless — both move selection to a block that
- * may be off-screen, so suppressing the move would leave the user with no way
- * to tell where the selection went.
- */
-export function useAutoFocusOnClick(): boolean {
-  const { data } = useGeneralSettings()
-  return data?.autoFocusOnClick ?? true
-}
-
 export function useBillingUsageNotifications(): boolean {
   const { data } = useGeneralSettings()
   return data?.billingUsageNotificationsEnabled ?? true

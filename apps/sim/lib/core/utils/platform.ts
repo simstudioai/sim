@@ -7,12 +7,30 @@ export function isMacPlatform(): boolean {
   return /Mac|iPhone|iPod|iPad/i.test(navigator.userAgent)
 }
 
+interface ShortcutModifiers {
+  shift?: boolean
+  alt?: boolean
+  /** False for a shortcut without the primary modifier, such as Shift+L or Delete. */
+  primary?: boolean
+}
+
 /**
  * Labels a primary-modifier shortcut: `⌘F` on macOS, `Ctrl+F` elsewhere, where
- * the desktop shell and browsers bind the same command to Control.
+ * the desktop shell and browsers bind the same command to Control. Extra
+ * modifiers follow each platform's order: `⌥⇧⌘F` on macOS, `Ctrl+Alt+Shift+F` elsewhere.
+ * `Enter` renders as `↵` on macOS; `Delete` renders as `⌫` on macOS and `Del` elsewhere.
  */
-export function formatShortcut(key: string): string {
-  return isMacPlatform() ? `⌘${key}` : `Ctrl+${key}`
+export function formatShortcut(
+  key: string,
+  { shift = false, alt = false, primary = true }: ShortcutModifiers = {}
+): string {
+  if (isMacPlatform()) {
+    const macKey = key === 'Enter' ? '↵' : key === 'Delete' ? '⌫' : key
+    return `${alt ? '⌥' : ''}${shift ? '⇧' : ''}${primary ? '⌘' : ''}${macKey}`
+  }
+  return [primary && 'Ctrl', alt && 'Alt', shift && 'Shift', key === 'Delete' ? 'Del' : key]
+    .filter(Boolean)
+    .join('+')
 }
 
 /**

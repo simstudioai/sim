@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Button, cn } from '@sim/emcn'
+import { Button } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 import { WorkflowBlockBorder, type WorkflowBorderPort } from '@sim/workflow-renderer'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
@@ -22,20 +22,16 @@ import {
 import {
   CommandFadedList,
   CommandSearch,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-chrome'
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/connection-block-selector/command-chrome'
 import { MemoizedCommandItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-items'
 import {
   BlocksGroup,
   ToolsGroup,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/search-groups'
 import {
+  CANVAS_GROUP_HEADING_CLASSNAME,
   filterAndCap,
-  GROUP_HEADING_CLASSNAME,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
-import {
-  CMDK_ITEM_GAP_CLASS,
-  CMDK_SECTION_GAP_CLASS,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { usePostHog } from '@/hooks/use-posthog'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import type {
@@ -447,10 +443,9 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
           variant='ghost'
           onClick={data.onClose}
           aria-label='Close block selector'
-          title='Close'
           className="nodrag nopan h-[24px]! w-[40px]! shrink-0 rounded-md border-none bg-[color-mix(in_srgb,var(--surface-2)_18%,transparent)]! p-0 text-[color-mix(in_srgb,var(--text-inverse)_72%,transparent)]! transition-[background-color,color,opacity,transform] duration-150 [clip-path:path('M16.25_0A8_8_0_0_1_22.4_2.88L36.59_19.9A2.5_2.5_0_0_1_34.66_24L4_24A4_4_0_0_1_0_20L0_4A4_4_0_0_1_4_0Z')] active:scale-[0.96] hover-hover:bg-[var(--surface-2)]! hover-hover:text-[var(--text-primary)]! [&_svg]:-translate-x-[6px] [&_svg]:translate-y-px"
         >
-          <X className='size-[14px]' />
+          <X className='size-3.5' />
         </Button>
       </div>
       <Handle
@@ -472,18 +467,14 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
         <div className='relative min-h-0 flex-1'>
           <CommandFadedList
             ref={listRef}
-            className={cn(
-              "nodrag nopan nowheel allow-scroll h-full scrollbar-none [clip-path:inset(3px_round_13px)] [&_[cmdk-item]_svg]:scale-100! [&_[cmdk-item]_svg]:transition-none! [&_[cmdk-item][aria-selected='true']]:border-transparent! [&_[cmdk-item][aria-selected='true']]:bg-[var(--surface-hover)]!",
-              CMDK_ITEM_GAP_CLASS,
-              CMDK_SECTION_GAP_CLASS
-            )}
+            className='nodrag nopan nowheel allow-scroll h-full scrollbar-none [clip-path:inset(3px_round_13px)]'
           >
             <Command.Empty className='flex items-center justify-center px-4 py-8 text-center text-sm text-[var(--text-subtle)]'>
-              No blocks found
+              No matching blocks
             </Command.Empty>
             {isSearching ? (
               searchResults.length > 0 && (
-                <Command.Group className={GROUP_HEADING_CLASSNAME}>
+                <Command.Group className={CANVAS_GROUP_HEADING_CLASSNAME}>
                   {searchResults.map((result) => (
                     <MemoizedCommandItem
                       key={`search-${result.kind}-${result.item.id}`}
@@ -499,6 +490,7 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
                         result.kind === 'tool_operation' ? result.item.blockType : result.item.type
                       }
                       label={result.item.name}
+                      size='canvas'
                     />
                   ))}
                 </Command.Group>
@@ -506,7 +498,7 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
             ) : (
               <>
                 {recentResults.length > 0 && (
-                  <Command.Group heading='Recently used' className={GROUP_HEADING_CLASSNAME}>
+                  <Command.Group heading='Recently used' className={CANVAS_GROUP_HEADING_CLASSNAME}>
                     {recentResults.map((result) => {
                       if (result.kind === 'tool_operation') {
                         return (
@@ -518,6 +510,7 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
                             bgColor={result.item.bgColor}
                             blockType={result.item.blockType}
                             label={result.item.name}
+                            size='canvas'
                           />
                         )
                       }
@@ -535,6 +528,7 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
                           bgColor={result.item.bgColor}
                           blockType={result.item.type}
                           label={result.item.name}
+                          size='canvas'
                         />
                       )
                     })}
@@ -555,12 +549,11 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
           </CommandFadedList>
           <CommandSearch
             ref={inputRef}
-            surface='canvas'
             autoFocus
             aria-label='Search blocks'
             value={search}
             onValueChange={handleSearchChange}
-            placeholder='Search blocks...'
+            placeholder='Search blocks…'
           />
         </div>
       </Command>

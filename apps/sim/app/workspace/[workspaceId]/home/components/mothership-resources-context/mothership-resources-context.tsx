@@ -19,8 +19,6 @@ interface MothershipResourcesContextValue {
   removeResource: (resource: ChatResourceAddress) => void
   /** Replaces the resource list with a new ordering. */
   reorderResources: (resources: MothershipResource[]) => void
-  /** Collapses the resource panel. */
-  collapseResource: () => void
 }
 
 const MothershipResourcesContext = createContext<MothershipResourcesContextValue | null>(null)
@@ -39,12 +37,11 @@ export function MothershipResourcesProvider({
   addResource,
   removeResource,
   reorderResources,
-  collapseResource,
   children,
 }: MothershipResourcesProviderProps) {
   const value = useMemo<MothershipResourcesContextValue>(
-    () => ({ selectResource, addResource, removeResource, reorderResources, collapseResource }),
-    [selectResource, addResource, removeResource, reorderResources, collapseResource]
+    () => ({ selectResource, addResource, removeResource, reorderResources }),
+    [selectResource, addResource, removeResource, reorderResources]
   )
 
   return (

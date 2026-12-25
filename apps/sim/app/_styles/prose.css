@@ -1,0 +1,311 @@
+/*
+ * The one prose system. Every surface that shows markdown as text types it here: chat replies
+ * (workspace, organization and deployed chat), form fields (skills, a deploy description), and
+ * documents (the Files editor, the public file page, the changelog, meeting notes and summaries).
+ *
+ * `.sim-prose` alone is the chat density, 14/22. With `.sim-prose-document` it is the reading
+ * density, 16/26 with a larger heading scale. Everything else is shared: weights, ink, links,
+ * lists, code, quotes, rules and tables (row dividers, an editor's resizable table included).
+ * Images are framed where they render (8px radius, a `--border` hairline): a link's favicon or a
+ * source chip's icon sits inside prose too and must not pick that up.
+ *
+ * The rules sit in the `components` layer, so a utility class on a rendered element (a chat
+ * table's scroll region, an image's height cap) still wins. Tailwind's layer order is restated
+ * first in case this sheet loads before globals.css: a layer first named here would otherwise rank
+ * below preflight. The one exception is the block rhythm at the end of the file (see there).
+ *
+ * Editor node chrome (task-list checkboxes, selection rings, dividers, carets) is not prose and
+ * lives in `rich-markdown-editor.css`; the canvas note keeps its own skin on its coloured card.
+ */
+@layer properties, theme, base, components, utilities;
+
+@layer components {
+  .sim-prose {
+    --prose-gap: 12px;
+    --prose-heading-gap: 16px;
+    --rich-markdown-line-height: 22px;
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 22px;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .sim-prose.sim-prose-document {
+    --prose-gap: 16px;
+    --prose-heading-gap: 24px;
+    --rich-markdown-line-height: 26px;
+    font-size: 16px;
+    line-height: 26px;
+  }
+
+  .sim-prose :is(h1, h2, h3, h4, h5, h6) {
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+
+  .sim-prose h1 {
+    font-size: 18px;
+    line-height: 28px;
+    letter-spacing: -0.01em;
+  }
+
+  .sim-prose h2 {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .sim-prose :is(h3, h4, h5, h6) {
+    font-size: 14px;
+    line-height: 22px;
+  }
+
+  .sim-prose.sim-prose-document h1 {
+    font-size: 24px;
+    line-height: 32px;
+    letter-spacing: -0.02em;
+  }
+
+  .sim-prose.sim-prose-document h2 {
+    font-size: 18px;
+    line-height: 28px;
+  }
+
+  .sim-prose.sim-prose-document :is(h3, h4, h5, h6) {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  /* No colour on strong, em or code: they carry whatever ink surrounds them (a link's blue, a
+   * heading), which an explicit colour here would override. */
+  .sim-prose strong {
+    font-weight: 500;
+  }
+
+  .sim-prose em {
+    font-style: italic;
+  }
+
+  .sim-prose :is(del, s) {
+    color: var(--text-muted);
+    text-decoration: line-through;
+  }
+
+  .sim-prose a {
+    color: var(--brand-blue);
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .sim-prose a:hover {
+      text-decoration: underline;
+    }
+  }
+
+  /* A struck-through link stays blue whichever mark wraps the other. */
+  .sim-prose :is(a :is(del, s), :is(del, s) a) {
+    color: var(--brand-blue);
+  }
+
+  .sim-prose :is(ul, ol) {
+    padding-left: 24px;
+  }
+
+  .sim-prose ul {
+    list-style: disc;
+  }
+
+  .sim-prose ol {
+    list-style: decimal;
+  }
+
+  .sim-prose li::marker {
+    color: var(--text-muted);
+  }
+
+  .sim-prose li + li {
+    margin-top: 2px;
+  }
+
+  /* Only after a list item's paragraph: an editor checklist item is a label and text in a row. */
+  .sim-prose blockquote > * + *,
+  .sim-prose li > p + * {
+    margin-top: 8px;
+  }
+
+  .sim-prose li > :is(ul, ol) {
+    margin-top: 2px;
+  }
+
+  /* A tight list item holds its text and a block with no paragraph between, so the block brings
+   * its own room. */
+  .sim-prose li > :is(pre, blockquote, .sim-prose-code-block, .sim-prose-table, .tableWrapper) {
+    margin-block: 8px;
+  }
+
+  /* A rendered checklist (chat, from GFM): the checkbox hangs in the inset a bullet would take. */
+  .sim-prose ul.contains-task-list {
+    list-style: none;
+    padding-left: 0;
+  }
+
+  .sim-prose .contains-task-list > li:not(.task-list-item) {
+    margin-left: 24px;
+    list-style: disc;
+  }
+
+  .sim-prose li.task-list-item {
+    list-style: none;
+    padding-left: 24px;
+  }
+
+  .sim-prose li.task-list-item > p:only-child {
+    display: inline;
+  }
+
+  .sim-prose blockquote {
+    border-left: 2px solid var(--border);
+    padding-left: 16px;
+    color: var(--text-primary);
+    font-style: normal;
+    font-weight: 400;
+    quotes: none;
+  }
+
+  .sim-prose code {
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+
+  .sim-prose :not(pre) > code {
+    border-radius: 4px;
+    background: var(--code-bg);
+    padding: 1px 4px;
+    /* A span broken across lines keeps its padding and radius on every fragment. */
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .sim-prose :is(h1, h2, h3, h4, h5, h6) code {
+    font-size: 0.875em;
+  }
+
+  .sim-prose pre {
+    overflow-x: auto;
+    border-radius: 8px;
+    background: var(--code-bg);
+    padding: 16px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 22px;
+    white-space: pre;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .sim-prose pre code {
+    background: none;
+    padding: 0;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  /* A code block with a header row (language and copy): the frame paints the surface. */
+  .sim-prose .sim-prose-code-block {
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--code-bg);
+  }
+
+  .sim-prose .sim-prose-code-block pre {
+    border-radius: 0;
+    background: none;
+  }
+
+  .sim-prose hr {
+    border: 0;
+    border-top: var(--border-width) solid var(--border);
+    margin-block: 16px;
+  }
+
+  .sim-prose table {
+    border-collapse: collapse;
+  }
+
+  .sim-prose :is(th, td) {
+    position: relative;
+    border-bottom: var(--border-width) solid var(--border);
+    padding: 8px;
+    text-align: left;
+    vertical-align: top;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .sim-prose th {
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  /* Vertical padding keeps a collaborator's caret label inside the table's scroll clip. */
+  .sim-prose .tableWrapper {
+    padding-block: 8px;
+  }
+
+  /* A rendered Mermaid diagram matches the workflow canvas surface. */
+  .sim-prose .mermaid-diagram-frame {
+    display: flex;
+    justify-content: center;
+    overflow-x: auto;
+    border: var(--border-width) solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    padding: 16px;
+  }
+
+  /* A diff's links are chips, so they keep their own colour instead of the prose link style. */
+  .sim-prose .diff-embed a,
+  .sim-prose .diff-embed a:hover {
+    color: revert-layer;
+    text-decoration: revert-layer;
+  }
+
+  .sim-prose p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+}
+
+/*
+ * Block rhythm: the gap between a prose root's direct children. It is unlayered so it outranks
+ * every utility, which no layer can: Streamdown puts `space-y-4` on its root (the chat and meeting
+ * summary roots), and that utility would otherwise zero or override these gaps. Each block's bottom
+ * margin is cleared so the next block's top margin is the only gap. Order matters: a heading's
+ * own gap beats the gap after a heading, and a divider's beats both.
+ */
+.sim-prose > * {
+  margin-bottom: 0;
+}
+
+.sim-prose > * + * {
+  margin-top: var(--prose-gap);
+}
+
+.sim-prose > :is(h1, h2, h3, h4, h5, h6) + * {
+  margin-top: 8px;
+}
+
+.sim-prose > * + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: var(--prose-heading-gap);
+}
+
+.sim-prose > * + hr,
+.sim-prose > hr + * {
+  margin-top: var(--prose-heading-gap);
+}

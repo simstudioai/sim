@@ -33,6 +33,8 @@ export const MEETING_BILLING_INTERVAL_MS = 15 * MINUTE_MS
 export const MEETING_RESUME_WINDOW_MS = 30 * MINUTE_MS
 
 export const MEETING_TITLE_MAX_LENGTH = 300
+/** The longest search the meetings list takes, matched against titles and summaries. */
+export const MEETING_SEARCH_MAX_LENGTH = 200
 /** The most people of one meeting that are taken from a calendar, or shown. */
 export const MEETING_ATTENDEES_MAX = 200
 /** Characters of a calendar invite that are kept and shown. */

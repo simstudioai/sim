@@ -1,0 +1,288 @@
+import { describe, expect, it } from 'vitest'
+import { findViolations } from '../check-source-conventions'
+import { hits, lines } from './testing'
+
+describe('text-size-literal', () => {
+  const FILE = 'apps/sim/app/workspace/page.tsx'
+
+  it('flags a size the text scale names, alone or behind variants and important', () => {
+    const source = [
+      "const a = <p className='text-[13px] text-[var(--text-muted)]' />",
+      "const b = <p className='md:text-[14px] !text-[10px]' />",
+      "const c = cn('font-medium', 'text-[12px]')",
+      "const d = cn('text-[13.0px]')",
+    ].join('\n')
+    expect(hits(FILE, source, 'text-size-literal')).toEqual([
+      'text-[13px] → text-control',
+      'text-[14px] → text-sm',
+      'text-[10px] → text-micro',
+      'text-[12px] → text-caption',
+      'text-[13.0px] → text-control',
+    ])
+  })
+
+  it('reports the line inside a multi-line template literal', () => {
+    const source = ['const classes = `', '  flex', '  text-[16px]', '`'].join('\n')
+    expect(lines(FILE, source, 'text-size-literal')).toEqual([3])
+  })
+
+  it('skips sizes the scale has no token for, colors, variables and comments', () => {
+    const source = [
+      "const a = <h1 className='text-[32px] text-[13.5px] text-[#fff] text-[var(--x)] max-text-[13px]' />",
+      '// Replace text-[13px] with text-control',
+      '/* text-[14px] */',
+    ].join('\n')
+    expect(hits(FILE, source, 'text-size-literal')).toEqual([])
+  })
+})
+
+describe('static-inline-style', () => {
+  const FILE = 'apps/sim/app/workspace/page.tsx'
+  const jsx = (...elements: string[]) => `const view = (\n<>\n${elements.join('\n')}\n</>\n)`
+
+  it('flags a style object whose every value is a static literal, however it is spaced or cast', () => {
+    const source = jsx(
+      "<div style={{ display: 'none' }} />",
+      '<col style={{ width: 140, marginTop: -1 }} />',
+      '<div style={{ position: `absolute` }} />',
+      "<div style={ { display: 'none' } } />",
+      "<div style = {{ display: 'none' } as CSSProperties} />",
+      "<div style={{ display: 'none' as const, opacity: 0 satisfies number }} />"
+    )
+    expect(hits(FILE, source, 'static-inline-style')).toHaveLength(6)
+  })
+
+  it('allows dynamic values, CSS variables, custom properties, spreads and computed keys', () => {
+    const source = jsx(
+      '<div style={{ width }} />',
+      '<div style={{ width: size, display: "flex" }} />',
+      "<div style={{ width: 'var(--sidebar-width)' }} />",
+      "<div style={{ '--cta-size': '12px' }} />",
+      '<div style={{ ...base }} />',
+      "<div style={{ [key]: 'red' }} />",
+      `<div style={{ left: \`\${x}px\` }} />`,
+      '<div style={STYLE} />'
+    )
+    expect(hits(FILE, source, 'static-inline-style')).toEqual([])
+  })
+
+  it('does not exempt a file that only mentions a renderer in a comment', () => {
+    const source =
+      "// rendered like `from 'next/og'`\nconst a = <div style={{ display: 'none' }} />"
+    expect(hits(FILE, source, 'static-inline-style')).toHaveLength(1)
+  })
+
+  it('skips files rendered without the Tailwind stylesheet', () => {
+    const email =
+      "import { Text } from '@react-email/components'\nconst a = <Text style={{ margin: 0 }} />"
+    const og =
+      "import { ImageResponse } from 'next/og'\nconst a = <div style={{ display: 'flex' }} />"
+    expect(hits('apps/sim/components/emails/a.tsx', email, 'static-inline-style')).toEqual([])
+    expect(hits('apps/sim/app/opengraph-image.tsx', og, 'static-inline-style')).toEqual([])
+  })
+})
+
+describe('raw-colour', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('flags raw colours in arbitrary values and stock palette classes, behind variants too', () => {
+    const source = [
+      "const a = 'flex bg-[#fafafa] p-2'",
+      "const b = 'hover:text-[rgb(0,0,0)]'",
+      "const c = 'shadow-[inset_0_0_0_1px_#C3C3C3]'",
+      "const d = '[&_svg]:fill-[#000] [color:#fff]'",
+      "const e = cn('ring-2 ring-blue-500/50', active && 'md:text-gray-500!')",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'raw-colour')).toEqual([
+      'bg-[#fafafa]',
+      'hover:text-[rgb(0,0,0)]',
+      'shadow-[inset_0_0_0_1px_#C3C3C3]',
+      '[&_svg]:fill-[#000]',
+      '[color:#fff]',
+      'ring-blue-500/50',
+      'md:text-gray-500!',
+    ])
+  })
+
+  it('reads a file whose only raw colour is a bare arbitrary property', () => {
+    expect(hits(COMPONENT, "const a = '[--x:#fff]'", 'raw-colour')).toEqual(['[--x:#fff]'])
+  })
+
+  it('leaves tokens, black and white, ids and non-UI modules alone', () => {
+    const source = [
+      "const a = 'bg-[var(--surface-tint)] text-[var(--text-muted)] bg-black/50 text-white'",
+      "const b = 'grid-cols-[1fr_auto] w-[300px]'",
+      "const href = '#section-2'",
+      "const brand = '#33C482'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'raw-colour')).toEqual([])
+    expect(hits('apps/sim/lib/x/colours.ts', "const a = 'bg-[#fff]'", 'raw-colour')).toEqual([])
+    expect(
+      hits('packages/emcn/src/components/badge/badge.tsx', "const a = 'bg-[#fff]'", 'raw-colour')
+    ).toEqual([])
+  })
+})
+
+describe('size-shorthand', () => {
+  const COMPONENT = 'apps/sim/components/ui/thing.tsx'
+
+  it('flags equal height and width under the same variants', () => {
+    const source = [
+      "const a = 'flex h-4 shrink-0 w-4'",
+      "const b = 'h-full min-h-0 w-full'",
+      "const c = '[&_[role=slider]]:h-4 [&_[role=slider]]:w-4'",
+      "const d = 'h-[30px] w-[30px]'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'size-shorthand')).toEqual([
+      'h-4 w-4 → size-4',
+      'h-full w-full → size-full',
+      '[&_[role=slider]]:h-4 [&_[role=slider]]:w-4 → [&_[role=slider]]:size-4',
+      'h-[30px] w-[30px] → size-[30px]',
+    ])
+  })
+
+  it('leaves different values, different variants, viewport units and min/max sizes alone', () => {
+    const source = [
+      "const a = 'h-4 w-5'",
+      "const b = 'md:h-4 w-4'",
+      "const c = 'h-screen w-screen'",
+      "const d = 'min-h-full w-full'",
+      "const e = 'size-4'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'size-shorthand')).toEqual([])
+  })
+
+  it('reads every app and package, tests included, not only UI modules', () => {
+    const source = "const a = 'block h-auto max-h-full w-auto'"
+    for (const file of [
+      'apps/sim/lib/charts/theme.ts',
+      'apps/docs/components/ui/image.tsx',
+      'packages/emcn/src/components/lightbox/lightbox.tsx',
+      'apps/sim/components/ui/thing.test.tsx',
+    ]) {
+      expect(hits(file, source, 'size-shorthand')).toEqual(['h-auto w-auto → size-auto'])
+    }
+  })
+})
+
+describe('overlay-z-index', () => {
+  const COMPONENT = 'apps/sim/components/ui/overlay.tsx'
+
+  it('flags a raw z-index on a fixed layer', () => {
+    const source = "const a = 'fixed inset-0 z-50'\nconst b = 'md:fixed z-[60]'"
+    expect(hits(COMPONENT, source, 'overlay-z-index')).toEqual(['z-50', 'z-[60]'])
+  })
+
+  it('reads every string of one className as one list', () => {
+    const source = "const a = <div className={cn('fixed inset-0', open && 'z-50')} />"
+    expect(hits(COMPONENT, source, 'overlay-z-index')).toEqual(['z-50'])
+    const apart = "const a = <div className='fixed' />\nconst b = <div className='z-10' />"
+    expect(hits(COMPONENT, apart, 'overlay-z-index')).toEqual([])
+  })
+
+  it('leaves layer tokens and in-flow stacking alone', () => {
+    const source = [
+      "const a = 'fixed inset-0 z-[var(--z-modal)]'",
+      "const b = 'absolute top-0 z-10'",
+      "const c = 'relative z-30'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'overlay-z-index')).toEqual([])
+  })
+})
+
+describe('hover-reveal', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/home/recents.tsx'
+
+  it('flags a reveal that also needs the hidden element hovered', () => {
+    const source = "const a = 'opacity-0 hover-hover:group-hover/recent:opacity-100'"
+    expect(hits(COMPONENT, source, 'hover-reveal')).toEqual([
+      'hover-hover:group-hover/recent:opacity-100',
+    ])
+  })
+
+  it('leaves plain group-hover and an element hover inside a group state alone', () => {
+    const source = [
+      "const a = 'opacity-0 group-hover/recent:opacity-100 hover-hover:bg-[var(--surface-hover)]'",
+      "const b = 'hover-hover:group-data-[node-selected]:bg-[var(--surface-2)]'",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'hover-reveal')).toEqual([])
+  })
+})
+
+describe('hover-scale', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/home/card.tsx'
+
+  it('flags scale and blur under every hover variant', () => {
+    const source =
+      "const a = 'hover:scale-105 group-hover:scale-110 group-hover/card:blur-sm hover-hover:-scale-x-100'"
+    expect(hits(COMPONENT, source, 'hover-scale')).toEqual([
+      'hover:scale-105',
+      'group-hover:scale-110',
+      'group-hover/card:blur-sm',
+      'hover-hover:-scale-x-100',
+    ])
+  })
+
+  it('leaves press feedback, unhovered scale and non-UI modules alone', () => {
+    const source = "const a = 'active:scale-[0.96] scale-100 hover:bg-[var(--surface-hover)]'"
+    expect(hits(COMPONENT, source, 'hover-scale')).toEqual([])
+    expect(hits('apps/sim/lib/x/y.ts', "const a = 'hover:scale-105'", 'hover-scale')).toEqual([])
+  })
+})
+
+describe('arbitrary-radius-shadow', () => {
+  const COMPONENT = 'apps/sim/components/ui/panel.tsx'
+
+  it('flags literal radii and shadows, per side and behind variants', () => {
+    const source =
+      "const a = 'rounded-[5px] rounded-t-[13px] md:rounded-tl-[2px] shadow-[0_2px_0_0_var(--border)]'"
+    expect(hits(COMPONENT, source, 'arbitrary-radius-shadow')).toEqual([
+      'rounded-[5px]',
+      'rounded-t-[13px]',
+      'md:rounded-tl-[2px]',
+      'shadow-[0_2px_0_0_var(--border)]',
+    ])
+  })
+
+  it('leaves tokens, one variable and inherit alone', () => {
+    const source =
+      "const a = 'rounded-lg rounded-card shadow-medium rounded-[var(--auth-control-radius)] rounded-[inherit] shadow-[var(--shadow-kbd)]'"
+    expect(hits(COMPONENT, source, 'arbitrary-radius-shadow')).toEqual([])
+  })
+})
+
+describe('styling rules in the extension and desktop shells', () => {
+  it('reads raw colours, raw overlay z-indexes, size pairs and native titles there', () => {
+    const source = [
+      "const a = <div className='fixed inset-0 z-50 bg-[#fff]' />",
+      "const b = <span className='h-4 w-4' title='Close' />",
+      "const c = <p className='text-[13px]' />",
+      "const d = <div className='hover:scale-105 rounded-[7px]' />",
+    ].join('\n')
+    for (const file of [
+      'apps/extension/src/site-access.tsx',
+      'apps/desktop/src/renderer/offline/index.tsx',
+    ]) {
+      const rules = findViolations(file, source).map(({ rule }) => rule)
+      expect(rules.sort()).toEqual(
+        [
+          'arbitrary-radius-shadow',
+          'hover-scale',
+          'native-title',
+          'overlay-z-index',
+          'raw-colour',
+          'size-shorthand',
+          'text-size-literal',
+        ].sort()
+      )
+    }
+  })
+
+  it("does not read the desktop main process or the app's own rules there", () => {
+    const source = "const a = <div className='fixed z-50 bg-[#fff]'>Loading</div>"
+    expect(findViolations('apps/desktop/src/main/window.tsx', source)).toEqual([])
+    expect(
+      findViolations('apps/extension/src/sidepanel.tsx', source).map(({ rule }) => rule)
+    ).not.toContain('loading-state')
+  })
+})

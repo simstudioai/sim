@@ -1,25 +1,24 @@
 'use client'
 
-import { Chip } from '@sim/emcn'
+import { ChipLink } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import { type ErrorBoundaryProps, ErrorState } from '@/app/workspace/[workspaceId]/components/error'
 
 export default function TableError({ error, reset }: ErrorBoundaryProps) {
-  const router = useRouter()
   const { workspaceId } = useParams<{ workspaceId: string }>()
 
   return (
     <ErrorState
       error={error}
       reset={reset}
-      title='Failed to load table'
-      description='It may have been deleted, or you may not have access.'
+      title="Couldn't load table"
+      description='It may have been deleted, or you may not have access'
       loggerName='TableError'
     >
-      <Chip leftIcon={ArrowLeft} onClick={() => router.push(`/workspace/${workspaceId}/tables`)}>
-        Go back
-      </Chip>
+      <ChipLink href={`/workspace/${workspaceId}/tables`} leftIcon={ArrowLeft}>
+        Back
+      </ChipLink>
     </ErrorState>
   )
 }

@@ -50,6 +50,7 @@ import {
   extractCleanFilename,
   extractStorageKey,
   extractWorkspaceIdFromExecutionKey,
+  formatFileSize,
   getMimeTypeFromExtension,
   getViewerUrl,
   inferContextFromKey,
@@ -508,7 +509,7 @@ function parsedOutputTooLargeResponse(results?: unknown[]): Response {
   return Response.json(
     {
       success: hasPartialResults,
-      error: `Parsed file output is too large to return safely. Maximum combined parsed output is ${prettySize(
+      error: `Parsed file output is too large to return safely. Maximum combined parsed output is ${formatFileSize(
         MAX_MULTI_FILE_PARSE_OUTPUT_BYTES
       )}.`,
       ...(results && results.length > 0 ? { results } : {}),
@@ -518,7 +519,7 @@ function parsedOutputTooLargeResponse(results?: unknown[]): Response {
 }
 
 function getParsedOutputTooLargeMessage(maxBytes: number): string {
-  return `Parsed file output is too large to return safely. Maximum parsed output is ${prettySize(
+  return `Parsed file output is too large to return safely. Maximum parsed output is ${formatFileSize(
     maxBytes
   )}.`
 }
@@ -747,7 +748,7 @@ async function handleExternalUrl(
         error:
           error.label === 'parsed file output'
             ? getParsedOutputTooLargeMessage(error.maxBytes)
-            : `File is too large to parse safely. Maximum supported download size is ${prettySize(
+            : `File is too large to parse safely. Maximum supported download size is ${formatFileSize(
                 error.maxBytes
               )}.`,
         filePath: url,
@@ -971,7 +972,7 @@ async function handleCloudFile(
         error:
           error.label === 'parsed file output'
             ? getParsedOutputTooLargeMessage(error.maxBytes)
-            : `File is too large to parse safely. Maximum supported download size is ${prettySize(
+            : `File is too large to parse safely. Maximum supported download size is ${formatFileSize(
                 error.maxBytes
               )}.`,
         filePath,
@@ -1108,7 +1109,7 @@ async function handleLocalFile(
         error:
           error.label === 'parsed file output'
             ? getParsedOutputTooLargeMessage(error.maxBytes)
-            : `File is too large to parse safely. Maximum supported local file size is ${prettySize(
+            : `File is too large to parse safely. Maximum supported local file size is ${formatFileSize(
                 error.maxBytes
               )}.`,
         filePath,
@@ -1356,9 +1357,6 @@ async function parseBufferAsPdf(buffer: Buffer, signal?: AbortSignal) {
 }
 
 /**
- * Format bytes to human readable size
- */
-/**
  * A parser that could not read the document but returned scraped bytes or a
  * placeholder sentence flags the result `degraded`; that must reach the model
  * as a failure, never as the file's content.
@@ -1367,22 +1365,13 @@ function degradedParseMessage(filename: string, warning: string | undefined): st
   return `Could not extract text from ${filename}${warning ? `: ${warning}` : ''}`
 }
 
-function prettySize(bytes: number): string {
-  if (bytes === 0) return '0 Bytes'
-
-  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB']
-  const i = Math.floor(Math.log(bytes) / Math.log(1024))
-
-  return `${Number.parseFloat((bytes / 1024 ** i).toFixed(2))} ${sizes[i]}`
-}
-
 /**
  * Create a formatted message for PDF content
  */
 function createPdfFallbackMessage(pageCount: number, size: number, path?: string): string {
   const formattedPath = path || 'Unknown path'
 
-  return `PDF document - ${pageCount} page(s), ${prettySize(size)}
+  return `PDF document - ${pageCount} page(s), ${formatFileSize(size)}
 Path: ${formattedPath}
 
 This file appears to be a PDF document that could not be fully processed as text.
@@ -1393,7 +1382,7 @@ Please use a PDF viewer for best results.`
  * Create error message for PDF parsing failure and make it more readable
  */
 function createPdfFailureMessage(size: number, path: string, error: string): string {
-  return `PDF document - Processing failed, ${prettySize(size)}
+  return `PDF document - Processing failed, ${formatFileSize(size)}
 Path: ${path}
 Error: ${error}
 

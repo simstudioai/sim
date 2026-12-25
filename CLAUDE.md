@@ -1,6 +1,6 @@
 # Sim Development Guidelines
 
-This file (also `AGENTS.md`) holds the repo-wide rules: Global Standards, Architecture (incl. the Application Operation Boundary), Code Conventions, API Contracts and Routes, Testing, Integrations, How your work is checked (the local gate to run before calling a change done), and Before opening a PR. Area detail lives in `.claude/rules/*.md`, indexed in `apps/sim/AGENTS.md`: Claude loads each one by path, and any other agent reads the file a section points to before editing in that area. Skills live in `.agents/skills/`.
+This file (also `AGENTS.md`) holds the repo-wide rules: Global Standards, Architecture (incl. the Application Operation Boundary), Code Conventions, API Contracts and Routes, Testing, Integrations, How your work is checked (the local gate to run before calling a change done), Before opening a PR, and Tickets. Area detail lives in `.claude/rules/*.md`, indexed in `apps/sim/AGENTS.md`: Claude loads each one by path, and any other agent reads the file a section points to before editing in that area. Skills live in `.agents/skills/`.
 
 Most rules here are enforced by a `check:*` audit or `bun lint`. When one fails, its message and its script's header say what the rule protects and how to fix it: fix the code, never the check, and never add an annotation (`// boundary-raw-fetch:`, `// double-cast-allowed:`, …) to silence a fixable finding.
 
@@ -16,6 +16,7 @@ Most rules here are enforced by a `check:*` audit or `bun lint`. When one fails,
 ## Architecture
 
 - **Layout**: `apps/sim` is the Next.js app (UI, API routes, executor; use cases live in `lib/<domain>/application`), `apps/realtime` the collaborative Socket.IO server, `apps/desktop` an Electron shell around the hosted web app, `apps/docs` the docs site, and `apps/pii` a Python service outside the JS/turbo build. Shared code is in `packages/*` (`@sim/*`).
+- **Desktop bridge compatibility**: an installed shell and the web build it loads can be a release apart. Removing a bridge method or preference keeps an inert optional stub for one release, whose TSDoc says it is inert and when it goes, so a web build older than the shell still finds what it calls without a guard (`onDefaultZoomChanged` and `terminalTheme` in `packages/desktop-bridge` are examples); `check:desktop-bridge` guards the other direction.
 - **Package boundaries**: `apps/* → packages/*` only; packages never import from `apps/*`. `apps/realtime` (a Bun Socket.IO server) avoids Next.js, React, the block/tool registry, provider SDKs, and the executor, and calls `apps/sim` only over internal HTTP with `INTERNAL_API_SECRET` (`check:boundaries`, `check:realtime-prune`). Both apps share Better Auth sessions through `@sim/db` and the same `BETTER_AUTH_SECRET`.
 - `'use client'` boundary, app/worker env split, and feature folder layout: `.claude/rules/sim-architecture.md`.
 
@@ -74,13 +75,13 @@ Before declaring a change done, run the local gate from the repo root; CI fails 
 bun run generate        # rewrites every committed generated artifact (docs, metadata, fixtures, …)
 bun run lint            # bun lint --fix + format (CI runs lint:check)
 bun run type-check      # every workspace
-bun run check:audits    # every check:* audit, generated-artifact checks included
+bun run check:audits    # every check:* audit (except migrations, sdk-names-frozen, test-types), generated-artifact checks included
 bun run test            # script tests, then every workspace's Vitest suite
 git fetch origin staging  # the block-registry check diffs against it
 bun run apps/sim/scripts/check-block-registry.ts origin/staging
 ```
 
-A generated artifact gets a `generate:<x>` / `check:<x>` pair in the root package.json; `bun run generate` and `check:audits` pick it up from there (`check:generators`), so never regenerate one from a test.
+A generated artifact gets a `generate:<x>` / `check:<x>` pair in the root package.json; `bun run generate` and `check:audits` pick it up from there (`check:generators`), so never regenerate one from a test. The two exceptions are file snapshots a test owns: the workflow-code goldens (`.claude/rules/sim-workflow-code.md`) and `copilot-content-routes.json` (`.claude/rules/sim-content-delivery.md`), each refreshed with the test's `-u`.
 
 Author a `packages/db` schema change or migration with the `db-migrate` skill and run `bun run check:migrations` (not in `check:audits`). Ratchet baselines (`scripts/*baseline.json`) only shrink: regenerate one with `--update` after removing violations. The one exception is `check:tool-registry-boundary`, whose module-count baseline is re-recorded with `--update-baseline` when growth is deliberate (see the `tool-registry-boundary` skill).
 

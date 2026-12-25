@@ -5,8 +5,10 @@ import {
   Badge,
   cn,
   DashboardMetric,
+  EmptyLine,
   scrollFadeAttributes,
   scrollFadeClass,
+  Spinner,
   Table,
   TableBody,
   TableCell,
@@ -15,10 +17,17 @@ import {
   TableRow,
   useScrollEdges,
 } from '@sim/emcn'
-import { Loader } from '@sim/emcn/icons'
 import { formatDuration, formatRelativeTime } from '@sim/utils/formatting'
+import { useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import {
+  StatusText,
+  type StatusTone,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
+import { workflowEditorPath } from '@/app/workspace/[workspaceId]/logs/utils'
 import { TestRunPicker } from '@/app/workspace/[workspaceId]/tests/components/test-run-picker'
 import { useWorkflowTestRun } from '@/hooks/queries/workflow-tests'
 import { testRunSelectionKey, useTestRunSelectionStore } from '@/stores/workflow-tests/store'
@@ -29,26 +38,17 @@ const WorkflowVersionPreview = lazy(() =>
   )
 )
 
-const ExecutionSnapshot = lazy(() =>
-  import('@/app/workspace/[workspaceId]/logs/components/log-details/components/execution-snapshot/execution-snapshot').then(
-    (module) => ({ default: module.ExecutionSnapshot })
-  )
-)
-
 type RunDetail = NonNullable<WorkflowTestDetail['latestRun']>
 type CaseResult = NonNullable<RunDetail['report']>['tests'][number]
 type CaseState = 'queued' | 'running' | 'pass' | 'fail' | 'skip' | 'none'
 
-const CASE_STATE: Record<
-  CaseState,
-  { label: string; variant: 'green' | 'red' | 'amber' | 'gray' }
-> = {
-  queued: { label: 'Queued', variant: 'gray' },
-  running: { label: 'Running', variant: 'amber' },
-  pass: { label: 'Passed', variant: 'green' },
-  fail: { label: 'Failed', variant: 'red' },
-  skip: { label: 'Skipped', variant: 'gray' },
-  none: { label: 'Not run', variant: 'gray' },
+const CASE_STATE: Record<CaseState, { label: string; tone: StatusTone }> = {
+  queued: { label: 'Queued', tone: 'settled' },
+  running: { label: 'Running', tone: 'active' },
+  pass: { label: 'Passed', tone: 'settled' },
+  fail: { label: 'Failed', tone: 'failed' },
+  skip: { label: 'Skipped', tone: 'settled' },
+  none: { label: 'Not run', tone: 'settled' },
 }
 
 interface TestDashboardProps {
@@ -71,7 +71,10 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
   const latestRunning = detail.latestRun?.status === 'running'
   const viewedRunId = latestRunning ? null : selectedRunId
   const selected = useWorkflowTestRun(workspaceId, name, viewedRunId)
-  const run = viewedRunId ? (selected.data ?? null) : detail.latestRun
+  const selectedBlocked = isBlockingQueryError(selected)
+  const run = viewedRunId
+    ? ((selectedBlocked ? undefined : selected.data) ?? null)
+    : detail.latestRun
   const running = run?.status === 'running'
 
   const progress = run?.progress ?? {}
@@ -96,14 +99,12 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
   return (
     <div
       ref={scrollRef}
-      className={cn('@container/dashboard min-h-0 flex-1 overflow-y-auto', scrollFadeClass)}
+      className={cn('min-h-0 flex-1 overflow-y-auto', scrollFadeClass)}
       {...scrollFadeAttributes(edges)}
     >
-      <div className='flex flex-col gap-8 px-4 py-6 @min-[640px]/dashboard:px-8'>
+      <div className='flex flex-col gap-8 px-4 py-6 md:px-page-inline'>
         <div className='flex flex-col gap-4'>
-          <div className='-ml-2'>
-            <TestRunPicker workspaceId={workspaceId} name={name} detail={detail} />
-          </div>
+          <TestRunPicker workspaceId={workspaceId} name={name} detail={detail} />
           <div className='flex min-w-0 flex-wrap gap-6'>
             <Metric label='Passing' value={hasResults ? count('pass') : '—'} />
             <Metric label='Failing' value={hasResults ? count('fail') : '—'} />
@@ -130,11 +131,16 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
               />
             </div>
           )}
-          <Freshness run={run} loading={Boolean(viewedRunId) && selected.isPending} />
+          {viewedRunId && selected.error && (
+            <QueryLoadError query={selected} fallback="Couldn't load this run" />
+          )}
+          {!(viewedRunId && selectedBlocked) && (run || cases.length > 0) && (
+            <Freshness run={run} loading={Boolean(viewedRunId) && selected.isPending} />
+          )}
         </div>
 
         {cases.length === 0 ? (
-          <p className='text-small text-[var(--text-muted)]'>No tests yet</p>
+          <EmptyLine>No cases yet</EmptyLine>
         ) : (
           <Table>
             <TableHeader>
@@ -156,9 +162,9 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
                     )}
                   </TableCell>
                   <TableCell className='align-top'>
-                    <Badge variant={CASE_STATE[testCase.state].variant} dot size='sm'>
+                    <StatusText tone={CASE_STATE[testCase.state].tone}>
                       {CASE_STATE[testCase.state].label}
-                    </Badge>
+                    </StatusText>
                   </TableCell>
                   <TableCell className='text-right align-top tabular-nums'>
                     {testCase.result ? formatDuration(testCase.result.durationMs) : '—'}
@@ -170,7 +176,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
         )}
 
         {!running && run && run.ranAgainst.length > 0 && (
-          <WorkflowsSection workflows={run.ranAgainst} />
+          <WorkflowsSection workspaceId={workspaceId} workflows={run.ranAgainst} />
         )}
       </div>
     </div>
@@ -184,15 +190,17 @@ interface FreshnessProps {
 
 /** Says what is off about the run on screen; a finished, current run needs no line. */
 function Freshness({ run, loading }: FreshnessProps) {
-  const line = loading
-    ? {
-        lead: <Loader animate className='size-[14px] text-[var(--text-icon)]' />,
-        text: 'Loading run...',
-      }
-    : freshnessLine(run)
+  if (loading)
+    return (
+      <p role='status'>
+        <Spinner />
+        <span className='sr-only'>Loading run…</span>
+      </p>
+    )
+  const line = freshnessLine(run)
   if (!line) return null
   return (
-    <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-[var(--text-muted)]'>
+    <p className='flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--text-muted)]'>
       {line.lead}
       <span>{line.text}</span>
     </p>
@@ -203,22 +211,14 @@ function freshnessLine(run: RunDetail | null): { lead: ReactNode; text: string }
   if (!run) return { lead: null, text: 'Not run yet' }
   if (run.status === 'running') {
     return {
-      lead: (
-        <Badge variant='amber' dot size='sm'>
-          Running
-        </Badge>
-      ),
+      lead: <StatusText tone='active'>Running</StatusText>,
       text: 'Against the latest workflows',
     }
   }
   const when = formatRelativeTime(run.completedAt ?? run.startedAt)
   if (run.status === 'error') {
     return {
-      lead: (
-        <Badge variant='red' size='sm'>
-          Didn’t finish
-        </Badge>
-      ),
+      lead: <StatusText tone='failed'>Didn't finish</StatusText>,
       text: `${when}: ${run.error ?? 'the run failed'}`,
     }
   }
@@ -227,11 +227,7 @@ function freshnessLine(run: RunDetail | null): { lead: ReactNode; text: string }
       .filter((workflow) => workflow.stale)
       .map((workflow) => workflow.name ?? 'A deleted workflow')
     return {
-      lead: (
-        <Badge variant='amber' size='sm'>
-          Out of date
-        </Badge>
-      ),
+      lead: <StatusText tone='settled'>Out of date</StatusText>,
       text:
         changed.length > 0
           ? `${changed.join(', ')} changed after this run ${when}`
@@ -242,18 +238,22 @@ function freshnessLine(run: RunDetail | null): { lead: ReactNode; text: string }
 }
 
 interface WorkflowsSectionProps {
+  workspaceId: string
   workflows: RunDetail['ranAgainst']
 }
 
-type Previewing =
-  | { kind: 'version'; workflowId: string; version: number; title: string }
-  | { kind: 'snapshot'; executionId: string }
+interface Previewing {
+  workflowId: string
+  version: number
+  title: string
+}
 
 /**
  * Each workflow the run executed and the version it ran, marked when that version is no longer
- * live. A deployed version opens on a read-only canvas; a draft opens as it was when the run used it.
+ * live. A deployed version opens on a read-only canvas; a draft opens the workflow's editor.
  */
-function WorkflowsSection({ workflows }: WorkflowsSectionProps) {
+function WorkflowsSection({ workspaceId, workflows }: WorkflowsSectionProps) {
+  const router = useRouter()
   const [previewing, setPreviewing] = useState<Previewing | null>(null)
   return (
     <SettingsSection label='Ran against'>
@@ -261,18 +261,15 @@ function WorkflowsSection({ workflows }: WorkflowsSectionProps) {
         <TableBody>
           {workflows.map((workflow) => {
             const name = workflow.name ?? 'Deleted workflow'
-            const { executionId, version } = workflow
+            const { version } = workflow
             const preview =
               workflow.name === null
                 ? undefined
                 : workflow.draft
-                  ? executionId === null
-                    ? undefined
-                    : () => setPreviewing({ kind: 'snapshot', executionId })
+                  ? () => router.push(workflowEditorPath(workspaceId, workflow.workflowId))
                   : version !== null
                     ? () =>
                         setPreviewing({
-                          kind: 'version',
                           workflowId: workflow.workflowId,
                           version,
                           title: `${name} · v${version}`,
@@ -290,16 +287,15 @@ function WorkflowsSection({ workflows }: WorkflowsSectionProps) {
                   }
                 }}
                 className={cn(
-                  preview && 'cursor-pointer transition-colors hover:bg-[var(--surface-active)]'
+                  preview &&
+                    'cursor-pointer transition-colors hover-hover:bg-[var(--surface-hover)]'
                 )}
               >
                 <TableCell>
                   <span className='flex items-center gap-2'>
                     {name}
                     {workflow.draft ? (
-                      <Badge variant='gray-secondary' size='sm'>
-                        Draft
-                      </Badge>
+                      <Badge>Draft</Badge>
                     ) : (
                       version !== null && (
                         <span className='text-[var(--text-muted)]'>v{version}</span>
@@ -308,33 +304,19 @@ function WorkflowsSection({ workflows }: WorkflowsSectionProps) {
                   </span>
                 </TableCell>
                 <TableCell className='text-right'>
-                  {workflow.stale && (
-                    <Badge variant='amber' size='sm'>
-                      Out of date
-                    </Badge>
-                  )}
+                  {workflow.stale && <StatusText tone='settled'>Out of date</StatusText>}
                 </TableCell>
               </TableRow>
             )
           })}
         </TableBody>
       </Table>
-      {previewing?.kind === 'version' && (
+      {previewing && (
         <Suspense fallback={null}>
           <WorkflowVersionPreview
             workflowId={previewing.workflowId}
             version={previewing.version}
             title={previewing.title}
-            onClose={() => setPreviewing(null)}
-          />
-        </Suspense>
-      )}
-      {previewing?.kind === 'snapshot' && (
-        <Suspense fallback={null}>
-          <ExecutionSnapshot
-            executionId={previewing.executionId}
-            isModal
-            isOpen
             onClose={() => setPreviewing(null)}
           />
         </Suspense>

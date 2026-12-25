@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
-import { Button, Chip, Combobox, type ComboboxOption, Label, Tooltip } from '@sim/emcn'
+import { Button, Chip, Combobox, type ComboboxOption, Label } from '@sim/emcn'
 import { ChevronDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -127,93 +127,78 @@ const FallbackRow = memo(function FallbackRow({
 
   return (
     <div data-fallback-row-id={row.id} className='min-w-0 rounded-sm border border-[var(--border)]'>
-      <div className='flex items-center justify-between gap-2 rounded-t-[4px] bg-[var(--surface-4)] px-2 py-1'>
-        <span className='text-small text-[var(--text-secondary)]'>{ordinalChoiceLabel(index)}</span>
+      <div className='flex items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1'>
+        <span className='text-control text-[var(--text-muted)]'>{ordinalChoiceLabel(index)}</span>
         <div className='flex shrink-0 items-center gap-1'>
           {canMove && (
             <>
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='icon'
-                    onClick={() => onMove(row.id, -1)}
-                    disabled={readOnly || index === 0}
-                    aria-label='Move up'
-                  >
-                    <ChevronUp className='size-[14px]' />
-                  </Button>
-                </Tooltip.Trigger>
-                <Tooltip.Content>Move up</Tooltip.Content>
-              </Tooltip.Root>
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='icon'
-                    onClick={() => onMove(row.id, 1)}
-                    disabled={readOnly || isLast}
-                    aria-label='Move down'
-                  >
-                    <ChevronDown className='size-[14px]' />
-                  </Button>
-                </Tooltip.Trigger>
-                <Tooltip.Content>Move down</Tooltip.Content>
-              </Tooltip.Root>
-            </>
-          )}
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
               <Button
                 type='button'
                 variant='ghost'
-                size='icon'
-                onClick={() => onRemove(row.id)}
-                disabled={readOnly}
-                aria-label='Remove fallback model'
+                size='icon-sm'
+                onClick={() => onMove(row.id, -1)}
+                disabled={readOnly || index === 0}
+                aria-label='Move up'
               >
-                <Trash className='size-[14px]' />
+                <ChevronUp className='size-3.5' />
               </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content>Remove</Tooltip.Content>
-          </Tooltip.Root>
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-sm'
+                onClick={() => onMove(row.id, 1)}
+                disabled={readOnly || isLast}
+                aria-label='Move down'
+              >
+                <ChevronDown className='size-3.5' />
+              </Button>
+            </>
+          )}
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            onClick={() => onRemove(row.id)}
+            disabled={readOnly}
+            aria-label='Remove fallback model'
+          >
+            <Trash className='size-3.5' />
+          </Button>
         </div>
       </div>
 
-      <div className='flex flex-col gap-2.5 rounded-b-[4px] border-t border-[var(--border)] bg-[var(--surface-2)] p-2'>
+      <div className='flex flex-col gap-2.5 rounded-b-sm border-t border-[var(--border)] bg-[var(--surface-2)] p-2'>
         <Combobox
           options={modelOptions}
           value={row.model}
           onChange={(model) => onChangeModel(row.id, model)}
-          placeholder='Select a model'
+          placeholder='Select model'
           aria-label={`${ordinalChoiceLabel(index)} model`}
           disabled={readOnly}
           searchable
-          searchPlaceholder='Search models...'
+          searchPlaceholder='Search models…'
           maxHeight={240}
           emptyMessage='No models available'
         />
         {needsApiKey && (
-          <div className='flex flex-col gap-2.5'>
+          <div className='flex flex-col gap-2'>
             <Label className='pl-0.5'>API key</Label>
             <Combobox
               options={envVarOptions}
               value={apiKeyValue}
               onChange={(apiKey) => onChangeApiKey(row.id, apiKey)}
-              placeholder='Select a secret'
+              placeholder='Select secret'
               aria-label={`${ordinalChoiceLabel(index)} API key`}
               disabled={readOnly}
               searchable
-              searchPlaceholder='Search secrets...'
+              searchPlaceholder='Search secrets…'
               maxHeight={240}
               emptyMessage='No secrets'
             />
           </div>
         )}
         {tuningFields.map(({ knob, options }) => (
-          <div key={knob} className='flex flex-col gap-2.5'>
+          <div key={knob} className='flex flex-col gap-2'>
             <Label className='pl-0.5'>{FALLBACK_TUNING_LABELS[knob]}</Label>
             <Combobox
               options={options}
@@ -333,7 +318,7 @@ export function ModelFallbackList({
       value: `{{${name}}}`,
     }))
     options.push({
-      label: 'Create Secret',
+      label: 'New secret',
       value: CREATE_SECRET_VALUE,
       icon: Plus,
       onSelect: () => {

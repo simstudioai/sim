@@ -48,7 +48,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
       setSent(true)
       setOtp('')
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to send verification code'))
+      setError(getErrorMessage(err, "Couldn't send verification code"))
     }
   }
 
@@ -73,7 +73,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
       setError(null)
     } catch (err) {
       setCountdown(0)
-      setError(getErrorMessage(err, 'Failed to resend verification code'))
+      setError(getErrorMessage(err, "Couldn't resend verification code"))
     }
   }
 
@@ -112,7 +112,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
           <AuthSubmitButton
             disabled={!email.trim()}
             loading={requestOtp.isPending}
-            loadingLabel='Sending code...'
+            loadingLabel='Sending code…'
           >
             Continue
           </AuthSubmitButton>

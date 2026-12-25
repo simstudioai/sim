@@ -5,7 +5,7 @@ interface InviteLayoutProps {
 }
 
 /**
- * Invite pages wear the same light auth shell as login/signup — the shared
+ * Invite pages wear the same auth shell as login/signup — the shared
  * {@link AuthShell} (logo-only header, centered column) plus the support footer —
  * so the invite-to-workspace flow is visually aligned with the rest of auth.
  */

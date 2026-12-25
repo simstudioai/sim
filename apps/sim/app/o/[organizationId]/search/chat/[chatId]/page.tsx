@@ -1,14 +1,15 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
+import { ChatFallback } from '@/components/home'
 import { getSession } from '@/lib/auth'
 import { getAccessibleCopilotChatAuth } from '@/lib/mothership/chat/lifecycle'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
-import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
-import { OrganizationSearch } from '@/ee/sim-search/components/search/search'
+import { OrganizationHome } from '@/app/o/[organizationId]/home/home'
+import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
 
-export const metadata: Metadata = { title: 'Assistant Search' }
+export const metadata: Metadata = { title: 'Search' }
 
 export default async function OrganizationSearchChatPage({
   params,
@@ -20,16 +21,18 @@ export default async function OrganizationSearchChatPage({
   if (!session?.user?.id) notFound()
   const context = await getOrganizationSurfaceContext(organizationId, session.user.id)
   if (!context) notFound()
-  if (!context.searchAccess.memberScoped) redirect(organizationRoutes(organizationId).root)
-  if (!context.mothershipAvailable) redirect(organizationRoutes(organizationId).search)
+  const routes = organizationRoutes(organizationId)
+  if (!context.searchAccess.memberScoped) redirect(routes.root)
+  if (!context.mothershipAvailable)
+    redirect(serializeOrganizationHome(routes.home, { mode: 'search' }))
   const chat = await getAccessibleCopilotChatAuth(chatId, session.user.id, {
     principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
   })
   if (!chat || chat.type !== 'mothership' || chat.organizationId !== organizationId) notFound()
-  if (chat.mode !== 'assistant') redirect(organizationRoutes(organizationId).chat(chatId))
+  if (chat.mode !== 'assistant') redirect(routes.chat(chatId))
   return (
-    <Suspense fallback={<HomeFallback />}>
-      <OrganizationSearch userId={session.user.id} chatId={chatId} />
+    <Suspense fallback={<ChatFallback />}>
+      <OrganizationHome userId={session.user.id} userName={session.user.name} chatId={chatId} />
     </Suspense>
   )
 }

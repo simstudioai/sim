@@ -1,23 +1,20 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, toast } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import { ActivityRow, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { summarizeOAuthAccess } from '@/lib/auth/oauth-provider'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state/constants'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useAuthorizedApps, useRevokeAuthorizedApp } from '@/hooks/queries/oauth-provider'
+import { useDebounce } from '@/hooks/use-debounce'
 
 interface AuthorizedAppsProps {
   onBack: () => void
@@ -30,99 +27,75 @@ interface AuthorizedAppsProps {
  */
 export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const apps = useAuthorizedApps(searchTerm.trim())
+  const search = useDebounce(searchTerm, SEARCH_DEBOUNCE_MS).trim()
+  const apps = useAuthorizedApps(search)
   const revoke = useRevokeAuthorizedApp()
   const [pendingRevokeClientId, setPendingRevokeClientId] = useState<string | null>(null)
 
-  const list = apps.data?.pages.flatMap((page) => page.apps) ?? []
+  const loadBlocked = isBlockingQueryError(apps)
+  const list = (loadBlocked ? undefined : apps.data)?.pages.flatMap((page) => page.apps) ?? []
   const pendingRevoke = list.find((app) => app.clientId === pendingRevokeClientId) ?? null
 
-  const confirmRevoke = () => {
+  const confirmRevoke = async () => {
     if (!pendingRevokeClientId) return
     const appName = pendingRevoke?.name ?? 'app'
-    revoke.mutate(pendingRevokeClientId, {
-      onSuccess: () => toast.success(`Revoked ${appName}`),
-      onError: (error) => toast.error(getErrorMessage(error, 'Failed to revoke access')),
-      /** Keep the modal open so its pending state remains visible through the mutation. */
-      onSettled: () => setPendingRevokeClientId(null),
-    })
+    await revoke.mutateAsync(pendingRevokeClientId)
+    toast.success(`${appName} revoked`)
   }
 
   return (
     <>
       <SettingsPanel
         back={{
-          text: 'General',
-          icon: ArrowLeft,
           onSelect: () => {
             setSearchTerm('')
             onBack()
           },
         }}
         title='Authorized apps'
-        description='Review and revoke apps that can act on your account.'
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search authorized apps...',
+          placeholder: 'Search authorized apps…',
         }}
       >
-        {apps.isError && apps.data === undefined ? (
-          <SettingsQueryErrorState
-            error={apps.error}
-            fallback='Failed to load authorized apps'
-            isRetrying={apps.isFetching}
-            onRetry={() => apps.refetch()}
-          />
-        ) : apps.isPending ? (
-          <SettingsEmptyState>Loading authorized apps…</SettingsEmptyState>
-        ) : list.length === 0 ? (
-          <SettingsEmptyState>
-            {searchTerm.trim()
-              ? `No apps found matching "${searchTerm}"`
-              : 'No apps have access to your account'}
-          </SettingsEmptyState>
+        {apps.error && (loadBlocked || !apps.isFetchNextPageError) && (
+          <QueryLoadError query={apps} fallback="Couldn't load authorized apps" />
+        )}
+        {loadBlocked || apps.isPending ? null : list.length === 0 && search ? (
+          <EmptyLine>No matching apps</EmptyLine>
         ) : (
-          <div className={RESOURCE_LIST_STACK}>
-            {list.map((app) => (
-              <SettingsResourceRow
-                key={app.clientId}
-                title={app.name}
-                description={summarizeOAuthAccess(app.scopes)}
-                badge={
-                  <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-                    {`authorized ${formatDate(new Date(app.authorizedAt))}`}
-                  </span>
-                }
-                trailing={
-                  <RowActionsMenu
-                    label='Authorized app actions'
-                    actions={[
-                      {
-                        label: 'Revoke',
-                        destructive: true,
-                        onSelect: () => setPendingRevokeClientId(app.clientId),
-                      },
-                    ]}
-                  />
-                }
-              />
-            ))}
-            {apps.isError && (
-              <SettingsQueryErrorState
-                error={apps.error}
-                fallback='Failed to load authorized apps'
-                isRetrying={apps.isFetching}
-                onRetry={() => (apps.isFetchNextPageError ? apps.fetchNextPage() : apps.refetch())}
-                variant='inline'
-              />
-            )}
-            {apps.hasNextPage && !apps.isError && (
-              <Chip fullWidth disabled={apps.isFetching} onClick={() => apps.fetchNextPage()}>
-                {apps.isFetchingNextPage ? 'Loading…' : 'Load more'}
-              </Chip>
-            )}
-          </div>
+          <>
+            <SettingsList empty='No authorized apps yet'>
+              {list.map((app) => (
+                <ActivityRow
+                  key={app.clientId}
+                  readOnly
+                  title={app.name}
+                  detail={summarizeOAuthAccess(app.scopes)}
+                  textMetadata={`Authorized ${formatDate(new Date(app.authorizedAt))}`}
+                  actions={
+                    <SettingsRowActions
+                      subject={app.name}
+                      actions={[
+                        deleteAction(() => setPendingRevokeClientId(app.clientId), {
+                          label: 'Revoke',
+                        }),
+                      ]}
+                    />
+                  }
+                />
+              ))}
+            </SettingsList>
+            <SettingsListPagination
+              hasNextPage={apps.hasNextPage}
+              isFetchingNextPage={apps.isFetchingNextPage}
+              isFetchNextPageError={apps.isFetchNextPageError}
+              error={apps.error}
+              fetchNextPage={apps.fetchNextPage}
+              fallback="Couldn't load more authorized apps"
+            />
+          </>
         )}
       </SettingsPanel>
 
@@ -131,20 +104,18 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
         onOpenChange={(open) => {
           if (!open) setPendingRevokeClientId(null)
         }}
-        srTitle='Revoke access'
         title='Revoke access'
         text={[
           'Revoking ',
           { text: pendingRevoke?.name ?? 'this app', bold: true },
           ' ',
-          { text: 'immediately signs it out everywhere.', error: true },
-          ' You will have to authorize it again to reconnect.',
+          'immediately signs it out everywhere.',
+          ' You have to authorize it again to reconnect',
         ]}
         confirm={{
           label: 'Revoke',
           onClick: confirmRevoke,
-          pending: revoke.isPending,
-          pendingLabel: 'Revoking...',
+          pendingLabel: 'Revoking…',
         }}
       />
     </>

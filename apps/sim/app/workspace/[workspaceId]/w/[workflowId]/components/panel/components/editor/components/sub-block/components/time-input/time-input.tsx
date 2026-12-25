@@ -1,6 +1,7 @@
 'use client'
 
-import { TimePicker } from '@sim/emcn'
+import { ChipTimePicker } from '@sim/emcn'
+import { formatTimeInputDisplayLabel } from '@/lib/workflows/search-replace/indexer'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
@@ -16,18 +17,9 @@ interface TimeInputProps {
   disabled?: boolean
 }
 
-function formatTimeInputDisplayLabel(value: string): string {
-  const [hours, minutes] = value.split(':')
-  const hour = Number.parseInt(hours ?? '', 10)
-  if (!Number.isFinite(hour) || !minutes) return value
-  const ampm = hour >= 12 ? 'PM' : 'AM'
-  const displayHour = hour % 12 || 12
-  return `${displayHour}:${minutes} ${ampm}`
-}
-
 /**
  * Time input wrapper for sub-block editor.
- * Connects the EMCN TimePicker to the sub-block store.
+ * Connects the emcn `ChipTimePicker` to the sub-block store.
  */
 export function TimeInput({
   blockId,
@@ -57,18 +49,17 @@ export function TimeInput({
   }
 
   return (
-    <TimePicker
+    <ChipTimePicker
       value={value || undefined}
       onChange={handleChange}
-      placeholder={placeholder || 'Select time'}
+      placeholder={placeholder}
       disabled={isPreview || disabled}
+      fullWidth
       className={className}
-      overlayContent={
-        workflowSearchHighlight ? (
-          <span className='truncate'>
-            {formatDisplayText(displayLabel, { workflowSearchHighlight })}
-          </span>
-        ) : undefined
+      displayValue={
+        workflowSearchHighlight
+          ? formatDisplayText(displayLabel, { workflowSearchHighlight })
+          : undefined
       }
     />
   )

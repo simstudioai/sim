@@ -302,24 +302,6 @@ export const TriggerDevBlock: BlockConfig = {
       language: 'json',
       placeholder: '{\n  "userId": "user_123"\n}',
       condition: { field: 'operation', value: 'trigger_dev_trigger_task' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON payload for a Trigger.dev task based on the user's description.
-The payload is passed to the task's run function and can include any valid JSON.
-
-Current input: {context}
-
-Examples:
-- "send a welcome email to user 123" ->
-{"userId": "user_123", "template": "welcome"}
-
-- "process order 456 with priority shipping" ->
-{"orderId": "order_456", "shipping": "priority"}
-
-Return ONLY the valid JSON object - no explanations, no markdown.`,
-        placeholder: 'Describe the payload you need...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'idempotencyKey',
@@ -396,24 +378,6 @@ Return ONLY the valid JSON object - no explanations, no markdown.`,
         '[\n  { "payload": { "userId": "user_1" } },\n  { "payload": { "userId": "user_2" }, "options": { "delay": "1h" } }\n]',
       condition: { field: 'operation', value: 'trigger_dev_batch_trigger_task' },
       required: { field: 'operation', value: 'trigger_dev_batch_trigger_task' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of batch items for a Trigger.dev task based on the user's description.
-Each item is an object with a "payload" (any valid JSON) and optional "options" (queue, concurrencyKey, idempotencyKey, ttl, delay, tags, machine).
-
-Current input: {context}
-
-Examples:
-- "send welcome emails to users 1 and 2" ->
-[{"payload": {"userId": "user_1"}}, {"payload": {"userId": "user_2"}}]
-
-- "process orders 10 and 11, the second after an hour" ->
-[{"payload": {"orderId": "order_10"}}, {"payload": {"orderId": "order_11"}, "options": {"delay": "1h"}}]
-
-Return ONLY the valid JSON array - no explanations, no markdown.`,
-        placeholder: 'Describe the batch items you need...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'batchId',
@@ -455,21 +419,6 @@ Return ONLY the valid JSON array - no explanations, no markdown.`,
       placeholder: '{\n  "stage": "approved"\n}',
       condition: { field: 'operation', value: 'trigger_dev_update_run_metadata' },
       required: { field: 'operation', value: 'trigger_dev_update_run_metadata' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON metadata object for a Trigger.dev run based on the user's description.
-The metadata replaces the run's existing metadata and can include any valid JSON.
-
-Current input: {context}
-
-Example:
-- "mark the run as approved by ops" ->
-{"stage": "approved", "approvedBy": "ops"}
-
-Return ONLY the valid JSON object - no explanations, no markdown.`,
-        placeholder: 'Describe the metadata you need...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'status',
@@ -500,17 +449,6 @@ Return ONLY the valid JSON object - no explanations, no markdown.`,
       placeholder: '2024-01-01T00:00:00.000Z',
       mode: 'advanced',
       condition: { field: 'operation', value: CREATED_AT_FILTER_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-Use the current date context to resolve relative references like "yesterday" or "last week".
-
-Current input: {context}
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start of the time range (e.g., "yesterday", "last week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'to',
@@ -519,17 +457,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: '2024-12-31T23:59:59.999Z',
       mode: 'advanced',
       condition: { field: 'operation', value: CREATED_AT_FILTER_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-Use the current date context to resolve relative references like "today" or "an hour ago".
-
-Current input: {context}
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end of the time range (e.g., "now", "end of today")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'version',
@@ -784,24 +711,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: "SELECT run_id, status, triggered_at FROM runs WHERE status = 'Failed' LIMIT 10",
       condition: { field: 'operation', value: 'trigger_dev_execute_query' },
       required: { field: 'operation', value: 'trigger_dev_execute_query' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a TRQL query for Trigger.dev run data based on the user's description.
-TRQL is a SQL-like language; the main table is "runs" with columns like run_id, task_identifier, status, triggered_at, duration_ms, cost_in_cents, and tags.
-
-Current input: {context}
-
-Examples:
-- "failed runs from the last day" ->
-SELECT run_id, task_identifier, status, triggered_at FROM runs WHERE status = 'Failed' ORDER BY triggered_at DESC LIMIT 100
-
-- "cost per task this week" ->
-SELECT task_identifier, SUM(cost_in_cents) AS total_cost FROM runs GROUP BY task_identifier ORDER BY total_cost DESC
-
-Return ONLY the TRQL query - no explanations, no markdown.`,
-        placeholder: 'Describe the query you need...',
-        generationType: 'sql-query',
-      },
     },
     {
       id: 'scope',
@@ -843,21 +752,6 @@ Return ONLY the TRQL query - no explanations, no markdown.`,
       language: 'json',
       placeholder: '{\n  "status": "approved"\n}',
       condition: { field: 'operation', value: 'trigger_dev_complete_waitpoint_token' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object to pass back to a Trigger.dev run waiting on a waitpoint token.
-The data is returned to the task as the token result.
-
-Current input: {context}
-
-Example:
-- "approve with a comment" ->
-{"status": "approved", "comment": "Looks good"}
-
-Return ONLY the valid JSON object - no explanations, no markdown.`,
-        placeholder: 'Describe the completion data you need...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'timeout',

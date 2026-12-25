@@ -20,7 +20,7 @@ export default function WorkspaceRootLayout({ children }: WorkspaceRootLayoutPro
 
   return (
     <SocketProvider user={user}>
-      <div className='workspace-root'>{children}</div>
+      <div>{children}</div>
     </SocketProvider>
   )
 }

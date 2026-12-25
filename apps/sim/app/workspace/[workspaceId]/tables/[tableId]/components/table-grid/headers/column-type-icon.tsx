@@ -55,8 +55,8 @@ export function ColumnTypeIcon({
               <WorkflowX className='size-3 shrink-0 text-[var(--text-icon)]' />
             </span>
           </Tooltip.Trigger>
-          <Tooltip.Content side='top'>
-            This column's source block no longer exists in the workflow.
+          <Tooltip.Content>
+            This column's source block no longer exists in the workflow
           </Tooltip.Content>
         </Tooltip.Root>
       )

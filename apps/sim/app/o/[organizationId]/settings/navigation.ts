@@ -1,5 +1,6 @@
 import {
   ACCOUNT_SETTINGS_ITEMS,
+  ACCOUNT_SETTINGS_PATH_ALIASES,
   type AccountSettingsSection,
   getSettingsSectionMeta,
   isOrganizationSettingsSectionAvailable,
@@ -26,14 +27,13 @@ export type OrganizationSurfaceSettingsSection =
  * The account sections the organization surface hosts, rendered by the account
  * plane's own renderer. An organization section with the same id takes the
  * account one's place, as the organization's Subscription replaces the personal
- * one. The organization sidebar has no Developer group, so personal API keys join
- * Account. Platform administration keeps the account plane's access rules;
- * Browser and Terminal stay with the workspace chats that drive them.
+ * one. Platform administration keeps the account plane's access rules;
+ * Browser stays with the workspace chats that drive it.
  */
 const ORGANIZATION_SURFACE_ACCOUNT_ITEMS: SettingsNavigationItem<AccountSettingsSection>[] =
   ACCOUNT_SETTINGS_ITEMS.filter(
     (item) => !ORGANIZATION_SETTINGS_ITEMS.some(({ id }) => id === item.id)
-  ).map((item) => (item.group === 'developer' ? { ...item, group: 'account' } : item))
+  )
 
 function resolveOrganizationSettingsSection(path: string): OrganizationSettingsSection | null {
   return parseSettingsPathSection<OrganizationSettingsSection, null>({
@@ -63,6 +63,7 @@ export function resolveOrganizationSurfaceSection(
     path,
     items: ORGANIZATION_SURFACE_ACCOUNT_ITEMS,
     defaultSection: null,
+    aliases: ACCOUNT_SETTINGS_PATH_ALIASES,
   })
   return account ? { plane: 'account', section: account } : null
 }
@@ -112,7 +113,7 @@ function organizationSettingsNavigation(
  * Every section the organization surface's settings sidebar lists: the viewer's
  * account sections, then the organization sections the viewer's role and the
  * deployment allow. The sidebar groups them by {@link ORGANIZATION_SETTINGS_GROUPS},
- * so the viewer's own sections lead the Account group, before the organization's.
+ * so the viewer's own sections lead the Personal group.
  */
 export function organizationSurfaceSettingsNavigation(
   isAdmin: boolean,

@@ -1,10 +1,21 @@
 'use client'
 
-import { useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { useParams } from 'next/navigation'
+import { ResourceLoadError } from '@/components/resource-states'
 import { type SecretRowAccess, SecretsEditor } from '@/components/secrets/secrets-editor'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
+import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useWorkspaceCredentials } from '@/hooks/queries/credentials'
 import {
   usePersonalEnvironment,
@@ -13,7 +24,6 @@ import {
   useUpsertWorkspaceEnvironment,
   useWorkspaceEnvironment,
 } from '@/hooks/queries/environment'
-import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 
 export function SecretsManager() {
   const params = useParams()
@@ -23,59 +33,80 @@ export function SecretsManager() {
   const savePersonal = useSavePersonalEnvironment()
   const upsertWorkspace = useUpsertWorkspaceEnvironment()
   const removeWorkspace = useRemoveWorkspaceEnvironment()
-  const { data: credentials = [] } = useWorkspaceCredentials({
+  const [searchTerm, setSearchTerm] = useSettingsSearch()
+  const credentialsQuery = useWorkspaceCredentials({
     workspaceId,
     type: 'env_workspace',
     enabled: Boolean(workspaceId),
   })
-  const { userPermissions: permission } = useUserPermissionsContext()
-  const queryClient = useQueryClient()
-  const isAdmin = permission === 'admin'
-  const canCreate = canMutateWorkspaceSettingsSection('secrets', {
-    canEdit: isAdmin || permission === 'write',
-    canAdmin: isAdmin,
-  })
-  const byKey = new Map(credentials.map((credential) => [credential.envKey, credential]))
-  const rowAccess = new Map<string, SecretRowAccess>()
-  for (const key of Object.keys(workspace.data?.workspace ?? {})) {
-    const credential = byKey.get(key)
-    rowAccess.set(key, {
-      canEdit: isAdmin || credential?.role === 'admin',
-      canReveal: isAdmin || credential?.role === 'admin' || Boolean(credential?.unredacted),
-      description: credential?.description,
-      ...(credential
-        ? { detailsHref: `/workspace/${workspaceId}/settings/secrets/${credential.id}` }
-        : {}),
-    })
-  }
-  return (
-    <SecretsEditor
-      sectionLabel='Workspace'
-      workspaceId={workspaceId}
-      variables={workspace.data?.workspace}
-      canCreate={canCreate}
-      rowAccess={rowAccess}
-      personal={{
-        variables: personal.data,
-        save: async (variables) => {
-          try {
-            await savePersonal.mutateAsync({ variables })
-          } finally {
-            void queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() })
-          }
-        },
+  const credentials = readableData(credentialsQuery)
+  const permissions = useUserPermissionsContext()
+  const isAdmin = permissions.hasAdminRole
+  const canCreate = canMutateWorkspaceSettingsSection(
+    'secrets',
+    workspaceRoleCapabilities(permissions)
+  )
+  const readBlocked = isBlockingQueryError(personal) || isBlockingQueryError(workspace)
+  const personalVariables = readableData(personal)
+  const workspaceVariables = readableData(workspace)?.workspace
+  const rowAccess = useMemo(() => {
+    const byKey = new Map((credentials ?? []).map((credential) => [credential.envKey, credential]))
+    const access = new Map<string, SecretRowAccess>()
+    for (const key of Object.keys(workspaceVariables ?? {})) {
+      const credential = byKey.get(key)
+      access.set(key, {
+        canEdit: isAdmin || credential?.role === 'admin',
+        canReveal: isAdmin || credential?.role === 'admin' || Boolean(credential?.unredacted),
+        description: credential?.description,
+        ...(credential
+          ? { detailsHref: `/workspace/${workspaceId}/settings/secrets/${credential.id}` }
+          : {}),
+      })
+    }
+    return access
+  }, [credentials, workspaceVariables, isAdmin, workspaceId])
+  const failedRead =
+    [personal, workspace].find(isBlockingQueryError) ??
+    [personal, workspace, credentialsQuery].find((query) => query.error)
+  const loadError = failedRead && (
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(failedRead.error, "Couldn't load secrets")}
+      isRetrying={personal.isFetching || workspace.isFetching || credentialsQuery.isFetching}
+      onRetry={() => {
+        if (personal.error) void personal.refetch()
+        if (workspace.error) void workspace.refetch()
+        if (credentialsQuery.error) void credentialsQuery.refetch()
       }}
-      save={async ({ upsert, remove }) => {
-        try {
+    />
+  )
+  if (readBlocked)
+    return (
+      <SettingsPanel
+        search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search secrets…' }}
+      >
+        {loadError}
+      </SettingsPanel>
+    )
+  return (
+    <>
+      {loadError}
+      <SecretsEditor
+        sectionLabel='Workspace'
+        workspaceId={workspaceId}
+        variables={workspaceVariables}
+        canCreate={canCreate}
+        rowAccess={rowAccess}
+        personal={{
+          variables: personalVariables,
+          save: (variables) => savePersonal.mutateAsync({ variables }),
+        }}
+        save={async ({ upsert, remove }) => {
           if (Object.keys(upsert).length)
             await upsertWorkspace.mutateAsync({ workspaceId, variables: upsert })
           if (remove.length) await removeWorkspace.mutateAsync({ workspaceId, keys: remove })
-        } finally {
-          void queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() })
-        }
-      }}
-      isLoading={personal.isLoading || workspace.isLoading}
-      isSaving={savePersonal.isPending || upsertWorkspace.isPending || removeWorkspace.isPending}
-    />
+        }}
+        isSaving={savePersonal.isPending || upsertWorkspace.isPending || removeWorkspace.isPending}
+      />
+    </>
   )
 }

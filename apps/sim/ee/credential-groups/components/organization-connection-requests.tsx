@@ -11,13 +11,14 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Label,
-  Skeleton,
   Switch,
   toast,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { OrganizationConnectionRequestPolicyState } from '@/lib/api/contracts/organization-accounts'
 import {
   CONNECTION_REQUEST_DAILY_LIMIT_DEFAULT,
@@ -27,9 +28,6 @@ import {
   normalizeConnectionRequestList,
   storedConnectionRequestPolicySchema,
 } from '@/lib/credential-groups/connection-request-policy'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useOrganizationConnectionRequestPolicy,
   useUpdateOrganizationConnectionRequestPolicy,
@@ -73,25 +71,13 @@ export function OrganizationConnectionRequests({
   const [editor, setEditor] = useState<{ enabled: boolean } | null>(null)
   const toggleId = useId()
 
-  if (state.error)
-    return (
-      <SettingsSection label={SECTION_LABEL}>
-        <SettingsQueryErrorState
-          error={state.error}
-          fallback='Failed to load connection requests'
-          isRetrying={state.isFetching}
-          onRetry={() => void state.refetch()}
-          variant='inline'
-        />
-      </SettingsSection>
-    )
-  if (!state.data)
-    return (
-      <SettingsSection label={SECTION_LABEL}>
-        <Skeleton className='h-[52px] w-full rounded-lg' />
-      </SettingsSection>
-    )
-  const { policy, revision, inEffect } = state.data
+  const data = readableData(state)
+
+  const errorState = state.error && (
+    <QueryLoadError query={state} fallback="Couldn't load connection requests" />
+  )
+  if (!data) return errorState
+  const { policy, revision, inEffect } = data
 
   const openEditor = (enabled: boolean) => {
     update.reset()
@@ -108,18 +94,22 @@ export function OrganizationConnectionRequests({
       if (editing && isApiClientError(error) && error.status === 409) {
         setEditor(null)
         update.reset()
-        toast.error('Someone else changed these settings. Reopen to review.')
+        toast.error("Couldn't update connection requests", {
+          description: 'Someone else changed them. Reopen to review',
+        })
         return
       }
       // The open modal shows other errors itself; only the header switch needs a toast.
-      if (!editing) toast.error(getErrorMessage(error, 'Failed to update connection requests'))
+      if (!editing) toastError("Couldn't update connection requests", error)
     }
   }
 
   return (
     <SettingsSection label={SECTION_LABEL}>
-      <SettingsResourceRow
-        title={<Label htmlFor={toggleId}>{TOGGLE_LABEL}</Label>}
+      {errorState}
+      <SettingsRow
+        label={TOGGLE_LABEL}
+        htmlFor={toggleId}
         description={
           policy
             ? policy.enabled && !inEffect
@@ -127,37 +117,38 @@ export function OrganizationConnectionRequests({
               : summarize(policy)
             : undefined
         }
-        badge={
+        accessory={
           policy?.enabled && !inEffect ? (
-            <Badge variant='amber' size='sm' dot>
+            <Badge variant='amber' dot>
               Not in effect
             </Badge>
           ) : undefined
         }
-        trailing={
-          <div className='flex items-center gap-2'>
-            {policy && (
-              <Chip disabled={update.isPending} onClick={() => openEditor(policy.enabled)}>
-                Edit
-              </Chip>
-            )}
-            <Switch
-              id={toggleId}
-              checked={policy?.enabled ?? false}
-              disabled={update.isPending}
-              onCheckedChange={(checked) => {
-                if (!checked) {
-                  if (policy) void save({ ...policy, enabled: false })
-                } else if (policy && canEnable(policy)) void save({ ...policy, enabled: true })
-                else openEditor(true)
-              }}
-            />
-          </div>
-        }
-      />
+      >
+        {policy && (
+          <Chip
+            variant='border-shadow'
+            disabled={update.isPending}
+            onClick={() => openEditor(policy.enabled)}
+          >
+            Edit
+          </Chip>
+        )}
+        <Switch
+          id={toggleId}
+          checked={policy?.enabled ?? false}
+          disabled={update.isPending}
+          onCheckedChange={(checked) => {
+            if (!checked) {
+              if (policy) void save({ ...policy, enabled: false })
+            } else if (policy && canEnable(policy)) void save({ ...policy, enabled: true })
+            else openEditor(true)
+          }}
+        />
+      </SettingsRow>
       {editor && (
         <ConnectionRequestPolicyModal
-          state={state.data}
+          state={data}
           enabled={editor.enabled}
           disabled={update.isPending}
           error={update.error?.message}
@@ -258,7 +249,7 @@ function ConnectionRequestPolicyModal({
               aria-label='Workspaces'
               showAllOption={false}
               searchable
-              searchPlaceholder='Search workspaces'
+              searchPlaceholder='Search workspaces…'
               disabled={disabled}
               fullWidth
               matchTriggerWidth
@@ -302,7 +293,7 @@ function ConnectionRequestPolicyModal({
               aria-label='Integrations'
               showAllOption={false}
               searchable
-              searchPlaceholder='Search integrations'
+              searchPlaceholder='Search integrations…'
               disabled={disabled}
               fullWidth
               matchTriggerWidth
@@ -314,7 +305,6 @@ function ConnectionRequestPolicyModal({
         <ChipModalField
           type='input'
           title='Daily limit'
-          placeholder='Enter a number'
           required
           value={dailyLimit}
           onChange={setDailyLimit}
@@ -346,7 +336,7 @@ function ConnectionRequestPolicyModal({
         primaryAction={{
           label: 'Save',
           disabled: disabled || invalidReason !== undefined,
-          disabledTooltip: invalidReason,
+          disabledReason: invalidReason,
           onClick: () => onSave(draft),
         }}
       />

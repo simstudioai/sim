@@ -85,46 +85,6 @@ export const imapPollingTrigger: TriggerConfig = {
       defaultValue: '{ "unseen": true }',
       required: false,
       mode: 'trigger',
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        generationType: 'json-object',
-        prompt: `Generate ImapFlow search criteria as a JSON object based on the user's description.
-
-Available properties (all are optional, combine as needed):
-- "unseen": true - Unread messages
-- "seen": true - Read messages
-- "flagged": true - Starred/flagged messages
-- "answered": true - Replied messages
-- "deleted": true - Deleted messages
-- "draft": true - Draft messages
-- "from": "sender@example.com" - From address contains
-- "to": "recipient@example.com" - To address contains
-- "cc": "cc@example.com" - CC address contains
-- "subject": "keyword" - Subject contains
-- "body": "text" - Body contains
-- "text": "search" - Headers or body contains
-- "since": "2024-01-01" - Emails since date (ISO format)
-- "before": "2024-12-31" - Emails before date
-- "larger": 10240 - Larger than N bytes
-- "smaller": 1048576 - Smaller than N bytes
-- "header": { "X-Priority": "1" } - Custom header search
-- "or": [{ "from": "a@x.com" }, { "from": "b@x.com" }] - OR conditions
-- "not": { "from": "spam@x.com" } - Negate condition
-
-Multiple properties are combined with AND.
-
-Examples:
-- Unread from boss: { "unseen": true, "from": "boss@company.com" }
-- From Alice or Bob: { "or": [{ "from": "alice@x.com" }, { "from": "bob@x.com" }] }
-- Recent with keyword: { "since": "2024-01-01", "subject": "report" }
-- Exclude spam: { "unseen": true, "not": { "from": "newsletter@x.com" } }
-
-Current criteria: {context}
-
-Return ONLY valid JSON, no explanations or markdown.`,
-        placeholder: 'Describe what emails you want to filter...',
-      },
     },
     // Processing options
     {

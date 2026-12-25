@@ -2,31 +2,24 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Badge,
   Button,
+  Chip,
   cn,
   Code,
   Combobox,
   FieldDivider,
+  focusRingClass,
   handleKeyboardActivation,
   Input,
   Label,
   OverflowText,
+  PanelResizer,
+  type PanelResizerKey,
+  Spinner,
+  stepPanelSize,
   Tooltip,
 } from '@sim/emcn'
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Clipboard,
-  Expand,
-  Search,
-  SquareArrowUpRight,
-  X,
-} from '@sim/emcn/icons'
-import { formatDuration } from '@sim/utils/formatting'
+import { ArrowUpRight, ChevronDown, ChevronUp, Key, X } from '@sim/emcn/icons'
 import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
 import { ReactFlowProvider } from '@xyflow/react'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
@@ -38,8 +31,10 @@ import {
   isSubBlockVisibleForMode,
   isToolInputOnlySubBlock,
 } from '@/lib/workflows/subblocks/visibility'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { SubBlock } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components'
+import { EDITOR_SECTION_HEADER_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import { PreviewContextMenu } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-context-menu'
 import { PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow'
 import { PreviewScope } from '@/app/workspace/[workspaceId]/w/components/preview/preview-scope'
@@ -47,11 +42,9 @@ import { getBlock } from '@/blocks'
 import { BlockTile } from '@/blocks/block-tile'
 import type { BlockConfig, SubBlockConfig, SubBlockType } from '@/blocks/types'
 import { normalizeName } from '@/executor/constants'
-import { navigatePath } from '@/executor/variables/resolvers/reference'
 import { useWorkflowState } from '@/hooks/queries/workflows'
-import { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
 import { useContextMenu } from '@/hooks/use-context-menu'
-import type { BlockState, Loop, Parallel, WorkflowState } from '@/stores/workflows/workflow/types'
+import type { BlockState, Loop, Parallel } from '@/stores/workflows/workflow/types'
 
 /**
  * CSS override to show full opacity and prevent interaction in readonly preview mode.
@@ -78,32 +71,7 @@ const READONLY_PREVIEW_STYLES = `
   }
 `
 
-/**
- * Format a value for display as JSON string
- */
-function formatValueAsJson(value: unknown): string {
-  if (value === null || value === undefined || value === '') {
-    return '—'
-  }
-  if (typeof value === 'object') {
-    try {
-      return JSON.stringify(value, null, 2)
-    } catch {
-      return String(value)
-    }
-  }
-  return String(value)
-}
-
-interface ResolvedConnection {
-  blockId: string
-  blockName: string
-  blockType: string
-  fields: Array<{ path: string; value: string; tag: string }>
-}
-
 interface ExtractedReferences {
-  blockRefs: string[]
   workflowVars: string[]
   envVars: string[]
 }
@@ -114,7 +82,6 @@ interface ExtractedReferences {
 function extractAllReferencesFromSubBlocks(
   subBlockValues: Record<string, unknown>
 ): ExtractedReferences {
-  const blockRefs = new Set<string>()
   const workflowVars = new Set<string>()
   const envVars = new Set<string>()
 
@@ -122,11 +89,7 @@ function extractAllReferencesFromSubBlocks(
     if (typeof value === 'string') {
       const extracted = extractReferencePrefixes(value)
       for (const ref of extracted) {
-        if (ref.prefix === 'variable') {
-          workflowVars.add(ref.raw)
-        } else {
-          blockRefs.add(ref.raw)
-        }
+        if (ref.prefix === 'variable') workflowVars.add(ref.raw)
       }
 
       const envMatches = value.match(/\{\{([^{}]+)\}\}/g)
@@ -146,7 +109,6 @@ function extractAllReferencesFromSubBlocks(
 
   Object.values(subBlockValues).forEach(processValue)
   return {
-    blockRefs: Array.from(blockRefs),
     workflowVars: Array.from(workflowVars),
     envVars: Array.from(envVars),
   }
@@ -169,78 +131,6 @@ function formatInlineValue(value: unknown): string {
   return String(value)
 }
 
-interface CollapsibleSectionProps {
-  title: string
-  defaultExpanded?: boolean
-  children: React.ReactNode
-  isEmpty?: boolean
-  emptyMessage?: string
-  /** Whether this section represents an error state (styles title red) */
-  isError?: boolean
-}
-
-/**
- * Collapsible section wrapper for organizing preview editor content
- */
-function CollapsibleSection({
-  title,
-  defaultExpanded = false,
-  children,
-  isEmpty = false,
-  emptyMessage = 'No data',
-  isError = false,
-}: CollapsibleSectionProps) {
-  const [isExpanded, setIsExpanded] = useState(defaultExpanded)
-
-  return (
-    <div className='flex min-w-0 flex-col gap-2 overflow-hidden border-b border-[var(--border)] px-3 py-2.5'>
-      <div
-        className='group flex cursor-pointer items-center justify-between'
-        onClick={() => setIsExpanded(!isExpanded)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            setIsExpanded(!isExpanded)
-          }
-        }}
-        role='button'
-        tabIndex={0}
-        aria-expanded={isExpanded}
-        aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${title.toLowerCase()}`}
-      >
-        <span
-          className={cn(
-            'text-caption transition-colors',
-            isError
-              ? 'text-[var(--text-error)]'
-              : 'text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]'
-          )}
-        >
-          {title}
-        </span>
-        <ChevronDown
-          className={cn(
-            'size-[10px] text-[var(--text-tertiary)] transition-colors transition-transform duration-100 group-hover:text-[var(--text-primary)]',
-            isExpanded && 'rotate-180'
-          )}
-        />
-      </div>
-
-      {isExpanded && (
-        <>
-          {isEmpty ? (
-            <div className='rounded-md bg-[var(--surface-3)] px-2.5 py-2'>
-              <span className='text-caption text-[var(--text-tertiary)]'>{emptyMessage}</span>
-            </div>
-          ) : (
-            children
-          )}
-        </>
-      )}
-    </div>
-  )
-}
-
 interface ResolvedVariable {
   ref: string
   name: string
@@ -248,7 +138,6 @@ interface ResolvedVariable {
 }
 
 interface ConnectionsSectionProps {
-  connections: ResolvedConnection[]
   workflowVars: ResolvedVariable[]
   envVars: ResolvedVariable[]
   onContextMenu?: (e: React.MouseEvent, value: string) => void
@@ -260,6 +149,8 @@ interface ConnectionsSectionProps {
   isAtMinHeight: boolean
   /** Handler for resize mouse down */
   onResizeMouseDown: (e: React.MouseEvent) => void
+  /** Handler for an arrow or Home/End key on the focused resize handle */
+  onResizeStep: (key: PanelResizerKey) => void
   /** Handler for toggling collapsed state */
   onToggleCollapsed: () => void
 }
@@ -268,7 +159,6 @@ interface ConnectionsSectionProps {
  * Section showing resolved variable references - styled like the connections section in editor
  */
 function ConnectionsSection({
-  connections,
   workflowVars,
   envVars,
   onContextMenu,
@@ -276,38 +166,13 @@ function ConnectionsSection({
   isResizing,
   isAtMinHeight,
   onResizeMouseDown,
+  onResizeStep,
   onToggleCollapsed,
 }: ConnectionsSectionProps) {
-  /** Stable string of connection IDs to prevent guard from running on every render */
-  const connectionIds = useMemo(() => connections.map((c) => c.blockId).join(','), [connections])
-
-  const [expandedBlocks, setExpandedBlocks] = useState<Set<string>>(
-    () => new Set(connectionIds.split(',').filter(Boolean))
-  )
   const [expandedVariables, setExpandedVariables] = useState(true)
   const [expandedEnvVars, setExpandedEnvVars] = useState(true)
 
-  const [prevConnectionIds, setPrevConnectionIds] = useState(connectionIds)
-  if (connectionIds !== prevConnectionIds) {
-    setPrevConnectionIds(connectionIds)
-    setExpandedBlocks(new Set(connectionIds.split(',').filter(Boolean)))
-  }
-
-  const hasContent = connections.length > 0 || workflowVars.length > 0 || envVars.length > 0
-
-  if (!hasContent) return null
-
-  const toggleBlock = (blockId: string) => {
-    setExpandedBlocks((prev) => {
-      const next = new Set(prev)
-      if (next.has(blockId)) {
-        next.delete(blockId)
-      } else {
-        next.add(blockId)
-      }
-      return next
-    })
-  }
+  if (workflowVars.length === 0 && envVars.length === 0) return null
 
   const handleValueContextMenu = (e: React.MouseEvent, value: string) => {
     if (value && value !== '—' && value !== '[REDACTED]' && onContextMenu) {
@@ -323,19 +188,22 @@ function ConnectionsSection({
       )}
       style={{ height: `${height}px` }}
     >
-      {/* Resize Handle */}
       <div className='relative'>
-        <div
-          role='separator'
-          aria-orientation='horizontal'
-          className='absolute top-[-4px] right-0 left-0 z-30 h-[8px] cursor-ns-resize'
+        <PanelResizer
+          orientation='horizontal'
+          aria-label='Resize connections'
+          value={height}
+          aria-valuemin={MIN_CONNECTIONS_HEIGHT}
+          aria-valuemax={MAX_CONNECTIONS_HEIGHT}
+          onStep={onResizeStep}
           onMouseDown={onResizeMouseDown}
+          className='absolute -top-1 right-0 left-0 z-30 h-2'
         />
       </div>
 
       {/* Header with Chevron */}
       <div
-        className='flex shrink-0 cursor-pointer items-center gap-2 px-2.5 pt-[5px] pb-[5px]'
+        className={cn(EDITOR_SECTION_HEADER_CLASS, focusRingClass)}
         onClick={onToggleCollapsed}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -348,80 +216,13 @@ function ConnectionsSection({
         aria-label={isAtMinHeight ? 'Expand connections' : 'Collapse connections'}
       >
         <ChevronUp
-          className={cn('size-[14px] transition-transform', !isAtMinHeight && 'rotate-180')}
+          className={cn('size-3.5 transition-transform', !isAtMinHeight && 'rotate-180')}
         />
-        <div className='text-small text-[var(--text-primary)]'>Connections</div>
+        <div className='text-control text-[var(--text-primary)]'>Connections</div>
       </div>
 
       {/* Content - styled like ConnectionBlocks */}
       <div className='flex-1 space-y-0.5 overflow-x-hidden overflow-y-auto px-1.5 pb-2'>
-        {connections.map((connection) => {
-          const isExpanded = expandedBlocks.has(connection.blockId)
-          const hasFields = connection.fields.length > 0
-
-          return (
-            <div key={connection.blockId} className='mb-0.5 last:mb-0'>
-              {/* Block header - styled like ConnectionItem */}
-              <div
-                role='button'
-                tabIndex={hasFields ? 0 : undefined}
-                aria-expanded={hasFields ? isExpanded : undefined}
-                className={cn(
-                  'group flex h-[26px] items-center gap-2 rounded-lg px-1.5 text-sm hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]',
-                  hasFields && 'cursor-pointer'
-                )}
-                onClick={() => hasFields && toggleBlock(connection.blockId)}
-                onKeyDown={(event) => {
-                  if (!hasFields) return
-                  handleKeyboardActivation(event, () => toggleBlock(connection.blockId))
-                }}
-              >
-                <BlockTile blockType={connection.blockType} size='sm' />
-                <OverflowText
-                  label={connection.blockName}
-                  className='flex-1 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
-                  focusTarget={hasFields ? 'nearest-interactive' : undefined}
-                />
-                {hasFields && (
-                  <ChevronDown
-                    className={cn(
-                      'size-3.5 shrink-0 transition-transform duration-100',
-                      'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]',
-                      isExpanded && 'rotate-180'
-                    )}
-                  />
-                )}
-              </div>
-
-              {/* Fields - styled like FieldItem but showing resolved values */}
-              {isExpanded && hasFields && (
-                <div className='relative mt-0.5 ml-3 space-y-0.5 pl-2.5'>
-                  <div className='pointer-events-none absolute top-1 bottom-1 left-0 w-px bg-[var(--border)]' />
-                  {connection.fields.map((field) => (
-                    <div
-                      key={field.tag}
-                      className='group flex min-h-[26px] flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg px-1.5 py-1 text-sm hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]'
-                      onContextMenu={(e) => handleValueContextMenu(e, field.value)}
-                    >
-                      <span
-                        className={cn(
-                          'shrink-0',
-                          'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
-                        )}
-                      >
-                        {field.path}
-                      </span>
-                      <span className='min-w-0 break-all text-[var(--text-tertiary)]'>
-                        {field.value}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )
-        })}
-
         {/* Workflow Variables */}
         {workflowVars.length > 0 && (
           <div className='mb-0.5 last:mb-0'>
@@ -429,24 +230,22 @@ function ConnectionsSection({
               role='button'
               tabIndex={0}
               aria-expanded={expandedVariables}
-              className='group flex h-[26px] cursor-pointer items-center gap-2 rounded-lg px-1.5 text-sm hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]'
+              className='group flex h-6.5 cursor-pointer items-center gap-2 rounded-lg px-1.5 text-sm hover-hover:bg-[var(--surface-hover)]'
               onClick={() => setExpandedVariables(!expandedVariables)}
               onKeyDown={(event) =>
                 handleKeyboardActivation(event, () => setExpandedVariables(!expandedVariables))
               }
             >
-              <div className='relative flex size-[14px] shrink-0 items-center justify-center overflow-hidden rounded-sm bg-violet-500'>
-                <span className='text-[9px] text-white'>V</span>
-              </div>
+              <BlockTile blockType='variables' size='sm' />
               <OverflowText
                 label='Variables'
-                className='flex-1 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
+                className='flex-1 text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
                 focusTarget='nearest-interactive'
               />
               <ChevronDown
                 className={cn(
-                  'size-[14px] shrink-0 transition-transform duration-100',
-                  'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]',
+                  'size-3.5 shrink-0 transition-transform duration-100',
+                  'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]',
                   expandedVariables && 'rotate-180'
                 )}
               />
@@ -457,13 +256,13 @@ function ConnectionsSection({
                 {workflowVars.map((v) => (
                   <div
                     key={v.ref}
-                    className='group flex min-h-[26px] flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg px-1.5 py-1 text-sm hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]'
+                    className='group flex min-h-6.5 flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg px-1.5 py-1 text-sm hover-hover:bg-[var(--surface-hover)]'
                     onContextMenu={(e) => handleValueContextMenu(e, v.value)}
                   >
-                    <span className='shrink-0 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'>
+                    <span className='shrink-0 text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'>
                       {v.name}
                     </span>
-                    <span className='min-w-0 break-all text-[var(--text-tertiary)]'>{v.value}</span>
+                    <span className='min-w-0 break-all text-[var(--text-muted)]'>{v.value}</span>
                   </div>
                 ))}
               </div>
@@ -478,24 +277,22 @@ function ConnectionsSection({
               role='button'
               tabIndex={0}
               aria-expanded={expandedEnvVars}
-              className='group flex h-[26px] cursor-pointer items-center gap-2 rounded-lg px-1.5 text-sm hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]'
+              className='group flex h-6.5 cursor-pointer items-center gap-2 rounded-lg px-1.5 text-sm hover-hover:bg-[var(--surface-hover)]'
               onClick={() => setExpandedEnvVars(!expandedEnvVars)}
               onKeyDown={(event) =>
                 handleKeyboardActivation(event, () => setExpandedEnvVars(!expandedEnvVars))
               }
             >
-              <div className='relative flex size-[14px] shrink-0 items-center justify-center overflow-hidden rounded-sm bg-cool-gray-500'>
-                <span className='text-[9px] text-white'>E</span>
-              </div>
+              <Key className='size-3.5 shrink-0 text-[var(--text-icon)]' />
               <OverflowText
                 label='Secrets'
-                className='flex-1 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'
+                className='flex-1 text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
                 focusTarget='nearest-interactive'
               />
               <ChevronDown
                 className={cn(
-                  'size-[14px] shrink-0 transition-transform duration-100',
-                  'text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]',
+                  'size-3.5 shrink-0 transition-transform duration-100',
+                  'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]',
                   expandedEnvVars && 'rotate-180'
                 )}
               />
@@ -506,12 +303,12 @@ function ConnectionsSection({
                 {envVars.map((v) => (
                   <div
                     key={v.ref}
-                    className='group flex min-h-[26px] flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg px-1.5 py-1 text-sm hover-hover:bg-[var(--surface-6)] dark:hover-hover:bg-[var(--surface-5)]'
+                    className='group flex min-h-6.5 flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg px-1.5 py-1 text-sm hover-hover:bg-[var(--surface-hover)]'
                   >
-                    <span className='shrink-0 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]'>
+                    <span className='shrink-0 text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'>
                       {v.name}
                     </span>
-                    <span className='min-w-0 break-all text-[var(--text-tertiary)]'>{v.value}</span>
+                    <span className='min-w-0 break-all text-[var(--text-muted)]'>{v.value}</span>
                   </div>
                 ))}
               </div>
@@ -529,16 +326,16 @@ function ConnectionsSection({
 const SUBFLOW_CONFIG = {
   loop: {
     typeLabels: {
-      for: 'For Loop',
-      forEach: 'For Each',
-      while: 'While Loop',
-      doWhile: 'Do While Loop',
+      for: 'For loop',
+      forEach: 'For each',
+      while: 'While loop',
+      doWhile: 'Do while loop',
     },
   },
   parallel: {
     typeLabels: {
-      count: 'Parallel Count',
-      collection: 'Parallel Each',
+      count: 'Parallel count',
+      collection: 'Parallel each',
     },
   },
 } as const
@@ -594,27 +391,25 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
 
   const getConfigLabel = (): string => {
     if (isCountMode) {
-      return `${isLoop ? 'Loop' : 'Parallel'} Iterations`
+      return `${isLoop ? 'Loop' : 'Parallel'} iterations`
     }
     if (isConditionMode) {
-      return 'While Condition'
+      return 'While condition'
     }
-    return `${isLoop ? 'Collection' : 'Parallel'} Items`
+    return `${isLoop ? 'Collection' : 'Parallel'} items`
   }
 
   return (
     <div className='flex-1 overflow-x-hidden overflow-y-auto pt-2 pb-2'>
       {/* Type Selection - matches SubflowEditor */}
       <div>
-        <Label className='mb-[6.5px] block pl-0.5 text-small'>
-          {isLoop ? 'Loop Type' : 'Parallel Type'}
-        </Label>
+        <Label className='mb-2 block pl-0.5'>{isLoop ? 'Loop type' : 'Parallel type'}</Label>
         <Combobox
           options={typeOptions}
           value={currentType}
           onChange={() => {}}
           disabled
-          placeholder='Select type...'
+          placeholder='Select type'
         />
       </div>
 
@@ -623,7 +418,7 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
 
       {/* Configuration - matches SubflowEditor */}
       <div>
-        <Label className='mb-[6.5px] block pl-0.5 text-small'>{getConfigLabel()}</Label>
+        <Label className='mb-2 block pl-0.5'>{getConfigLabel()}</Label>
 
         {isCountMode ? (
           <Input
@@ -641,11 +436,11 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
                   {isConditionMode ? '<counter.value> < 10' : "['item1', 'item2', 'item3']"}
                 </Code.Placeholder>
                 <div
-                  className='min-h-[24px] px-3 py-2 font-mono text-small break-all whitespace-pre-wrap text-[var(--text-secondary)]'
+                  className='min-h-6 px-3 py-2 font-mono text-control break-all whitespace-pre-wrap text-[var(--text-muted)]'
                   style={{ pointerEvents: 'none' }}
                 >
                   {editorValue || (
-                    <span className='text-[var(--text-tertiary)]'>
+                    <span className='text-[var(--text-muted)]'>
                       {isConditionMode ? '<counter.value> < 10' : "['item1', 'item2', 'item3']"}
                     </span>
                   )}
@@ -659,14 +454,6 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
   )
 }
 
-interface ExecutionData {
-  input?: unknown
-  output?: unknown
-  status?: string
-  durationMs?: number
-  childWorkflowSnapshotId?: string
-}
-
 interface WorkflowVariable {
   id: string
   name: string
@@ -676,25 +463,14 @@ interface WorkflowVariable {
 
 interface PreviewEditorProps {
   block: BlockState
-  executionData?: ExecutionData
-  /** All block execution data for resolving variable references */
-  allBlockExecutions?: Record<string, ExecutionData>
-  /** All workflow blocks for mapping block names to IDs */
-  workflowBlocks?: Record<string, BlockState>
   /** Workflow variables for resolving variable references */
   workflowVariables?: Record<string, WorkflowVariable>
   /** Loop configurations for subflow blocks */
   loops?: Record<string, Loop>
   /** Parallel configurations for subflow blocks */
   parallels?: Record<string, Parallel>
-  /** When true, shows "Not run" badge if no executionData is provided */
-  isExecutionMode?: boolean
-  /** Child workflow snapshots keyed by snapshot ID (execution mode only) */
-  childWorkflowSnapshots?: Record<string, WorkflowState>
   /** Optional close handler - if not provided, no close button is shown */
   onClose?: () => void
-  /** Callback to drill down into a nested workflow block */
-  onDrillDown?: (blockId: string, childWorkflowState: WorkflowState) => void
 }
 
 /** Minimum height for the connections section (header only) */
@@ -709,16 +485,10 @@ const DEFAULT_CONNECTIONS_HEIGHT = 150
  */
 function PreviewEditorContent({
   block,
-  executionData,
-  allBlockExecutions,
-  workflowBlocks,
   workflowVariables,
   loops,
   parallels,
-  isExecutionMode = false,
-  childWorkflowSnapshots,
   onClose,
-  onDrillDown,
 }: PreviewEditorProps) {
   const normalizedWorkflowVariables = useMemo(() => {
     if (!workflowVariables) return []
@@ -745,63 +515,20 @@ function PreviewEditorContent({
   const { data: childWorkflowState, isLoading: isLoadingChildWorkflow } = useWorkflowState(
     childWorkflowId ?? undefined
   )
-  const childWorkflowSnapshotId = executionData?.childWorkflowSnapshotId
-  const childWorkflowSnapshotState = childWorkflowSnapshotId
-    ? childWorkflowSnapshots?.[childWorkflowSnapshotId]
-    : undefined
-  const resolvedChildWorkflowState = isExecutionMode
-    ? childWorkflowSnapshotState
-    : childWorkflowState
-  const resolvedIsLoadingChildWorkflow = isExecutionMode ? false : isLoadingChildWorkflow
-  const isBlockNotExecuted = isExecutionMode && !executionData
   const isMissingChildWorkflow =
-    Boolean(childWorkflowId) &&
-    !isBlockNotExecuted &&
-    !resolvedIsLoadingChildWorkflow &&
-    !resolvedChildWorkflowState
+    Boolean(childWorkflowId) && !isLoadingChildWorkflow && !childWorkflowState
 
-  /** Drills down into the child workflow or opens it in a new tab */
   const handleExpandChildWorkflow = useCallback(() => {
-    if (!childWorkflowId) return
+    if (!childWorkflowId || !workspaceId) return
+    window.open(`/workspace/${workspaceId}/w/${childWorkflowId}`, '_blank', 'noopener,noreferrer')
+  }, [childWorkflowId, workspaceId])
 
-    if (isExecutionMode && onDrillDown) {
-      if (!childWorkflowSnapshotState) return
-      onDrillDown(block.id, childWorkflowSnapshotState)
-    } else if (workspaceId) {
-      window.open(`/workspace/${workspaceId}/w/${childWorkflowId}`, '_blank', 'noopener,noreferrer')
-    }
-  }, [
-    childWorkflowId,
-    childWorkflowSnapshotState,
-    isExecutionMode,
-    onDrillDown,
-    block.id,
-    workspaceId,
-  ])
-
-  const contentRef = useRef<HTMLDivElement>(null)
   const subBlocksRef = useRef<HTMLDivElement>(null)
 
   const [connectionsHeight, setConnectionsHeight] = useState(DEFAULT_CONNECTIONS_HEIGHT)
   const [isResizing, setIsResizing] = useState(false)
   const startYRef = useRef<number>(0)
   const startHeightRef = useRef<number>(0)
-
-  const {
-    wrapText,
-    toggleWrapText,
-    isSearchActive,
-    searchQuery,
-    setSearchQuery,
-    matchCount,
-    currentMatchIndex,
-    activateSearch,
-    closeSearch,
-    goToNextMatch,
-    goToPreviousMatch,
-    handleMatchCountChange,
-    searchInputRef,
-  } = useCodeViewerFeatures({ contentRef })
 
   const {
     isOpen: isContextMenuOpen,
@@ -811,37 +538,14 @@ function PreviewEditorContent({
     closeMenu: closeContextMenu,
   } = useContextMenu()
 
-  const [contextMenuData, setContextMenuData] = useState({ content: '', copyOnly: false })
-  const [copiedSection, setCopiedSection] = useState<'input' | 'output' | null>(null)
-
-  const handleCopySection = useCallback((content: string, section: 'input' | 'output') => {
-    navigator.clipboard.writeText(content)
-    setCopiedSection(section)
-    setTimeout(() => setCopiedSection(null), 1500)
-  }, [])
+  const [contextMenuContent, setContextMenuContent] = useState('')
 
   const openContextMenu = useCallback(
-    (e: React.MouseEvent, content: string, copyOnly: boolean) => {
-      setContextMenuData({ content, copyOnly })
+    (e: React.MouseEvent, content: string) => {
+      setContextMenuContent(content)
       handleContextMenu(e)
     },
     [handleContextMenu]
-  )
-
-  const handleExecutionContextMenu = useCallback(
-    (e: React.MouseEvent) => {
-      const parts: string[] = []
-      if (executionData?.input) {
-        parts.push(`// Input\n${formatValueAsJson(executionData.input)}`)
-      }
-      if (executionData?.output) {
-        parts.push(`// Output\n${formatValueAsJson(executionData.output)}`)
-      }
-      if (parts.length > 0) {
-        openContextMenu(e, parts.join('\n\n'), false)
-      }
-    },
-    [executionData, openContextMenu]
   )
 
   const handleSubblockContextMenu = useCallback(
@@ -856,17 +560,15 @@ function PreviewEditorContent({
 
       if (value !== undefined && value !== null && value !== '') {
         const content = typeof value === 'string' ? value : JSON.stringify(value, null, 2)
-        openContextMenu(e, content, true)
+        openContextMenu(e, content)
       }
     },
     [subBlockValues, openContextMenu]
   )
 
   const handleCopy = useCallback(() => {
-    if (contextMenuData.content) {
-      navigator.clipboard.writeText(contextMenuData.content)
-    }
-  }, [contextMenuData.content])
+    if (contextMenuContent) void copyWithToast(contextMenuContent, 'value')
+  }, [contextMenuContent])
 
   const handleConnectionsResizeMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -876,6 +578,16 @@ function PreviewEditorContent({
     },
     [connectionsHeight]
   )
+
+  const handleConnectionsResizeStep = useCallback((key: PanelResizerKey) => {
+    setConnectionsHeight((height) =>
+      stepPanelSize(key, height, {
+        min: MIN_CONNECTIONS_HEIGHT,
+        max: MAX_CONNECTIONS_HEIGHT,
+        grows: 'up',
+      })
+    )
+  }, [])
 
   const toggleConnectionsCollapsed = useCallback(() => {
     setConnectionsHeight((prev) =>
@@ -912,94 +624,10 @@ function PreviewEditorContent({
 
   const isConnectionsAtMinHeight = connectionsHeight <= MIN_CONNECTIONS_HEIGHT + 5
 
-  const blockNameToId = useMemo(() => {
-    const map = new Map<string, string>()
-    if (workflowBlocks) {
-      for (const [blockId, blockData] of Object.entries(workflowBlocks)) {
-        if (blockData.name) {
-          map.set(normalizeName(blockData.name), blockId)
-        }
-      }
-    }
-    return map
-  }, [workflowBlocks])
-
-  const resolveReference = useMemo(() => {
-    return (reference: string): unknown => {
-      if (!allBlockExecutions || !workflowBlocks) return undefined
-      if (!reference.startsWith('<') || !reference.endsWith('>')) return undefined
-
-      const inner = reference.slice(1, -1)
-      const parts = inner.split('.')
-      if (parts.length < 1) return undefined
-
-      const [blockName, ...pathParts] = parts
-      const normalizedBlockName = normalizeName(blockName)
-
-      const blockId = blockNameToId.get(normalizedBlockName)
-      if (!blockId) return undefined
-
-      const blockExecution = allBlockExecutions[blockId]
-      if (!blockExecution?.output) return undefined
-
-      if (pathParts.length === 0) {
-        return blockExecution.output
-      }
-
-      return navigatePath(blockExecution.output, pathParts)
-    }
-  }, [allBlockExecutions, workflowBlocks, blockNameToId])
-
   const extractedRefs = useMemo(
     () => extractAllReferencesFromSubBlocks(subBlockValues),
     [subBlockValues]
   )
-
-  const resolvedConnections = useMemo((): ResolvedConnection[] => {
-    if (!allBlockExecutions || !workflowBlocks) return []
-
-    const seen = new Set<string>()
-    const blockMap = new Map<string, ResolvedConnection>()
-
-    for (const ref of extractedRefs.blockRefs) {
-      if (seen.has(ref)) continue
-
-      const inner = ref.slice(1, -1)
-      const parts = inner.split('.')
-      if (parts.length < 1) continue
-
-      const [blockName, ...pathParts] = parts
-      const normalizedBlockName = normalizeName(blockName)
-      const blockId = blockNameToId.get(normalizedBlockName)
-      if (!blockId) continue
-
-      const sourceBlock = workflowBlocks[blockId]
-      if (!sourceBlock) continue
-
-      const resolvedValue = resolveReference(ref)
-      if (resolvedValue === undefined) continue
-
-      seen.add(ref)
-
-      if (!blockMap.has(blockId)) {
-        blockMap.set(blockId, {
-          blockId,
-          blockName: sourceBlock.name || blockName,
-          blockType: sourceBlock.type,
-          fields: [],
-        })
-      }
-
-      const connection = blockMap.get(blockId)!
-      connection.fields.push({
-        path: pathParts.join('.') || 'output',
-        value: formatInlineValue(resolvedValue),
-        tag: ref,
-      })
-    }
-
-    return Array.from(blockMap.values())
-  }, [extractedRefs.blockRefs, allBlockExecutions, workflowBlocks, blockNameToId, resolveReference])
 
   const resolvedWorkflowVars = useMemo((): ResolvedVariable[] => {
     return extractedRefs.workflowVars.map((ref) => {
@@ -1057,7 +685,7 @@ function PreviewEditorContent({
     return (
       <div className='relative flex size-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface-1)]'>
         {/* Header - styled like subflow header */}
-        <div className='mx-[-1px] flex shrink-0 items-center gap-2 rounded-b-[4px] border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
+        <div className='-mx-px flex shrink-0 items-center gap-2 rounded-b-sm border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
           <BlockTile blockType={block.type} size='lg' />
           <OverflowText label={subflowName} className='flex-1 text-sm text-[var(--text-primary)]' />
           {onClose && (
@@ -1068,13 +696,13 @@ function PreviewEditorContent({
               className='shrink-0'
               onClick={onClose}
             >
-              <X className='size-[14px]' />
+              <X className='size-3.5' />
             </Button>
           )}
         </div>
 
         {/* Subflow Configuration */}
-        <div className='flex flex-1 flex-col overflow-hidden pt-[0px]'>
+        <div className='flex flex-1 flex-col overflow-hidden'>
           <div className='flex-1 overflow-x-hidden overflow-y-auto'>
             <div className='readonly-preview px-2'>
               <style>{READONLY_PREVIEW_STYLES}</style>
@@ -1089,14 +717,14 @@ function PreviewEditorContent({
   if (!blockConfig) {
     return (
       <div className='flex size-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface-1)]'>
-        <div className='mx-[-1px] flex items-center gap-2 rounded-b-[4px] border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
-          <div className='flex size-[18px] items-center justify-center rounded-sm bg-[var(--surface-3)]' />
+        <div className='-mx-px flex items-center gap-2 rounded-b-sm border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
+          <div className='size-4.5 rounded-md bg-[var(--surface-3)]' />
           <span className='text-sm text-[var(--text-primary)]'>
-            {block.name || 'Unknown Block'}
+            {block.name || 'Unknown block'}
           </span>
         </div>
         <div className='p-3'>
-          <p className='text-small text-[var(--text-secondary)]'>Block settings not found</p>
+          <p className='text-control text-[var(--text-muted)]'>Block settings not found</p>
         </div>
       </div>
     )
@@ -1137,17 +765,10 @@ function PreviewEditorContent({
     return evaluateSubBlockCondition(subBlock.condition, rawValues)
   })
 
-  const statusVariant =
-    executionData?.status === 'error'
-      ? 'red'
-      : executionData?.status === 'success'
-        ? 'green'
-        : 'gray'
-
   return (
     <div className='relative flex size-full flex-col overflow-hidden border-l border-[var(--border)] bg-[var(--surface-1)]'>
       {/* Header - styled like editor */}
-      <div className='mx-[-1px] flex shrink-0 items-center gap-2 rounded-b-[4px] border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
+      <div className='-mx-px flex shrink-0 items-center gap-2 rounded-b-sm border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
         {block.type !== 'note' && <BlockTile blockType={block.type} size='lg' />}
         <OverflowText
           label={block.name || blockConfig.name}
@@ -1161,217 +782,31 @@ function PreviewEditorContent({
             className='shrink-0'
             onClick={onClose}
           >
-            <X className='size-[14px]' />
+            <X className='size-3.5' />
           </Button>
         )}
       </div>
 
       {/* Content area */}
-      <div className='flex flex-1 flex-col overflow-hidden pt-[0px]'>
+      <div className='flex flex-1 flex-col overflow-hidden'>
         {/* Main content sections */}
         <div ref={subBlocksRef} className='subblocks-section flex flex-1 flex-col overflow-hidden'>
           <div className='flex-1 overflow-x-hidden overflow-y-auto'>
-            {/* Not Executed Banner - shown when in execution mode but block wasn't executed */}
-            {isBlockNotExecuted && (
-              <div className='flex min-w-0 flex-col gap-2 overflow-hidden border-b border-[var(--border)] px-3 py-2.5'>
-                <div className='flex items-center justify-between'>
-                  <Badge variant='gray-secondary' size='sm' dot>
-                    Not run
-                  </Badge>
-                </div>
-              </div>
-            )}
-
-            {/* Execution Status & Duration Header */}
-            {executionData && (executionData.status || executionData.durationMs !== undefined) && (
-              <div className='flex min-w-0 items-center justify-between overflow-hidden border-b border-[var(--border)] px-3 py-2.5'>
-                {executionData.status && (
-                  <Badge variant={statusVariant} size='sm' dot>
-                    <span className='capitalize'>{executionData.status}</span>
-                  </Badge>
-                )}
-                {executionData.durationMs !== undefined && (
-                  <span className='text-caption text-[var(--text-tertiary)]'>
-                    {formatDuration(executionData.durationMs, { precision: 2 })}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Input Section - Collapsible */}
-            {executionData?.input !== undefined && (
-              <CollapsibleSection
-                title='Input'
-                defaultExpanded={false}
-                isEmpty={
-                  formatValueAsJson(executionData.input) === '—' ||
-                  formatValueAsJson(executionData.input) === ''
-                }
-                emptyMessage='No input data'
-              >
-                <div
-                  onContextMenu={handleExecutionContextMenu}
-                  ref={contentRef}
-                  className='relative'
-                >
-                  <Code.Viewer
-                    code={formatValueAsJson(executionData.input)}
-                    language='json'
-                    className='max-h-[300px] min-h-0 max-w-full rounded-md border-0 bg-[var(--surface-4)]! [word-break:break-all] dark:bg-[var(--surface-3)]!'
-                    wrapText={wrapText}
-                    searchQuery={isSearchActive ? searchQuery : undefined}
-                    currentMatchIndex={currentMatchIndex}
-                    onMatchCountChange={handleMatchCountChange}
-                  />
-                  {/* Action buttons overlay */}
-                  {!isSearchActive && (
-                    <div className='absolute top-[7px] right-[6px] z-10 flex gap-1'>
-                      <Tooltip.Root>
-                        <Tooltip.Trigger asChild>
-                          <Button
-                            aria-label={copiedSection === 'input' ? 'Copied' : 'Copy'}
-                            type='button'
-                            variant='ghost'
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleCopySection(formatValueAsJson(executionData.input), 'input')
-                            }}
-                            className='size-[20px] cursor-pointer border border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-4)]'
-                          >
-                            {copiedSection === 'input' ? (
-                              <Check className='size-[10px] text-[var(--text-success)]' />
-                            ) : (
-                              <Clipboard className='size-[10px]' />
-                            )}
-                          </Button>
-                        </Tooltip.Trigger>
-                        <Tooltip.Content side='top'>
-                          {copiedSection === 'input' ? 'Copied' : 'Copy'}
-                        </Tooltip.Content>
-                      </Tooltip.Root>
-                      <Tooltip.Root>
-                        <Tooltip.Trigger asChild>
-                          <Button
-                            aria-label='Search'
-                            type='button'
-                            variant='ghost'
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              activateSearch()
-                            }}
-                            className='size-[20px] cursor-pointer border border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-4)]'
-                          >
-                            <Search className='size-[10px]' />
-                          </Button>
-                        </Tooltip.Trigger>
-                        <Tooltip.Content side='top'>Search</Tooltip.Content>
-                      </Tooltip.Root>
-                    </div>
-                  )}
-                </div>
-              </CollapsibleSection>
-            )}
-
-            {/* Output Section - Collapsible, expanded by default */}
-            {executionData?.output !== undefined && (
-              <CollapsibleSection
-                title={executionData.status === 'error' ? 'Error' : 'Output'}
-                defaultExpanded={true}
-                isEmpty={
-                  formatValueAsJson(executionData.output) === '—' ||
-                  formatValueAsJson(executionData.output) === ''
-                }
-                emptyMessage='No output data'
-                isError={executionData.status === 'error'}
-              >
-                <div onContextMenu={handleExecutionContextMenu} className='relative'>
-                  <Code.Viewer
-                    code={formatValueAsJson(executionData.output)}
-                    language='json'
-                    className={cn(
-                      'max-h-[300px] min-h-0 max-w-full rounded-md border-0 bg-[var(--surface-4)]! [word-break:break-all] dark:bg-[var(--surface-3)]!',
-                      executionData.status === 'error' && 'text-[var(--text-error)]'
-                    )}
-                    wrapText={wrapText}
-                    searchQuery={isSearchActive ? searchQuery : undefined}
-                    currentMatchIndex={currentMatchIndex}
-                    onMatchCountChange={handleMatchCountChange}
-                  />
-                  {/* Action buttons overlay */}
-                  {!isSearchActive && (
-                    <div className='absolute top-[7px] right-[6px] z-10 flex gap-1'>
-                      <Tooltip.Root>
-                        <Tooltip.Trigger asChild>
-                          <Button
-                            aria-label={copiedSection === 'output' ? 'Copied' : 'Copy'}
-                            type='button'
-                            variant='ghost'
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleCopySection(formatValueAsJson(executionData.output), 'output')
-                            }}
-                            className='size-[20px] cursor-pointer border border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-4)]'
-                          >
-                            {copiedSection === 'output' ? (
-                              <Check className='size-[10px] text-[var(--text-success)]' />
-                            ) : (
-                              <Clipboard className='size-[10px]' />
-                            )}
-                          </Button>
-                        </Tooltip.Trigger>
-                        <Tooltip.Content side='top'>
-                          {copiedSection === 'output' ? 'Copied' : 'Copy'}
-                        </Tooltip.Content>
-                      </Tooltip.Root>
-                      <Tooltip.Root>
-                        <Tooltip.Trigger asChild>
-                          <Button
-                            aria-label='Search'
-                            type='button'
-                            variant='ghost'
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              activateSearch()
-                            }}
-                            className='size-[20px] cursor-pointer border border-[var(--border-1)] bg-transparent p-0 backdrop-blur-xs hover-hover:bg-[var(--surface-4)]'
-                          >
-                            <Search className='size-[10px]' />
-                          </Button>
-                        </Tooltip.Trigger>
-                        <Tooltip.Content side='top'>Search</Tooltip.Content>
-                      </Tooltip.Root>
-                    </div>
-                  )}
-                </div>
-              </CollapsibleSection>
-            )}
-
             {/* Workflow Preview - only for workflow blocks with a selected child workflow */}
             {isWorkflowBlock && childWorkflowId && (
               <div className='px-2 pt-3'>
-                <div className='subblock-content flex flex-col gap-[9.5px]'>
-                  <div className='pl-0.5 text-small leading-none text-[var(--text-primary)]'>
-                    Workflow preview
-                  </div>
+                <div className='subblock-content flex flex-col gap-2'>
+                  <Label className='pl-0.5'>Workflow preview</Label>
                   <div className='relative h-[160px] overflow-hidden rounded-sm border border-[var(--border)]'>
-                    {resolvedIsLoadingChildWorkflow ? (
+                    {isLoadingChildWorkflow ? (
                       <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                        <div
-                          className='size-[18px] animate-spin rounded-full'
-                          style={{
-                            background:
-                              'conic-gradient(from 0deg, var(--text-tertiary) 0deg 120deg, transparent 120deg 180deg, var(--text-tertiary) 180deg 300deg, transparent 300deg 360deg)',
-                            mask: 'radial-gradient(farthest-side, transparent calc(100% - 1.5px), black calc(100% - 1.5px))',
-                            WebkitMask:
-                              'radial-gradient(farthest-side, transparent calc(100% - 1.5px), black calc(100% - 1.5px))',
-                          }}
-                        />
+                        <Spinner />
                       </div>
-                    ) : resolvedChildWorkflowState ? (
+                    ) : childWorkflowState ? (
                       <>
                         <div className='size-full [&_*]:cursor-grab! [&_*:active]:cursor-grabbing! [&_.react-flow__handle]:hidden!'>
                           <PreviewWorkflow
-                            workflowState={resolvedChildWorkflowState}
+                            workflowState={childWorkflowState}
                             height={160}
                             width='100%'
                             isPannable={true}
@@ -1382,37 +817,26 @@ function PreviewEditorContent({
                         </div>
                         <Tooltip.Root>
                           <Tooltip.Trigger asChild>
-                            <Button
-                              aria-label={
-                                isExecutionMode && onDrillDown
-                                  ? 'Expand workflow'
-                                  : 'Open in new tab'
-                              }
+                            <Chip
+                              aria-label='Open in new tab'
                               type='button'
-                              variant='ghost'
+                              variant='border-shadow'
+                              size='sm'
+                              iconOnly
                               onClick={handleExpandChildWorkflow}
-                              className='absolute right-[6px] bottom-1.5 z-10 size-[24px] cursor-pointer border border-[var(--border)] bg-[var(--surface-2)] p-0 hover-hover:bg-[var(--surface-4)]'
-                            >
-                              {isExecutionMode && onDrillDown ? (
-                                <Expand className='size-[12px]' />
-                              ) : (
-                                <SquareArrowUpRight className='size-[12px]' />
-                              )}
-                            </Button>
+                              className='absolute right-1.5 bottom-1.5 z-10'
+                              leftIcon={ArrowUpRight}
+                            />
                           </Tooltip.Trigger>
-                          <Tooltip.Content side='top'>
-                            {isExecutionMode && onDrillDown ? 'Expand workflow' : 'Open in new tab'}
-                          </Tooltip.Content>
+                          <Tooltip.Content>Open in new tab</Tooltip.Content>
                         </Tooltip.Root>
                       </>
                     ) : (
                       <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                        <span className='text-small text-[var(--text-tertiary)]'>
-                          {isBlockNotExecuted
-                            ? 'Not run'
-                            : isMissingChildWorkflow
-                              ? DELETED_WORKFLOW_LABEL
-                              : 'Failed to load preview'}
+                        <span className='text-control text-[var(--text-muted)]'>
+                          {isMissingChildWorkflow
+                            ? DELETED_WORKFLOW_LABEL
+                            : "Couldn't load preview"}
                         </span>
                       </div>
                     )}
@@ -1448,9 +872,7 @@ function PreviewEditorContent({
                         <FieldDivider
                           subblockMarker
                           className={
-                            visibleSubBlocks[index + 1]?.hideDividerBefore
-                              ? '[&>div]:invisible'
-                              : undefined
+                            visibleSubBlocks[index + 1]?.hideDividerBefore ? 'pt-2 pb-0' : undefined
                           }
                         />
                       )}
@@ -1459,7 +881,9 @@ function PreviewEditorContent({
                 </div>
               ) : (
                 <div className='py-4 text-center'>
-                  <p className='text-small text-[var(--text-secondary)]'>No configurable fields</p>
+                  <p className='text-control text-[var(--text-muted)]'>
+                    This block has no settings
+                  </p>
                 </div>
               )}
             </div>
@@ -1467,69 +891,20 @@ function PreviewEditorContent({
         </div>
 
         {/* Connections Section - Only show when there are connections */}
-        {(resolvedConnections.length > 0 ||
-          resolvedWorkflowVars.length > 0 ||
-          resolvedEnvVars.length > 0) && (
+        {(resolvedWorkflowVars.length > 0 || resolvedEnvVars.length > 0) && (
           <ConnectionsSection
-            connections={resolvedConnections}
             workflowVars={resolvedWorkflowVars}
             envVars={resolvedEnvVars}
-            onContextMenu={(e, value) => openContextMenu(e, value, true)}
+            onContextMenu={openContextMenu}
             height={connectionsHeight}
             isResizing={isResizing}
             isAtMinHeight={isConnectionsAtMinHeight}
             onResizeMouseDown={handleConnectionsResizeMouseDown}
+            onResizeStep={handleConnectionsResizeStep}
             onToggleCollapsed={toggleConnectionsCollapsed}
           />
         )}
       </div>
-
-      {/* Search Overlay */}
-      {isSearchActive && (
-        <div
-          role='presentation'
-          className='absolute top-10 right-[8px] z-30 flex h-[34px] items-center gap-1.5 rounded-sm border border-[var(--border)] bg-[var(--surface-1)] px-1.5 shadow-xs'
-          onClick={(e) => e.stopPropagation()}
-        >
-          <Input
-            ref={searchInputRef}
-            type='text'
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder='Search...'
-            className='mr-0.5 h-[23px] w-[94px] text-caption'
-          />
-          <span
-            className={cn(
-              'min-w-[45px] text-center text-xs',
-              matchCount > 0 ? 'text-[var(--text-secondary)]' : 'text-[var(--text-tertiary)]'
-            )}
-          >
-            {matchCount > 0 ? `${currentMatchIndex + 1}/${matchCount}` : '0/0'}
-          </span>
-          <Button
-            variant='ghost'
-            iconPadding='sm'
-            onClick={goToPreviousMatch}
-            disabled={matchCount === 0}
-            aria-label='Previous match'
-          >
-            <ArrowUp className='size-[12px]' />
-          </Button>
-          <Button
-            variant='ghost'
-            iconPadding='sm'
-            onClick={goToNextMatch}
-            disabled={matchCount === 0}
-            aria-label='Next match'
-          >
-            <ArrowDown className='size-[12px]' />
-          </Button>
-          <Button variant='ghost' iconPadding='sm' onClick={closeSearch} aria-label='Close search'>
-            <X className='size-[12px]' />
-          </Button>
-        </div>
-      )}
 
       {/* Context Menu */}
       <PreviewContextMenu
@@ -1538,10 +913,6 @@ function PreviewEditorContent({
         menuRef={contextMenuRef}
         onClose={closeContextMenu}
         onCopy={handleCopy}
-        onSearch={activateSearch}
-        wrapText={wrapText}
-        onToggleWrap={toggleWrapText}
-        copyOnly={contextMenuData.copyOnly}
       />
     </div>
   )

@@ -191,8 +191,8 @@ export function bindTimeSeriesInteractions(
           seriesIndex: [],
           removeOnClick: true,
           brushStyle: {
-            color: styles.getPropertyValue('--text-body').trim(),
-            borderColor: styles.getPropertyValue('--text-body').trim(),
+            color: styles.getPropertyValue('--text-primary').trim(),
+            borderColor: styles.getPropertyValue('--text-primary').trim(),
             borderWidth: 1,
             opacity: 0.12,
           },

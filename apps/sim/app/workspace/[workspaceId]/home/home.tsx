@@ -1,25 +1,26 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { cn, pageHeadingClassName, toast } from '@sim/emcn'
+import { Suspense, use, useCallback, useEffect, useRef, useState } from 'react'
+import { cn, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
+import { ChatFallback, HomeFallback, OrganizationLanding } from '@/components/home'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { LandingPromptStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
   addMothershipContexts,
   MOTHERSHIP_SEND_MESSAGE_EVENT,
   type MothershipSendMessageDetail,
 } from '@/lib/mothership/events'
+import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { captureEvent } from '@/lib/posthog/client'
+import { ChatHeader } from '@/app/workspace/[workspaceId]/home/components/chat-header'
 import { ChatPlanNotice } from '@/app/workspace/[workspaceId]/home/components/chat-plan-notice'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
-import { MothershipChatSkeleton } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/components'
 import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
-import { SuggestedActions } from '@/app/workspace/[workspaceId]/home/components/suggested-actions'
-import { HomeFallback } from '@/app/workspace/[workspaceId]/home/home-fallback'
 import { sendPayload } from '@/app/workspace/[workspaceId]/home/hooks/send-queue-policy'
 import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import {
@@ -36,7 +37,7 @@ import { useMarkMothershipChatRead } from '@/hooks/queries/mothership-chats'
 import { useOAuthReturnRouter } from '@/hooks/use-oauth-return'
 import { usePostHog } from '@/hooks/use-posthog'
 import type { ChatContext } from '@/stores/panel'
-import { ChatSurfaceProvider, CreditsChip, UserInput, type UserInputHandle } from './components'
+import { ChatSurfaceProvider, CreditsChip, UserInput } from './components'
 import { getMothershipUseChatOptions, useChat } from './hooks'
 import type {
   FileAttachmentForApi,
@@ -50,18 +51,59 @@ const logger = createLogger('Home')
 /**
  * The conversation view renders every message's markdown, code and diagrams, none of which a
  * new chat's empty state shows, so it loads on demand. Focusing or hovering the composer starts
- * the download before the first message is sent; an existing chat shows the history skeleton,
- * at the conversation's own inset, until it arrives.
+ * the download before the first message is sent; an existing chat shows the loading line until it
+ * arrives.
  */
 const loadMothershipChat = () =>
   import('@/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat')
 const MothershipChat = dynamic(() => loadMothershipChat().then((m) => m.MothershipChat), {
   loading: () => (
-    <div className='mt-[var(--workspace-content-title-bar-inset)] min-h-0 flex-1 overflow-hidden px-3 pt-4 md:px-6'>
-      <MothershipChatSkeleton />
+    <div className='mt-[var(--workspace-content-title-bar-inset)] flex min-h-0 flex-1'>
+      <LoadingStatus>Loading chat…</LoadingStatus>
     </div>
   ),
 })
+/**
+ * Home's sections under the composer and Customize Home, loaded on demand so the composer paints
+ * without them.
+ */
+const loadOrganizationHomeSections = () =>
+  import('@/app/workspace/[workspaceId]/home/components/organization-home-sections')
+const WorkspaceHomeSections = dynamic(
+  () => loadOrganizationHomeSections().then((m) => m.WorkspaceHomeSections),
+  { loading: () => null }
+)
+const OrganizationHomeCustomize = dynamic(
+  () => loadOrganizationHomeSections().then((m) => m.OrganizationHomeCustomize),
+  { loading: () => null }
+)
+/** Home's sections outside an organization: Recents and recently visited, none of org Home's parts. */
+const HomeSections = dynamic(
+  () =>
+    import('@/app/o/[organizationId]/home/components/home-sections').then((m) => m.HomeSections),
+  { loading: () => null }
+)
+
+interface OrganizationPartProps {
+  context: Promise<OrganizationSurfaceContext | null>
+}
+
+function OrganizationSections({
+  context,
+  workspaceId,
+}: OrganizationPartProps & { workspaceId: string }) {
+  const resolved = use(context)
+  return resolved ? (
+    <WorkspaceHomeSections context={resolved} workspaceId={workspaceId} />
+  ) : (
+    <HomeSections workspaceId={workspaceId} />
+  )
+}
+
+function OrganizationCustomize({ context }: OrganizationPartProps) {
+  const resolved = use(context)
+  return resolved && <OrganizationHomeCustomize context={resolved} />
+}
 const prefetchMothershipChat = () => {
   loadMothershipChat().catch(() => {})
 }
@@ -70,11 +112,16 @@ interface HomeProps {
   chatId?: string
   userName?: string
   userId?: string
+  /**
+   * The workspace's organization, or null when the viewer is not its member: Home then shows its
+   * Recents and widgets. A promise, so Home renders without waiting for it.
+   */
+  organizationContext?: Promise<OrganizationSurfaceContext | null>
 }
 
 export function Home(props: HomeProps) {
   const isRestoredChatEntry = useRestoredChatEntry({ chatId: props.chatId })
-  if (isRestoredChatEntry) return <HomeFallback />
+  if (isRestoredChatEntry) return props.chatId ? <ChatFallback /> : <HomeFallback />
   return (
     <PermissionAccessBoundary configKey='hideCopilot'>
       <HomeContent {...props} />
@@ -82,9 +129,10 @@ export function Home(props: HomeProps) {
   )
 }
 
-function HomeContent({ chatId, userName, userId }: HomeProps) {
+function HomeContent({ chatId, userName, userId, organizationContext }: HomeProps) {
   useOAuthReturnRouter()
   const { workspaceId } = useParams<{ workspaceId: string }>()
+  const router = useRouter()
   const queryClient = useQueryClient()
   const controller = useResourcePanelController()
   const firstName = userName?.split(' ')[0] ?? ''
@@ -96,7 +144,6 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
   const [initialPrompt, setInitialPrompt] = useState('')
   const hasCheckedLandingStorageRef = useRef(false)
   const initialViewInputRef = useRef<HTMLDivElement>(null)
-  const initialViewUserInputRef = useRef<UserInputHandle>(null)
 
   const [isInputEntering, setIsInputEntering] = useState(false)
 
@@ -137,6 +184,7 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
     messages,
     isChatHistoryPending,
     retryChatHistory,
+    isRetryingChatHistory,
     error,
     isSending,
     sendMessage,
@@ -153,7 +201,7 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
     getCurrentRequestId,
   } = chat
   useChatErrorToast({ error })
-  const panel = useChatResourcePanel(chat, controller, userId)
+  const panel = useChatResourcePanel(chat, controller, { receivesAddedContext: true })
   const {
     isResourceCollapsed,
     skipResourceTransition,
@@ -359,8 +407,8 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
     // The chip looks clickable, so refusing silently reads as a broken button.
     toast.error(
       resolved === null
-        ? `"${ref.title}" was not found in this workspace`
-        : `Failed to open "${ref.title}". Check your connection and try again.`
+        ? `Couldn't find "${ref.title}" in this workspace`
+        : `Couldn't open "${ref.title}"`
     )
     logger.warn('Ignored a resource chip that did not resolve', {
       type: ref.type,
@@ -371,26 +419,40 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
   }
 
   const hasMessages = messages.length > 0
-  const showChatSkeleton = Boolean(chatId) && !hasMessages && isChatHistoryPending
+  const isChatLoading = Boolean(chatId) && !hasMessages && isChatHistoryPending
   const draftScopeKey = `${workspaceId}:${chatId ?? 'new'}`
 
   // The empty state is the chat pane's content, not a layout of its own. It
   // used to return early, which meant the resource panel and its toggle did
   // not exist until the first message — so there was no way to open a resource
   // while composing the very prompt that needed one.
-  const showEmptyState = !hasMessages && !showChatSkeleton && !retryChatHistory
+  const showEmptyState = !hasMessages && !isChatLoading && !retryChatHistory
 
   return (
-    <ChatResourcePanel workspaceId={workspaceId} chat={chat} panel={panel}>
-      <div className='relative flex h-full min-w-0 flex-1 flex-col md:min-w-[min(480px,50%)]'>
+    <ChatResourcePanel
+      workspaceId={workspaceId}
+      chat={chat}
+      panel={panel}
+      header={
+        showEmptyState ? undefined : (
+          <ChatHeader
+            owner={workspaceId}
+            chatId={resolvedChatId}
+            // Back on `/home`, useChat clears a chat started here, so New works from either route.
+            onNew={() => router.push(`/workspace/${workspaceId}/home`)}
+          />
+        )
+      }
+    >
+      <div className='relative flex min-h-0 min-w-0 flex-1 flex-col md:min-w-[min(480px,50%)]'>
         {showEmptyState && (
           <div
             className={cn(
               'z-10',
               RESOURCE_HEADER_CLASSES.overlay,
-              // Collapsed, the expand toggle overlays this corner, so the chip
-              // yields the fixed reserve; open, the toggle lives in the panel's
-              // corner and the chip takes the standard end inset itself.
+              // Collapsed, the panel's opener overlays this corner, so the chip
+              // yields the fixed reserve; open, the panel ends its own tab row
+              // and the chip takes the standard end inset itself.
               isResourceCollapsed
                 ? RESOURCE_HEADER_CLASSES.adjacentEndPosition
                 : RESOURCE_HEADER_CLASSES.endPosition,
@@ -403,50 +465,51 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
           </div>
         )}
         {showEmptyState ? (
-          <div className='h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto'>
-            {/* Asymmetric padding biases the group up so the full cluster (heading + input + suggestions) sits at the optical center */}
-            <div className='flex min-h-full flex-col items-center justify-center px-3 pt-14 pb-8 md:px-6 md:pt-[2vh] md:pb-[22vh]'>
-              <h1 className={cn(pageHeadingClassName, 'mb-7 max-w-chat')}>
-                What should we get done{firstName ? `, ${firstName}` : ''}?
-              </h1>
-              <ChatPlanNotice />
-              <div
-                ref={initialViewInputRef}
-                className='relative w-full max-w-chat'
-                onFocus={prefetchMothershipChat}
-                onPointerEnter={prefetchMothershipChat}
+          <OrganizationLanding
+            firstName={firstName || undefined}
+            action={
+              organizationContext && (
+                <Suspense fallback={null}>
+                  <OrganizationCustomize context={organizationContext} />
+                </Suspense>
+              )
+            }
+          >
+            <ChatPlanNotice />
+            <div
+              ref={initialViewInputRef}
+              className='relative w-full *:max-w-none'
+              onFocus={prefetchMothershipChat}
+              onPointerEnter={prefetchMothershipChat}
+            >
+              <ChatSurfaceProvider
+                userId={userId}
+                onContextAdd={handleContextAdd}
+                onContextRemove={handleInitialContextRemove}
               >
-                <ChatSurfaceProvider
-                  userId={userId}
-                  onContextAdd={handleContextAdd}
-                  onContextRemove={handleInitialContextRemove}
-                >
-                  <UserInput
-                    ref={initialViewUserInputRef}
-                    requestMode={selectedMode}
-                    onPlanChange={
-                      planEnabled
-                        ? () => setSelectedMode((mode) => (mode === 'plan' ? 'agent' : 'plan'))
-                        : undefined
-                    }
-                    defaultValue={initialPrompt}
-                    draftScopeKey={draftScopeKey}
-                    onSubmit={handleSubmit}
-                    isSending={isSending}
-                    onStopGeneration={handleStopGeneration}
-                  />
-                </ChatSurfaceProvider>
-                {/* Anchored out of flow so expanding/collapsing never shifts the centered input */}
-                <div className='relative md:absolute md:inset-x-0 md:top-full'>
-                  <SuggestedActions
-                    onSelectPrompt={(prompt) =>
-                      initialViewUserInputRef.current?.populatePrompt(prompt)
-                    }
-                  />
-                </div>
-              </div>
+                <UserInput
+                  requestMode={selectedMode}
+                  onPlanChange={
+                    planEnabled
+                      ? () => setSelectedMode((mode) => (mode === 'plan' ? 'agent' : 'plan'))
+                      : undefined
+                  }
+                  defaultValue={initialPrompt}
+                  draftScopeKey={draftScopeKey}
+                  onSubmit={handleSubmit}
+                  isSending={isSending}
+                  onStopGeneration={handleStopGeneration}
+                />
+              </ChatSurfaceProvider>
             </div>
-          </div>
+            {organizationContext ? (
+              <Suspense fallback={null}>
+                <OrganizationSections context={organizationContext} workspaceId={workspaceId} />
+              </Suspense>
+            ) : (
+              <HomeSections workspaceId={workspaceId} />
+            )}
+          </OrganizationLanding>
         ) : (
           <MothershipChat
             onViewSources={(messageId, requestId) =>
@@ -460,8 +523,9 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
             workspaceId={workspaceId}
             messages={messages}
             isSending={isSending}
-            isLoading={showChatSkeleton}
+            isLoading={isChatLoading}
             onRetryLoad={retryChatHistory}
+            isRetryingLoad={isRetryingChatHistory}
             onSubmit={handleSubmit}
             onStopGeneration={handleStopGeneration}
             messageQueue={messageQueue}
@@ -479,6 +543,7 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
             animateInput={isInputEntering}
             onInputAnimationEnd={isInputEntering ? () => setIsInputEntering(false) : undefined}
             initialScrollBlocked={panel.initialScrollBlocked}
+            reserveResourceHeader={false}
           />
         )}
       </div>

@@ -12,6 +12,7 @@ vi.mock('@sim/emcn', () => ({
   }: ComponentProps<'input'> & { inputClassName?: string }) => (
     <input {...props} className={inputClassName} />
   ),
+  cn: (...classes: unknown[]) => classes.filter(Boolean).join(' '),
 }))
 
 import { SecretValueField } from '@/app/workspace/[workspaceId]/settings/components/secrets/components/secret-value-field/secret-value-field'

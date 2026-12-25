@@ -1,8 +1,8 @@
 'use client'
 
 import { type ReactNode, useCallback, useMemo, useState } from 'react'
-import { Checkbox, Chip, ChipModalField, cn, Label, Tooltip, Wizard } from '@sim/emcn'
-import { Check, ChevronRight, CircleInfo } from '@sim/emcn/icons'
+import { Checkbox, Chip, ChipModalField, cn, Info, Label, Spinner, Wizard } from '@sim/emcn'
+import { Check, ChevronRight } from '@sim/emcn/icons'
 import { useShallow } from 'zustand/react/shallow'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
 import { buildSlackAppCreationUrl, getSlackAppNameError } from '@/lib/integrations/slack-manifest'
@@ -183,11 +183,11 @@ interface SubStepProps {
 
 function SubStep({ n, children }: SubStepProps) {
   return (
-    <li className='flex gap-2.5'>
-      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-xs text-[var(--text-secondary)] tabular-nums'>
+    <li className='flex gap-2'>
+      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-caption text-[var(--text-muted)] tabular-nums'>
         {n}
       </span>
-      <div className='flex-1 text-sm leading-relaxed text-[var(--text-secondary)]'>{children}</div>
+      <div className='flex-1 text-sm leading-body text-[var(--text-muted)]'>{children}</div>
     </li>
   )
 }
@@ -220,7 +220,7 @@ function StepConfigure({
         placeholder={DEFAULT_APP_NAME}
         error={nameError}
       />
-      <div className='grid grid-cols-2 gap-x-4 gap-y-4'>
+      <div className='grid grid-cols-2 gap-4'>
         {GROUP_ORDER.map((group) => {
           const items = SLACK_CAPABILITIES.filter((c) => c.group === group)
           if (items.length === 0) return null
@@ -259,13 +259,17 @@ function StepCreate({ manifestJson, canCopy, isLoading }: StepCreateProps) {
               disabled={!canCopy}
             />
           </div>
-          {!canCopy && (
-            <p role='status' className='mt-2 text-sm text-[var(--text-secondary)]'>
-              {isLoading
-                ? 'Loading the webhook URL...'
-                : 'Failed to load the webhook URL. Reload the workflow and try again.'}
-            </p>
-          )}
+          {!canCopy &&
+            (isLoading ? (
+              <p role='status' className='mt-2'>
+                <Spinner />
+                <span className='sr-only'>Loading the webhook URL…</span>
+              </p>
+            ) : (
+              <p role='status' className='mt-2 text-sm text-[var(--text-muted)]'>
+                Couldn't load the webhook URL. Reload the workflow and try again
+              </p>
+            ))}
         </SubStep>
         <SubStep n={2}>
           Select your workspace, review the configuration, then click <strong>Create</strong>.
@@ -293,13 +297,7 @@ function StepSecret({ value, onChange, disabled }: StepSecretProps) {
         </SubStep>
         <SubStep n={3}>Paste it into the field below.</SubStep>
       </SubStepList>
-      <SecretField
-        label='Signing secret'
-        value={value}
-        onChange={onChange}
-        disabled={disabled}
-        placeholder='Paste your signing secret'
-      />
+      <SecretField label='Signing secret' value={value} onChange={onChange} disabled={disabled} />
     </div>
   )
 }
@@ -328,7 +326,7 @@ function StepToken({ value, onChange, disabled }: StepTokenProps) {
         value={value}
         onChange={onChange}
         disabled={disabled}
-        placeholder='xoxb-...'
+        placeholder='xoxb-…'
       />
     </div>
   )
@@ -365,7 +363,7 @@ interface StepDoneProps {
 function StepDone({ hasSigningSecret, hasBotToken }: StepDoneProps) {
   return (
     <div className='space-y-4'>
-      <p className='text-sm leading-relaxed text-[var(--text-secondary)]'>
+      <p className='text-sm leading-body text-[var(--text-muted)]'>
         Click Done, then save and deploy the workflow. In Slack, open App Manifest and verify the
         Request URL before using the trigger.
       </p>
@@ -386,10 +384,7 @@ function StatusRow({ label, ok }: StatusRowProps) {
   return (
     <span className='flex items-center gap-2'>
       <Check
-        className={cn(
-          'size-[14px]',
-          ok ? 'text-[var(--text-success)]' : 'text-[var(--text-muted)]'
-        )}
+        className={cn('size-3.5', ok ? 'text-[var(--brand-blue)]' : 'text-[var(--text-muted)]')}
       />
       <span>
         {label}
@@ -416,7 +411,7 @@ function CapabilityGroup({
 }: CapabilityGroupProps) {
   return (
     <div className='space-y-2'>
-      <div className='text-xs tracking-wide text-[var(--text-muted)] uppercase'>{label}</div>
+      <div className='text-caption text-[var(--text-muted)]'>{label}</div>
       <div className='flex flex-col gap-y-2.5'>
         {capabilities.map((c) => (
           <CapabilityRow
@@ -461,18 +456,11 @@ function CapabilityRow({ blockId, capability, checked, disabled }: CapabilityRow
       />
       <Label
         htmlFor={id}
-        className='cursor-pointer text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-60'
+        className='cursor-pointer text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-40'
       >
         {capability.label}
       </Label>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <CircleInfo className='size-[14px] cursor-default text-[var(--text-muted)]' />
-        </Tooltip.Trigger>
-        <Tooltip.Content side='top' align='start' className='max-w-xs'>
-          <p>{capability.description}</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
+      <Info label={capability.label}>{capability.description}</Info>
     </div>
   )
 }

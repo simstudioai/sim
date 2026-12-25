@@ -654,7 +654,7 @@ try {
       'Fixture did not retain frame focus'
     )
     await capture('Selection')
-    await panel.getByRole('status').filter({ hasText: 'could not be read' }).waitFor()
+    await panel.getByRole('status').filter({ hasText: "Couldn't read" }).waitFor()
     assert((await snapshots()).length === 2, 'A child-frame gesture captured the parent selection')
     await page.locator('iframe').evaluate((frame) => frame.remove())
   })
@@ -670,7 +670,7 @@ try {
     await capture('Selection')
     await panel
       .getByRole('status')
-      .filter({ hasText: /editable|could not be read/i })
+      .filter({ hasText: /editable|couldn't read/i })
       .waitFor()
     assert((await snapshots()).length === 2, 'Editable content was transmitted')
   })
@@ -892,7 +892,7 @@ try {
       })
     })
     await capture('Selection')
-    await panel.getByRole('status').filter({ hasText: 'could not be read' }).waitFor()
+    await panel.getByRole('status').filter({ hasText: "Couldn't read" }).waitFor()
     assert((await snapshots()).length === 5, 'Unvalidated selection ancestors were traversed')
     await page.reload()
   })
@@ -1060,7 +1060,7 @@ try {
       await page.goto(`${origin}${path}`)
       await page.bringToFront()
       await capture()
-      await panel.getByRole('status').filter({ hasText: 'This page cannot be attached.' }).waitFor()
+      await panel.getByRole('status').filter({ hasText: "This page can't be attached." }).waitFor()
       assert((await snapshots()).length === before, 'An excluded Sim path was captured')
     }
   })
@@ -1083,7 +1083,7 @@ try {
           window.getSelection()?.addRange(range)
         })
       await capture('Selection')
-      await expect(panel.getByRole('status')).toContainText('could not be read')
+      await expect(panel.getByRole('status')).toContainText("Couldn't read")
       assert((await snapshots()).length === before + 1, 'A revealed credential was attached')
       await page.locator('#secret-reveal').evaluate((element) => {
         const range = document.createRange()

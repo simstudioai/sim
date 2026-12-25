@@ -1,37 +1,36 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   Badge,
-  Button,
   Chip,
   ChipConfirmModal,
+  ChipDropdown,
   ChipInput,
-  ChipModalError,
   ChipModalField,
-  ChipSelect,
-  Label,
-  OverflowText,
-  Search,
+  Plus,
   Switch,
   toast,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
-import { useQueryStates } from 'nuqs'
+import { ArrowDown, ArrowUp, Ban, Circle, Key, LogIn, ShieldCheck, Upload } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { MothershipEnvironment } from '@/lib/api/contracts'
 import { useSession } from '@/lib/auth/client'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { AddUserModal } from '@/app/workspace/[workspaceId]/settings/components/admin/add-user-modal'
-import {
-  adminParsers,
-  adminUrlKeys,
-} from '@/app/workspace/[workspaceId]/settings/components/admin/search-params'
 import { useRecentImpersonations } from '@/app/workspace/[workspaceId]/settings/components/admin/use-recent-impersonations'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
+import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   type AdminUser,
   useAdminUsers,
@@ -45,19 +44,11 @@ import {
 } from '@/hooks/queries/admin-users'
 import { useGeneralSettings, useUpdateGeneralSetting } from '@/hooks/queries/general-settings'
 import { useImportWorkflow } from '@/hooks/queries/workflows'
+import { useLegacySearchParam } from '@/hooks/use-legacy-search-param'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { clearUserData } from '@/stores'
 
 const PAGE_SIZE = 20 as const
-
-const USER_TABLE_HEADER = (
-  <div className='flex items-center gap-3 px-3 pb-1 text-caption text-[var(--text-tertiary)]'>
-    <span className='w-[170px]'>Name</span>
-    <span className='flex-1'>Email</span>
-    <span className='w-[60px]'>Role</span>
-    <span className='w-[55px]'>Status</span>
-    <span className='w-[150px] text-right'>Actions</span>
-  </div>
-)
 
 /**
  * The row action awaiting confirmation. Holds ids, never the user row, so a
@@ -90,7 +81,8 @@ export function Admin() {
   const sendPasswordReset = useSendPasswordReset()
   const resetTwoFactor = useResetUserTwoFactor()
   const { recentEmails, recordImpersonation } = useRecentImpersonations()
-  const { data: recentUsers } = useAdminUsersByEmails(recentEmails)
+  const recentUsersQuery = useAdminUsersByEmails(recentEmails)
+  const recentUsers = recentUsersQuery.data
 
   const [workflowId, setWorkflowId] = useState('')
   const [targetWorkspaceId, setTargetWorkspaceId] = useState('')
@@ -106,60 +98,46 @@ export function Admin() {
     onDiscard: discardImport,
   })
 
-  const [{ q: searchQuery, offset: usersOffset }, setAdminParams] = useQueryStates(
-    adminParsers,
-    adminUrlKeys
-  )
+  /**
+   * The input is controlled by the instant URL value; only the URL write is debounced. Users are
+   * searched on the server, so the query reads a debounced copy.
+   */
+  useLegacySearchParam()
+  const [searchTerm, setSearchTerm] = useSettingsSearch()
+  const searchQuery = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
 
-  const [searchInput, setSearchInput] = useState(searchQuery)
   const [pendingAction, setPendingAction] = useState<PendingUserAction | null>(null)
   const [banReason, setBanReason] = useState('')
-  const [impersonationGuardError, setImpersonationGuardError] = useState<string | null>(null)
   const [isAddUserOpen, setIsAddUserOpen] = useState(false)
-  const [provisionWarning, setProvisionWarning] = useState<string | null>(null)
 
-  const {
-    data: usersData,
-    isLoading: usersLoading,
-    error: usersError,
-  } = useAdminUsers(usersOffset, PAGE_SIZE, searchQuery)
+  const usersQuery = useAdminUsers(PAGE_SIZE, searchQuery)
+  const usersBlocked = isBlockingQueryError(usersQuery)
+  const searchedUsers = usersBlocked
+    ? undefined
+    : usersQuery.data?.pages.flatMap((page) => page.users)
 
-  const handleSearch = () => {
-    const trimmed = searchInput.trim()
-    setAdminParams({ q: trimmed.length > 0 ? trimmed : null, offset: null })
+  const handleSuperUserModeToggle = (checked: boolean) => {
+    if (checked === settings?.superUserModeEnabled || updateSetting.isPending) return
+    if (!checked) discardImport()
+    updateSetting.mutate(
+      { key: 'superUserModeEnabled', value: checked },
+      { onError: (error) => toastError("Couldn't save super admin mode", error) }
+    )
   }
 
-  const lastSyncedSearchRef = useRef(searchQuery)
-  useEffect(() => {
-    if (searchQuery === lastSyncedSearchRef.current) return
-    lastSyncedSearchRef.current = searchQuery
-    setSearchInput((current) => (current === searchQuery ? current : searchQuery))
-  }, [searchQuery])
-
-  const totalPages = Math.ceil((usersData?.total ?? 0) / PAGE_SIZE)
-  const currentPage = Math.floor(usersOffset / PAGE_SIZE) + 1
-
-  const handleSuperUserModeToggle = async (checked: boolean) => {
-    if (checked !== settings?.superUserModeEnabled && !updateSetting.isPending) {
-      await updateSetting.mutateAsync({ key: 'superUserModeEnabled', value: checked })
-    }
-  }
-
-  const handleMothershipEnvironmentChange = async (nextEnvironment: MothershipEnvironment) => {
-    if (nextEnvironment !== settings?.mothershipEnvironment && !updateSetting.isPending) {
-      await updateSetting.mutateAsync({
-        key: 'mothershipEnvironment',
-        value: nextEnvironment,
-      })
-    }
+  const handleMothershipEnvironmentChange = (nextEnvironment: MothershipEnvironment) => {
+    if (nextEnvironment === settings?.mothershipEnvironment || updateSetting.isPending) return
+    updateSetting.mutate(
+      { key: 'mothershipEnvironment', value: nextEnvironment },
+      { onError: (error) => toastError("Couldn't save the agent environment", error) }
+    )
   }
 
   const handleImpersonate = (userId: string, email: string) => {
     if (isImpersonating || importWorkflow.isPending) return
-    setImpersonationGuardError(null)
     if (session?.user?.role !== 'admin') {
       setImpersonatingUserId(null)
-      setImpersonationGuardError('Only admins can impersonate users.')
+      toast.error("Couldn't impersonate user", { description: 'Only admins can impersonate users' })
       return
     }
 
@@ -169,8 +147,9 @@ export function Admin() {
       impersonateUser.mutate(
         { userId },
         {
-          onError: () => {
+          onError: (error) => {
             setImpersonatingUserId(null)
+            toastError("Couldn't impersonate user", error)
           },
           onSuccess: async () => {
             recordImpersonation(email)
@@ -190,12 +169,13 @@ export function Admin() {
       { workflowId: sourceId, targetWorkspaceId: targetId },
       {
         onSuccess: discardImport,
+        onError: (error) => toastError("Couldn't import workflow", error),
       }
     )
   }
 
   const pendingUser = pendingAction
-    ? (usersData?.users.find((u) => u.id === pendingAction.userId) ??
+    ? (searchedUsers?.find((u) => u.id === pendingAction.userId) ??
       recentUsers?.find((u) => u.id === pendingAction.userId) ??
       null)
     : null
@@ -206,38 +186,25 @@ export function Admin() {
     setBanReason('')
   }
 
-  const handleConfirmBan = () => {
+  const handleConfirmBan = async () => {
     if (pendingAction?.type !== 'ban') return
     const trimmedReason = banReason.trim()
-    banUser.mutate(
-      {
-        userId: pendingAction.userId,
-        ...(trimmedReason ? { banReason: trimmedReason } : {}),
-      },
-      { onSuccess: closePendingAction }
-    )
+    await banUser.mutateAsync({
+      userId: pendingAction.userId,
+      ...(trimmedReason ? { banReason: trimmedReason } : {}),
+    })
   }
 
-  const handleConfirmRoleChange = () => {
+  const handleConfirmRoleChange = async () => {
     if (pendingAction?.type !== 'role') return
-    setUserRole.mutate(
-      { userId: pendingAction.userId, role: pendingAction.nextRole },
-      { onSuccess: closePendingAction }
-    )
+    await setUserRole.mutateAsync({ userId: pendingAction.userId, role: pendingAction.nextRole })
   }
 
-  const handleConfirmResetTwoFactor = () => {
+  const handleConfirmResetTwoFactor = async () => {
     if (pendingAction?.type !== 'reset-two-factor') return
     const email = pendingUser?.email ?? 'this user'
-    resetTwoFactor.mutate(
-      { userId: pendingAction.userId, email },
-      {
-        onSuccess: () => {
-          closePendingAction()
-          toast.success(`Two-factor reset for ${email}. They were signed out.`)
-        },
-      }
-    )
+    await resetTwoFactor.mutateAsync({ userId: pendingAction.userId, email })
+    toast.success(`Two-factor reset for ${email}`)
   }
 
   const pendingUserIds = new Set<string>()
@@ -254,287 +221,235 @@ export function Admin() {
   }
   if (impersonatingUserId) pendingUserIds.add(impersonatingUserId)
 
+  const userActions = (u: AdminUser) => {
+    const disabled = pendingUserIds.has(u.id)
+    return [
+      {
+        label: impersonatingUserId === u.id ? 'Switching…' : 'Impersonate',
+        icon: LogIn,
+        primary: true,
+        onSelect: () => handleImpersonate(u.id, u.email),
+        disabled: importWorkflow.isPending || isImpersonating || disabled,
+      },
+      {
+        label: 'Reset password',
+        icon: Key,
+        onSelect: () => {
+          sendPasswordReset.mutate(
+            { userId: u.id, email: u.email },
+            {
+              onSuccess: () => toast.success(`Password reset email sent to ${u.email}`),
+              onError: (error) => toastError("Couldn't send password reset email", error),
+            }
+          )
+        },
+        disabled,
+      },
+      {
+        label: 'Reset two-factor',
+        icon: ShieldCheck,
+        onSelect: () => {
+          setPendingAction({ type: 'reset-two-factor', userId: u.id })
+        },
+        disabled,
+      },
+      {
+        label: u.role === 'admin' ? 'Demote' : 'Promote',
+        icon: u.role === 'admin' ? ArrowDown : ArrowUp,
+        onSelect: () => {
+          setPendingAction({
+            type: 'role',
+            userId: u.id,
+            nextRole: u.role === 'admin' ? 'user' : 'admin',
+          })
+        },
+        disabled,
+      },
+      u.banned
+        ? {
+            label: 'Unban',
+            icon: Circle,
+            onSelect: () =>
+              unbanUser.mutate(
+                { userId: u.id },
+                {
+                  onError: (error) => toastError("Couldn't unban user", error),
+                }
+              ),
+            disabled,
+          }
+        : {
+            label: 'Ban',
+            icon: Ban,
+            onSelect: () => {
+              setBanReason('')
+              setPendingAction({ type: 'ban', userId: u.id })
+            },
+            destructive: true,
+            disabled,
+          },
+    ]
+  }
+
   const renderUserRow = (u: AdminUser) => (
-    <div key={u.id} className='flex items-center gap-3 px-3 py-2 text-small'>
-      <OverflowText label={u.name || '—'} className='w-[170px] text-[var(--text-primary)]' />
-      <OverflowText label={u.email} className='flex-1 text-[var(--text-secondary)]' />
-      <span className='w-[60px]'>
-        <Badge variant={u.role === 'admin' ? 'blue' : 'gray'}>{u.role || 'user'}</Badge>
-      </span>
-      <span className='w-[55px]'>
-        {u.banned ? <Badge variant='red'>Banned</Badge> : <Badge variant='green'>Active</Badge>}
-      </span>
-      <span className='flex w-[150px] items-center justify-end gap-1'>
-        {u.id !== session?.user?.id && (
-          <>
-            <Chip
-              aria-label={`Impersonate ${u.email}`}
-              onClick={() => handleImpersonate(u.id, u.email)}
-              disabled={importWorkflow.isPending || isImpersonating || pendingUserIds.has(u.id)}
-            >
-              {impersonatingUserId === u.id ? 'Switching...' : 'Impersonate'}
-            </Chip>
-            <RowActionsMenu
-              label={`${u.email} actions`}
-              actions={[
-                {
-                  label: 'Reset password',
-                  onSelect: () => {
-                    setProvisionWarning(null)
-                    sendPasswordReset.mutate(
-                      { userId: u.id, email: u.email },
-                      {
-                        onSuccess: () => toast.success(`Password reset email sent to ${u.email}`),
-                        onError: (error) =>
-                          toast.error(
-                            getErrorMessage(
-                              error,
-                              `Could not send a password reset email to ${u.email}`
-                            )
-                          ),
-                      }
-                    )
-                  },
-                  disabled: pendingUserIds.has(u.id),
-                },
-                {
-                  label: 'Reset two-factor',
-                  onSelect: () => {
-                    resetTwoFactor.reset()
-                    setPendingAction({ type: 'reset-two-factor', userId: u.id })
-                  },
-                  disabled: pendingUserIds.has(u.id),
-                },
-                {
-                  label: u.role === 'admin' ? 'Demote' : 'Promote',
-                  onSelect: () => {
-                    setUserRole.reset()
-                    setPendingAction({
-                      type: 'role',
-                      userId: u.id,
-                      nextRole: u.role === 'admin' ? 'user' : 'admin',
-                    })
-                  },
-                  disabled: pendingUserIds.has(u.id),
-                },
-                u.banned
-                  ? {
-                      label: 'Unban',
-                      onSelect: () => unbanUser.mutate({ userId: u.id }),
-                      disabled: pendingUserIds.has(u.id),
-                    }
-                  : {
-                      label: 'Ban',
-                      onSelect: () => {
-                        banUser.reset()
-                        setBanReason('')
-                        setPendingAction({ type: 'ban', userId: u.id })
-                      },
-                      destructive: true,
-                      disabled: pendingUserIds.has(u.id),
-                    },
-              ]}
-            />
-          </>
-        )}
-      </span>
-    </div>
+    <MemberRow
+      key={u.id}
+      name={u.name}
+      email={u.email}
+      status={u.role === 'admin' ? 'Admin' : 'User'}
+      badges={u.banned ? <Badge variant='red'>Banned</Badge> : undefined}
+      actions={u.id === session?.user?.id ? [] : userActions(u)}
+    />
   )
 
+  const isSearching = searchQuery.length > 0
+  const listedUsers = isSearching ? (searchedUsers ?? []) : (recentUsers ?? [])
+
+  const usersError = <QueryLoadError query={usersQuery} fallback="Couldn't load users" />
+  const recentUsersError = recentUsersQuery.isError ? (
+    <QueryLoadError query={recentUsersQuery} fallback="Couldn't load recent users" />
+  ) : undefined
+  const listStatus = isSearching ? (usersBlocked ? usersError : undefined) : recentUsersError
+
   return (
-    <SettingsPanel>
-      <div className='flex flex-col gap-4'>
-        <div className='flex items-center justify-between'>
-          <Label htmlFor='super-user-mode'>Super admin mode</Label>
+    <SettingsPanel
+      search={{
+        value: searchTerm,
+        onChange: setSearchTerm,
+        placeholder: 'Search users by email or ID…',
+      }}
+    >
+      <SettingsList
+        title={isSearching ? 'Users' : 'Recently impersonated'}
+        empty={
+          isSearching
+            ? usersQuery.isPending
+              ? undefined
+              : 'No matching users'
+            : recentEmails.length === 0 || recentUsersQuery.isSuccess
+              ? 'No recent impersonations'
+              : undefined
+        }
+        actions={
+          <Chip leftIcon={Plus} onClick={() => setIsAddUserOpen(true)}>
+            Add user
+          </Chip>
+        }
+        status={listStatus}
+      >
+        {listedUsers.map(renderUserRow)}
+      </SettingsList>
+      {isSearching &&
+        !usersBlocked &&
+        usersQuery.isError &&
+        !usersQuery.isFetchNextPageError &&
+        usersError}
+      {isSearching && (
+        <SettingsListPagination
+          hasNextPage={!usersBlocked && usersQuery.hasNextPage}
+          isFetchingNextPage={usersQuery.isFetchingNextPage}
+          isFetchNextPageError={usersQuery.isFetchNextPageError}
+          error={usersQuery.error}
+          fetchNextPage={usersQuery.fetchNextPage}
+          fallback="Couldn't load more users"
+        />
+      )}
+
+      <SettingsSection label='Instance'>
+        <SettingsRow
+          label='Super admin mode'
+          htmlFor='super-user-mode'
+          description='Turns on Plan mode, memory spaces, the agent environment and workflow import'
+        >
           <Switch
             id='super-user-mode'
             checked={settings?.superUserModeEnabled ?? false}
             disabled={updateSetting.isPending}
             onCheckedChange={handleSuperUserModeToggle}
           />
-        </div>
-
+        </SettingsRow>
         {settings?.superUserModeEnabled && (
-          <>
-            <div className='flex items-center justify-between gap-3'>
-              <div className='flex flex-col gap-1'>
-                <Label>Mothership environment</Label>
-                <p className='text-caption text-[var(--text-secondary)]'>
-                  Default uses the configured Sim agent URL.
-                </p>
-              </div>
-              <ChipSelect
+          <SettingsRow
+            label='Agent environment'
+            description='Pick the agent backend; Default uses the configured URL'
+          >
+            <div className='w-45'>
+              <ChipDropdown
+                aria-label='Agent environment'
                 align='start'
-                dropdownWidth={160}
+                fullWidth
                 value={settings?.mothershipEnvironment ?? 'default'}
-                onChange={(value) =>
-                  handleMothershipEnvironmentChange(value as MothershipEnvironment)
-                }
+                onChange={handleMothershipEnvironmentChange}
                 placeholder='Select environment'
                 disabled={updateSetting.isPending}
                 options={MOTHERSHIP_ENV_OPTIONS}
               />
             </div>
-          </>
+          </SettingsRow>
         )}
-      </div>
-
-      <div className='h-px bg-[var(--border)]' />
-
-      <div className='flex flex-col gap-2'>
-        <p className='text-sm text-[var(--text-secondary)]'>
-          Import a workflow and its copilot chats into a target workspace.
-        </p>
-        <div className='flex gap-2'>
-          <ChipInput
-            value={workflowId}
-            onChange={(event) => {
-              setWorkflowId(event.target.value)
-              importWorkflow.reset()
-            }}
-            placeholder='Source workflow ID'
-            disabled={importWorkflow.isPending || isImpersonating}
-          />
-          <ChipInput
-            value={targetWorkspaceId}
-            onChange={(event) => {
-              setTargetWorkspaceId(event.target.value)
-              importWorkflow.reset()
-            }}
-            placeholder='Target workspace ID'
-            disabled={importWorkflow.isPending || isImpersonating}
-          />
-          <Button
-            variant='primary'
-            onClick={handleImport}
-            disabled={
-              importWorkflow.isPending ||
-              isImpersonating ||
-              !workflowId.trim() ||
-              !targetWorkspaceId.trim()
-            }
-          >
-            {importWorkflow.isPending ? 'Importing...' : 'Import'}
-          </Button>
-        </div>
-        {importWorkflow.error && (
-          <p className='text-small text-[var(--text-error)]'>{importWorkflow.error.message}</p>
-        )}
-        {importWorkflow.isSuccess && (
-          <p className='text-small text-[var(--text-secondary)]'>
-            Workflow imported successfully (new ID: {importWorkflow.data.newWorkflowId},{' '}
-            {importWorkflow.data.copilotChatsImported ?? 0} copilot chats imported)
-          </p>
-        )}
-      </div>
-
-      <div className='h-px bg-[var(--border)]' />
-
-      <SettingsSection
-        label='User management'
-        action={<Chip onClick={() => setIsAddUserOpen(true)}>Add user</Chip>}
-      >
-        <div className='flex flex-col gap-3'>
-          <div className='flex gap-2'>
-            <ChipInput
-              icon={Search}
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-              placeholder='Search by email or paste a user ID...'
-              className='min-w-0 flex-1'
-            />
-            <Button variant='primary' onClick={handleSearch} disabled={usersLoading}>
-              {usersLoading ? 'Searching...' : 'Search'}
-            </Button>
-          </div>
-
-          {usersError && (
-            <p className='text-small text-[var(--text-muted)]'>
-              {getErrorMessage(usersError, 'Failed to fetch users')}
-            </p>
-          )}
-
-          {(unbanUser.error || impersonateUser.error || impersonationGuardError) && (
-            <p className='text-small text-[var(--text-error)]'>
-              {impersonationGuardError ||
-                (unbanUser.error || impersonateUser.error)?.message ||
-                'Action failed. Try again.'}
-            </p>
-          )}
-
-          {provisionWarning && (
-            <p className='text-small text-[var(--text-error)]'>{provisionWarning}</p>
-          )}
-
-          {sendPasswordReset.isPending && sendPasswordReset.variables && (
-            <p className='text-small text-[var(--text-secondary)]'>
-              Sending a password reset email to {sendPasswordReset.variables.email}...
-            </p>
-          )}
-
-          {searchQuery.length > 0 && usersData ? (
-            <>
-              <div className='flex flex-col gap-0.5'>
-                {USER_TABLE_HEADER}
-
-                {usersData.users.length === 0 && (
-                  <SettingsEmptyState variant='inline'>No users found.</SettingsEmptyState>
-                )}
-
-                {usersData.users.map((u) => renderUserRow(u))}
-              </div>
-
-              {totalPages > 1 && (
-                <div className='flex items-center justify-between text-small text-[var(--text-secondary)]'>
-                  <span>
-                    Page {currentPage} of {totalPages} ({usersData.total} users)
-                  </span>
-                  <div className='flex gap-1'>
-                    <Button
-                      variant='active'
-                      className='h-[28px] text-caption'
-                      onClick={() =>
-                        setAdminParams((prev) => ({
-                          offset: Math.max(0, prev.offset - PAGE_SIZE),
-                        }))
-                      }
-                      disabled={usersOffset === 0 || usersLoading}
-                    >
-                      Previous
-                    </Button>
-                    <Button
-                      variant='active'
-                      className='h-[28px] text-caption'
-                      onClick={() =>
-                        setAdminParams((prev) => ({ offset: prev.offset + PAGE_SIZE }))
-                      }
-                      disabled={usersOffset + PAGE_SIZE >= (usersData?.total ?? 0) || usersLoading}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </>
-          ) : (
-            searchQuery.length === 0 &&
-            recentUsers &&
-            recentUsers.length > 0 && (
-              <div className='flex flex-col gap-0.5'>
-                {USER_TABLE_HEADER}
-                {recentUsers.map((u) => renderUserRow(u))}
-              </div>
-            )
-          )}
-        </div>
       </SettingsSection>
+
+      {/* The import API needs Super admin mode on, so the form shows only then. */}
+      {settings?.superUserModeEnabled && (
+        <SettingsSection
+          label='Import workflow'
+          actions={
+            <Chip
+              leftIcon={Upload}
+              onClick={handleImport}
+              disabled={
+                importWorkflow.isPending ||
+                isImpersonating ||
+                !workflowId.trim() ||
+                !targetWorkspaceId.trim()
+              }
+            >
+              {importWorkflow.isPending ? 'Importing…' : 'Import'}
+            </Chip>
+          }
+        >
+          <SettingsRow
+            label='Source workflow ID'
+            htmlFor='import-source-workflow'
+            description='Copy this workflow and its chats'
+          >
+            <ChipInput
+              id='import-source-workflow'
+              className='w-60'
+              value={workflowId}
+              onChange={(event) => {
+                setWorkflowId(event.target.value)
+                importWorkflow.reset()
+              }}
+              disabled={importWorkflow.isPending || isImpersonating}
+            />
+          </SettingsRow>
+          <SettingsRow label='Target workspace ID' htmlFor='import-target-workspace'>
+            <ChipInput
+              id='import-target-workspace'
+              className='w-60'
+              value={targetWorkspaceId}
+              onChange={(event) => {
+                setTargetWorkspaceId(event.target.value)
+                importWorkflow.reset()
+              }}
+              disabled={importWorkflow.isPending || isImpersonating}
+            />
+          </SettingsRow>
+          {importWorkflow.isSuccess && (
+            <p className='text-caption text-[var(--text-muted)]'>
+              Workflow imported (new ID: {importWorkflow.data.newWorkflowId},{' '}
+              {countLabel(importWorkflow.data.copilotChatsImported ?? 0, 'chat')} imported)
+            </p>
+          )}
+        </SettingsSection>
+      )}
+
       <ChipConfirmModal
         open={pendingAction?.type === 'ban'}
         onOpenChange={(open) => {
           if (!open) closePendingAction()
         }}
-        srTitle='Ban user'
         title='Ban user'
         defaultAction='none'
         text={[
@@ -543,15 +458,13 @@ export function Admin() {
           ' ',
           {
             text: 'signs them out everywhere and blocks them from signing back in.',
-            error: true,
           },
-          ' You can unban them later.',
+          ' You can unban them later',
         ]}
         confirm={{
           label: 'Ban',
           onClick: handleConfirmBan,
-          pending: banUser.isPending,
-          pendingLabel: 'Banning...',
+          pendingLabel: 'Banning…',
         }}
       >
         <ChipModalField
@@ -559,10 +472,8 @@ export function Admin() {
           title='Reason'
           value={banReason}
           onChange={setBanReason}
-          placeholder='Optional'
           disabled={banUser.isPending}
         />
-        <ChipModalError>{banUser.error?.message}</ChipModalError>
       </ChipConfirmModal>
 
       <ChipConfirmModal
@@ -570,26 +481,22 @@ export function Admin() {
         onOpenChange={(open) => {
           if (!open) closePendingAction()
         }}
-        srTitle={isDemotion ? 'Demote user' : 'Promote user'}
         title={isDemotion ? 'Demote user' : 'Promote user'}
         text={[
           isDemotion ? 'Demoting ' : 'Promoting ',
           { text: pendingUser?.email ?? 'this user', bold: true },
           ' ',
           isDemotion
-            ? { text: 'revokes their platform admin access.', error: true }
-            : 'grants full platform admin access, including impersonating any user.',
+            ? 'revokes their platform admin access'
+            : 'grants full platform admin access, including impersonating any user',
         ]}
         confirm={{
           label: isDemotion ? 'Demote' : 'Promote',
           onClick: handleConfirmRoleChange,
           variant: isDemotion ? 'destructive' : 'primary',
-          pending: setUserRole.isPending,
-          pendingLabel: isDemotion ? 'Demoting...' : 'Promoting...',
+          pendingLabel: isDemotion ? 'Demoting…' : 'Promoting…',
         }}
-      >
-        <ChipModalError>{setUserRole.error?.message}</ChipModalError>
-      </ChipConfirmModal>
+      />
 
       <ChipConfirmModal
         open={pendingAction?.type === 'reset-two-factor'}
@@ -604,23 +511,15 @@ export function Admin() {
           ' ',
           {
             text: 'removes their two-factor authentication and signs them out everywhere.',
-            error: true,
           },
-          ' If their organization requires it, they set it up again on their next sign-in.',
+          ' If their organization requires it, they set it up again on their next sign-in',
         ]}
         confirm={{
           label: 'Reset',
           onClick: handleConfirmResetTwoFactor,
-          pending: resetTwoFactor.isPending,
-          pendingLabel: 'Resetting...',
+          pendingLabel: 'Resetting…',
         }}
-      >
-        <ChipModalError>
-          {resetTwoFactor.error
-            ? getErrorMessage(resetTwoFactor.error, 'Could not reset two-factor')
-            : null}
-        </ChipModalError>
-      </ChipConfirmModal>
+      />
 
       <AddUserModal
         open={isAddUserOpen}
@@ -628,13 +527,13 @@ export function Admin() {
         onCreated={(user, resetEmailError) => {
           // Search for the new user either way: when the reset email failed,
           // the recovery action named below lives on that user's row.
-          setSearchInput(user.email)
-          setAdminParams({ q: user.email, offset: null })
-          setProvisionWarning(
-            resetEmailError
-              ? `Created ${user.email}, but the password reset email failed to send (${resetEmailError}). Use Reset password in that row's actions menu to try again.`
-              : null
-          )
+          setSearchTerm(user.email)
+          if (resetEmailError) {
+            toast.error(`Couldn't send ${user.email} a password reset email`, {
+              description:
+                "The account was created. Use Reset password in its row's menu to send it again.",
+            })
+          }
         }}
       />
     </SettingsPanel>

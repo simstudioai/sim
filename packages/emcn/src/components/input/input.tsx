@@ -6,7 +6,7 @@
  * import { Input } from '../../index'
  *
  * // Basic usage
- * <Input placeholder="Enter text..." />
+ * <Input placeholder="https://…" />
  *
  * // Controlled input
  * <Input value={value} onChange={(e) => setValue(e.target.value)} />
@@ -19,6 +19,7 @@
  */
 import * as React from 'react'
 import { cn } from '../../lib/cn'
+import { fieldOutlineClass } from '../chip/chrome'
 
 /**
  * `[letter-spacing:inherit]` undoes the UA stylesheet, which resets form controls
@@ -28,8 +29,7 @@ import { cn } from '../../lib/cn'
  * tracking on every character — so the caret drifts further from the text the
  * longer the value. Keep this in step with `Textarea`.
  */
-const INPUT_CLASS =
-  'flex w-full touch-manipulation rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] px-2 py-1.5 font-sans text-sm text-[var(--text-primary)] [letter-spacing:inherit] transition-colors placeholder:text-[var(--text-muted)] outline-hidden disabled:cursor-not-allowed disabled:opacity-50 scroll-pr-1 max-md:pointer-coarse:text-md'
+const INPUT_CLASS = `flex w-full touch-manipulation rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] px-2 py-1.5 font-sans text-sm text-[var(--text-primary)] [letter-spacing:inherit] transition-colors placeholder:text-[var(--text-muted)] ${fieldOutlineClass} disabled:cursor-not-allowed disabled:opacity-40 scroll-pr-1 max-md:pointer-coarse:text-md`
 
 type InputProps = React.InputHTMLAttributes<HTMLInputElement>
 

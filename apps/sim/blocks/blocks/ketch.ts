@@ -169,12 +169,6 @@ export const KetchBlock: BlockConfig = {
       placeholder: 'Defaults to current time',
       condition: { field: 'operation', value: 'set_consent' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a UNIX timestamp in seconds for the current time. Return ONLY the numeric timestamp string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
   ],
   tools: {

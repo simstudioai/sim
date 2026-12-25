@@ -1,9 +1,7 @@
-import type { ElementType } from 'react'
 import { folderAncestorChain } from '@/lib/folders/tree'
 import type {
   BreadcrumbEditing,
   BreadcrumbItem,
-  DropdownOption,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 
 /**
@@ -39,19 +37,24 @@ export function breadcrumbFolderChain<T extends BreadcrumbFolder>(
 interface FolderBreadcrumbItemsBase {
   /** Root crumb label — the page's own name ("Knowledge bases", "Tables"). */
   rootLabel: string
-  rootIcon?: ElementType
   /** Root-first ancestor chain, from {@link folderAncestorChain}. */
   breadcrumbs: BreadcrumbFolder[]
   /** Called with the folder to open, or `null` for the workspace root. */
   onNavigate: (folderId: string | null) => void
 }
 
-/** A list page: the deepest folder is where you are, so its crumb carries the rename and menu. */
+/**
+ * A list page: the deepest folder is where you are, so its crumb carries the rename. The folder's
+ * commands are the page's `trailActions`.
+ */
 interface FolderListBreadcrumbOptions extends FolderBreadcrumbItemsBase {
-  /** Menu attached to the open folder's crumb (rename, delete, …). */
-  currentFolderActions?: DropdownOption[]
   /** Inline rename bound to the open folder's crumb. */
   currentFolderEditing?: BreadcrumbEditing
+  /**
+   * A folder is open but the tree is not read yet. The trail is `[root, '…']`, so a deep link
+   * draws the folder lane from the first paint instead of the root title, then the full path.
+   */
+  pending?: boolean
   trailing?: never
 }
 
@@ -62,13 +65,13 @@ interface FolderDetailBreadcrumbOptions extends FolderBreadcrumbItemsBase {
    * anything nested under it (a knowledge base's document, that document's chunk).
    */
   trailing: BreadcrumbItem[]
-  currentFolderActions?: never
   currentFolderEditing?: never
+  pending?: never
 }
 
 /**
  * The two modes are disjoint by construction rather than by convention: an open-folder rename
- * or menu acts on the folder you are inside, which on a detail page you are not. Expressed as
+ * acts on the folder you are inside, which on a detail page you are not. Expressed as
  * a union so passing both is a compile error instead of a handler that silently never fires.
  */
 export type FolderBreadcrumbItemsOptions =
@@ -76,22 +79,26 @@ export type FolderBreadcrumbItemsOptions =
 
 const NO_TRAILING_CRUMBS: BreadcrumbItem[] = []
 
+/** The leaf `Resource.Header` holds back until the record or folder is read. */
+const PENDING_CRUMB: BreadcrumbItem = { label: '…' }
+
 /**
  * Builds the `BreadcrumbItem[]` for a list page (`Tables / Reports`) or a detail page
  * (`Tables / Reports / Q3`).
  *
  * A plain builder rather than a component: `Resource.Header` already owns every piece of
- * breadcrumb chrome — the root-crumb "Path" popover, segment width allocation, overflow
+ * breadcrumb chrome — the "…" fold of a deep trail, segment width allocation, overflow
  * tooltips, and the rule that a single-element trail renders as a plain page title. A sibling
  * crumb component would have to fork all of it, which is what this directory exists to prevent.
  */
 export function folderBreadcrumbItems(options: FolderBreadcrumbItemsOptions): BreadcrumbItem[] {
-  const { rootLabel, rootIcon, breadcrumbs, onNavigate } = options
+  const { rootLabel, breadcrumbs, onNavigate } = options
   const trailing = options.trailing ?? NO_TRAILING_CRUMBS
 
   const items: BreadcrumbItem[] = [
-    { label: rootLabel, icon: rootIcon, folderId: null, onClick: () => onNavigate(null) },
+    { label: rootLabel, folderId: null, onClick: () => onNavigate(null) },
   ]
+  if (options.pending) return [...items, PENDING_CRUMB]
 
   breadcrumbs.forEach((folder, index) => {
     /** Where you already are — and on a detail page that is a trailing crumb, not a folder. */
@@ -100,10 +107,6 @@ export function folderBreadcrumbItems(options: FolderBreadcrumbItemsOptions): Br
       label: folder.name,
       folderId: folder.id,
       onClick: isOpenFolder ? undefined : () => onNavigate(folder.id),
-      dropdownItems:
-        isOpenFolder && options.currentFolderActions?.length
-          ? options.currentFolderActions
-          : undefined,
       editing: isOpenFolder ? options.currentFolderEditing : undefined,
     })
   })

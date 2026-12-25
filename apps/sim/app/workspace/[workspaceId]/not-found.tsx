@@ -1,26 +1,29 @@
 'use client'
 
 import { Chip, ChipLink } from '@sim/emcn'
-import { ArrowLeft, Compass, Home } from '@sim/emcn/icons'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
+import { useCanGoBack } from '@/hooks/use-can-go-back'
 
 export default function WorkspaceNotFound() {
-  const router = useRouter()
   const { workspaceId } = useParams<{ workspaceId?: string }>()
   const homeHref = workspaceId ? `/workspace/${workspaceId}` : '/'
 
+  const canGoBack = useCanGoBack()
+
   return (
     <ErrorShell
+      headingLevel='h1'
       title='Page not found'
-      description="This page doesn't exist or has been moved."
-      icon={<Compass className='size-[22px]' />}
+      description="This page doesn't exist or has been moved"
     >
-      <Chip leftIcon={ArrowLeft} onClick={() => router.back()}>
-        Go back
-      </Chip>
-      <ChipLink href={homeHref} variant='primary' leftIcon={Home}>
-        Return home
+      {canGoBack && (
+        <Chip size='md' onClick={() => window.history.back()}>
+          Back
+        </Chip>
+      )}
+      <ChipLink href={homeHref} variant='primary'>
+        Back to Sim
       </ChipLink>
     </ErrorShell>
   )

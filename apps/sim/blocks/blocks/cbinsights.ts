@@ -272,12 +272,6 @@ export const CbInsightsBlock: BlockConfig = {
       mode: 'advanced',
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: [...DATE_RANGE_OPERATIONS, 'get_mosaic_history'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endDate',
@@ -286,12 +280,6 @@ export const CbInsightsBlock: BlockConfig = {
       mode: 'advanced',
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: DATE_RANGE_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'orgIdFilter',
@@ -524,12 +512,6 @@ export const CbInsightsBlock: BlockConfig = {
       mode: 'advanced',
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'search_firmographics' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'maxLastFundingDate',
@@ -538,12 +520,6 @@ export const CbInsightsBlock: BlockConfig = {
       mode: 'advanced',
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'search_firmographics' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'vcBacked',

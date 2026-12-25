@@ -1,7 +1,6 @@
-import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { cn, Input } from '@sim/emcn'
 import { useReactFlow } from '@xyflow/react'
-import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import {
   maskSecretText,
@@ -9,13 +8,8 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/password-mask'
 import { SubBlockInputController } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/sub-block-input-controller'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
-import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
-import type { WandControlHandlers } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/sub-block'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
-import { WandButton } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-button'
-import { WandPromptBar } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-prompt-bar'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
-import { useWand } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-wand'
 import type { SubBlockConfig } from '@/blocks/types'
 import { useWebhookManagement } from '@/hooks/use-webhook-management'
 
@@ -47,10 +41,6 @@ interface ShortInputProps {
   readOnly?: boolean
   /** Whether to use webhook URL as value */
   useWebhookUrl?: boolean
-  /** Ref to expose wand control handlers to parent */
-  wandControlRef?: React.MutableRefObject<WandControlHandlers | null>
-  /** Whether to hide the internal wand button (controlled by parent) */
-  hideInternalWand?: boolean
   workflowSearchValuePath?: Array<string | number>
   /** Whether the env-var and tag reference pickers may open. Defaults to `true`. */
   allowReferences?: boolean
@@ -62,7 +52,6 @@ interface ShortInputProps {
  * Single-line text input component with advanced features
  *
  * @remarks
- * - Supports AI-powered content generation via Wand functionality
  * - Auto-detects API key fields and provides environment variable suggestions
  * - Handles drag-and-drop for connections and variable references
  * - Provides environment variable and tag autocomplete
@@ -82,16 +71,12 @@ export const ShortInput = memo(function ShortInput({
   disabled = false,
   readOnly = false,
   useWebhookUrl = false,
-  wandControlRef,
-  hideInternalWand = false,
   workflowSearchValuePath = [],
   allowReferences = true,
   onBlur,
 }: ShortInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
-  const [localContent, setLocalContent] = useState<string>('')
   const [isFocused, setIsFocused] = useState(false)
-  const persistSubBlockValueRef = useRef<(value: string) => void>(() => {})
 
   const justPastedRef = useRef(false)
 
@@ -102,35 +87,6 @@ export const ShortInput = memo(function ShortInput({
     useWebhookUrl,
     providerWebhookUrl: config.providerWebhookUrl,
   })
-
-  const { workspaceId } = useWorkflowScope()
-  const wandHook = useWand({
-    workspaceId,
-    wandConfig: config.wandConfig,
-    currentValue: localContent,
-    onStreamStart: () => {
-      setLocalContent('')
-    },
-    onStreamChunk: (chunk) => {
-      setLocalContent((current) => current + chunk)
-    },
-    onGeneratedContent: (content) => {
-      setLocalContent(content)
-      if (!isPreview && !disabled && !readOnly) {
-        persistSubBlockValueRef.current(content)
-      }
-    },
-  })
-
-  const [, setSubBlockValue] = useSubBlockValue<string>(blockId, subBlockId, false, {
-    isStreaming: wandHook.isStreaming,
-  })
-
-  persistSubBlockValueRef.current = (value: string) => {
-    setSubBlockValue(value)
-  }
-
-  const isWandEnabled = config.wandConfig?.enabled ?? false
 
   const overlayRef = useRef<HTMLDivElement>(null)
 
@@ -220,17 +176,6 @@ export const ShortInput = memo(function ShortInput({
     [isPreview, disabled, readOnly, isApiKeyField]
   )
 
-  const baseValue = isPreview ? previewValue : propValue !== undefined ? propValue : undefined
-
-  useEffect(() => {
-    if (!wandHook.isStreaming) {
-      setLocalContent((prev) => {
-        const baseValueString = baseValue?.toString() ?? ''
-        return baseValueString !== prev ? baseValueString : prev
-      })
-    }
-  }, [baseValue, wandHook.isStreaming])
-
   const handleScroll = useCallback((e: React.UIEvent<HTMLInputElement>) => {
     if (overlayRef.current) {
       overlayRef.current.scrollLeft = e.currentTarget.scrollLeft
@@ -288,133 +233,90 @@ export const ShortInput = memo(function ShortInput({
     onBlur?.()
   }, [onBlur])
 
-  // Expose wand control handlers to parent via ref
-  useImperativeHandle(
-    wandControlRef,
-    () => ({
-      onWandTrigger: (prompt: string) => {
-        wandHook.generateStream({ prompt })
-      },
-      isWandActive: wandHook.isPromptVisible,
-      isWandStreaming: wandHook.isStreaming,
-    }),
-    [wandHook]
-  )
-
   return (
-    <>
-      {isWandEnabled && !hideInternalWand && (
-        <WandPromptBar
-          isVisible={wandHook.isPromptVisible}
-          isLoading={wandHook.isLoading}
-          isStreaming={wandHook.isStreaming}
-          promptValue={wandHook.promptInputValue}
-          onSubmit={(prompt: string) => wandHook.generateStream({ prompt })}
-          onCancel={wandHook.isStreaming ? wandHook.cancelGeneration : wandHook.hidePromptInline}
-          onChange={(newValue: string) => wandHook.updatePromptValue(newValue)}
-          placeholder={config.wandConfig?.placeholder || 'Describe what you want to generate...'}
-        />
-      )}
+    <div className='relative w-full'>
+      <SubBlockInputController
+        blockId={blockId}
+        subBlockId={subBlockId}
+        config={config}
+        value={propValue}
+        onChange={onChange}
+        isPreview={isPreview}
+        disabled={disabled}
+        previewValue={previewValue}
+        allowReferences={allowReferences}
+        shouldForceEnvDropdown={shouldForceEnvDropdown}
+        shouldForceTagDropdown={shouldForceTagDropdown}
+      >
+        {({
+          ref,
+          value: ctrlValue,
+          onChange: handleChange,
+          onKeyDown,
+          onDrop,
+          onDragOver,
+          onFocus,
+        }) => {
+          const actualValue =
+            (useWebhookUrl || config.providerWebhookUrl) && webhookManagement.webhookUrl
+              ? webhookManagement.webhookUrl
+              : ctrlValue
+          const actualValueString = actualValue ?? ''
+          const workflowSearchHighlight = getActiveWorkflowSearchHighlight({
+            activeSearchTarget,
+            blockId,
+            subBlockId,
+            valuePath: workflowSearchValuePath,
+          })
+          const shouldMask = shouldMaskSecretValue({ password, isFocused })
+          const displayValue = shouldMask ? maskSecretText(actualValueString) : actualValueString
 
-      <div className='group relative w-full'>
-        <SubBlockInputController
-          blockId={blockId}
-          subBlockId={subBlockId}
-          config={config}
-          value={propValue}
-          onChange={onChange}
-          isPreview={isPreview}
-          disabled={disabled}
-          isStreaming={wandHook.isStreaming}
-          previewValue={previewValue}
-          allowReferences={allowReferences}
-          shouldForceEnvDropdown={shouldForceEnvDropdown}
-          shouldForceTagDropdown={shouldForceTagDropdown}
-        >
-          {({
-            ref,
-            value: ctrlValue,
-            onChange: handleChange,
-            onKeyDown,
-            onDrop,
-            onDragOver,
-            onFocus,
-          }) => {
-            const actualValue = wandHook.isStreaming
-              ? localContent
-              : (useWebhookUrl || config.providerWebhookUrl) && webhookManagement.webhookUrl
-                ? webhookManagement.webhookUrl
-                : ctrlValue
-            const actualValueString = actualValue ?? ''
-            const workflowSearchHighlight = getActiveWorkflowSearchHighlight({
-              activeSearchTarget,
-              blockId,
-              subBlockId,
-              valuePath: workflowSearchValuePath,
-            })
-            const shouldMask = shouldMaskSecretValue({ password, isFocused })
-            const displayValue = shouldMask ? maskSecretText(actualValueString) : actualValueString
+          const formattedText = shouldMask
+            ? maskSecretText(actualValueString)
+            : formatDisplayText(actualValueString, {
+                accessiblePrefixes,
+                highlightAll: !accessiblePrefixes,
+                workflowSearchHighlight,
+              })
 
-            const formattedText = shouldMask
-              ? maskSecretText(actualValueString)
-              : formatDisplayText(actualValueString, {
-                  accessiblePrefixes,
-                  highlightAll: !accessiblePrefixes,
-                  workflowSearchHighlight,
-                })
-
-            return (
-              <>
-                <Input
-                  ref={ref as React.RefObject<HTMLInputElement>}
-                  className='allow-scroll w-full [scrollbar-width:none] overflow-auto [letter-spacing:inherit] text-transparent caret-foreground [-ms-overflow-style:none] placeholder:text-muted-foreground/50 [&::-webkit-scrollbar]:hidden'
-                  readOnly={readOnly}
-                  placeholder={placeholder ?? ''}
-                  type='text'
-                  value={displayValue}
-                  onChange={handleChange as (e: React.ChangeEvent<HTMLInputElement>) => void}
-                  onFocus={(e) => {
-                    setIsFocused(true)
-                    onFocus(e)
-                  }}
-                  onBlur={handleBlur}
-                  onDrop={onDrop as (e: React.DragEvent<HTMLInputElement>) => void}
-                  onDragOver={onDragOver as (e: React.DragEvent<HTMLInputElement>) => void}
-                  onScroll={handleScroll}
-                  onPaste={handlePaste}
-                  onWheel={handleWheel}
-                  onKeyDown={onKeyDown as (e: React.KeyboardEvent<HTMLInputElement>) => void}
-                  autoComplete='off'
-                  disabled={disabled}
-                />
-                <div
-                  ref={overlayRef}
-                  className={cn(
-                    'absolute inset-0 flex [scrollbar-width:none] items-center overflow-x-auto bg-transparent px-2 py-1.5 pr-3 font-sans text-sm text-foreground [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
-                    (isPreview || disabled) && 'opacity-50',
-                    !(isPreview || disabled) && 'pointer-events-none'
-                  )}
-                >
-                  <div className='min-w-fit whitespace-pre'>{formattedText}</div>
-                </div>
-              </>
-            )
-          }}
-        </SubBlockInputController>
-
-        {/* Wand Button - only show if not hidden by parent */}
-        {isWandEnabled && !isPreview && !wandHook.isStreaming && !hideInternalWand && (
-          <div className='absolute top-1/2 right-3 z-10 flex -translate-y-1/2 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100'>
-            <WandButton
-              onClick={
-                wandHook.isPromptVisible ? wandHook.hidePromptInline : wandHook.showPromptInline
-              }
-              disabled={wandHook.isLoading || wandHook.isStreaming || disabled}
-              aria-label='Generate content with AI'
-            />
-          </div>
-        )}
-      </div>
-    </>
+          return (
+            <>
+              <Input
+                ref={ref as React.RefObject<HTMLInputElement>}
+                className='allow-scroll w-full [scrollbar-width:none] overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] [&::-webkit-scrollbar]:hidden'
+                readOnly={readOnly}
+                placeholder={placeholder ?? ''}
+                type='text'
+                value={displayValue}
+                onChange={handleChange as (e: React.ChangeEvent<HTMLInputElement>) => void}
+                onFocus={(e) => {
+                  setIsFocused(true)
+                  onFocus(e)
+                }}
+                onBlur={handleBlur}
+                onDrop={onDrop as (e: React.DragEvent<HTMLInputElement>) => void}
+                onDragOver={onDragOver as (e: React.DragEvent<HTMLInputElement>) => void}
+                onScroll={handleScroll}
+                onPaste={handlePaste}
+                onWheel={handleWheel}
+                onKeyDown={onKeyDown as (e: React.KeyboardEvent<HTMLInputElement>) => void}
+                autoComplete='off'
+                disabled={disabled}
+              />
+              <div
+                ref={overlayRef}
+                className={cn(
+                  'absolute inset-0 flex [scrollbar-width:none] items-center overflow-x-auto bg-transparent px-2 py-1.5 pr-3 font-sans text-sm text-[var(--text-primary)] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
+                  (isPreview || disabled) && 'opacity-40',
+                  !(isPreview || disabled) && 'pointer-events-none'
+                )}
+              >
+                <div className='min-w-fit whitespace-pre'>{formattedText}</div>
+              </div>
+            </>
+          )
+        }}
+      </SubBlockInputController>
+    </div>
   )
 })

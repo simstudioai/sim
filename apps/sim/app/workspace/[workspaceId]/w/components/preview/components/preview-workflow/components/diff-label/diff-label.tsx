@@ -28,7 +28,7 @@ export function DiffStatusLabel({ status }: DiffStatusLabelProps) {
   return (
     <div
       className={cn(
-        'pointer-events-none absolute -top-[22px] left-2 z-40 rounded-sm px-1.5 py-0.5 text-xs leading-[14px] font-medium',
+        'pointer-events-none absolute -top-6 left-2 z-40 rounded-md px-1.5 py-0.5 text-caption leading-4 font-medium',
         DIFF_LABEL_CLASS[status]
       )}
     >

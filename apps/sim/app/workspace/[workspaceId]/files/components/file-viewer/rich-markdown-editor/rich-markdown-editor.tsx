@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { Chip, cn, toast } from '@sim/emcn'
 import { FILE_DOC_SEED } from '@sim/realtime-protocol/file-doc'
+import { formatCount } from '@sim/utils/formatting'
 import { PASTE_LIMITS, PASTE_RENDER_THRESHOLDS, utf8ByteLength } from '@sim/utils/paste'
 import type { Extensions, JSONContent, Range } from '@tiptap/core'
 import { isChangeOrigin } from '@tiptap/extension-collaboration'
@@ -26,10 +27,11 @@ import {
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
 import { type FileTextEncoding, restoreByteOrderMark } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
-import { inter } from '@/app/_styles/fonts/inter/inter'
-import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar/find-bar'
 import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
-import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
+import {
+  FileFindBar,
+  FindButton,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
 import {
   FILE_LOAD_FAILED,
   PreviewError,
@@ -93,6 +95,7 @@ import {
   firstHeadingTitle,
   isSelectionInLeadingHeading,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/title-heading'
+import { SaveConflictNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/save-conflict-notice'
 import { TextEditor } from '@/app/workspace/[workspaceId]/files/components/file-viewer/text-editor'
 import { useEditableFileContent } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-editable-file-content'
 import { useSelectionCopyBridge } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-selection-copy-bridge'
@@ -105,10 +108,10 @@ import type { SaveStatus } from '@/hooks/use-autosave'
 import { useFileContentSource } from '@/hooks/use-file-content-source'
 import type { ChatContext } from '@/stores/panel'
 import '@sim/emcn/components/code/code.css'
-import '@/app/workspace/[workspaceId]/files/components/file-viewer/document-table.css'
+import '@/app/_styles/prose.css'
 import '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-editor.css'
 
-const PLACEHOLDER = "Write something, or press '/' for commands..."
+const PLACEHOLDER = "Write something, or press '/' for commands…"
 
 const EXTENSIONS = createMarkdownEditorExtensions({
   placeholder: PLACEHOLDER,
@@ -122,23 +125,22 @@ const STREAM_REPARSE_THROTTLE_MS = 120
 function warnRichMarkdownPasteLimit(reason?: 'paste' | 'formatting') {
   if (reason === 'formatting') {
     toast.warning('Pasted without automatic formatting', {
-      description: 'The formatted text would be too large for this editor.',
+      description: 'The formatted text would be too large for this editor',
     })
     return
   }
   toast.warning('Paste is too large', {
-    description: `This editor supports up to ${PASTE_RENDER_THRESHOLDS.ENHANCED_TEXT_CHARACTERS.toLocaleString()} characters. Use the source editor for larger documents.`,
+    description: `Keep this under ${formatCount(PASTE_RENDER_THRESHOLDS.ENHANCED_TEXT_CHARACTERS)} characters`,
   })
 }
 
 /**
- * The editor's reading column — the centered, padded surface both the live editor and the read-only
- * {@link ReadOnlyPlaceholder} render into, so the two are geometrically identical and the placeholder →
- * live swap never reflows. Shared as one constant to keep them in lockstep.
+ * The editor's surface on the page's text edge, as wide as every other file kind — the surface both
+ * the live editor and the read-only {@link ReadOnlyPlaceholder} render into, so the two are
+ * geometrically identical and the placeholder → live swap never reflows.
  */
 const EDITOR_SURFACE_CLASS = cn(
-  'mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-8 py-6 selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)] dark:selection:bg-[var(--selection-dark)] dark:selection:text-white',
-  inter.variable
+  'flex w-full flex-1 flex-col px-4 py-6 selection:bg-[var(--selection-bg)] selection:text-[var(--text-primary)] md:px-page-inline'
 )
 
 /** ProseMirror block positions do not correspond to markdown source line numbers. */
@@ -190,7 +192,7 @@ function ReadOnlyPlaceholder({ content, file, workspaceId }: ReadOnlyPlaceholder
     content,
     editorProps: {
       attributes: {
-        class: 'rich-markdown-nodes rich-markdown-prose',
+        class: 'rich-markdown-nodes sim-prose sim-prose-document',
         'aria-label': 'Document preview',
         role: 'textbox',
         'aria-multiline': 'true',
@@ -416,7 +418,9 @@ function RichMarkdownSurface({
     <>
       {canEdit && isUnsupportedEncoding && <FileEncodingNotice />}
       {hasConflict && (
-        <FileSaveConflict
+        <SaveConflictNotice
+          fileId={file.id}
+          fileName={file.name}
           isReloading={isReloading}
           reloadLatestContent={reloadLatestContent}
           downloadDraft={downloadDraft}
@@ -744,7 +748,7 @@ export function LoadedRichMarkdownEditor({
         if (editor.isDestroyed || !editor.isEditable || batch.controller.signal.aborted) break
         const anchor = anchors[index]
         if (!anchor || findImageUpload(editor, anchor) === null) continue
-        batch.toastId = toast.info(`Uploading "${image.name}"...`, { duration: 0 })
+        batch.toastId = toast.info(`Uploading "${image.name}"…`, { duration: 0 })
         const result = await uploadFile
           .mutateAsync({
             workspaceId,
@@ -765,7 +769,7 @@ export function LoadedRichMarkdownEditor({
             fallback ? resolveImageFileFallback(fallback, result.file.url) : undefined
           )
           if (!inserted && !editor.isDestroyed) {
-            toast.info('The image was uploaded but not inserted.')
+            toast.info('The image was uploaded but not inserted')
           }
         } else {
           removeImageUpload(editor, anchor)
@@ -825,7 +829,7 @@ export function LoadedRichMarkdownEditor({
     content: initialContent,
     editorProps: {
       attributes: {
-        class: 'rich-markdown-nodes rich-markdown-prose',
+        class: 'rich-markdown-nodes sim-prose sim-prose-document',
         'aria-label': `${file.name} document body`,
         role: 'textbox',
         'aria-multiline': 'true',
@@ -1382,7 +1386,8 @@ export function LoadedRichMarkdownEditor({
    * "No results" for text the user can see. Declining the shortcut hands it back to the browser, whose
    * native find reads the rendered placeholder correctly; it becomes ours once the seed lands.
    */
-  const find = useMarkdownFind({ editor, enabled: enableFind && !showPlaceholder })
+  const surfaceRef = useRef<HTMLDivElement>(null)
+  const find = useMarkdownFind({ editor, enabled: enableFind && !showPlaceholder, surfaceRef })
   const replaceControls = useMemo(
     () =>
       isEditable
@@ -1409,11 +1414,12 @@ export function LoadedRichMarkdownEditor({
   return (
     // The find bar is a sibling of the scroller, not a child: pinned inside `containerRef` it would
     // scroll away with the document the moment stepping moved the view.
-    <div className='relative flex min-h-0 flex-1 flex-col'>
+    <div ref={surfaceRef} className='relative flex min-h-0 flex-1 flex-col'>
+      {enableFind && !showPlaceholder && <FindButton onOpen={find.open} />}
       {canEdit && !isStreaming && settled?.verdict === false && onEditSource && (
         <div
           role='status'
-          className='flex items-center gap-2 border-b border-[var(--border)] px-4 py-2 text-small text-[var(--text-muted)]'
+          className='flex items-center gap-2 border-b border-[var(--border)] px-4 py-2 text-sm text-[var(--text-muted)]'
         >
           <p className='flex-1'>Edit this document as source because of its size or content.</p>
           <Chip onClick={onEditSource}>Edit source</Chip>
@@ -1425,22 +1431,7 @@ export function LoadedRichMarkdownEditor({
           failure={collaboration?.provider?.joinError ?? null}
         />
       )}
-      {find.isOpen && (
-        <FindBar
-          ariaLabel='Find in document'
-          query={find.query}
-          onQueryChange={find.setQuery}
-          onNext={find.next}
-          onPrev={find.prev}
-          onClose={find.close}
-          count={find.count}
-          currentIndex={find.currentIndex}
-          truncated={find.truncated}
-          isLoading={false}
-          inputRef={find.inputRef}
-          replace={replaceControls}
-        />
-      )}
+      <FileFindBar find={find} replace={replaceControls} />
       <div
         ref={containerRef}
         className={cn('relative flex flex-1 flex-col overflow-y-auto', isEditable && 'cursor-text')}
@@ -1471,9 +1462,7 @@ export function LoadedRichMarkdownEditor({
             input.value = ''
             if (images.length === 0) return
             if (range === null) {
-              toast.info(
-                'The insertion location changed. Choose a new location and select the image again.'
-              )
+              toast.info('The insertion point moved; select the image again')
               return
             }
             void insertImagesRef.current(images, range)

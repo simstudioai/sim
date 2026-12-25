@@ -11,6 +11,7 @@ import {
   VARIABLE_OPERATIONS,
   WORKFLOW_OPERATIONS,
 } from '@sim/realtime-protocol/constants'
+import { formatCount } from '@sim/utils/formatting'
 import { generateId } from '@sim/utils/id'
 import type { BlockRetryConfig } from '@sim/workflow-types/workflow'
 import {
@@ -727,7 +728,7 @@ export function useCollaborativeWorkflow() {
         }
       } catch (error) {
         logger.error(`Failed to fetch workflow data after ${reason}`, { error })
-        failLatestReconciliation('Failed to load the latest changes. Refresh and try again.')
+        failLatestReconciliation("Couldn't load the latest changes. Refresh the page")
         return false
       }
 
@@ -738,7 +739,7 @@ export function useCollaborativeWorkflow() {
 
       if (!workflowState) {
         logger.error(`No state found in workflow data after ${reason}`, { workflowId })
-        failLatestReconciliation('Failed to load the latest changes. Refresh and try again.')
+        failLatestReconciliation("Couldn't load the latest changes. Refresh the page")
         return false
       }
 
@@ -902,7 +903,7 @@ export function useCollaborativeWorkflow() {
             diffStore.clearExternalUpdatePending(workflowId)
             diffStore.setWorkflowReconciliationError(
               workflowId,
-              'Failed to save your changes, so the latest updates were not loaded.'
+              "Couldn't save your changes, so the latest updates weren't loaded"
             )
             return
           }
@@ -1122,20 +1123,22 @@ export function useCollaborativeWorkflow() {
 
       if (conflict?.reason === 'empty') {
         logger.error('Cannot rename block to empty name')
-        toast.error('Block name cannot be empty')
+        toast.error("Couldn't rename block", { description: 'Enter a name' })
         return { success: false, error: 'Block name cannot be empty' }
       }
 
       if (conflict?.reason === 'reserved') {
         logger.error(`Cannot rename block to reserved name: "${trimmedName}"`)
-        toast.error(`"${trimmedName}" is a reserved name`)
+        toast.error("Couldn't rename block", { description: `"${trimmedName}" is a reserved name` })
         return { success: false, error: `"${trimmedName}" is a reserved name` }
       }
 
       if (conflict?.reason === 'duplicate') {
         const conflictName = currentBlocks[conflict.conflictingBlockId as string].name
         logger.error(`Cannot rename block to "${trimmedName}" - conflicts with "${conflictName}"`)
-        toast.error(`Block name "${trimmedName}" already exists`)
+        toast.error("Couldn't rename block", {
+          description: `Block name "${trimmedName}" already exists`,
+        })
         return { success: false, error: `Block name "${trimmedName}" already exists` }
       }
 
@@ -1323,21 +1326,6 @@ export function useCollaborativeWorkflow() {
       logger.debug('Batch updated parent for blocks', { updateCount: updates.length })
     },
     [isBaselineDiffView, undoRedo, addToQueue, activeWorkflowId, session?.user?.id]
-  )
-
-  const collaborativeToggleBlockAdvancedMode = useCallback(
-    (id: string) => {
-      const block = useWorkflowStore.getState().blocks[id]
-      if (!block) return
-      const newAdvancedMode = !block.advancedMode
-      executeQueuedOperation(
-        BLOCK_OPERATIONS.UPDATE_ADVANCED_MODE,
-        OPERATION_TARGETS.BLOCK,
-        { id, advancedMode: newAdvancedMode },
-        () => useWorkflowStore.getState().setBlockAdvancedMode(id, newAdvancedMode)
-      )
-    },
-    [executeQueuedOperation]
   )
 
   const collaborativeSetBlockErrorEnabled = useCallback(
@@ -2191,9 +2179,9 @@ export function useCollaborativeWorkflow() {
         Object.keys(existingBlocks).length + newBlockCount > MAX_WORKFLOW_BLOCKS ||
         validEdges.length > MAX_WORKFLOW_EDGES
       ) {
-        toast.error(
-          `A workflow can hold up to ${MAX_WORKFLOW_BLOCKS.toLocaleString()} blocks, and one paste up to ${MAX_WORKFLOW_EDGES.toLocaleString()} connections`
-        )
+        toast.error("Couldn't paste", {
+          description: `A workflow can hold up to ${formatCount(MAX_WORKFLOW_BLOCKS)} blocks, and one paste up to ${formatCount(MAX_WORKFLOW_EDGES)} connections`,
+        })
         return false
       }
 
@@ -2334,7 +2322,6 @@ export function useCollaborativeWorkflow() {
     collaborativeUpdateBlockName,
     collaborativeBatchToggleBlockEnabled,
     collaborativeBatchUpdateParent,
-    collaborativeToggleBlockAdvancedMode,
     collaborativeSetBlockErrorEnabled,
     collaborativeSetBlockRetry,
     collaborativeSetBlockCanonicalMode,

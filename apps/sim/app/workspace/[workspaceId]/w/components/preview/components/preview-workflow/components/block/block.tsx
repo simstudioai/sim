@@ -57,9 +57,6 @@ import { useVariablesStore } from '@/stores/variables/store'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 import { TRIGGER_REGISTRY } from '@/triggers/registry'
 
-/** Execution status for blocks in preview mode */
-type ExecutionStatus = 'success' | 'error' | 'not-executed'
-
 /** Subblock value structure matching workflow state */
 interface SubBlockValueEntry {
   value: unknown
@@ -72,9 +69,8 @@ interface SubBlockValueEntry {
 const HANDLE_STYLES = {
   horizontal: 'border-none! bg-[var(--surface-7)]! h-5! w-[7px]! rounded-xs!',
   right:
-    'z-[10]! border-none! bg-[var(--workflow-edge)]! h-5! w-[7px]! rounded-r-[2px]! rounded-l-none!',
-  error:
-    'z-[10]! border-none! bg-[var(--text-error)]! h-[7px]! w-6! rounded-b-[2px]! rounded-t-none!',
+    'z-10! border-none! bg-[var(--workflow-edge)]! h-5! w-[7px]! rounded-r-xs! rounded-l-none!',
+  error: 'z-10! border-none! bg-[var(--text-error)]! h-[7px]! w-6! rounded-b-xs! rounded-t-none!',
 } as const
 
 /** Reusable style object for error handles positioned at bottom-right */
@@ -96,8 +92,6 @@ interface WorkflowPreviewBlockData extends Record<string, unknown> {
   enabled?: boolean
   /** Whether this block is selected in preview mode */
   isPreviewSelected?: boolean
-  /** Execution status for highlighting error/success states */
-  executionStatus?: ExecutionStatus
   /** Subblock values from the workflow state */
   subBlockValues?: Record<string, SubBlockValueEntry | unknown>
   /**
@@ -268,7 +262,6 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
     isTrigger = false,
     enabled = true,
     isPreviewSelected = false,
-    executionStatus,
     subBlockValues,
     errorEnabled = false,
     hasErrorConnection = false,
@@ -443,8 +436,6 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
   const hasSubBlocks = visibleSubBlocks.length > 0
   const hasContentBelowHeader = !isBranchBlock && (sentenceSegments !== null || hasSubBlocks)
 
-  const hasError = executionStatus === 'error'
-  const hasSuccess = executionStatus === 'success'
   const isRemoved = diffStatus === 'removed'
 
   return (
@@ -459,7 +450,7 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
     >
       {/* Comparison label above the card */}
       {diffStatus && <DiffStatusLabel status={diffStatus} />}
-      {/* Selection ring overlay (takes priority over execution rings) */}
+      {/* Selection ring overlay */}
       {isPreviewSelected && (
         <div className='pointer-events-none absolute inset-0 z-40 rounded-2xl ring-[1.5px] ring-[var(--text-secondary)]' />
       )}
@@ -471,14 +462,6 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
             DIFF_RING_CLASS[diffStatus]
           )}
         />
-      )}
-      {/* Success ring overlay (only shown if not selected) */}
-      {!isPreviewSelected && hasSuccess && (
-        <div className='pointer-events-none absolute inset-0 z-40 rounded-2xl ring-[1.5px] ring-[var(--brand-accent)]' />
-      )}
-      {/* Error ring overlay (only shown if not selected) */}
-      {!isPreviewSelected && hasError && (
-        <div className='pointer-events-none absolute inset-0 z-40 rounded-2xl ring-[1.5px] ring-[var(--text-error)]' />
       )}
 
       {/* Target handle - not shown for triggers/starters */}
@@ -637,7 +620,6 @@ function shouldSkipPreviewBlockRender(
     prevProps.data.isTrigger !== nextProps.data.isTrigger ||
     prevProps.data.enabled !== nextProps.data.enabled ||
     prevProps.data.isPreviewSelected !== nextProps.data.isPreviewSelected ||
-    prevProps.data.executionStatus !== nextProps.data.executionStatus ||
     prevProps.data.errorEnabled !== nextProps.data.errorEnabled ||
     prevProps.data.hasErrorConnection !== nextProps.data.hasErrorConnection ||
     prevProps.data.lightweight !== nextProps.data.lightweight ||
@@ -681,6 +663,5 @@ function shouldSkipPreviewBlockRender(
  * - Renders block header, subblock values, and connection handles
  * - Supports condition, router, and standard block types
  * - Shows error handles for non-trigger blocks
- * - Displays execution status via colored ring overlays
  */
 export const PreviewBlock = memo(WorkflowPreviewBlockInner, shouldSkipPreviewBlockRender)

@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip, ChipSelect, SimWordmark } from '@sim/emcn'
+import { Chip, ChipDropdown, SimWordmark } from '@sim/emcn'
 import { ChevronLeft } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import {
@@ -36,14 +36,14 @@ export function SettingsMobileNavigation<Section extends SettingsSection>({
   return (
     <nav
       aria-label='Settings navigation'
-      className='flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2 md:hidden'
+      className='flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2 lg:hidden'
     >
       {SETTINGS_PLANE_CHROME[plane].showWordmark ? (
         <button
           type='button'
           aria-label='Sim home'
           onClick={() => requestLeave(() => window.location.assign(LANDING_HREF))}
-          className='flex min-h-11 shrink-0 items-center px-2 transition-opacity hover-hover:opacity-70'
+          className='flex min-h-11 shrink-0 items-center rounded-md px-2 transition-colors hover-hover:bg-[var(--surface-hover)]'
         >
           <SimWordmark />
         </button>
@@ -55,7 +55,7 @@ export function SettingsMobileNavigation<Section extends SettingsSection>({
           Back
         </Chip>
       )}
-      <ChipSelect
+      <ChipDropdown
         value={selectedSection}
         options={items.map((item) => ({ value: item.id, label: item.label, icon: item.icon }))}
         onChange={(value) => {
@@ -64,9 +64,9 @@ export function SettingsMobileNavigation<Section extends SettingsSection>({
           requestLeave(() => navigateToSection(item.id, hrefForSection(item.id)))
         }}
         align='end'
-        modal={false}
         searchable
         className='max-w-full min-w-0'
+        matchTriggerWidth={false}
       />
     </nav>
   )

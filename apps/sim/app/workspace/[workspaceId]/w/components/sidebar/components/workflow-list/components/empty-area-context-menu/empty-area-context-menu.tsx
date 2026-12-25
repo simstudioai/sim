@@ -1,6 +1,7 @@
 'use client'
 
-import { Popover, PopoverAnchor, PopoverContent, PopoverItem } from '@sim/emcn'
+import { PositionedMenu } from '@sim/emcn'
+import { FolderPlus, Plus } from '@sim/emcn/icons'
 
 interface EmptyAreaContextMenuProps {
   /**
@@ -35,6 +36,8 @@ interface EmptyAreaContextMenuProps {
    * Whether create folder is disabled
    */
   disableCreateFolder?: boolean
+  /** Set while the connection pauses editing: both items stay, disabled with this reason. */
+  editPausedReason?: string
 }
 
 /**
@@ -50,38 +53,30 @@ export function EmptyAreaContextMenu({
   onCreateFolder,
   disableCreateWorkflow = false,
   disableCreateFolder = false,
+  editPausedReason,
 }: EmptyAreaContextMenuProps) {
   return (
-    <Popover open={isOpen} onOpenChange={(open) => !open && onClose()} size='sm'>
-      <PopoverAnchor
-        style={{
-          position: 'fixed',
-          left: `${position.x}px`,
-          top: `${position.y}px`,
-          width: '1px',
-          height: '1px',
-        }}
-      />
-      <PopoverContent ref={menuRef} align='start' side='bottom' sideOffset={4}>
-        <PopoverItem
-          disabled={disableCreateWorkflow}
-          onClick={() => {
-            onCreateWorkflow()
-            onClose()
-          }}
-        >
-          Create workflow
-        </PopoverItem>
-        <PopoverItem
-          disabled={disableCreateFolder}
-          onClick={() => {
-            onCreateFolder()
-            onClose()
-          }}
-        >
-          Create folder
-        </PopoverItem>
-      </PopoverContent>
-    </Popover>
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      ref={menuRef}
+      actions={() => [
+        {
+          label: 'New workflow',
+          icon: Plus,
+          disabled: Boolean(editPausedReason) || disableCreateWorkflow,
+          disabledReason: editPausedReason,
+          onSelect: onCreateWorkflow,
+        },
+        {
+          label: 'New folder',
+          icon: FolderPlus,
+          disabled: Boolean(editPausedReason) || disableCreateFolder,
+          disabledReason: editPausedReason,
+          onSelect: onCreateFolder,
+        },
+      ]}
+    />
   )
 }

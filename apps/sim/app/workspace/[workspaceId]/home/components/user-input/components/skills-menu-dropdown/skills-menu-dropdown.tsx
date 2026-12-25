@@ -1,15 +1,15 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  dropdownMenuRowClass,
-  DropdownMenuTrigger,
-} from '@sim/emcn'
+import { DropdownMenu, DropdownMenuContent, MENU_STYLES, MenuLoadingRow } from '@sim/emcn'
 import { AgentSkillsIcon, McpIcon } from '@/components/icons'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
+import {
+  CaretMenuAnchor,
+  CursorRow,
+  restoreComposerCaret,
+  useCursorRowInView,
+} from '@/app/workspace/[workspaceId]/home/components/user-input/components/caret-menu'
 import type { McpServer } from '@/hooks/queries/mcp'
 import type { SkillOption } from '@/hooks/queries/skills'
 
@@ -159,14 +159,7 @@ export const SkillsMenuDropdown = React.memo(
       setActiveIndex(0)
     }, [slashQuery])
 
-    // Sync DOM scroll to the keyboard-highlighted row.
-    useEffect(() => {
-      if (filteredItems.length === 0) return
-      const row = contentRef.current?.querySelector<HTMLElement>(
-        `[data-filtered-idx="${activeIndex}"]`
-      )
-      row?.scrollIntoView({ block: 'nearest' })
-    }, [activeIndex, filteredItems])
+    useCursorRowInView(contentRef, activeIndex, filteredItems)
 
     const handleOpenChange = (isOpen: boolean) => {
       setOpen(isOpen)
@@ -174,17 +167,6 @@ export const SkillsMenuDropdown = React.memo(
         setAnchorPos(null)
         setActiveIndex(0)
         onClose()
-      }
-    }
-
-    const handleCloseAutoFocus = (e: Event) => {
-      e.preventDefault()
-      const textarea = textareaRef.current
-      if (!textarea) return
-      textarea.focus()
-      if (pendingCursorRef.current !== null) {
-        textarea.setSelectionRange(pendingCursorRef.current, pendingCursorRef.current)
-        pendingCursorRef.current = null
       }
     }
 
@@ -196,12 +178,7 @@ export const SkillsMenuDropdown = React.memo(
 
     return (
       <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-        <DropdownMenuTrigger asChild>
-          <div
-            className='pointer-events-none fixed size-0'
-            style={{ left: anchorPos?.left ?? 0, top: anchorPos?.top ?? 0 }}
-          />
-        </DropdownMenuTrigger>
+        <CaretMenuAnchor anchor={anchorPos} />
         <DropdownMenuContent
           ref={contentRef}
           align='start'
@@ -209,46 +186,41 @@ export const SkillsMenuDropdown = React.memo(
           sideOffset={8}
           avoidCollisions
           collisionPadding={8}
-          className='flex max-w-[min(300px,calc(100vw-32px))] flex-col overflow-hidden'
-          onCloseAutoFocus={handleCloseAutoFocus}
+          width='menu'
+          className='flex max-w-[calc(100vw-32px)] flex-col overflow-hidden'
+          onCloseAutoFocus={restoreComposerCaret(textareaRef, pendingCursorRef)}
           onOpenAutoFocus={handleOpenAutoFocus}
         >
           <div className='min-h-0 flex-1 overflow-y-auto overscroll-none'>
             {filteredItems.length > 0 ? (
               filteredItems.map((target, index) => {
-                const isActive = index === activeIndex
                 const McpServerIcon =
                   target.kind === 'mcp' && target.item.managedConnectorId
                     ? getManagedMcpConnectorIcon(target.item.managedConnectorId)
                     : McpIcon
                 return (
-                  <button
+                  <CursorRow
                     key={`${target.kind}:${target.kind === 'skill' ? target.item.workspaceId : ''}:${target.item.id}`}
-                    type='button'
-                    role='menuitem'
-                    data-filtered-idx={index}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onClick={() => handleSelect(target)}
-                    className={cn(
-                      dropdownMenuRowClass,
-                      'w-full text-left',
-                      /* `activeIndex` is the cursor, not a selection — hover surface. */
-                      isActive && 'bg-[var(--surface-hover)]'
-                    )}
+                    index={index}
+                    active={index === activeIndex}
+                    onHighlight={setActiveIndex}
+                    onSelect={() => handleSelect(target)}
                   >
                     {target.kind === 'skill' ? <AgentSkillsIcon /> : <McpServerIcon />}
                     <span>{target.item.name}</span>
                     {target.kind === 'skill' && target.item.workspaceName && (
-                      <span className='ml-auto text-xs text-[var(--text-muted)]'>
+                      <span className='ml-auto text-caption leading-4.5 text-[var(--text-muted)]'>
                         {target.item.workspaceName}
                       </span>
                     )}
-                  </button>
+                  </CursorRow>
                 )
               })
+            ) : isLoading ? (
+              <MenuLoadingRow />
             ) : (
-              <div className='flex h-[28px] items-center justify-center px-2 text-caption text-[var(--text-muted)]'>
-                {isLoading ? 'Loading skills' : 'No skills or MCP servers'}
+              <div className={MENU_STYLES.empty}>
+                {slashQuery?.trim() ? 'No matching skills' : 'No skills yet'}
               </div>
             )}
           </div>

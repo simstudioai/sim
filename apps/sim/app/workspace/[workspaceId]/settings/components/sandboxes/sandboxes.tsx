@@ -1,42 +1,45 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { ChipConfirmModal, toast } from '@sim/emcn'
-import { ArrowLeft, Plus } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import { ActivityRow, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
+import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
-import { useQueryState } from 'nuqs'
 import { CodeIcon } from '@/components/icons'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import { QueryLoadError } from '@/components/resource-states'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { SandboxDependencyIssue } from '@/lib/api/contracts/sandboxes'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   SandboxEditor,
   SandboxStatus,
 } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/components/sandbox-editor'
 import {
+  sandboxCreateParam,
   sandboxIdParam,
-  sandboxIdUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/search-params'
 import {
   canRetrySandboxBuild,
   draftFromSandbox,
   emptyDraft,
   extractIssues,
-  SANDBOX_UPGRADE_DESCRIPTION,
+  SANDBOX_DELETE_CONFIRM_TEXT,
   SANDBOX_UPGRADE_TITLE,
-  sandboxDeleteConfirmText,
+  sandboxContentsSummary,
   type SandboxDraft,
   toSubmittedLines,
 } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/utils'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
@@ -47,36 +50,48 @@ import {
   useUpdateSandbox,
 } from '@/hooks/queries/sandboxes'
 
+/** The draft owner while the create form is open, which has no record id yet. */
+const CREATE_DRAFT_OWNER = 'create'
+
 export function Sandboxes() {
   const params = useParams()
   const workspaceId = params.workspaceId as string
 
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const [selectedId, setSelectedId] = useQueryState(sandboxIdParam.key, {
-    ...sandboxIdParam.parser,
-    ...sandboxIdUrlKeys,
+  const subview = useSettingsSubview({
+    idParam: sandboxIdParam.key,
+    createParam: sandboxCreateParam.key,
   })
+  const selectedId = subview.id
 
-  const { data, isLoading, error } = useSandboxes(workspaceId)
+  const sandboxesQuery = useSandboxes(workspaceId)
+  const { isLoading, isFetching, error, refetch } = sandboxesQuery
+  const data = readableData(sandboxesQuery)
   const createSandbox = useCreateSandbox()
   const updateSandbox = useUpdateSandbox()
   const deleteSandbox = useDeleteSandbox()
 
   const permissions = useUserPermissionsContext()
   const canAdmin = canMutateWorkspaceSettingsSection('sandboxes', permissions)
+  const hasAdminRole = canMutateWorkspaceSettingsSection(
+    'sandboxes',
+    workspaceRoleCapabilities(permissions)
+  )
+  const { editPausedReason } = permissions
 
   const [draft, setDraft] = useState<SandboxDraft | null>(null)
   const [dependencyIssues, setDependencyIssues] = useState<SandboxDependencyIssue[]>([])
   const [systemPackageIssues, setSystemPackageIssues] = useState<SandboxDependencyIssue[]>([])
-  const [isCreating, setIsCreating] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const isCreating = subview.creating && canAdmin
 
   // The draft belongs to whatever was open when it was typed. Browser Back
-  // clears `selectedId` without going through `closeEditor`, so without this the
+  // changes the sub-view without going through `closeEditor`, so without this the
   // next sandbox opened would render — and save — the previous one's edits.
-  const [draftOwnerId, setDraftOwnerId] = useState<string | null>(null)
-  if (draftOwnerId !== selectedId) {
-    setDraftOwnerId(selectedId)
+  const draftOwner = isCreating ? CREATE_DRAFT_OWNER : selectedId
+  const [draftOwnerId, setDraftOwnerId] = useState<string | null>(draftOwner)
+  if (draftOwnerId !== draftOwner) {
+    setDraftOwnerId(draftOwner)
     if (draft) {
       setDraft(null)
       setDependencyIssues([])
@@ -86,11 +101,6 @@ export function Sandboxes() {
     // the modal without closing it, so leaving this set would re-open it against
     // whichever sandbox is selected next — and delete that one instead.
     setShowDeleteConfirm(false)
-    // Creating and having one open are mutually exclusive, and history can land on
-    // a sandbox while create mode is still set — Forward after starting a new one.
-    // Leaving both on renders an empty "New sandbox" form whose Delete still points
-    // at the restored sandbox.
-    if (selectedId) setIsCreating(false)
   }
 
   const sandboxes = data?.sandboxes ?? []
@@ -134,10 +144,8 @@ export function Sandboxes() {
 
   const closeEditor = useCallback(() => {
     discardDraft()
-    setIsCreating(false)
-    // Opening pushed a history entry; closing must not push another.
-    void setSelectedId(null, { history: 'replace' })
-  }, [discardDraft, setSelectedId])
+    subview.close()
+  }, [discardDraft, subview])
 
   const handleSave = useCallback(async () => {
     setDependencyIssues([])
@@ -151,11 +159,14 @@ export function Sandboxes() {
     }
     try {
       if (isCreating) {
-        await createSandbox.mutateAsync({ workspaceId, ...body })
+        // The mutation settles after the list refetch, so the new record resolves on arrival.
+        const { sandbox } = await createSandbox.mutateAsync({ workspaceId, ...body })
+        discardDraft()
+        subview.showCreated(sandbox.id)
       } else if (selected) {
         await updateSandbox.mutateAsync({ workspaceId, sandboxId: selected.id, ...body })
+        discardDraft()
       }
-      closeEditor()
     } catch (error) {
       const lineIssues = extractIssues(error)
       if (lineIssues) {
@@ -163,19 +174,23 @@ export function Sandboxes() {
         setSystemPackageIssues(lineIssues.field === 'systemPackages' ? lineIssues.issues : [])
         return
       }
-      toast.error(getErrorMessage(error, 'Failed to save sandbox'))
+      toastError("Couldn't save sandbox", error)
     }
-  }, [current, isCreating, selected, workspaceId, createSandbox, updateSandbox, closeEditor])
+  }, [
+    current,
+    isCreating,
+    selected,
+    workspaceId,
+    createSandbox,
+    updateSandbox,
+    discardDraft,
+    subview,
+  ])
 
   const handleDelete = useCallback(
     async (sandbox: Sandbox) => {
-      setShowDeleteConfirm(false)
-      try {
-        await deleteSandbox.mutateAsync({ workspaceId, sandboxId: sandbox.id })
-        if (selectedId === sandbox.id) closeEditor()
-      } catch (error) {
-        toast.error(getErrorMessage(error, 'Failed to delete sandbox'))
-      }
+      await deleteSandbox.mutateAsync({ workspaceId, sandboxId: sandbox.id })
+      if (selectedId === sandbox.id) closeEditor()
     },
     [deleteSandbox, workspaceId, selectedId, closeEditor]
   )
@@ -202,7 +217,7 @@ export function Sandboxes() {
       })
       toast.success('Sandbox build queued')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to retry sandbox build'))
+      toastError("Couldn't retry the build", error)
     }
   }, [
     canAdmin,
@@ -229,31 +244,24 @@ export function Sandboxes() {
   }, [sandboxes, searchTerm])
 
   if (isLoading) {
-    return (
-      <SettingsPanel>
-        <SettingsEmptyState>Loading sandboxes...</SettingsEmptyState>
-      </SettingsPanel>
-    )
+    return <SettingsPanel />
   }
 
+  const loadError = error && (
+    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load sandboxes" />
+  )
+
   if (error && data === undefined) {
-    return (
-      <SettingsPanel>
-        <SettingsEmptyState>
-          {getErrorMessage(error, 'Failed to load sandboxes')}
-        </SettingsEmptyState>
-      </SettingsPanel>
-    )
+    return <SettingsPanel>{loadError}</SettingsPanel>
   }
 
   if (!entitled) {
     return (
       <SettingsPanel>
-        <SettingsUpgradeNotice
-          title={SANDBOX_UPGRADE_TITLE}
-          description={SANDBOX_UPGRADE_DESCRIPTION}
-          canUpgrade={canAdmin}
-        />
+        {loadError}
+        <SettingsSection label='Plan'>
+          <SettingsUpgradeNotice title={SANDBOX_UPGRADE_TITLE} canUpgrade={hasAdminRole} />
+        </SettingsSection>
       </SettingsPanel>
     )
   }
@@ -265,33 +273,31 @@ export function Sandboxes() {
       <>
         <SettingsPanel
           title={isCreating ? 'New sandbox' : (selected?.name ?? 'Sandbox')}
-          description='Dependencies, system packages, and managed CLI tools available to your Function blocks.'
-          back={{
-            text: 'Sandboxes',
-            icon: ArrowLeft,
-            onSelect: () => guard.guardBack(closeEditor),
-          }}
+          back={{ onSelect: () => guard.guardBack(closeEditor) }}
           actions={[
-            ...saveDiscardActions({
-              dirty: isDirty,
-              saving,
-              onSave: () => void handleSave(),
-              onDiscard: discardDraft,
-              saveDisabled: !canAdmin || current.name.trim().length === 0,
-              creating: isCreating,
-            }),
-            ...(selected && canAdmin
+            ...(hasAdminRole
+              ? saveDiscardActions({
+                  dirty: isDirty,
+                  saving,
+                  onSave: () => void handleSave(),
+                  onDiscard: discardDraft,
+                  saveDisabled: current.name.trim().length === 0 || Boolean(editPausedReason),
+                  saveTooltip: editPausedReason,
+                  creating: isCreating,
+                })
+              : []),
+            ...(selected && hasAdminRole
               ? [
-                  {
-                    id: 'delete',
-                    text: deleteSandbox.isPending ? 'Deleting...' : 'Delete',
-                    onSelect: () => setShowDeleteConfirm(true),
-                    disabled: deleteSandbox.isPending,
-                  },
+                  deleteAction(() => setShowDeleteConfirm(true), {
+                    label: deleteSandbox.isPending ? 'Deleting…' : 'Delete',
+                    disabled: deleteSandbox.isPending || Boolean(editPausedReason),
+                    disabledReason: editPausedReason,
+                  }),
                 ]
               : []),
           ]}
         >
+          {loadError}
           <SandboxEditor
             draft={current}
             onChange={setDraft}
@@ -303,7 +309,7 @@ export function Sandboxes() {
                 <SandboxStatus
                   sandbox={selected}
                   strategy={strategy}
-                  onRetry={canAdmin ? () => void handleRetry() : undefined}
+                  onRetry={hasAdminRole ? () => void handleRetry() : undefined}
                   retrying={updateSandbox.isPending}
                   retryDisabled={!canRetry}
                 />
@@ -316,10 +322,13 @@ export function Sandboxes() {
           <ChipConfirmModal
             open={showDeleteConfirm}
             onOpenChange={setShowDeleteConfirm}
-            srTitle='Delete sandbox'
-            title='Delete sandbox'
-            text={sandboxDeleteConfirmText(selected.name)}
-            confirm={{ label: 'Delete', onClick: () => void handleDelete(selected) }}
+            title={`Delete ${selected.name}`}
+            text={SANDBOX_DELETE_CONFIRM_TEXT}
+            confirm={{
+              label: 'Delete',
+              onClick: () => handleDelete(selected),
+              pendingLabel: 'Deleting…',
+            }}
           />
         )}
       </>
@@ -328,45 +337,42 @@ export function Sandboxes() {
 
   return (
     <SettingsPanel
-      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search sandboxes...' }}
+      search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search sandboxes…' }}
       actions={
-        canAdmin
+        hasAdminRole
           ? [
               {
-                text: 'New sandbox',
+                label: 'New sandbox',
                 icon: Plus,
                 variant: 'primary' as const,
-                onSelect: () => {
-                  setDraft(emptyDraft())
-                  setIsCreating(true)
-                  // Starting a new one is not editing the open one. Replace rather
-                  // than push: this is a mode switch, not a destination.
-                  void setSelectedId(null, { history: 'replace' })
-                },
+                disabled: Boolean(editPausedReason),
+                disabledReason: editPausedReason,
+                onSelect: subview.create,
               },
             ]
           : []
       }
     >
-      {filtered.length === 0 ? (
-        <SettingsEmptyState variant={searchTerm ? 'inline' : 'fill'}>
-          {searchTerm ? `No sandboxes found matching "${searchTerm}"` : 'No sandboxes yet'}
-        </SettingsEmptyState>
+      {loadError}
+      {filtered.length === 0 && searchTerm.trim() ? (
+        <EmptyLine>No matching sandboxes</EmptyLine>
       ) : (
-        <div className={RESOURCE_LIST_STACK}>
+        <SettingsList empty='No sandboxes yet'>
           {filtered.map((sandbox) => (
-            <SettingsResourceRow
+            <ActivityRow
               key={sandbox.id}
-              icon={<CodeIcon className='text-[var(--text-icon)]' />}
-              iconFilled
+              leading={<CodeIcon />}
               title={sandbox.name}
-              description={`${sandbox.language === 'python' ? 'Python' : 'JavaScript'} · ${sandbox.dependencies.length} ${sandbox.dependencies.length === 1 ? 'dependency' : 'dependencies'} · ${sandbox.systemPackages.length} ${sandbox.systemPackages.length === 1 ? 'system package' : 'system packages'} · ${sandbox.cliTools.length} ${sandbox.cliTools.length === 1 ? 'managed CLI' : 'managed CLIs'}`}
-              onClick={() => void setSelectedId(sandbox.id)}
-              clickLabel={`Open ${sandbox.name}`}
-              navigable
+              detail={[
+                sandbox.language === 'python' ? 'Python' : 'JavaScript',
+                sandboxContentsSummary(sandbox),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              onOpen={() => subview.open(sandbox.id)}
             />
           ))}
-        </div>
+        </SettingsList>
       )}
     </SettingsPanel>
   )

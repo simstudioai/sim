@@ -1,6 +1,6 @@
 'use client'
 
-import { Button } from '@sim/emcn'
+import { Chip } from '@sim/emcn'
 import { Download } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useRouter } from 'next/navigation'
@@ -8,7 +8,11 @@ import { contractUrl } from '@/lib/api/client/request'
 import { downloadWorkflowRunFileContract } from '@/lib/api/contracts/workflows'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { isUserFileWithMetadata } from '@/lib/core/utils/user-file'
-import { extractWorkspaceIdFromExecutionKey, getViewerUrl } from '@/lib/uploads/utils/file'
+import {
+  extractWorkspaceIdFromExecutionKey,
+  formatFileSize,
+  getViewerUrl,
+} from '@/lib/uploads/utils/file'
 import { isRunOutputFileKey } from '@/lib/workflows/executor/run-file-scope'
 
 const logger = createLogger('FileCards')
@@ -44,14 +48,6 @@ interface FileCardProps {
   isExecutionFile?: boolean
   run?: FileRun
   workspaceId?: string
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return `${Number.parseFloat((bytes / k ** i).toFixed(1))} ${sizes[i]}`
 }
 
 function FileCard({ file, isExecutionFile = false, run, workspaceId }: FileCardProps) {
@@ -119,27 +115,22 @@ function FileCard({ file, isExecutionFile = false, run, workspaceId }: FileCardP
   return (
     <div className='flex flex-col gap-1 rounded-md bg-[var(--surface-1)] px-2 py-1.5'>
       <div className='flex min-w-0 items-center justify-between gap-2'>
-        <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-secondary)]'>
+        <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'>
           {file.name}
         </span>
-        <span className='shrink-0 text-caption text-[var(--text-tertiary)]'>
+        <span className='shrink-0 text-caption text-[var(--text-muted)]'>
           {formatFileSize(file.size)}
         </span>
       </div>
 
       <div className='flex items-center justify-between'>
-        <span className='text-xs text-[var(--text-subtle)]'>
+        <span className='text-caption text-[var(--text-muted)]'>
           {file.type}
           {file.version === undefined ? '' : ` · v${file.version}`}
         </span>
-        <Button
-          variant='ghost'
-          className='h-[20px]! px-1.5! py-0! text-xs'
-          onClick={handleDownload}
-        >
-          <Download className='mr-1 size-[10px]' />
+        <Chip size='sm' leftIcon={Download} onClick={handleDownload}>
           Download
-        </Button>
+        </Chip>
       </div>
     </div>
   )
@@ -152,7 +143,7 @@ export function FileCards({ files, isExecutionFile = false, run, workspaceId }: 
 
   return (
     <div className='mt-1 flex flex-col gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-2 dark:bg-transparent'>
-      <span className='text-caption text-[var(--text-tertiary)]'>Files ({files.length})</span>
+      <span className='text-caption text-[var(--text-muted)]'>Files ({files.length})</span>
       {files.map((file, index) => (
         <FileCard
           key={file.id || `file-${index}`}

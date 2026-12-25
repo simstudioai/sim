@@ -13,3 +13,9 @@ export const ASSISTANT_IMAGE_ACCEPT_ATTRIBUTE = ASSISTANT_IMAGE_CONTENT_TYPES.jo
 export function isAssistantImageType(contentType: string): boolean {
   return ASSISTANT_IMAGE_CONTENT_TYPES.some((type) => type === contentType)
 }
+
+/**
+ * Toast id for the notice that a draft holds files Assistant can't take. The composer clears it
+ * once the last such file is removed, so the notice never outlives what it asks for.
+ */
+export const ASSISTANT_UNSUPPORTED_FILES_TOAST_ID = 'assistant-unsupported-files'

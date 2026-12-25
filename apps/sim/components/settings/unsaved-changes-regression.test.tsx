@@ -20,10 +20,9 @@ import {
   seedDeploymentShape,
 } from '@/lib/core/config/deployment-shape'
 import { useCredentialDetailForm } from '@/app/workspace/[workspaceId]/components/credential-detail/hooks/use-credential-detail-form'
-import * as workspacePermissions from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import * as workspacePermissions from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { Admin } from '@/app/workspace/[workspaceId]/settings/components/admin/admin'
 import { UsageLimitField } from '@/app/workspace/[workspaceId]/settings/components/billing/components/usage-limit-field/usage-limit-field'
-import { Mothership } from '@/app/workspace/[workspaceId]/settings/components/mothership/mothership'
 import { Sandboxes } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/sandboxes'
 import { ScimSection } from '@/ee/scim/components/scim-section'
 import { SessionPolicySettings } from '@/ee/session-policy/components/session-policy-settings'
@@ -35,6 +34,7 @@ import { ssoKeys } from '@/ee/sso/hooks/sso'
 import { Forks } from '@/ee/workspace-forking/components/forks'
 import { forkKeys } from '@/ee/workspace-forking/hooks/workspace-fork'
 import { useWorkspaceCredential } from '@/hooks/queries/credentials'
+import { type GeneralSettings, generalSettingsKeys } from '@/hooks/queries/current-user-data'
 import { forkAvailabilityKeys } from '@/hooks/queries/fork-availability'
 import { sandboxKeys } from '@/hooks/queries/sandboxes'
 import { scimKeys } from '@/hooks/queries/scim'
@@ -186,6 +186,8 @@ beforeEach(() => {
     canAdmin: true,
     canEdit: true,
     canRead: true,
+    hasAdminRole: true,
+    hasEditRole: true,
     userPermissions: 'admin',
   })
   useSettingsDirtyStore.getState().reset()
@@ -249,6 +251,15 @@ function click(text: string) {
     (node) => node.textContent?.trim() === text
   )
   if (!button) throw new Error(`Missing button ${text}`)
+  act(() => button.click())
+}
+
+/** Presses a user row's visible Impersonate button (a no-op while it is disabled). */
+function impersonate(email: string) {
+  const button = container.querySelector<HTMLButtonElement>(
+    `[aria-label="Impersonate for ${email}"], [aria-label="Switching… for ${email}"]`
+  )
+  if (!button) throw new Error('Impersonation rows did not load')
   act(() => button.click())
 }
 
@@ -403,7 +414,7 @@ it('protects a language-only new sandbox draft and clears protection on revert',
   )
   if (!trigger) throw new Error('Missing language trigger')
   act(() => trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
-  const option = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+  const option = [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find(
     (node) => node.textContent?.trim() === 'Python'
   )
   if (!option) throw new Error('Missing Python option')
@@ -416,7 +427,7 @@ it('protects a language-only new sandbox draft and clears protection on revert',
   act(() =>
     restoredTrigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
   )
-  const javascript = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+  const javascript = [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find(
     (node) => node.textContent?.trim() === 'JavaScript'
   )
   if (!javascript) throw new Error('Missing JavaScript option')
@@ -424,7 +435,7 @@ it('protects a language-only new sandbox draft and clears protection on revert',
   expectLeave(true)
 })
 
-it('protects a usage-limit edit before its debounce and permits equivalent numeric values', async () => {
+it('protects an uncommitted usage-limit edit and permits equivalent numeric values', async () => {
   await render(<UsageLimitField currentLimit={5} minimumLimit={5} canEdit context='user' />)
   expectLeave(true)
   edit('input[inputmode="numeric"]', '1000.0')
@@ -475,7 +486,7 @@ it('retains an authored usage limit after its optimistic update rolls back', asy
   expectLeave(true)
   edit('input[inputmode="numeric"]', '2000')
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(1001)
+    input('input[inputmode="numeric"]').dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
     await flushMicrotasks()
     await vi.advanceTimersByTimeAsync(1)
   })
@@ -559,7 +570,9 @@ it('blocks duplicate SSO submissions and changes while provider configuration is
     await vi.advanceTimersByTimeAsync(50)
   })
   expect(submitted).toHaveLength(1)
-  click('Invite only')
+  const joinAutomatically = container.querySelector<HTMLButtonElement>('#sso-jit-provisioning')
+  if (!joinAutomatically) throw new Error('Missing join automatically switch')
+  act(() => joinAutomatically.click())
   await act(async () => {
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     await flushMicrotasks()
@@ -605,42 +618,45 @@ it('resumes saved billing values after reverting an uncapped field to its origin
   expectLeave(true)
 })
 
+function seedSuperUserMode(superUserModeEnabled: boolean) {
+  localStorage.setItem('sim-theme', 'system')
+  client.setQueryData<GeneralSettings>(generalSettingsKeys.settings(), {
+    autoConnect: true,
+    superUserModeEnabled,
+    mothershipEnvironment: 'default',
+    theme: 'system',
+    telemetryEnabled: true,
+    telemetryManagedByOrganization: false,
+    billingUsageNotificationsEnabled: true,
+    snapToGridSize: 0,
+    copilotAutoAllowedTools: [],
+    timezone: null,
+  })
+}
+
+it('offers workflow import only with Super admin mode on, the condition its API enforces', async () => {
+  seedSuperUserMode(false)
+  await render(<Admin />)
+  expect(container.querySelector('#import-source-workflow')).toBeNull()
+  await act(async () => {
+    seedSuperUserMode(true)
+    await vi.advanceTimersByTimeAsync(0)
+  })
+  expect(container.querySelector('#import-source-workflow')).not.toBeNull()
+})
+
 it.each([
-  ['input[placeholder="e.g. Acme Corp"]', 'Draft enterprise'],
-  ['input[placeholder="Signed order form or written approval"]', 'Draft approval'],
-  ['input[type="date"]', '2027-01-01'],
-])('protects a license draft entered in %s and clears on discard', async (selector, value) => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => jsonResponse({ licenses: [] }))
-  )
-  await render(<Mothership />, '?tab=licenses')
+  ['Source workflow ID', '#import-source-workflow'],
+  ['Target workspace ID', '#import-target-workspace'],
+])('protects a partial admin import draft in %s', async (_label, selector) => {
+  seedSuperUserMode(true)
+  await render(<Admin />)
   expectLeave(true)
-  edit(selector, value)
+  edit(selector, 'draft-id')
   expectLeave(false)
   edit(selector, '')
   expectLeave(true)
-  edit(selector, value)
-  act(() => {
-    useSettingsDirtyStore.getState().requestLeave(() => {})
-    useSettingsDirtyStore.getState().confirmLeave()
-  })
-  expect(input(selector).value).toBe('')
-  expectLeave(true)
 })
-
-it.each(['Source workflow ID', 'Target workspace ID'])(
-  'protects a partial admin import draft in %s',
-  async (placeholder) => {
-    await render(<Admin />)
-    const selector = `input[placeholder="${placeholder}"]`
-    expectLeave(true)
-    edit(selector, 'draft-id')
-    expectLeave(false)
-    edit(selector, '')
-    expectLeave(true)
-  }
-)
 
 function seedScim() {
   const shape = getDeploymentShape()
@@ -810,75 +826,6 @@ it.each([
   expectLeave(true)
 })
 
-it.each(['leave', 'edit', 'overwrite', 'acknowledge', 'discard'])(
-  'protects a generated one-time license key during %s',
-  async (action) => {
-    let issuedKeys = 0
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url) => {
-        const endpoint = new URL(String(url), 'http://localhost').searchParams.get('endpoint')
-        return jsonResponse(
-          endpoint === 'licenses/generate'
-            ? { license_key: `one-time-license-${++issuedKeys}` }
-            : { licenses: [] }
-        )
-      })
-    )
-    await render(<Mothership />, '?tab=licenses')
-    edit('input[placeholder="e.g. Acme Corp"]', 'Review enterprise')
-    edit('input[placeholder="Signed order form or written approval"]', 'Review approval')
-    click('Generate')
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10)
-      await flushMicrotasks()
-    })
-    expect(
-      [...container.querySelectorAll('input')].some((field) => field.value === 'one-time-license-1')
-    ).toBe(true)
-    expect(input('input[placeholder="e.g. Acme Corp"]').value).toBe('')
-    if (action === 'leave') {
-      expectLeave(false)
-      return
-    }
-    edit('input[placeholder="e.g. Acme Corp"]', 'Next enterprise')
-    edit('input[placeholder="Signed order form or written approval"]', 'Next approval')
-    if (action === 'discard') {
-      act(() => {
-        useSettingsDirtyStore.getState().requestLeave(() => {})
-        useSettingsDirtyStore.getState().confirmLeave()
-      })
-      expect(
-        [...container.querySelectorAll('input')].some(
-          (field) => field.value === 'one-time-license-1'
-        )
-      ).toBe(false)
-      expect(input('input[placeholder="e.g. Acme Corp"]').value).toBe('')
-      expectLeave(true)
-      return
-    }
-    if (action === 'acknowledge') {
-      click('Done')
-      expect(input('input[placeholder="e.g. Acme Corp"]').value).toBe('Next enterprise')
-      expectLeave(false)
-    } else if (action === 'edit') {
-      expect(
-        [...container.querySelectorAll('input')].some(
-          (field) => field.value === 'one-time-license-1'
-        )
-      ).toBe(true)
-      return
-    }
-    click('Generate')
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10)
-      await flushMicrotasks()
-    })
-    expect(issuedKeys).toBe(action === 'overwrite' ? 1 : 2)
-    expectLeave(false)
-  }
-)
-
 it.each(['request', 'cleanup', 'reopened-request', 'reopened-cleanup', 'failed', 'rejected'])(
   'serializes impersonation targets during the %s phase',
   async (phase) => {
@@ -909,17 +856,13 @@ it.each(['request', 'cleanup', 'reopened-request', 'reopened-cleanup', 'failed',
           : firstTransition.promise
       }
     )
-    await render(<Admin />, '?q=example')
+    await render(<Admin />, '?search=example')
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10)
       await flushMicrotasks()
     })
-    const first = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Impersonate a@example.com"]'
-    )
-    if (!first) throw new Error('Impersonation rows did not load')
+    impersonate('a@example.com')
     await act(async () => {
-      first.click()
       await vi.advanceTimersByTimeAsync(10)
     })
     if (phase === 'failed') {
@@ -945,19 +888,15 @@ it.each(['request', 'cleanup', 'reopened-request', 'reopened-cleanup', 'failed',
       )
       if (left) {
         await render(null)
-        await render(<Admin />, '?q=example')
+        await render(<Admin />, '?search=example')
         await act(async () => {
           await vi.advanceTimersByTimeAsync(10)
           await flushMicrotasks()
         })
       }
     }
-    const second = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Impersonate b@example.com"]'
-    )
-    if (!second) throw new Error('Impersonation rows did not load')
+    impersonate('b@example.com')
     await act(async () => {
-      second.click()
       await vi.advanceTimersByTimeAsync(10)
     })
     const switchFailed = phase === 'failed' || phase === 'rejected'

@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { Button, Checkbox, cn, Tooltip } from '@sim/emcn'
+import { Checkbox, Chip, cn } from '@sim/emcn'
 import { Lock, Plus } from '@sim/emcn/icons'
 import { ADD_COL_WIDTH, CELL_HEADER_CHECKBOX, COL_WIDTH } from './constants'
 import type { DisplayColumn } from './types'
@@ -60,40 +60,29 @@ export const SelectAllCheckbox = React.memo(function SelectAllCheckbox({
 
 interface AddRowButtonProps {
   onClick: () => void
+  /** A table lock blocks inserts: the button shows the lock and explains it. */
   blockedReason?: string
+  /** Editing is paused (the connection is down): the button stays, disabled with it. */
+  pausedReason?: string
 }
 
 export const AddRowButton = React.memo(function AddRowButton({
   onClick,
   blockedReason,
+  pausedReason,
 }: AddRowButtonProps) {
   const Icon = blockedReason ? Lock : Plus
-  const button = (
-    <Button
-      type='button'
-      variant='ghost'
-      size='sm'
-      className={cn(
-        'h-[20px] gap-2 p-0 text-[var(--text-body)]',
-        blockedReason && 'cursor-not-allowed opacity-50'
-      )}
-      aria-disabled={blockedReason ? true : undefined}
-      onClick={blockedReason ? undefined : onClick}
-    >
-      <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
-      <span className='text-small'>New row</span>
-    </Button>
-  )
   return (
-    <div className='px-2 py-[7px]'>
-      {blockedReason ? (
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>{button}</Tooltip.Trigger>
-          <Tooltip.Content>{blockedReason}</Tooltip.Content>
-        </Tooltip.Root>
-      ) : (
-        button
-      )}
+    <div className='px-0.5 py-[5px]'>
+      <Chip
+        size='sm'
+        leftIcon={Icon}
+        disabled={Boolean(blockedReason ?? pausedReason)}
+        disabledReason={blockedReason ?? pausedReason}
+        onClick={onClick}
+      >
+        New row
+      </Chip>
     </div>
   )
 })

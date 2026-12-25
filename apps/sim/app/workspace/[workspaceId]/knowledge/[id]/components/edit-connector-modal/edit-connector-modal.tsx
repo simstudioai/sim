@@ -7,6 +7,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
+  ChipSwitch,
 } from '@sim/emcn'
 import type { ConnectorDocumentFilter } from '@/lib/api/contracts/knowledge/connectors'
 import type { ResourceScope } from '@/lib/core/resource-scope'
@@ -52,6 +53,7 @@ export function EditConnectorModal({
       onOpenChange={onOpenChange}
       srTitle={`Edit ${form.displayName}`}
       size='md'
+      fixedHeight
       dismissDisabled={form.saving}
     >
       <ChipModalHeader
@@ -60,26 +62,27 @@ export function EditConnectorModal({
       >
         Edit {form.displayName}
       </ChipModalHeader>
-      <ChipModalBody>
-        <div className='mx-2 flex shrink-0 items-center justify-between gap-2'>
-          <ChipModalTabs
-            tabs={[
-              { value: 'settings', label: 'Settings' },
-              { value: 'documents', label: 'Documents' },
-            ]}
-            value={activeTab}
-            onChange={setActiveTab}
-            aria-label='Connection views'
+      <ChipModalTabs className='justify-between'>
+        <ChipSwitch
+          className='shrink-0'
+          options={[
+            { value: 'settings', label: 'Settings' },
+            { value: 'documents', label: 'Documents' },
+          ]}
+          value={activeTab}
+          onChange={setActiveTab}
+          aria-label='Connection views'
+        />
+        {activeTab === 'documents' && (
+          <ConnectorDocumentsTabFilter
+            knowledgeBaseId={knowledgeBaseId}
+            connectorId={connector.id}
+            filter={documentFilter}
+            onFilterChange={setDocumentFilter}
           />
-          {activeTab === 'documents' && (
-            <ConnectorDocumentsTabFilter
-              knowledgeBaseId={knowledgeBaseId}
-              connectorId={connector.id}
-              filter={documentFilter}
-              onFilterChange={setDocumentFilter}
-            />
-          )}
-        </div>
+        )}
+      </ChipModalTabs>
+      <ChipModalBody>
         {activeTab === 'settings' ? (
           <ConnectorSettingsFields {...form.fieldsProps} />
         ) : (
@@ -105,10 +108,10 @@ export function EditConnectorModal({
               : undefined
           }
           primaryAction={{
-            label: form.saving ? 'Saving...' : 'Save',
+            label: form.saving ? 'Saving…' : 'Save',
             onClick: form.save,
             disabled: !form.canSave,
-            disabledTooltip: form.saveBlockedReason,
+            disabledReason: form.saveBlockedReason,
           }}
         />
       )}

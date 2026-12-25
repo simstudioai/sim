@@ -9,7 +9,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipTextarea,
-  CopyCodeButton,
+  CopyButton,
   SecretInput,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
@@ -28,6 +28,7 @@ import {
   partitionClientCredentialFields,
 } from '@/lib/credentials/client-credential-accounts/descriptors'
 import type { ServiceAccountSecretFields } from '@/lib/credentials/service-account-secret'
+import { SECRET_TEXTAREA_CLASS } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/styles'
 import { withBrandIcon } from '@/blocks/brand-icon'
 import {
   useCreateScopedCredential,
@@ -44,7 +45,7 @@ interface ClientCredentialErrorCopy {
   link?: { href: string; label: string }
 }
 
-const FALLBACK_ERROR_MESSAGE = 'Failed to save credential. Try again.'
+const FALLBACK_ERROR_MESSAGE = "Couldn't save credential. Try again"
 
 /**
  * Maps server `error.code` values from client-credential verification (a real
@@ -65,7 +66,7 @@ function messageForClientCredentialError(
     switch (err.code) {
       case 'invalid_credentials':
         return {
-          message: `Failed to sign in with those credentials. Check that the ${fieldLabels} all belong to the same ${descriptor.serviceLabel} app and that the app is authorized.`,
+          message: `Couldn't sign in with those credentials. Check that the ${fieldLabels} all belong to the same ${descriptor.serviceLabel} app and that the app is authorized.`,
         }
       case 'permission_conflict':
         return {
@@ -83,7 +84,7 @@ function messageForClientCredentialError(
       }
       case 'provider_unavailable':
         return {
-          message: `Failed to reach ${descriptor.serviceLabel}. Try again in a moment.`,
+          message: `Couldn't reach ${descriptor.serviceLabel}. Try again in a moment.`,
         }
       case 'consent_required': {
         const redirectUri = window.location.origin
@@ -347,7 +348,7 @@ function ClientCredentialAccountModalForm({
                     value={value}
                     onChange={(event) => setField(field.id, event.target.value)}
                     placeholder={field.placeholder}
-                    className='min-h-[120px] font-mono'
+                    className={SECRET_TEXTAREA_CLASS}
                     // Browser spell-check and autofill ship textarea contents to
                     // third-party services — an exfiltration route for a pasted
                     // private key. `ChipModalField type='textarea'` exposes none
@@ -420,7 +421,6 @@ function ClientCredentialAccountModalForm({
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -435,11 +435,11 @@ function ClientCredentialAccountModalForm({
                     href={error.link.href}
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='text-[var(--brand-secondary)] underline underline-offset-2'
+                    className='text-[var(--brand-blue)] underline underline-offset-2'
                   >
                     {error.link.label}
                   </a>
-                  <CopyCodeButton code={error.link.href} />
+                  <CopyButton value={error.link.href} label='Copy link' />
                 </span>
               )}
             </>
@@ -457,10 +457,10 @@ function ClientCredentialAccountModalForm({
         primaryAction={{
           label: isPending
             ? credentialId
-              ? 'Reconnecting...'
-              : 'Adding...'
+              ? 'Reconnecting…'
+              : 'Adding…'
             : `${actionLabel} ${descriptor.connectNoun}`,
-          onClick: handleSubmit,
+          onClick: () => void handleSubmit(),
           disabled: isDisabled,
         }}
       />

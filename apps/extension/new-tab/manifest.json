@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Sim New Tab",
-  "version": "1.0.3",
-  "description": "Open Sim Home in new tabs. Ask a question, start a chat, or restore your previous new tab.",
+  "version": "1.1.0",
+  "description": "Open Sim Home in new tabs. Ask a question, pick up recent work, or restore your previous new tab.",
   "minimum_chrome_version": "120",
   "chrome_url_overrides": {
     "newtab": "new-tab.html"
   },
   "host_permissions": ["https://www.sim.ai/*"],
+  "optional_permissions": ["topSites"],
   "icons": {
     "16": "icon-16.png",
     "32": "icon-32.png",

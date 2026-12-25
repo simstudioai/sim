@@ -1,6 +1,6 @@
 import { toast } from '@sim/emcn'
-import { toError } from '@sim/utils/errors'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import {
   bulkArchiveWorkspaceFileItemsContract,
@@ -108,10 +108,7 @@ export function useExtractWorkspaceFile() {
         params: { id: variables.workspaceId, fileId: variables.fileId },
       }),
     onSuccess: (data, variables) => {
-      toast.success(`Unzipped "${variables.fileName}" into "${data.folderName}"`)
-    },
-    onError: (error) => {
-      toast.error(toError(error).message)
+      toast.success(`"${variables.fileName}" unzipped into "${data.folderName}"`)
     },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)
@@ -179,7 +176,7 @@ export function useUpdateWorkspaceFileFolder() {
           context.previous
         )
       }
-      toast.error(toError(err).message)
+      toastError("Couldn't update folder", err)
     },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)
@@ -208,11 +205,11 @@ export function useMoveWorkspaceFileItems() {
     onSuccess: (_data, variables) => {
       const total = variables.fileIds.length + variables.folderIds.length
       toast.success(
-        `Moved ${total} item${total === 1 ? '' : 's'} ${variables.targetFolderId ? 'to folder' : 'to Files'}`
+        `${total} item${total === 1 ? '' : 's'} moved ${variables.targetFolderId ? 'to folder' : 'to Files'}`
       )
     },
     onError: (error) => {
-      toast.error(toError(error).message)
+      toastError("Couldn't move items", error)
     },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)
@@ -235,10 +232,7 @@ export function useBulkArchiveWorkspaceFileItems() {
     },
     onSuccess: (_data, variables) => {
       const total = variables.fileIds.length + variables.folderIds.length
-      toast.success(`Moved ${total} item${total === 1 ? '' : 's'} to trash`)
-    },
-    onError: (error) => {
-      toast.error(toError(error).message)
+      toast.success(`${total} item${total === 1 ? '' : 's'} moved to trash`)
     },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)
@@ -257,7 +251,7 @@ export function useRestoreWorkspaceFileFolder() {
       toast.success('Folder restored')
     },
     onError: (err) => {
-      toast.error(toError(err).message)
+      toastError("Couldn't restore folder", err)
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: recentlyDeletedKeys.lists() })

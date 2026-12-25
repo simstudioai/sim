@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipLink, OverflowText } from '@sim/emcn'
+import { ChipLink, FieldError, OverflowText } from '@sim/emcn'
 import { generateId } from '@sim/utils/id'
 import { useQueryState } from 'nuqs'
 import { isApiClientError } from '@/lib/api/client/errors'
@@ -11,7 +11,7 @@ import { ExtensionHeader } from '@/app/extension/[workspaceId]/header'
 import { extensionChatParam } from '@/app/extension/[workspaceId]/search-params'
 import { useExtensionComposer } from '@/app/extension/hooks/use-composer'
 import ExtensionLoading from '@/app/extension/loading'
-import { ExtensionSessionExpired } from '@/app/extension/providers'
+import { ExtensionSessionExpired, useExtensionIdentity } from '@/app/extension/providers'
 import { ExtensionUnavailable } from '@/app/extension/unavailable'
 import { OrganizationConversation } from '@/app/o/[organizationId]/components/organization-conversation'
 import { OrganizationProvider } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -84,6 +84,7 @@ function ExtensionOrganizationChat({
   selectedChatId,
   setSelectedChatId,
 }: ExtensionOrganizationChatProps) {
+  const { origins } = useExtensionIdentity()
   const [, setResource] = useQueryState(resourceParam.key, {
     ...resourceParam.parser,
     ...resourceUrlKeys,
@@ -149,13 +150,13 @@ function ExtensionOrganizationChat({
         chatId={initialChatId ?? undefined}
         requestMode={requestMode}
         panelOptions={{
-          homeLayout: true,
+          homeLayout: { origins },
           draftNamespace: 'new-tab',
           onChatIdResolved,
           onNavigateToChat: selectChat,
           onSubmitted: () => setSubmittedMode(requestMode),
           header: (
-            <header className='flex h-12 shrink-0 items-center justify-between gap-3 px-4 text-small'>
+            <header className='flex h-12 shrink-0 items-center justify-between gap-3 px-4 text-sm'>
               <OverflowText label={context.organization.name} className='flex-1' />
               {selectedChatId && (
                 <ChipLink
@@ -222,7 +223,7 @@ function ExtensionOrganizationConversation({
       ? routes.searchChat(selectedChatId)
       : routes.chat(selectedChatId)
     : requestMode === 'assistant'
-      ? `${routes.search}?mode=assistant`
+      ? `${routes.home}?mode=assistant`
       : routes.home
   return (
     <VoiceInputPermissionContext value={composer.openMicrophoneSettings}>
@@ -248,9 +249,7 @@ function ExtensionOrganizationConversation({
                 appHref={appHref}
               />
               {composer.captureError && (
-                <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
-                  {composer.captureError}
-                </p>
+                <FieldError className='px-3 py-2'>{composer.captureError}</FieldError>
               )}
             </>
           ),

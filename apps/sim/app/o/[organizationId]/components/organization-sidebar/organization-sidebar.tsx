@@ -1,11 +1,11 @@
 'use client'
 
-import { type ComponentProps, memo, useRef, useState } from 'react'
+import { type ComponentProps, memo, useEffect, useRef, useState } from 'react'
 import { Chip, cn, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { PanelLeft, Search } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
+import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
-import { isMacPlatform } from '@/lib/core/utils/platform'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { DOCS_URL, SLACK_COMMUNITY_URL } from '@/lib/help-links'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { captureEvent } from '@/lib/posthog/client'
@@ -17,7 +17,7 @@ import {
 } from '@/app/o/[organizationId]/components/organization-sidebar/components'
 import { useOrganizationChats } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { buildOrganizationNavItems } from '@/app/o/[organizationId]/components/organization-sidebar/navigation'
-import { OrganizationSearchResults } from '@/app/o/[organizationId]/components/organization-sidebar/organization-search-results'
+import { canUseOrganizationHome } from '@/app/o/[organizationId]/home/home-redirect'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { OrganizationSettingsSidebar } from '@/app/o/[organizationId]/settings/organization-settings-sidebar'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
@@ -27,6 +27,7 @@ import {
   HelpModal,
   isNavItemActive,
   NavItemContextMenu,
+  SidebarEdge,
   SidebarNavChip,
   SidebarTooltip,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
@@ -36,14 +37,22 @@ import {
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
-import { useSidebarResize } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
 import { isSidebarBackgroundClick } from '@/app/workspace/[workspaceId]/w/components/sidebar/utils'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { usePostHog } from '@/hooks/use-posthog'
 import { useFolderStore } from '@/stores/folders/store'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 
-const logger = createLogger('OrganizationSidebar')
+const loadOrganizationSearchResults = () =>
+  import('@/app/o/[organizationId]/components/organization-sidebar/organization-search-results').then(
+    (mod) => mod.OrganizationSearchResults
+  )
+
+/**
+ * The palette (cmdk plus the connector registry its source labels read) only renders while open,
+ * so it stays out of every organization page's first load and is fetched once the sidebar mounts.
+ */
+const OrganizationSearchResults = dynamic(loadOrganizationSearchResults, { ssr: false })
 
 /**
  * Opts a control out of the desktop shell's window-drag region. The header row is
@@ -102,21 +111,21 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   const posthog = usePostHog()
   const { organization, viewer, searchAccess, mothershipAvailable, canBuild } =
     useOrganizationContext()
-  const { handlePointerDown } = useSidebarResize()
   const showCollapsedTooltips = isCollapsed
   const scrollEdges = useScrollEdges(scrollContainerRef, {
     contentRef: scrollContentRef,
     enabled: !isCollapsed,
   })
 
-  const isMac = isMacPlatform()
   const isSearchOpen = useSearchModalStore((state) => state.isOpen)
   const openSearch = useSearchModalStore((state) => state.open)
+  useEffect(() => {
+    void loadOrganizationSearchResults()
+  }, [])
   const canSearchChats = mothershipAvailable && (canBuild || searchAccess.memberScoped)
-  const canUseHome = mothershipAvailable && canBuild
   const navItems = buildOrganizationNavItems(organization.id, {
     searchAvailable: searchAccess.memberScoped,
-    mothershipAvailable: canUseHome,
+    homeAvailable: canUseOrganizationHome({ mothershipAvailable, canBuild, searchAccess }),
     simLinksEnabled,
     peopleEnabled,
     meetingsEnabled,
@@ -125,6 +134,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   const isSettings = pathname === settingsPath || pathname?.startsWith(`${settingsPath}/`)
 
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false)
+  const openHelpModal = () => setIsHelpModalOpen(true)
   const [menuHref, setMenuHref] = useState<string | null>(null)
   const {
     isOpen: isHrefMenuOpen,
@@ -148,15 +158,6 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
     if (menuHref) window.open(menuHref, '_blank', 'noopener,noreferrer')
   }
 
-  const handleCopyLink = async () => {
-    if (!menuHref) return
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${menuHref}`)
-    } catch (error) {
-      logger.error('Failed to copy link to clipboard', { error })
-    }
-  }
-
   const handleOpenDocs = () => {
     window.open(DOCS_URL, '_blank', 'noopener,noreferrer')
     captureEvent(posthog, 'docs_opened', { source: 'help_menu' })
@@ -165,13 +166,6 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   const handleOpenSlackCommunity = () => {
     window.open(SLACK_COMMUNITY_URL, '_blank', 'noopener,noreferrer')
     captureEvent(posthog, 'slack_community_opened', { source: 'help_menu' })
-  }
-
-  const handleEdgeKeyDown = (e: React.KeyboardEvent) => {
-    if (isCollapsed && (e.key === 'Enter' || e.key === ' ')) {
-      e.preventDefault()
-      toggleCollapsed()
-    }
   }
 
   const handleSidebarClick = (event: React.MouseEvent<HTMLElement>) => {
@@ -215,14 +209,14 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
           )}
           <div
             className={cn(
-              'relative flex shrink-0 items-center px-2 pt-2',
+              'relative flex shrink-0 items-center px-2 pt-3',
               !isPeeking &&
                 '[[data-sim-desktop-title-bar=inset]_&]:pt-[var(--desktop-title-bar-height)]'
             )}
           >
             <OrganizationHeader
               organization={organization}
-              canEditIdentity={viewer.isAdmin}
+              isOrganizationAdmin={viewer.isAdmin}
               canInviteMembers={viewer.canInviteMembers}
               isCollapsed={isCollapsed}
               onExpandSidebar={toggleCollapsed}
@@ -230,18 +224,13 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
             <div
               inert={isCollapsed}
               className={cn(
-                'flex h-[30px] items-center gap-[1px] overflow-hidden max-md:hidden',
+                'flex h-7.5 items-center gap-0.5 overflow-hidden max-md:min-h-11 max-md:w-11',
                 isCollapsed
                   ? 'w-0 opacity-0'
-                  : 'w-[65px] [[data-sim-desktop-title-bar=inset]_&]:w-[32px]'
+                  : 'w-[66px] [[data-sim-desktop-title-bar=inset]_&]:w-8'
               )}
             >
-              <SidebarTooltip
-                label='Search'
-                enabled={!isCollapsed}
-                side='bottom'
-                shortcut={isMac ? '⌘K' : 'Ctrl+K'}
-              >
+              <SidebarTooltip label='Search' enabled={!isCollapsed} shortcut={formatShortcut('K')}>
                 <Chip
                   leftIcon={Search}
                   aria-label='Search'
@@ -253,8 +242,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
               <SidebarTooltip
                 label='Collapse sidebar'
                 enabled={!isCollapsed}
-                side='bottom'
-                shortcut={isMac ? '⌘B' : 'Ctrl+B'}
+                shortcut={formatShortcut('B')}
               >
                 <Chip
                   leftIcon={PanelLeft}
@@ -277,16 +265,12 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
             />
           ) : (
             <>
-              {/* The divider is the pinned block's bottom rule, not the scroll region's top one:
-              the region's edge fade masks its own first pixels, which would erase a rule
-              drawn there exactly when it should show. Same construction as the footer. */}
               <div
                 className={cn(
                   SIDEBAR_SECTION_GAP_CLASS,
                   SIDEBAR_ITEM_GAP_CLASS,
                   SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-                  'flex shrink-0 flex-col border-b px-2 transition-colors duration-150',
-                  !scrollEdges.top && 'border-transparent'
+                  'flex shrink-0 flex-col px-2'
                 )}
               >
                 {navItems.map((item) => {
@@ -336,12 +320,11 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
             </>
           )}
           <OrganizationFooter
-            showDivider={scrollEdges.bottom}
             isCollapsed={isCollapsed}
             showCollapsedTooltips={showCollapsedTooltips}
             onOpenDocs={handleOpenDocs}
             onJoinSlack={handleOpenSlackCommunity}
-            onContactSupport={() => setIsHelpModalOpen(true)}
+            onContactSupport={openHelpModal}
           />
 
           <NavItemContextMenu
@@ -350,7 +333,6 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
             menuRef={hrefMenuRef}
             onClose={handleHrefMenuClose}
             onOpenInNewTab={handleOpenInNewTab}
-            onCopyLink={handleCopyLink}
           />
         </div>
       </aside>
@@ -360,28 +342,17 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
           key={organization.id}
           organizationId={organization.id}
           pages={navItems}
+          onOpenHelp={openHelpModal}
           canSearchChats={canSearchChats}
+          canSearch={searchAccess.memberScoped}
+          canSummarize={mothershipAvailable && searchAccess.memberScoped}
         />
       )}
       <HelpModal open={isHelpModalOpen} onOpenChange={setIsHelpModalOpen} />
 
       {/* Not on the peek card: the resize hook writes an inline `--sidebar-width` that
           out-specifies the `[data-peek]` rule, stranding the card at a stale width. */}
-      {!isPeeking && (
-        <div
-          className={cn(
-            'absolute top-0 right-0 bottom-0 z-20 hidden w-[8px] translate-x-1/2 md:block',
-            isCollapsed ? 'cursor-e-resize' : 'cursor-ew-resize'
-          )}
-          onPointerDown={isCollapsed ? undefined : handlePointerDown}
-          onClick={isCollapsed ? toggleCollapsed : undefined}
-          onKeyDown={handleEdgeKeyDown}
-          role={isCollapsed ? 'button' : 'separator'}
-          tabIndex={0}
-          aria-orientation={isCollapsed ? undefined : 'vertical'}
-          aria-label={isCollapsed ? 'Expand sidebar' : 'Resize sidebar'}
-        />
-      )}
+      {!isPeeking && <SidebarEdge collapsed={isCollapsed} onExpand={toggleCollapsed} />}
     </div>
   )
 })

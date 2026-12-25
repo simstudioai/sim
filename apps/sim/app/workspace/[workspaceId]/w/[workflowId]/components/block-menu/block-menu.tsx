@@ -1,8 +1,27 @@
 'use client'
 
 import type { RefObject } from 'react'
-import { Popover, PopoverAnchor, PopoverContent, PopoverDivider, PopoverItem } from '@sim/emcn'
+import { PositionedMenu } from '@sim/emcn'
+import {
+  ArrowUpRight,
+  Ban,
+  Circle,
+  Clipboard,
+  Duplicate,
+  ImageUp,
+  Lock,
+  LogOut,
+  Pencil,
+  Play,
+  Scissors,
+  SkipForward,
+  Trash,
+  Unlock,
+} from '@sim/emcn/icons'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { TriggerUtils } from '@/lib/workflows/triggers/triggers'
+
+const LOCKED_REASON = 'Unlock the block to edit it'
 
 /**
  * Block information for context menu actions
@@ -42,12 +61,20 @@ export interface BlockMenuProps {
   onRunUntilBlock?: () => void
   hasClipboard?: boolean
   showRemoveFromSubflow?: boolean
+  /** Whether the viewer's role can run the workflow, even while it is locked; without it the run rows are left out. */
+  canRun?: boolean
   /** Whether run from block is available (has snapshot, was executed, not inside subflow) */
   canRunFromBlock?: boolean
-  /** Whether to disable edit actions (user can't edit OR blocks are locked) */
+  /** Why Run from block is unavailable, when it is. */
+  runFromBlockReason?: string
+  /** Why both run rows are paused while the connection is down. */
+  runPausedReason?: string
+  /** Whether a selected block, or its container, is locked: the edit rows show, disabled. */
   disableEdit?: boolean
-  /** Whether the user has edit permission (ignoring locked state) */
+  /** Whether the viewer's role can edit the workflow; without it the edit rows are left out. */
   userCanEdit?: boolean
+  /** Why the edit rows are paused while the connection is down; they stay, disabled with it. */
+  editPausedReason?: string
   isExecuting?: boolean
   /** Whether the selected block is a trigger (has no incoming edges) */
   isPositionalTrigger?: boolean
@@ -82,9 +109,13 @@ export function BlockMenu({
   onRunUntilBlock,
   hasClipboard = false,
   showRemoveFromSubflow = false,
+  canRun = false,
   canRunFromBlock = false,
+  runFromBlockReason,
+  runPausedReason,
   disableEdit = false,
   userCanEdit = true,
+  editPausedReason,
   isExecuting = false,
   isPositionalTrigger = false,
   onToggleLocked,
@@ -117,198 +148,130 @@ export function BlockMenu({
 
   const canRemoveFromSubflow = showRemoveFromSubflow && !hasTriggerBlock
 
-  const getToggleEnabledLabel = () => {
-    if (allEnabled) return 'Disable'
-    if (allDisabled) return 'Enable'
-    return 'Toggle enabled'
+  const toggleEnabledLabel = allEnabled ? 'Disable' : allDisabled ? 'Enable' : 'Toggle enabled'
+  const toggleLockedLabel = allLocked ? 'Unlock' : allUnlocked ? 'Lock' : 'Toggle lock'
+  const showRunActions = canRun && isSingleBlock && !allNoteBlocks && !isInsideSubflow
+
+  const editState = {
+    disabled: disableEdit || Boolean(editPausedReason),
+    disabledReason: editPausedReason ?? LOCKED_REASON,
   }
 
-  const getToggleLockedLabel = () => {
-    if (allLocked) return 'Unlock'
-    if (allUnlocked) return 'Lock'
-    return 'Toggle lock'
+  const run = (action: () => void) => () => {
+    action()
+    onClose()
   }
 
   return (
-    <Popover open={isOpen} onOpenChange={(open) => !open && onClose()} size='sm'>
-      <PopoverAnchor
-        style={{
-          position: 'fixed',
-          left: `${position.x}px`,
-          top: `${position.y}px`,
-          width: '1px',
-          height: '1px',
-        }}
-      />
-      <PopoverContent ref={menuRef} align='start' side='bottom' sideOffset={4}>
-        {/* Clipboard actions */}
-        <PopoverItem
-          className='group'
-          onClick={() => {
-            onCopy()
-            onClose()
-          }}
-        >
-          <span>Copy</span>
-          <span className='ml-auto opacity-70 group-hover:opacity-100'>⌘C</span>
-        </PopoverItem>
-        <PopoverItem
-          className='group'
-          disabled={disableEdit}
-          onClick={() => {
-            onCut()
-            onClose()
-          }}
-        >
-          <span>Cut</span>
-          <span className='ml-auto opacity-70 group-hover:opacity-100'>⌘X</span>
-        </PopoverItem>
-        <PopoverItem
-          className='group'
-          disabled={!userCanEdit || !hasClipboard}
-          onClick={() => {
-            onPaste()
-            onClose()
-          }}
-        >
-          <span>Paste</span>
-          <span className='ml-auto opacity-70 group-hover:opacity-100'>⌘V</span>
-        </PopoverItem>
-        {!hasSingletonBlock && (
-          <PopoverItem
-            disabled={disableEdit}
-            onClick={() => {
-              onDuplicate()
-              onClose()
-            }}
-          >
-            Duplicate
-          </PopoverItem>
-        )}
-
-        {/* Toggle and edit actions */}
-        {!allNoteBlocks && <PopoverDivider />}
-        {!allNoteBlocks && (
-          <PopoverItem
-            disabled={disableEdit || hasBlockWithDisabledParent}
-            onClick={() => {
-              if (!disableEdit && !hasBlockWithDisabledParent) {
-                onToggleEnabled()
-                onClose()
-              }
-            }}
-          >
-            {hasBlockWithDisabledParent ? 'Parent is disabled' : getToggleEnabledLabel()}
-          </PopoverItem>
-        )}
-        {canRemoveFromSubflow && (
-          <PopoverItem
-            disabled={disableEdit}
-            onClick={() => {
-              onRemoveFromSubflow()
-              onClose()
-            }}
-          >
-            Remove from subflow
-          </PopoverItem>
-        )}
-        {canAdmin && onToggleLocked && (
-          <PopoverItem
-            disabled={hasBlockWithLockedParent}
-            onClick={() => {
-              if (!hasBlockWithLockedParent) {
-                onToggleLocked()
-                onClose()
-              }
-            }}
-          >
-            {hasBlockWithLockedParent ? 'Parent is locked' : getToggleLockedLabel()}
-          </PopoverItem>
-        )}
-
-        {/* Single block actions */}
-        {isSingleBlock && <PopoverDivider />}
-        {isSingleBlock && !isSubflow && (
-          <PopoverItem
-            disabled={disableEdit}
-            onClick={() => {
-              onRename()
-              onClose()
-            }}
-          >
-            Rename
-          </PopoverItem>
-        )}
-        {isSingleBlock && allNoteBlocks && (
-          <PopoverItem
-            disabled={disableEdit}
-            onClick={() => {
-              onAddImage()
-              onClose()
-            }}
-          >
-            Add image
-          </PopoverItem>
-        )}
-        {/* Not for a note: the panel editor renders nothing for one and clears
-            it again, so the item would open an empty editor. */}
-        {isSingleBlock && !allNoteBlocks && (
-          <PopoverItem
-            onClick={() => {
-              onOpenEditor()
-              onClose()
-            }}
-          >
-            Open editor
-          </PopoverItem>
-        )}
-
-        {/* Run from/until block - only for single non-note block, not inside subflows */}
-        {isSingleBlock && !allNoteBlocks && !isInsideSubflow && (
-          <>
-            <PopoverDivider />
-            <PopoverItem
-              disabled={!canRunFromBlock || isExecuting}
-              onClick={() => {
-                if (canRunFromBlock && !isExecuting) {
-                  onRunFromBlock?.()
-                  onClose()
-                }
-              }}
-            >
-              Run from block
-            </PopoverItem>
-            {/* Hide "Run until" for triggers - they're always at the start */}
-            {!hasTriggerBlock && (
-              <PopoverItem
-                disabled={isExecuting}
-                onClick={() => {
-                  if (!isExecuting) {
-                    onRunUntilBlock?.()
-                    onClose()
-                  }
-                }}
-              >
-                Run until block
-              </PopoverItem>
-            )}
-          </>
-        )}
-
-        {/* Destructive action */}
-        <PopoverDivider />
-        <PopoverItem
-          className='group'
-          disabled={disableEdit}
-          onClick={() => {
-            onDelete()
-            onClose()
-          }}
-        >
-          <span>Delete</span>
-          <span className='ml-auto opacity-70 group-hover:opacity-100'>⌫</span>
-        </PopoverItem>
-      </PopoverContent>
-    </Popover>
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      ref={menuRef}
+      actions={() => [
+        { label: 'Copy', icon: Duplicate, shortcut: formatShortcut('C'), onSelect: run(onCopy) },
+        userCanEdit && {
+          label: 'Cut',
+          icon: Scissors,
+          shortcut: formatShortcut('X'),
+          ...editState,
+          onSelect: run(onCut),
+        },
+        userCanEdit && {
+          label: 'Paste',
+          icon: Clipboard,
+          shortcut: formatShortcut('V'),
+          disabled: !hasClipboard || Boolean(editPausedReason),
+          disabledReason: editPausedReason,
+          onSelect: run(onPaste),
+        },
+        userCanEdit &&
+          !hasSingletonBlock && {
+            label: 'Duplicate',
+            icon: Duplicate,
+            ...editState,
+            onSelect: run(onDuplicate),
+          },
+        userCanEdit &&
+          !allNoteBlocks && {
+            label: toggleEnabledLabel,
+            icon: allEnabled ? Ban : Circle,
+            disabled: disableEdit || hasBlockWithDisabledParent || Boolean(editPausedReason),
+            disabledReason:
+              editPausedReason ??
+              (hasBlockWithDisabledParent ? 'Parent is disabled' : LOCKED_REASON),
+            separatorBefore: true,
+            onSelect: run(onToggleEnabled),
+          },
+        userCanEdit &&
+          canRemoveFromSubflow && {
+            label: 'Remove from subflow',
+            icon: LogOut,
+            ...editState,
+            separatorBefore: allNoteBlocks,
+            onSelect: run(onRemoveFromSubflow),
+          },
+        canAdmin &&
+          onToggleLocked && {
+            label: toggleLockedLabel,
+            icon: allLocked ? Unlock : Lock,
+            disabled: hasBlockWithLockedParent || Boolean(editPausedReason),
+            disabledReason:
+              editPausedReason ?? (hasBlockWithLockedParent ? 'Parent is locked' : undefined),
+            separatorBefore: !userCanEdit || (allNoteBlocks && !canRemoveFromSubflow),
+            onSelect: run(onToggleLocked),
+          },
+        userCanEdit &&
+          isSingleBlock &&
+          !isSubflow && {
+            label: 'Rename',
+            icon: Pencil,
+            ...editState,
+            separatorBefore: true,
+            onSelect: run(onRename),
+          },
+        userCanEdit &&
+          isSingleBlock &&
+          allNoteBlocks && {
+            label: 'Add image',
+            icon: ImageUp,
+            ...editState,
+            onSelect: run(onAddImage),
+          },
+        // Not for a note: the panel editor renders nothing for one and clears it again.
+        isSingleBlock &&
+          !allNoteBlocks && {
+            label: 'Open editor',
+            icon: ArrowUpRight,
+            separatorBefore: isSubflow || !userCanEdit,
+            onSelect: run(onOpenEditor),
+          },
+        showRunActions && {
+          label: 'Run from block',
+          icon: Play,
+          disabled: !canRunFromBlock || isExecuting || Boolean(runPausedReason),
+          disabledReason:
+            runPausedReason ?? (isExecuting ? 'Workflow is running' : runFromBlockReason),
+          separatorBefore: true,
+          onSelect: run(() => onRunFromBlock?.()),
+        },
+        showRunActions &&
+          !hasTriggerBlock && {
+            label: 'Run until block',
+            icon: SkipForward,
+            disabled: isExecuting || Boolean(runPausedReason),
+            disabledReason: runPausedReason ?? 'Workflow is running',
+            onSelect: run(() => onRunUntilBlock?.()),
+          },
+        userCanEdit && {
+          label: 'Delete',
+          icon: Trash,
+          shortcut: formatShortcut('Delete', { primary: false }),
+          destructive: true,
+          ...editState,
+          onSelect: run(onDelete),
+        },
+      ]}
+    />
   )
 }

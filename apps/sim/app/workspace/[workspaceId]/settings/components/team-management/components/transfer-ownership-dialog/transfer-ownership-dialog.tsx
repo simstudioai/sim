@@ -2,21 +2,19 @@
 
 import { useMemo, useState } from 'react'
 import {
-  Avatar,
-  Badge,
   Banner,
+  ChipCombobox,
   ChipConfirmModal,
-  ChipInput,
-  cn,
-  OverflowText,
-  Search,
-  Skeleton,
+  ChipModalDescription,
+  ChipModalError,
+  ChipModalField,
+  type ComboboxOption,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   type RosterMember,
   useOrganizationMemberUsageLimit,
@@ -36,8 +34,6 @@ interface TransferOwnershipDialogProps {
   /** The directory refuses a managed owner's leave, so they stay on as an admin. */
   staysAsAdmin: boolean
   currentUserId: string
-  isSubmitting: boolean
-  error?: Error | null
   portalError?: string | null
   hasPaidSubscription: boolean
   isOpeningBillingPortal: boolean
@@ -51,8 +47,6 @@ export function TransferOwnershipDialog({
   organizationId,
   staysAsAdmin,
   currentUserId,
-  isSubmitting,
-  error,
   portalError,
   hasPaidSubscription,
   isOpeningBillingPortal,
@@ -60,6 +54,7 @@ export function TransferOwnershipDialog({
   onOpenBillingPortal,
 }: TransferOwnershipDialogProps) {
   const [search, setSearch] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
   /** Kept whole, so the pick and its credit-limit notice survive a search that hides it. */
   const [selectedMember, setSelectedMember] = useState<RosterMember | null>(null)
   const selectedUserId = selectedMember?.userId ?? null
@@ -67,10 +62,13 @@ export function TransferOwnershipDialog({
   /** Whether anyone could take over at all, read without the search so it does not flicker. */
   const everyone = useOrganizationRoster(organizationId, '', { enabled: open })
   const searchTerm = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
-  const searched = useOrganizationRoster(organizationId, searchTerm, { enabled: open })
-  const isSearching =
-    search.trim() !== searchTerm || searched.isPlaceholderData || searched.isPending
-  const members = searched.data?.members ?? []
+  const searched = useOrganizationRoster(organizationId, searchTerm, {
+    enabled: open && pickerOpen,
+  })
+  const waiting = search.trim() !== searchTerm || searched.isPlaceholderData
+  const everyoneBlocked = isBlockingQueryError(everyone)
+  const everyoneData = everyoneBlocked ? undefined : everyone.data
+  const members = (waiting || searched.isRefetchError ? undefined : searched.data)?.members ?? []
   const isLoadingMembers = everyone.isPending
 
   const ownLimit = useOrganizationMemberUsageLimit(
@@ -102,13 +100,25 @@ export function TransferOwnershipDialog({
     [members, currentUserId]
   )
 
+  const options: ComboboxOption[] = candidates.map((member) => ({
+    value: member.userId,
+    label: [member.name, member.email].filter(Boolean).join(' · '),
+  }))
+  if (selectedMember && !candidates.some((member) => member.userId === selectedMember.userId))
+    options.unshift({
+      value: selectedMember.userId,
+      label: [selectedMember.name, selectedMember.email].filter(Boolean).join(' · '),
+      hidden: true,
+    })
+
   const hasCandidates =
-    everyone.hasNextPage ||
-    (everyone.data?.members ?? []).some((member) => isCandidate(member, currentUserId))
+    (everyoneData !== undefined && everyone.hasNextPage) ||
+    (everyoneData?.members ?? []).some((member) => isCandidate(member, currentUserId))
 
   const handleClose = (next: boolean) => {
     if (!next) {
       setSearch('')
+      setPickerOpen(false)
       setSelectedMember(null)
     }
     onOpenChange(next)
@@ -123,14 +133,12 @@ export function TransferOwnershipDialog({
     <ChipConfirmModal
       open={open}
       onOpenChange={handleClose}
-      srTitle='Transfer ownership'
       title='Transfer ownership'
       defaultAction='none'
       confirm={{
         label: 'Transfer & leave',
         onClick: handleConfirm,
-        pending: isSubmitting,
-        pendingLabel: 'Transferring...',
+        pendingLabel: 'Transferring…',
         disabled:
           !selectedUserId ||
           !hasCandidates ||
@@ -140,32 +148,17 @@ export function TransferOwnershipDialog({
       }}
     >
       <div className='flex flex-col gap-4'>
-        {isLoadingMembers ? (
-          <div className='space-y-3'>
-            <Skeleton className='h-4 w-3/4' />
-            <Skeleton className='h-4 w-1/2' />
-            <div className='space-y-2 pt-2'>
-              <Skeleton className='h-10 w-full' />
-              <Skeleton className='h-10 w-full' />
-              <Skeleton className='h-10 w-full' />
-            </div>
-          </div>
-        ) : everyone.isLoadingError ? (
-          <SettingsQueryErrorState
-            error={everyone.error}
-            fallback='Could not load members'
-            isRetrying={everyone.isFetching}
-            onRetry={() => void everyone.refetch()}
-            variant='inline'
-          />
-        ) : !hasCandidates ? (
-          <p className='px-2 text-sm text-[var(--text-secondary)]'>
+        {everyone.error && (everyoneBlocked || !everyone.isFetchNextPageError) && (
+          <QueryLoadError query={everyone} fallback="Couldn't load members" />
+        )}
+        {isLoadingMembers || !everyoneData ? null : !hasCandidates ? (
+          <ChipModalDescription>
             You're the only member of this organization. Invite someone before transferring
             ownership.
-          </p>
+          </ChipModalDescription>
         ) : (
           <div className='space-y-3'>
-            <p className='px-2 text-sm text-[var(--text-secondary)]'>
+            <ChipModalDescription>
               Pick a member to become the new owner. They get billing, seat management, and all
               owner-only permissions.{' '}
               {staysAsAdmin
@@ -173,20 +166,20 @@ export function TransferOwnershipDialog({
                 : "You'll lose access to every shared workspace in this organization."}
               {isExemptFromDefault &&
                 " The organization's default credit limit won't apply to you."}
-            </p>
+            </ChipModalDescription>
 
             {hasPaidSubscription && (
               <Banner
                 variant='default'
                 className='rounded-md px-3 py-2'
                 textClassName='text-[var(--text-primary)]'
-                actionLabel={isOpeningBillingPortal ? 'Opening...' : 'Open Stripe billing portal'}
+                actionLabel={isOpeningBillingPortal ? 'Opening…' : 'Open Stripe billing portal'}
                 actionDisabled={isOpeningBillingPortal}
                 onAction={onOpenBillingPortal}
                 text={
                   <>
                     <span className='block'>Your payment method stays on this organization</span>
-                    <span className='block text-[var(--text-secondary)]'>
+                    <span className='block text-[var(--text-muted)]'>
                       Future charges go to the card you added. Remove it in Stripe before you leave.
                     </span>
                   </>
@@ -194,87 +187,48 @@ export function TransferOwnershipDialog({
               />
             )}
 
-            {portalError && <p className='px-2 text-sm text-[var(--text-error)]'>{portalError}</p>}
-
-            <ChipInput
-              icon={Search}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder='Search members...'
-            />
-
-            <div className='max-h-[280px] overflow-y-auto rounded-md border border-[var(--border-1)]'>
-              {searched.isLoadingError ? (
-                <SettingsQueryErrorState
-                  error={searched.error}
-                  fallback='Could not load members'
-                  isRetrying={searched.isFetching}
-                  onRetry={() => void searched.refetch()}
-                  variant='inline'
+            <ChipModalField type='custom' title='New owner' required submitOnEnter={false}>
+              {(aria) => (
+                <ChipCombobox
+                  {...aria}
+                  options={options}
+                  value={selectedUserId ?? ''}
+                  onChange={(value) => {
+                    const match = candidates.find((member) => member.userId === value)
+                    if (match) setSelectedMember(match)
+                  }}
+                  placeholder='Select member'
+                  aria-label='New owner'
+                  searchable
+                  searchMode='server'
+                  searchMaxLength={200}
+                  onSearchChange={setSearch}
+                  onOpenChange={setPickerOpen}
+                  searchPlaceholder='Search members…'
+                  isLoading={waiting || (searched.isFetching && !searched.isFetchingNextPage)}
+                  hasMore={searched.hasNextPage && !waiting}
+                  isLoadingMore={searched.isFetchingNextPage}
+                  onLoadMore={() => void searched.fetchNextPage()}
+                  error={searched.error?.message}
+                  emptyMessage={searchTerm ? 'No matching members' : 'No members'}
+                  dropdownWidth='trigger'
+                  align='start'
+                  className='w-full'
                 />
-              ) : candidates.length === 0 && !searched.hasNextPage ? (
-                <div className='px-3 py-4 text-center text-small text-[var(--text-muted)]'>
-                  {isSearching ? 'Searching…' : `No members matching “${search}”`}
-                </div>
-              ) : (
-                <ul className='divide-y divide-[var(--border-1)]'>
-                  {candidates.map((m) => {
-                    const isSelected = selectedUserId === m.userId
-                    return (
-                      <li key={m.userId}>
-                        <button
-                          type='button'
-                          aria-pressed={isSelected}
-                          onClick={() => setSelectedMember(m)}
-                          className={cn(
-                            'flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors',
-                            isSelected
-                              ? 'bg-[var(--surface-active)]'
-                              : 'hover-hover:bg-[var(--surface-hover)]'
-                          )}
-                        >
-                          <Avatar size='xs' name={m.name} src={m.image} aria-hidden />
-                          <div className='min-w-0 flex-1'>
-                            <div className='flex items-center gap-2'>
-                              <OverflowText
-                                label={m.name}
-                                className='text-small text-[var(--text-primary)]'
-                              />
-                              {m.role === 'admin' && (
-                                <Badge variant='gray-secondary' size='sm'>
-                                  Admin
-                                </Badge>
-                              )}
-                            </div>
-                            <OverflowText
-                              label={m.email}
-                              className='block text-caption text-[var(--text-muted)]'
-                            />
-                          </div>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
               )}
-              <SettingsListPagination {...searched} fallback='Could not load more members' />
-            </div>
+            </ChipModalField>
 
             {selectedMember && (removedCreditLimit !== null || selectedLimit.isError) && (
-              <p className='px-2 text-sm text-[var(--text-secondary)]'>
+              <ChipModalDescription>
                 {removedCreditLimit !== null
-                  ? `${selectedMember.name}'s limit of ${removedCreditLimit.toLocaleString()} credits`
+                  ? `${selectedMember.name}'s limit of ${formatCount(removedCreditLimit)} credits`
                   : `Any credit limit set for ${selectedMember.name}`}{' '}
-                will be removed, because scheduled and automated runs count toward the owner.
-              </p>
+                is removed, because scheduled and automated runs count toward the owner
+              </ChipModalDescription>
             )}
-          </div>
-        )}
 
-        {error && (
-          <p className='px-2 text-sm text-[var(--text-error)]'>
-            {getErrorMessage(error) || 'Failed to transfer ownership'}
-          </p>
+            <ChipModalError>{portalError}</ChipModalError>
+          </div>
         )}
       </div>
     </ChipConfirmModal>

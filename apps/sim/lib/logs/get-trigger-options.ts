@@ -1,3 +1,4 @@
+import { DEFAULT_BLOCK_TILE_COLOR } from '@/blocks/accent'
 import { getLatestBlockDisplay } from '@/blocks/display'
 import { TRIGGER_PROVIDERS } from '@/blocks/generated/trigger-providers'
 
@@ -44,7 +45,7 @@ export function getTriggerOptions(): TriggerOption[] {
     providerMap.set(provider, {
       value: provider,
       label: block?.name || formatProviderName(provider),
-      color: block?.bgColor || '#6b7280',
+      color: block?.bgColor || DEFAULT_BLOCK_TILE_COLOR,
     })
   }
 

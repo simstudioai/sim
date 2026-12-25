@@ -67,7 +67,7 @@ if the server does not offer it, login fails without creating an API key.
 OAuth login opens Sim in your browser, asks you to approve the requested access,
 and receives the one-time authorization code on a loopback callback. It stores
 a short-lived OAuth login that renews automatically and can be revoked under
-**Settings → General → Authorized apps**. Choose a default workspace afterward with
+**Settings → Preferences → Authorized apps**. Choose a default workspace afterward with
 `sim configure --set-workspace <id>`.
 
 Use `--no-browser` with either method to print the approval URL without opening
@@ -367,9 +367,10 @@ export SIM_WORKSPACE="<workspaceId>"
 sim workflows run <workflowId> --input @input.json --output json
 ```
 
-Create and revoke API keys in Sim under **Settings → Sim API keys**, and store them
-in your CI provider's secret store. `sim logout` only removes a stored key from
-the current machine; it does not revoke the key.
+Create and revoke API keys in Sim under **Settings → Personal API keys** (or a
+workspace's **Settings → API keys**), and store them in your CI provider's secret
+store. `sim logout` only removes a stored key from the current machine; it does
+not revoke the key.
 
 The main environment variables are:
 

@@ -125,10 +125,10 @@ interface FileViewerProps {
    */
   onDeriveTitleFromHeading?: (fileId: string, headingText: string) => void
   /**
-   * Let an open markdown file claim Cmd/Ctrl+F for find-in-document. Set wherever the file is the
-   * whole pane the user is reading — the Files page, the mothership file view, the public share
-   * page. Left off for the streaming-file preview, which is a pane beside a conversation that owns
-   * its own find. See {@link RichMarkdownEditorProps.enableFind}.
+   * Let the open file claim Cmd/Ctrl+F and show a Find button: Markdown, PDF, Word, and code or text
+   * files. Set wherever the file is the whole pane the user is reading — the Files page, the
+   * mothership file view, the public share page. Left off for the streaming-file preview, which is a
+   * pane beside a conversation that owns its own find. See {@link RichMarkdownEditorProps.enableFind}.
    */
   enableFind?: boolean
 }
@@ -203,7 +203,14 @@ function FileViewerContent({
           />
         )
       }
-      return <ReadOnlyTextPreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
+      return (
+        <ReadOnlyTextPreview
+          file={file}
+          workspaceId={workspaceId}
+          autoFocus={autoFocus}
+          enableFind={enableFind}
+        />
+      )
     }
     if (isMarkdownFile(file)) {
       return (
@@ -249,6 +256,7 @@ function FileViewerContent({
         isAgentEditing={isAgentEditing}
         disableStreamingAutoScroll={disableStreamingAutoScroll}
         previewContextKey={previewContextKey}
+        enableFind={enableFind}
       />
     )
   }
@@ -263,7 +271,9 @@ function FileViewerContent({
   }
 
   if (category === 'pdf-previewable') {
-    return <PdfPreview key={file.id} file={file} workspaceId={workspaceId} />
+    return (
+      <PdfPreview key={file.id} file={file} workspaceId={workspaceId} enableFind={enableFind} />
+    )
   }
 
   if (category === 'image-previewable') {
@@ -279,7 +289,9 @@ function FileViewerContent({
   }
 
   if (category === 'docx-previewable') {
-    return <DocxPreview key={file.id} file={file} workspaceId={workspaceId} />
+    return (
+      <DocxPreview key={file.id} file={file} workspaceId={workspaceId} enableFind={enableFind} />
+    )
   }
 
   if (category === 'pptx-previewable') {
@@ -290,13 +302,21 @@ function FileViewerContent({
     return <XlsxPreview key={file.id} file={file} workspaceId={workspaceId} />
   }
 
-  return <UnknownTypePreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
+  return (
+    <UnknownTypePreview
+      file={file}
+      workspaceId={workspaceId}
+      autoFocus={autoFocus}
+      enableFind={enableFind}
+    />
+  )
 }
 
 interface UnknownTypePreviewProps {
   file: WorkspaceFileRecord
   workspaceId: string
   autoFocus?: boolean
+  enableFind: boolean
 }
 
 /**
@@ -310,6 +330,7 @@ const UnknownTypePreview = memo(function UnknownTypePreview({
   file,
   workspaceId,
   autoFocus,
+  enableFind,
 }: UnknownTypePreviewProps) {
   const source = useFileContentSource()
   const kind = useWorkspaceFileSampleKind(workspaceId, file.id, file.key, {
@@ -322,7 +343,14 @@ const UnknownTypePreview = memo(function UnknownTypePreview({
     return <PreviewLoadingFrame className='min-h-0 flex-1' />
   }
   if (kind.data === 'text' && file.size <= MAX_TEXT_PREVIEW_BYTES) {
-    return <ReadOnlyTextPreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
+    return (
+      <ReadOnlyTextPreview
+        file={file}
+        workspaceId={workspaceId}
+        autoFocus={autoFocus}
+        enableFind={enableFind}
+      />
+    )
   }
   if (kind.data === 'zip' && source.servesByteRanges)
     return <ArchivePreview file={file} workspaceId={workspaceId} />
@@ -339,10 +367,12 @@ const ReadOnlyTextPreview = memo(function ReadOnlyTextPreview({
   file,
   workspaceId,
   autoFocus,
+  enableFind,
 }: {
   file: WorkspaceFileRecord
   workspaceId: string
   autoFocus?: boolean
+  enableFind: boolean
 }) {
   const {
     data: content,
@@ -377,6 +407,7 @@ const ReadOnlyTextPreview = memo(function ReadOnlyTextPreview({
       name={file.name}
       type={file.type}
       autoFocus={autoFocus}
+      enableFind={enableFind}
     />
   )
 })
@@ -384,9 +415,11 @@ const ReadOnlyTextPreview = memo(function ReadOnlyTextPreview({
 const PdfPreview = memo(function PdfPreview({
   file,
   workspaceId,
+  enableFind,
 }: {
   file: WorkspaceFileRecord
   workspaceId: string
+  enableFind: boolean
 }) {
   const preview = useDocPreviewBinary(workspaceId, file)
 
@@ -400,7 +433,7 @@ const PdfPreview = memo(function PdfPreview({
 
   return (
     <PreviewErrorBoundary key={bufferId} label='PDF'>
-      <PdfViewerCore buffer={preview.data} filename={file.name} />
+      <PdfViewerCore buffer={preview.data} filename={file.name} enableFind={enableFind} />
     </PreviewErrorBoundary>
   )
 })
@@ -551,6 +584,7 @@ interface MediaPlayerProps {
   onError?: () => void
 }
 
+/** A video takes the page's width at 16:9, so it keeps one size before and after its metadata loads. */
 function MediaPlayer({
   file,
   kind,
@@ -564,8 +598,8 @@ function MediaPlayer({
     return (
       <div className='relative flex h-full flex-col items-center justify-center gap-4 bg-[var(--surface-1)] p-8'>
         <div className='flex flex-col items-center gap-2 text-center'>
-          <Music className='size-[32px] text-[var(--text-muted)]' />
-          <p className='text-[14px] text-[var(--text-primary)]'>{file.name}</p>
+          <Music className='size-8 text-[var(--text-muted)]' />
+          <p className='text-sm text-[var(--text-primary)]'>{file.name}</p>
         </div>
         {src && (
           // eslint-disable-next-line jsx-a11y/media-has-caption -- audio from workspace files
@@ -584,14 +618,14 @@ function MediaPlayer({
   }
 
   return (
-    <div className='relative flex h-full items-center justify-center bg-[var(--surface-1)]'>
+    <div className='relative h-full overflow-y-auto overscroll-contain bg-[var(--surface-1)]'>
       {src && (
         // eslint-disable-next-line jsx-a11y/media-has-caption -- video from workspace files
         <video
           ref={mediaRef}
           src={src}
           controls
-          className='max-h-full max-w-full'
+          className='block aspect-video w-full object-contain'
           onLoadedMetadata={onLoadedMetadata}
           onError={onError}
         />

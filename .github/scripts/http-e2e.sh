@@ -3,7 +3,7 @@
 # CI groups, which reuse the production build from `e2e-build`.
 # The job extracts it into apps/sim/.next before running these suites.
 #
-# Usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|sso-oidc|mobile|public-routes>   (run from apps/sim)
+# Usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|sign-in-lockout|sso-oidc|mobile|public-routes|visual-tour|visual-tour-stress>   (run from apps/sim)
 #
 # The job provides DATABASE_URL, BETTER_AUTH_SECRET, ENCRYPTION_KEY and a Redis on 127.0.0.1:6379
 # (Redis is required, so every app and realtime server gets REDIS_URL); each group sets the rest of
@@ -21,7 +21,7 @@
 # telemetry flush runs detached and still writes .next/dev).
 set -euo pipefail
 
-group=${1:?usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|sign-in-lockout|sso-oidc|mobile|public-routes>}
+group=${1:?usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|sign-in-lockout|sso-oidc|mobile|public-routes|visual-tour|visual-tour-stress>}
 
 # The Playwright browsers each group drives, as install-playwright.sh arguments (mobile chooses its
 # own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
@@ -29,7 +29,7 @@ group=${1:?usage: http-e2e.sh <scim|cli|workflow-stop-after|desktop-inbox|assist
 # the engine whose system packages the group needs, or nothing.
 case "$group" in
   scim) group_browsers=(chromium) ;;
-  assistant-actions|organization-search|workflow-code-ui|sign-in-lockout) group_browsers=(--only-shell chromium) ;;
+  assistant-actions|organization-search|sign-in-lockout|visual-tour|visual-tour-stress) group_browsers=(--only-shell chromium) ;;
   browser-extension|browser-extension-*) group_browsers=(--no-shell chromium) ;;
   markdown-viewer) group_browsers=(--only-shell chromium webkit) ;;
   markdown-viewer-chromium) group_browsers=(--only-shell chromium) ;;
@@ -438,24 +438,6 @@ JS
       bun run test:markdown-viewer:e2e
     ;;
 
-  # The Code tab with realtime, so canvas edits persist.
-  workflow-code-ui)
-    app_server=start
-    export NEXT_PUBLIC_FORCE_HOSTED=false
-    export NEXT_PUBLIC_CHAT_DISABLED=true
-    export INTERNAL_API_SECRET=workflow-code-ui-http-ci-local-secret-at-least-32-characters
-    export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3029 SOCKET_SERVER_URL=http://127.0.0.1:3029
-    start_browser_install workflow-code-ui "${group_browsers[@]}"
-    start_app workflow-code-ui 3028 'workflow Code tab' record-http-status
-    start_realtime workflow-code-ui 3029
-    wait_for_browsers
-    WORKFLOW_CODE_UI_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
-    WORKFLOW_CODE_UI_E2E_DATABASE_URL="$DATABASE_URL" \
-    WORKFLOW_CODE_UI_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
-    WORKFLOW_CODE_UI_E2E_REPORT_PATH="$report_dir/workflow-code-ui-report.json" \
-      bun run test:workflow-code-ui:e2e
-    ;;
-
   # The production build, so Better Auth's own sign-in limiter is on as it is for users.
   sign-in-lockout)
     app_server=start
@@ -530,6 +512,43 @@ JS
     PUBLIC_ROUTES_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
     PUBLIC_ROUTES_E2E_REPORT_PATH="$report_dir/public-routes-e2e-report.json" \
       bun run test:public-routes:e2e
+    ;;
+
+  # temporary: SIM-1933 visual review
+  # Screenshots every surface in light and dark for review, and fails on a page that breaks. Org
+  # pages behind flags are on so they can be captured; Chat uses seeded conversations, not a real
+  # Mothership, as in mobile. The pages tour has every page with data and empty at 1440;
+  # visual-tour-stress runs the stress tour on the same app: lots of data at four widths, failed
+  # and held loads, zoom, forced colors, awkward names, other roles, and every dialog and state.
+  visual-tour|visual-tour-stress)
+    app_server=start
+    export NEXT_PUBLIC_FORCE_HOSTED=false
+    export INTERNAL_API_SECRET=visual-tour-http-ci-local-secret-at-least-32-characters
+    export COPILOT_API_KEY=visual-tour-e2e-ci-local-copilot-key
+    export MOTHERSHIP_SIM_TRANSPORT=direct
+    export KNOWLEDGE_MEMBER_ACCESS=true CREDENTIAL_GROUPS=true ACCESS_CONTROL_ENABLED=true
+    export ORGANIZATIONS_ENABLED=true SSO_ENABLED=true SIM_LINKS=true PEOPLE=true MEETINGS=true
+    export WORKFLOW_TESTS=true
+    # Every gated settings section the tour can render without billing: their enterprise flags,
+    # Sim Mailer's AgentMail key (never called until an inbox is turned on), and a sandbox
+    # provider that is ready without credentials. Billing would need Stripe, and with it on every
+    # one of these would need a paid plan instead, so the tour reports Subscription as skipped.
+    export AUDIT_LOGS_ENABLED=true USAGE_MONITORING_ENABLED=true DATA_RETENTION_ENABLED=true
+    export DATA_DRAINS_ENABLED=true FORKING_ENABLED=true CUSTOM_BLOCKS_ENABLED=true
+    export INBOX_ENABLED=true AGENTMAIL_API_KEY=visual-tour-e2e-ci-local-agentmail-key
+    export SANDBOXES_ENABLED=true SANDBOX_PROVIDER=kubernetes SANDBOX_K8S_ALLOW_UNISOLATED=true
+    export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3035 SOCKET_SERVER_URL=http://127.0.0.1:3035
+    start_browser_install "$group" "${group_browsers[@]}"
+    start_app "$group" 3034 'visual tour' record-http-status
+    start_realtime "$group" 3035
+    wait_for_browsers
+    VISUAL_TOUR_E2E_SUITE=$([ "$group" = visual-tour-stress ] && echo stress || echo pages) \
+    VISUAL_TOUR_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
+    VISUAL_TOUR_E2E_DATABASE_URL="$DATABASE_URL" \
+    VISUAL_TOUR_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
+    VISUAL_TOUR_E2E_REDIS_URL="$REDIS_URL" \
+    VISUAL_TOUR_E2E_REPORT_PATH="$report_dir/$group-ui-report.json" \
+      bun --no-env-file scripts/test-visual-tour-e2e.ts
     ;;
 
   *)

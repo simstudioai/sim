@@ -1,9 +1,9 @@
 'use client'
 
 import {
-  Chip,
   cn,
   DashboardMetric,
+  EmptyLine,
   Table,
   TableBody,
   TableCell,
@@ -11,9 +11,13 @@ import {
   TableHeader,
   TableRow,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import { EChartsView } from '@/components/charts/echarts-view'
 import { TimeSeriesChart } from '@/components/charts/time-series-chart'
 import { useDashboardInteractions } from '@/components/dashboards/dashboard-interactions'
+import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui/loading-status'
+import { readableData } from '@/lib/api/client/errors'
 import type { QueryTableAnalyticsResponse } from '@/lib/api/contracts/table-analytics'
 import type { ChartAnnotations, ChartHighlight } from '@/lib/charts/annotations'
 import { buildChartRenderOption, horizontalBarChartHeight } from '@/lib/charts/option'
@@ -45,9 +49,7 @@ interface DashboardPanelProps {
 
 function displayValue(value: string | number | boolean | null | undefined): string {
   if (value === null || value === undefined) return '—'
-  return typeof value === 'number'
-    ? value.toLocaleString(undefined, { maximumFractionDigits: 2 })
-    : String(value)
+  return typeof value === 'number' ? formatCount(Math.round(value * 100) / 100) : String(value)
 }
 
 interface ResultsTableProps {
@@ -57,7 +59,7 @@ interface ResultsTableProps {
 }
 function ResultsTable({ data, timeField, timeZone }: ResultsTableProps) {
   return (
-    <div className='max-h-[400px] overflow-auto'>
+    <div className='max-h-100 overflow-auto'>
       <Table>
         <TableHeader>
           <TableRow>
@@ -72,7 +74,7 @@ function ResultsTable({ data, timeField, timeZone }: ResultsTableProps) {
               {data.columns.map((column) => (
                 <TableCell
                   key={column}
-                  className='max-w-[420px] align-top break-words whitespace-pre-wrap'
+                  className='max-w-105 align-top break-words whitespace-pre-wrap'
                 >
                   {typeof row[column] === 'string' &&
                   [timeField, 'createdAt', 'updatedAt'].includes(column)
@@ -113,7 +115,7 @@ export function DashboardPanel({
     refreshedAt: now,
   })
   const title = 'stat' in block ? block.stat : 'chart' in block ? block.chart : block.table
-  const data = query.data
+  const data = readableData(query)
   const metric = data?.rows[0]?.[data.columns[0]]
   const metricOperation = source.aggregate && Object.values(source.aggregate)[0]?.op
   const option =
@@ -141,7 +143,7 @@ export function DashboardPanel({
     <section aria-label={title} aria-busy={query.isFetching} className='relative h-full min-w-0'>
       {query.isFetching && !query.isPending && !query.isError && (
         <span role='status' className='sr-only'>
-          Updating...
+          Updating…
         </span>
       )}
       {'stat' in block ? (
@@ -165,7 +167,7 @@ export function DashboardPanel({
       ) : embedded ? (
         <p
           className={cn(
-            'text-base font-medium text-[var(--text-primary)]',
+            'text-sm font-medium text-[var(--text-primary)]',
             timeSeries ? 'mb-2' : 'mb-3'
           )}
         >
@@ -174,7 +176,7 @@ export function DashboardPanel({
       ) : (
         <h2
           className={cn(
-            'text-xl leading-tight tracking-[-0.02em] text-[var(--text-primary)] @min-[1000px]/dashboard:text-2xl',
+            'text-lg leading-tight font-medium tracking-title text-[var(--text-primary)]',
             timeSeries ? 'mb-3' : 'mb-5'
           )}
         >
@@ -182,85 +184,73 @@ export function DashboardPanel({
         </h2>
       )}
       {source.range && (
-        <p className='mt-1 mb-2 text-xs text-[var(--text-muted)]'>Last {source.range}</p>
+        <p className='mt-1 mb-2 text-caption text-[var(--text-muted)]'>Last {source.range}</p>
       )}
       <div
         className={cn(
           !('stat' in block) &&
             ('chart' in block
               ? timeSeries
-                ? 'relative h-[280px]'
+                ? 'relative h-70'
                 : barChartHeight !== null
                   ? 'relative'
-                  : 'relative h-[240px]'
-              : 'relative grid min-h-[120px]')
+                  : 'relative h-60'
+              : 'relative grid min-h-30')
         )}
         style={!timeSeries && barChartHeight !== null ? { height: barChartHeight } : undefined}
       >
-        {query.isError ? (
-          <div
-            role='alert'
-            className='flex h-full flex-wrap items-center justify-center gap-2 text-caption text-[var(--text-error)]'
-          >
-            <span>{query.error.message}</span>
-            <Chip onClick={() => void query.refetch()}>Retry</Chip>
-          </div>
-        ) : query.isPending ? (
-          !('stat' in block) && (
-            <div
-              role='status'
-              className='grid h-full place-items-center text-caption text-[var(--text-muted)]'
-            >
-              Loading data...
-            </div>
-          )
-        ) : (
-          data &&
-          !('stat' in block) &&
-          ('chart' in block ? (
-            <>
-              {timeSeries ? (
-                <TimeSeriesChart
-                  {...interactions}
-                  label={title}
-                  option={option!}
-                  annotations={annotations}
-                  range={data.queryRange}
-                  columnLabels={data.columnLabels}
-                  firstTime={times.length ? Math.min(...times) : null}
-                  onZoom={!source.range && !query.isFetching ? interactions.onZoom : undefined}
-                />
-              ) : (
-                <EChartsView
-                  label={title}
-                  className={barChartHeight !== null ? 'h-full' : 'h-[240px]'}
-                  option={option!}
-                  annotations={annotations}
-                />
-              )}
-              {data.rows.length === 0 && (
-                <p className='absolute inset-0 grid place-items-center bg-[var(--bg)] text-caption text-[var(--text-muted)]'>
-                  No data in this time range
-                </p>
-              )}
-            </>
-          ) : data.rows.length === 0 ? (
-            <p className='grid h-full place-items-center text-caption text-[var(--text-muted)]'>
-              No data in this time range
-            </p>
-          ) : (
-            <ResultsTable
-              data={data}
-              timeField={source.timeField ?? 'createdAt'}
-              timeZone={interactions.timeZone}
-            />
-          ))
+        {query.isError && (
+          <QueryLoadError query={query} fallback="Couldn't load this chart" inline />
         )}
+        {query.isPending
+          ? !('stat' in block) && (
+              <div className='grid h-full place-items-center'>
+                <LoadingStatus>Loading data…</LoadingStatus>
+              </div>
+            )
+          : data &&
+            !('stat' in block) &&
+            ('chart' in block ? (
+              <>
+                {timeSeries ? (
+                  <TimeSeriesChart
+                    {...interactions}
+                    label={title}
+                    option={option!}
+                    annotations={annotations}
+                    range={data.queryRange}
+                    columnLabels={data.columnLabels}
+                    firstTime={times.length ? Math.min(...times) : null}
+                    onZoom={!source.range && !query.isFetching ? interactions.onZoom : undefined}
+                  />
+                ) : (
+                  <EChartsView
+                    label={title}
+                    className={barChartHeight !== null ? 'h-full' : 'h-60'}
+                    option={option!}
+                    annotations={annotations}
+                  />
+                )}
+                {data.rows.length === 0 && (
+                  <EmptyLine className='absolute inset-0 items-start bg-[var(--bg)]'>
+                    No data in this time range
+                  </EmptyLine>
+                )}
+              </>
+            ) : data.rows.length === 0 ? (
+              <EmptyLine>No data in this time range</EmptyLine>
+            ) : (
+              <ResultsTable
+                data={data}
+                timeField={source.timeField ?? 'createdAt'}
+                timeZone={interactions.timeZone}
+              />
+            ))}
       </div>
       {!('stat' in block) && (
         <div className='mt-2 min-h-4'>
           {data?.truncated && !query.isError && (
-            <p className='text-xs text-[var(--text-muted)]'>
+            <p className='text-caption text-[var(--text-muted)]'>
               Showing the first {data.rows.length} {source.aggregate ? 'groups' : 'rows'}
             </p>
           )}

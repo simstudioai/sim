@@ -1,4 +1,3 @@
-import { toast } from '@sim/emcn'
 import { toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
@@ -16,6 +15,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
@@ -426,6 +426,24 @@ export function useOrganizationMothershipChats(
     enabled: options?.enabled ?? true,
     staleTime: MOTHERSHIP_CHAT_LIST_STALE_TIME,
   })
+}
+
+/**
+ * A chat's name as its owner's chat list carries it (the list a rename or a generated title
+ * refreshes): `undefined` while that list loads, `New chat` once it has loaded without the chat.
+ */
+export function useMothershipChatName(owner: MothershipChatOwner, chatId: string | undefined) {
+  const organizationId = typeof owner === 'object' ? owner.organizationId : undefined
+  const workspaceChats = useMothershipChats(typeof owner === 'string' ? owner : undefined, {
+    enabled: !organizationId && Boolean(chatId),
+  })
+  const organizationChats = useOrganizationMothershipChats(organizationId ?? '', 'active', {
+    enabled: Boolean(organizationId && chatId),
+  })
+  if (!chatId) return 'New chat'
+  const list = organizationId ? organizationChats : workspaceChats
+  if (list.isPending) return undefined
+  return list.data?.find((chat) => chat.id === chatId)?.name ?? 'New chat'
 }
 
 const ORGANIZATION_CHAT_SEARCH_STALE_TIME = 30 * 1000
@@ -913,10 +931,10 @@ function chatEffortMutationOptions(queryClient: QueryClient, chatId: string | un
       if (!chatId) return undefined
       return { pick: useMothershipEffortStore.getState().setChatEffort(chatId, effort) }
     },
-    onError: (_error, _effort, context) => {
+    onError: (error, _effort, context) => {
       if (!chatId || !context) return
       if (useMothershipEffortStore.getState().dropChatEffort(chatId, context.pick)) {
-        toast.error('Failed to change reasoning effort')
+        toastError("Couldn't change reasoning effort", error)
       }
     },
     onSuccess: (_data, effort) => {

@@ -1,11 +1,12 @@
 'use client'
 
-import { Chip, ChipSwitch } from '@sim/emcn'
+import { ChipTabs, EmptyLine } from '@sim/emcn'
+import { Plus } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { ResourceLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { OrganizationAccountPeople } from '@/ee/credential-groups/components/organization-account-people'
 import { OrganizationAccountProviders } from '@/ee/credential-groups/components/organization-account-providers'
 import { OrganizationAccountWorkspaceAccess } from '@/ee/credential-groups/components/organization-account-workspace-access'
@@ -25,69 +26,74 @@ export function OrganizationConnectedAccounts({
   const accounts = useOrganizationAccounts(organizationId)
   const ensure = useEnsureOrganizationAccounts()
   const [{ tab }, setView] = useQueryStates(credentialGroupsParsers)
+  const data = readableData(accounts)
   const error = accounts.error ?? ensure.error
-  if (error)
+  const errorState = error && (
+    <ResourceLoadError
+      message={getUserFacingErrorMessage(error, "Couldn't load credential groups")}
+      isRetrying={accounts.isFetching || ensure.isPending}
+      onRetry={() => {
+        ensure.reset()
+        void accounts.refetch()
+      }}
+    />
+  )
+  if (!data || ensure.error) return <SettingsPanel>{errorState}</SettingsPanel>
+  if (!data.canManage)
     return (
-      <SettingsQueryErrorState
-        error={error}
-        fallback='Failed to load Credential Groups'
-        isRetrying={accounts.isFetching || ensure.isPending}
-        onRetry={() => {
-          ensure.reset()
-          void accounts.refetch()
-        }}
-      />
+      <SettingsPanel>
+        {errorState}
+        <EmptyLine>An organization admin manages credential groups</EmptyLine>
+      </SettingsPanel>
     )
-  if (!accounts.data)
-    return <SettingsEmptyState variant='inline'>Loading Credential Groups...</SettingsEmptyState>
-  if (!accounts.data.canManage)
-    return <SettingsEmptyState>An organization admin manages Credential Groups.</SettingsEmptyState>
-  const group = accounts.data.credentialGroup
+  const group = data.credentialGroup
   if (!group)
     return (
-      <div className='flex flex-col gap-4'>
-        <p className='text-small text-[var(--text-muted)]'>
-          Share connected accounts across your organization. Workspaces have no access until you
-          allow them.
-        </p>
-        <div>
-          <Chip
-            variant='primary'
-            disabled={ensure.isPending}
-            onClick={() => ensure.mutate({ organizationId })}
-          >
-            Set up Credential Groups
-          </Chip>
-        </div>
-      </div>
+      <SettingsPanel
+        actions={[
+          {
+            label: 'Set up',
+            icon: Plus,
+            disabled: ensure.isPending,
+            onSelect: () => ensure.mutate({ organizationId }),
+          },
+        ]}
+      >
+        {errorState}
+        <SettingsList empty='No credential groups yet' />
+      </SettingsPanel>
     )
+  const tabs = (
+    <ChipTabs
+      aria-label='Credential groups views'
+      value={tab}
+      onChange={(value) => void setView({ tab: value })}
+      options={[
+        { value: 'providers', label: 'Integrations' },
+        { value: 'people', label: 'People' },
+        { value: 'workspace-access', label: 'Access' },
+      ]}
+    />
+  )
   return (
-    <div className='flex flex-col gap-7'>
-      <div>
-        <ChipSwitch
-          aria-label='Credential Groups views'
-          value={tab}
-          onChange={(value) => void setView({ tab: value })}
-          options={[
-            { value: 'providers', label: 'Integrations' },
-            { value: 'people', label: 'People' },
-            { value: 'workspace-access', label: 'Access' },
-          ]}
-        />
-      </div>
+    <>
+      {errorState}
       {tab === 'providers' && (
         <OrganizationAccountProviders
           organizationId={organizationId}
           group={group}
-          availableProviders={accounts.data.availableProviders}
-          availableMcpConnectors={accounts.data.availableMcpConnectors}
-          needsReconnectCounts={accounts.data.needsReconnectCounts}
+          availableProviders={data.availableProviders}
+          availableMcpConnectors={data.availableMcpConnectors}
+          needsReconnectCounts={data.needsReconnectCounts}
+          tabs={tabs}
         />
       )}
-      {tab === 'people' && <OrganizationAccountPeople organizationId={organizationId} />}
-      {tab === 'workspace-access' && (
-        <OrganizationAccountWorkspaceAccess organizationId={organizationId} />
+      {tab === 'people' && (
+        <OrganizationAccountPeople organizationId={organizationId} tabs={tabs} />
       )}
-    </div>
+      {tab === 'workspace-access' && (
+        <OrganizationAccountWorkspaceAccess organizationId={organizationId} tabs={tabs} />
+      )}
+    </>
   )
 }

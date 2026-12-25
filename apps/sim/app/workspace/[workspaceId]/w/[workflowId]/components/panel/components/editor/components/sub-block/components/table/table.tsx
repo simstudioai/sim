@@ -15,6 +15,7 @@ import {
   getActiveWorkflowSearchHighlight,
   getWorkflowSearchLabelHighlight,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
@@ -181,7 +182,7 @@ function TableCell({
     <td
       className={cn(
         'relative bg-transparent p-0',
-        cellIndex < columnsCount - 1 && 'border-r border-[var(--border-1)]'
+        cellIndex < columnsCount - 1 && 'border-r border-[var(--border)]'
       )}
     >
       <div className='relative w-full'>
@@ -208,7 +209,7 @@ function TableCell({
           autoCorrect='off'
           autoCapitalize='off'
           spellCheck='false'
-          className='w-full bg-transparent px-2.5 py-2 text-sm leading-[21px] [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50'
+          className='w-full bg-transparent px-2.5 py-2 text-sm leading-5.25 [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-40'
         />
         <div
           ref={(el) => {
@@ -216,9 +217,9 @@ function TableCell({
             else overlayRefs.delete(cellKey)
           }}
           data-overlay={cellKey}
-          className='scrollbar-hide pointer-events-none absolute top-0 right-[10px] bottom-0 left-[10px] overflow-x-auto overflow-y-hidden bg-transparent'
+          className='pointer-events-none absolute top-0 right-[10px] bottom-0 left-[10px] scrollbar-none overflow-x-auto overflow-y-hidden bg-transparent'
         >
-          <div className='py-2 text-sm leading-[21px] whitespace-pre text-[var(--text-primary)]'>
+          <div className='py-2 text-sm leading-5.25 whitespace-pre text-[var(--text-primary)]'>
             {shouldMask
               ? displayValue
               : formatDisplayText(cellValue, {
@@ -278,6 +279,7 @@ export function Table({
   const { workspaceId } = useWorkflowScope()
   const [storeValue, setStoreValue] = useSubBlockValue<WorkflowTableRow[]>(blockId, subBlockId)
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
+  const rowEditing = useCardRowEditing(isPreview, isPreview || disabled)
 
   // Use the extended hook for field-level management
   const inputController = useSubBlockInput({
@@ -388,7 +390,7 @@ export function Table({
 
   const renderHeader = () => (
     <thead className='bg-transparent'>
-      <tr className='border-b border-[var(--border-1)] bg-transparent'>
+      <tr className='border-b border-[var(--border)] bg-transparent'>
         {columns.map((column, index) => {
           const workflowSearchHighlight = getWorkflowSearchLabelHighlight({
             activeSearchTarget,
@@ -401,8 +403,8 @@ export function Table({
             <th
               key={column}
               className={cn(
-                'bg-transparent px-2.5 py-[5px] text-left text-sm text-[var(--text-tertiary)]',
-                index < columns.length - 1 && 'border-r border-[var(--border-1)]'
+                'bg-transparent px-2.5 py-1.25 text-left text-sm text-[var(--text-muted)]',
+                index < columns.length - 1 && 'border-r border-[var(--border)]'
               )}
             >
               {formatDisplayText(column, { workflowSearchHighlight })}
@@ -413,32 +415,36 @@ export function Table({
     </thead>
   )
 
+  /** Shown on row hover or keyboard focus inside the row, and always on touch. */
   const renderDeleteButton = (rowIndex: number) =>
     rows.length > 1 &&
-    !isPreview &&
-    !disabled && (
+    !rowEditing.hidden && (
       <td className='w-0 p-0'>
         <Button
           aria-label='Delete row'
-          variant='ghost'
-          className='absolute top-1/2 right-[8px] -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100'
+          variant='quiet'
+          size='icon-sm'
+          destructiveHover
+          disabled={Boolean(rowEditing.blockedReason)}
+          disabledReason={rowEditing.blockedReason}
+          className='absolute top-1/2 right-2 -translate-y-1/2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100'
           onClick={() => handleDeleteRow(rowIndex)}
         >
-          <Trash className='size-[14px]' />
+          <Trash className='size-3.5' />
         </Button>
       </td>
     )
 
   return (
     <div className='relative'>
-      <div className='overflow-visible rounded-sm border border-[var(--border-1)] bg-[var(--surface-2)] dark:bg-[var(--code-bg)]'>
+      <div className='overflow-visible rounded-sm border border-[var(--border)] bg-[var(--surface-2)] dark:bg-[var(--code-bg)]'>
         <table className='w-full bg-transparent'>
           {renderHeader()}
           <tbody className='bg-transparent'>
             {rows.map((row, rowIndex) => (
               <tr
                 key={row.id}
-                className='group relative border-t border-[var(--border-1)] bg-transparent'
+                className='group relative border-t border-[var(--border)] bg-transparent'
               >
                 {columns.map((column, cellIndex) => (
                   <TableCell

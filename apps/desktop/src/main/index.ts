@@ -62,8 +62,6 @@ import {
   handleFocusedShortcut as handleFocusedBrowserShortcut,
   isBrowserScopeSuspended,
   quiesceBrowserSessions,
-  setBrowserAppearanceTheme as setAgentBrowserTheme,
-  setBrowserDefaultZoom as setAgentBrowserDefaultZoom,
   setPanelFocused as setBrowserAgentPanelFocused,
 } from '@/main/browser-agent/session'
 import { clearSignIns } from '@/main/browser-import'
@@ -855,16 +853,6 @@ function main(): void {
     getMeetingShortcuts: () => meetings?.shortcuts(),
     getMeetingSpeakerNames: () => meetings?.speakerNames() ?? null,
     setMeetingSpeakerNames: (enabled) => meetings?.setSpeakerNames(enabled),
-    setBrowserTheme: setAgentBrowserTheme,
-    setBrowserDefaultZoom: setAgentBrowserDefaultZoom,
-    setTerminalDefaultZoom: (zoom) => {
-      broadcast('terminal:default-zoom-changed', zoom)
-    },
-    onBrowserThemeChanged: (theme) => {
-      const win = getMainWindow()
-      if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return
-      win.webContents.send('browser-agent:appearance-theme-changed', theme)
-    },
     getDefaultBrowserDownloadDirectory: () => app.getPath('downloads'),
     chooseBrowserDownloadDirectory: async (defaultPath) => {
       const options: OpenDialogOptions = {
@@ -1510,9 +1498,6 @@ function main(): void {
       allowHttpLocalhost,
       openSettings,
       openServerSettings: () => serverWindow.open(),
-      openFolderAccess: (parent) => {
-        if (accountDataAvailable()) localFilesystem.showAccessMenu(parent)
-      },
       newWindow: () => void createAndLoadAppWindow(),
       newChat: () => void openMainWindowAt(newChatRoute(config.get('lastRoute'))),
       openQuickChat: quickChat.toggle,

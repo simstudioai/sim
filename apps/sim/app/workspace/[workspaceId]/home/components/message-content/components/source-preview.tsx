@@ -1,12 +1,11 @@
 'use client'
 
 import { type ReactElement, useEffect, useRef, useState } from 'react'
-import { ChipLink, cn, OverflowText, Popover, PopoverAnchor, PopoverContent } from '@sim/emcn'
+import { ChipLink, OverflowText, Popover, PopoverAnchor, PopoverContent } from '@sim/emcn'
 import { ArrowUpRight } from '@sim/emcn/icons'
-import { inter } from '@/app/_styles/fonts/inter/inter'
+import { linkSiteName } from '@/components/chat/source-link'
 import { SourceIcon } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip/source-icon'
 import { useSourceNavigation } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
-import { linkSiteName } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 import { useLinkPreview } from '@/hooks/queries/link-preview'
 
@@ -73,8 +72,8 @@ export function SourcePreview({ source, children }: SourcePreviewProps) {
       {open && (
         <PopoverContent
           ref={content}
-          maxWidth='min(288px, calc(100vw - 2rem))'
-          className={cn('w-[288px]', inter.className)}
+          maxWidth='min(320px, calc(100vw - 2rem))'
+          className='w-80'
           sideOffset={8}
           aria-label='Source preview'
           onFocusOutside={(event) => {
@@ -118,7 +117,7 @@ function SourcePreviewContent({ source }: Pick<SourcePreviewProps, 'source'>) {
     source.snippet?.trim() || (!source.connectorType && preview?.description?.trim())
   return (
     <div className='flex flex-col gap-2 p-2'>
-      <div className='flex min-w-0 items-center justify-between gap-2 text-caption text-[var(--text-muted)]'>
+      <div className='flex min-w-0 items-center justify-between gap-2 text-caption leading-4.5 text-[var(--text-muted)]'>
         <span className='flex min-w-0 items-center gap-1.5'>
           <SourceIcon source={source} />
           <OverflowText label={siteName} tooltipEnabled={false} />
@@ -140,13 +139,15 @@ function SourcePreviewContent({ source }: Pick<SourcePreviewProps, 'source'>) {
         <img
           src={preview.image}
           alt=''
-          className='max-h-[120px] w-full rounded-lg border border-[var(--border)] object-contain'
+          className='max-h-[120px] w-full rounded-lg object-contain'
         />
       )}
       <div className='flex flex-col gap-1'>
-        <p className='line-clamp-2 text-small break-words text-[var(--text-body)]'>{title}</p>
+        <p className='line-clamp-2 text-sm break-words text-[var(--text-primary)]'>{title}</p>
         {description && (
-          <p className='line-clamp-3 text-caption text-[var(--text-secondary)]'>{description}</p>
+          <p className='line-clamp-3 text-caption leading-4.5 text-[var(--text-muted)]'>
+            {description}
+          </p>
         )}
       </div>
     </div>

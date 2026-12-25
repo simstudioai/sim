@@ -1,21 +1,15 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import {
-  Chip,
-  ChipTag,
-  cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  toast,
-} from '@sim/emcn'
-import { MoreHorizontal } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
+import { Badge, Chip, cn, EmptyLine, RowActionsMenu } from '@sim/emcn'
+import { formatDay } from '@sim/utils/formatting'
 import Link from 'next/link'
+import { QueryLoadError } from '@/components/resource-states'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ChangelogRelease } from '@/lib/api/contracts/changelog'
 import { ReleaseWorkflows } from '@/app/workspace/[workspaceId]/changelog/components/release-workflows/release-workflows'
+import { editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { FileViewer } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
 import { useWorkspaceFileRecord } from '@/hooks/queries/workspace-files'
 
@@ -25,8 +19,6 @@ interface ReleaseEntryProps {
   canEdit: boolean
   onEditDetails: (release: ChangelogRelease) => void
 }
-
-const DATE_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
 
 /** One shipped release: the date and version rail, then its title, body, and change lines. */
 export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: ReleaseEntryProps) {
@@ -39,11 +31,9 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
   return (
     <article className='grid grid-cols-1 gap-x-10 gap-y-3 border-t border-[var(--border)] pt-12 first:border-t-0 first:pt-0 @min-[760px]/changelog:grid-cols-[132px_minmax(0,1fr)]'>
       <aside className='top-8 flex h-fit flex-col gap-2 @min-[760px]/changelog:sticky'>
-        <span className='text-md text-[var(--text-primary)]'>
-          {DATE_FORMAT.format(new Date(release.publishedAt))}
-        </span>
+        <span className='text-sm text-[var(--text-primary)]'>{formatDay(release.publishedAt)}</span>
         <div>
-          <ChipTag variant='gray'>{`v${release.version}`}</ChipTag>
+          <Badge>{`v${release.version}`}</Badge>
         </div>
         <ReleaseWorkflows workspaceId={workspaceId} workflows={release.workflows} />
       </aside>
@@ -52,7 +42,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
         <div className='flex items-start gap-3'>
           <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
             <h2 className='text-lg leading-tight text-[var(--text-primary)]'>{release.title}</h2>
-            <p className='text-small text-[var(--text-muted)]'>{release.bumpReason}</p>
+            <p className='text-sm text-[var(--text-muted)]'>{release.bumpReason}</p>
           </div>
           {canEdit &&
             (editingBody ? (
@@ -65,8 +55,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
                   try {
                     await saveRef.current?.()
                   } catch (error) {
-                    if (!saveFailedRef.current)
-                      toast.error(getErrorMessage(error, 'Failed to save notes'))
+                    if (!saveFailedRef.current) toastError("Couldn't save notes", error)
                     saveFailedRef.current = true
                   } finally {
                     setSavingBody(false)
@@ -74,34 +63,27 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
                   if (!saveFailedRef.current) setEditingBody(false)
                 }}
               >
-                {savingBody ? 'Saving...' : 'Done'}
+                {savingBody ? 'Saving…' : 'Save'}
               </Chip>
             ) : (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Chip aria-label={`Actions for ${release.title}`}>
-                    <MoreHorizontal className='size-[14px] text-[var(--text-icon)]' />
-                  </Chip>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='end'>
-                  <DropdownMenuItem onSelect={() => setEditingBody(true)}>
-                    Edit notes
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => onEditDetails(release)}>
-                    Edit title and version
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <RowActionsMenu
+                label={`Actions for ${release.title}`}
+                actions={[
+                  editAction(() => setEditingBody(true), undefined, 'Edit notes'),
+                  editAction(() => onEditDetails(release), undefined, 'Edit title and version'),
+                ]}
+              />
             ))}
         </div>
 
-        {file.error || file.data === null ? (
-          <p role='alert' className='text-small text-[var(--text-error)]'>
-            {file.error?.message ?? 'File not found'}
-          </p>
+        {file.error && <QueryLoadError query={file} fallback="Couldn't load release notes" />}
+        {isBlockingQueryError(file) ? null : file.data === null ? (
+          <EmptyLine>File not found</EmptyLine>
         ) : file.data ? (
           <div
-            className={cn(editingBody ? 'rounded-lg border border-[var(--border)]' : '-mx-8 -my-6')}
+            className={cn(
+              editingBody ? 'rounded-lg border border-[var(--border)]' : '-mx-4 -my-6 md:-mx-8'
+            )}
           >
             <FileViewer
               key={`${file.data.id}:${editingBody}`}
@@ -112,7 +94,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
               saveRef={saveRef}
               onSaveError={(error) => {
                 saveFailedRef.current = true
-                toast.error(getErrorMessage(error, 'Failed to save notes'))
+                toastError("Couldn't save notes", error)
               }}
             />
           </div>
@@ -122,16 +104,16 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
           <ul className='flex flex-col gap-2.5'>
             {release.changes.map((change) => (
               <li key={change.id} className='flex gap-3'>
-                <span className='mt-[9px] size-[5px] shrink-0 rounded-full bg-[var(--text-icon)]' />
+                <span className='mt-2 size-1 shrink-0 rounded-full bg-[var(--text-icon)]' />
                 {change.chatId ? (
                   <Link
                     href={`/workspace/${workspaceId}/chat/${change.chatId}`}
-                    className='min-w-0 flex-1 text-md text-[var(--text-body)] underline-offset-4 hover:underline'
+                    className='min-w-0 flex-1 text-sm text-[var(--text-primary)] underline-offset-4 hover:underline'
                   >
                     {change.text}
                   </Link>
                 ) : (
-                  <span className='min-w-0 flex-1 text-md text-[var(--text-body)]'>
+                  <span className='min-w-0 flex-1 text-sm text-[var(--text-primary)]'>
                     {change.text}
                   </span>
                 )}

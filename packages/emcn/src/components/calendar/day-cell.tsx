@@ -46,10 +46,10 @@ export const CalendarDayCell = forwardRef<HTMLButtonElement, CalendarDayCellProp
         type={type ?? 'button'}
         className={cn(
           chipVariants({
-            variant: selected ? 'primary' : today ? 'border' : undefined,
+            variant: selected ? 'primary' : today ? 'border-shadow' : undefined,
           }),
           'justify-center p-0 max-md:pointer-coarse:min-h-0 max-md:pointer-coarse:min-w-0',
-          fullWidth ? 'h-[30px] w-full' : 'size-[30px]',
+          fullWidth ? 'h-7.5 w-full' : 'size-7.5',
           !selected && 'text-[var(--text-body)]',
           className
         )}

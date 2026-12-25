@@ -5,6 +5,7 @@ import {
   Badge,
   ChipModal,
   ChipModalBody,
+  ChipModalDescription,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
@@ -140,13 +141,13 @@ type ConnectOAuthModalConnectProps = ConnectOAuthModalBaseProps & {
   )
 
 /**
- * Reauthorize mode. Updates the scopes on an existing credential for
- * `toolName`. `newScopes` are surfaced with a "New" badge. An optional
- * `onConnect` override short-circuits the default provider hand-off.
+ * Reauthorize mode. Updates the scopes on an existing credential. `newScopes`
+ * are surfaced with a "New" badge. An optional `onConnect` override
+ * short-circuits the default provider hand-off, so a caller that owns its own
+ * hand-off (an organization account's connect) can show the same access review.
  */
 interface ConnectOAuthModalReauthorizeProps extends ConnectOAuthModalBaseProps {
   mode: 'reauthorize'
-  toolName: string
   requiredScopes?: readonly string[]
   newScopes?: readonly string[]
   reconnectTarget?: {
@@ -167,8 +168,8 @@ export type ConnectOAuthModalProps =
 
 /**
  * Unified connect/reauthorize OAuth credential modal (ChipModal UI). Mounted by
- * the integrations catalog, the workflow editor's credential selectors, and the
- * knowledge-base connector flows. After the redirect lands back on
+ * the integrations catalog, organization Connect, the workflow editor's credential
+ * selectors, and the knowledge-base connector flows. After the redirect lands back on
  * `window.location.href`, the host page's OAuth return router consumes the
  * context written here.
  */
@@ -478,7 +479,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
       handleClose()
     } catch (err: unknown) {
       if (returnContextWritten) clearOAuthReturnContext()
-      const message = getErrorMessage(err, 'Failed to connect')
+      const message = getErrorMessage(err, "Couldn't connect. Try again")
       setSubmitError(message)
       logger.error('Failed to connect OAuth service', err)
     }
@@ -502,7 +503,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
   const displayNameError =
     validationError ??
     (existingCredential
-      ? `An integration named "${existingCredential.displayName}" already exists.`
+      ? `An integration named "${existingCredential.displayName}" already exists`
       : undefined)
 
   const isConnectorReconnect = !isConnect && props.returnContext?.origin === 'kb-connectors'
@@ -526,13 +527,9 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
       </ChipModalHeader>
       <ChipModalBody>
         {!isConnect && (
-          <p className='text-caption text-[var(--text-tertiary)]'>
-            {isConnectorReconnect
-              ? newScopes.length > 0
-                ? 'Approve the requested permissions to continue syncing.'
-                : `Continue to ${providerName} to restore this connection.`
-              : `The "${props.toolName}" tool requires access to your account.`}
-          </p>
+          <ChipModalDescription>
+            {`You continue to ${providerName} to sign in and approve access`}
+          </ChipModalDescription>
         )}
 
         {authServerOptions.length > 0 && (
@@ -556,7 +553,6 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
               setDisplayName(value)
               if (validationError) setValidationError(null)
             }}
-            placeholder='Integration name'
             autoComplete='off'
             required
             error={displayNameError}
@@ -620,7 +616,6 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
             title='Description'
             value={description}
             onChange={setDescription}
-            placeholder='Optional description'
             maxLength={500}
             minHeight={80}
           />
@@ -634,11 +629,7 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
                   <InfoCardItem key={scope}>
                     <span className='flex items-center gap-2'>
                       {getScopeDescription(scope, providerId)}
-                      {!isConnect && newScopesSet.has(scope) && (
-                        <Badge variant='amber' size='sm'>
-                          New
-                        </Badge>
-                      )}
+                      {!isConnect && newScopesSet.has(scope) && <Badge variant='blue'>New</Badge>}
                     </span>
                   </InfoCardItem>
                 ))}
@@ -663,8 +654,8 @@ export function ConnectOAuthModal(props: ConnectOAuthModalProps) {
             : undefined
         }
         primaryAction={{
-          label: isPending ? 'Connecting...' : connectLabel,
-          onClick: handleConnect,
+          label: isPending ? 'Connecting…' : connectLabel,
+          onClick: () => void handleConnect(),
           disabled: isDisabled,
         }}
       />

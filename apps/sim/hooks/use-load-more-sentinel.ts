@@ -16,7 +16,9 @@ interface UseLoadMoreSentinelOptions {
 
 /**
  * A callback ref for the element at the end of a paged list: `onLoadMore` runs when it scrolls
- * within 200px of view, while `enabled`. Pass `enabled: false` during a fetch, so the
+ * within 200px of view of its nearest `[data-scroll-region]` scroller (or the viewport), while
+ * `enabled`. The scroller must be the observer's root, or the margin is measured against the
+ * viewport and the scroller clips it away. Pass `enabled: false` during a fetch, so the
  * observer is rebuilt when the fetch ends and fires again if the sentinel is still in view —
  * unless `waitForReentry`, when it fires only after the sentinel leaves view and returns.
  */
@@ -37,7 +39,10 @@ export function useLoadMoreSentinel({
           }
           if (armed) onLoadMore()
         },
-        { rootMargin: '200px' }
+        {
+          root: sentinel.parentElement?.closest('[data-scroll-region]') ?? null,
+          rootMargin: '200px',
+        }
       )
       observer.observe(sentinel)
       return () => observer.disconnect()

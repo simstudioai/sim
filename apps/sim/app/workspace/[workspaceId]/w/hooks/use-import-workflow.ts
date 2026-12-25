@@ -1,9 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
-import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
+import { toastError } from '@/lib/api/client/error-toast'
 import { captureEvent } from '@/lib/posthog/client'
 import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
 import { useCreateFolder } from '@/hooks/queries/folders'
@@ -198,9 +197,7 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
               if (workflowId) importedWorkflowIds.push(workflowId)
             } catch (error) {
               logger.error(`Failed to import ${workflow.name}:`, error)
-              toast.error(`Failed to import ${workflow.name}`, {
-                description: getErrorMessage(error, 'Workflow import failed'),
-              })
+              toastError(`Couldn't import ${workflow.name}`, error)
             }
           }
         } else if (jsonFiles.length > 0) {
@@ -212,9 +209,7 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
               if (workflowId) importedWorkflowIds.push(workflowId)
             } catch (error) {
               logger.error(`Failed to import ${workflow.name}:`, error)
-              toast.error(`Failed to import ${workflow.name}`, {
-                description: getErrorMessage(error, 'Workflow import failed'),
-              })
+              toastError(`Couldn't import ${workflow.name}`, error)
             }
           }
         }
@@ -236,7 +231,7 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
         }
       } catch (error) {
         logger.error('Failed to import workflows:', error)
-        toast.error(getErrorMessage(error, 'Failed to import workflows'))
+        toastError("Couldn't import workflows", error)
       } finally {
         setIsImporting(false)
 

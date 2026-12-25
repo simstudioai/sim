@@ -657,19 +657,6 @@ export const OutlookBlock: BlockConfig = {
       placeholder: '2025-06-03T00:00:00-08:00',
       condition: { field: 'operation', value: 'list_events_calendar' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp with timezone offset for the START of a calendar time window, based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS+HH:MM or YYYY-MM-DDTHH:MM:SS-HH:MM
-Examples:
-- "this week" -> Monday of the current week at 00:00:00 with local timezone offset
-- "today" -> today's date at 00:00:00 with local timezone offset
-- "the next 30 days" -> the current date and time with local timezone offset
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the window start (e.g., "this week", "today")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'calWindowEnd',
@@ -678,19 +665,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: '2025-06-10T00:00:00-08:00',
       condition: { field: 'operation', value: 'list_events_calendar' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp with timezone offset for the END of a calendar time window, based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS+HH:MM or YYYY-MM-DDTHH:MM:SS-HH:MM
-Examples:
-- "this week" -> the Monday after the current week at 00:00:00 with local timezone offset
-- "today" -> tomorrow's date at 00:00:00 with local timezone offset
-- "the next 30 days" -> the current date plus 30 days with local timezone offset
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the window end (e.g., "end of this week", "in 30 days")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'calMaxResults',
@@ -730,19 +704,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: '2025-06-03T10:00:00-08:00',
       condition: { field: 'operation', value: 'create_event_calendar' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp with timezone offset based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS+HH:MM or YYYY-MM-DDTHH:MM:SS-HH:MM
-Examples:
-- "tomorrow at 2pm" -> Calculate tomorrow's date at 14:00:00 with local timezone offset
-- "next Monday at 9am" -> Calculate next Monday at 09:00:00 with local timezone offset
-- "in 2 hours" -> Calculate current time + 2 hours with local timezone offset
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "tomorrow at 2pm")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'calEndDateTime',
@@ -751,18 +712,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: '2025-06-03T11:00:00-08:00',
       condition: { field: 'operation', value: 'create_event_calendar' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp with timezone offset based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS+HH:MM or YYYY-MM-DDTHH:MM:SS-HH:MM
-Examples:
-- "tomorrow at 3pm" -> Calculate tomorrow's date at 15:00:00 with local timezone offset
-- "an hour after the start" -> Calculate the start time + 1 hour with local timezone offset
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "an hour later")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'calSubject',
@@ -779,18 +728,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: '2025-06-03T10:00:00-08:00',
       condition: { field: 'operation', value: 'update_event_calendar' },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp with timezone offset based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS+HH:MM or YYYY-MM-DDTHH:MM:SS-HH:MM
-Examples:
-- "tomorrow at 2pm" -> Calculate tomorrow's date at 14:00:00 with local timezone offset
-- "push it back an hour" -> Calculate the existing start + 1 hour with local timezone offset
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the new start time...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'calEndDateTime',
@@ -799,18 +736,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: '2025-06-03T11:00:00-08:00',
       condition: { field: 'operation', value: 'update_event_calendar' },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp with timezone offset based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS+HH:MM or YYYY-MM-DDTHH:MM:SS-HH:MM
-Examples:
-- "tomorrow at 3pm" -> Calculate tomorrow's date at 15:00:00 with local timezone offset
-- "extend it by 30 minutes" -> Calculate the existing end + 30 minutes with local timezone offset
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the new end time...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'calBody',
@@ -860,15 +785,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
         value: ['create_event_calendar', 'update_event_calendar'],
       },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of attendee email addresses based on the user's description.
-Use only valid email addresses, separated by ", " with no trailing comma.
-Example: john@example.com, jane@example.com
-
-Return ONLY the comma-separated email list - no explanations, no extra text.`,
-        placeholder: 'Describe who should attend...',
-      },
     },
     {
       id: 'calTimeZone',

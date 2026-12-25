@@ -1,16 +1,16 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useMemo, useRef, useState } from 'react'
 import {
   cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItemLabel,
   DropdownMenuLabel,
-  dropdownMenuRowClass,
   DropdownMenuSearchInput,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  MENU_STYLES,
+  MenuLoadingRow,
   OverflowText,
 } from '@sim/emcn'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
@@ -29,6 +29,12 @@ import {
   getResourceConfig,
   MENTION_PREVIEW_DEFAULT_LIMIT,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
+import {
+  CaretMenuAnchor,
+  CursorRow,
+  restoreComposerCaret,
+  useCursorRowInView,
+} from '@/app/workspace/[workspaceId]/home/components/user-input/components/caret-menu'
 import type { PlusMenuHandle } from '@/app/workspace/[workspaceId]/home/components/user-input/components/constants'
 import {
   buildMentionPreview,
@@ -54,7 +60,7 @@ import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'
  * autocomplete. ~10 rows is enough to show several families at once.
  */
 const MENTION_MAX_HEIGHT_CLASS = 'max-h-[min(280px,var(--radix-popper-available-height,280px))]'
-const RESOURCE_MENU_WIDTH_CLASS = 'w-[360px] min-w-0 max-w-[min(360px,calc(100vw-16px))]'
+const RESOURCE_MENU_WIDTH_CLASS = 'w-60 min-w-0 max-w-[calc(100vw-16px)]'
 
 type MentionCandidate =
   | ResourceMentionCandidate
@@ -331,14 +337,7 @@ export const PlusMenuDropdown = React.memo(
       [doOpen, doClose]
     )
 
-    // Sync DOM scroll to the keyboard-highlighted filtered row.
-    useEffect(() => {
-      if (!filteredItems || filteredItems.length === 0) return
-      const row = contentRef.current?.querySelector<HTMLElement>(
-        `[data-filtered-idx="${activeIndex}"]`
-      )
-      row?.scrollIntoView({ block: 'nearest' })
-    }, [activeIndex, filteredItems])
+    useCursorRowInView(contentRef, activeIndex, filteredItems ?? undefined)
 
     const getVisibleMenuItems = (): HTMLElement[] =>
       Array.from(
@@ -394,17 +393,6 @@ export const PlusMenuDropdown = React.memo(
       }
     }
 
-    const handleCloseAutoFocus = (e: Event) => {
-      e.preventDefault()
-      const textarea = textareaRef.current
-      if (!textarea) return
-      textarea.focus()
-      if (pendingCursorRef.current !== null) {
-        textarea.setSelectionRange(pendingCursorRef.current, pendingCursorRef.current)
-        pendingCursorRef.current = null
-      }
-    }
-
     // Radix's FocusScope normally focuses the content on open and traps focus inside.
     // Preventing the mount auto-focus keeps the textarea focused AND, because the focus
     // trap activates on focusin, the trap stays dormant — typing continues uninterrupted.
@@ -414,12 +402,7 @@ export const PlusMenuDropdown = React.memo(
 
     return (
       <DropdownMenu open={open} onOpenChange={handleOpenChange}>
-        <DropdownMenuTrigger asChild>
-          <div
-            className='pointer-events-none fixed size-0'
-            style={{ left: anchorPos?.left ?? 0, top: anchorPos?.top ?? 0 }}
-          />
-        </DropdownMenuTrigger>
+        <CaretMenuAnchor anchor={anchorPos} />
         <DropdownMenuContent
           ref={contentRef}
           aria-busy={isHydrating}
@@ -434,14 +417,14 @@ export const PlusMenuDropdown = React.memo(
             RESOURCE_MENU_WIDTH_CLASS,
             isMention && MENTION_MAX_HEIGHT_CLASS
           )}
-          onCloseAutoFocus={handleCloseAutoFocus}
+          onCloseAutoFocus={restoreComposerCaret(textareaRef, pendingCursorRef)}
           onOpenAutoFocus={handleOpenAutoFocus}
           onKeyDown={handleContentKeyDown}
         >
           {!isMention && (
             <DropdownMenuSearchInput
               ref={searchRef}
-              placeholder='Search resources'
+              placeholder='Search resources…'
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -485,15 +468,12 @@ export const PlusMenuDropdown = React.memo(
                 subContentClassName={RESOURCE_MENU_WIDTH_CLASS}
               />
             </div>
-            {/* Plain buttons, not DropdownMenuItem: mount/unmount must not mutate Radix's
-                  menu Collection, or FocusScope restores focus to the content root. */}
             {filteredItems !== null &&
               (filteredItems.length > 0 ? (
                 filteredItems.map((candidate, index) => {
                   const { type, item } = candidate
                   const config = type === 'workspace' ? null : getResourceConfig(type)
                   const workspaceName = 'workspaceName' in item ? item.workspaceName : undefined
-                  const isActive = index === activeIndex
                   /* Items arrive grouped by family (one group per type, ordered by
                      RESOURCE_MENU_ORDER), so a type change marks a section boundary.
                      Deriving the heading from the flat list keeps `activeIndex` — and
@@ -504,20 +484,11 @@ export const PlusMenuDropdown = React.memo(
                       {startsSection && (
                         <DropdownMenuLabel>{config?.label ?? 'Workspaces'}</DropdownMenuLabel>
                       )}
-                      <button
-                        type='button'
-                        role='menuitem'
-                        data-filtered-idx={index}
-                        onMouseEnter={() => highlightIndex(index)}
-                        onClick={() => {
-                          handleCandidateSelect(candidate)
-                        }}
-                        className={cn(
-                          dropdownMenuRowClass,
-                          'w-full text-left',
-                          /* `activeIndex` is the cursor, not a selection — hover surface. */
-                          isActive && 'bg-[var(--surface-hover)]'
-                        )}
+                      <CursorRow
+                        index={index}
+                        active={index === activeIndex}
+                        onHighlight={highlightIndex}
+                        onSelect={() => handleCandidateSelect(candidate)}
                       >
                         {candidate.type === 'workspace' ? (
                           <>
@@ -535,17 +506,17 @@ export const PlusMenuDropdown = React.memo(
                         {typeof workspaceName === 'string' && (
                           <OverflowText
                             label={workspaceName}
-                            className='ml-auto max-w-[35%] shrink-0 text-xs text-[var(--text-muted)]'
+                            className='ml-auto max-w-[35%] shrink-0 text-caption leading-4.5 text-[var(--text-muted)]'
                           />
                         )}
-                      </button>
+                      </CursorRow>
                     </React.Fragment>
                   )
                 })
+              ) : isHydrating ? (
+                <MenuLoadingRow />
               ) : (
-                <div className='flex h-[28px] items-center justify-center px-2 text-caption text-[var(--text-muted)]'>
-                  No results
-                </div>
+                <div className={MENU_STYLES.empty}>No matching resources</div>
               ))}
           </div>
         </DropdownMenuContent>

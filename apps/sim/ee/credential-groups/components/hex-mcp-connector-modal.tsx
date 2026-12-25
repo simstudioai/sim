@@ -12,6 +12,8 @@ import {
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { HexIcon } from '@/components/icons'
+import { LoadingStatus } from '@/components/ui/loading-status'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   useAddOrganizationAccountMcpProvider,
   useConfigureOrganizationHex,
@@ -61,7 +63,7 @@ export function HexMcpConnectorModal({
       toast.success(configured ? 'Hex configuration saved' : 'Hex added')
       onOpenChange(false)
     } catch (submitError) {
-      toast.error(getErrorMessage(submitError, 'Failed to save Hex'))
+      toastError("Couldn't save Hex", submitError)
     }
   }
 
@@ -81,11 +83,7 @@ export function HexMcpConnectorModal({
         {title}
       </ChipModalHeader>
       <ChipModalBody>
-        {configured && setup.isPending && (
-          <p role='status' className='px-2 text-caption text-[var(--text-muted)]'>
-            Loading Hex configuration...
-          </p>
-        )}
+        {configured && setup.isPending && <LoadingStatus>Loading Hex configuration…</LoadingStatus>}
         {fieldAvailable && (
           <ChipModalField
             type='input'
@@ -97,9 +95,7 @@ export function HexMcpConnectorModal({
             maxLength={2048}
             required
             hint={
-              configured
-                ? 'The hex.tech host you sign in on, such as eu.hex.tech. Changing it requires people to reconnect their Hex accounts.'
-                : 'The hex.tech host you sign in on, such as eu.hex.tech.'
+              configured ? 'Changing it requires people to reconnect their Hex accounts' : undefined
             }
           />
         )}
@@ -109,7 +105,7 @@ export function HexMcpConnectorModal({
         onCancel={() => handleOpenChange(false)}
         cancelDisabled={pending}
         primaryAction={{
-          label: pending ? (configured ? 'Saving...' : 'Adding...') : configured ? 'Save' : 'Add',
+          label: pending ? (configured ? 'Saving…' : 'Adding…') : configured ? 'Save' : 'Add',
           onClick: () => void handleSubmit(),
           disabled: pending || !canSave,
         }}

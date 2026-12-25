@@ -1,23 +1,26 @@
 'use client'
 
+import { PositionedMenu } from '@sim/emcn'
+import { RefreshCw, Upload } from '@sim/emcn/icons'
+import { selectionToggle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@sim/emcn'
-import { Eye, Pencil, Plus, RefreshCw, SquareArrowUpRight, TagIcon, Trash } from '@sim/emcn/icons'
-import {
-  selectionActionLabel,
-  selectionToggleActionLabel,
-} from '@/app/workspace/[workspaceId]/components/resource/selection-label'
+  copyIdAction,
+  deleteAction,
+  openAction,
+  openInNewTabAction,
+  renameAction,
+  tagsAction,
+  toggleEnabledAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
+
+const PROCESSING_REASON = 'Available once processing finishes'
 
 interface DocumentContextMenuProps {
   isOpen: boolean
   position: { x: number; y: number }
   onClose: () => void
   onOpenInNewTab?: () => void
+  onCopyId?: () => void
   onOpenSource?: () => void
   onRename?: () => void
   onToggleEnabled?: () => void
@@ -27,14 +30,16 @@ interface DocumentContextMenuProps {
   onAddDocument?: () => void
   isDocumentEnabled?: boolean
   hasDocument: boolean
-  disableRename?: boolean
-  disableToggleEnabled?: boolean
-  disableDelete?: boolean
-  disableAddDocument?: boolean
+  /** The document is still processing, so Enable/Disable and Delete wait for it. */
+  isProcessing?: boolean
+  /** The document is queued, so Enable/Disable waits for it. */
+  isPending?: boolean
   selectedCount: number
   enabledCount?: number
   disabledCount?: number
   hasExactToggleCount?: boolean
+  /** Set while the connection pauses editing: the edit commands stay, disabled with this reason. */
+  editPausedReason?: string
 }
 
 /**
@@ -47,6 +52,7 @@ export function DocumentContextMenu({
   position,
   onClose,
   onOpenInNewTab,
+  onCopyId,
   onOpenSource,
   onRename,
   onToggleEnabled,
@@ -56,17 +62,15 @@ export function DocumentContextMenu({
   onAddDocument,
   isDocumentEnabled = true,
   hasDocument,
-  disableRename = false,
-  disableToggleEnabled = false,
-  disableDelete = false,
-  disableAddDocument = false,
+  isProcessing = false,
+  isPending = false,
   selectedCount,
   enabledCount = 0,
   disabledCount = 0,
   hasExactToggleCount = true,
+  editPausedReason,
 }: DocumentContextMenuProps) {
-  const isMultiSelect = selectedCount > 1
-  const toggleLabel = selectionToggleActionLabel({
+  const toggle = selectionToggle({
     selectedCount,
     enabledCount,
     disabledCount,
@@ -74,92 +78,52 @@ export function DocumentContextMenu({
     hasExactAffectedCount: hasExactToggleCount,
   })
 
-  const hasNavigationSection = !isMultiSelect && (!!onOpenInNewTab || !!onOpenSource)
-  const hasEditSection = !isMultiSelect && (!!onRename || !!onViewTags)
-  const hasStateSection = !!onToggleEnabled || (!isMultiSelect && !!onRetry)
-  const hasDestructiveSection = !!onDelete
-  const hasActionsAboveDestructive = hasNavigationSection || hasEditSection || hasStateSection
+  const single = selectedCount <= 1
+  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
 
   if (!hasDocument && !onAddDocument) return null
 
   return (
-    <DropdownMenu open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <div
-          style={{
-            position: 'fixed',
-            left: `${position.x}px`,
-            top: `${position.y}px`,
-            width: '1px',
-            height: '1px',
-            pointerEvents: 'none',
-          }}
-          tabIndex={-1}
-          aria-hidden
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align='start'
-        side='bottom'
-        sideOffset={4}
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        {hasDocument ? (
-          <>
-            {!isMultiSelect && onOpenInNewTab && (
-              <DropdownMenuItem onSelect={onOpenInNewTab}>
-                <SquareArrowUpRight />
-                Open in new tab
-              </DropdownMenuItem>
-            )}
-            {!isMultiSelect && onOpenSource && (
-              <DropdownMenuItem onSelect={onOpenSource}>
-                <SquareArrowUpRight />
-                Open source
-              </DropdownMenuItem>
-            )}
-            {!isMultiSelect && onRename && (
-              <DropdownMenuItem disabled={disableRename} onSelect={onRename}>
-                <Pencil />
-                Rename
-              </DropdownMenuItem>
-            )}
-            {!isMultiSelect && onViewTags && (
-              <DropdownMenuItem onSelect={onViewTags}>
-                <TagIcon />
-                Tags
-              </DropdownMenuItem>
-            )}
-            {onToggleEnabled && (
-              <DropdownMenuItem disabled={disableToggleEnabled} onSelect={onToggleEnabled}>
-                <Eye />
-                {toggleLabel}
-              </DropdownMenuItem>
-            )}
-            {!isMultiSelect && onRetry && (
-              <DropdownMenuItem onSelect={onRetry}>
-                <RefreshCw />
-                Retry
-              </DropdownMenuItem>
-            )}
-
-            {hasActionsAboveDestructive && hasDestructiveSection && <DropdownMenuSeparator />}
-            {onDelete && (
-              <DropdownMenuItem disabled={disableDelete} onSelect={onDelete}>
-                <Trash />
-                {selectionActionLabel('Delete', selectedCount)}
-              </DropdownMenuItem>
-            )}
-          </>
-        ) : (
-          onAddDocument && (
-            <DropdownMenuItem disabled={disableAddDocument} onSelect={onAddDocument}>
-              <Plus />
-              New documents
-            </DropdownMenuItem>
-          )
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      actions={() =>
+        hasDocument
+          ? [
+              single && onOpenInNewTab && openInNewTabAction(onOpenInNewTab),
+              single && onOpenSource && openAction(onOpenSource, 'Open source'),
+              single && onCopyId && copyIdAction(onCopyId),
+              single && onRename && renameAction(onRename, paused),
+              single && onViewTags && tagsAction(onViewTags, paused),
+              onToggleEnabled &&
+                toggleEnabledAction(toggle, onToggleEnabled, {
+                  disabled: paused.disabled || isProcessing || isPending,
+                  disabledReason: editPausedReason ?? PROCESSING_REASON,
+                }),
+              single &&
+                onRetry && {
+                  label: 'Retry indexing',
+                  icon: RefreshCw,
+                  onSelect: onRetry,
+                  ...paused,
+                },
+              onDelete &&
+                deleteAction(onDelete, {
+                  count: selectedCount,
+                  disabled: paused.disabled || isProcessing,
+                  disabledReason: editPausedReason ?? PROCESSING_REASON,
+                }),
+            ]
+          : [
+              onAddDocument && {
+                label: 'Upload documents',
+                icon: Upload,
+                onSelect: onAddDocument,
+                ...paused,
+              },
+            ]
+      }
+    />
   )
 }

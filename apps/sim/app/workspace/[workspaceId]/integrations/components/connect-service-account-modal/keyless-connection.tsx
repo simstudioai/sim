@@ -194,7 +194,7 @@ export function KeylessTrustFields({
           type='dropdown'
           title='Trust setup'
           value={setup.subjectChoice}
-          onChange={(value) => setup.setSubjectChoice(value as TrustSubjectChoice)}
+          onChange={setup.setSubjectChoice}
           options={[
             {
               value: 'keep',
@@ -207,9 +207,9 @@ export function KeylessTrustFields({
           hint={
             setup.subjectChoice === 'keep'
               ? setup.isReconnect
-                ? 'Your existing trust configuration keeps working.'
-                : 'Keep this if your trust configuration already allows it.'
-              : 'You must update your trust configuration to the new subject before saving.'
+                ? 'Your existing trust configuration keeps working'
+                : 'Keep this if your trust configuration already allows it'
+              : 'You must update your trust configuration to the new subject before saving'
           }
         />
       )}
@@ -217,7 +217,7 @@ export function KeylessTrustFields({
         <ChipModalError>
           {isApiClientError(setup.error) && setup.error.message
             ? setup.error.message
-            : 'Failed to start a keyless connection. Try again.'}
+            : "Couldn't start a keyless connection. Try again"}
         </ChipModalError>
       )}
       {setup.trust && (
@@ -236,8 +236,8 @@ export function KeylessTrustFields({
             copyLabel='Copy subject'
             hint={
               setup.trust.subjectHeldUntil
-                ? `Your trust configuration must allow exactly this subject. Sim holds it for you until ${formatDate(new Date(setup.trust.subjectHeldUntil))}.`
-                : 'Your trust configuration must allow exactly this subject.'
+                ? `Your trust configuration must allow exactly this subject. Sim holds it for you until ${formatDate(new Date(setup.trust.subjectHeldUntil))}`
+                : 'Your trust configuration must allow exactly this subject'
             }
           />
         </>
@@ -252,7 +252,7 @@ export function KeylessTrustFields({
           error={setup.audienceError}
           hint={
             setup.isReconnect && !setup.trust
-              ? 'If you change the audience, add the new value to your trust configuration before saving.'
+              ? 'If you change the audience, add the new value to your trust configuration before saving'
               : `Leave blank to use the default. ${audienceHint}`
           }
         />
@@ -337,7 +337,7 @@ export function useSavedConnectionSubmit({
         codeMessage ??
           (isApiClientError(submitError) && submitError.message
             ? submitError.message
-            : 'Failed to verify the credential. Check the details and try again.')
+            : "Couldn't verify the credential. Check the details and try again.")
       )
     }
   }

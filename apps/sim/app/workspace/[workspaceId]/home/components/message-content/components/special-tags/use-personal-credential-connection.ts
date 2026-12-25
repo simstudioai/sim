@@ -155,7 +155,7 @@ export function usePersonalCredentialConnection({
       ? null
       : window.open('about:blank', '_blank', 'width=600,height=700')
     if (!tab && !desktop?.openExternal) {
-      toast.error('Allow pop-ups to connect your account.')
+      toast.error("Couldn't connect account", { description: 'Allow pop-ups for Sim' })
       return
     }
     if (tab) tab.opener = null

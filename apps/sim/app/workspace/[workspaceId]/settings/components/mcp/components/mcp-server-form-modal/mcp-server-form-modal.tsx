@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  Button,
   ChipInput,
   ChipModal,
   ChipModalBody,
@@ -14,9 +13,9 @@ import {
   cn,
   SecretInput,
 } from '@sim/emcn'
-import { ChevronDown, ChevronRight } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { AutofillDecoy } from '@/components/ui'
 import type { McpAuthType, McpTransport } from '@/lib/mcp/types'
 import {
   checkEnvVarTrigger,
@@ -116,15 +115,16 @@ function getTestButtonLabel(
   testResult: { success: boolean; error?: string; authRequired?: boolean } | null,
   isTestingConnection: boolean
 ): string {
-  if (isTestingConnection) return 'Testing...'
+  if (isTestingConnection) return 'Testing…'
   if (testResult?.success) return 'Connected'
   if (testResult?.authRequired) return 'Requires OAuth'
-  if (testResult && !testResult.success) return 'Retry connection'
+  if (testResult && !testResult.success) return 'Try again'
   return 'Test connection'
 }
 
 interface FormattedInputProps {
   ref?: React.RefObject<HTMLInputElement | null>
+  'aria-label'?: string
   placeholder: string
   value: string
   scrollLeft: number
@@ -132,6 +132,8 @@ interface FormattedInputProps {
   envVarProps: EnvVarDropdownConfig
   availableEnvVars?: Set<string>
   className?: string
+  /** Sets the field in mono, as a header name is. */
+  mono?: boolean
   disabled?: boolean
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
   onScroll: (scrollLeft: number) => void
@@ -139,6 +141,7 @@ interface FormattedInputProps {
 
 function FormattedInput({
   ref,
+  'aria-label': ariaLabel,
   placeholder,
   value,
   scrollLeft,
@@ -146,10 +149,12 @@ function FormattedInput({
   envVarProps,
   availableEnvVars,
   className,
+  mono = false,
   disabled,
   onChange,
   onScroll,
 }: FormattedInputProps) {
+  const font = mono ? 'font-mono' : 'font-sans'
   const handleScroll = (e: { currentTarget: HTMLInputElement }) => {
     onScroll(e.currentTarget.scrollLeft)
   }
@@ -161,18 +166,20 @@ function FormattedInput({
     >
       <ChipInput
         ref={ref}
+        aria-label={ariaLabel}
         placeholder={placeholder}
         value={value}
         disabled={disabled}
         onChange={onChange}
         onScroll={handleScroll}
         onInput={handleScroll}
-        inputClassName='font-sans text-transparent caret-[var(--text-primary)]'
+        inputClassName={cn(font, 'text-transparent caret-[var(--text-primary)]')}
       />
       <div
         className={cn(
-          'pointer-events-none absolute inset-0 flex items-center overflow-hidden px-2 py-1.5 font-sans text-sm',
-          disabled && 'opacity-50'
+          'pointer-events-none absolute inset-0 flex items-center overflow-hidden px-2 py-1.5 text-sm',
+          font,
+          disabled && 'opacity-40'
         )}
       >
         <div className='whitespace-nowrap' style={{ transform: `translateX(-${scrollLeft}px)` }}>
@@ -190,7 +197,7 @@ function FormattedInput({
           onClose={envVarProps.onClose}
           className='w-full'
           maxHeight='200px'
-          style={{ top: '100%', left: 0, zIndex: 99999 }}
+          style={{ top: '100%', left: 0 }}
         />
       )}
     </div>
@@ -244,27 +251,28 @@ function HeaderRow({
   }
 
   return (
-    <div className='relative flex items-center gap-2'>
+    <div className='relative grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-x-3'>
       <FormattedInput
-        placeholder='Name'
+        aria-label='Header name'
+        placeholder='Authorization'
         value={header.key || ''}
         scrollLeft={headerScrollLeft[`key-${index}`] || 0}
         showEnvVars={isKeyActive}
         envVarProps={envVarProps}
         availableEnvVars={availableEnvVars}
-        className='flex-1'
+        mono
         onChange={(e) => onInputChange('header-key', e.target.value, index)}
         onScroll={(sl) => onHeaderScroll(`key-${index}`, sl)}
       />
 
       <FormattedInput
-        placeholder='Value'
+        aria-label='Header value'
+        placeholder='Bearer {{API_KEY}}'
         value={header.value || ''}
         scrollLeft={headerScrollLeft[`value-${index}`] || 0}
         showEnvVars={isValueActive}
         envVarProps={envVarProps}
         availableEnvVars={availableEnvVars}
-        className='flex-1'
         onChange={(e) => onInputChange('header-value', e.target.value, index)}
         onScroll={(sl) => onHeaderScroll(`value-${index}`, sl)}
       />
@@ -350,7 +358,6 @@ export function McpServerFormModal({
   const [urlScrollLeft, setUrlScrollLeft] = useState(0)
   const [headerScrollLeft, setHeaderScrollLeft] = useState<Record<string, number>>({})
 
-  const [showAdvanced, setShowAdvanced] = useState(false)
   const [oauthClientSecretTouched, setOauthClientSecretTouched] = useState(false)
 
   const [prevOpen, setPrevOpen] = useState(false)
@@ -368,7 +375,6 @@ export function McpServerFormModal({
     setActiveHeaderIndex(null)
     setUrlScrollLeft(0)
     setHeaderScrollLeft({})
-    setShowAdvanced(!!(data.oauthClientId || data.oauthClientSecret || data.hasOauthClientSecret))
     setOauthClientSecretTouched(false)
   }
   if (open !== prevOpen) {
@@ -537,9 +543,7 @@ export function McpServerFormModal({
       })
 
       if (!connectionResult.success && !connectionResult.authRequired) {
-        setSubmitError(
-          connectionResult.error || 'Connection test failed. Check the URL and try again.'
-        )
+        setSubmitError(connectionResult.error || "Couldn't connect to this URL")
         return
       }
 
@@ -566,7 +570,7 @@ export function McpServerFormModal({
 
       onOpenChange(false)
     } catch (error) {
-      setSubmitError(getErrorMessage(error, 'Failed to save server'))
+      setSubmitError(getErrorMessage(error, "Couldn't save server. Try again"))
       logger.error('Failed to save MCP server:', error)
     } finally {
       setIsSubmitting(false)
@@ -601,9 +605,7 @@ export function McpServerFormModal({
       })
 
       if (!connectionResult.success && !connectionResult.authRequired) {
-        setSubmitError(
-          connectionResult.error || 'Connection test failed. Check the URL and try again.'
-        )
+        setSubmitError(connectionResult.error || "Couldn't connect to this URL")
         return
       }
 
@@ -618,7 +620,7 @@ export function McpServerFormModal({
 
       onOpenChange(false)
     } catch (error) {
-      setSubmitError(getErrorMessage(error, 'Failed to save server'))
+      setSubmitError(getErrorMessage(error, "Couldn't save server. Try again"))
       logger.error('Failed to save MCP server from JSON:', error)
     } finally {
       setIsSubmitting(false)
@@ -660,13 +662,13 @@ export function McpServerFormModal({
   const primaryAction: ChipModalFooterAction =
     formMode === 'json'
       ? {
-          label: isSubmitting ? 'Adding...' : submitLabel,
-          onClick: handleSubmitJson,
+          label: isSubmitting ? 'Adding…' : submitLabel,
+          onClick: () => void handleSubmitJson(),
           disabled: domainPolicyUnavailable || isSubmitting || !jsonInput.trim(),
         }
       : {
-          label: isSubmitting ? (mode === 'add' ? 'Adding...' : 'Saving...') : submitLabel,
-          onClick: handleSubmitForm,
+          label: isSubmitting ? (mode === 'add' ? 'Adding…' : 'Saving…') : submitLabel,
+          onClick: () => void handleSubmitForm(),
           disabled: isSubmitDisabled,
         }
 
@@ -692,24 +694,7 @@ export function McpServerFormModal({
           />
         ) : (
           <>
-            <input
-              type='text'
-              name='fakeusernameremembered'
-              autoComplete='username'
-              aria-hidden='true'
-              style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }}
-              tabIndex={-1}
-              readOnly
-            />
-            <input
-              type='password'
-              name='fakepasswordremembered'
-              autoComplete='current-password'
-              aria-hidden='true'
-              style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }}
-              tabIndex={-1}
-              readOnly
-            />
+            <AutofillDecoy />
             <ChipModalField
               type='input'
               title='Server name'
@@ -719,7 +704,6 @@ export function McpServerFormModal({
                 if (submitError) setSubmitError(null)
                 setFormData((prev) => ({ ...prev, name: value }))
               }}
-              placeholder='e.g., My MCP server'
             />
 
             <ChipModalField
@@ -751,7 +735,7 @@ export function McpServerFormModal({
             </ChipModalField>
 
             <ChipModalField type='custom' title='Headers'>
-              <div className='flex max-h-[140px] flex-col gap-2 overflow-y-auto'>
+              <div className='flex max-h-80 flex-col gap-2 overflow-y-auto'>
                 {(formData.headers || []).map((header, index) => (
                   <HeaderRow
                     key={index}
@@ -774,62 +758,49 @@ export function McpServerFormModal({
               </div>
             </ChipModalField>
 
-            <Button
-              type='button'
-              variant='ghost'
-              onClick={() => setShowAdvanced((v) => !v)}
-              className='gap-1 self-start py-0 text-small'
+            <ChipModalField
+              type='custom'
+              title='Client ID'
+              hint="Only needed for servers that don't support automatic client registration"
             >
-              {showAdvanced ? (
-                <ChevronDown className='size-[14px]' />
-              ) : (
-                <ChevronRight className='size-[14px]' />
+              {(aria) => (
+                <ChipInput
+                  {...aria}
+                  value={formData.oauthClientId || ''}
+                  name='mcp_oauth_client_id'
+                  autoComplete='off'
+                  autoCorrect='off'
+                  autoCapitalize='off'
+                  data-lpignore='true'
+                  data-form-type='other'
+                  onChange={(e) => {
+                    if (testResult) clearTestResult()
+                    if (submitError) setSubmitError(null)
+                    setFormData((prev) => ({ ...prev, oauthClientId: e.target.value }))
+                  }}
+                />
               )}
-              Advanced settings
-            </Button>
-            {showAdvanced && (
-              <>
-                <ChipModalField type='custom' title='Client ID'>
-                  <ChipInput
-                    placeholder='OAuth client ID (optional)'
-                    value={formData.oauthClientId || ''}
-                    name='mcp_oauth_client_id'
-                    autoComplete='off'
-                    autoCorrect='off'
-                    autoCapitalize='off'
-                    data-lpignore='true'
-                    data-form-type='other'
-                    onChange={(e) => {
-                      if (testResult) clearTestResult()
-                      if (submitError) setSubmitError(null)
-                      setFormData((prev) => ({ ...prev, oauthClientId: e.target.value }))
-                    }}
-                  />
-                </ChipModalField>
-                <ChipModalField
-                  type='custom'
-                  title='Client secret'
-                  hint="Only needed for servers that don't support automatic client registration."
-                >
-                  <SecretInput
-                    placeholder='OAuth client secret (optional)'
-                    value={formData.oauthClientSecret || ''}
-                    name='mcp_oauth_client_secret'
-                    autoComplete='new-password'
-                    autoCorrect='off'
-                    autoCapitalize='off'
-                    data-lpignore='true'
-                    data-form-type='other'
-                    onChange={(value) => {
-                      if (testResult) clearTestResult()
-                      if (submitError) setSubmitError(null)
-                      setOauthClientSecretTouched(value.length > 0)
-                      setFormData((prev) => ({ ...prev, oauthClientSecret: value }))
-                    }}
-                  />
-                </ChipModalField>
-              </>
-            )}
+            </ChipModalField>
+            <ChipModalField type='custom' title='Client secret'>
+              {(aria) => (
+                <SecretInput
+                  {...aria}
+                  value={formData.oauthClientSecret || ''}
+                  name='mcp_oauth_client_secret'
+                  autoComplete='new-password'
+                  autoCorrect='off'
+                  autoCapitalize='off'
+                  data-lpignore='true'
+                  data-form-type='other'
+                  onChange={(value) => {
+                    if (testResult) clearTestResult()
+                    if (submitError) setSubmitError(null)
+                    setOauthClientSecretTouched(value.length > 0)
+                    setFormData((prev) => ({ ...prev, oauthClientSecret: value }))
+                  }}
+                />
+              )}
+            </ChipModalField>
           </>
         )}
         <ChipModalError>{submitError ?? domainPolicyError}</ChipModalError>

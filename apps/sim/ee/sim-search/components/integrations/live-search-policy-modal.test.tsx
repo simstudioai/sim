@@ -62,7 +62,7 @@ describe('live search policy source preservation', () => {
       )
     )
     await act(async () => button('Member accounts').click())
-    await act(async () => button('Save settings').click())
+    await act(async () => button('Save').click())
     expect(mocks.save).toHaveBeenCalledWith(
       {
         organizationId: 'org',
@@ -135,7 +135,7 @@ describe('live search policy source preservation', () => {
         />
       )
     )
-    await act(async () => button('Save settings').click())
+    await act(async () => button('Save').click())
     expect(mocks.save).toHaveBeenCalledWith(
       expect.objectContaining({
         policy: expect.objectContaining({

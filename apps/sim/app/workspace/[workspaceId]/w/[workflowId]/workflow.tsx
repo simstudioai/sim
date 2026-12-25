@@ -42,6 +42,8 @@ import {
   WORKFLOW_TARGET_HANDLE_ID,
 } from '@sim/workflow-types/workflow'
 import { useShallow } from 'zustand/react/shallow'
+import { ResourceLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { useSession } from '@/lib/auth/client'
 import { consumeOAuthReturnContext, writeOAuthReturnContext } from '@/lib/credentials/client-state'
 import type { OAuthConnectEventDetail } from '@/lib/mothership/tools/client/base-tool'
@@ -58,7 +60,7 @@ import { TriggerUtils } from '@/lib/workflows/triggers/triggers'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { WorkflowScopeProvider } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { useWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   CommandList,
   DiffControls,
@@ -73,10 +75,7 @@ import {
   type ConnectionBlockSelectorData,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/connection-block-selector/connection-block-selector'
 import { Cursors } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/cursors/cursors'
-import {
-  ErrorBoundary,
-  ErrorUI,
-} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/error/index'
+import { ErrorBoundary } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/error/index'
 import { FocusBlockDeepLink } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/focus-block-deep-link'
 import { WorkflowSearchReplace } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/search-replace/workflow-search-replace'
 import { WorkflowControls } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-controls/workflow-controls'
@@ -135,11 +134,7 @@ import { isAnnotationOnlyBlock } from '@/executor/constants'
 import { useCustomBlocks } from '@/hooks/queries/custom-blocks'
 import { useWorkspaceEnvironment } from '@/hooks/queries/environment'
 import { useFolderMap } from '@/hooks/queries/folders'
-import {
-  useAutoConnect,
-  useAutoFocusOnClick,
-  useSnapToGridSize,
-} from '@/hooks/queries/general-settings'
+import { useAutoConnect, useSnapToGridSize } from '@/hooks/queries/general-settings'
 import {
   findLockedAncestorFolder,
   isFolderOrAncestorLocked,
@@ -351,7 +346,6 @@ const WorkflowContent = React.memo(
     const [oauthModal, setOauthModal] = useState<{
       provider: OAuthProvider
       serviceId: string
-      providerName: string
       requiredScopes: string[]
       newScopes?: string[]
     } | null>(null)
@@ -434,8 +428,6 @@ const WorkflowContent = React.memo(
     const isAutoConnectEnabled = useAutoConnect()
     const autoConnectRef = useRef(isAutoConnectEnabled)
     autoConnectRef.current = isAutoConnectEnabled
-
-    const isAutoFocusOnClickEnabled = useAutoFocusOnClick()
 
     // Panel open states for context menu
     const isVariablesOpen = useVariablesModalStore((state) => state.isOpen)
@@ -605,7 +597,6 @@ const WorkflowContent = React.memo(
         setOauthModal({
           provider: detail.providerId as OAuthProvider,
           serviceId: detail.serviceId,
-          providerName: detail.providerName,
           requiredScopes: detail.requiredScopes || [],
           newScopes: detail.newScopes || [],
         })
@@ -742,6 +733,11 @@ const WorkflowContent = React.memo(
       }
       return userPermissions
     }, [userPermissions, currentWorkflow.isSnapshotView, workflowReadOnly])
+    /** The viewer's role on this canvas: menus show their edit rows on it, disabled while paused. */
+    const roleCanEdit =
+      userPermissions.hasEditRole && !currentWorkflow.isSnapshotView && !workflowReadOnly
+    const roleCanAdmin =
+      userPermissions.hasAdminRole && !currentWorkflow.isSnapshotView && !workflowReadOnly
     const {
       collaborativeBatchAddEdges,
       collaborativeBatchRemoveEdges,
@@ -909,7 +905,7 @@ const WorkflowContent = React.memo(
       ) => {
         if (type === 'agent' && !isAgentDefaultReady) {
           void refetchModelSettings({ cancelRefetch: false })
-          toast({ message: 'Model settings are not ready. Try again.' })
+          toast.error("Couldn't load model settings")
           return
         }
         setPendingSelection([id])
@@ -1073,11 +1069,23 @@ const WorkflowContent = React.memo(
       ]
     )
 
-    /** Applies auto-layout to the workflow canvas. */
+    /**
+     * Applies auto-layout to the workflow canvas with the menus' guards: editors only, never while
+     * it runs, and locked blocks give the menus' reason.
+     */
     const handleAutoLayout = useCallback(async () => {
-      if (Object.keys(blocks).length === 0) return
-      await autoLayoutWithFitView()
-    }, [blocks, autoLayoutWithFitView])
+      if (!effectivePermissions.canEdit || isExecuting || Object.keys(blocks).length === 0) return
+      if (hasLockedBlocks) {
+        toast.error("Couldn't auto layout workflow", {
+          description: 'Unlock blocks to use auto layout',
+        })
+        return
+      }
+      const result = await autoLayoutWithFitView()
+      if (!result.success && result.error) {
+        toast.error("Couldn't auto layout workflow", { description: result.error })
+      }
+    }, [effectivePermissions.canEdit, isExecuting, blocks, hasLockedBlocks, autoLayoutWithFitView])
 
     const debouncedAutoLayout = useCallback(() => {
       const debounceTimer = setTimeout(() => {
@@ -1199,7 +1207,9 @@ const WorkflowContent = React.memo(
           // Check if any pasted block is a trigger - triggers cannot be in subflows
           const hasTrigger = pastedBlocksArray.some((b) => TriggerUtils.isTriggerBlock(b))
           if (hasTrigger) {
-            toast.error('Triggers cannot be placed inside a loop or parallel.')
+            toast.error("Couldn't place trigger", {
+              description: 'Triggers cannot go inside a loop or parallel',
+            })
             return
           }
 
@@ -1216,7 +1226,7 @@ const WorkflowContent = React.memo(
             (b) => (b.type === 'loop' || b.type === 'parallel') && ancestorIds.has(b.id)
           )
           if (wouldCreateCycle) {
-            toast.error('Cannot paste a subflow inside itself.')
+            toast.error("Couldn't paste", { description: 'A subflow cannot go inside itself' })
             return
           }
 
@@ -1279,7 +1289,7 @@ const WorkflowContent = React.memo(
 
         const validation = validateTriggerPaste(pastedBlocksArray, blocks, operation)
         if (!validation.isValid) {
-          toast.error(validation.message!)
+          toast.error("Couldn't paste", { description: validation.message })
           return
         }
 
@@ -1417,7 +1427,7 @@ const WorkflowContent = React.memo(
           ...(showInlineUnlock
             ? {
                 action: {
-                  label: 'Unlock Workflow',
+                  label: 'Unlock workflow',
                   onClick: () => window.dispatchEvent(new CustomEvent('unlock-workflow')),
                 },
               }
@@ -2023,15 +2033,17 @@ const WorkflowContent = React.memo(
         if (triggerIssue) {
           const message =
             triggerIssue.issue === 'legacy'
-              ? 'Triggers cannot be added to a workflow with a legacy Start block.'
-              : `A workflow can only have one ${triggerIssue.triggerName} trigger block.`
-          toast.error(message)
+              ? 'Triggers cannot be added to a workflow with a legacy Start block'
+              : `A workflow can only have one ${triggerIssue.triggerName} trigger block`
+          toast.error("Couldn't add trigger", { description: message })
           return true
         }
 
         const singleInstanceIssue = TriggerUtils.getSingleInstanceBlockIssue(blocks, blockType)
         if (singleInstanceIssue) {
-          toast.error(`A workflow can only have one ${singleInstanceIssue.blockName} block.`)
+          toast.error("Couldn't add block", {
+            description: `A workflow can only have one ${singleInstanceIssue.blockName} block`,
+          })
           return true
         }
 
@@ -2222,7 +2234,9 @@ const WorkflowContent = React.memo(
               blockConfig.category === 'triggers' || data.enableTriggerMode === true
 
             if (isTriggerBlock) {
-              toast.error('Triggers cannot be placed inside a loop or parallel.')
+              toast.error("Couldn't place trigger", {
+                description: 'Triggers cannot go inside a loop or parallel',
+              })
               return
             }
 
@@ -2515,11 +2529,11 @@ const WorkflowContent = React.memo(
         const { type, triggerName } = event.detail
         const message =
           type === 'trigger_in_subflow'
-            ? 'Triggers cannot be placed inside a loop or parallel.'
+            ? 'Triggers cannot be placed inside a loop or parallel'
             : type === 'legacy_incompatibility'
-              ? 'Triggers cannot be added to a workflow with a legacy Start block.'
-              : `A workflow can only have one ${triggerName || 'trigger'} trigger block.`
-        toast.error(message)
+              ? 'Triggers cannot be added to a workflow with a legacy Start block'
+              : `A workflow can only have one ${triggerName || 'trigger'} trigger block`
+        toast.error("Couldn't add trigger", { description: message })
       }
 
       window.addEventListener('show-trigger-warning', handleShowTriggerWarning as EventListener)
@@ -2567,10 +2581,12 @@ const WorkflowContent = React.memo(
       (event: React.DragEvent) => {
         event.preventDefault()
         if (!event.dataTransfer?.types.includes('application/json')) return
-        const message = effectivePermissions.canAdmin
-          ? 'Unlock the workflow to add blocks.'
-          : 'This workflow is locked. Ask an admin to unlock it.'
-        toast({ message })
+        toast({
+          message: 'Workflow is locked',
+          description: effectivePermissions.canAdmin
+            ? 'Unlock it to add blocks'
+            : 'Ask an admin to unlock it',
+        })
       },
       [effectivePermissions.canAdmin]
     )
@@ -3918,7 +3934,9 @@ const WorkflowContent = React.memo(
         if (potentialParentId) {
           const block = blocks[node.id]
           if (block && TriggerUtils.isTriggerBlock(block)) {
-            toast.error('Triggers cannot be placed inside a loop or parallel.')
+            toast.error("Couldn't place trigger", {
+              description: 'Triggers cannot go inside a loop or parallel',
+            })
             logger.warn('Prevented trigger block from being placed inside a container', {
               blockId: node.id,
               blockType: block.type,
@@ -4492,27 +4510,12 @@ const WorkflowContent = React.memo(
             node.type === 'noteBlock' ||
             node.type === 'subflowNode')
         ) {
-          /**
-           * Marked whether or not the camera moves: with auto-focus on the
-           * click reframes the canvas, and with it off the click is the user
-           * deliberately keeping the framing they already have. Either way a
-           * later canvas re-init must not `fitView` over it.
-           */
+          /** The click reframes the canvas, so a later canvas re-init must not `fitView` over it. */
           userFocusedWorkflowIdRef.current = activeWorkflowId ?? workflowIdParam
-          if (isAutoFocusOnClickEnabled) {
-            focusBlockInView(node)
-          }
+          focusBlockInView(node)
         }
       },
-      [
-        activeWorkflowId,
-        blocks,
-        getNodes,
-        embedded,
-        focusBlockInView,
-        isAutoFocusOnClickEnabled,
-        workflowIdParam,
-      ]
+      [activeWorkflowId, blocks, getNodes, embedded, focusBlockInView, workflowIdParam]
     )
 
     /**
@@ -5044,38 +5047,30 @@ const WorkflowContent = React.memo(
       <div className='relative flex size-full flex-col overflow-hidden'>
         {!embedded && <WorkflowSearchReplace />}
         <div className='relative flex min-h-0 min-w-0 flex-1'>
-          <div className='flex min-w-0 flex-1 flex-col'>
+          <div className='relative flex min-w-0 flex-1 flex-col'>
             <div
               ref={setCanvasContainer}
               onPointerDownCapture={handleCanvasPointerDownCapture}
               /* The in-flight line reads `--text-secondary`, not the `--workflow-edge`
                grey a resting edge uses: it has to stay legible over a subflow body
                as well as the canvas, and that grey is ~1.1:1 against one. */
-              className='relative flex-1 overflow-hidden [--connection-line-stroke:var(--text-secondary)] data-[connection-line=error]:[--connection-line-stroke:var(--text-error)] data-[connection-active=true]:[&_.react-flow__handle.source]:pointer-events-none'
+              className='workflow-palette relative flex-1 overflow-hidden [--connection-line-stroke:var(--text-secondary)] data-[connection-line=error]:[--connection-line-stroke:var(--text-error)] data-[connection-active=true]:[&_.react-flow__handle.source]:pointer-events-none'
             >
               {!isWorkflowReady && (
-                <div className='absolute inset-0 z-[5] flex items-center justify-center bg-[var(--bg)]'>
+                <div className='absolute inset-0 z-5 flex items-center justify-center bg-[var(--bg)]'>
                   {workflowLoadError ? (
-                    <ErrorUI
-                      title='Failed to load workflow'
+                    /* A retry swaps this branch for the spinner, and a failed one raises it again. */
+                    <ResourceLoadError
                       message={workflowLoadError}
-                      onReset={() => {
+                      isRetrying={false}
+                      onRetry={() => {
                         setActiveWorkflow(workflowIdParam).catch((error) => {
                           logger.error(`Failed to retry workflow ${workflowIdParam}:`, error)
                         })
                       }}
                     />
                   ) : (
-                    <div
-                      className='size-[18px] animate-spin rounded-full'
-                      style={{
-                        background:
-                          'conic-gradient(from 0deg, hsl(var(--muted-foreground)) 0deg 120deg, transparent 120deg 180deg, hsl(var(--muted-foreground)) 180deg 300deg, transparent 300deg 360deg)',
-                        mask: 'radial-gradient(farthest-side, transparent calc(100% - 1.5px), black calc(100% - 1.5px))',
-                        WebkitMask:
-                          'radial-gradient(farthest-side, transparent calc(100% - 1.5px), black calc(100% - 1.5px))',
-                      }}
-                    />
+                    <LoadingStatus>Loading workflow…</LoadingStatus>
                   )}
                 </div>
               )}
@@ -5200,10 +5195,10 @@ const WorkflowContent = React.memo(
                       <Suspense fallback={null}>
                         <FocusBlockDeepLink onTarget={setDeepLinkBlockId} />
                       </Suspense>
-                      <WorkflowControls />
-                      <Suspense fallback={null}>
-                        <LazyChat />
-                      </Suspense>
+                      <WorkflowControls
+                        canEdit={roleCanEdit}
+                        pausedReason={userPermissions.editPausedReason}
+                      />
 
                       <BlockMenu
                         isOpen={isBlockMenuOpen}
@@ -5228,19 +5223,20 @@ const WorkflowContent = React.memo(
                           (b) =>
                             b.parentId && (b.parentType === 'loop' || b.parentType === 'parallel')
                         )}
+                        canRun={userPermissions.hasEditRole}
                         canRunFromBlock={runFromBlockState.canRun}
-                        disableEdit={
-                          !effectivePermissions.canEdit ||
-                          contextMenuBlocks.some((b) => b.locked || b.isParentLocked)
-                        }
-                        userCanEdit={effectivePermissions.canEdit}
+                        runFromBlockReason={runFromBlockState.reason}
+                        runPausedReason={userPermissions.editPausedReason}
+                        disableEdit={contextMenuBlocks.some((b) => b.locked || b.isParentLocked)}
+                        userCanEdit={roleCanEdit}
+                        editPausedReason={userPermissions.editPausedReason}
                         isExecuting={isExecuting}
                         isPositionalTrigger={
                           contextMenuBlocks.length === 1 &&
                           isPositionalTriggerBlock(contextMenuBlocks[0], edges)
                         }
                         onToggleLocked={handleContextToggleLocked}
-                        canAdmin={effectivePermissions.canAdmin && !workflowReadOnly}
+                        canAdmin={roleCanAdmin}
                       />
 
                       <CanvasMenu
@@ -5261,13 +5257,17 @@ const WorkflowContent = React.memo(
                         isVariablesOpen={isVariablesOpen}
                         isChatOpen={isChatOpen}
                         hasClipboard={hasClipboard()}
-                        disableEdit={!effectivePermissions.canEdit}
+                        canEdit={roleCanEdit}
+                        editPausedReason={userPermissions.editPausedReason}
+                        canRun={userPermissions.hasEditRole}
+                        runPausedReason={userPermissions.editPausedReason}
                         canUndo={canUndo}
                         canRedo={canRedo}
                         hasLockedBlocks={hasLockedBlocks}
+                        isExecuting={isExecuting}
                         onToggleWorkflowLock={handleToggleWorkflowLock}
                         allBlocksLocked={allBlocksLocked}
-                        canAdmin={effectivePermissions.canAdmin && !workflowReadOnly}
+                        canAdmin={roleCanAdmin}
                         hasBlocks={hasBlocks}
                       />
                     </>
@@ -5283,6 +5283,14 @@ const WorkflowContent = React.memo(
             </div>
 
             <Terminal />
+
+            {/* Outside `.workflow-palette`, so the test chat paints the app's inks rather than
+                the canvas's; on mobile it fills this column, canvas and terminal. */}
+            {!embedded && isWorkflowReady && userPermissions.hasEditRole && (
+              <Suspense fallback={null}>
+                <LazyChat canEditWorkflow={effectivePermissions.canEdit} />
+              </Suspense>
+            )}
           </div>
 
           {!embedded && <Panel />}
@@ -5318,7 +5326,6 @@ const WorkflowContent = React.memo(
               }
             }}
             provider={oauthModal.provider}
-            toolName={oauthModal.providerName}
             serviceId={oauthModal.serviceId}
             requiredScopes={oauthModal.requiredScopes}
             newScopes={oauthModal.newScopes}

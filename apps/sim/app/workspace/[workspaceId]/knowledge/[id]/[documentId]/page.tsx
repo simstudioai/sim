@@ -16,10 +16,8 @@ interface DocumentPageProps {
 }
 
 export async function generateMetadata({ searchParams }: DocumentPageProps): Promise<Metadata> {
-  const { docName, kbName } = await searchParams
-  const title = docName || 'Document'
-  const parentName = kbName || 'Knowledge Base'
-  return { title: `${title} — ${parentName}` }
+  const { docName } = await searchParams
+  return { title: docName || 'Document' }
 }
 
 export default async function DocumentChunksPage({ params, searchParams }: DocumentPageProps) {
@@ -31,7 +29,7 @@ export default async function DocumentChunksPage({ params, searchParams }: Docum
         <Document
           knowledgeBaseId={id}
           documentId={documentId}
-          knowledgeBaseName={kbName || 'Knowledge Base'}
+          knowledgeBaseName={kbName}
           documentName={docName || 'Document'}
         />
       </PermissionAccessBoundary>

@@ -18,7 +18,6 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConnectModal } from '@/app/o/[organizationId]/settings/components/glean-import/connect-modal'
-import type { ConnectView } from '@/app/o/[organizationId]/settings/components/glean-import/connect-view'
 
 type Dialog = ComponentProps<typeof ConnectModal>
 
@@ -29,7 +28,17 @@ vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@sim/emcn', () => emcnMock)
 vi.mock('@/app/o/[organizationId]/providers/organization-provider', () => organizationProviderMock)
 vi.mock('@/components/settings/settings-panel', () => ({
-  SettingsPanel: ({ children }: { children: ReactNode }) => children,
+  SettingsPanel: ({
+    actions,
+    children,
+  }: {
+    actions?: { label: string; onSelect: () => void }[]
+    children: ReactNode
+  }) => {
+    const connect = actions?.find(({ label }) => /connect glean$/i.test(label))
+    if (connect) page.openDialog = connect.onSelect
+    return children
+  },
 }))
 vi.mock('@/app/o/[organizationId]/settings/components/glean-import/connect-modal', () => ({
   ConnectModal: (props: Dialog) => {
@@ -38,10 +47,7 @@ vi.mock('@/app/o/[organizationId]/settings/components/glean-import/connect-modal
   },
 }))
 vi.mock('@/app/o/[organizationId]/settings/components/glean-import/connect-view', () => ({
-  ConnectView: ({ action }: ComponentProps<typeof ConnectView>) => {
-    page.openDialog = action.onSelect
-    return null
-  },
+  ConnectView: () => null,
 }))
 
 import {
@@ -184,7 +190,9 @@ describe('signing in to Glean in a window that looks closed while it is open', (
     await closeDialog()
     expect(mockToast.error).not.toHaveBeenCalled()
     await finish(2, 'denied')
-    expect(mockToast.error).toHaveBeenCalledWith(REFUSAL)
+    expect(mockToast.error).toHaveBeenCalledWith("Couldn't connect Glean", {
+      description: REFUSAL,
+    })
   })
 
   it('stays busy while it reads what a finished sign-in changed', async () => {

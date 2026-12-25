@@ -428,7 +428,7 @@ async function captureTheme(
   await shell.evaluate((theme) => (globalThis as FixtureGlobals).setFixtureTheme?.(theme), theme)
   if (theme === 'dark') await expect(shell.locator('html')).toHaveClass(/\bdark\b/)
   else await expect(shell.locator('html')).not.toHaveClass(/\bdark\b/)
-  const address = shell.getByRole('combobox', { name: /Search Google or enter a URL/ })
+  const address = shell.getByRole('combobox', { name: 'Search or enter a URL' })
 
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
   await expect(shell.getByLabel('Reload page', { exact: true })).toBeVisible()
@@ -484,7 +484,7 @@ async function captureTheme(
     const find = shell.getByRole('textbox', { name: 'Find in page' })
     await expect(find).toBeFocused()
     await shell.keyboard.type('planning')
-    await expect(shell.getByText(/^\d+\/\d+$/)).toBeVisible()
+    await expect(shell.getByText(/^\d+ of \d+$/)).toBeVisible()
     await browser.capture(`${theme}-find-bar`)
     await shell.keyboard.press('Escape')
   })
@@ -532,15 +532,16 @@ async function captureTheme(
     const failed = tabs.tabs.find((tab) => tab.issue)
     if (!failed) throw new Error('The unreachable page reported no issue')
     await browser.act({ action: 'switch-tab', tabId: failed.tabId })
-    await expect(shell.getByRole('button', { name: 'Reload', exact: true })).toBeVisible()
+    await expect(shell.getByRole('button', { name: 'Try again', exact: true })).toBeVisible()
     await browser.capture(`${theme}-page-issue`, { page: false })
   })
 }
 
 /**
- * The panel at its narrowest (280px), with the widest toolbar (downloads beside the address):
- * the address keeps a readable width, the controls stay inside the toolbar without overlapping,
- * and the native page leaves the whole divider handle grabbable. Measured, not only captured.
+ * A narrow panel (280px: half of what the window's minimum width leaves beside an open sidebar),
+ * with the widest toolbar (downloads beside the address): the address keeps a readable width, the
+ * controls stay inside the toolbar without overlapping, and the native page fills the panel body
+ * inside its border. Measured, not only captured.
  */
 async function checkNarrowPanel(browser: VisualBrowser): Promise<void> {
   const { app, shell, site } = browser
@@ -548,17 +549,21 @@ async function checkNarrowPanel(browser: VisualBrowser): Promise<void> {
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
   await expect(shell.getByRole('button', { name: /^Downloads/ })).toBeVisible()
   const panel = shell.locator('[data-mothership-panel]')
-  const divider = shell.getByRole('separator', { name: 'Resize resource view' })
-  await divider.focus()
-  await shell.keyboard.press('Home')
+  await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0]
+    window.setMinimumSize(0, 0)
+    window.setContentSize(800, window.getContentSize()[1])
+  })
+  // Stands in for the workspace sidebar, leaving the 560px chat area the panel takes half of.
+  await shell
+    .locator('[data-ready]')
+    .evaluate((root: HTMLElement) => root.style.setProperty('margin-left', '240px'))
   await expect
     .poll(() => panel.evaluate((element) => element.getBoundingClientRect().width))
     .toBeCloseTo(280, 0)
   await browser.capture('narrow-panel')
 
-  const address = await shell
-    .getByRole('combobox', { name: /Search Google or enter a URL/ })
-    .boundingBox()
+  const address = await shell.getByRole('combobox', { name: 'Search or enter a URL' }).boundingBox()
   expect(address?.width ?? 0).toBeGreaterThanOrEqual(MIN_NARROW_ADDRESS_WIDTH)
 
   const toolbar = await shell
@@ -582,12 +587,12 @@ async function checkNarrowPanel(browser: VisualBrowser): Promise<void> {
 
   await expect(shell.getByRole('button', { name: 'Ask about this page' })).toBeHidden()
   await shell.getByRole('button', { name: 'Browser menu' }).click()
-  await expect(shell.getByRole('menuitem', { name: /Ask About This Page/ })).toBeVisible()
+  await expect(shell.getByRole('menuitem', { name: /Ask about this page/ })).toBeVisible()
   await shell.keyboard.press('Escape')
+  await expect(shell.getByRole('menuitem', { name: /Ask about this page/ })).toBeHidden()
 
-  const handle = await divider.boundingBox()
   const panelBox = await panel.boundingBox()
-  if (!handle || !panelBox) throw new Error('Missing divider or panel bounds')
+  if (!panelBox) throw new Error('Missing panel bounds')
   const nativeBounds = () =>
     app.evaluate(({ BrowserWindow, WebContentsView }, url) => {
       const view = BrowserWindow.getAllWindows()[0].contentView.children.find(
@@ -595,11 +600,11 @@ async function checkNarrowPanel(browser: VisualBrowser): Promise<void> {
       )
       return view?.getVisible() ? view.getBounds() : null
     }, notes)
-  // The page starts exactly where the handle ends.
+  // The page starts just inside the panel's left border.
   await expect
     .poll(async () => (await nativeBounds())?.x ?? Number.NaN)
-    .toBeCloseTo(handle.x + handle.width, 0)
-  // The page still ends at the panel's right edge: moved clear of the handle, not shrunk away.
+    .toBeCloseTo(panelBox.x + 1, 0)
+  // The page ends at the panel's right edge.
   const page = await nativeBounds()
   expect(
     Math.abs((page?.x ?? 0) + (page?.width ?? 0) - (panelBox.x + panelBox.width))

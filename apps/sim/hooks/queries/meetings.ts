@@ -57,8 +57,8 @@ const LIST_PROGRESS_MS = 15 * 1000
 const meetingKeys = {
   all: ['meetings'] as const,
   lists: (organizationId: string) => [...meetingKeys.all, organizationId, 'list'] as const,
-  list: (organizationId: string, view: MeetingView) =>
-    [...meetingKeys.lists(organizationId), view] as const,
+  list: (organizationId: string, view: MeetingView, search: string) =>
+    [...meetingKeys.lists(organizationId), view, search] as const,
   detail: (organizationId: string, meetingId: string) =>
     [...meetingKeys.all, organizationId, 'detail', meetingId] as const,
   meeting: (organizationId: string, meetingId: string) =>
@@ -98,14 +98,15 @@ export function isRefused(error: unknown): boolean {
 
 const retry = (failures: number, error: Error) => !isRefused(error) && failures < 1
 
-export function useMeetings(organizationId: string, view: MeetingView) {
+/** One view of the viewer's meetings, newest first; with a `search`, those whose title or summary holds it. */
+export function useMeetings(organizationId: string, view: MeetingView, search = '') {
   return useInfiniteQuery({
-    queryKey: meetingKeys.list(organizationId, view),
+    queryKey: meetingKeys.list(organizationId, view, search),
     initialPageParam: undefined as string | undefined,
     queryFn: ({ signal, pageParam }) =>
       requestJson(listMeetingsContract, {
         params: { id: organizationId },
-        query: { view, cursor: pageParam },
+        query: { view, search: search || undefined, cursor: pageParam },
         signal,
       }),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
@@ -118,6 +119,9 @@ export function useMeetings(organizationId: string, view: MeetingView) {
     refetchOnWindowFocus: true,
     retryOnMount: true,
     retry,
+    // A new search keeps the view's rows in place until its own arrive.
+    placeholderData: (previous, query) =>
+      query?.queryKey[1] === organizationId && query.queryKey[3] === view ? previous : undefined,
   })
 }
 
@@ -141,6 +145,27 @@ export function useMeeting(organizationId: string, meetingId: string) {
 }
 
 type MeetingList = InfiniteData<ContractJsonResponse<typeof listMeetingsContract>>
+type ListedMeeting = MeetingList['pages'][number]['meetings'][number]
+
+/** Changes a meeting's row in every cached list, so the list shows it before it is read again. */
+function updateListedMeeting(
+  client: QueryClient,
+  organizationId: string,
+  meetingId: string,
+  change: (item: ListedMeeting) => ListedMeeting
+) {
+  client.setQueriesData<MeetingList>(
+    { queryKey: meetingKeys.lists(organizationId) },
+    (list) =>
+      list && {
+        ...list,
+        pages: list.pages.map((page) => ({
+          ...page,
+          meetings: page.meetings.map((item) => (item.id === meetingId ? change(item) : item)),
+        })),
+      }
+  )
+}
 
 type TranscriptPage = ContractJsonResponse<typeof readMeetingTranscriptContract>
 type Transcript = InfiniteData<TranscriptPage, number | undefined>
@@ -277,13 +302,25 @@ function useMeetingMutation<Variables>(
   })
 }
 
-export function useRenameMeeting(organizationId: string, meetingId: string) {
-  return useMeetingMutation(organizationId, meetingId, (title: string) =>
-    requestJson(updateMeetingContract, {
-      params: { id: organizationId, meetingId },
-      body: { title },
-    })
-  )
+/** Renames a meeting by id, so one hook serves the meeting page and the list's rows. */
+export function useRenameMeeting(organizationId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ meetingId, title }: { meetingId: string; title: string }) =>
+      requestJson(updateMeetingContract, {
+        params: { id: organizationId, meetingId },
+        body: { title },
+      }),
+    onSuccess: ({ meeting }, { meetingId }) => {
+      client.setQueryData(meetingKeys.meeting(organizationId, meetingId), meeting)
+      updateListedMeeting(client, organizationId, meetingId, (item) => ({
+        ...item,
+        title: meeting.title,
+      }))
+      void client.invalidateQueries({ queryKey: meetingKeys.lists(organizationId) })
+    },
+    onError: (_error, { meetingId }) => recheckAccess(client, organizationId, meetingId),
+  })
 }
 
 /** Names a voice on the other people's track, or with `name` null takes back the name given it. */
@@ -312,19 +349,10 @@ export function useKeepMeetingEdit(organizationId: string, meetingId: string) {
     )
     const { summary } = edit
     if (!summary) return
-    client.setQueriesData<MeetingList>(
-      { queryKey: meetingKeys.lists(organizationId) },
-      (list) =>
-        list && {
-          ...list,
-          pages: list.pages.map((page) => ({
-            ...page,
-            meetings: page.meetings.map((item) =>
-              item.id === meetingId ? { ...item, gist: summary.gist } : item
-            ),
-          })),
-        }
-    )
+    updateListedMeeting(client, organizationId, meetingId, (item) => ({
+      ...item,
+      gist: summary.gist,
+    }))
   }
 }
 

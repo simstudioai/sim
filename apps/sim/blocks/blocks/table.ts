@@ -396,32 +396,6 @@ export const TableBlock: BlockConfig = {
         value: ['insert_row', 'upsert_row', 'update_row', 'update_rows_by_filter'],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate row data as a JSON object matching the table's column schema.
-
-### CONTEXT
-{context}
-
-### INSTRUCTION
-Return ONLY a valid JSON object with field values based on the table's columns. No explanations or markdown.
-
-IMPORTANT: Reference the table schema visible in the table selector to know which columns exist and their types.
-
-### EXAMPLES
-
-Table with columns: email (string), name (string), age (number)
-"user with email john@example.com and age 25"
-→ {"email": "john@example.com", "name": "John", "age": 25}
-
-Table with columns: customer_id (string), total (number), status (string)
-"order with customer ID 123, total 99.99, status pending"
-→ {"customer_id": "123", "total": 99.99, "status": "pending"}
-
-Return ONLY the data JSON:`,
-        generationType: 'table-schema',
-      },
     },
 
     // Upsert - which unique column to match on (required when 2+ unique columns)
@@ -456,33 +430,6 @@ Return ONLY the data JSON:`,
       placeholder: '[{"col1": "val1"}, {"col1": "val2"}]',
       condition: { field: 'operation', value: 'batch_insert_rows' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate an array of row data objects matching the table's column schema.
-
-### CONTEXT
-{context}
-
-### INSTRUCTION
-Return ONLY a valid JSON array of objects. Each object represents one row. No explanations or markdown.
-Maximum ${TABLE_LIMITS.MAX_BATCH_INSERT_SIZE} rows per batch.
-
-IMPORTANT: Reference the table schema to know which columns exist and their types.
-
-### EXAMPLES
-
-Table with columns: email (string), name (string), age (number)
-"3 users: john@example.com age 25, jane@example.com age 30, bob@example.com age 28"
-→ [
-  {"email": "john@example.com", "name": "John", "age": 25},
-  {"email": "jane@example.com", "name": "Jane", "age": 30},
-  {"email": "bob@example.com", "name": "Bob", "age": 28}
-]
-
-Return ONLY the rows array:`,
-        generationType: 'table-schema',
-      },
     },
 
     // Filter mode selector for bulk operations
@@ -529,48 +476,6 @@ Return ONLY the rows array:`,
         and: { field: 'bulkFilterMode', value: 'json' },
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate filter criteria for selecting rows in a table.
-
-### CONTEXT
-{context}
-
-### INSTRUCTION
-Return ONLY a valid JSON filter object. No explanations or markdown.
-
-IMPORTANT: Reference the table schema to know which columns exist and their types.
-
-### OPERATORS
-- **$eq**: Equals - {"column": {"$eq": "value"}} or {"column": "value"}
-- **$ne**: Not equals - {"column": {"$ne": "value"}}
-- **$gt**: Greater than - {"column": {"$gt": 18}}
-- **$gte**: Greater than or equal - {"column": {"$gte": 100}}
-- **$lt**: Less than - {"column": {"$lt": 90}}
-- **$lte**: Less than or equal - {"column": {"$lte": 5}}
-- **$in**: In array - {"column": {"$in": ["value1", "value2"]}}
-- **$nin**: Not in array - {"column": {"$nin": ["value1", "value2"]}}
-- **$contains**: String contains - {"column": {"$contains": "text"}}
-- **$ncontains**: Does not contain (matches empty cells) - {"column": {"$ncontains": "text"}}
-- **$startsWith**: Starts with - {"column": {"$startsWith": "text"}}
-- **$endsWith**: Ends with - {"column": {"$endsWith": "text"}}
-- **$empty**: Is empty (true) or non-empty (false) - {"column": {"$empty": true}}
-
-### EXAMPLES
-
-"rows where status is active"
-→ {"status": "active"}
-
-"rows where age is over 18 and status is pending"
-→ {"age": {"$gte": 18}, "status": "pending"}
-
-"rows where email contains gmail.com"
-→ {"email": {"$contains": "gmail.com"}}
-
-Return ONLY the filter JSON:`,
-        generationType: 'table-schema',
-      },
     },
 
     // Builder mode selector for query_rows (controls both filter and sort)
@@ -621,48 +526,6 @@ Return ONLY the filter JSON:`,
         value: 'query_rows',
         and: { field: 'builderMode', value: 'builder', not: true },
       },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate filter criteria for selecting rows in a table.
-
-### CONTEXT
-{context}
-
-### INSTRUCTION
-Return ONLY a valid JSON filter object. No explanations or markdown.
-
-IMPORTANT: Reference the table schema to know which columns exist and their types.
-
-### OPERATORS
-- **$eq**: Equals - {"column": {"$eq": "value"}} or {"column": "value"}
-- **$ne**: Not equals - {"column": {"$ne": "value"}}
-- **$gt**: Greater than - {"column": {"$gt": 18}}
-- **$gte**: Greater than or equal - {"column": {"$gte": 100}}
-- **$lt**: Less than - {"column": {"$lt": 90}}
-- **$lte**: Less than or equal - {"column": {"$lte": 5}}
-- **$in**: In array - {"column": {"$in": ["value1", "value2"]}}
-- **$nin**: Not in array - {"column": {"$nin": ["value1", "value2"]}}
-- **$contains**: String contains - {"column": {"$contains": "text"}}
-- **$ncontains**: Does not contain (matches empty cells) - {"column": {"$ncontains": "text"}}
-- **$startsWith**: Starts with - {"column": {"$startsWith": "text"}}
-- **$endsWith**: Ends with - {"column": {"$endsWith": "text"}}
-- **$empty**: Is empty (true) or non-empty (false) - {"column": {"$empty": true}}
-
-### EXAMPLES
-
-"rows where status is active"
-→ {"status": "active"}
-
-"rows where age is over 18 and status is pending"
-→ {"age": {"$gte": 18}, "status": "pending"}
-
-"rows where email contains gmail.com"
-→ {"email": {"$contains": "gmail.com"}}
-
-Return ONLY the filter JSON:`,
-        generationType: 'table-schema',
-      },
     },
 
     // Sort (JSON editor or tool call context)
@@ -675,46 +538,6 @@ Return ONLY the filter JSON:`,
         field: 'operation',
         value: 'query_rows',
         and: { field: 'builderMode', value: 'builder', not: true },
-      },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate sort order for table query results.
-
-### CONTEXT
-{context}
-
-### INSTRUCTION
-Return ONLY a valid JSON object specifying sort order. No explanations or markdown.
-
-IMPORTANT: Reference the table schema to know which columns exist. You can sort by any column or the built-in columns (createdAt, updatedAt).
-
-### FORMAT
-{"column_name": "asc" or "desc"}
-
-You can specify multiple columns for multi-level sorting.
-
-### EXAMPLES
-
-Table with columns: name (string), age (number), email (string), createdAt (date)
-
-"sort by newest first"
-→ {"createdAt": "desc"}
-
-"sort by name alphabetically"
-→ {"name": "asc"}
-
-"sort by age descending"
-→ {"age": "desc"}
-
-"sort by age descending, then name ascending"
-→ {"age": "desc", "name": "asc"}
-
-"sort by oldest created first"
-→ {"createdAt": "asc"}
-
-Return ONLY the sort JSON:`,
-        generationType: 'table-schema',
       },
     },
     {

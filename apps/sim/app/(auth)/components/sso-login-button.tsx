@@ -1,5 +1,5 @@
 'use client'
-import { AuthButton as Chip, AuthIcon } from '@sim/auth-ui'
+import { AuthButton, AuthIcon } from '@sim/auth-ui'
 import { useRouter } from 'next/navigation'
 
 interface SSOLoginButtonProps {
@@ -23,8 +23,8 @@ export function SSOLoginButton({
   }
 
   return (
-    <Chip
-      variant={variant === 'primary' ? 'primary' : undefined}
+    <AuthButton
+      variant={variant === 'primary' ? 'primary' : 'provider'}
       fullWidth
       disabled={disabled}
       onClick={handleSSOClick}
@@ -32,6 +32,6 @@ export function SSOLoginButton({
       leftIcon={() => <AuthIcon name='lock' />}
     >
       {variant === 'primary' ? 'Continue with SSO' : 'SSO'}
-    </Chip>
+    </AuthButton>
   )
 }

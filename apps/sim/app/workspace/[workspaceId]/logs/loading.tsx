@@ -1,36 +1,54 @@
 'use client'
 
-import { Library, RefreshCw } from '@sim/emcn'
-import { Download } from '@sim/emcn/icons'
-import {
-  type ChromeActionSpec,
-  ResourceChromeFallback,
-} from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
+import { ChipDropdown } from '@sim/emcn'
+import { noop } from '@sim/utils/helpers'
+import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
+import { LOG_COLUMNS } from '@/app/workspace/[workspaceId]/logs/constants'
 
-const COLUMNS = [
-  { id: 'workflow', header: 'Workflow' },
-  { id: 'date', header: 'Date' },
-  { id: 'status', header: 'Status' },
-  { id: 'cost', header: 'Cost' },
-  { id: 'trigger', header: 'Trigger' },
-  { id: 'duration', header: 'Duration' },
-]
+const NO_VALUES: string[] = []
 
-const ACTIONS: ChromeActionSpec[] = [
-  { text: 'Export', icon: Download },
-  { text: 'Refresh', icon: RefreshCw },
-  { text: 'Logs', active: true },
-  { text: 'Dashboard' },
-]
+/** The Time, Workflow and Status dropdowns at rest, so the bar doesn't reflow when Logs loads. */
+const scopeControls = (
+  <>
+    <ChipDropdown
+      variant='ghost'
+      aria-label='Time range'
+      options={[]}
+      value='All time'
+      displayLabel='All time'
+      onChange={noop}
+      matchTriggerWidth={false}
+    />
+    <ChipDropdown
+      variant='ghost'
+      multiple
+      aria-label='Workflow'
+      allLabel='All workflows'
+      options={[]}
+      value={NO_VALUES}
+      onChange={noop}
+      matchTriggerWidth={false}
+    />
+    <ChipDropdown
+      variant='ghost'
+      multiple
+      aria-label='Status'
+      allLabel='All statuses'
+      options={[]}
+      value={NO_VALUES}
+      onChange={noop}
+      matchTriggerWidth={false}
+    />
+  </>
+)
 
 export default function LogsLoading() {
   return (
     <ResourceChromeFallback
-      icon={Library}
       title='Logs'
-      columns={COLUMNS}
-      actions={ACTIONS}
-      searchPlaceholder='Search logs...'
+      columns={LOG_COLUMNS}
+      searchPlaceholder='Search logs…'
+      aside={scopeControls}
       hasSort
       hasFilter
     />

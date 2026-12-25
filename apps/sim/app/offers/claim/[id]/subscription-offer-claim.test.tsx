@@ -211,7 +211,7 @@ describe('SubscriptionOfferClaim', () => {
     await renderClaim()
     await clickAction('Accept')
     await pollOnce()
-    await clickAction('Open workspace...')
+    await clickAction('Open workspace…')
     expect(mockPush).not.toHaveBeenCalled()
 
     claimedSetup = { status: 'ready', workspaceId }

@@ -88,7 +88,7 @@ function PersonalTokenForm({
           type='custom'
           title='Personal access token'
           required
-          hint='Only you can use this connection.'
+          hint='Only you can use this connection'
         >
           <SecretInput
             value={token}
@@ -102,7 +102,7 @@ function PersonalTokenForm({
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
         primaryAction={{
-          label: pending ? 'Connecting...' : credentialId ? 'Reconnect' : 'Connect',
+          label: pending ? 'Connecting…' : credentialId ? 'Reconnect' : 'Connect',
           onClick: submit,
           disabled: pending || !host.trim() || !token.trim(),
         }}

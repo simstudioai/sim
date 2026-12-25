@@ -2,24 +2,16 @@
 
 import type React from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import {
-  Badge,
-  Button,
-  cn,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  Tooltip,
-  useScrollEdges,
-} from '@sim/emcn'
-import { ArrowUp, Paperclip, StopFilled, X } from '@sim/emcn/icons'
+import { Chip, cn, ComposerSubmitButton, FieldError } from '@sim/emcn'
+import { Paperclip } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { MAX_CHAT_FILES } from '@/lib/api/contracts/chats'
 import { formatFileSize, resolveFileType } from '@/lib/uploads/utils/file'
 import { CHAT_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
-import { PublicChatActionButton } from '@/app/(interfaces)/chat/components/input/public-chat-action-button'
 import { CHAT_MAX_ATTACHMENT_BYTES } from '@/app/(interfaces)/chat/constants'
 import { readFileAsDataUrl } from '@/app/(interfaces)/chat/utils'
+import { AttachedFilesList } from '@/app/workspace/[workspaceId]/home/components/user-input/components/attached-files-list'
 import { isTouchMobileViewport } from '@/hooks/use-is-mobile'
 
 const logger = createLogger('ChatInput')
@@ -44,13 +36,11 @@ export const ChatInput: React.FC<{
 }> = ({ onSubmit, isBusy = false, onStopStreaming }) => {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const attachmentsRef = useRef<HTMLDivElement>(null)
   const [inputValue, setInputValue] = useState('')
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([])
   const [uploadErrors, setUploadErrors] = useState<string[]>([])
   const [dragCounter, setDragCounter] = useState(0)
   const isDragOver = dragCounter > 0
-  const attachmentEdges = useScrollEdges(attachmentsRef, { enabled: attachedFiles.length > 0 })
 
   useLayoutEffect(() => {
     const el = textareaRef.current
@@ -154,17 +144,15 @@ export const ChatInput: React.FC<{
     textareaRef.current?.focus()
   }
 
-  const canSubmit = (inputValue.trim().length > 0 || attachedFiles.length > 0) && !isBusy
+  const canSubmit = inputValue.trim().length > 0 || attachedFiles.length > 0
 
   return (
-    <div className='relative flex w-full shrink-0 items-center justify-center bg-linear-to-t from-[var(--bg)] to-transparent px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:fixed md:right-0 md:bottom-0 md:left-0 md:px-0 md:pb-4'>
-      <div className='w-full max-w-3xl md:max-w-[748px]'>
+    <div className='relative flex w-full shrink-0 items-center justify-center bg-linear-to-t from-[var(--bg)] to-transparent px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:fixed md:right-0 md:bottom-0 md:left-0 md:px-6 md:pb-4'>
+      <div className='w-full max-w-thread'>
         {uploadErrors.length > 0 && (
-          <div role='alert' className='mb-3 flex flex-col gap-2'>
+          <div className='mb-3 flex flex-col gap-1'>
             {uploadErrors.map((error, idx) => (
-              <Badge key={`${error}-${idx}`} variant='red' size='lg' dot className='max-w-full'>
-                {error}
-              </Badge>
+              <FieldError key={`${error}-${idx}`}>{error}</FieldError>
             ))}
           </div>
         )}
@@ -174,8 +162,8 @@ export const ChatInput: React.FC<{
           aria-label='Chat message input'
           onClick={handleContainerClick}
           className={cn(
-            'relative z-10 cursor-text rounded-2xl border border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 py-2',
-            isDragOver && 'border-purple-500'
+            'relative z-10 cursor-text rounded-composer border border-[var(--border)] bg-[var(--bg)] p-3 shadow-ambient max-md:px-2.5 max-md:py-2',
+            isDragOver && 'border-[var(--brand-blue)]'
           )}
           onDragEnter={(e) => {
             e.preventDefault()
@@ -200,54 +188,19 @@ export const ChatInput: React.FC<{
           }}
         >
           {attachedFiles.length > 0 && (
-            <div
-              ref={attachmentsRef}
-              className={cn(
-                'mb-1.5 max-md:max-h-24 max-md:overflow-y-auto max-md:overscroll-contain',
-                scrollFadeClass
-              )}
-              {...scrollFadeAttributes(attachmentEdges)}
-            >
-              <div className='flex flex-wrap gap-1.5'>
-                {attachedFiles.map((file) => (
-                  <Tooltip.Root key={file.id}>
-                    <Tooltip.Trigger asChild>
-                      <div className='group relative size-[56px] shrink-0 cursor-pointer overflow-hidden rounded-[8px] border border-[var(--border-1)] bg-[var(--surface-3)]'>
-                        {file.dataUrl ? (
-                          <img
-                            src={file.dataUrl}
-                            alt={file.name}
-                            className='size-full object-cover'
-                          />
-                        ) : (
-                          <div className='flex size-full flex-col items-center justify-center gap-0.5 text-[var(--text-muted)]'>
-                            <Paperclip className='size-[18px]' />
-                            <span className='max-w-[48px] truncate px-[2px] text-[9px]'>
-                              {file.name.split('.').pop()}
-                            </span>
-                          </div>
-                        )}
-                        <Button
-                          variant='ghost'
-                          aria-label={`Remove ${file.name}`}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleRemoveFile(file.id)
-                          }}
-                          className='absolute top-[2px] right-[2px] size-11 items-start justify-end p-0 focus-visible:opacity-100 md:pointer-fine:size-[16px] md:pointer-fine:opacity-0 md:pointer-fine:group-hover:opacity-100'
-                        >
-                          <span className='flex size-7 items-center justify-center rounded-full bg-black/60 text-white md:pointer-fine:size-4'>
-                            <X className='size-[10px]' />
-                          </span>
-                        </Button>
-                      </div>
-                    </Tooltip.Trigger>
-                    <Tooltip.Content side='top'>
-                      <p className='max-w-[200px] truncate'>{file.name}</p>
-                    </Tooltip.Content>
-                  </Tooltip.Root>
-                ))}
-              </div>
+            <div className='pt-1.5'>
+              <AttachedFilesList
+                attachedFiles={attachedFiles.map((file) => ({
+                  id: file.id,
+                  name: file.name,
+                  size: file.size,
+                  type: file.type,
+                  path: '',
+                  uploading: false,
+                  previewUrl: file.dataUrl,
+                }))}
+                onRemoveFile={handleRemoveFile}
+              />
             </div>
           )}
 
@@ -256,29 +209,22 @@ export const ChatInput: React.FC<{
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={isDragOver ? 'Drop files here...' : 'Enter a message...'}
+            placeholder={isDragOver ? 'Drop files here' : 'Message…'}
             rows={1}
             aria-label='Message'
-            className='m-0 h-auto min-h-[24px] w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-0 bg-transparent p-1 text-md leading-[24px] text-[var(--text-primary)] caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] focus-visible:ring-0 focus-visible:ring-offset-0 max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))] md:text-base [&::-webkit-scrollbar]:hidden'
+            className='m-0 h-auto min-h-6 w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-0 bg-transparent p-1 text-sm text-[var(--text-primary)] caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] focus-visible:ring-0 focus-visible:ring-offset-0 max-md:max-h-[min(200px,calc(var(--mobile-viewport-height,100dvh)*0.25))] max-md:pointer-coarse:text-md [&::-webkit-scrollbar]:hidden'
           />
 
           <div className='flex items-center justify-between'>
             <div>
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <PublicChatActionButton
-                    aria-label='Attach files'
-                    variant='quiet'
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isBusy || attachedFiles.length >= MAX_CHAT_FILES}
-                  >
-                    <Paperclip className='size-[16px]' />
-                  </PublicChatActionButton>
-                </Tooltip.Trigger>
-                <Tooltip.Content side='top'>
-                  <p>Attach files</p>
-                </Tooltip.Content>
-              </Tooltip.Root>
+              <Chip
+                shape='round'
+                leftIcon={Paperclip}
+                iconOnly
+                aria-label='Attach files'
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isBusy || attachedFiles.length >= MAX_CHAT_FILES}
+              />
 
               <input
                 ref={fileInputRef}
@@ -294,26 +240,12 @@ export const ChatInput: React.FC<{
               />
             </div>
 
-            <div className='flex items-center gap-1.5'>
-              {isBusy ? (
-                <PublicChatActionButton
-                  variant='primary'
-                  onClick={onStopStreaming}
-                  aria-label='Stop generation'
-                >
-                  <StopFilled className='block size-[14px] fill-current' />
-                </PublicChatActionButton>
-              ) : (
-                <PublicChatActionButton
-                  variant='primary'
-                  onClick={handleSubmit}
-                  disabled={!canSubmit}
-                  aria-label='Send message'
-                >
-                  <ArrowUp className='block size-[16px]' />
-                </PublicChatActionButton>
-              )}
-            </div>
+            <ComposerSubmitButton
+              running={isBusy}
+              onStop={onStopStreaming}
+              onSubmit={handleSubmit}
+              canSubmit={canSubmit}
+            />
           </div>
         </div>
       </div>

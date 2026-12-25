@@ -8,7 +8,6 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Info,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
@@ -89,7 +88,7 @@ function DefaultMemberLimitContent({
       updateLimit={updateLimit}
       savedLimit={seeded ? data.creditLimit : undefined}
       loadError={
-        isError && !isFetching ? getErrorMessage(error, 'Failed to load the default limit') : null
+        isError && !isFetching ? getErrorMessage(error, "Couldn't load the default limit") : null
       }
       onRetry={() => void refetch()}
       onClose={onClose}
@@ -131,7 +130,7 @@ function DefaultMemberLimitForm({
 
   const handleSave = () => {
     if (!isValid) {
-      setError('Enter a whole number of credits, or leave blank for no default.')
+      setError('Enter a whole number of credits, or leave blank for no default')
       return
     }
     setError(null)
@@ -139,7 +138,8 @@ function DefaultMemberLimitForm({
       { orgId: organizationId, creditLimit: parsedLimit },
       {
         onSuccess: onClose,
-        onError: (err) => setError(getErrorMessage(err, 'Failed to update default limit')),
+        onError: (err) =>
+          setError(getErrorMessage(err, "Couldn't update default limit. Try again")),
       }
     )
   }
@@ -151,20 +151,11 @@ function DefaultMemberLimitForm({
         <ChipModalField
           type='input'
           inputMode='numeric'
-          title={
-            <span className='inline-flex items-center gap-1.5'>
-              Credit limit
-              <Info side='top'>
-                {
-                  'Maximum credits per billing period for each member without their own limit, except the owner. 1,000 credits = $5.'
-                }
-              </Info>
-            </span>
-          }
+          title='Credit limit'
           value={draft}
           onChange={setDraft}
           placeholder='No limit'
-          hint='Leave blank for no default.'
+          hint='Most credits per billing period for each member without their own limit, except the owner; 1,000 credits is $5. Leave blank for no default'
           disabled={isLoading || isSaving}
         />
         <ChipModalError>{error ?? loadError}</ChipModalError>
@@ -172,7 +163,7 @@ function DefaultMemberLimitForm({
       <ChipModalFooter
         onCancel={onClose}
         cancelDisabled={isSaving}
-        secondaryActions={loadError ? [{ label: 'Retry', onClick: onRetry }] : undefined}
+        secondaryActions={loadError ? [{ label: 'Try again', onClick: onRetry }] : undefined}
         primaryAction={{
           label: isSaving ? 'Saving…' : 'Save',
           onClick: handleSave,

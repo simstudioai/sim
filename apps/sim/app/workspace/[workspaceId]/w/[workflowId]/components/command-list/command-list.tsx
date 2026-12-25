@@ -1,11 +1,12 @@
 'use client'
 
 import { useCallback } from 'react'
-import { Button, cn, handleKeyboardActivation, Library } from '@sim/emcn'
+import { cn, focusRingClass, handleKeyboardActivation, Library } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import Image from 'next/image'
 import { AgentIcon } from '@/components/icons'
+import { formatShortcut, isMacPlatform } from '@/lib/core/utils/platform'
 import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { usePreventZoom } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks'
@@ -21,8 +22,10 @@ interface CommandItem {
   label: string
   /** Icon component rendered beside the label */
   icon: React.ComponentType<{ className?: string }>
-  /** Keyboard shortcut keys (can be single or array for multiple keys) */
-  shortcut: string | string[]
+  /** The key pressed with the primary modifier */
+  shortcut: string
+  /** Whether Shift is held too */
+  shift?: boolean
 }
 
 /**
@@ -30,9 +33,10 @@ interface CommandItem {
  */
 const commands: CommandItem[] = [
   {
-    label: 'New Agent',
+    label: 'New agent',
     icon: AgentIcon,
-    shortcut: ['⇧', 'A'],
+    shortcut: 'A',
+    shift: true,
   },
   {
     label: 'Logs',
@@ -40,7 +44,7 @@ const commands: CommandItem[] = [
     shortcut: 'L',
   },
   {
-    label: 'Search Blocks',
+    label: 'Search blocks',
     icon: Search,
     shortcut: 'K',
   },
@@ -60,9 +64,9 @@ export function CommandList() {
    * Handle click on a command row.
    *
    * Mirrors the behavior of the corresponding global keyboard shortcuts:
-   * - New Agent: add an agent block to the canvas
+   * - New agent: add an agent block to the canvas
    * - Logs: navigate to workspace logs
-   * - Search Blocks: open the universal search modal
+   * - Search blocks: open the universal search modal
    *
    * @param label - Command label that was clicked.
    */
@@ -70,7 +74,7 @@ export function CommandList() {
     (label: string) => {
       try {
         switch (label) {
-          case 'New Agent': {
+          case 'New agent': {
             const event = new CustomEvent('add-block-from-toolbar', {
               detail: { type: 'agent', enableTriggerMode: false },
             })
@@ -81,7 +85,7 @@ export function CommandList() {
             router.push(`/workspace/${workspaceId}/logs`)
             return
           }
-          case 'Search Blocks': {
+          case 'Search blocks': {
             openSearchModal()
             return
           }
@@ -154,9 +158,7 @@ export function CommandList() {
   return (
     <div
       ref={preventZoomRef}
-      className={cn(
-        'pointer-events-none absolute inset-0 mb-[50px] flex items-center justify-center'
-      )}
+      className='pointer-events-none absolute inset-0 mb-[50px] flex items-center justify-center'
     >
       <div
         className='pointer-events-auto flex flex-col gap-2'
@@ -180,13 +182,17 @@ export function CommandList() {
 
         {commands.map((command) => {
           const Icon = command.icon
-          const shortcuts = Array.isArray(command.shortcut) ? command.shortcut : [command.shortcut]
+          const shortcut = formatShortcut(command.shortcut, { shift: command.shift })
+          const keys = isMacPlatform() ? Array.from(shortcut) : shortcut.split('+')
           return (
             <div
               key={command.label}
               role='button'
               tabIndex={0}
-              className='group flex cursor-pointer items-center justify-between gap-[60px]'
+              className={cn(
+                'group flex cursor-pointer items-center justify-between gap-16 rounded-md',
+                focusRingClass
+              )}
               onClick={() => handleCommandClick(command.label)}
               onKeyDown={(event) =>
                 handleKeyboardActivation(event, () => handleCommandClick(command.label))
@@ -194,7 +200,7 @@ export function CommandList() {
             >
               {/* Left side: Icon and Label */}
               <div className='flex items-center gap-2'>
-                <Icon className='size-[14px] text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]' />
+                <Icon className='size-4 text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]' />
                 <span className='text-sm text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]'>
                   {command.label}
                 </span>
@@ -202,20 +208,13 @@ export function CommandList() {
 
               {/* Right side: Keyboard Shortcut */}
               <div className='flex items-center gap-1'>
-                <Button
-                  className='w-[26px] py-[3px] text-caption group-hover:-translate-y-0.5 group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
-                  variant='3d'
-                >
-                  <span>⌘</span>
-                </Button>
-                {shortcuts.map((shortcut) => (
-                  <Button
-                    key={shortcut}
-                    className='w-[26px] py-[3px] text-caption group-hover:-translate-y-0.5 group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
-                    variant='3d'
+                {keys.map((key) => (
+                  <kbd
+                    key={key}
+                    className='inline-flex h-8 min-w-6.5 items-center justify-center rounded-lg border-t border-r border-l border-[var(--border)] px-2.5 py-0.75 font-sans text-caption text-[var(--text-tertiary)] shadow-kbd-rest transition-[transform,box-shadow,color] group-hover:-translate-y-0.5 group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
                   >
-                    {shortcut}
-                  </Button>
+                    {key}
+                  </kbd>
                 ))}
               </div>
             </div>

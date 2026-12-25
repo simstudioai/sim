@@ -19,6 +19,7 @@ export {
 export type { AuthSelectOption } from './controls'
 export {
   AuthAccountMenu,
+  AuthCheckbox,
   AuthEmailInput,
   AuthInput,
   AuthNotification,
@@ -32,13 +33,5 @@ export {
 } from './controls'
 export { AuthIcon } from './icons'
 export type { AuthButtonProps, AuthLinkButtonProps } from './primitives'
-export {
-  AuthButton,
-  AuthLabel,
-  AuthLinkButton,
-  AuthLoader,
-  AuthSkeleton,
-  AuthTag,
-  AuthTextLink,
-} from './primitives'
+export { AuthButton, AuthLabel, AuthLinkButton, AuthTag, AuthTextLink } from './primitives'
 export { AuthGithubIcon, AuthGoogleIcon, AuthMicrosoftIcon } from './provider-icons'

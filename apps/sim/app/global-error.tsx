@@ -1,8 +1,8 @@
 'use client'
 
-import { Chip, StatusPageContent } from '@sim/emcn'
-import { LogoShell } from '@/components/logo-shell'
-import { season } from '@/app/_styles/fonts/season/season'
+import { AuthButton, AuthStatusContent } from '@sim/auth-ui'
+import { AuthShell } from '@/app/(auth)/components'
+import { geist, geistMono } from '@/app/_styles/fonts/geist/geist'
 import { useReportBoundaryError } from '@/hooks/use-report-boundary-error'
 import '@/app/_styles/globals.css'
 
@@ -16,17 +16,14 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
 
   return (
     <html lang='en' className='light'>
-      <body className={`${season.variable} font-season`}>
-        <LogoShell center>
-          <StatusPageContent
-            title='Something went wrong'
-            description='An unexpected error occurred.'
-          >
-            <Chip variant='primary' onClick={reset}>
+      <body className={`${geist.variable} ${geistMono.variable} font-sans`}>
+        <AuthShell>
+          <AuthStatusContent title='Something went wrong'>
+            <AuthButton variant='primary' onClick={reset}>
               Try again
-            </Chip>
-          </StatusPageContent>
-        </LogoShell>
+            </AuthButton>
+          </AuthStatusContent>
+        </AuthShell>
       </body>
     </html>
   )

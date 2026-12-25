@@ -1,96 +1,53 @@
 'use client'
 
-import { Fragment, type Ref, useId } from 'react'
+import { type Ref, useId } from 'react'
 import {
-  Checkbox,
-  Chip,
+  CheckboxRow,
   ChipConfirmModal,
   ChipModalError,
   ChipModalField,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Tooltip,
+  MenuActionItems,
+  RowActionsTrigger,
 } from '@sim/emcn'
-import { MoreHorizontal } from '@sim/emcn/icons'
-import { addHours, format } from 'date-fns'
-import { orderHeaderActions, type SettingsAction } from '@/components/settings/settings-header'
+import { Clock } from '@sim/emcn/icons'
+import { formatDate } from '@sim/utils/formatting'
 import type { ConnectorActionState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
 
 interface ConnectorActionsProps {
+  /** The connection's name, which the row-actions trigger is labelled with. */
+  subject: string
   state: ConnectorActionState
   triggerRef?: Ref<HTMLButtonElement>
   history?: {
     expanded: boolean
-    contentId: string
     onToggle: () => void
   }
 }
 
-export function ConnectorActions({ state, triggerRef, history }: ConnectorActionsProps) {
+export function ConnectorActions({ subject, state, triggerRef, history }: ConnectorActionsProps) {
   if (!state.canEdit && !history) return null
-  const actions = orderHeaderActions([
-    ...state.actions,
-    ...(history
-      ? [
-          {
-            id: 'history',
-            text: history.expanded ? 'Hide history' : 'Sync history',
-            onSelect: history.onToggle,
-          },
-        ]
-      : []),
-  ])
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Chip ref={triggerRef} aria-label='Connection actions' leftIcon={MoreHorizontal} />
+        <RowActionsTrigger ref={triggerRef} aria-label={`Actions for ${subject}`} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
-        {actions.map(({ action }, index) => (
-          <Fragment key={action.id}>
-            {action.id === 'delete' && index > 0 && <DropdownMenuSeparator />}
-            <ConnectorActionMenuItem
-              action={action}
-              history={action.id === 'history' ? history : undefined}
-            />
-          </Fragment>
-        ))}
+      <DropdownMenuContent align='end' width='menu'>
+        <MenuActionItems
+          actions={() => [
+            ...state.actions.map(({ variant, onPrefetch, ...action }) => action),
+            history && {
+              id: 'history',
+              label: history.expanded ? 'Hide history' : 'Sync history',
+              icon: Clock,
+              onSelect: history.onToggle,
+            },
+          ]}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
-  )
-}
-
-interface ConnectorActionMenuItemProps {
-  action: SettingsAction
-  history?: ConnectorActionsProps['history']
-}
-
-function ConnectorActionMenuItem({ action, history }: ConnectorActionMenuItemProps) {
-  const item = (
-    <DropdownMenuItem
-      onSelect={action.onSelect}
-      disabled={action.disabled}
-      aria-label={
-        action.disabled && action.tooltip ? `${action.text}: ${action.tooltip}` : action.text
-      }
-      aria-expanded={history?.expanded}
-      aria-controls={history?.contentId}
-    >
-      {action.text}
-    </DropdownMenuItem>
-  )
-  return action.tooltip ? (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <span className='block'>{item}</span>
-      </Tooltip.Trigger>
-      <Tooltip.Content>{action.tooltip}</Tooltip.Content>
-    </Tooltip.Root>
-  ) : (
-    item
   )
 }
 
@@ -104,41 +61,37 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
   const { removal } = state
   return (
     <>
-      {state.error && (
-        <p role='alert' className='py-4 text-center text-sm text-[var(--text-error)]'>
-          {state.error.message}
-        </p>
-      )}
       <ChipConfirmModal
         open={removal.open}
         onOpenChange={removal.onOpenChange}
         title='Remove connection'
         text={
           removal.requiresDocumentDeletion || removal.deleteDocuments
-            ? 'Syncing will stop and its synced documents will be deleted from Sim.'
+            ? 'Syncing stops and its synced documents are deleted from Sim'
             : removal.keptDocumentRetentionHours !== null
-              ? `Syncing will stop. Its documents will be hidden. You can restore them until ${format(addHours(new Date(), removal.keptDocumentRetentionHours), 'MMM d, yyyy')}.`
-              : 'Syncing will stop. Synced documents remain unless you delete them below.'
+              ? `Syncing stops and its documents are hidden. You can restore them until ${formatDate(new Date(Date.now() + removal.keptDocumentRetentionHours * 60 * 60 * 1000))}`
+              : 'Syncing stops. Synced documents remain unless you delete them below'
         }
         confirm={{
           label: 'Remove',
           pending: removal.pending,
           disabled: removal.disabled,
-          pendingLabel: 'Removing...',
+          pendingLabel: 'Removing…',
           onClick: removal.onConfirm,
         }}
       >
         {!removal.requiresDocumentDeletion && (
           <ChipModalField type='custom' title='Documents'>
-            <div className='flex items-center gap-2'>
-              <Checkbox
-                id={deleteDocumentsId}
-                checked={removal.deleteDocuments}
-                disabled={removal.pending}
-                onCheckedChange={(checked) => removal.setDeleteDocuments(checked === true)}
-              />
-              <label htmlFor={deleteDocumentsId}>Also delete synced documents</label>
-            </div>
+            <CheckboxRow
+              id={deleteDocumentsId}
+              checked={removal.deleteDocuments}
+              disabled={removal.pending}
+              onCheckedChange={(checked) => removal.setDeleteDocuments(checked === true)}
+            >
+              <span className='text-sm text-[var(--text-primary)]'>
+                Also delete synced documents
+              </span>
+            </CheckboxRow>
           </ChipModalField>
         )}
         <ChipModalError>{removal.error?.message}</ChipModalError>

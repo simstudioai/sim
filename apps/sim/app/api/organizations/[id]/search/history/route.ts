@@ -1,5 +1,4 @@
 import {
-  clearSearchHistoryContract,
   listSearchHistoryContract,
   recordSearchHistoryContract,
 } from '@/lib/api/contracts/knowledge/search-history'
@@ -10,7 +9,6 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import {
-  clearSearchHistory,
   listSearchHistory,
   recordSearchHistory,
   searchHistoryOperations,
@@ -24,6 +22,7 @@ export const GET = defineInternalJsonRoute({
   errorPolicy: internalOrchestrationErrorPolicy,
   mapInput: ({ params }) => ({ organizationId: params.id }),
   useCase: listSearchHistory,
+  present: (history) => ({ ...history, queries: [] }),
   staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
 })
 export const POST = defineInternalJsonRoute({
@@ -35,15 +34,5 @@ export const POST = defineInternalJsonRoute({
   parseOptions: { maxBodyBytes: 24 * 1024 },
   mapInput: ({ params, body }) => ({ organizationId: params.id, event: body }),
   useCase: recordSearchHistory,
-  staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
-})
-export const DELETE = defineInternalJsonRoute({
-  contract: clearSearchHistoryContract,
-  auth: internalSessionAuth,
-  operation: searchHistoryOperations.clear,
-  rateLimit: internalRateLimits.user({ bucketName: 'search-history-write' }),
-  errorPolicy: internalOrchestrationErrorPolicy,
-  mapInput: ({ params }) => ({ organizationId: params.id }),
-  useCase: clearSearchHistory,
   staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
 })

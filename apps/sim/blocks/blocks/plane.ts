@@ -2180,12 +2180,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane add parameter. Return only JSON. The add.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_manage_cycle_work_items', 'plane_manage_module_work_items'],
@@ -2204,11 +2198,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Archived At',
       type: 'short-input',
       placeholder: 'Enter archived at',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: {
         field: 'operation',
         value: [
@@ -2226,12 +2215,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane assignee_id__in parameter. Return only JSON. Multiple values may be separated by commas.',
-      },
       condition: { field: 'operation', value: ['plane_list_workspace_work_items'] },
       mode: 'advanced',
     },
@@ -2266,12 +2249,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          "Generate a valid JSON array for the Plane assignee_ids parameter. Return only JSON. User ids to assign. Each must be an active, assignable member of the project.\n\nLeave it out and the project's default assignee is applied, if one is configured. Send `[]` to create the work item\nwith no assignee at all.",
-      },
       condition: {
         field: 'operation',
         value: ['plane_create_work_item', 'plane_update_work_item'],
@@ -2284,12 +2261,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane assignees parameter. Return only JSON. Member **email addresses** instead of ids, for example `["ana@example.com"]`. Every address must belong to an active,\nassignable project member — any that don\'t are named in the `400`. Write-only.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_create_work_item', 'plane_update_work_item'],
@@ -2310,12 +2281,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{}',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON object for the Plane bodyOverrides parameter. Return only JSON. Override documented write fields with explicit empty strings, null, or empty arrays. Unknown fields are rejected.',
-      },
       condition: {
         field: 'operation',
         value: [
@@ -2374,12 +2339,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{}',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON object for the Plane comment_json parameter. Return only JSON. v1 compatibility only. Comment json.',
-      },
       condition: { field: 'operation', value: ['plane_create_comment', 'plane_update_comment'] },
       mode: 'advanced',
     },
@@ -2442,11 +2401,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Created At',
       type: 'short-input',
       placeholder: 'Enter created at',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: { field: 'operation', value: ['plane_create_comment', 'plane_create_work_item'] },
       mode: 'advanced',
     },
@@ -2455,11 +2409,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Created At  Gte',
       type: 'short-input',
       placeholder: 'Enter created at  gte',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_list_work_items', 'plane_list_workspace_work_items'],
@@ -2471,11 +2420,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Created At  Lte',
       type: 'short-input',
       placeholder: 'Enter created at  lte',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_list_work_items', 'plane_list_workspace_work_items'],
@@ -2529,12 +2473,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{}',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON object for the Plane custom_fields parameter. Return only JSON. JSON custom field values. API v2 only.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_create_work_item', 'plane_update_work_item'],
@@ -2547,12 +2485,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane cycle_id__in parameter. Return only JSON. Multiple values may be separated by commas.',
-      },
       condition: { field: 'operation', value: ['plane_list_workspace_work_items'] },
       mode: 'advanced',
     },
@@ -2622,11 +2554,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Deleted At',
       type: 'short-input',
       placeholder: 'Enter deleted at',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_create_work_item', 'plane_update_work_item'],
@@ -2683,11 +2610,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'End Date',
       type: 'short-input',
       placeholder: 'Enter end date',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: { field: 'operation', value: ['plane_create_cycle', 'plane_update_cycle'] },
       mode: 'advanced',
     },
@@ -2855,12 +2777,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{}',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON object for the Plane filters parameter. Return only JSON. v1 compatibility only. Structured filter expression. Supports nested `and`/`or`/`not` groups and field comparisons with operators like `__in`, `__gte`, `__range`, `__isnull`, `__icontains`, etc. JSON-encoded into the `filters=` query param by the client. Requires a Plane edition with work item query filtering; Community Edition rejects this parameter.',
-      },
       condition: { field: 'operation', value: ['plane_list_work_items'] },
       mode: 'advanced',
     },
@@ -3122,12 +3038,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane label_id__in parameter. Return only JSON. Multiple values may be separated by commas.',
-      },
       condition: { field: 'operation', value: ['plane_list_workspace_work_items'] },
       mode: 'advanced',
     },
@@ -3162,12 +3072,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane label_ids parameter. Return only JSON. Label ids to apply. Each must be a label of this project, or a workspace-level label available to it.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_create_work_item', 'plane_update_work_item'],
@@ -3180,12 +3084,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane labels parameter. Return only JSON. Label **names** instead of ids, for example `["regression", "auth"]`. Matched case-insensitively against the project\'s\nlabels and the workspace-level labels available to it. A name that exists at both levels is ambiguous and returns a\n`400` telling you to use `label_ids`. Write-only.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_create_work_item', 'plane_update_work_item'],
@@ -3198,12 +3096,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{}',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          "Generate a valid JSON json for the Plane logo_props parameter. Return only JSON. JSON blob holding the cycle's icon configuration, as written by Plane clients. Stored and returned unchanged.",
-      },
       condition: {
         field: 'operation',
         value: [
@@ -3237,12 +3129,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane members parameter. Return only JSON. v1 compatibility only. Members.',
-      },
       condition: { field: 'operation', value: ['plane_create_module', 'plane_update_module'] },
       mode: 'advanced',
     },
@@ -3252,12 +3138,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{}',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON object for the Plane metadata parameter. Return only JSON. JSON metadata object for the link. API v2 only.',
-      },
       condition: { field: 'operation', value: ['plane_create_link', 'plane_update_link'] },
       mode: 'advanced',
     },
@@ -3267,12 +3147,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane module_id__in parameter. Return only JSON. Multiple values may be separated by commas.',
-      },
       condition: { field: 'operation', value: ['plane_list_workspace_work_items'] },
       mode: 'advanced',
     },
@@ -3307,12 +3181,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane module_ids parameter. Return only JSON. Module IDs. API v2 only.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_create_work_item', 'plane_update_work_item'],
@@ -3462,12 +3330,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane parent_id__in parameter. Return only JSON. Multiple values may be separated by commas.',
-      },
       condition: { field: 'operation', value: ['plane_list_workspace_work_items'] },
       mode: 'advanced',
     },
@@ -3565,12 +3427,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane priority__in parameter. Return only JSON. Multiple values may be separated by commas.\n\n- `none` - None\n- `low` - Low\n- `medium` - Medium\n- `high` - High\n- `urgent` - Urgent',
-      },
       condition: {
         field: 'operation',
         value: ['plane_list_projects', 'plane_list_workspace_work_items'],
@@ -3591,12 +3447,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane project_id__in parameter. Return only JSON. Multiple values may be separated by commas.',
-      },
       condition: { field: 'operation', value: ['plane_list_workspace_work_items'] },
       mode: 'advanced',
     },
@@ -3606,12 +3456,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane remove parameter. Return only JSON. The remove.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_manage_cycle_work_items', 'plane_manage_module_work_items'],
@@ -3623,12 +3467,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane scopes parameter. Return only JSON. The scopes.',
-      },
       condition: { field: 'operation', value: ['plane_create_webhook', 'plane_update_webhook'] },
       mode: 'advanced',
     },
@@ -3690,11 +3528,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Start Date',
       type: 'short-input',
       placeholder: 'Enter start date',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: {
         field: 'operation',
         value: [
@@ -3715,11 +3548,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Start Date  Gte',
       type: 'short-input',
       placeholder: 'Enter start date  gte',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_list_work_items', 'plane_list_workspace_work_items'],
@@ -3731,11 +3559,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Start Date  Lte',
       type: 'short-input',
       placeholder: 'Enter start date  lte',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_list_work_items', 'plane_list_workspace_work_items'],
@@ -3770,12 +3593,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane state_group__in parameter. Return only JSON. Multiple values may be separated by commas.\n\n- `backlog` - Backlog\n- `unstarted` - Unstarted\n- `started` - Started\n- `completed` - Completed\n- `cancelled` - Cancelled\n- `triage` - Triage',
-      },
       condition: { field: 'operation', value: ['plane_list_workspace_work_items'] },
       mode: 'advanced',
     },
@@ -3793,12 +3610,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane state_id__in parameter. Return only JSON. Multiple values may be separated by commas.',
-      },
       condition: { field: 'operation', value: ['plane_list_workspace_work_items'] },
       mode: 'advanced',
     },
@@ -3834,11 +3645,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Target Date',
       type: 'short-input',
       placeholder: 'Enter target date',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: {
         field: 'operation',
         value: [
@@ -3857,11 +3663,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Target Date  Gte',
       type: 'short-input',
       placeholder: 'Enter target date  gte',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_list_work_items', 'plane_list_workspace_work_items'],
@@ -3873,11 +3674,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Target Date  Lte',
       type: 'short-input',
       placeholder: 'Enter target date  lte',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_list_work_items', 'plane_list_workspace_work_items'],
@@ -3928,12 +3724,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON array for the Plane type_id__in parameter. Return only JSON. Multiple values may be separated by commas.',
-      },
       condition: { field: 'operation', value: ['plane_list_workspace_work_items'] },
       mode: 'advanced',
     },
@@ -3950,11 +3740,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Updated At  Gte',
       type: 'short-input',
       placeholder: 'Enter updated at  gte',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_list_work_items', 'plane_list_workspace_work_items'],
@@ -3966,11 +3751,6 @@ export const PlaneBlock: BlockConfig = {
       title: 'Updated At  Lte',
       type: 'short-input',
       placeholder: 'Enter updated at  lte',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return an ISO 8601 date or timestamp matching the Plane API field.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_list_work_items', 'plane_list_workspace_work_items'],
@@ -4008,12 +3788,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{}',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON object for the Plane v1_icon_prop parameter. Return only JSON. v1 compatibility only. Icon prop.',
-      },
       condition: { field: 'operation', value: ['plane_create_project', 'plane_update_project'] },
       mode: 'advanced',
     },
@@ -4023,12 +3797,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{}',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON object for the Plane v1_logo_props parameter. Return only JSON. v1 compatibility only. Logo props.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_create_project_page', 'plane_update_project_page'],
@@ -4041,12 +3809,6 @@ export const PlaneBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{}',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate a valid JSON object for the Plane v1_view_props parameter. Return only JSON. v1 compatibility only. View props.',
-      },
       condition: {
         field: 'operation',
         value: ['plane_create_project_page', 'plane_update_project_page'],

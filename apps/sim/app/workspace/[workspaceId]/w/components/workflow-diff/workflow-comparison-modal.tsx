@@ -2,8 +2,9 @@
 
 import { type ReactNode, useId } from 'react'
 import { ChipModal, ChipModalBody, ChipModalHeader } from '@sim/emcn'
+import { type LoadErrorQuery, QueryLoadError } from '@/components/resource-states'
 import {
-  WorkflowDiffSkeleton,
+  WorkflowDiffLoading,
   WorkflowDiffView,
 } from '@/app/workspace/[workspaceId]/w/components/workflow-diff/workflow-diff-view'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
@@ -15,7 +16,8 @@ interface WorkflowComparisonModalProps {
   baseState: WorkflowState | null
   targetState: WorkflowState | null
   isLoading: boolean
-  error?: Error | null
+  /** The snapshot read that failed, if any. */
+  failedRead?: LoadErrorQuery
   comparisonKey: string
   baseLabel?: string
   targetLabel?: string
@@ -32,7 +34,7 @@ export function WorkflowComparisonModal({
   baseState,
   targetState,
   isLoading,
-  error,
+  failedRead,
   comparisonKey,
   baseLabel,
   targetLabel,
@@ -45,19 +47,18 @@ export function WorkflowComparisonModal({
       srTitle='Compare versions'
       aria-describedby={descriptionId}
       size='full'
-      className='h-[84vh] [&>div]:h-full'
     >
       <ChipModalHeader onClose={() => onOpenChange(false)}>{header}</ChipModalHeader>
       <ChipModalBody fullBleed>
         <p id={descriptionId} className='sr-only'>
           Blocks, fields and connections that differ between the two selected versions.
         </p>
-        {error ? (
-          <div className='flex h-full items-center justify-center text-small text-[var(--text-error)]'>
-            {error.message || 'Failed to load versions'}
+        {failedRead ? (
+          <div className='px-4 py-3'>
+            <QueryLoadError query={failedRead} fallback="Couldn't load versions" />
           </div>
         ) : isLoading || !baseState || !targetState ? (
-          <WorkflowDiffSkeleton />
+          <WorkflowDiffLoading />
         ) : (
           <WorkflowDiffView
             key={comparisonKey}

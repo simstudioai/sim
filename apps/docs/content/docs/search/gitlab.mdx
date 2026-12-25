@@ -22,7 +22,7 @@ The instance must be reachable from the Sim server and pass outbound-request pro
 ## Add a project
 
 1. Create a read-only PAT with the chosen scopes and an appropriate expiry.
-2. Open **Settings → Sources → Add source → GitLab → Add connection**.
+2. Open **Settings → Search sources → Add source → GitLab → Add connection**.
 3. Choose **Administrator token** or **Non-admin token**.
 4. Enter the token, self-managed **Host**, and exact **Project** path or numeric ID.
 5. Choose content and filters. Non-admin mode uses both CSV files below.
@@ -61,7 +61,7 @@ Each group needs its own source and, in CSV mode, its own CI job. If a project s
 
 To add a group, an organization **Admin**:
 
-1. Open **Settings → Sources → GitLab → Add connection**, choose **Scope → Group**, and enter the group ID and matching **Include subgroups** setting.
+1. Open **Settings → Search sources → GitLab → Add connection**, choose **Scope → Group**, and enter the group ID and matching **Include subgroups** setting.
 2. Supply a token with access to that group. In CSV mode, either attach both permission CSVs or leave both empty and upload them with CI, which suits a large group. Then save. A source saved without CSVs grants nobody access until its first upload.
 3. Open the saved connection and copy **Source ID**. It is also the final segment of `/o/<organizationId>/settings/integrations/sources/<sourceId>`.
 4. Create a CI job for that group using its new `SIM_SOURCE_ID` and matching `--group` value, or add the group to a [job that syncs many groups](#sync-many-groups-in-one-job). Reuse `SIM_ORG_ID` and the admin-owned `SIM_API_KEY`; leave other groups' jobs unchanged.

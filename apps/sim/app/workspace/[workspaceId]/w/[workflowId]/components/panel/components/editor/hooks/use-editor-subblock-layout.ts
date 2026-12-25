@@ -42,6 +42,9 @@ export function useEditorSubblockLayout(
   const blockDataFromStore = useWorkflowStore(
     useCallback((state) => state.blocks?.[blockId]?.data, [blockId])
   )
+  const storedAdvancedMode = useWorkflowStore(
+    useCallback((state) => Boolean(state.blocks?.[blockId]?.advancedMode), [blockId])
+  )
   const { isCapabilityAllowed } = usePermissionConfig()
 
   // Evaluate reactive conditions (hooks-based, must be called before useMemo)
@@ -122,10 +125,12 @@ export function useEditorSubblockLayout(
         return false
       }
 
+      // Additional fields only reveals advanced fields. A basic field outside a basic/advanced
+      // pair follows the block's stored advanced mode, as the serializer does when it runs.
       if (
         !isSubBlockVisibleForMode(
           block,
-          effectiveAdvanced,
+          block.mode === 'basic' ? storedAdvancedMode : effectiveAdvanced,
           canonicalIndex,
           rawValues,
           canonicalModeOverrides
@@ -147,6 +152,7 @@ export function useEditorSubblockLayout(
     config.category,
     blockId,
     displayAdvancedMode,
+    storedAdvancedMode,
     displayTriggerMode,
     blockSubBlockValues,
     activeWorkflowId,

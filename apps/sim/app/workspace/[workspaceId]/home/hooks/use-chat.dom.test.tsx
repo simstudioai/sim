@@ -1375,7 +1375,10 @@ describe('useChat remount send recovery', () => {
         assistantSearchLevel: 'fast',
       })
     })
-    expect(getResult().error).toBe('Fast Search is unavailable for this request')
+    expect(getResult().error).toEqual({
+      title: "Couldn't send message",
+      description: 'Fast Search is unavailable for this request',
+    })
     expect(getResult().isSending).toBe(false)
     expect(
       getResult()
@@ -1876,7 +1879,7 @@ describe('useChat remount send recovery', () => {
       for (; seconds < 600 && tails < 15; seconds++) {
         await act(async () => vi.advanceTimersByTimeAsync(1_000))
         const error = getResult().error
-        if (error) errors.add(error)
+        if (error) errors.add(error.title)
       }
 
       expect(tails).toBeGreaterThanOrEqual(15)
@@ -2134,7 +2137,10 @@ describe('useChat remount send recovery', () => {
         expect(allQueuedMessages()).toEqual([
           expect.objectContaining({ id: queued.id, content: queued.content }),
         ])
-        expect(getResult().error).toBe('Previous response is still shutting down.')
+        expect(getResult().error).toEqual({
+          title: "Couldn't stop the previous response",
+          description: 'Previous response is still shutting down.',
+        })
         const failed = allQueuedMessages()[0]
         expect(failed).toMatchObject({
           hold: 'user',
@@ -2329,17 +2335,24 @@ describe('useChat remount send recovery', () => {
         }),
       ])
       expect(document.body.textContent).toContain('Edit or remove it before sending.')
-      expect(document.querySelectorAll('[aria-label="Notifications"] li')).toHaveLength(1)
+      const notifications = () => document.querySelectorAll('[aria-label="Notifications"] li')
+      expect(notifications()).toHaveLength(1)
+      await act(async () => {
+        document.querySelector<HTMLButtonElement>('[aria-label="Dismiss notification"]')?.click()
+      })
+      await waitFor(() => notifications().length === 0)
       await act(async () => {
         void getResult().sendNow('queued-selection')
       })
       expect(state.abortBodies).toHaveLength(0)
       expect(state.postBodies).toHaveLength(0)
-      expect(document.querySelectorAll('[aria-label="Notifications"] li')).toHaveLength(2)
+      expect(notifications()).toHaveLength(1)
+      expect(notifications()[0].textContent).toContain('Edit or remove it before sending.')
       await act(() => {
         void getResult().sendNow('queued-selection')
       })
-      expect(document.querySelectorAll('[aria-label="Notifications"] li')).toHaveLength(3)
+      /* A repeated refusal restarts the one notice instead of stacking copies of it. */
+      expect(notifications()).toHaveLength(1)
 
       await act(async () => {
         const edited = getResult().editQueuedMessage('queued-selection')
@@ -2418,7 +2431,10 @@ describe('useChat remount send recovery', () => {
           await sleep(40)
         })
         expect(state.postBodies).toHaveLength(0)
-        expect(getResult().error).toBe('Previous response is still shutting down.')
+        expect(getResult().error).toEqual({
+          title: "Couldn't stop the previous response",
+          description: 'Previous response is still shutting down.',
+        })
         expect(readQueuedSendHandoffState()).toBeNull()
         expect(allQueuedMessages()).toEqual([
           expect.objectContaining({
@@ -5327,7 +5343,7 @@ describe('useChat remount send recovery', () => {
           await vi.advanceTimersByTimeAsync(20)
         })
 
-        expect(getResult().error).toBe('Try again shortly.')
+        expect(getResult().error?.description).toBe('Try again shortly.')
         expect(getResult().isSending).toBe(false)
         expect(transcript(getResult)).toEqual(['user: Earlier question'])
         expect(getResult().messageQueue).toEqual([

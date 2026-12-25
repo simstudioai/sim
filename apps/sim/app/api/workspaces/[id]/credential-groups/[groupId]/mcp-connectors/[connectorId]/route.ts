@@ -2,6 +2,7 @@ import {
   deleteCredentialGroupMcpConnectorContract,
   updateCredentialGroupMcpConnectorContract,
 } from '@/lib/api/contracts/credential-groups'
+import { createCredentialGroupInternalErrorPolicy } from '@/lib/api/server/credential-group-routes'
 import {
   defineInternalJsonRoute,
   internalRateLimits,
@@ -12,7 +13,6 @@ import {
   updateCredentialGroupMcpConnector,
 } from '@/lib/credential-groups/application/manage-mcp-connectors'
 import { credentialGroupOperations } from '@/lib/credential-groups/application/operations'
-import { createCredentialGroupInternalErrorPolicy } from '@/app/api/workspaces/[id]/credential-groups/error-policy'
 
 const rateLimit = internalRateLimits.none({
   reason: 'Preserve existing internal Credential Group settings behavior',

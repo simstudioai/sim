@@ -1,13 +1,15 @@
 'use client'
 
-import type { ComponentType, ReactNode } from 'react'
-import { cn, OverflowText } from '@sim/emcn'
+import type { ComponentType } from 'react'
+import { OverflowText } from '@sim/emcn'
 import { ArrowUpRight, Database, File } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatDate } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { DiffView } from '@/components/diff/diff-view'
 import { PatchView } from '@/components/diff/patch-view'
+import { EmbedNotice } from '@/components/ui/embed-notice'
 import { type DiffSource, parseUnifiedDiff, sameSource, type UnifiedDiff } from '@/lib/diff/unified'
 import { workspaceResourcePath } from '@/lib/resources'
 import { useDocumentQuery } from '@/hooks/queries/kb/knowledge'
@@ -19,10 +21,6 @@ interface DiffEmbedProps {
   /** True while an agent is still writing the document, so the fence may be incomplete. */
   isStreaming: boolean
   wrapLines?: boolean
-}
-interface NoticeProps {
-  children: ReactNode
-  tone?: 'muted' | 'error'
 }
 /** A diff source resolved to what its card header shows. */
 interface ResolvedSource {
@@ -57,23 +55,8 @@ interface ChangeCountsProps {
   diff: UnifiedDiff
 }
 
-const NOTICE_CLASS =
-  'min-h-[56px] rounded-lg bg-[var(--surface-5)] p-4 pr-[140px] text-caption sm:pr-[120px] dark:bg-[var(--surface-4)]'
-
-function Notice({ children, tone = 'muted' }: NoticeProps) {
-  return (
-    <div
-      role={tone === 'error' ? 'alert' : 'status'}
-      className={cn(
-        NOTICE_CLASS,
-        'whitespace-pre-wrap',
-        tone === 'error' ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
-      )}
-    >
-      {children}
-    </div>
-  )
-}
+/** Clears the card's top-right toolbar, as its headers do. */
+const NOTICE_TOOLBAR_CLEARANCE = 'pr-35 sm:pr-30'
 
 function ChangeCounts({ diff }: ChangeCountsProps) {
   let added = 0
@@ -101,15 +84,6 @@ function ChangeCounts({ diff }: ChangeCountsProps) {
   )
 }
 
-function formatDate(value: string | Date | null | undefined): string | null {
-  if (!value) return null
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date(value))
-}
-
 /**
  * Resolves a `sim:` source for its card header. Every query is disabled unless the source is of
  * its kind, so one hook serves both kinds and either side of a comparison.
@@ -125,19 +99,22 @@ function useDiffSource(
   const fileRecord = useWorkspaceFileRecord(workspaceId ?? '', fileId)
   const documentRecord = useDocumentQuery(knowledgeBaseId, documentId)
   if (!workspaceId || !source) return null
-  if (source.kind === 'file')
+  if (source.kind === 'file') {
+    const updatedAt = fileRecord.data?.updatedAt
     return {
       title: fileRecord.data?.name ?? 'File',
       kindLabel: 'Workspace file',
       icon: File,
-      updated: formatDate(fileRecord.data?.updatedAt),
+      updated: updatedAt ? formatDate(new Date(updatedAt)) : null,
       href: workspaceResourcePath(workspaceId, 'file', source.fileId),
     }
+  }
+  const uploadedAt = documentRecord.data?.uploadedAt
   return {
     title: documentRecord.data?.filename ?? 'Document',
     kindLabel: 'Knowledge base',
     icon: Database,
-    updated: formatDate(documentRecord.data?.uploadedAt),
+    updated: uploadedAt ? formatDate(new Date(uploadedAt)) : null,
     href: `${workspaceResourcePath(workspaceId, 'knowledge', source.knowledgeBaseId)}/${encodeURIComponent(source.documentId)}`,
   }
 }
@@ -158,16 +135,16 @@ function SourceHeading({ heading, side }: SourceHeadingProps) {
   const Icon = heading.icon ?? File
   return (
     <div className='flex min-w-0 flex-1 items-center gap-2'>
-      <Icon className='size-[14px] shrink-0 text-[var(--text-icon)]' />
+      <Icon className='size-3.5 shrink-0 text-[var(--text-icon)]' />
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
         {side && heading.title !== side && (
           <span className='text-caption text-[var(--text-muted)]'>{side}</span>
         )}
         <div className='flex min-w-0 items-center gap-1'>
-          <OverflowText label={heading.title} className='text-small text-[var(--text-primary)]' />
+          <OverflowText label={heading.title} className='text-sm text-[var(--text-primary)]' />
           {heading.href && (
             <Link href={heading.href} aria-label={`Open ${heading.title}`} className='shrink-0'>
-              <ArrowUpRight className='size-[14px] text-[var(--text-icon)]' />
+              <ArrowUpRight className='size-3.5 text-[var(--text-icon)]' />
             </Link>
           )}
         </div>
@@ -181,12 +158,12 @@ function SourceHeading({ heading, side }: SourceHeadingProps) {
 
 function DocumentComparison({ diff, oldHeading, newHeading, wrapLines }: DocumentComparisonProps) {
   return (
-    <div className='@container/diff overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-2)] font-season'>
-      <div className='grid grid-cols-2 border-b border-[var(--border)] pt-[56px] @min-[480px]/diff:pt-0'>
+    <div className='@container/diff overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-2)]'>
+      <div className='grid grid-cols-2 border-b border-[var(--border)] pt-14 @min-[480px]/diff:pt-0'>
         <header className='flex min-w-0 items-center px-4 py-3'>
           <SourceHeading heading={oldHeading} side='Before' />
         </header>
-        <header className='flex min-w-0 items-center border-l border-[var(--border)] px-4 py-3 @min-[480px]/diff:pr-[140px] sm:@min-[480px]/diff:pr-[120px]'>
+        <header className='flex min-w-0 items-center border-l border-[var(--border)] px-4 py-3 @min-[480px]/diff:pr-35 sm:@min-[480px]/diff:pr-30'>
           <SourceHeading heading={newHeading} side='After' />
         </header>
       </div>
@@ -197,8 +174,8 @@ function DocumentComparison({ diff, oldHeading, newHeading, wrapLines }: Documen
 
 function CodeDiff({ diff, heading, wrapLines }: CodeDiffProps) {
   return (
-    <div className='@container/diff overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-2)] font-season'>
-      <header className='flex min-h-[56px] items-center gap-4 border-b border-[var(--border)] px-4 pt-[56px] pb-3 @min-[480px]/diff:pt-3 @min-[480px]/diff:pr-[140px] sm:@min-[480px]/diff:pr-[120px]'>
+    <div className='@container/diff overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-2)]'>
+      <header className='flex min-h-14 items-center gap-4 border-b border-[var(--border)] px-4 pt-14 pb-3 @min-[480px]/diff:pt-3 @min-[480px]/diff:pr-35 sm:@min-[480px]/diff:pr-30'>
         <SourceHeading heading={heading} />
         <ChangeCounts diff={diff} />
       </header>
@@ -233,8 +210,18 @@ export function DiffEmbed({ source, isStreaming, wrapLines = true }: DiffEmbedPr
   )
   const oldSide = useDiffSource(workspaceId, diff?.oldSource ?? null)
   const newSide = useDiffSource(workspaceId, comparison ? (diff?.newSource ?? null) : null)
-  if (isStreaming) return <Notice>The diff loads when Sim finishes writing.</Notice>
-  if (!diff) return <Notice tone='error'>{parsed.error}</Notice>
+  if (isStreaming)
+    return (
+      <EmbedNotice className={NOTICE_TOOLBAR_CLEARANCE}>
+        The diff loads when Sim finishes writing
+      </EmbedNotice>
+    )
+  if (!diff)
+    return (
+      <EmbedNotice tone='error' className={NOTICE_TOOLBAR_CLEARANCE}>
+        {parsed.error}
+      </EmbedNotice>
+    )
 
   if (comparison)
     return (

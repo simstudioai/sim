@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipLink, Code, useCopyToClipboard } from '@sim/emcn'
-import { Check, Clipboard } from '@sim/emcn/icons'
+import { Chip, ChipLink, Code, FieldError, useCopyToClipboard } from '@sim/emcn'
+import { Check, Duplicate } from '@sim/emcn/icons'
 
 interface SlackAppManifestProps {
   manifest: string
@@ -48,29 +48,27 @@ function SlackManifestUpdate({ manifest, disabled }: Omit<SlackAppManifestProps,
       <div className='flex flex-wrap items-center gap-2'>
         <Chip
           variant='primary'
-          leftIcon={showCopied ? Check : Clipboard}
+          leftIcon={showCopied ? Check : Duplicate}
           disabled={disabled || !manifest}
           onClick={() => void copyManifest()}
         >
           Copy manifest
         </Chip>
         {showCopied && (
-          <span role='status' className='text-caption text-[var(--text-secondary)]'>
+          <span role='status' className='sr-only'>
             Manifest copied
           </span>
         )}
       </div>
       {copyFailed && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          Failed to copy the manifest. Allow clipboard access and try again.
-        </p>
+        <FieldError>Couldn't copy manifest. Allow clipboard access and try again.</FieldError>
       )}
       <details>
-        <summary className='cursor-pointer text-caption text-[var(--text-secondary)]'>
+        <summary className='cursor-pointer text-caption text-[var(--text-muted)]'>
           View manifest
         </summary>
         <div className='mt-2 overflow-hidden rounded-md border border-[var(--border)]'>
-          <Code.Viewer code={manifest} language='json' wrapText className='max-h-[180px]' />
+          <Code.Viewer code={manifest} language='json' wrapText className='max-h-45' />
         </div>
       </details>
     </div>

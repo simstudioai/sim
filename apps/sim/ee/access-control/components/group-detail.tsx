@@ -5,19 +5,19 @@ import {
   ChipConfirmModal,
   ChipDropdown,
   ChipInput,
-  ChipModalTabs,
-  Info,
+  ChipTabs,
+  EmptyLine,
+  FieldError,
   Label,
   Switch,
-  toast,
 } from '@sim/emcn'
-import { ArrowLeft, Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
-import { getOrganizationSettingsHref } from '@/components/settings/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
-import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import {
   type AccessRequestTarget,
@@ -27,6 +27,8 @@ import {
   type PermissionGroupAccessState,
   validateAccessRequestTarget,
 } from '@/lib/access-requests/targets'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
   isFeatureInertForGroup,
@@ -35,6 +37,7 @@ import {
 } from '@/lib/permission-groups/features'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { resolveAgentDefaultModel } from '@/lib/permission-groups/model-access'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   groupSearchParam,
   groupSearchUrlKeys,
@@ -43,16 +46,6 @@ import {
   groupTabParam,
   groupTabUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { AgentDefault } from '@/ee/access-control/components/agent-default'
 import { OAuthAppAllowlist } from '@/ee/access-control/components/oauth-app-allowlist'
 import {
@@ -78,7 +71,6 @@ import {
   useUpdatePermissionGroup,
 } from '@/ee/access-control/hooks/permission-groups'
 import { withPermissionGroupAccessState } from '@/ee/access-control/utils/access-state'
-import { SettingRow } from '@/ee/components/setting-row'
 import { useAccessRequestSettings } from '@/hooks/queries/access-requests'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 
@@ -114,15 +106,16 @@ interface StatusFilterChipProps {
 function StatusFilterChip({ value, onChange }: StatusFilterChipProps) {
   return (
     <ChipDropdown
+      variant='ghost'
       value={value}
-      onChange={(next) => onChange(next as StatusFilter)}
+      onChange={onChange}
       options={
         value === 'disabled'
           ? [...STATUS_FILTER_OPTIONS, { value: 'disabled', label: 'Restricted' }]
           : STATUS_FILTER_OPTIONS
       }
       matchTriggerWidth={false}
-      className='w-[140px] shrink-0 max-sm:min-w-0 max-sm:flex-1'
+      className='w-35 shrink-0'
     />
   )
 }
@@ -400,8 +393,8 @@ export function GroupDetail({
       <PermissionGrid
         items={CHAT_DEPLOY_AUTH_TYPE_OPTIONS.map(({ value, label }) => ({ id: value, label }))}
         kind='chat_deploy_auth'
-        searchPlaceholder='Search authentication modes...'
-        emptyLabel='No modes available.'
+        searchPlaceholder='Search authentication modes…'
+        emptyLabel='No modes available'
         {...controls}
       />
     ),
@@ -409,8 +402,8 @@ export function GroupDetail({
       <PermissionGrid
         items={FILE_SHARE_AUTH_TYPE_OPTIONS.map(({ value, label }) => ({ id: value, label }))}
         kind='file_share_auth'
-        searchPlaceholder='Search authentication modes...'
-        emptyLabel='No modes available.'
+        searchPlaceholder='Search authentication modes…'
+        emptyLabel='No modes available'
         {...controls}
       />
     ),
@@ -426,34 +419,34 @@ export function GroupDetail({
       />
     ),
     'disable-invitations': (
-      <div className='flex flex-col gap-1'>
-        <div className='flex items-center justify-between gap-3'>
-          <Label htmlFor='invitation-approval'>Invites need approval</Label>
-          <Switch
-            id='invitation-approval'
-            checked={editingConfig.invitationApproval === 'required'}
-            onCheckedChange={(checked) =>
-              setEditingConfig((previous) => ({
-                ...previous,
-                invitationApproval: checked ? 'required' : 'none',
-              }))
-            }
-          />
-        </div>
-        {editingConfig.invitationApproval === 'required' &&
-          accessRequestSettings?.allowRequests === false && (
-            <p className='text-caption text-[var(--text-muted)]'>
-              Access requests are paused, so only organization admins can add people.
-            </p>
-          )}
-      </div>
+      <SettingsRow
+        label='Invites need approval'
+        htmlFor='invitation-approval'
+        description={
+          editingConfig.invitationApproval === 'required' &&
+          accessRequestSettings?.allowRequests === false
+            ? 'Access requests are paused, so only organization admins can add people'
+            : 'Organization admins approve the people members invite'
+        }
+      >
+        <Switch
+          id='invitation-approval'
+          checked={editingConfig.invitationApproval === 'required'}
+          onCheckedChange={(checked) =>
+            setEditingConfig((previous) => ({
+              ...previous,
+              invitationApproval: checked ? 'required' : 'none',
+            }))
+          }
+        />
+      </SettingsRow>
     ),
     'hide-knowledge-base': (
       <PermissionGrid
         items={KNOWLEDGE_CONNECTOR_OPTIONS.map(({ value, label }) => ({ id: value, label }))}
         kind='knowledge_connector'
-        searchPlaceholder='Search connectors...'
-        emptyLabel='No connectors available.'
+        searchPlaceholder='Search connectors…'
+        emptyLabel='No connectors available'
         {...controls}
       />
     ),
@@ -483,9 +476,7 @@ export function GroupDetail({
       }))
     } catch (error) {
       logger.error('Failed to save permission group', error)
-      toast.error("Couldn't save changes", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
-      })
+      toastError("Couldn't save changes", error)
     }
   }
 
@@ -522,9 +513,7 @@ export function GroupDetail({
         logger.error('Failed to update workspace scope', error)
         if (seq !== scopeWriteSeqRef.current) return
         setViewingGroup(previous)
-        toast.error("Couldn't update workspaces", {
-          description: getErrorMessage(error, 'Please try again in a moment.'),
-        })
+        toastError("Couldn't update workspaces", error)
       }
     },
     [viewingGroup, organizationId, updatePermissionGroup]
@@ -549,34 +538,24 @@ export function GroupDetail({
         }))
       } catch (error) {
         logger.error('Failed to toggle default group', error)
-        toast.error("Couldn't update the default group", {
-          description: getErrorMessage(error, 'Please try again in a moment.'),
-        })
+        toastError("Couldn't update the default group", error)
       }
     },
     [viewingGroup.id, organizationId, updatePermissionGroup]
   )
 
   const confirmDelete = useCallback(async () => {
-    try {
-      await deletePermissionGroup.mutateAsync({
-        permissionGroupId: viewingGroup.id,
-        organizationId,
-      })
-      setShowDeleteConfirm(false)
-      onDeleted()
-    } catch (error) {
-      logger.error('Failed to delete permission group', error)
-      toast.error("Couldn't delete group", {
-        description: getErrorMessage(error, 'Please try again in a moment.'),
-      })
-    }
+    await deletePermissionGroup.mutateAsync({
+      permissionGroupId: viewingGroup.id,
+      organizationId,
+    })
+    onDeleted()
   }, [viewingGroup.id, organizationId, deletePermissionGroup, onDeleted])
 
   const tabs = useMemo(
     () => [
       { value: 'general' as const, label: 'General' },
-      { value: 'providers' as const, label: 'Model Providers' },
+      { value: 'providers' as const, label: 'Model providers' },
       { value: 'blocks' as const, label: 'Blocks' },
       { value: 'platform' as const, label: 'Platform' },
     ],
@@ -587,12 +566,53 @@ export function GroupDetail({
     (feature) => !isInherited({ kind: 'feature', configKey: feature.configKey })
   )
 
+  const statusFilterChip = (
+    <StatusFilterChip value={statusFilter} onChange={(next) => void setStatusFilter(next)} />
+  )
+  const tabSearch =
+    configTab === 'providers'
+      ? {
+          placeholder: 'Search providers…',
+          trailing: blacklistedProviders.data ? (
+            <>
+              {statusFilterChip}
+              <PermissionBulkSelect
+                targets={[...filteredProviders, ...filteredVendors.map(({ id }) => id)].map(
+                  (id) => ({ kind: 'provider', id })
+                )}
+                {...controls}
+              />
+            </>
+          ) : undefined,
+        }
+      : configTab === 'blocks'
+        ? { placeholder: 'Search blocks…', trailing: statusFilterChip }
+        : configTab === 'platform'
+          ? {
+              placeholder: 'Search features…',
+              trailing: (
+                <>
+                  {statusFilterChip}
+                  <PermissionBulkSelect
+                    targets={editablePlatformFeatures.map((feature) => ({
+                      kind: 'feature',
+                      configKey: feature.configKey,
+                    }))}
+                    {...controls}
+                  />
+                </>
+              ),
+            }
+          : null
+
   return (
     <>
       <SettingsPanel
-        back={{ text: 'Access control', icon: ArrowLeft, onSelect: handleBack }}
+        back={{ onSelect: handleBack }}
         title={viewingGroup.name}
-        description={viewingGroup.description ?? undefined}
+        search={
+          tabSearch ? { value: searchTerm, onChange: setSearchTerm, ...tabSearch } : undefined
+        }
         actions={[
           ...saveDiscardActions({
             dirty: hasChanges,
@@ -601,59 +621,68 @@ export function GroupDetail({
             onDiscard: handleDiscardConfig,
             saveDisabled: !trimmedName || !isAgentDefaultValid,
           }),
-          {
-            id: 'delete',
-            text: deletePermissionGroup.isPending ? 'Deleting...' : 'Delete',
-            onSelect: () => setShowDeleteConfirm(true),
+          deleteAction(() => setShowDeleteConfirm(true), {
+            label: deletePermissionGroup.isPending ? 'Deleting…' : 'Delete',
             disabled: deletePermissionGroup.isPending,
-          },
+          }),
         ]}
+        tabs={
+          <ChipTabs
+            aria-label='Permission group views'
+            options={tabs}
+            value={configTab}
+            onChange={handleTabChange}
+          />
+        }
       >
-        <div className='sticky top-0 z-10 bg-[var(--bg)]'>
-          <ChipModalTabs tabs={tabs} value={configTab} onChange={handleTabChange} />
-        </div>
-
         {configTab === 'general' && (
           <>
             <SettingsSection label='Details'>
-              <div className='flex flex-col gap-4'>
-                <SettingRow label='Name' error={!trimmedName ? 'Name is required.' : undefined}>
-                  <ChipInput
-                    value={editingName}
-                    onChange={(e) => setEditingName(e.target.value)}
-                    placeholder='e.g., Marketing Team'
-                    maxLength={100}
-                    error={!trimmedName}
-                  />
-                </SettingRow>
-                <SettingRow label='Description'>
-                  <ChipInput
-                    value={editingDescription}
-                    onChange={(e) => setEditingDescription(e.target.value)}
-                    placeholder='e.g., Limited access for marketing users'
-                    maxLength={500}
-                  />
-                </SettingRow>
+              <div className='flex flex-col gap-2'>
+                <Label htmlFor='permission-group-name' className='leading-5'>
+                  Name
+                </Label>
+                <ChipInput
+                  id='permission-group-name'
+                  value={editingName}
+                  onChange={(e) => setEditingName(e.target.value)}
+                  maxLength={100}
+                  error={!trimmedName}
+                />
+                {!trimmedName && <FieldError>Name is required</FieldError>}
               </div>
-            </SettingsSection>
-
-            <SettingsSection label='Default group'>
-              <div className='flex items-center justify-between gap-3'>
-                <span className='text-small text-[var(--text-muted)]'>
-                  Governs every workspace no other group lists
-                </span>
-                <Switch
-                  checked={viewingGroup.isDefault}
-                  onCheckedChange={(checked) => handleToggleDefault(checked)}
-                  disabled={updatePermissionGroup.isPending}
+              <div className='flex flex-col gap-2'>
+                <Label htmlFor='permission-group-description' className='leading-5'>
+                  Description
+                </Label>
+                <ChipInput
+                  id='permission-group-description'
+                  value={editingDescription}
+                  onChange={(e) => setEditingDescription(e.target.value)}
+                  maxLength={500}
                 />
               </div>
             </SettingsSection>
 
+            <SettingsSection label='Default group'>
+              <SettingsRow
+                label='Organization default'
+                htmlFor='permission-group-default'
+                description='Governs every workspace no other group lists'
+              >
+                <Switch
+                  id='permission-group-default'
+                  checked={viewingGroup.isDefault}
+                  onCheckedChange={(checked) => handleToggleDefault(checked)}
+                  disabled={updatePermissionGroup.isPending}
+                />
+              </SettingsRow>
+            </SettingsSection>
+
             {!viewingGroup.isDefault && (
               <SettingsSection label='Applies to'>
-                <div className='flex flex-col gap-3'>
-                  <span className='text-small text-[var(--text-muted)]'>
+                <div className='flex flex-col gap-2'>
+                  <span className='text-caption text-[var(--text-muted)]'>
                     {viewingGroup.workspaces.length > 0
                       ? `Everyone in ${viewingGroup.workspaces.length} workspace${
                           viewingGroup.workspaces.length === 1 ? '' : 's'
@@ -668,42 +697,21 @@ export function GroupDetail({
                     allowAllWorkspaces={false}
                     claimedBy={claimedBy}
                   />
-                  {viewingGroup.workspaces.length > 0 && (
-                    <div className={RESOURCE_LIST_STACK}>
-                      {viewingGroup.workspaces.map((ws) => (
-                        <SettingsResourceRow key={ws.id} title={ws.name} density='compact' />
-                      ))}
-                    </div>
-                  )}
-                  <span className='text-small text-[var(--text-muted)]'>
-                    To give specific people more access, use{' '}
-                    <SettingsGuardedLink
-                      href={getOrganizationSettingsHref(organizationId, 'grants')}
-                      className='text-[var(--text-body)] hover:underline'
-                    >
-                      Grants
-                    </SettingsGuardedLink>
-                    .
-                  </span>
                 </div>
               </SettingsSection>
             )}
           </>
         )}
 
+        {configTab === 'providers' && blacklistedProviders.isError && (
+          <QueryLoadError
+            query={blacklistedProviders}
+            fallback="Couldn't load provider availability"
+          />
+        )}
         {configTab === 'providers' &&
-          (blacklistedProviders.isError ? (
-            <SettingsQueryErrorState
-              error={blacklistedProviders.error}
-              fallback='Could not load provider availability'
-              isRetrying={blacklistedProviders.isFetching}
-              onRetry={() => void blacklistedProviders.refetch()}
-              variant='inline'
-            />
-          ) : !blacklistedProviders.isSuccess ? (
-            <SettingsEmptyState variant='inline'>Loading providers</SettingsEmptyState>
-          ) : (
-            <div className='flex flex-col gap-7'>
+          (isBlockingQueryError(blacklistedProviders) || !blacklistedProviders.data ? null : (
+            <>
               <AgentDefault
                 config={editingConfig}
                 providerIds={allProviderIds}
@@ -712,71 +720,37 @@ export function GroupDetail({
                   setEditingConfig((prev) => ({ ...prev, defaultAgentModel }))
                 }
               />
-              <div className='flex flex-wrap items-center gap-2'>
-                <ChipInput
-                  icon={Search}
-                  placeholder='Search providers...'
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className='min-w-0 basis-full sm:flex-1 sm:basis-0'
-                />
-                <StatusFilterChip
-                  value={statusFilter}
-                  onChange={(next) => void setStatusFilter(next)}
-                />
-                <PermissionBulkSelect
-                  targets={[...filteredProviders, ...filteredVendors.map(({ id }) => id)].map(
-                    (id) => ({ kind: 'provider', id })
-                  )}
-                  {...controls}
-                />
-              </div>
               {filteredProviders.length === 0 && filteredVendors.length === 0 ? (
-                <SettingsEmptyState variant='inline'>
-                  No providers match your filters.
-                </SettingsEmptyState>
+                <EmptyLine>No matching providers</EmptyLine>
               ) : (
-                <div className='flex flex-col gap-0.5'>
-                  {filteredProviders.map((providerId) => (
-                    <ProviderRow
-                      key={providerId}
-                      providerId={providerId}
-                      workspaceId={workspaceId}
-                      {...controls}
-                    />
-                  ))}
-                  {filteredVendors.map((vendor) => (
-                    <ModelVendorRow key={vendor.id} vendor={vendor} {...controls} />
-                  ))}
-                </div>
+                <SettingsSection label='Providers'>
+                  <div className='flex flex-col gap-0.5'>
+                    {filteredProviders.map((providerId) => (
+                      <ProviderRow
+                        key={providerId}
+                        providerId={providerId}
+                        workspaceId={workspaceId}
+                        {...controls}
+                      />
+                    ))}
+                    {filteredVendors.map((vendor) => (
+                      <ModelVendorRow key={vendor.id} vendor={vendor} {...controls} />
+                    ))}
+                  </div>
+                </SettingsSection>
               )}
-            </div>
+            </>
           ))}
 
         {configTab === 'blocks' && (
-          <div className='flex flex-col gap-7'>
-            <div className='flex flex-wrap items-center gap-2'>
-              <ChipInput
-                icon={Search}
-                placeholder='Search blocks...'
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className='min-w-0 basis-full sm:flex-1 sm:basis-0'
-              />
-              <StatusFilterChip
-                value={statusFilter}
-                onChange={(next) => void setStatusFilter(next)}
-              />
-            </div>
+          <>
             {filteredCoreBlocks.length === 0 && filteredToolBlocks.length === 0 && (
-              <SettingsEmptyState variant='inline'>
-                No blocks match your filters.
-              </SettingsEmptyState>
+              <EmptyLine>No matching blocks</EmptyLine>
             )}
             {filteredCoreBlocks.length > 0 && (
               <SettingsSection
-                label='Core Blocks'
-                action={
+                label='Core blocks'
+                actions={
                   <PermissionBulkSelect
                     targets={filteredCoreBlocks.map((block) => ({
                       kind: 'integration',
@@ -795,8 +769,8 @@ export function GroupDetail({
             )}
             {filteredToolBlocks.length > 0 && (
               <SettingsSection
-                label='Integrations and Triggers'
-                action={
+                label='Integrations and triggers'
+                actions={
                   <PermissionBulkSelect
                     targets={filteredToolBlocks.map((block) => ({
                       kind: 'integration',
@@ -813,46 +787,21 @@ export function GroupDetail({
                 </div>
               </SettingsSection>
             )}
-          </div>
+          </>
         )}
 
         {configTab === 'platform' && (
-          <div className='flex flex-col gap-7'>
-            <div className='flex flex-wrap items-center gap-2'>
-              <ChipInput
-                icon={Search}
-                placeholder='Search features...'
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className='min-w-0 basis-full sm:flex-1 sm:basis-0'
-              />
-              <StatusFilterChip
-                value={statusFilter}
-                onChange={(next) => void setStatusFilter(next)}
-              />
-              <PermissionBulkSelect
-                targets={editablePlatformFeatures.map((feature) => ({
-                  kind: 'feature',
-                  configKey: feature.configKey,
-                }))}
-                {...controls}
-              />
-            </div>
+          <>
             {!viewingGroup.isDefault && (
-              <p className='text-small text-[var(--text-muted)]'>
-                Organization-wide settings are in the default group.
+              <p className='text-caption text-[var(--text-muted)]'>
+                Organization-wide settings are in the default group
               </p>
             )}
             {platformCategorySections.length === 0 && !matchesSearchApi && (
-              <SettingsEmptyState variant='inline'>
-                No features match your filters.
-              </SettingsEmptyState>
+              <EmptyLine>No matching features</EmptyLine>
             )}
             {platformCategorySections.map(({ category, features }) => (
-              <SettingsSection
-                key={category}
-                label={<span className='flex h-[30px] items-center'>{category}</span>}
-              >
+              <SettingsSection key={category} label={category}>
                 <div className='flex flex-col gap-0.5'>
                   {features.map((feature) => (
                     <PlatformPermissionRow key={feature.id} feature={feature} {...controls}>
@@ -866,16 +815,11 @@ export function GroupDetail({
             ))}
             {matchesSearchApi && (
               <SettingsSection label='API'>
-                <div className='flex items-center justify-between gap-3'>
-                  <div className='flex items-center gap-2'>
-                    <Label htmlFor='allow-search-api'>Search API</Label>
-                    <Info label='About Search API'>
-                      Lets everyone in the organization use Search and the Assistant with their own
-                      API keys, even where API keys are restricted. Search still needs Knowledge
-                      Base, and the Assistant needs Chat. When off, a General API key can still
-                      reach Search through Chat or a workflow.
-                    </Info>
-                  </div>
+                <SettingsRow
+                  label='Search API'
+                  htmlFor='allow-search-api'
+                  description='Let members use Search and the Assistant with their own API keys, even where API keys are restricted. Search still needs Knowledge Base and the Assistant needs Chat; when off, a General API key can still reach Search through Chat or a workflow'
+                >
                   <Switch
                     id='allow-search-api'
                     checked={editingConfig.allowSearchApi}
@@ -883,7 +827,7 @@ export function GroupDetail({
                       setEditingConfig((previous) => ({ ...previous, allowSearchApi }))
                     }
                   />
-                </div>
+                </SettingsRow>
               </SettingsSection>
             )}
             <ProjectIssueRestrictions
@@ -896,34 +840,25 @@ export function GroupDetail({
                 }))
               }
             />
-          </div>
+          </>
         )}
       </SettingsPanel>
 
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={() => setShowDeleteConfirm(false)}
-        srTitle='Delete permission group'
-        title='Delete permission group'
-        text={[
-          'Delete ',
-          { text: viewingGroup.name, bold: true },
-          '? ',
-          {
-            text: viewingGroup.isDefault
-              ? 'Every workspace no other group lists will have no restrictions.'
-              : hasDefaultGroup
-                ? 'Its workspaces will fall back to the organization default group.'
-                : 'Its workspaces will have no restrictions.',
-            error: true,
-          },
-          ' This cannot be undone.',
-        ]}
+        title={`Delete ${viewingGroup.name}`}
+        text={`${
+          viewingGroup.isDefault
+            ? 'Every workspace no other group lists has no restrictions'
+            : hasDefaultGroup
+              ? 'Its workspaces fall back to the organization default group'
+              : 'Its workspaces have no restrictions'
+        }. This cannot be undone`}
         confirm={{
           label: 'Delete',
           onClick: confirmDelete,
-          pending: deletePermissionGroup.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
     </>

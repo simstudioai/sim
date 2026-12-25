@@ -1,17 +1,20 @@
 'use client'
 
 import {
-  Chip,
+  Badge,
   ChipModal,
   ChipModalBody,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipTag,
   toast,
 } from '@sim/emcn'
+import { formatDate } from '@sim/utils/formatting'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
+import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui/loading-status'
+import { readableData } from '@/lib/api/client/errors'
 import type { AccessRequestScope } from '@/lib/api/contracts/access-requests'
 import { useCancelAccessRequest, useMyAccessRequests } from '@/hooks/queries/access-requests'
 
@@ -22,12 +25,13 @@ interface MyAccessRequestDetailsProps {
 }
 
 export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRequestDetailsProps) {
-  const details = useMyAccessRequests(scope, 0, requestId)
+  const details = useMyAccessRequests(scope, requestId)
   const cancelRequest = useCancelAccessRequest()
-  const request = details.isSuccess ? details.data.requests[0] : undefined
+  const data = readableData(details)
+  const request = data?.requests[0]
   const title = request ? `${request.targetLabel} request` : 'Access request'
 
-  if (details.isSuccess && !request) return null
+  if (data && !request) return null
 
   return (
     <ChipModal
@@ -39,36 +43,31 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
     >
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
-        {details.isPending && (
-          <p role='status' className='px-2 text-sm text-[var(--text-muted)]'>
-            Loading request...
-          </p>
-        )}
+        {details.isPending && <LoadingStatus>Loading request…</LoadingStatus>}
         {details.isError && (
-          <ChipModalField type='custom' title='Failed to load request'>
-            <p className='text-sm text-[var(--text-muted)]'>{details.error.message}</p>
-            <Chip onClick={() => void details.refetch()}>Try again</Chip>
+          <ChipModalField type='custom' title="Couldn't load request">
+            <QueryLoadError query={details} fallback="Couldn't load request" />
           </ChipModalField>
         )}
         {request && (
           <>
             <div className='flex flex-wrap items-center gap-2 px-2'>
-              <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
+              <Badge>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</Badge>
               <span className='text-caption text-[var(--text-muted)]'>
-                {new Date(request.createdAt).toLocaleDateString()}
+                {formatDate(new Date(request.createdAt))}
                 {request.filedBy && ` · Filed by ${request.filedBy.name}`}
               </span>
             </div>
             {request.reason && (
               <ChipModalField type='custom' title='Reason'>
-                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-body)]'>
+                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
                   {request.reason}
                 </p>
               </ChipModalField>
             )}
             {request.decisionReason && (
               <ChipModalField type='custom' title='Response'>
-                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-body)]'>
+                <p className='text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
                   {request.decisionReason}
                 </p>
               </ChipModalField>
@@ -85,7 +84,7 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
           request?.status === 'pending'
             ? [
                 {
-                  label: cancelRequest.isPending ? 'Cancelling...' : 'Cancel request',
+                  label: cancelRequest.isPending ? 'Cancelling…' : 'Cancel request',
                   disabled: cancelRequest.isPending || details.isFetching,
                   onClick: () =>
                     cancelRequest.mutate(

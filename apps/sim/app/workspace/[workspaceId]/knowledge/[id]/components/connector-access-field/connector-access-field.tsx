@@ -2,24 +2,21 @@
 
 import type { ReactNode } from 'react'
 import {
-  ChipButtonGroup,
-  ChipButtonGroupItem,
   ChipCombobox,
   ChipDropdown,
   ChipLink,
   ChipModalField,
+  ChipSwitch,
   type ComboboxOption,
   Tooltip,
 } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
+import { readableData } from '@/lib/api/client/errors'
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { supportsConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
 import { slackSearchSetupHref } from '@/lib/knowledge/connectors/search-setup-navigation'
 import { connectorMemberProvider } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-access-field/connector-access'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { isConnectorCredentialTypeAllowed } from '@/connectors/auth'
 import type { ConnectorMeta } from '@/connectors/types'
 import { useSourceAccounts } from '@/hooks/queries/source-accounts'
@@ -52,7 +49,7 @@ export function ConnectorContentCredentialField({
         onChange={(value) => onChange(value === '__connected_members__' ? null : value)}
         isLoading={isLoading}
         disabled={disabled}
-        placeholder='Choose an account'
+        placeholder='Select account'
       />
     </ChipModalField>
   )
@@ -111,7 +108,8 @@ export function ConnectorAccessField({
   const accountsQuery = useSourceAccounts(
     canAdmin && provider && value.accessMode === 'members' ? scope : undefined
   )
-  const accounts = accountsQuery.data?.credentialGroup
+  const accountsData = readableData(accountsQuery)
+  const accounts = accountsData?.credentialGroup
   const showSlackSetup =
     canAdmin && value.accessMode === 'members' && connectorConfig.id === 'slack'
   const configured =
@@ -160,70 +158,61 @@ export function ConnectorAccessField({
       error={canAdmin && !showSlackSetup ? accountsQuery.error?.message : undefined}
       hint={
         canAdmin && isAvailabilityReady && !currentMode?.allowed
-          ? `This connection method is not available in this ${scope.kind}.`
+          ? `This connection method is not available in this ${scope.kind}`
           : value.accessMode === 'workspace'
-            ? 'Everyone in this workspace can search these documents.'
+            ? 'Everyone in this workspace can search these documents'
             : undefined
       }
     >
-      <div className='flex flex-col gap-2'>
-        {slackSetupOnly ? null : lockAccessMode ? (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild tabIndex={0}>
-              <span className='inline-flex w-fit cursor-not-allowed'>
-                <ChipDropdown
-                  aria-label={`Sync using: ${currentMode?.label ?? 'Unavailable'}`}
-                  value={value.accessMode}
-                  options={visibleModes.map(({ mode, label }) => ({ value: mode, label }))}
-                  disabled
-                  className='pointer-events-none w-fit'
-                />
-              </span>
-            </Tooltip.Trigger>
-            <Tooltip.Content>Add a new connection to change the sync method.</Tooltip.Content>
-          </Tooltip.Root>
-        ) : showModeSelector ? (
-          <ChipButtonGroup
-            value={value.accessMode}
-            disabled={disabled}
-            onValueChange={(mode) => {
-              const selection = modes.find((entry) => entry.mode === mode && entry.allowed)
-              if (!disabled && selection) onChange({ accessMode: selection.mode })
-            }}
-          >
-            {visibleModes.map((entry) => (
-              <ChipButtonGroupItem key={entry.mode} value={entry.mode} disabled={!entry.allowed}>
-                {entry.label}
-              </ChipButtonGroupItem>
-            ))}
-          </ChipButtonGroup>
-        ) : (
-          <p className='text-small text-[var(--text-body)]'>
-            {modes.find((entry) => entry.mode === value.accessMode)?.label}
-          </p>
-        )}
-
-        {showSlackSetup &&
-          (accountsQuery.isError ? (
-            <SettingsQueryErrorState
-              error={accountsQuery.error}
-              fallback='Failed to check Slack setup'
-              isRetrying={accountsQuery.isFetching}
-              onRetry={() => void accountsQuery.refetch()}
-              variant='inline'
+      {(aria) => (
+        <div className='flex flex-col gap-2'>
+          {slackSetupOnly ? null : lockAccessMode ? (
+            <Tooltip.Root>
+              <Tooltip.Trigger asChild tabIndex={0}>
+                <span className='inline-flex w-fit cursor-not-allowed'>
+                  <ChipDropdown
+                    aria-label={`Sync using: ${currentMode?.label ?? 'Unavailable'}`}
+                    value={value.accessMode}
+                    options={visibleModes.map(({ mode, label }) => ({ value: mode, label }))}
+                    disabled
+                    className='pointer-events-none w-fit'
+                  />
+                </span>
+              </Tooltip.Trigger>
+              <Tooltip.Content>Add a new connection to change the sync method</Tooltip.Content>
+            </Tooltip.Root>
+          ) : showModeSelector ? (
+            <ChipSwitch
+              {...aria}
+              value={value.accessMode}
+              disabled={disabled}
+              onChange={(accessMode) => onChange({ accessMode })}
+              options={visibleModes.map((entry) => ({
+                value: entry.mode,
+                label: entry.label,
+                disabled: !entry.allowed,
+              }))}
             />
-          ) : accountsQuery.isPending ? (
-            <SettingsEmptyState variant='inline'>Checking Slack setup...</SettingsEmptyState>
-          ) : accountsQuery.isSuccess && !configured ? (
+          ) : (
+            <p className='text-sm text-[var(--text-primary)]'>
+              {modes.find((entry) => entry.mode === value.accessMode)?.label}
+            </p>
+          )}
+
+          {showSlackSetup && accountsQuery.isError && (
+            <QueryLoadError query={accountsQuery} fallback="Couldn't check Slack setup" />
+          )}
+          {showSlackSetup && accountsData && !configured && (
             <SlackMemberSetup
               scope={scope}
               searchSetupSource={searchSetupSource}
               onNavigate={onSetupNavigate}
             />
-          ) : null)}
+          )}
 
-        {canAdmin && footer}
-      </div>
+          {canAdmin && footer}
+        </div>
+      )}
     </ChipModalField>
   )
 }

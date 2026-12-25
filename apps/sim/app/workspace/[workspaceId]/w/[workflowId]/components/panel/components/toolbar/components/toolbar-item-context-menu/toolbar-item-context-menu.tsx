@@ -1,41 +1,23 @@
 'use client'
 
-import { Popover, PopoverAnchor, PopoverContent, PopoverItem } from '@sim/emcn'
+import { PositionedMenu } from '@sim/emcn'
+import { ArrowUpRight, Plus } from '@sim/emcn/icons'
 
 interface ToolbarItemContextMenuProps {
-  /**
-   * Whether the context menu is open
-   */
   isOpen: boolean
-  /**
-   * Position of the context menu
-   */
   position: { x: number; y: number }
-  /**
-   * Ref for the menu element
-   */
   menuRef: React.RefObject<HTMLDivElement | null>
-  /**
-   * Callback when menu should close
-   */
   onClose: () => void
-  /**
-   * Callback when add to canvas is clicked
-   */
-  onAddToCanvas: () => void
-  /**
-   * Callback when view documentation is clicked
-   */
+  /** Adds the item to the canvas; left out for someone who can't edit the workflow. */
+  onAddToCanvas?: () => void
+  /** Why Add to canvas is paused (offline); the row stays, disabled. */
+  addPausedReason?: string
+  /** Opens the item's docs; left out when it has none. */
   onViewDocumentation?: () => void
-  /**
-   * Whether the view documentation option should be shown
-   */
-  showViewDocumentation?: boolean
 }
 
 /**
- * Context menu component for toolbar items (triggers and blocks).
- * Displays options to add to canvas and view documentation.
+ * Context menu for toolbar items (triggers and blocks): Add to canvas and Open docs.
  */
 export function ToolbarItemContextMenu({
   isOpen,
@@ -43,40 +25,34 @@ export function ToolbarItemContextMenu({
   menuRef,
   onClose,
   onAddToCanvas,
+  addPausedReason,
   onViewDocumentation,
-  showViewDocumentation = false,
 }: ToolbarItemContextMenuProps) {
+  const run = (action: () => void) => () => {
+    action()
+    onClose()
+  }
+
   return (
-    <Popover open={isOpen} onOpenChange={(open) => !open && onClose()} size='sm'>
-      <PopoverAnchor
-        style={{
-          position: 'fixed',
-          left: `${position.x}px`,
-          top: `${position.y}px`,
-          width: '1px',
-          height: '1px',
-        }}
-      />
-      <PopoverContent ref={menuRef} align='start' side='bottom' sideOffset={4}>
-        <PopoverItem
-          onClick={() => {
-            onAddToCanvas()
-            onClose()
-          }}
-        >
-          Add to canvas
-        </PopoverItem>
-        {showViewDocumentation && onViewDocumentation && (
-          <PopoverItem
-            onClick={() => {
-              onViewDocumentation()
-              onClose()
-            }}
-          >
-            View documentation
-          </PopoverItem>
-        )}
-      </PopoverContent>
-    </Popover>
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      ref={menuRef}
+      actions={() => [
+        onAddToCanvas && {
+          label: 'Add to canvas',
+          icon: Plus,
+          disabled: Boolean(addPausedReason),
+          disabledReason: addPausedReason,
+          onSelect: run(onAddToCanvas),
+        },
+        onViewDocumentation && {
+          label: 'Open docs',
+          icon: ArrowUpRight,
+          onSelect: run(onViewDocumentation),
+        },
+      ]}
+    />
   )
 }

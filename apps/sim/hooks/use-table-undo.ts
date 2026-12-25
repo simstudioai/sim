@@ -72,10 +72,10 @@ function undoActionBlockedBy(
 }
 
 const BLOCKED_UNDO_MESSAGE: Record<TableLockKind, string> = {
-  insert: 'Inserting rows is disabled in Table security.',
-  update: 'Updating rows is disabled in Table security.',
-  delete: 'Deleting rows is disabled in Table security.',
-  schema: 'Changing the table schema is disabled in Table security.',
+  insert: 'Inserting rows is disabled in Table security',
+  update: 'Updating rows is disabled in Table security',
+  delete: 'Deleting rows is disabled in Table security',
+  schema: 'Changing the table schema is disabled in Table security',
 }
 
 /**
@@ -566,7 +566,7 @@ export function useTableUndo({
     if (next) {
       const blocked = undoActionBlockedBy(next, 'undo', getLocksRef.current?.())
       if (blocked) {
-        toast.error(BLOCKED_UNDO_MESSAGE[blocked], { duration: 5000 })
+        toast.error("Couldn't undo", { description: BLOCKED_UNDO_MESSAGE[blocked], duration: 5000 })
         return
       }
     }
@@ -580,7 +580,7 @@ export function useTableUndo({
     if (next) {
       const blocked = undoActionBlockedBy(next, 'redo', getLocksRef.current?.())
       if (blocked) {
-        toast.error(BLOCKED_UNDO_MESSAGE[blocked], { duration: 5000 })
+        toast.error("Couldn't redo", { description: BLOCKED_UNDO_MESSAGE[blocked], duration: 5000 })
         return
       }
     }

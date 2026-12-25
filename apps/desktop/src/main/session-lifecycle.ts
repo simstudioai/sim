@@ -456,9 +456,9 @@ export function createSessionLifecycleCoordinator(
     logger.error('Session teardown failed; refusing to report a clean sign-out', { error })
     void showShellDialog({
       type: 'error',
-      message: 'Sim could not finish signing out',
+      message: "Couldn't finish signing out",
       detail:
-        'Some account data could not be removed from this device. Try signing out again before another account uses the app.',
+        "Some account data couldn't be removed from this device. Try signing out again before another account uses the app.",
       buttons: ['OK'],
     })
     lastTeardownSucceeded = false

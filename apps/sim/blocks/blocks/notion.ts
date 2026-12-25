@@ -271,12 +271,6 @@ export const NotionBlock: BlockConfig = {
         field: 'operation',
         value: 'notion_create_page',
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate a concise, descriptive title for a Notion page based on the user's description. The title should be clear and professional. Return ONLY the title text - no explanations, no quotes.",
-        placeholder: 'Describe what the page is about...',
-      },
     },
     // Content input for write/create operations
     {
@@ -289,12 +283,6 @@ export const NotionBlock: BlockConfig = {
         value: 'notion_write',
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate content to append to a Notion page based on the user's description. The content can include paragraphs, lists, headings, and other text elements. Format it appropriately for Notion. Return ONLY the content - no explanations.",
-        placeholder: 'Describe the content you want to add...',
-      },
     },
     {
       id: 'content',
@@ -305,12 +293,6 @@ export const NotionBlock: BlockConfig = {
         field: 'operation',
         value: 'notion_create_page',
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate content for a new Notion page based on the user's description. The content can include paragraphs, lists, headings, and other text elements. Format it appropriately for Notion. Return ONLY the content - no explanations.",
-        placeholder: 'Describe the content you want to create...',
-      },
     },
     // Query Database Fields
     {
@@ -319,14 +301,6 @@ export const NotionBlock: BlockConfig = {
       type: 'code',
       placeholder: 'Enter filter conditions as JSON (optional)',
       condition: { field: 'operation', value: 'notion_query_database' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Notion database filter object in JSON format based on the user\'s description. Notion filters use properties like "property", "equals", "contains", "checkbox", "date", etc. Example: {"property": "Status", "select": {"equals": "Done"}}. For compound filters use "and" or "or" arrays. Return ONLY valid JSON - no explanations.',
-        placeholder:
-          'Describe what you want to filter (e.g., "status is done", "created after last week")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sorts',
@@ -334,13 +308,6 @@ export const NotionBlock: BlockConfig = {
       type: 'code',
       placeholder: 'Enter sort criteria as JSON array (optional)',
       condition: { field: 'operation', value: 'notion_query_database' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Notion database sort criteria array in JSON format based on the user\'s description. Each sort object has "property" (property name) or "timestamp" ("created_time" or "last_edited_time") and "direction" ("ascending" or "descending"). Example: [{"property": "Name", "direction": "ascending"}]. Return ONLY a valid JSON array - no explanations.',
-        placeholder: 'Describe how to sort (e.g., "by name ascending", "newest first")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'pageSize',
@@ -366,12 +333,6 @@ export const NotionBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Enter search terms (leave empty for all pages)',
       condition: { field: 'operation', value: 'notion_search' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate a search query string for searching a Notion workspace based on the user's description. The query should be concise and use relevant keywords. Return ONLY the search query text - no explanations, no quotes.",
-        placeholder: 'Describe what you want to search for...',
-      },
     },
     {
       id: 'filterType',
@@ -392,12 +353,6 @@ export const NotionBlock: BlockConfig = {
       placeholder: 'Title for the new database',
       condition: { field: 'operation', value: 'notion_create_database' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate a concise, descriptive title for a Notion database based on the user's description. The title should clearly indicate what data the database will contain. Return ONLY the title text - no explanations, no quotes.",
-        placeholder: 'Describe what the database will track...',
-      },
     },
     {
       id: 'properties',
@@ -405,14 +360,6 @@ export const NotionBlock: BlockConfig = {
       type: 'code',
       placeholder: 'Enter database properties as JSON object',
       condition: { field: 'operation', value: 'notion_create_database' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Notion database properties in JSON format based on the user\'s description. Only provide the json, no escaping required. Properties define the schema of the database. Common types: "title" (required), "rich_text", "number", "select" (with options), "multi_select", "date", "checkbox", "url", "email", "phone_number". Example: {"Name": {"title": {}}, "Status": {"select": {"options": [{"name": "To Do"}, {"name": "Done"}]}}, "Priority": {"number": {}}}. Return ONLY valid JSON - no explanations.',
-        placeholder:
-          'Describe the columns/properties you want (e.g., "name, status dropdown, due date, priority number")...',
-        generationType: 'json-object',
-      },
     },
     // Add Database Row Fields
     {
@@ -422,14 +369,6 @@ export const NotionBlock: BlockConfig = {
       placeholder: 'Enter row properties as JSON object',
       condition: { field: 'operation', value: 'notion_add_database_row' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Notion page/row properties in JSON format based on the user\'s description. Properties must match the database schema. Common formats: Title: {"Name": {"title": [{"text": {"content": "Value"}}]}}, Text: {"Description": {"rich_text": [{"text": {"content": "Value"}}]}}, Number: {"Price": {"number": 10}}, Select: {"Status": {"select": {"name": "Done"}}}, Multi-select: {"Tags": {"multi_select": [{"name": "Tag1"}, {"name": "Tag2"}]}}, Date: {"Due": {"date": {"start": "2024-01-01"}}}, Checkbox: {"Done": {"checkbox": true}}, URL: {"Link": {"url": "https://..."}}, Email: {"Contact": {"email": "test@example.com"}}. Return ONLY valid JSON - no explanations.',
-        placeholder:
-          'Describe the row data (e.g., "name is Task 1, status is Done, priority is High")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'properties',
@@ -438,14 +377,6 @@ export const NotionBlock: BlockConfig = {
       placeholder: 'Enter page properties as JSON object',
       condition: { field: 'operation', value: 'notion_update_page' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Notion page properties to update in JSON format based on the user\'s description. Properties must match the parent database schema. Common formats: Title: {"Name": {"title": [{"text": {"content": "Value"}}]}}, Text: {"Description": {"rich_text": [{"text": {"content": "Value"}}]}}, Number: {"Price": {"number": 10}}, Select: {"Status": {"select": {"name": "Done"}}}, Multi-select: {"Tags": {"multi_select": [{"name": "Tag1"}]}}, Date: {"Due": {"date": {"start": "2024-01-01"}}}, Checkbox: {"Done": {"checkbox": true}}. Return ONLY valid JSON - no explanations.',
-        placeholder:
-          'Describe the properties to update (e.g., "set status to Done, priority to High")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'blockId',
@@ -473,13 +404,6 @@ export const NotionBlock: BlockConfig = {
       placeholder: 'Enter an array of Notion block objects as JSON',
       condition: { field: 'operation', value: 'notion_append_blocks' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an array of Notion block objects in JSON format based on the user\'s description. Each block has "object": "block", a "type", and a type-specific field. Examples: paragraph {"object":"block","type":"paragraph","paragraph":{"rich_text":[{"type":"text","text":{"content":"Hello"}}]}}, heading_2 {"object":"block","type":"heading_2","heading_2":{"rich_text":[{"type":"text","text":{"content":"Section"}}]}}, bulleted_list_item, numbered_list_item, to_do {"object":"block","type":"to_do","to_do":{"rich_text":[{"type":"text","text":{"content":"Task"}}],"checked":false}}. Return ONLY a valid JSON array - no explanations.',
-        placeholder: 'Describe the content blocks to append...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'after',
@@ -496,13 +420,6 @@ export const NotionBlock: BlockConfig = {
       placeholder: 'Enter the block-type fields to update as JSON',
       condition: { field: 'operation', value: 'notion_update_block' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Notion block-type update object in JSON format based on the user\'s description. The object contains the block type as a key with its updatable fields. Examples: paragraph {"paragraph":{"rich_text":[{"type":"text","text":{"content":"Updated text"}}]}}, to_do {"to_do":{"rich_text":[{"type":"text","text":{"content":"Task"}}],"checked":true}}, heading_1 {"heading_1":{"rich_text":[{"type":"text","text":{"content":"New heading"}}]}}. Return ONLY valid JSON - no explanations.',
-        placeholder: 'Describe how to update the block...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'archived',
@@ -540,12 +457,6 @@ export const NotionBlock: BlockConfig = {
       placeholder: 'Enter the comment text',
       condition: { field: 'operation', value: 'notion_create_comment' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate a concise, professional comment to post on a Notion page based on the user's description. Return ONLY the comment text - no explanations, no quotes.",
-        placeholder: 'Describe what the comment should say...',
-      },
     },
     {
       id: 'userId',

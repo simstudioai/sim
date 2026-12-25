@@ -1,5 +1,13 @@
 @reference 'tailwindcss';
 
+/*
+ * The page's layer order, restated before this sheet's own `@layer components`. A layer ranks by
+ * where its name first appears, and this module can load ahead of globals.css (the root not-found
+ * and error pages import it), so without this line `components` would rank below `base` on every
+ * page and Preflight would override the app's component-layer rules (prose type and table cells).
+ */
+@layer properties, theme, base, components, utilities;
+
 @font-face {
   font-family: "Sim Auth Geist";
   src: url("./assets/geist-variable.woff2") format("woff2");
@@ -17,20 +25,32 @@
 
 .root {
   --auth-canvas: #fff;
+  --auth-strong: rgb(10 10 10);
+  --auth-strong-hover: rgb(10 10 10 / 80%);
+  --auth-on-strong: #fff;
   --auth-primary: rgb(10 10 10 / 80%);
+  --auth-primary-hover: rgb(10 10 10 / 90%);
+  --auth-primary-pressed: rgb(10 10 10);
   --auth-secondary: rgb(10 10 10 / 60%);
   --auth-reading: rgb(255 255 255 / 96%);
   --auth-overlay: rgb(255 255 255 / 88%);
+  --auth-overlay-solid: #fafafa;
   --auth-border: rgb(0 0 0 / 12%);
   --auth-border-subtle: rgb(0 0 0 / 6%);
+  --auth-border-hover: rgb(10 10 10 / 20%);
   --auth-hover: rgb(10 10 10 / 6%);
   --auth-selected: rgb(0 0 0 / 8%);
   --auth-pressed: rgb(0 0 0 / 12%);
+  --auth-shadow: rgb(0 0 0 / 4%);
+  --auth-shadow-floating: rgb(0 0 0 / 6%);
+  --auth-highlight: rgb(255 255 255 / 70%);
   --auth-accent: #06c;
+  --auth-focus: #0a0a0a75;
   --auth-error: #c83232;
   --auth-disabled: 0.4;
-  --auth-font: "Sim Auth Geist", Arial, sans-serif;
-  --auth-mono: "Sim Auth Geist Mono", monospace;
+  /* The host's Geist (`next/font` in the app, the shell faces on desktop) when it has one, so the font downloads once. */
+  --auth-font: var(--font-geist, "Sim Auth Geist"), Arial, sans-serif;
+  --auth-mono: var(--font-geist-mono, "Sim Auth Geist Mono"), monospace;
   --auth-title-size: 24px;
   --auth-title-leading: 32px;
   --auth-body-size: 14px;
@@ -43,7 +63,6 @@
   --auth-control-radius: 8px;
   --auth-quiet-size: 28px;
   --auth-icon-size: 16px;
-  --auth-field-gap: 20px;
   --auth-group-gap: 20px;
   --auth-label-gap: 8px;
   --auth-control-inset: 10px;
@@ -61,6 +80,32 @@
   text-align: left;
   text-transform: none;
   -webkit-font-smoothing: antialiased;
+}
+:global(.dark) .root {
+  --auth-canvas: #141414;
+  --auth-strong: #e6e6e6;
+  --auth-strong-hover: #d4d4d4;
+  --auth-on-strong: #141414;
+  --auth-primary: #e6e6e6;
+  --auth-primary-hover: #d4d4d4;
+  --auth-primary-pressed: #c2c2c2;
+  --auth-secondary: #b0b0b0;
+  --auth-reading: #1c1c1c;
+  --auth-overlay: rgb(36 36 36 / 92%);
+  --auth-overlay-solid: #242424;
+  --auth-border: #383838;
+  --auth-border-subtle: #383838;
+  --auth-border-hover: rgb(255 255 255 / 20%);
+  --auth-hover: #2b2b2b;
+  --auth-selected: #333;
+  --auth-pressed: #3a3a3a;
+  --auth-shadow: rgb(0 0 0 / 40%);
+  --auth-shadow-floating: rgb(0 0 0 / 32%);
+  --auth-highlight: rgb(255 255 255 / 8%);
+  --auth-accent: #8abeff;
+  --auth-focus: #8abeff;
+  --auth-error: #f09a9a;
+  color-scheme: dark;
 }
 .root :where(*, *::before, *::after) {
   box-sizing: border-box;
@@ -91,7 +136,7 @@
   flex-shrink: 0;
 }
 .root :where(button, a, input, [tabindex]):focus-visible {
-  outline: 2px solid var(--auth-accent);
+  outline: 2px solid var(--auth-focus);
   outline-offset: 2px;
 }
 .root .page {
@@ -116,7 +161,7 @@
 .root .wordmark :where(svg, img) {
   display: block;
   translate: 0 -2px;
-  color: #000;
+  color: var(--auth-strong);
   width: 40px;
   max-height: 24px;
   object-fit: contain;
@@ -222,9 +267,8 @@
 .root .inputSurface:has(.quietAction) {
   padding-right: 2px;
 }
-.root .inputLane:focus-within .inputSurface {
-  border-color: var(--auth-accent);
-  box-shadow: 0 0 0 1px var(--auth-accent);
+.root .inputLane:hover:not([data-disabled], [data-invalid]) .inputSurface {
+  border-color: var(--auth-border-hover);
 }
 .root .inputLane[data-invalid] .inputSurface {
   border-color: var(--auth-error);
@@ -258,7 +302,10 @@
 }
 .root .input:-webkit-autofill {
   -webkit-text-fill-color: var(--auth-primary);
-  box-shadow: 0 0 0 1000px white inset;
+  /* The field's own paint: its reading fill over the canvas (light's fill is translucent). */
+  box-shadow:
+    0 0 0 1000px var(--auth-reading) inset,
+    0 0 0 1000px var(--auth-canvas) inset;
 }
 .root .button {
   @apply relative inline-flex shrink-0 items-center justify-center;
@@ -282,21 +329,24 @@
   min-width: 0;
   padding-inline: var(--auth-control-inset);
   gap: 6px;
-  border: 1px solid var(--auth-border-subtle);
+  border: 1px solid var(--auth-border);
   border-radius: var(--auth-control-radius);
   background: var(--auth-reading);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  box-shadow: 0 1px 2px var(--auth-shadow);
   transition: background-color 150ms;
+}
+.root .button[data-variant="provider"] .buttonSurface {
+  border-color: var(--auth-border-subtle);
 }
 .root .button[data-variant="primary"] .buttonSurface {
   background: var(--auth-primary);
-  color: white;
+  color: var(--auth-on-strong);
   border-color: transparent;
   box-shadow: none;
 }
 .root .button[data-variant="navigation"] .buttonSurface {
-  background: #0a0a0a;
-  color: white;
+  background: var(--auth-strong);
+  color: var(--auth-on-strong);
   border-color: transparent;
   border-radius: 9999px;
   padding-inline: 16px;
@@ -305,7 +355,7 @@
   box-shadow: none;
 }
 .root .button[data-variant="navigation"]:hover .buttonSurface {
-  background: rgb(10 10 10 / 80%);
+  background: var(--auth-strong-hover);
 }
 .root .button[data-variant="ghost"] .buttonSurface {
   background: transparent;
@@ -316,19 +366,72 @@
   background: var(--auth-hover);
 }
 .root .button[data-variant="primary"]:hover:not(:disabled) .buttonSurface {
-  background: rgb(10 10 10 / 90%);
+  background: var(--auth-primary-hover);
 }
 .root .button:active:not(:disabled, [data-variant="navigation"]) .buttonSurface {
   background: var(--auth-pressed);
 }
 .root .button[data-variant="primary"]:active:not(:disabled) .buttonSurface {
-  background: rgb(10 10 10);
+  background: var(--auth-primary-pressed);
 }
 .root .button:disabled {
   opacity: var(--auth-disabled);
 }
 .root .fullWidth {
   width: 100%;
+}
+.root .checkbox {
+  @apply relative inline-flex shrink-0;
+  width: 16px;
+  height: 16px;
+}
+.root .checkboxInput {
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 1px solid var(--auth-border);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+.root .checkboxInput:hover:not(:checked, :disabled) {
+  border-color: var(--auth-border-hover);
+}
+.root .checkboxInput:checked {
+  border-color: var(--auth-strong);
+  background: var(--auth-strong);
+}
+.root .checkboxInput:disabled {
+  cursor: not-allowed;
+}
+.root .checkboxMark {
+  position: absolute;
+  inset: 2px;
+  width: 12px;
+  height: 12px;
+  color: var(--auth-on-strong);
+  stroke-width: 2.5;
+  pointer-events: none;
+  visibility: hidden;
+}
+.root .checkboxInput:checked + .checkboxMark {
+  visibility: visible;
+}
+@media (forced-colors: active) {
+  .root .checkboxInput {
+    border-color: ButtonText;
+  }
+  .root .checkboxInput:checked {
+    border-color: Highlight;
+    background: Highlight;
+  }
+  .root .checkboxMark {
+    color: HighlightText;
+  }
 }
 .root .icon,
 .root .buttonSurface svg {
@@ -456,7 +559,7 @@
   height: 24px;
   border-radius: 50%;
   background: var(--auth-hover);
-  font-size: 12px;
+  font-size: var(--auth-control-size);
   line-height: 16px;
 }
 .root .actions {
@@ -528,39 +631,6 @@
     width: 16px;
     height: 16px;
   }
-  .root .skeleton {
-    height: var(--auth-touch-height);
-    border-radius: 8px;
-  }
-  .root .skeleton[data-shape="title"] {
-    height: 32px;
-  }
-  .root .skeleton[data-shape="label"] {
-    height: 18px;
-    border-radius: 4px;
-  }
-  .root .skeleton[data-shape="divider"] {
-    height: 1px;
-    border-radius: 0;
-  }
-}
-.root .skeleton {
-  display: flex;
-  align-items: center;
-  max-width: 100%;
-  animation: pulse 1.5s ease-in-out infinite;
-}
-.root .skeleton::before {
-  content: "";
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--auth-hover);
-}
-.root .skeleton[data-shape="control"]::before {
-  height: var(--auth-control-height);
-  max-height: 100%;
 }
 .root .otpLane {
   @apply relative flex items-center;
@@ -584,8 +654,7 @@
   line-height: 18px;
 }
 .root .otpSlot[data-active] {
-  border-color: var(--auth-accent);
-  outline: 1px solid var(--auth-accent);
+  border-color: var(--auth-focus);
 }
 .root .caret {
   width: 1px;
@@ -600,6 +669,9 @@
 }
 .root .select .inputSurface {
   justify-content: space-between;
+}
+.root .select:hover:not(:disabled) .inputSurface {
+  border-color: var(--auth-border-hover);
 }
 .root .select .inputSurface > span:first-child {
   min-width: 0;
@@ -621,8 +693,8 @@
   background: var(--auth-overlay);
   backdrop-filter: blur(20px);
   box-shadow:
-    0 10px 15px -3px rgb(0 0 0 / 6%),
-    inset 0 1px 0 rgb(255 255 255 / 70%);
+    0 10px 15px -3px var(--auth-shadow-floating),
+    inset 0 1px 0 var(--auth-highlight);
 }
 .root .options {
   overflow-y: auto;
@@ -700,7 +772,7 @@
   border-radius: 10px;
   background: var(--auth-overlay);
   backdrop-filter: blur(20px);
-  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 6%);
+  box-shadow: 0 10px 15px -3px var(--auth-shadow-floating);
 }
 @keyframes spin {
   to {
@@ -794,7 +866,7 @@
 @media (prefers-reduced-transparency: reduce) {
   .root.menu,
   .root .notification {
-    background: #fafafa;
+    background: var(--auth-overlay-solid);
     backdrop-filter: none;
   }
 }

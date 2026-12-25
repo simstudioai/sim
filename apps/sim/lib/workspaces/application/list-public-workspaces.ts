@@ -18,11 +18,10 @@ import {
 import {
   getEntitledOrganizationPermissionConfig,
   isOrganizationPermissionRegimeActive,
-  mergeEnvAllowlist,
-  resolveUserPermissionConfigsForWorkspaces,
 } from '@/lib/permission-groups/resolve.server'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { workspaceOperations } from '@/lib/workspaces/application/operations'
+import { resolveWorkspaceConfigsForUser } from '@/lib/workspaces/application/personal-key-workspaces'
 import {
   getPublicWorkspaceDetail,
   getPublicWorkspaceDetails,
@@ -64,37 +63,6 @@ async function requirePublicWorkspaceDetail(workspaceId: string): Promise<Public
   const workspace = await getPublicWorkspaceDetail(workspaceId)
   if (!workspace) throw new Error(`Accessible workspace ${workspaceId} disappeared during listing`)
   return workspace
-}
-
-/**
- * The permission-group config governing the caller in each candidate, resolved per organization in a
- * fixed number of reads, as {@link resolvePermissionGroupConfig} resolves one workspace's.
- */
-async function resolveCandidateConfigs(
-  userId: string,
-  candidates: readonly WorkspaceRow[],
-  grants: boolean
-): Promise<Map<string, PermissionGroupConfig | null>> {
-  const byOrganization = new Map<string, string[]>()
-  const configs = new Map<string, PermissionGroupConfig | null>()
-  for (const { id, organizationId } of candidates) {
-    if (!organizationId) {
-      configs.set(id, mergeEnvAllowlist(null))
-      continue
-    }
-    const ids = byOrganization.get(organizationId)
-    if (ids) ids.push(id)
-    else byOrganization.set(organizationId, [id])
-  }
-  const resolved = await Promise.all(
-    [...byOrganization].map(([organizationId, workspaceIds]) =>
-      resolveUserPermissionConfigsForWorkspaces(userId, organizationId, workspaceIds, { grants })
-    )
-  )
-  for (const organizationConfigs of resolved) {
-    for (const [id, config] of organizationConfigs) configs.set(id, config)
-  }
-  return configs
 }
 
 /**
@@ -152,7 +120,7 @@ export const listPublicWorkspaces: OperationUseCase<
 
     const candidates = await listPersonalKeyWorkspaceCandidates(principal.userId)
     const [configs, accountConfigs] = await Promise.all([
-      resolveCandidateConfigs(
+      resolveWorkspaceConfigsForUser(
         principal.userId,
         candidates,
         principalHoldsGrants(principal, principal.userId)

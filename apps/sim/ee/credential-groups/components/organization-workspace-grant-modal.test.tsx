@@ -70,7 +70,7 @@ describe('workspace integration grant editor', () => {
     return result
   }
   function integrationOption(label: string) {
-    const result = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    const result = [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find(
       (element) => element.textContent === label
     )
     if (!result) throw new Error(`Missing ${label} option`)
@@ -110,7 +110,7 @@ describe('workspace integration grant editor', () => {
     await openIntegrations()
     await act(async () => integrationOption('All integrations').click())
     await closeIntegrations()
-    expect(document.body.textContent).toContain('Includes integrations added in the future.')
+    expect(document.body.textContent).toContain('Includes integrations added in the future')
     await click('Add workspace')
     expect(save).toHaveBeenCalledExactlyOnceWith({
       workspaceId: 'finance',
@@ -121,7 +121,7 @@ describe('workspace integration grant editor', () => {
   it('narrows broad access when a specific integration is selected', async () => {
     await render()
     await openIntegrations()
-    expect(document.querySelector('[role="menuitem"]')?.textContent).toBe('All integrations')
+    expect(document.querySelector('[role^="menuitem"]')?.textContent).toBe('All integrations')
     await act(async () => integrationOption('Gmail').click())
     await closeIntegrations()
     await click('Save access')

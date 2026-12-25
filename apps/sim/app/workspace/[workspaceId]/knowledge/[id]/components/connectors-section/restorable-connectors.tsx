@@ -1,11 +1,11 @@
 'use client'
 
-import { Chip } from '@sim/emcn'
-import { format } from 'date-fns'
+import { ActivityRow, Chip } from '@sim/emcn'
+import { formatDate } from '@sim/utils/formatting'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
-import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { BrandIcon } from '@/blocks/brand-icon'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { useRestoreConnector } from '@/hooks/queries/kb/connectors'
 
@@ -13,6 +13,7 @@ interface RestorableConnectorsProps {
   connectors: ConnectorData[]
   knowledgeBaseId: string
   canEdit: boolean
+  editPausedReason?: string
 }
 
 /** Disconnected sources whose documents are hidden until a deadline, with a way to bring them back. */
@@ -20,11 +21,12 @@ export function RestorableConnectors({
   connectors,
   knowledgeBaseId,
   canEdit,
+  editPausedReason,
 }: RestorableConnectorsProps) {
   if (connectors.length === 0) return null
   return (
     <div className='mt-4 first:mt-0'>
-      <p className='px-2 pb-2 text-small text-[var(--text-muted)]'>Disconnected</p>
+      <p className='px-2 pb-2 text-sm text-[var(--text-muted)]'>Removed</p>
       <div className='divide-y divide-[var(--border)] px-2'>
         {connectors.map((connector) => (
           <RestorableConnectorRow
@@ -32,6 +34,7 @@ export function RestorableConnectors({
             connector={connector}
             knowledgeBaseId={knowledgeBaseId}
             canEdit={canEdit}
+            editPausedReason={editPausedReason}
           />
         ))}
       </div>
@@ -43,12 +46,14 @@ interface RestorableConnectorRowProps {
   connector: ConnectorData
   knowledgeBaseId: string
   canEdit: boolean
+  editPausedReason?: string
 }
 
 function RestorableConnectorRow({
   connector,
   knowledgeBaseId,
   canEdit,
+  editPausedReason,
 }: RestorableConnectorRowProps) {
   const restore = useRestoreConnector()
   const connectorDef = CONNECTOR_META_REGISTRY[connector.connectorType]
@@ -59,30 +64,32 @@ function RestorableConnectorRow({
 
   return (
     <div className='flex min-w-0 flex-col gap-2 py-2 first:pt-0 last:pb-0'>
-      <SettingsResourceRow
-        icon={Icon && <IntegrationTile blockType={connector.connectorType} icon={Icon} />}
-        iconVariant='custom'
+      <ActivityRow
+        readOnly
+        flush
+        leading={Icon && <BrandIcon icon={Icon} />}
         title={connectorDef?.name || connector.connectorType}
-        description={sourceDescription || undefined}
-        trailing={
+        detail={sourceDescription || undefined}
+        actions={
           canEdit && (
             <Chip
-              disabled={restore.isPending}
-              onClick={() => restore.mutate({ knowledgeBaseId, connectorId: connector.id })}
+              disabled={restore.isPending || Boolean(editPausedReason)}
+              disabledReason={editPausedReason}
+              onClick={() =>
+                restore.mutate(
+                  { knowledgeBaseId, connectorId: connector.id },
+                  { onError: (error) => toastError("Couldn't restore the connection", error) }
+                )
+              }
             >
-              {restore.isPending ? 'Restoring...' : 'Restore'}
+              {restore.isPending ? 'Restoring…' : 'Restore'}
             </Chip>
           )
         }
       />
       {connector.restorableUntil && (
         <p className='text-caption text-[var(--text-muted)]'>
-          {`Documents hidden until ${format(new Date(connector.restorableUntil), 'MMM d, yyyy')}, then deleted. Restore brings them back and resumes syncing.`}
-        </p>
-      )}
-      {restore.error && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          {restore.error.message}
+          {`Documents hidden until ${formatDate(new Date(connector.restorableUntil))}, then deleted. Restore brings them back and resumes syncing.`}
         </p>
       )}
     </div>

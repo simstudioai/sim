@@ -1,10 +1,7 @@
 'use client'
 
+import { ActivityRow } from '@sim/emcn'
 import { describeEnd } from '@/lib/access-grants/end-date'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { formatPeople, formatPlaces, plural } from '@/ee/access-grants/lib/counts'
 import type { AccessGrant } from '@/hooks/queries/access-grants'
 
@@ -22,30 +19,28 @@ function summarizeGrant(grant: AccessGrant): string {
     .join(' · ')
 }
 
+/**
+ * One grant as a selectable list row that opens the grant. Returns the `ActivityRow` element
+ * itself, so a `SettingsList` sees its rows and renders them as a list.
+ */
+export function grantRow(grant: AccessGrant, onOpen: (grantId: string) => void) {
+  return (
+    <ActivityRow
+      key={grant.id}
+      title={grant.name}
+      detail={grant.reason || undefined}
+      textMetadata={<span className='tabular-nums'>{summarizeGrant(grant)}</span>}
+      onOpen={() => onOpen(grant.id)}
+    />
+  )
+}
+
 interface GrantRowsProps {
   grants: AccessGrant[]
   onOpen: (grantId: string) => void
 }
 
-/** Grants as list rows: name, reason, and who, what, where and until when. */
+/** Grants as selectable list rows, for free pages that load this module on demand. */
 export function GrantRows({ grants, onOpen }: GrantRowsProps) {
-  return (
-    <div className={RESOURCE_LIST_STACK}>
-      {grants.map((grant) => (
-        <SettingsResourceRow
-          key={grant.id}
-          title={grant.name}
-          description={grant.reason}
-          badge={
-            <span className='text-caption whitespace-nowrap text-[var(--text-muted)] tabular-nums'>
-              {summarizeGrant(grant)}
-            </span>
-          }
-          onClick={() => onOpen(grant.id)}
-          clickLabel={`Open ${grant.name}`}
-          navigable
-        />
-      ))}
-    </div>
-  )
+  return <>{grants.map((grant) => grantRow(grant, onOpen))}</>
 }

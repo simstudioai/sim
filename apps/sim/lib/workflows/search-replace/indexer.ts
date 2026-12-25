@@ -41,6 +41,7 @@ import {
   buildSubBlockValues,
   isSubBlockFeatureEnabled,
   isSubBlockHidden,
+  isSubBlockShownInEditor,
   isSubBlockVisibleForMode,
   isSubBlockVisibleForTriggerMode,
   normalizeDependencyValue,
@@ -306,7 +307,7 @@ function getStaticOptionLabels(subBlockConfig?: WorkflowSearchSubBlockConfig): M
   )
 }
 
-function formatTimeInputDisplayLabel(value: string): string {
+export function formatTimeInputDisplayLabel(value: string): string {
   const [hours, minutes] = value.split(':')
   const hour = Number.parseInt(hours ?? '', 10)
   if (!Number.isFinite(hour) || !minutes) return value
@@ -467,8 +468,7 @@ function getDisplayLabelLeaves({
   if (optionLabels.size === 0) return []
   return getSelectedOptionValues(value, subBlockConfig?.multiSelect).flatMap(
     (selectedValue, index) => {
-      const optionLabel = optionLabels.get(selectedValue)
-      const label = subBlockType === 'dropdown' ? optionLabel?.toLowerCase() : optionLabel
+      const label = optionLabels.get(selectedValue)
       if (!label) return []
       return [
         {
@@ -1201,9 +1201,19 @@ function isSearchSubBlockVisibleForMode({
     return false
   }
 
-  return isSubBlockVisibleForMode(
+  // Same rule as the editor: a basic field outside a basic/advanced pair follows the block's
+  // stored advanced mode, and every other field shows whichever mode it declares.
+  if (subBlockConfig.mode === 'basic') {
+    return isSubBlockVisibleForMode(
+      subBlockConfig as SubBlockConfig,
+      Boolean(block.advancedMode),
+      canonicalIndex,
+      subBlockValues,
+      canonicalModes
+    )
+  }
+  return isSubBlockShownInEditor(
     subBlockConfig as SubBlockConfig,
-    Boolean(block.advancedMode),
     canonicalIndex,
     subBlockValues,
     canonicalModes

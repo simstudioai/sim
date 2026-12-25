@@ -187,6 +187,8 @@ const nextConfig: NextConfig = {
       '@radix-ui/react-switch',
       '@radix-ui/react-slider',
       'streamdown',
+      '@sim/emcn',
+      '@sim/emcn/icons',
     ],
   },
   ...(isDev && {
@@ -442,6 +444,20 @@ const nextConfig: NextConfig = {
     redirects.push({
       source: '/workspace/:workspaceId/task/:chatId',
       destination: '/workspace/:workspaceId/chat/:chatId',
+      permanent: true,
+    })
+
+    /** The organization's Skills page was retired; its old links land on Home. */
+    redirects.push({
+      source: '/o/:organizationId/skills',
+      destination: '/o/:organizationId/home',
+      permanent: true,
+    })
+
+    /** An account's tool permissions moved into its app on Connect; old links land on Connect. */
+    redirects.push({
+      source: '/o/:organizationId/integrations/accounts/:credentialId',
+      destination: '/o/:organizationId/integrations',
       permanent: true,
     })
 

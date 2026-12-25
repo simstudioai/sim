@@ -19,9 +19,9 @@ export const CONTENT_WINDOW_GAP = 0
 
 /** Sidebar width constraints */
 export const SIDEBAR_WIDTH = {
-  DEFAULT: 224,
+  DEFAULT: 280,
   /** Default and narrowest expanded rail width across every surface. */
-  MIN: 224,
+  MIN: 280,
   /** Width when sidebar is collapsed to icon-only mode */
   COLLAPSED: 48,
   /**
@@ -61,31 +61,6 @@ export const EDITOR_CONNECTIONS_HEIGHT = {
 export const OUTPUT_PANEL_WIDTH = {
   DEFAULT: 560,
   MIN: 280,
-} as const
-
-/** Home chat resource panel (MothershipView) width constraints */
-export const MOTHERSHIP_WIDTH = {
-  MIN: 280,
-  /** Maximum is 80% of viewport, enforced dynamically. */
-  MAX_PERCENTAGE: 0.8,
-  /**
-   * Narrowest the chat column beside the panel may be laid out at — the
-   * `min-w-[min(480px,50%)]` class on that column in home.tsx yields to half
-   * the available space when the regular layout is narrow.
-   *
-   * The panel is what yields to it: the chat's flex-basis is 0, so the whole of
-   * any negative free space is taken out of the panel. A width written past
-   * `container - CHAT_MIN` therefore renders clamped while the inline style
-   * still reads what was asked for, and anything deriving the divider from that
-   * value follows an edge that is not on screen.
-   */
-  CHAT_MIN: 480,
-  /**
-   * Share of the viewport the panel takes while unpinned — the `w-1/2` class in
-   * mothership-view. Also reported to the desktop shell so it can re-derive the
-   * panel rect mid-resize, so the two must agree.
-   */
-  DEFAULT_RATIO: 0.5,
 } as const
 
 /** Terminal block column width - minimum width for the logs column */

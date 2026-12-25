@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import {
-  Button,
+  Chip,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -99,21 +99,15 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
           maxLength={2048}
           required
         />
-        <Button
-          type='button'
-          variant='ghost'
+        <Chip
+          leftIcon={usesOwnClient ? ChevronDown : ChevronRight}
           aria-expanded={usesOwnClient}
           disabled={pending}
           onClick={toggleOwnClient}
-          className='gap-1 self-start py-0 text-small'
+          className='self-start'
         >
-          {usesOwnClient ? (
-            <ChevronDown className='size-[14px]' />
-          ) : (
-            <ChevronRight className='size-[14px]' />
-          )}
           Use your own OAuth client
-        </Button>
+        </Chip>
         {usesOwnClient && (
           <>
             <ChipModalField
@@ -127,12 +121,11 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
               title='Scopes'
               value={GLEAN_SIGN_IN_SCOPES.join(' ')}
               copyLabel='Copy scopes'
-              hint="Your Glean admin needs this redirect URI and these scopes to create Sim's OAuth client."
+              hint="Your Glean admin needs this redirect URI and these scopes to create Sim's OAuth client"
             />
             <ChipModalField
               type='input'
               title='OAuth client ID'
-              placeholder='Enter client ID'
               value={clientId}
               onChange={setClientId}
               autoComplete='off'
@@ -144,7 +137,6 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
               type='input'
               inputType='password'
               title='OAuth client secret'
-              placeholder='Enter client secret'
               value={clientSecret}
               onChange={setClientSecret}
               autoComplete='new-password'
@@ -160,7 +152,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
         onCancel={onClose}
         cancelDisabled={pending}
         primaryAction={{
-          label: pending ? 'Setting up...' : 'Set up',
+          label: pending ? 'Setting up…' : 'Set up',
           onClick: submit,
           disabled: !canSave,
         }}

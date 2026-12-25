@@ -1,29 +1,20 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { ChipInput, Info, toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { type KeyboardEvent, useState } from 'react'
+import { ChipInput, toast } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { toastError } from '@/lib/api/client/error-toast'
 import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
 import {
   creditsToDollars,
   dollarsToCredits,
   formatCreditCost,
 } from '@/lib/billing/credits/conversion'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useUpdateOrganizationUsageLimit } from '@/hooks/queries/organization'
 import { useUpdateUsageLimit } from '@/hooks/queries/subscription'
-import { useDebounce } from '@/hooks/use-debounce'
-
-/** Delay before a usage-limit edit is auto-saved once the user stops typing. */
-const AUTOSAVE_DELAY_MS = 1000
-
-/** Static help accessory for the usage-limit header; hoisted so it's a stable reference. */
-const USAGE_LIMIT_INFO = (
-  <Info side='top' className='text-[var(--text-muted)]'>
-    {'Maximum credits per billing period. 1,000 credits = $5.'}
-  </Info>
-)
 
 interface UsageLimitFieldProps {
   /** Current usage limit for the billing period, in dollars. */
@@ -39,9 +30,9 @@ interface UsageLimitFieldProps {
 }
 
 /**
- * Editable usage-limit field. Seeds from the resolved limit and
- * auto-saves a debounced, validated value to either the user or the
- * organization — matching the Subscription tab's edit logic. When the viewer
+ * Editable usage-limit field. Seeds from the resolved limit and saves a
+ * validated value to either the user or the organization on blur or Enter
+ * (Escape reverts) — matching the Subscription tab's edit logic. When the viewer
  * cannot edit (e.g. a non-admin team member) the resolved value is shown
  * read-only.
  */
@@ -58,25 +49,16 @@ export function UsageLimitField({
   const saveOrgLimit = orgUpdate.mutate
 
   const [draft, setDraft] = useState<string | null>(null)
-  const debouncedDraft = useDebounce(draft, AUTOSAVE_DELAY_MS)
   // A limit the viewer can edit stays a bare number to type over; a read-only one reads like the
   // other credit amounts on the page.
-  const value =
-    draft ??
-    (currentLimit >= ON_DEMAND_UNLIMITED
+  const savedValue =
+    currentLimit >= ON_DEMAND_UNLIMITED
       ? ''
       : canEdit
         ? String(dollarsToCredits(currentLimit))
-        : (formatCreditCost(currentLimit) ?? ''))
-  const currentLimitRef = useRef(currentLimit)
-  const draftRef = useRef(draft)
-  const pendingRef = useRef(false)
+        : (formatCreditCost(currentLimit) ?? '')
+  const value = draft ?? savedValue
   const pending = userUpdate.isPending || orgUpdate.isPending
-  useEffect(() => {
-    currentLimitRef.current = currentLimit
-    draftRef.current = draft
-    pendingRef.current = pending
-  }, [currentLimit, draft, pending])
 
   useSettingsUnsavedGuard({
     isDirty:
@@ -89,50 +71,41 @@ export function UsageLimitField({
     onDiscard: () => setDraft(null),
   })
 
-  useEffect(() => {
-    if (
-      !canEdit ||
-      debouncedDraft === null ||
-      draftRef.current !== debouncedDraft ||
-      pendingRef.current
-    )
-      return
-    const currentLimit = currentLimitRef.current
-    if (currentLimit == null) return
-    if (debouncedDraft.trim() === '') {
-      if (currentLimit >= ON_DEMAND_UNLIMITED)
-        setDraft((current) => (current === debouncedDraft ? null : current))
+  const commit = () => {
+    if (!canEdit || draft === null || pending) return
+    if (draft.trim() === '') {
+      if (currentLimit >= ON_DEMAND_UNLIMITED) setDraft(null)
       return
     }
-    const parsedCredits = Number.parseFloat(debouncedDraft)
+    const parsedCredits = Number.parseFloat(draft)
     if (Number.isNaN(parsedCredits)) {
-      toast.error('Usage limit must be a number')
+      toast.error("Couldn't update usage limit", { description: 'Enter a number' })
       return
     }
     if (parsedCredits === dollarsToCredits(currentLimit)) {
-      setDraft((current) => (current === debouncedDraft ? null : current))
+      setDraft(null)
       return
     }
     const minimumCredits = dollarsToCredits(minimumLimit)
     if (parsedCredits < minimumCredits) {
-      toast.error(`Usage limit must be at least ${minimumCredits.toLocaleString()} credits`)
+      toast.error("Couldn't update usage limit", {
+        description: `Enter at least ${formatCount(minimumCredits)} credits`,
+      })
       return
     }
 
     // Store dollars; the input is credits. Convert once at the boundary.
     const limitDollars = creditsToDollars(parsedCredits)
+    const committed = draft
     const onError = (error: unknown) => {
-      toast.error("Couldn't update usage limit", {
-        description: getErrorMessage(error, 'Try again in a moment.'),
-      })
+      toastError("Couldn't update usage limit", error)
     }
-
-    const onSuccess = () => setDraft((current) => (current === debouncedDraft ? null : current))
+    const onSuccess = () => setDraft((current) => (current === committed ? null : current))
 
     if (context === 'organization') {
       if (!organizationId) {
         toast.error("Couldn't update usage limit", {
-          description: 'Billing is unavailable. Refresh and try again.',
+          description: 'Billing is unavailable. Refresh and try again',
         })
         return
       }
@@ -141,29 +114,52 @@ export function UsageLimitField({
     }
 
     saveUserLimit({ limit: limitDollars }, { onError, onSuccess })
-  }, [debouncedDraft, minimumLimit, canEdit, context, organizationId, saveOrgLimit, saveUserLimit])
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      commit()
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      setDraft(null)
+    }
+  }
 
   return (
-    <SettingsSection label='Usage limit' headerAccessory={USAGE_LIMIT_INFO}>
-      {/*
+    <SettingsSection label='Usage limit'>
+      <SettingsRow
+        label='Credit limit'
+        htmlFor='usage-limit'
+        description='Most credits per billing period; 1,000 credits is $5'
+      >
+        {/*
         Text with a numeric input mode rather than `type='number'`: the native stepper
         is all that type buys and it does not fit the chip chrome. The minimum is
         enforced on commit below, where it can explain itself, rather than by a `min`
         attribute the browser enforces silently.
       */}
-      <ChipInput
-        inputMode='numeric'
-        value={value}
-        onChange={(e) => setDraft(e.target.value)}
-        placeholder={
-          currentLimit == null
-            ? 'Enter monthly usage limit'
-            : currentLimit >= ON_DEMAND_UNLIMITED
-              ? 'No usage limit'
-              : String(dollarsToCredits(currentLimit))
-        }
-        disabled={!canEdit || pending}
-      />
+        <div className='w-45'>
+          <ChipInput
+            id='usage-limit'
+            aria-label='Credit limit'
+            inputMode='numeric'
+            value={value}
+            // Typing back to the saved value drops the draft, so a later save elsewhere shows through.
+            onChange={(e) => setDraft(e.target.value === savedValue ? null : e.target.value)}
+            onBlur={commit}
+            onKeyDown={handleKeyDown}
+            placeholder={
+              currentLimit == null
+                ? undefined
+                : currentLimit >= ON_DEMAND_UNLIMITED
+                  ? 'No usage limit'
+                  : String(dollarsToCredits(currentLimit))
+            }
+            disabled={!canEdit || pending}
+          />
+        </div>
+      </SettingsRow>
     </SettingsSection>
   )
 }

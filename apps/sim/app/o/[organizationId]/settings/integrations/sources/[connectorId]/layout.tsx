@@ -8,7 +8,7 @@ interface OrganizationSourceLayoutProps {
 export default function OrganizationSourceLayout({ children }: OrganizationSourceLayoutProps) {
   return (
     <SettingsHeaderProvider>
-      <SettingsHeaderShell meta={{ title: 'Search source' }}>{children}</SettingsHeaderShell>
+      <SettingsHeaderShell meta={{ title: 'Connection' }}>{children}</SettingsHeaderShell>
     </SettingsHeaderProvider>
   )
 }

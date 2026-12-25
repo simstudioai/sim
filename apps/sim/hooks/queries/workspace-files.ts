@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { backoffWithJitter } from '@sim/utils/retry'
 import {
@@ -17,6 +16,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { fileStorageStatusContract } from '@/lib/api/contracts/storage-transfer'
@@ -567,11 +567,13 @@ export function useWorkspaceFileAtPath(
   workspaceId: string,
   path: string | undefined,
   options?: { enabled?: boolean }
-): { file: WorkspaceFileRecord | undefined; isFetching: boolean } {
+) {
   const lookup = useWorkspaceFileLookup(workspaceId, 'reference', path, options)
   return {
     file: findWorkspaceFileByPath(lookup.data ? [lookup.data] : undefined, path),
     isFetching: lookup.isFetching,
+    error: lookup.error,
+    refetch: lookup.refetch,
   }
 }
 
@@ -1287,16 +1289,14 @@ export function useUploadWorkspaceFile() {
     },
     onSuccess: (_data, variables) => {
       if (!variables.skipToast) {
-        toast.success(`Uploaded "${variables.file.name}"`)
+        toast.success(`"${variables.file.name}" uploaded`)
       }
     },
     onError: (error, variables) => {
       if (variables.signal?.aborted) return
       logger.error('Failed to upload file:', error)
       if (!variables.skipToast) {
-        toast.error(`Failed to upload "${variables.file.name}": ${error.message}`, {
-          duration: 5000,
-        })
+        toastError(`Couldn't upload "${variables.file.name}"`, error, { duration: 5000 })
       }
     },
   })
@@ -1526,7 +1526,9 @@ export function useRenameWorkspaceFile() {
     },
     onError: (error, variables, context) => {
       if (context) restoreWorkspaceFileReads(queryClient, context.previous)
-      if (!variables.quiet) toast.error(error.message, { duration: 5000 })
+      if (!variables.quiet) {
+        toastError("Couldn't rename file", error, { duration: 5000 })
+      }
     },
     onSettled: (_data, error, { workspaceId }) =>
       error
@@ -1559,8 +1561,7 @@ export function useDeleteWorkspaceFile() {
     },
     onError: (error, _variables, context) => {
       if (context) restoreWorkspaceFileReads(queryClient, context.previous)
-      logger.error('Failed to delete file')
-      toast.error(toError(error).message)
+      logger.error('Failed to delete file', { error })
     },
     onSuccess: () => {
       toast.success('File moved to trash')
@@ -1586,7 +1587,7 @@ export function useRestoreWorkspaceFile() {
       toast.success('File restored')
     },
     onError: (err) => {
-      toast.error(toError(err).message)
+      toastError("Couldn't restore file", err)
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: recentlyDeletedKeys.lists() })

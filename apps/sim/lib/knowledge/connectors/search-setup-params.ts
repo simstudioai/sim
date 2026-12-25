@@ -12,7 +12,7 @@ const SEARCH_SETUP_SOURCES = [
   'slack',
 ] as const
 
-/** Null closes setup; an empty value opens the picker, and a source type resumes its form. */
+/** Null or empty closes setup; a source type opens its form. */
 export const searchSetupParam = {
   key: 'addConnector',
   parser: parseAsStringLiteral(['', ...SEARCH_SETUP_SOURCES]),

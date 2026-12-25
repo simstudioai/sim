@@ -497,12 +497,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder:
         '[{"text":"What are the best tools for this task?","topicId":"top_...","trackingType":"visibility","tagIds":[]}]',
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate prompts as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe prompts...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'dryRun',
@@ -521,13 +515,6 @@ export const GaugeBlock: BlockConfig = {
       language: 'json',
       placeholder: '["prm_..."] (1 to 500 IDs)',
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate prompt ids to update as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe prompt ids to update...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'promptIds',
@@ -540,12 +527,6 @@ export const GaugeBlock: BlockConfig = {
       language: 'json',
       placeholder: '["prm_..."] (1 to 500 IDs)',
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate prompt ids as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe prompt ids...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'tagIds',
@@ -558,12 +539,6 @@ export const GaugeBlock: BlockConfig = {
       language: 'json',
       placeholder: '["tag_..."] (1 to 50 IDs)',
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate tag ids as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe tag ids...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'promptTrackingType',
@@ -607,12 +582,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a date in YYYY-MM-DD format. Return ONLY the date.',
-        placeholder: 'Describe the date...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'until',
@@ -622,12 +591,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a date in YYYY-MM-DD format. Return ONLY the date.',
-        placeholder: 'Describe the date...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'model',
@@ -638,12 +601,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '["chatgpt"]',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate models as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe models...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'prompt',
@@ -654,12 +611,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '["prm_..."]',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate prompt filters as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe prompt filters...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'topic',
@@ -671,12 +622,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '["top_..."]',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate topic filters as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe topic filters...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'tag',
@@ -690,12 +635,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '["tag_..."]',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate tag filters as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe tag filters...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'brand',
@@ -706,12 +645,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '["brand_..."]',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate mentioned brands as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe mentioned brands...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'brandAbsent',
@@ -722,12 +655,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '["brand_..."]',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate absent brands as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe absent brands...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'domain',
@@ -738,12 +665,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '["example.com"]',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate domains as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe domains...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'page',
@@ -754,12 +675,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '["page_..."]',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate pages as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe pages...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'dataset',
@@ -799,12 +714,6 @@ export const GaugeBlock: BlockConfig = {
       language: 'json',
       placeholder: '["answers"] (1 to 4; use the query catalog)',
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate metrics as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe metrics...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'dimensions',
@@ -815,12 +724,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '["date","model"] (up to 3; use the query catalog)',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate dimensions as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe dimensions...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'filters',
@@ -831,12 +734,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '{"category":"category-slug","model":["chatgpt"],"tagMode":"any"}',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate report filters as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe report filters...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'where',
@@ -847,13 +744,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '[{"dimension":"model","op":"eq","value":"chatgpt"}]',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate dimension conditions as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe dimension conditions...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'dateRange',
@@ -864,13 +754,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '{"since":"30d"} or {"lastDays":30}',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate report date range as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe report date range...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'orderBy',
@@ -881,13 +764,6 @@ export const GaugeBlock: BlockConfig = {
       placeholder: '[{"key":"visibility","dir":"desc"}]',
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate report sort order as valid JSON for the Gauge Chat API. Return ONLY JSON.',
-        placeholder: 'Describe report sort order...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'granularity',

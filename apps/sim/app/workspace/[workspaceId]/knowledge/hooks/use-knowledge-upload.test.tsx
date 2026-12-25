@@ -94,7 +94,7 @@ describe('useKnowledgeUpload partial failure', () => {
 
     await act(async () => {
       await expect(result().uploadFiles(files, 'kb-1')).rejects.toThrow(
-        'Failed to upload 2 of 3 files: bad.pdf (Storage limit exceeded), worse.pdf (Storage limit exceeded)'
+        "Couldn't upload 2 of 3 files: bad.pdf (Storage limit exceeded), worse.pdf (Storage limit exceeded)"
       )
     })
 

@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import {
-  Chip,
+  ActivityRow,
+  Badge,
   ChipInput,
   ChipModal,
   ChipModalBody,
@@ -10,16 +11,14 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipTag,
-  toast,
 } from '@sim/emcn'
-import { Database, Plus } from '@sim/emcn/icons'
+import { CircleCheck, Database, Plus } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import {
   useCreateMemorySpace,
   useMemorySpaces,
@@ -31,56 +30,70 @@ interface KnowledgeGraphsProps {
 }
 
 export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
-  const { data, isLoading, error } = useMemorySpaces(organizationId)
+  const spaces = useMemorySpaces(organizationId)
+  const { error, isFetching, refetch } = spaces
+  const data = readableData(spaces)
   const select = useSelectMemorySpace(organizationId)
   const [creating, setCreating] = useState(false)
   return (
     <SettingsPanel
-      actions={[
-        {
-          text: 'New graph',
-          icon: Plus,
-          onSelect: () => setCreating(true),
-          disabled: isLoading || !!error || select.isPending,
-        },
-      ]}
+      actions={
+        data
+          ? [
+              {
+                label: 'New graph',
+                icon: Plus,
+                onSelect: () => setCreating(true),
+                disabled: select.isPending,
+              },
+            ]
+          : []
+      }
     >
-      {error ? (
-        <SettingsEmptyState>{error.message}</SettingsEmptyState>
-      ) : isLoading ? (
-        <SettingsEmptyState>Loading knowledge graphs...</SettingsEmptyState>
-      ) : (
-        <div className={RESOURCE_LIST_STACK}>
-          {data?.spaces.map((space) => (
-            <SettingsResourceRow
-              key={space.id ?? 'default'}
-              icon={<Database />}
-              title={space.name}
-              description={
-                space.id === null
-                  ? 'Your original knowledge graph.'
-                  : 'Private to you in this organization.'
-              }
-              trailing={
-                space.id === data.activeSpaceId ? (
-                  <ChipTag>Active</ChipTag>
-                ) : (
-                  <Chip
-                    disabled={select.isPending || creating}
-                    onClick={() =>
-                      select.mutate(
-                        { spaceId: space.id },
-                        { onError: (failure) => toast.error(failure.message) }
-                      )
-                    }
-                  >
-                    Make active
-                  </Chip>
-                )
-              }
-            />
-          ))}
-        </div>
+      {error && (
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
+          fallback="Couldn't load knowledge graphs"
+        />
+      )}
+      {!data ? null : (
+        <SettingsList empty='No knowledge graphs yet'>
+          {data.spaces.map((space) => {
+            const active = space.id === data.activeSpaceId
+            return (
+              <ActivityRow
+                key={space.id ?? 'default'}
+                readOnly
+                leading={<Database />}
+                title={space.name}
+                textMetadata={active ? <Badge>Active</Badge> : undefined}
+                actions={
+                  active ? undefined : (
+                    <SettingsRowActions
+                      subject={space.name}
+                      actions={[
+                        {
+                          label: 'Make active',
+                          icon: CircleCheck,
+                          primary: true,
+                          disabled: select.isPending || creating,
+                          onSelect: () =>
+                            select.mutate(
+                              { spaceId: space.id },
+                              {
+                                onError: (failure) =>
+                                  toastError("Couldn't switch knowledge graph", failure),
+                              }
+                            ),
+                        },
+                      ]}
+                    />
+                  )
+                }
+              />
+            )
+          })}
+        </SettingsList>
       )}
       {creating && (
         <CreateKnowledgeGraph organizationId={organizationId} onClose={() => setCreating(false)} />
@@ -101,18 +114,17 @@ function CreateKnowledgeGraph({ organizationId, onClose }: CreateKnowledgeGraphP
       open
       onOpenChange={(open) => !open && onClose()}
       dismissDisabled={create.isPending}
-      srTitle='New knowledge graph'
+      srTitle='Create knowledge graph'
     >
-      <ChipModalHeader onClose={onClose}>New knowledge graph</ChipModalHeader>
+      <ChipModalHeader onClose={onClose}>Create knowledge graph</ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
           type='custom'
           title='Name'
-          hint='Starts empty and is used for new chats. Your other graphs are kept.'
+          hint='Starts empty and is used for new chats. Your other graphs are kept'
         >
           <ChipInput
             aria-label='Graph name'
-            placeholder='e.g. Fresh exploration'
             value={name}
             maxLength={100}
             disabled={create.isPending}
@@ -124,7 +136,7 @@ function CreateKnowledgeGraph({ organizationId, onClose }: CreateKnowledgeGraphP
       <ChipModalFooter
         onCancel={onClose}
         primaryAction={{
-          label: create.isPending ? 'Creating...' : 'Create and activate',
+          label: create.isPending ? 'Creating…' : 'Create and activate',
           onClick: submit,
           disabled: create.isPending || !name.trim(),
         }}

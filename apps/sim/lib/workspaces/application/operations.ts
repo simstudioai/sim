@@ -121,9 +121,9 @@ export const workspaceUpdateOperations = {
     delegatedServices: ['copilot'],
   }),
   /**
-   * Name and logo only. The personal-key policy stays on
-   * {@link workspaceUpdateOperations.update}, which only a signed-in session
-   * reaches; this narrower operation is the one Copilot and the public API get.
+   * Name and logo, the same fields as {@link workspaceUpdateOperations.update},
+   * which only a signed-in session reaches; this narrower operation is the one
+   * Copilot and the public API get.
    *
    * Workspace API keys stay denied: renaming needs Admin, above a workspace
    * key's write ceiling.

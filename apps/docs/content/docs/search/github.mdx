@@ -7,7 +7,7 @@ GitHub Search reads repositories, code, issues, pull request discussions, and co
 
 ## Connect member accounts
 
-An admin adds **GitHub** in **Settings → Sources**, chooses **Member accounts**, and saves. Each member connects GitHub in **Integrations**. There is no admin repository selection in this mode.
+An admin adds **GitHub** in **Settings → Search sources**, chooses **Member accounts**, and saves. Each member connects GitHub in **Integrations**. There is no admin repository selection in this mode.
 
 Native qualifiers such as `repo:`, `org:`, and `user:` narrow a query. Without them, Search covers the account's first 100 affiliated repositories.
 
@@ -15,7 +15,7 @@ Native qualifiers such as `repo:`, `org:`, and `user:` narrow a query. Without t
 
 Use **GitHub App** for an organization-selected repository boundary:
 
-1. Open **Settings → Sources → Add source → GitHub**, choose **GitHub App**, and select **Add repository**.
+1. Open **Settings → Search sources → Add source → GitHub**, choose **GitHub App**, and select **Add repository**.
 2. Connect the App installation and approve repository access for its account or organization. An organization owner may need to approve or perform installation.
 3. Select one repository in **Repository**. Installing on all repositories does not add them all to Search.
 4. Optionally set **Path Filter** and **File Extensions**, then save.
@@ -47,7 +47,7 @@ Each discussion category is limited to three pages of 50 entries and 120,000 cha
 
 Search and reads use your connected token. App mode also checks the installation's current repository access and applies code filters; repositories outside the selected sources are excluded. Revoking member or installation access blocks later requests once GitHub reflects it.
 
-Open **Settings → Sources → GitHub** to edit repositories. A replacement connection must access the same configured repository; use **Add repository** for another. Removing a source stops later access through it.
+Open **Settings → Search sources → GitHub** to edit repositories. A replacement connection must access the same configured repository; use **Add repository** for another. Removing a source stops later access through it.
 
 Code search is live: it doesn't list every file or extract Office and PDF content.
 

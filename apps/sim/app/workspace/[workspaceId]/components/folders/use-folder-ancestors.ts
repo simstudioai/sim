@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
+import type { LoadErrorQuery } from '@/components/resource-states'
 import type { ServedFolderResourceType } from '@/lib/api/contracts/folders'
 import { breadcrumbFolderChain } from '@/app/workspace/[workspaceId]/components/folders/folder-breadcrumbs'
 import { useFolders } from '@/hooks/queries/folders'
@@ -42,6 +43,16 @@ export interface FolderAncestors {
    * as an orphan" off `isLoading` would dump every foldered row at the root in all three.
    */
   foldersResolved: boolean
+  /**
+   * Whether the folder read is over, whichever way it went: resolved or failed. A detail page
+   * holds its trail until then, so the crumbs land together, and a failed read still lets it go.
+   */
+  foldersSettled: boolean
+  /**
+   * The folder read itself, for the list's load notice: without its folders every item filed in
+   * one is hidden, so a failure raises it beside the list's own.
+   */
+  foldersRead: LoadErrorQuery
 }
 
 const EMPTY_FOLDERS: WorkflowFolder[] = []
@@ -62,7 +73,11 @@ export function useFolderAncestors({
   const {
     data: folders = EMPTY_FOLDERS,
     isSuccess,
+    isError,
     isPlaceholderData,
+    error,
+    isFetching,
+    refetch,
   } = useFolders(workspaceId, { resourceType, enabled })
 
   const folderById = useMemo(() => {
@@ -81,5 +96,7 @@ export function useFolderAncestors({
     folders,
     folderById,
     foldersResolved: isSuccess && !isPlaceholderData,
+    foldersSettled: (isSuccess && !isPlaceholderData) || isError,
+    foldersRead: { error, isFetching, refetch },
   }
 }

@@ -43,12 +43,10 @@ export function useFeature({ id, onSelect }: UseFeatureProps) {
 
 ## Rules
 
-1. Single responsibility per hook
-2. Props interface required
-3. Refs for stable callback dependencies
-4. Wrap returned functions in useCallback
-5. Server data goes through React Query (`hooks/queries/`), never `useState` + `fetch`
-6. Keep only UI/orchestration state in these hooks
+1. One responsibility per hook, with a props interface.
+2. Refs for stable callback dependencies; wrap returned functions in `useCallback`.
+3. Only UI/orchestration state; server data comes from React Query.
+4. One hook per job: an inline rename, in a resource list, a record header or a sidebar row or flyout, uses `useInlineRename` (`hooks/use-inline-rename.ts`), never a hook of its own.
 
 ## State shape
 
@@ -62,11 +60,9 @@ if (prevOpen !== open) {
 }
 ```
 
-React re-renders immediately with the corrected state without committing the stale value. Rules: the `if (prev !== current)` guard is mandatory (an unconditional `setState` in render loops forever), the tracker is set **inside** the guard, and you may only set the currently-rendering component's state this way. Hold the tracker in `useState`, **not a `useRef`** — React forbids reading/writing `ref.current` during render (react.dev, useRef → "Do not write _or read_ `ref.current` during rendering"; the `react-hooks` `refs` lint flags it), and a `useState` tracker is concurrent-safe where a mutated ref is not (a discarded render rolls state back, not a ref).
+The `if (prev !== current)` guard is mandatory (an unconditional `setState` in render loops forever), the tracker is set **inside** the guard, and only the rendering component's own state may be set this way. Hold the tracker in `useState`, **not a `useRef`**: reading or writing `ref.current` during render is forbidden (the `react-hooks` `refs` lint flags it), and a discarded concurrent render rolls back state but not a ref.
 
 **The tracker's initial value decides mount behavior — choose it deliberately.** The example seeds `useState(open)` because the modal mounts closed, so the first render's guard is `false` and nothing resets on mount (correct — `name` is already at its initial value). When the effect you're replacing did real work **on mount** — opening a panel because a prop already matches, seeding editable state from an already-present value, or a component that can mount in the active state — seed a **sentinel** the live value can't equal (e.g. `useState<T | null>(null)`), otherwise the guard is `false` on the first render and that mount action is silently dropped. Place the block before any early `return`.
-
-> Some existing components use a `useRef` prev-tracker (`if (prevRef.current !== x) { prevRef.current = x; … }`). It works but reads/writes a ref during render — prefer the `useState` form above for new code.
 
 Only convert a `useState` to a `useRef` when the value is **never read during render/JSX and is never a hook dependency** — a value in a `useEffect`/`useMemo`/`useCallback` dep array must re-run the hook on change, so it stays state (see also `rerender-state-only-in-handlers` in `sim-components.md`). Convert only set-only values read solely inside handlers or effect bodies (e.g. a prompt-history index, a pending-upload URL). If a ref feeds render, mutating it won't re-render and the UI goes stale.
 

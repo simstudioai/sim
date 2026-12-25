@@ -40,12 +40,12 @@ export function TimeSeriesChart({ label, option, annotations, ...config }: TimeS
                 <svg
                   viewBox='0 0 8 8'
                   aria-hidden='true'
-                  className='size-2 shrink-0 text-[var(--text-body)]'
+                  className='size-2 shrink-0 text-[var(--text-primary)]'
                 >
                   <circle cx='4' cy='4' r='3' fill={entry.color ?? 'currentColor'} />
                 </svg>
-                <span className='text-[var(--text-tertiary)]'>{entry.name}:</span>
-                <span className='text-[var(--text-body)]'>{entry.value}</span>
+                <span className='text-[var(--text-muted)]'>{entry.name}:</span>
+                <span className='text-[var(--text-primary)]'>{entry.value}</span>
                 {entry.summary && <span className='text-[var(--text-muted)]'>{entry.summary}</span>}
               </span>
             ))}
@@ -61,7 +61,7 @@ export function TimeSeriesChart({ label, option, annotations, ...config }: TimeS
         label={label}
         option={option}
         annotations={annotations}
-        className='h-[240px]'
+        className='h-60'
         revision={JSON.stringify({
           ...config.range,
           timeZone: config.timeZone,

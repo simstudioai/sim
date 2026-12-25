@@ -47,6 +47,21 @@ export function useContextMenu({ onContextMenu }: UseContextMenuProps = {}) {
     [onContextMenu, openMenuAt]
   )
 
+  /**
+   * Opens the menu from the keyboard (the context-menu key or Shift+F10), under the element that
+   * holds the handler. Browsers that fire `contextmenu` for these keys reach `handleContextMenu`
+   * too; this covers the ones that don't, such as Safari.
+   */
+  const handleContextMenuKey = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return
+      e.preventDefault()
+      e.stopPropagation()
+      openMenuAt(getContextMenuPosition(e))
+    },
+    [openMenuAt]
+  )
+
   const closeMenu = useCallback(() => {
     setIsOpen(false)
   }, [])
@@ -86,6 +101,7 @@ export function useContextMenu({ onContextMenu }: UseContextMenuProps = {}) {
     position,
     menuRef,
     handleContextMenu,
+    handleContextMenuKey,
     openMenuAt,
     closeMenu,
     preventDismiss,

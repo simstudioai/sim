@@ -1,32 +1,25 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipSwitch, toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { ChipConfirmModal, Switch, toast } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { OrganizationSsoPolicy } from '@/lib/api/contracts/organization'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import { SettingRow } from '@/ee/components/setting-row'
 import { useOrganizationSsoPolicy, useUpdateOrganizationSsoPolicy } from '@/ee/sso/hooks/sso-policy'
 
-const OPTIONS = [
-  { value: 'any', label: 'Any method' },
-  { value: 'sso-only', label: 'Single sign-on' },
-] as const
+const REQUIRE_SSO_FIELD_ID = 'require-sso'
 
 function describePolicy(policy: OrganizationSsoPolicy): string {
   if (policy.requireSso && !policy.isEnforced) {
-    return 'Not enforced. Check your plan and identity provider, or switch back to any method.'
+    return 'Not enforced. Check your plan and identity provider, or turn this off.'
   }
   if (!policy.hasVerifiedProvider) {
-    return 'Add an identity provider on a verified domain to require single sign-on.'
+    return 'Add an identity provider on a verified domain first'
   }
-  return policy.requireSso
-    ? 'Members can only sign in through your identity provider.'
-    : 'Members can sign in with a password, email code, or your identity provider.'
+  return 'Owners keep password sign-in'
 }
 
 interface RequireSsoSectionProps {
@@ -42,67 +35,59 @@ interface RequireSsoSectionProps {
  * identity provider never locks the organization out of its own settings.
  */
 export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
-  const { data, error, isFetching, refetch } = useOrganizationSsoPolicy(organizationId)
+  const policy = useOrganizationSsoPolicy(organizationId)
+  const { error, isFetching, refetch } = policy
+  const data = readableData(policy)
   const updatePolicy = useUpdateOrganizationSsoPolicy()
   const [showEnableConfirm, setShowEnableConfirm] = useState(false)
 
-  if (!data) {
-    /** A failed read must say so rather than leaving the requirement looking absent. */
-    if (error) {
-      return (
-        <SettingsSection label='Sign-in requirement'>
-          <SettingsQueryErrorState
-            error={error}
-            fallback='Failed to load the sign-in requirement'
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
-            variant='inline'
-          />
-        </SettingsSection>
-      )
-    }
-    return (
-      <SettingsSection label='Sign-in requirement'>
-        <SettingsEmptyState variant='inline'>Loading sign-in requirement...</SettingsEmptyState>
-      </SettingsSection>
-    )
+  /** A failed read must say so rather than leaving the requirement looking absent. */
+  const errorState = error && (
+    <QueryLoadError
+      query={{ error, isFetching, refetch }}
+      fallback="Couldn't load the sign-in requirement"
+    />
+  )
+
+  if (!data) return errorState
+
+  const makeSsoRequired = async () => {
+    await updatePolicy.mutateAsync({ organizationId, requireSso: true })
+    toast.success('Members must now sign in through SSO')
   }
 
-  const save = async (requireSso: boolean) => {
+  const makeSsoOptional = async () => {
     try {
-      await updatePolicy.mutateAsync({ organizationId, requireSso })
-      setShowEnableConfirm(false)
-      toast.success(
-        requireSso ? 'Members must now sign in through SSO' : 'Members can sign in with any method'
-      )
+      await updatePolicy.mutateAsync({ organizationId, requireSso: false })
+      toast.success('Members can sign in with any method')
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to update the sign-in requirement'))
+      toastError("Couldn't update the sign-in requirement", error)
     }
   }
 
   return (
     <>
+      {errorState}
       <SettingsSection label='Sign-in requirement'>
-        <SettingRow
-          label='Allowed sign-in methods'
-          labelTooltip='Owners can always sign in with a password.'
+        <SettingsRow
+          label='Require SSO'
+          htmlFor={REQUIRE_SSO_FIELD_ID}
+          description={describePolicy(data)}
         >
-          <ChipSwitch
-            value={data.requireSso ? 'sso-only' : 'any'}
-            onChange={(value) => {
-              if (value === 'sso-only') {
+          <Switch
+            id={REQUIRE_SSO_FIELD_ID}
+            checked={data.requireSso}
+            onCheckedChange={(checked) => {
+              if (checked) {
                 setShowEnableConfirm(true)
                 return
               }
-              void save(false)
+              void makeSsoOptional()
             }}
             /** Turning it off stays available: losing the provider must not strand the setting. */
             disabled={updatePolicy.isPending || (!data.hasVerifiedProvider && !data.requireSso)}
-            aria-label='Allowed sign-in methods'
-            options={OPTIONS}
           />
-          <p className='text-caption text-[var(--text-muted)]'>{describePolicy(data)}</p>
-        </SettingRow>
+        </SettingsRow>
       </SettingsSection>
 
       <ChipConfirmModal
@@ -110,16 +95,15 @@ export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
         onOpenChange={(open) => !open && setShowEnableConfirm(false)}
         title='Require single sign-on'
         text={[
-          'Members will have to sign in through your identity provider from their next sign-in. ',
+          'Members sign in through your identity provider from their next sign-in. ',
           { text: 'Nobody is signed out', bold: true },
-          ', and owners keep password sign-in so you can undo this if the provider breaks.',
+          ', and owners keep password sign-in so you can undo this if the provider breaks',
         ]}
         confirm={{
           label: 'Require SSO',
           variant: 'primary',
-          onClick: () => void save(true),
-          pending: updatePolicy.isPending,
-          pendingLabel: 'Saving...',
+          onClick: makeSsoRequired,
+          pendingLabel: 'Saving…',
         }}
       />
     </>

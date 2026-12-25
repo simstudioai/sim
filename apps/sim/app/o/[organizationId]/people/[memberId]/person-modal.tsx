@@ -50,7 +50,7 @@ export function PersonModal({ organizationId, person, onClose }: PersonModalProp
    * Only a stored manager who is suspended has an id and no name.
    */
   const [managerName, setManagerName] = useState(person.manager?.name ?? null)
-  const { people, pickerProps } = usePeoplePicker(organizationId, 'members', person.memberId)
+  const { people, pickerProps } = usePeoplePicker(organizationId, person.memberId)
   const managerLabel = draft.managerMemberId ? (managerName ?? 'Suspended member') : 'No manager'
 
   const change = <K extends keyof PersonBody>(field: K, value: PersonBody[K]) => {
@@ -101,7 +101,6 @@ export function PersonModal({ organizationId, person, onClose }: PersonModalProp
               <ChipDatePicker
                 value={draft.startDate ?? undefined}
                 onChange={(value) => change('startDate', value)}
-                placeholder='Not recorded'
                 disabled={update.isPending}
                 fullWidth
               />
@@ -126,8 +125,8 @@ export function PersonModal({ organizationId, person, onClose }: PersonModalProp
                 change('managerMemberId', manager?.memberId ?? null)
               }}
               overlayContent={managerLabel}
-              searchPlaceholder='Search people...'
-              emptyMessage='No people found'
+              searchPlaceholder='Search people…'
+              emptyMessage='No matching people'
               disabled={update.isPending}
               className='w-full'
             />
@@ -138,7 +137,7 @@ export function PersonModal({ organizationId, person, onClose }: PersonModalProp
       <ChipModalFooter
         onCancel={onClose}
         primaryAction={{
-          label: update.isPending ? 'Saving' : 'Save',
+          label: update.isPending ? 'Saving…' : 'Save',
           disabled: update.isPending,
           onClick: save,
         }}

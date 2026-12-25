@@ -3,17 +3,49 @@
 import type React from 'react'
 import { useCallback, useEffect } from 'react'
 
+/** Focuses a find bar's input with its term selected, once an open has painted the bar. */
+export function focusFindInput(inputRef: React.RefObject<HTMLInputElement | null>) {
+  requestAnimationFrame(() => {
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  })
+}
+
 interface UseFindShortcutOptions {
   /**
    * Whether this surface owns Cmd/Ctrl+F. Full-page owners must be mutually exclusive;
    * scoped owners arbitrate through containment and descendant event handling.
    */
   enabled: boolean
-  /** The find bar's input, focused and selected once the bar opens. */
-  inputRef: React.RefObject<HTMLInputElement | null>
+  /** The find bar's input, focused and selected once the bar opens. A surface whose find focuses itself has none. */
+  inputRef?: React.RefObject<HTMLInputElement | null>
   /** Limits a split-pane surface to shortcuts originating inside it. */
   containerRef?: React.RefObject<HTMLElement | null>
+  /**
+   * What a full-page surface searches. A press is left alone while it is hidden, collapsed or inert,
+   * or while focus is in a field outside it, such as a chat composer or a rename box.
+   */
+  surfaceRef?: React.RefObject<HTMLElement | null>
   onOpen: () => void
+}
+
+function isField(target: EventTarget | null): target is HTMLElement {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    (target instanceof HTMLElement && target.isContentEditable)
+  )
+}
+
+/**
+ * Whether a surface is on screen. A collapsed side panel squeezes its content to zero width and
+ * marks it `inert` instead of hiding it, so visibility alone would still claim the press.
+ */
+function isOnScreen(surface: HTMLElement): boolean {
+  if (surface.checkVisibility?.() === false || surface.closest('[inert]')) return false
+  const { width, height } = surface.getBoundingClientRect()
+  return width > 0 && height > 0
 }
 
 /**
@@ -28,6 +60,7 @@ export function useFindShortcut({
   enabled,
   inputRef,
   containerRef,
+  surfaceRef,
   onOpen,
 }: UseFindShortcutOptions): React.KeyboardEventHandler<HTMLElement> {
   const handleFindShortcut = useCallback(
@@ -41,15 +74,21 @@ export function useFindShortcut({
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
       if (event.key.toLowerCase() !== 'f') return
       if (event.defaultPrevented) return
+      const surface = surfaceRef?.current
+      if (surface) {
+        if (!isOnScreen(surface)) return
+        if (
+          isField(event.target) &&
+          event.target !== inputRef?.current &&
+          !surface.contains(event.target)
+        )
+          return
+      }
       event.preventDefault()
       onOpen()
-      // After the open has painted the bar, so there is an input to focus.
-      requestAnimationFrame(() => {
-        inputRef.current?.focus()
-        inputRef.current?.select()
-      })
+      if (inputRef) focusFindInput(inputRef)
     },
-    [enabled, inputRef, containerRef, onOpen]
+    [enabled, inputRef, containerRef, surfaceRef, onOpen]
   )
   useEffect(() => {
     if (!enabled || containerRef) return

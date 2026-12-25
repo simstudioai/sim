@@ -1,95 +1,266 @@
 'use client'
 
-import { Suspense, useState } from 'react'
-import { ChipSwitch } from '@sim/emcn'
-import { List, RefreshCw, Users, Workflow } from '@sim/emcn/icons'
+import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { activityListClass, ActivityRow, Avatar, EmptyLine } from '@sim/emcn'
+import { RefreshCw, Upload } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
+import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { IMPORT_PEOPLE_ACTION } from '@/app/o/[organizationId]/people/columns'
-import { PeopleDirectory } from '@/app/o/[organizationId]/people/people-directory'
+import { QueryLoadError } from '@/components/resource-states'
+import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { LoadingStatus } from '@/components/ui'
+import { readableData } from '@/lib/api/client/errors'
+import { PEOPLE_GRAPH_MAX_PEOPLE } from '@/lib/api/contracts/people'
+import { countLabel } from '@/lib/core/utils/count-label'
+import { organizationRoutes } from '@/lib/navigation/paths'
+import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
 import { PeopleImportModal } from '@/app/o/[organizationId]/people/people-import-modal'
-import { peopleParsers, peopleUrlKeys } from '@/app/o/[organizationId]/people/search-params'
+import { buildPeopleTree, searchPeopleWeb } from '@/app/o/[organizationId]/people/people-tree'
+import { PeopleWeb, type PeopleWebHandle } from '@/app/o/[organizationId]/people/people-web'
+import { PersonCard } from '@/app/o/[organizationId]/people/person-card'
+import {
+  boundedSearch,
+  peopleParsers,
+  peopleUrlKeys,
+  serializePeopleView,
+} from '@/app/o/[organizationId]/people/search-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { usePeople, usePeopleGraph } from '@/hooks/queries/people'
+import { useIsMobile } from '@/hooks/use-is-mobile'
 
-const PeopleChart = dynamic(() =>
-  import('@/app/o/[organizationId]/people/people-chart').then((module) => module.PeopleChart)
-)
 const DirectorySyncModal = dynamic(() =>
   import('@/app/o/[organizationId]/people/directory-sync-modal').then(
     (module) => module.DirectorySyncModal
   )
 )
-const VIEWS = [
-  { value: 'chart', label: 'Org chart', icon: Workflow },
-  { value: 'directory', label: 'Directory', icon: List },
-] as const
+
+const NO_MATCHES: readonly number[] = []
 
 interface PeopleProps {
   organizationId: string
 }
 
+/**
+ * People: the whole organization as one chart, opening on the viewer with their card open, as if
+ * they had picked themself. Someone with no place in the chart opens on its top levels with no
+ * card. Picking someone, by a click, a card's link or Enter in the search, does the same for them;
+ * closing the card picks no one. The search lights everyone who matches and flies to the best match;
+ * over a chart cut short, it lists the server's matches instead, so anyone further down is found.
+ * A phone opens on the viewer at a size that reads, with no card, since the card would cover it.
+ */
 export function People({ organizationId }: PeopleProps) {
   const { viewer } = useOrganizationContext()
-  const [{ view, search, department, departmentKey, panel }, setView] = useQueryStates(
-    peopleParsers,
-    peopleUrlKeys
+  const router = useRouter()
+  const routes = organizationRoutes(organizationId)
+  const [{ focus, search, panel }, setView] = useQueryStates(peopleParsers, peopleUrlKeys)
+  const graph = usePeopleGraph(organizationId)
+  const data = readableData(graph)
+  // Someone with no name goes by their address, in the chart, its search and the card alike.
+  const people = useMemo(
+    () => data?.people.map((person) => (person.name ? person : { ...person, name: person.email })),
+    [data]
   )
-  const [importOpen, setImportOpen] = useState(false)
-  const openSync = () => void setView({ panel: 'sync' }, { history: 'push' })
-  const currentView = view ?? (search || department || departmentKey ? 'directory' : 'chart')
+  const tree = useMemo(() => (people ? buildPeopleTree(people) : undefined), [people])
+  const chart = useRef<PeopleWebHandle>(null)
+  const card = useRef<HTMLElement>(null)
 
-  const viewSwitch = (
-    <ChipSwitch
-      aria-label='People view'
-      value={currentView}
-      options={VIEWS}
-      onChange={(next) => void setView({ view: next }, { history: 'push' })}
-    />
+  // Until the viewer puts their own card away, arriving with no one named picks them, written
+  // into the URL in place so picking someone else and Back return to them. A phone only frames
+  // them (`homeIndex`), since the card would cover the chart.
+  const isMobile = useIsMobile()
+  const [putAway, setPutAway] = useState(false)
+  const viewerFocus = !focus && !putAway && !isMobile ? data?.viewerId : undefined
+  useEffect(() => {
+    if (viewerFocus) void setView({ focus: viewerFocus })
+  }, [viewerFocus, setView])
+  const picked = focus || viewerFocus
+  /** Who is picked; -1 for no one, or for someone the graph doesn't hold. */
+  const focusIndex = (picked ? tree?.indexOf.get(picked) : undefined) ?? -1
+  /** Where the chart rests with no one picked: on a phone, the viewer at a size that reads. */
+  const homeIndex =
+    (isMobile && data?.viewerId ? tree?.indexOf.get(data.viewerId) : undefined) ?? -1
+
+  const query = useDeferredValue(search).trim()
+  const matches = useMemo(
+    () => (people && query ? searchPeopleWeb(people, query) : NO_MATCHES),
+    [people, query]
   )
+  // A chart cut short can't hold everyone, so its search asks the server; one with shortened text
+  // asks it only when the chart finds no one, since the match may sit in the cut-off part.
+  const searchesServer = Boolean(
+    query && (data?.truncated || (data?.textCut && people && matches.length === 0))
+  )
+  const found = usePeople(organizationId, query, { enabled: searchesServer })
+  const serverMatches = searchesServer
+    ? found.data?.pages.flatMap((page) => page.people)
+    : undefined
+
+  const pick = (memberId: string) =>
+    void setView({ focus: memberId, search: null }, { history: 'push' })
+  const pickHref = (memberId: string) => serializePeopleView(routes.people, { focus: memberId })
+  const profileHref = (memberId: string) =>
+    `${routes.person(memberId)}${serializePeopleView({ focus: memberId })}`
+  const close = () => {
+    setPutAway(true)
+    void setView({ focus: null }, { history: 'push' })
+  }
+  const pickFirstMatch = () => {
+    if (searchesServer) {
+      // Until the current query's results arrive, the list still shows the last query's.
+      if (found.isPlaceholderData) return
+      const first = serverMatches?.[0]
+      if (!first) return
+      if (tree?.indexOf.has(first.memberId)) pick(first.memberId)
+      else router.push(profileHref(first.memberId))
+      return
+    }
+    const best = matches[0]
+    if (best === undefined || !people) return
+    if (best === focusIndex) {
+      void setView({ search: null })
+      chart.current?.show(best)
+    } else pick(people[best].memberId)
+  }
+
+  const actions: SettingsAction[] = viewer.isAdmin
+    ? [
+        {
+          id: 'sync',
+          label: 'Sync directory',
+          icon: RefreshCw,
+          onSelect: () => void setView({ panel: 'sync' }, { history: 'push' }),
+        },
+        {
+          id: 'import',
+          label: 'Import',
+          icon: Upload,
+          onSelect: () => void setView({ panel: 'import' }, { history: 'push' }),
+        },
+      ]
+    : []
 
   return (
     <Resource>
-      <Resource.Header
-        icon={Users}
-        title='People'
-        actions={
-          viewer.isAdmin
-            ? [
-                {
-                  id: 'sync',
-                  text: 'Directory sync',
-                  icon: RefreshCw,
-                  onSelect: openSync,
-                },
-                {
-                  ...IMPORT_PEOPLE_ACTION,
-                  id: 'import',
-                  onSelect: () => setImportOpen(true),
-                },
-              ]
-            : []
+      <Resource.Header title='People' />
+      <Resource.Options
+        search={{
+          value: search,
+          maxLength: PEOPLE_SEARCH_MAX_LENGTH,
+          onChange: (value) => void setView({ search: boundedSearch(value) }),
+          onClearAll: () => void setView({ search: null }),
+          onKeyDown: (event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            pickFirstMatch()
+          },
+          placeholder: 'Search people…',
+        }}
+        aside={
+          query &&
+          people &&
+          !searchesServer && (
+            <span
+              role='status'
+              className='text-sm whitespace-nowrap text-[var(--text-muted)] @max-4xl/options:sr-only'
+            >
+              {matches.length
+                ? countLabel(matches.length, 'person', 'people')
+                : 'No matching people'}
+            </span>
+          )
         }
+        actions={actions}
       />
-      {/* Without its own boundary, the chart's lazy chunk holds the page's boundary, header
-          included, unhydrated, and React drops clicks on its actions until the chunk loads. */}
-      {currentView === 'chart' ? (
-        <Suspense fallback={null}>
-          <PeopleChart
-            organizationId={organizationId}
-            viewSwitch={viewSwitch}
-            onImport={viewer.isAdmin ? () => setImportOpen(true) : undefined}
-            onSync={viewer.isAdmin ? openSync : undefined}
-          />
-        </Suspense>
-      ) : (
-        <>
-          <div className='flex shrink-0 px-4 py-2'>{viewSwitch}</div>
-          <PeopleDirectory organizationId={organizationId} />
-        </>
+      {graph.error && <QueryLoadError query={graph} fallback="Couldn't load people" />}
+      {data?.truncated && (
+        <p className='shrink-0 px-4 pb-2 text-sm text-[var(--text-muted)] md:px-page-inline'>
+          The chart shows the top {formatCount(PEOPLE_GRAPH_MAX_PEOPLE)} people by reporting level;
+          search finds everyone
+        </p>
       )}
-      {importOpen && !panel && viewer.isAdmin && (
-        <PeopleImportModal organizationId={organizationId} onClose={() => setImportOpen(false)} />
+      {searchesServer ? (
+        <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-4 md:px-page-inline'>
+          {found.error && !found.isFetchNextPageError ? (
+            <QueryLoadError query={found} fallback="Couldn't search people" />
+          ) : serverMatches?.length === 0 ? (
+            <EmptyLine>No matching people</EmptyLine>
+          ) : serverMatches ? (
+            <>
+              <ul className={activityListClass}>
+                {serverMatches.map((person) => (
+                  <ActivityRow
+                    key={person.memberId}
+                    href={
+                      tree?.indexOf.has(person.memberId)
+                        ? pickHref(person.memberId)
+                        : profileHref(person.memberId)
+                    }
+                    leading={
+                      <Avatar
+                        size='sm'
+                        name={person.name || person.email}
+                        src={person.image}
+                        aria-hidden
+                      />
+                    }
+                    title={person.name || person.email}
+                    detail={person.title || person.email}
+                  />
+                ))}
+              </ul>
+              <SettingsListPagination
+                hasNextPage={found.hasNextPage && !found.isPlaceholderData}
+                isFetchingNextPage={found.isFetchingNextPage}
+                isFetchNextPageError={found.isFetchNextPageError}
+                error={found.error}
+                fetchNextPage={found.fetchNextPage}
+                fallback="Couldn't load more people"
+              />
+            </>
+          ) : (
+            <LoadingStatus>Searching people…</LoadingStatus>
+          )}
+        </div>
+      ) : people && tree ? (
+        people.length ? (
+          <div className='@container/stage relative flex min-h-0 flex-1'>
+            {/* The card comes first so its box is in place when the chart frames people clear of
+                it; it still sits at the chart's end. */}
+            {people[focusIndex] && (
+              <PersonCard
+                ref={card}
+                organizationId={organizationId}
+                person={people[focusIndex]}
+                pickHref={pickHref}
+                profileHref={profileHref}
+                onClose={close}
+              />
+            )}
+            <PeopleWeb
+              ref={chart}
+              people={people}
+              tree={tree}
+              focusIndex={focusIndex}
+              homeIndex={homeIndex}
+              matches={matches}
+              onSelect={pick}
+              cover={card}
+            />
+          </div>
+        ) : (
+          <EmptyLine inset='page'>No people yet</EmptyLine>
+        )
+      ) : (
+        !graph.error && <LoadingStatus>Loading people…</LoadingStatus>
+      )}
+      {panel === 'import' && viewer.isAdmin && (
+        <PeopleImportModal
+          organizationId={organizationId}
+          onClose={() => void setView({ panel: null })}
+        />
       )}
       {panel === 'sync' && viewer.isAdmin && (
         <Suspense fallback={null}>

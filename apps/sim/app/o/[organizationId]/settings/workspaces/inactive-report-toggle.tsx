@@ -1,8 +1,11 @@
 'use client'
 
-import { Label, Switch, toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { Switch } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import {
   useInactiveWorkspaceReport,
   useSetInactiveWorkspaceReport,
@@ -16,35 +19,36 @@ interface InactiveReportToggleProps {
 export function InactiveReportToggle({ organizationId }: InactiveReportToggleProps) {
   const report = useInactiveWorkspaceReport(organizationId)
   const update = useSetInactiveWorkspaceReport()
-
-  if (report.error && !report.data) {
-    return (
-      <SettingsQueryErrorState
-        variant='inline'
-        error={report.error}
-        fallback='Failed to load the report setting'
-        isRetrying={report.isFetching}
-        onRetry={() => void report.refetch()}
-      />
-    )
-  }
+  const data = readableData(report)
+  const loadError = report.error && (
+    <QueryLoadError query={report} fallback="Couldn't load the report setting" />
+  )
+  if (!data) return loadError
 
   return (
-    <div className='flex items-center justify-between gap-3'>
-      <Label htmlFor='inactive-workspace-report'>
-        Email this list to owners and admins monthly
-      </Label>
-      <Switch
-        id='inactive-workspace-report'
-        checked={report.data?.enabled ?? false}
-        disabled={!report.data || update.isPending}
-        onCheckedChange={(enabled) =>
-          update.mutate(
-            { organizationId, enabled },
-            { onError: (error) => toast.error(getErrorMessage(error, 'Failed to save setting')) }
-          )
-        }
-      />
-    </div>
+    <>
+      {loadError}
+      <SettingsSection label='Monthly report'>
+        <SettingsRow
+          label='Email this list'
+          htmlFor='inactive-workspace-report'
+          description='Send it to owners and admins every month'
+        >
+          <Switch
+            id='inactive-workspace-report'
+            checked={data.enabled}
+            disabled={update.isPending}
+            onCheckedChange={(enabled) =>
+              update.mutate(
+                { organizationId, enabled },
+                {
+                  onError: (error) => toastError("Couldn't save the report setting", error),
+                }
+              )
+            }
+          />
+        </SettingsRow>
+      </SettingsSection>
+    </>
   )
 }

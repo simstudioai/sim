@@ -191,12 +191,6 @@ export const PagerDutyBlock: BlockConfig = {
       placeholder: 'Start date (ISO 8601, e.g., 2024-01-01T00:00:00Z)',
       condition: { field: 'operation', value: 'list_incidents' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp. Return ONLY the timestamp string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'listUntil',
@@ -205,12 +199,6 @@ export const PagerDutyBlock: BlockConfig = {
       placeholder: 'End date (ISO 8601, e.g., 2024-12-31T23:59:59Z)',
       condition: { field: 'operation', value: 'list_incidents' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp. Return ONLY the timestamp string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'listSortBy',
@@ -529,12 +517,6 @@ export const PagerDutyBlock: BlockConfig = {
       placeholder: 'Start time (ISO 8601)',
       condition: { field: 'operation', value: 'list_oncalls' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp. Return ONLY the timestamp string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'oncallUntil',
@@ -543,12 +525,6 @@ export const PagerDutyBlock: BlockConfig = {
       placeholder: 'End time (ISO 8601)',
       condition: { field: 'operation', value: 'list_oncalls' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp. Return ONLY the timestamp string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'oncallOffset',
@@ -755,12 +731,6 @@ export const PagerDutyBlock: BlockConfig = {
         and: { field: 'eventAction', value: 'trigger' },
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp. Return ONLY the timestamp string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'eventCustomDetails',

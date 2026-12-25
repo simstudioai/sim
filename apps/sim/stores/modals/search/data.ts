@@ -4,6 +4,7 @@ import { toSearchToken } from '@/lib/search/tokens'
 import { getToolOperationsIndex } from '@/lib/search/tool-operations'
 import { getTriggersForSidebar, hasTriggerCapability } from '@/lib/workflows/triggers/utils'
 import { getAllBlocks, getBlock } from '@/blocks'
+import { DEFAULT_BLOCK_TILE_COLOR } from '@/blocks/accent'
 import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 import type {
   SearchBlockItem,
@@ -80,7 +81,7 @@ export function buildSearchData(
       id: block.type,
       name: block.name,
       icon: block.icon,
-      bgColor: block.bgColor || '#6B7280',
+      bgColor: block.bgColor || DEFAULT_BLOCK_TILE_COLOR,
       type: block.type,
       searchValue: `${toSearchToken(block.name)} ${block.type} ${buildCommandSearchableOptionSearchValue(block)}`,
       sourceWorkflowId: block.sourceWorkflowId,
@@ -134,7 +135,7 @@ export function buildSearchData(
     id: block.type,
     name: block.name,
     icon: block.icon,
-    bgColor: block.bgColor || '#6B7280',
+    bgColor: block.bgColor || DEFAULT_BLOCK_TILE_COLOR,
     type: block.type,
     triggerCapable: hasTriggerCapability(block),
   }))

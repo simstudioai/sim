@@ -5,14 +5,16 @@ import { chipVariants, cn, OverflowText, RowActions, rowActionsGroupClass } from
 import { Lock, MoreHorizontal } from '@sim/emcn/icons'
 import Link from 'next/link'
 import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { parseMoveOptionValue } from '@/app/workspace/[workspaceId]/components/folders/move-options'
+import { INLINE_RENAME_INPUT_CLASS } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
+import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
 import { DeleteModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/delete-modal/delete-modal'
 import { Avatars } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/workflow-item/avatars/avatars'
 import {
   useItemDrag,
-  useItemRename,
   useSidebarListContext,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
 import {
@@ -37,6 +39,7 @@ import {
 import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
 import { useUpdateWorkflow } from '@/hooks/queries/workflows'
 import { useContextMenu } from '@/hooks/use-context-menu'
+import { useInlineRename } from '@/hooks/use-inline-rename'
 import { useFolderStore } from '@/stores/folders/store'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
@@ -66,10 +69,12 @@ export const WorkflowItem = memo(function WorkflowItem({
     onWorkflowClick,
     onItemDragStart,
     onItemDragEnd,
+    getMoveOptions,
+    onMoveSelection,
   } = useSidebarListContext()
   const selectedWorkflows = useFolderStore((state) => state.selectedWorkflows)
-  const updateWorkflowMutation = useUpdateWorkflow()
-  const userPermissions = useUserPermissionsContext()
+  const { mutate: updateWorkflow, mutateAsync: updateWorkflowAsync } = useUpdateWorkflow()
+  const { hasEditRole, hasAdminRole, editPausedReason } = useUserPermissionsContext()
   const isSelected = selectedWorkflows.has(workflow.id)
 
   const { data: foldersById = {} } = useFolderMap(workspaceId)
@@ -170,14 +175,28 @@ export const WorkflowItem = memo(function WorkflowItem({
     window.open(`/workspace/${workspaceId}/w/${workflow.id}`, '_blank')
   }, [workspaceId, workflow.id])
 
+  const handleCopyId = useCallback(() => copyRecordId(workflow.id), [workflow.id])
+
+  const handleMove = useCallback(
+    (optionValue: string) => {
+      const selection = capturedSelectionRef.current
+      if (!selection) return
+      onMoveSelection(
+        { workflowIds: selection.workflowIds, folderIds: selection.folderIds },
+        parseMoveOptionValue(optionValue)
+      )
+    },
+    [onMoveSelection]
+  )
+
   const handleToggleLock = useCallback(() => {
     if (inheritedFolderLocked) return
-    updateWorkflowMutation.mutate({
+    updateWorkflow({
       workspaceId,
       workflowId: workflow.id,
       metadata: { locked: !workflow.locked },
     })
-  }, [updateWorkflowMutation, workflow.id, workflow.locked, inheritedFolderLocked, workspaceId])
+  }, [updateWorkflow, workflow.id, workflow.locked, inheritedFolderLocked, workspaceId])
 
   const isEditingRef = useRef(false)
   const dragGhostRef = useRef<HTMLElement | null>(null)
@@ -287,26 +306,23 @@ export const WorkflowItem = memo(function WorkflowItem({
   )
 
   const {
-    isEditing,
+    editingId,
     editValue,
-    isRenaming,
+    isSaving: isRenaming,
     inputRef,
     setEditValue,
-    handleStartEdit,
+    startRename,
+    submitRename,
     handleKeyDown,
-    handleInputBlur,
-  } = useItemRename({
-    initialName: workflow.name,
-    onSave: async (newName) => {
-      await updateWorkflowMutation.mutateAsync({
-        workspaceId,
-        workflowId: workflow.id,
-        metadata: { name: newName },
-      })
-    },
-    itemType: 'workflow',
-    itemId: workflow.id,
+  } = useInlineRename({
+    onSave: (workflowId, name) =>
+      updateWorkflowAsync({ workspaceId, workflowId, metadata: { name } }),
   })
+  const isEditing = editingId !== null
+  const handleStartEdit = useCallback(
+    () => startRename(workflow.id, workflow.name),
+    [startRename, workflow.id, workflow.name]
+  )
 
   isEditingRef.current = isEditing
 
@@ -374,10 +390,10 @@ export const WorkflowItem = memo(function WorkflowItem({
     (e: React.MouseEvent) => {
       e.preventDefault()
       e.stopPropagation()
-      if (effectiveLocked) return
+      if (effectiveLocked || !hasEditRole || editPausedReason) return
       handleStartEdit()
     },
-    [handleStartEdit, effectiveLocked]
+    [handleStartEdit, effectiveLocked, hasEditRole, editPausedReason]
   )
 
   const handleWorkflowSelect = useCallback(
@@ -400,6 +416,15 @@ export const WorkflowItem = memo(function WorkflowItem({
       onWorkflowClick(workflow.id, e.shiftKey)
     },
     [shouldPreventClickRef, workflow.id, onWorkflowClick, isEditing]
+  )
+
+  /** Built only while the menu is open, from the selection captured when it opened. */
+  const moveOptions = useMemo(
+    () =>
+      isContextMenuOpen && hasEditRole
+        ? getMoveOptions(capturedSelectionRef.current?.folderIds ?? [])
+        : undefined,
+    [isContextMenuOpen, hasEditRole, getMoveOptions]
   )
 
   return (
@@ -429,8 +454,8 @@ export const WorkflowItem = memo(function WorkflowItem({
                 value={editValue}
                 onChange={(e) => setEditValue(e.target.value)}
                 onKeyDown={handleKeyDown}
-                onBlur={handleInputBlur}
-                className='w-full min-w-0 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+                onBlur={() => void submitRename()}
+                className={INLINE_RENAME_INPUT_CLASS}
                 maxLength={100}
                 disabled={isRenaming}
                 onClick={(e) => {
@@ -444,7 +469,7 @@ export const WorkflowItem = memo(function WorkflowItem({
               />
             ) : (
               <div className='min-w-0' onDoubleClick={handleDoubleClick}>
-                <OverflowText label={workflow.name} className='block text-[var(--text-body)]' />
+                <OverflowText label={workflow.name} className='block' />
               </div>
             )}
             {!isEditing && <Avatars workflowId={workflow.id} />}
@@ -457,7 +482,7 @@ export const WorkflowItem = memo(function WorkflowItem({
             indicator={
               workflow.locked ? (
                 <Lock
-                  className='size-[14px] text-[var(--text-icon)]'
+                  className='size-4 text-[var(--text-icon)]'
                   role='img'
                   aria-label='Workflow is locked'
                   aria-hidden={false}
@@ -466,11 +491,11 @@ export const WorkflowItem = memo(function WorkflowItem({
             }
           >
             <SidebarRowAction
-              aria-label='Workflow options'
+              aria-label={`Actions for ${workflow.name}`}
               onPointerDown={handleMorePointerDown}
               onClick={handleMoreClick}
             >
-              <MoreHorizontal className='size-[16px] text-[var(--text-icon)]' />
+              <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
             </SidebarRowAction>
           </RowActions>
         )}
@@ -482,28 +507,37 @@ export const WorkflowItem = memo(function WorkflowItem({
         menuRef={menuRef}
         onClose={closeMenu}
         onOpenInNewTab={handleOpenInNewTab}
+        onCopyId={!isMixedSelection && selectedWorkflows.size <= 1 ? handleCopyId : undefined}
         onRename={handleStartEdit}
         renameInputRef={inputRef}
         onDuplicate={handleDuplicate}
         onExport={handleExport}
         onDelete={handleOpenDeleteModal}
+        onMove={hasEditRole ? handleMove : undefined}
+        moveOptions={moveOptions}
+        disableMove={effectiveLocked}
         showOpenInNewTab={!isMixedSelection && selectedWorkflows.size <= 1}
-        showRename={!isMixedSelection && selectedWorkflows.size <= 1}
-        showDuplicate={true}
-        duplicateLockReason={
+        showRename={hasEditRole && !isMixedSelection && selectedWorkflows.size <= 1}
+        showDuplicate={hasEditRole}
+        duplicateDisabledReason={
           canDuplicateSelection ? undefined : 'Unlock the containing folder to duplicate'
         }
-        showExport={true}
-        disableRename={!userPermissions.canEdit || effectiveLocked}
-        disableDuplicate={
-          !userPermissions.canEdit || isDuplicatingSelection || !canDuplicateSelection
-        }
-        disableExport={!userPermissions.canEdit}
-        showDelete={userPermissions.canEdit}
+        showExport
+        disableRename={effectiveLocked}
+        disableDuplicate={isDuplicatingSelection || !canDuplicateSelection}
+        showDelete={hasEditRole}
         disableDelete={!canDeleteSelection || effectiveLocked}
+        deleteDisabledReason={
+          effectiveLocked
+            ? 'Unlock to delete'
+            : canDeleteSelection
+              ? undefined
+              : 'A workspace keeps at least one workflow'
+        }
+        editPausedReason={editPausedReason}
         onToggleLock={handleToggleLock}
-        showLock={!isMixedSelection && selectedWorkflows.size <= 1}
-        disableLock={!userPermissions.canAdmin || inheritedFolderLocked}
+        showLock={hasAdminRole && !isMixedSelection && selectedWorkflows.size <= 1}
+        disableLock={inheritedFolderLocked}
         isLocked={effectiveLocked}
         selectedCount={contextMenuSelectedCount}
       />

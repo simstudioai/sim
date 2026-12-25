@@ -1,4 +1,4 @@
-import { AuthLinkButton as ChipLink } from '@sim/auth-ui'
+import { AuthLinkButton } from '@sim/auth-ui'
 import type { Metadata } from 'next'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { AuthHeader, AuthShell } from '@/app/(auth)/components'
@@ -32,11 +32,11 @@ export default async function CredentialGroupCompletePage({
   // failure, Integrations is where the connection started, so it is the way to try again; with
   // nowhere to retry, Open Sim is offered unless Slack is where the person came from.
   const appLink = integrationsHref ? (
-    <ChipLink href={integrationsHref} variant={error ? 'primary' : undefined}>
-      {error ? 'Try again' : 'Return to Integrations'}
-    </ChipLink>
+    <AuthLinkButton href={integrationsHref} variant={error ? 'primary' : undefined}>
+      {error ? 'Try again' : 'Back to integrations'}
+    </AuthLinkButton>
   ) : error && !slackHref ? (
-    <ChipLink href={APP_ENTRY_PATH}>Open Sim</ChipLink>
+    <AuthLinkButton href={APP_ENTRY_PATH}>Open Sim</AuthLinkButton>
   ) : null
   return (
     <AuthShell>

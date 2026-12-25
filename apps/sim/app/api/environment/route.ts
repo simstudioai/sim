@@ -11,6 +11,7 @@ import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { lockPersonalEnvMap } from '@/lib/credentials/env-locks'
 import { syncPersonalEnvCredentialsForUser } from '@/lib/credentials/environment'
@@ -112,7 +113,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       action: AuditAction.ENVIRONMENT_UPDATED,
       resourceType: AuditResourceType.ENVIRONMENT,
       resourceId: session.user.id,
-      description: `Updated ${Object.keys(variables).length} personal environment variable(s)`,
+      description: `Updated ${countLabel(Object.keys(variables).length, 'personal environment variable')}`,
       metadata: {
         variableCount: Object.keys(variables).length,
         scope: 'personal',

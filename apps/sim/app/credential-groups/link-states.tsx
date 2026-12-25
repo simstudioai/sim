@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { AuthButton as Chip, AuthLinkButton as ChipLink, cn } from '@sim/auth-ui'
+import { AuthButton, AuthLinkButton, cn } from '@sim/auth-ui'
 import type { EmailVerificationRoute } from '@/lib/auth/email-verification-route'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { buildVerifyEmailPath } from '@/app/(auth)/auth-redirect'
-import { AuthHeader, AuthShell as LogoShell, SupportFooter } from '@/app/(auth)/components'
+import { AuthHeader, AuthShell } from '@/app/(auth)/components'
 import { SourceCompletion } from '@/app/desktop/connect/source-completion'
 import { SwitchAccount } from '@/app/desktop/connect/switch-account'
 
@@ -14,9 +14,9 @@ interface CredentialGroupPageShellProps {
 /** The logo-and-footer frame every public connect and enrollment page renders in. */
 export function CredentialGroupPageShell({ children }: CredentialGroupPageShellProps) {
   return (
-    <LogoShell footer={<SupportFooter />}>
+    <AuthShell>
       <div>{children}</div>
-    </LogoShell>
+    </AuthShell>
   )
 }
 
@@ -55,9 +55,12 @@ export function CredentialGroupLinkActions({
     >
       <div className='au:flex au:gap-2'>
         {slackHref && (
-          <ChipLink href={slackHref} variant={slackPrimary || connected ? 'primary' : undefined}>
+          <AuthLinkButton
+            href={slackHref}
+            variant={slackPrimary || connected ? 'primary' : undefined}
+          >
             Return to Slack
-          </ChipLink>
+          </AuthLinkButton>
         )}
         {children}
       </div>
@@ -117,11 +120,11 @@ export function UnavailableInvitation({
           className='au:mt-6'
         >
           {action ? (
-            <ChipLink href={action.href} variant='primary'>
+            <AuthLinkButton href={action.href} variant='primary'>
               {action.label}
-            </ChipLink>
+            </AuthLinkButton>
           ) : (
-            !slackHref && <ChipLink href={APP_ENTRY_PATH}>Open Sim</ChipLink>
+            !slackHref && <AuthLinkButton href={APP_ENTRY_PATH}>Open Sim</AuthLinkButton>
           )}
         </CredentialGroupLinkActions>
       </div>
@@ -187,7 +190,7 @@ export function DifferentEmail({ viewerEmail, callbackUrl, slackHref }: Differen
   return (
     <SwitchAccountState
       title='Different email'
-      description={`This link was sent to a different email address. You’re signed in as ${viewerEmail}. Sign in or create an account with the email it was sent to.`}
+      description={`This link was sent to a different email address. You're signed in as ${viewerEmail}. Sign in or create an account with the email it was sent to.`}
       callbackUrl={callbackUrl}
       slackHref={slackHref}
     />
@@ -213,7 +216,7 @@ export function NotInvited({
   return (
     <SwitchAccountState
       title='No connection requested'
-      description={`You’re signed in as ${viewerEmail}. You haven’t been asked to connect ${integration}. Ask an admin of ${organizationName} for a request.`}
+      description={`You're signed in as ${viewerEmail}. You haven't been asked to connect ${integration}. Ask an admin of ${organizationName} for a request.`}
       callbackUrl={callbackUrl}
       slackHref={slackHref}
     />
@@ -286,7 +289,7 @@ export function VerifyEmail({ token, callbackUrl, verification, slackHref }: Ver
         <UnavailableInvitation
           token={token}
           title='Email not verified'
-          message='Your email address can’t be confirmed here. Ask an admin of your organization for help.'
+          message="Your email address can't be confirmed here. Ask an admin of your organization for help."
           slackHref={slackHref}
         />
       )
@@ -360,9 +363,9 @@ export function ConnectConfirm({
       />
       <form action={action} method='post' className='au:mt-[var(--auth-group-gap)]'>
         <CredentialGroupLinkActions slackHref={slackHref}>
-          <Chip type='submit' variant='primary'>
+          <AuthButton type='submit' variant='primary'>
             {verb} {integration}
-          </Chip>
+          </AuthButton>
         </CredentialGroupLinkActions>
       </form>
     </CredentialGroupPageShell>
@@ -391,9 +394,9 @@ export function ChooseConnectOption({
       />
       <div className='au:mt-[var(--auth-group-gap)] au:flex au:flex-col au:gap-2'>
         {options.map((option) => (
-          <ChipLink key={option.id} href={option.href}>
+          <AuthLinkButton key={option.id} href={option.href}>
             {option.label}
-          </ChipLink>
+          </AuthLinkButton>
         ))}
       </div>
       {slackHref && (

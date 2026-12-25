@@ -22,16 +22,21 @@ import {
 } from '@/hooks/queries/browser-import'
 
 /** An error a newer shell adds reads as unknown. */
-function continueErrorMessage(error: BrowserContinueSignInError, browserLabel: string): string {
+function notifyContinueError(error: BrowserContinueSignInError, browserLabel: string): void {
   switch (error) {
     case 'chrome-not-found':
-      return `That ${browserLabel} profile no longer exists. Choose another one.`
+      toast.error(`Couldn't find that ${browserLabel} profile`, {
+        description: 'Choose another one',
+      })
+      return
     case 'unsupported-page':
-      return 'This page cannot be continued in another browser.'
+      toast.error("Couldn't continue this page in another browser")
+      return
     case 'launch-failed':
-      return `Failed to open ${browserLabel}. Open it, then try again.`
+      toast.error(`Couldn't open ${browserLabel}`, { description: 'Open it, then try again' })
+      return
     default:
-      return `Failed to open this page in ${browserLabel}. Try again.`
+      toast.error(`Couldn't open this page in ${browserLabel}`)
   }
 }
 
@@ -135,9 +140,9 @@ export function useContinueSignIn({ scopeId, pageUrl }: UseContinueSignInProps) 
     async (profile: BrowserImportProfile) => {
       try {
         const result = await startHandoff(profile.id)
-        if (result.error) toast.error(continueErrorMessage(result.error, profile.browserLabel))
+        if (result.error) notifyContinueError(result.error, profile.browserLabel)
       } catch {
-        toast.error(continueErrorMessage('unknown', profile.browserLabel))
+        notifyContinueError('unknown', profile.browserLabel)
       }
     },
     [startHandoff]
@@ -150,7 +155,7 @@ export function useContinueSignIn({ scopeId, pageUrl }: UseContinueSignInProps) 
       const result = await importBack()
       // An older shell (no `retired`) ends the handoff on success, taking the notice with it.
       if (!result.error && result.cookiesImported > 0 && result.retired === undefined) {
-        toast.success(`Brought back your ${site} sign-in from ${browserLabel}`)
+        toast.success(`${site} sign-in brought back from ${browserLabel}`)
       }
     } catch {
       // The failure stays in the mutation state, which the notice shows.

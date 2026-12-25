@@ -1,15 +1,17 @@
 'use client'
 
 import type { CSSProperties } from 'react'
-import { AnimatedNumber, cn, Tooltip } from '@sim/emcn'
 import { cva, type VariantProps } from 'class-variance-authority'
+import { cn } from '../../lib/cn'
+import { Tooltip } from '../tooltip/tooltip'
+import { AnimatedNumber } from './animated-number'
 
 const dashboardMetricValueVariants = cva(
   'flex min-w-0 items-baseline gap-1 whitespace-nowrap text-[var(--text-body)] tabular-nums',
   {
     variants: {
       size: {
-        default: 'h-6 text-base',
+        default: 'h-6 text-md',
         large:
           'h-10 text-[length:min(36px,calc(100cqi/var(--metric-width-units)))] leading-10 tracking-tight',
       },
@@ -71,10 +73,7 @@ export function DashboardMetric({
       </div>
       <div className={dashboardMetricValueVariants({ size })} style={valueStyle}>
         {loading ? (
-          <>
-            <span className='h-4 w-14 rounded bg-[var(--surface-3)]' aria-hidden='true' />
-            <span className='sr-only'>Loading value</span>
-          </>
+          <span className='sr-only'>Loading value</span>
         ) : (
           <>
             {animated && typeof value === 'number' ? (

@@ -1,8 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
-  ChipConfirmModal,
   chipFieldSurfaceClass,
   ChipModal,
   ChipModalBody,
@@ -12,12 +11,11 @@ import {
   ChipModalHeader,
   cn,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
+import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import {
-  useGenerateVersionDescription,
-  useUpdateDeploymentVersion,
-} from '@/hooks/queries/deployments'
+import { useUpdateDeploymentVersion } from '@/hooks/queries/deployments'
 
 const RichMarkdownField = dynamic(
   () =>
@@ -57,14 +55,12 @@ export function VersionDescriptionModal({
   const [showUnsavedChangesAlert, setShowUnsavedChangesAlert] = useState(false)
 
   const updateMutation = useUpdateDeploymentVersion()
-  const generateMutation = useGenerateVersionDescription()
 
   const hasChanges = description.trim() !== initialDescriptionRef.current.trim()
-  const isGenerating = generateMutation.isPending
   const isTooLong = description.length > MAX_DESCRIPTION_LENGTH
 
   const handleCloseAttempt = () => {
-    if (updateMutation.isPending || isGenerating) {
+    if (updateMutation.isPending) {
       return
     }
     if (hasChanges) {
@@ -78,27 +74,6 @@ export function VersionDescriptionModal({
     setShowUnsavedChangesAlert(false)
     setDescription(initialDescriptionRef.current)
     onOpenChange(false)
-  }
-
-  const generateAbortRef = useRef<AbortController | null>(null)
-  /**
-   * Abort an in-flight generation if the modal unmounts mid-stream (e.g. the deploy modal closes), so
-   * the SSE stream stops instead of running to completion against a gone component.
-   */
-  useEffect(() => () => generateAbortRef.current?.abort(), [])
-
-  const handleGenerateDescription = () => {
-    generateAbortRef.current?.abort()
-    const controller = new AbortController()
-    generateAbortRef.current = controller
-    generateMutation.mutate({
-      workflowId,
-      version,
-      signal: controller.signal,
-      onStreamChunk: (accumulated) => {
-        setDescription(accumulated)
-      },
-    })
   }
 
   const handleSave = () => {
@@ -137,56 +112,37 @@ export function VersionDescriptionModal({
             }
             error={
               isTooLong
-                ? `Description exceeds the ${MAX_DESCRIPTION_LENGTH.toLocaleString()}-character limit (currently ${description.length.toLocaleString()})`
+                ? `Description exceeds the ${formatCount(MAX_DESCRIPTION_LENGTH)}-character limit (currently ${formatCount(description.length)})`
                 : undefined
             }
           >
             <RichMarkdownField
               value={description}
               onChange={setDescription}
-              placeholder='Describe the changes in this version...'
               minHeight={240}
               maxHeight={420}
-              disabled={isGenerating}
-              isStreaming={isGenerating}
               error={isTooLong}
               workspaceId={workspaceId}
               disableTagging
             />
           </ChipModalField>
-          <ChipModalError>
-            {updateMutation.error?.message || generateMutation.error?.message}
-          </ChipModalError>
+          <ChipModalError>{updateMutation.error?.message}</ChipModalError>
         </ChipModalBody>
         <ChipModalFooter
           onCancel={handleCloseAttempt}
-          cancelDisabled={updateMutation.isPending || isGenerating}
-          secondaryActions={[
-            {
-              label: isGenerating ? 'Generating...' : 'Generate',
-              onClick: handleGenerateDescription,
-              disabled: isGenerating || updateMutation.isPending,
-            },
-          ]}
+          cancelDisabled={updateMutation.isPending}
           primaryAction={{
-            label: updateMutation.isPending ? 'Saving...' : 'Save',
+            label: updateMutation.isPending ? 'Saving…' : 'Save',
             onClick: handleSave,
-            disabled: updateMutation.isPending || isGenerating || !hasChanges || isTooLong,
+            disabled: updateMutation.isPending || !hasChanges || isTooLong,
           }}
         />
       </ChipModal>
 
-      <ChipConfirmModal
+      <UnsavedChangesModal
         open={showUnsavedChangesAlert}
         onOpenChange={setShowUnsavedChangesAlert}
-        srTitle='Unsaved changes'
-        title='Unsaved changes'
-        text='Discard unsaved changes?'
-        dismissLabel='Keep editing'
-        confirm={{
-          label: 'Discard changes',
-          onClick: handleDiscardChanges,
-        }}
+        onDiscard={handleDiscardChanges}
       />
     </>
   )

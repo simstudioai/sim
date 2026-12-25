@@ -3,20 +3,18 @@
 import { createContext, type MouseEvent, type ReactNode, useCallback, useContext } from 'react'
 import { noop } from '@sim/utils/helpers'
 import { truncateAtCodePoint } from '@sim/utils/string'
+import { handleExternalLinkClick } from '@/components/chat/source-link'
 import type { SearchOpenSurface } from '@/lib/api/contracts/knowledge/search-activity'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
-import { handleExternalLinkClick } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 
 interface SourceHistoryContextValue {
   recordSource: (source: ViewedSearchSource) => void
-  recordQuery: (query: string) => void
   recordOpen: (connectorType: string | undefined, surface: SearchOpenSurface | undefined) => void
 }
 /** No-ops outside an organization, whose provider (`ee/sim-search`) records Search history. */
 export const SourceHistoryContext = createContext<SourceHistoryContextValue>({
   recordSource: noop,
-  recordQuery: noop,
   recordOpen: noop,
 })
 /** Where the sources below it are opened from; none outside an organization's Search surfaces. */
@@ -36,18 +34,17 @@ export function SourceOpenSurfaceProvider({ surface, children }: SourceOpenSurfa
   )
 }
 
-export function useSearchHistoryActions() {
-  return useContext(SourceHistoryContext)
-}
-
-/** Native, keyboard and middle-click navigation share the same source-open boundary. */
-export function useSourceNavigation(source: SourceTagData) {
-  const { recordSource, recordOpen } = useSearchHistoryActions()
-  const surface = useContext(SourceOpenSurfaceContext)
+/**
+ * Records an opened source in the viewer's Search history and counts the open on `surface`, or on
+ * the surface named above it when none is given.
+ */
+export function useRecordSourceOpen(surface?: SearchOpenSurface) {
+  const { recordSource, recordOpen } = useContext(SourceHistoryContext)
+  const providedSurface = useContext(SourceOpenSurfaceContext)
+  const openSurface = surface ?? providedSurface
   return useCallback(
-    (event: MouseEvent<HTMLAnchorElement>) => {
-      if (event.defaultPrevented || (event.button !== 0 && event.button !== 1)) return
-      recordOpen(source.connectorType, surface)
+    (source: SourceTagData) => {
+      recordOpen(source.connectorType, openSurface)
       recordSource({
         url: source.url,
         title: source.title?.trim() ? truncateAtCodePoint(source.title.trim(), 512, '') : undefined,
@@ -58,16 +55,20 @@ export function useSourceNavigation(source: SourceTagData) {
           ? truncateAtCodePoint(source.connectorType.trim(), 64, '')
           : undefined,
       })
+    },
+    [openSurface, recordSource, recordOpen]
+  )
+}
+
+/** Native, keyboard and middle-click navigation share the same source-open boundary. */
+export function useSourceNavigation(source: SourceTagData) {
+  const recordSourceOpen = useRecordSourceOpen()
+  return useCallback(
+    (event: MouseEvent<HTMLAnchorElement>) => {
+      if (event.defaultPrevented || (event.button !== 0 && event.button !== 1)) return
+      recordSourceOpen(source)
       handleExternalLinkClick(event, source.url)
     },
-    [
-      source.url,
-      source.title,
-      source.siteName,
-      source.connectorType,
-      surface,
-      recordSource,
-      recordOpen,
-    ]
+    [source, recordSourceOpen]
   )
 }

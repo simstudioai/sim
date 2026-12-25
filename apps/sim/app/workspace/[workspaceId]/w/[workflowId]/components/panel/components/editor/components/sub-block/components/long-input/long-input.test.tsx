@@ -62,32 +62,11 @@ vi.mock(
 )
 
 vi.mock(
-  '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-prompt-bar',
-  () => ({
-    WandPromptBar: () => null,
-  })
-)
-
-vi.mock(
   '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes',
   () => ({
     useAccessibleReferencePrefixes: () => undefined,
   })
 )
-
-vi.mock('@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-wand', () => ({
-  useWand: () => ({
-    isStreaming: false,
-    isLoading: false,
-    isPromptVisible: false,
-    promptInputValue: '',
-    generateStream: () => {},
-    cancelGeneration: () => {},
-    hidePromptInline: () => {},
-    showPromptInline: () => {},
-    updatePromptValue: () => {},
-  }),
-}))
 
 import { WorkflowScopeProvider } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { LongInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/long-input'

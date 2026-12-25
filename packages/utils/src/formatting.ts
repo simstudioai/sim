@@ -20,32 +20,21 @@ export function getTimezoneAbbreviation(timezone: string, date: Date = new Date(
   }
 
   if (timezone in timezoneMap) {
-    const januaryDate = new Date(date.getFullYear(), 0, 1)
-    const julyDate = new Date(date.getFullYear(), 6, 1)
-
-    const januaryFormatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-      timeZoneName: 'short',
-    })
-
-    const julyFormatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-      timeZoneName: 'short',
-    })
-
-    const isDSTObserved = januaryFormatter.format(januaryDate) !== julyFormatter.format(julyDate)
-
-    if (isDSTObserved) {
-      const currentFormatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: timezone,
-        timeZoneName: 'short',
-      })
-
-      const isDST = currentFormatter.format(date) !== januaryFormatter.format(januaryDate)
-      return isDST ? timezoneMap[timezone].daylight : timezoneMap[timezone].standard
+    const offset = (at: Date) =>
+      new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'longOffset' })
+        .formatToParts(at)
+        .find((part) => part.type === 'timeZoneName')?.value ?? ''
+    const minutes = (at: Date) => {
+      const match = /([+-])(\d{2}):?(\d{2})?/.exec(offset(at))
+      if (!match) return 0
+      const sign = match[1] === '-' ? -1 : 1
+      return sign * (Number(match[2]) * 60 + Number(match[3] ?? 0))
     }
-
-    return timezoneMap[timezone].standard
+    const january = minutes(new Date(Date.UTC(date.getUTCFullYear(), 0, 1)))
+    const july = minutes(new Date(Date.UTC(date.getUTCFullYear(), 6, 1)))
+    // Daylight time is the larger of the year's two offsets, in either hemisphere.
+    const isDST = january !== july && minutes(date) === Math.max(january, july)
+    return isDST ? timezoneMap[timezone].daylight : timezoneMap[timezone].standard
   }
 
   try {
@@ -85,25 +74,31 @@ export function formatDateTime(date: Date, timezone?: string): string {
 }
 
 /**
- * Format a date into a short format
- * @param date - The date to format
- * @returns A formatted date string in the format "MMM D, YYYY"
+ * `Dec 8, 2026`, in the viewer's zone or the given IANA `timeZone` (pin one where the day must
+ * not shift with the machine that renders it, such as a server-sent email).
  */
-export function formatDate(date: Date): string {
+export function formatDate(date: Date, timeZone?: string): string {
   return date.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    timeZone,
   })
 }
 
 /**
- * Format a duration to a human-readable format
+ * The one duration form, in its two largest units: `42s`, `2m 42s`, `1h 5m`, a zero second unit
+ * dropped (`2m`, `1h`); `500ms` below a second
  * @param duration - Duration in milliseconds (number) or as string (e.g., "500ms")
  * @param options - Optional formatting options
  * @param options.precision - Number of decimal places for seconds (default: 0), trailing zeros are stripped
  * @returns A formatted duration string, or null if input is null/undefined
  */
+export function formatDuration(duration: number | string, options?: { precision?: number }): string
+export function formatDuration(
+  duration: number | string | undefined | null,
+  options?: { precision?: number }
+): string | null
 export function formatDuration(
   duration: number | string | undefined | null,
   options?: { precision?: number }
@@ -155,12 +150,12 @@ export function formatDuration(
   const minutes = Math.floor(seconds / 60)
   const remainingSeconds = Math.floor(seconds % 60)
   if (minutes < 60) {
-    return `${minutes}m ${remainingSeconds}s`
+    return remainingSeconds ? `${minutes}m ${remainingSeconds}s` : `${minutes}m`
   }
 
   const hours = Math.floor(minutes / 60)
   const remainingMinutes = minutes % 60
-  return `${hours}h ${remainingMinutes}m`
+  return remainingMinutes ? `${hours}h ${remainingMinutes}m` : `${hours}h`
 }
 
 /** Time elapsed as a clock reads it: "4:07", or "1:04:07" past the first hour. */
@@ -174,41 +169,78 @@ export function formatElapsed(ms: number): string {
     : `${minutes}:${pad(seconds % 60)}`
 }
 
-/**
- * Formats a date string to relative time (e.g., "2h ago", "3d ago")
- * @param dateString - ISO date string to format
- * @returns A human-readable relative time string
- */
-export function formatRelativeTime(dateString: string): string {
-  const date = new Date(dateString)
-  const now = new Date()
-  const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000)
+const MINUTE_MS = 60_000
+const HOUR_MS = 60 * MINUTE_MS
+const DAY_MS = 24 * HOUR_MS
 
-  if (diffInSeconds < 60) {
-    return 'just now'
+const DAY_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+const DAY_WITH_YEAR_FORMAT = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+})
+
+/** `Dec 20`, with the year only when it is not the year of `now` (`Dec 20, 2025`). */
+export function formatDay(value: Date | string | number, now: Date | number = Date.now()): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const format =
+    date.getFullYear() === new Date(now).getFullYear() ? DAY_FORMAT : DAY_WITH_YEAR_FORMAT
+  return format.format(date)
+}
+
+/**
+ * The one relative time: `just now`, `5m ago`, `3h ago`, `1d ago`, then {@link formatDay}.
+ * A future instant reads `in 5m`, `in 3h`, `in 1d`, then the date. Pass `now` where the
+ * label renders on the server, so server and client agree. An invalid date reads as nothing.
+ */
+export function formatRelativeTime(
+  value: Date | string | number,
+  now: Date | number = Date.now()
+): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const diff = new Date(now).getTime() - date.getTime()
+  const distance = Math.abs(diff)
+  if (distance < MINUTE_MS) return 'just now'
+  let span: string
+  if (distance < HOUR_MS) span = `${Math.floor(distance / MINUTE_MS)}m`
+  else if (distance < DAY_MS) span = `${Math.floor(distance / HOUR_MS)}h`
+  else if (distance < 2 * DAY_MS) span = '1d'
+  else return formatDay(date, now)
+  return diff > 0 ? `${span} ago` : `in ${span}`
+}
+
+/**
+ * When a message arrived, the way an inbox lists it: the time for today's (`2:15 PM`), the
+ * weekday within six days (`Tue`), then {@link formatDay}. An invalid date reads as nothing.
+ */
+export function formatReceivedAt(
+  value: Date | string | number,
+  now: Date | number = Date.now()
+): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const today = new Date(now)
+  if (today.toDateString() === date.toDateString()) {
+    return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
   }
-  if (diffInSeconds < 3600) {
-    const minutes = Math.floor(diffInSeconds / 60)
-    return `${minutes}m ago`
+  if (today.getTime() - date.getTime() < 6 * DAY_MS) {
+    return date.toLocaleDateString(undefined, { weekday: 'short' })
   }
-  if (diffInSeconds < 86400) {
-    const hours = Math.floor(diffInSeconds / 3600)
-    return `${hours}h ago`
-  }
-  if (diffInSeconds < 604800) {
-    const days = Math.floor(diffInSeconds / 86400)
-    return `${days}d ago`
-  }
-  if (diffInSeconds < 2592000) {
-    const weeks = Math.floor(diffInSeconds / 604800)
-    return `${weeks}w ago`
-  }
-  if (diffInSeconds < 31536000) {
-    const months = Math.floor(diffInSeconds / 2592000)
-    return `${months}mo ago`
-  }
-  const years = Math.floor(diffInSeconds / 31536000)
-  return `${years}y ago`
+  return formatDay(date, now)
+}
+
+/** A count grouped the one way every row and label shows it: `1,234`. */
+export function formatCount(count: number): string {
+  return count.toLocaleString('en-US')
+}
+
+const DOLLAR_FORMAT = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
+/** A US-dollar amount, grouped and to the cent: `$1,234.50`. */
+export function formatDollars(dollars: number): string {
+  return DOLLAR_FORMAT.format(dollars)
 }
 
 /**

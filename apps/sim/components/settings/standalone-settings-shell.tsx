@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '@sim/emcn'
 import { usePathname } from 'next/navigation'
+import { LoadFailureNotices } from '@/components/resource-states'
 import { SettingsMobileNavigation } from '@/components/settings/mobile-navigation'
 import {
   ACCOUNT_SETTINGS_GROUPS,
@@ -65,7 +66,7 @@ export function StandaloneSettingsShell(props: StandaloneSettingsShellProps) {
   const accountItems = ACCOUNT_SETTINGS_ITEMS.filter((item) => {
     if (item.id === 'desktop' && !desktopSettings) return false
     if (item.id === 'billing' && !billingEnabled) return false
-    if ((item.id === 'admin' || item.id === 'mothership') && !isSuperUser) return false
+    if (item.id === 'admin' && !isSuperUser) return false
     return true
   })
   const selfHostItems = SELFHOST_SETTINGS_ITEMS.filter((item) => {
@@ -109,51 +110,54 @@ export function StandaloneSettingsShell(props: StandaloneSettingsShellProps) {
 
   return (
     <SettingsNavigationProvider>
-      <div className='flex h-dvh w-full overflow-hidden bg-[var(--surface-1)]'>
-        {/*
+      <LoadFailureNotices>
+        <div className='flex h-dvh w-full overflow-hidden bg-[var(--surface-1)]'>
+          {/*
           Mirrors the in-workspace chrome (WorkspaceChrome): a flush, borderless
           sidebar column against the app surface, meeting the content pane on a
           single hairline divider with no gutter. Keep the two in step — a settings
           page should look the same whether it is reached inside a workspace or not.
         */}
-        <aside
-          className={cn(
-            'hidden h-full w-[var(--sidebar-expanded-width)] shrink-0 flex-col overflow-hidden bg-[var(--surface-1)] pt-3 md:flex',
-            SIDEBAR_NO_MOTION_CLASS
-          )}
-          aria-label={`${SETTINGS_PLANE_CHROME[plane].label} settings navigation`}
-        >
-          {sidebar}
-        </aside>
-        <div className='flex min-w-0 flex-1 flex-col'>
-          {plane === 'account' ? (
-            <SettingsMobileNavigation
-              activeSection={accountSection}
-              plane={plane}
-              items={accountItems}
-              hrefForSection={getAccountSettingsHref}
-            />
-          ) : (
-            <SettingsMobileNavigation
-              activeSection={selfHostSection}
-              plane={plane}
-              items={selfHostItems}
-              hrefForSection={getSelfHostSettingsHref}
-            />
-          )}
-          <main className='min-h-0 flex-1 overflow-hidden border-[var(--border)] bg-[var(--bg)] md:border-l'>
-            <SettingsPendingSection resolveMeta={(section) => pendingSectionMeta(plane, section)}>
-              <SettingsHeaderProvider>
-                <SettingsHeaderShell>
-                  <SettingsSectionProvider plane={plane} section={activeSection}>
-                    {children}
-                  </SettingsSectionProvider>
-                </SettingsHeaderShell>
-              </SettingsHeaderProvider>
-            </SettingsPendingSection>
-          </main>
+          <aside
+            className={cn(
+              'hidden h-full w-[var(--sidebar-expanded-width)] shrink-0 flex-col overflow-hidden bg-[var(--surface-1)] pt-3 lg:flex',
+              SIDEBAR_NO_MOTION_CLASS
+            )}
+            aria-label={`${SETTINGS_PLANE_CHROME[plane].label} settings navigation`}
+          >
+            {sidebar}
+          </aside>
+          {/* Below lg the settings bar names the page, so the shell's breadcrumb steps aside. */}
+          <div data-navigation-bar='' className='flex min-w-0 flex-1 flex-col'>
+            {plane === 'account' ? (
+              <SettingsMobileNavigation
+                activeSection={accountSection}
+                plane={plane}
+                items={accountItems}
+                hrefForSection={getAccountSettingsHref}
+              />
+            ) : (
+              <SettingsMobileNavigation
+                activeSection={selfHostSection}
+                plane={plane}
+                items={selfHostItems}
+                hrefForSection={getSelfHostSettingsHref}
+              />
+            )}
+            <main className='min-h-0 flex-1 overflow-hidden border-[var(--border)] bg-[var(--bg)] lg:border-l'>
+              <SettingsPendingSection resolveMeta={(section) => pendingSectionMeta(plane, section)}>
+                <SettingsHeaderProvider>
+                  <SettingsHeaderShell>
+                    <SettingsSectionProvider plane={plane} section={activeSection}>
+                      {children}
+                    </SettingsSectionProvider>
+                  </SettingsHeaderShell>
+                </SettingsHeaderProvider>
+              </SettingsPendingSection>
+            </main>
+          </div>
         </div>
-      </div>
+      </LoadFailureNotices>
     </SettingsNavigationProvider>
   )
 }

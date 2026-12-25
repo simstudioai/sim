@@ -10,19 +10,25 @@ import {
   useState,
 } from 'react'
 import {
+  ActivityRow,
   Badge,
   ChevronDown,
   Chip,
   ChipCombobox,
+  ChipDropdown,
   ChipInput,
   ChipSwitch,
   cn,
   CollapsibleCard,
+  EmptyLine,
   FieldDivider,
   Label,
   OverflowText,
-  Tooltip,
 } from '@sim/emcn'
+import { Columns2 } from '@sim/emcn/icons'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { SettingsSection } from '@/components/settings/settings-section'
 import type {
   ForkCopyableUnmapped,
   ForkDependentReconfig,
@@ -32,13 +38,6 @@ import type {
 } from '@/lib/api/contracts/workspace-fork'
 import type { SelectorKey } from '@/lib/selectors/manifest'
 import { buildWebhookTriggerUrl } from '@/lib/webhooks/trigger-url'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   FileKindRow,
   ResourceKindRow,
@@ -114,7 +113,7 @@ const NEW_TRIGGER_URL_VALUE = '__new_trigger_url__'
  * General). Wide enough to hold a full-length secret key - these are the longest labels the
  * picker shows, and clipping them is what makes two same-prefixed keys indistinguishable.
  */
-const MAPPING_TARGET_TRIGGER_CLASS = 'w-[380px] shrink-0'
+const MAPPING_TARGET_TRIGGER_CLASS = 'w-95 max-w-full shrink-0'
 
 interface DependentBlock {
   targetBlockId: string
@@ -391,12 +390,12 @@ function DependentWorkflowCard({
 
           return (
             <div key={block.targetBlockId} className='flex flex-col gap-2'>
-              <Label className='text-small'>{block.blockName}</Label>
+              <Label className='text-sm'>{block.blockName}</Label>
               {topLevel.map((field) => (
                 <div key={dependentKey(field)} className='flex flex-col gap-1'>
                   <Label className='text-caption text-[var(--text-muted)]'>
                     {field.title}
-                    {field.required ? <span className='text-[var(--text-error)]'> *</span> : null}
+                    {field.required ? <span className='ml-0.5'>*</span> : null}
                   </Label>
                   <DependentSelector
                     field={field}
@@ -413,14 +412,12 @@ function DependentWorkflowCard({
               ))}
               {toolGroups.map(([scope, tool]) => (
                 <div key={scope} className='flex flex-col gap-1.5 pl-2'>
-                  <span className='text-small text-[var(--text-muted)]'>{tool.name}</span>
+                  <span className='text-caption text-[var(--text-muted)]'>{tool.name}</span>
                   {tool.fields.map((field) => (
                     <div key={dependentKey(field)} className='flex flex-col gap-1'>
                       <Label className='text-caption text-[var(--text-muted)]'>
                         {field.title}
-                        {field.required ? (
-                          <span className='text-[var(--text-error)]'> *</span>
-                        ) : null}
+                        {field.required ? <span className='ml-0.5'>*</span> : null}
                       </Label>
                       <DependentSelector
                         field={field}
@@ -537,19 +534,19 @@ function MappingEntry({ controller, group, entry }: MappingEntryProps) {
               onChange={(value) => controller.setTarget(entry, value)}
               placeholder='Select target'
               searchable
-              searchPlaceholder='Search targets'
+              searchPlaceholder='Search targets…'
             />
           </div>
         </div>
         {entry.sourceDeleted ? (
-          <p className='text-small text-[var(--text-muted)]'>
+          <p className='text-caption text-[var(--text-muted)]'>
             Deleted in the source. Map it to an existing{' '}
             {FORK_RESOURCE_KIND_LABEL[entry.kind] ?? 'resource'} in {controller.targetWorkspaceName}
             , or fix the reference in the source and redeploy.
           </p>
         ) : null}
         {entry.candidatesTruncated ? (
-          <p className='text-small text-[var(--text-muted)]'>
+          <p className='text-caption text-[var(--text-muted)]'>
             Too many targets to list. Search covers only the ones shown.
           </p>
         ) : null}
@@ -576,9 +573,8 @@ function MappingEntry({ controller, group, entry }: MappingEntryProps) {
         />
       ))}
       {usedOnly.length > 0 ? (
-        <p className='text-caption text-[var(--text-tertiary)]'>
-          Also used in {usedOnly.map((workflow) => workflow.workflowName).join(', ')}. No changes
-          required.
+        <p className='text-caption text-[var(--text-muted)]'>
+          Also used in {usedOnly.map((workflow) => workflow.workflowName).join(', ')}
         </p>
       ) : null}
     </div>
@@ -588,7 +584,7 @@ function MappingEntry({ controller, group, entry }: MappingEntryProps) {
 /** Badge copy + color for one kind's mapping status (shared badge rules with the old summary). */
 function kindStatusBadge(summary: ForkKindSummary): {
   label: string
-  variant: 'green' | 'amber' | 'gray-secondary'
+  variant: 'green' | 'amber' | 'gray'
 } {
   const { total, mapped, copied, requiredPending, reconfigPending } = summary
   const resolved = mapped + copied
@@ -604,11 +600,7 @@ function kindStatusBadge(summary: ForkKindSummary): {
       : copied > 0
         ? `${resolved}/${total} ready`
         : `${mapped}/${total} mapped`
-  const variant = complete
-    ? 'green'
-    : requiredPending || reconfigPending
-      ? 'amber'
-      : 'gray-secondary'
+  const variant = complete ? 'green' : requiredPending || reconfigPending ? 'amber' : 'gray'
   return { label, variant }
 }
 
@@ -630,16 +622,17 @@ function MappingKindRow({ controller, group, summary }: MappingKindRowProps) {
     <div className='flex flex-col'>
       <button
         type='button'
+        aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className='flex w-full items-center gap-2 text-left text-sm text-[var(--text-body)] transition-colors hover:text-[var(--text-primary)]'
+        className='flex w-full items-center gap-2 text-left text-sm text-[var(--text-primary)]'
       >
         <OverflowText label={group.label} className='flex-1' />
-        <Badge variant={badge.variant} size='sm' dot>
+        <Badge variant={badge.variant} dot>
           {badge.label}
         </Badge>
         <ChevronDown
           className={cn(
-            'size-[14px] shrink-0 text-[var(--text-icon)] transition-transform',
+            'size-3.5 shrink-0 text-[var(--text-icon)] transition-transform',
             open && 'rotate-180'
           )}
         />
@@ -761,9 +754,9 @@ function TriggerMappingRow({ controller, mapping }: TriggerMappingRowProps) {
         </Label>
         <div className={MAPPING_TARGET_TRIGGER_CLASS}>
           {decidable ? (
-            <ChipCombobox
-              className='w-full'
+            <ChipDropdown
               align='start'
+              fullWidth
               options={[
                 // The full URL lives under the row and follows the selection, so an option only
                 // has to name the CHOICE. Several retiring URLs is the one case that needs a
@@ -797,11 +790,11 @@ function TriggerMappingRow({ controller, mapping }: TriggerMappingRowProps) {
               placeholder='Generate new URL'
             />
           ) : (
-            <p className='text-right text-small text-[var(--text-muted)]'>Unchanged</p>
+            <p className='text-right text-caption text-[var(--text-muted)]'>Unchanged</p>
           )}
         </div>
       </div>
-      <p className='min-w-0 truncate text-small text-[var(--text-muted)]'>
+      <p className='min-w-0 truncate text-caption text-[var(--text-muted)]'>
         {resultingPath ? (
           <span className='font-mono text-caption'>{buildWebhookTriggerUrl(resultingPath)}</span>
         ) : (
@@ -825,12 +818,9 @@ interface ForkSyncViewProps {
  */
 export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProps) {
   const detailsError = controller.errorMessage ?? controller.diffErrorMessage
-  const headsUp =
-    controller.mcpReauthCount > 0 ||
-    controller.inlineSecretCount > 0 ||
-    controller.triggerUrlChanges.length > 0
+  const headsUp = controller.mcpReauthCount > 0 || controller.inlineSecretCount > 0
 
-  // Unsynced workflows render greyed in the change list. Orient each name's tooltip
+  // Unsynced workflows list at the end of the change list. Orient each name's note
   // to WHERE it is unsynced (that's the only place it can be re-selected, under Synced
   // workflows): the sync's source is this workspace on push and the other on pull.
   const excludedRows = [
@@ -848,7 +838,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
   ]
 
   return (
-    <div className='flex flex-col gap-7'>
+    <>
       {controller.comparisonSelection ? (
         <Suspense fallback={null}>
           <ForkComparisonModal
@@ -871,8 +861,8 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
           />
           <p className='text-caption text-[var(--text-muted)]'>
             {controller.direction === 'push'
-              ? `Push this workspace's deployed workflows to "${controller.otherWorkspaceName}", overwriting it.`
-              : `Pull deployed workflows from "${controller.otherWorkspaceName}", overwriting this workspace.`}
+              ? `Push this workspace's deployed workflows to "${controller.otherWorkspaceName}", overwriting it`
+              : `Pull deployed workflows from "${controller.otherWorkspaceName}", overwriting this workspace`}
           </p>
         </div>
       </SettingsSection>
@@ -880,120 +870,100 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
       {/* Surface a failed/pending fetch so the page never renders blank below the direction. */}
       {detailsError ? (
         <SettingsSection label='Sync details'>
-          <div className='text-small text-[var(--text-muted)]'>{detailsError}</div>
+          <div className='text-caption text-[var(--text-muted)]'>{detailsError}</div>
         </SettingsSection>
-      ) : !controller.hasDiff ? (
-        <div className='text-small text-[var(--text-muted)]'>Loading sync details...</div>
       ) : null}
 
       {/* Always shown once the diff loads so the user sees the section even with nothing
           deployed - an empty change list means the source has no deployed workflows (every
           deployed workflow appears here, changed or not), so the muted state nudges a deploy.
-          Unsynced workflows list greyed at the end, with a tooltip naming which workspace
+          Unsynced workflows list at the end, with a detail line naming which workspace
           they are unsynced in - the sync will not touch them. */}
       {controller.hasDiff ? (
-        <SettingsSection label='Deployed workflows'>
-          {controller.workflowChanges.length + excludedRows.length > 0 ? (
-            <Tooltip.Provider delayDuration={150}>
-              <div className={RESOURCE_LIST_STACK}>
-                {controller.workflowChanges.map((change) => {
-                  const comparison = change.action === 'archive' ? null : change.comparison
-                  const unavailableReason =
-                    comparison?.status === 'unavailable' ? comparison.reason : null
-                  const tooltip =
-                    unavailableReason === 'new_workflow'
-                      ? 'Newly added.'
-                      : unavailableReason === 'no_baseline'
-                        ? 'Available after a successful sync.'
-                        : unavailableReason === 'missing_baseline'
-                          ? 'The last synced version is no longer available.'
-                          : undefined
-                  return (
-                    <SettingsResourceRow
-                      key={
-                        change.action === 'archive'
-                          ? change.targetWorkflowId
-                          : change.sourceWorkflowId
-                      }
-                      title={
-                        change.currentName === change.otherName
-                          ? change.currentName
-                          : `${change.currentName} → ${change.otherName}`
-                      }
-                      trailing={
-                        change.action === 'archive' ? undefined : (
-                          <RowActionsMenu
-                            label={`${change.currentName} actions`}
-                            actions={[
-                              {
-                                label: 'Compare',
-                                onSelect: () => controller.openComparison(change),
-                                disabled:
-                                  !controller.comparisonReady || comparison?.status !== 'available',
-                                tooltip: controller.comparisonReady
-                                  ? tooltip
-                                  : 'Loading sync details...',
-                              },
-                            ]}
-                          />
-                        )
-                      }
+        <SettingsList
+          title='Deployed workflows'
+          empty={
+            controller.direction === 'push'
+              ? `No deployed workflows to push to ${controller.otherWorkspaceName}`
+              : `No deployed workflows in ${controller.otherWorkspaceName} to pull`
+          }
+        >
+          {controller.workflowChanges.map((change) => {
+            const comparison = change.action === 'archive' ? null : change.comparison
+            const unavailableReason =
+              comparison?.status === 'unavailable' ? comparison.reason : null
+            const tooltip =
+              unavailableReason === 'new_workflow'
+                ? 'Newly added'
+                : unavailableReason === 'no_baseline'
+                  ? 'Available after a successful sync'
+                  : unavailableReason === 'missing_baseline'
+                    ? 'The last synced version is no longer available'
+                    : undefined
+            return (
+              <ActivityRow
+                density='regular'
+                key={
+                  change.action === 'archive' ? change.targetWorkflowId : change.sourceWorkflowId
+                }
+                readOnly
+                title={
+                  change.currentName === change.otherName
+                    ? change.currentName
+                    : `${change.currentName} → ${change.otherName}`
+                }
+                actions={
+                  change.action === 'archive' ? undefined : (
+                    <SettingsRowActions
+                      subject={change.currentName}
+                      actions={[
+                        {
+                          label: 'Compare',
+                          icon: Columns2,
+                          primary: true,
+                          onSelect: () => controller.openComparison(change),
+                          disabled:
+                            !controller.comparisonReady || comparison?.status !== 'available',
+                          disabledReason: controller.comparisonReady ? tooltip : undefined,
+                        },
+                      ]}
                     />
                   )
-                })}
-                {excludedRows.map(({ name, tooltip }, index) => (
-                  <div key={`excluded:${name}:${index}`} className='flex min-w-0 items-center'>
-                    <Tooltip.Root>
-                      <Tooltip.Trigger asChild>
-                        <span className='max-w-full min-w-0 truncate text-sm text-[var(--text-muted)]'>
-                          {name}
-                        </span>
-                      </Tooltip.Trigger>
-                      <Tooltip.Content side='top' className='text-small'>
-                        {tooltip}
-                      </Tooltip.Content>
-                    </Tooltip.Root>
-                  </div>
-                ))}
-              </div>
-            </Tooltip.Provider>
-          ) : (
-            <div className='text-small text-[var(--text-muted)]'>
-              {controller.direction === 'push'
-                ? `No deployed workflows. Deploy workflows to push changes to ${controller.otherWorkspaceName}.`
-                : `No deployed workflows in ${controller.otherWorkspaceName} to pull.`}
-            </div>
-          )}
-        </SettingsSection>
+                }
+              />
+            )
+          })}
+          {excludedRows.map(({ name, tooltip }, index) => (
+            <ActivityRow
+              density='regular'
+              key={`excluded:${name}:${index}`}
+              readOnly
+              disabled
+              title={name}
+              detail={tooltip}
+            />
+          ))}
+        </SettingsList>
       ) : null}
 
       {headsUp ? (
         <SettingsSection label='Heads up'>
-          {controller.mcpReauthCount > 0 ? (
-            <div className='text-small text-[var(--text-muted)]'>
-              {controller.mcpReauthCount} MCP server(s) use OAuth and must be re-authorized in the
-              target workspace.
-            </div>
-          ) : null}
-          {controller.inlineSecretCount > 0 ? (
-            <div className='mt-1 text-small text-[var(--text-muted)]'>
-              {controller.inlineSecretCount} inline secret(s) must be set in the target workspace.
-            </div>
-          ) : null}
-          {controller.triggerUrlChanges.map((change) => (
-            <div
-              key={`${change.workflowName}:${change.path}`}
-              className='mt-1 min-w-0 text-small text-[var(--text-muted)]'
-            >
-              <span className='text-[var(--text-body)]'>
-                A webhook URL in {change.workflowName}
-              </span>{' '}
-              will stop working, and so will anything calling it.
-              <span className='block truncate font-mono text-caption'>
-                {buildWebhookTriggerUrl(change.path)}
-              </span>
-            </div>
-          ))}
+          <div className='flex flex-col gap-1 text-caption text-[var(--text-muted)]'>
+            {controller.mcpReauthCount > 0 ? (
+              <div>
+                {controller.mcpReauthCount} MCP{' '}
+                {controller.mcpReauthCount === 1 ? 'server uses' : 'servers use'} OAuth and must be
+                re-authorized in {controller.targetWorkspaceName}
+              </div>
+            ) : null}
+            {controller.inlineSecretCount > 0 ? (
+              <div>
+                {controller.inlineSecretCount} inline{' '}
+                {controller.inlineSecretCount === 1 ? 'secret' : 'secrets'} must be set in{' '}
+                {controller.targetWorkspaceName}
+              </div>
+            ) : null}
+          </div>
         </SettingsSection>
       ) : null}
 
@@ -1015,7 +985,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
               })}
             </div>
           ) : (
-            <SettingsEmptyState variant='inline'>Nothing to map</SettingsEmptyState>
+            <EmptyLine>Nothing to map</EmptyLine>
           )}
         </SettingsSection>
       ) : null}
@@ -1057,7 +1027,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
       {controller.blockingRefs.length > 0 ? (
         <SettingsSection
           label='Blocking sync'
-          action={
+          actions={
             controller.droppableBlockerCount > 1 ? (
               <Chip onClick={controller.dropAllDeletedRefs}>Drop all deleted</Chip>
             ) : undefined
@@ -1070,10 +1040,10 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
               return (
                 <div
                   key={`${ref.targetWorkflowId}:${ref.blockId}:${ref.kind}:${ref.sourceId}:${ref.fieldLabel}:${index}`}
-                  className='flex min-w-0 items-start justify-between gap-3 text-small text-[var(--text-secondary)]'
+                  className='flex min-w-0 items-start justify-between gap-3 text-caption text-[var(--text-muted)]'
                 >
                   <span className='min-w-0'>
-                    <span className='text-[var(--text-body)]'>{ref.blockLabel}</span>
+                    <span className='text-[var(--text-primary)]'>{ref.blockLabel}</span>
                     {/* A custom block blocks for the opposite reason to everything else here:
                         nothing is lost, the block keeps invoking the SOURCE environment. Saying
                         "would lose" would contradict its own resolution line. */}
@@ -1082,10 +1052,9 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                     ) : (
                       <>
                         {' '}
-                        would lose <span className='text-[var(--text-body)]'>
-                          {ref.fieldLabel}
-                        </span>{' '}
-                        in {ref.workflowName}:{' '}
+                        would lose{' '}
+                        <span className='text-[var(--text-primary)]'>{ref.fieldLabel}</span> in{' '}
+                        {ref.workflowName}:{' '}
                       </>
                     )}
                     {forkBlockerResolution(ref, controller.targetWorkspaceName)}
@@ -1107,7 +1076,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                     </Chip>
                   ) : (
                     <span className='shrink-0 text-caption text-[var(--text-muted)]'>
-                      same reference
+                      Same reference
                     </span>
                   )}
                 </div>
@@ -1119,37 +1088,39 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
 
       {controller.dependentClears.length > 0 ? (
         <SettingsSection label='Will be cleared'>
-          <div className='flex flex-col gap-1'>
-            {controller.dependentClears.map((ref, index) => {
-              const droppedKey = `${ref.kind}:${ref.sourceId}`
-              const dropped = controller.droppedRefs.has(droppedKey)
-              return (
-                <div
-                  key={`${ref.targetWorkflowId}:${ref.blockId}:${ref.kind}:${ref.sourceId}:${ref.fieldLabel}:${index}`}
-                  className='flex min-w-0 items-start justify-between gap-3 text-small text-[var(--text-secondary)]'
-                >
-                  <span className='min-w-0'>
-                    <span className='text-[var(--text-body)]'>{ref.blockLabel}</span> will lose{' '}
-                    <span className='text-[var(--text-body)]'>{ref.fieldLabel}</span> in{' '}
-                    {ref.workflowName}
-                    {dropped ? ' (dropped)' : ''}
-                  </span>
-                  {dropped ? (
-                    <Chip
-                      onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, false)}
-                    >
-                      Undo
-                    </Chip>
-                  ) : null}
-                </div>
-              )
-            })}
+          <div className='flex flex-col gap-2'>
+            <div className='flex flex-col gap-1'>
+              {controller.dependentClears.map((ref, index) => {
+                const droppedKey = `${ref.kind}:${ref.sourceId}`
+                const dropped = controller.droppedRefs.has(droppedKey)
+                return (
+                  <div
+                    key={`${ref.targetWorkflowId}:${ref.blockId}:${ref.kind}:${ref.sourceId}:${ref.fieldLabel}:${index}`}
+                    className='flex min-w-0 items-start justify-between gap-3 text-caption text-[var(--text-muted)]'
+                  >
+                    <span className='min-w-0'>
+                      <span className='text-[var(--text-primary)]'>{ref.blockLabel}</span> will lose{' '}
+                      <span className='text-[var(--text-primary)]'>{ref.fieldLabel}</span> in{' '}
+                      {ref.workflowName}
+                      {dropped ? ' (dropped)' : ''}
+                    </span>
+                    {dropped ? (
+                      <Chip
+                        onClick={() => controller.toggleDroppedRef(ref.kind, ref.sourceId, false)}
+                      >
+                        Undo
+                      </Chip>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </div>
+            <p className='text-caption text-[var(--text-muted)]'>
+              Select these again in {controller.targetWorkspaceName} after the sync
+            </p>
           </div>
-          <p className='text-caption text-[var(--text-muted)]'>
-            Select these again in the target after the sync.
-          </p>
         </SettingsSection>
       ) : null}
-    </div>
+    </>
   )
 }

@@ -1,13 +1,10 @@
 'use client'
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import {
   type DesktopZoomAction,
-  type DesktopZoomPercent,
   resolveDesktopZoom,
-  type TerminalAppearanceTheme,
   type TerminalShortcutCommand,
-  type TerminalThemeProfile,
 } from '@sim/desktop-bridge'
 import { cn, NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
@@ -22,14 +19,7 @@ import { useContextMenu } from '@/hooks/use-context-menu'
 import '@xterm/xterm/css/xterm.css'
 import type { TerminalTabsState } from '@sim/terminal-protocol'
 import { formatShortcut } from '@/lib/core/utils/platform'
-import { getDesktopBridge } from '@/lib/desktop'
-import {
-  loadDesktopTerminalAppearance,
-  loadDesktopTerminalThemeProfiles,
-  refreshSelectedTerminalProfile,
-  resolveTerminalThemePalette,
-  withSelectedProfile,
-} from '@/lib/desktop/appearance'
+import { terminalPaletteFor } from '@/lib/desktop/appearance'
 import { trackPanelFocus } from '@/lib/desktop/panel-focus'
 import { addMothershipContext } from '@/lib/mothership/events'
 import { onTerminalFocusRequest } from '@/lib/terminal/focus'
@@ -38,7 +28,6 @@ import {
   closeTerminal,
   getTerminalScrollback,
   onTerminalData,
-  onTerminalDefaultZoomChanged,
   onTerminalShortcutCommand,
   openTerminal,
   pasteIntoTerminal,
@@ -47,9 +36,9 @@ import {
   resizeTerminal,
   writeToTerminal,
 } from '@/lib/terminal/transport'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { TerminalContextMenu } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-context-menu'
 import { useTerminalCloseConfirmation } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/use-terminal-close-confirmation'
-import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
 import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'
 import type { ChatContext, TerminalTextSelection } from '@/stores/panel'
 
@@ -57,6 +46,7 @@ const logger = createLogger('TerminalSession')
 const EMPTY_TERMINAL_TABS: TerminalTabsState = { tabs: [], activeTerminalId: null }
 const TERMINAL_BASE_FONT_SIZE = 12
 const TERMINAL_ZOOM_BOUNDS = { min: 50, max: 300 } as const
+const TERMINAL_DEFAULT_ZOOM = 100
 
 /** Fits xterm to its current host while preserving the addon's method binding. */
 function fitTerminal(addon: FitAddon): void {
@@ -80,8 +70,8 @@ function hideMountedMenuSurfaces(): void {
 
 /**
  * How long the panel must stop changing size before the PTY is told about it.
- * Long enough to cover a divider drag, short enough that a deliberate resize
- * still feels immediate.
+ * Long enough to cover a window resize or the panel expanding, short enough that
+ * a deliberate resize still feels immediate.
  */
 const RESIZE_SETTLE_MS = 120
 
@@ -211,31 +201,21 @@ const TerminalView = memo(function TerminalView({
   active,
   visible,
   scopeId,
-  appearanceTheme,
-  profiles,
-  onAppearanceThemeChange,
-  appearanceThemePending,
-  defaultZoom,
   focusRequest,
 }: {
   terminalId: string
   active: boolean
   visible: boolean
   scopeId: string
-  appearanceTheme: TerminalAppearanceTheme
-  profiles: TerminalThemeProfile[]
-  onAppearanceThemeChange?: (theme: TerminalAppearanceTheme) => void
-  appearanceThemePending?: boolean
-  defaultZoom: DesktopZoomPercent
   focusRequest: number
 }) {
   const { resolvedTheme } = useTheme()
-  const terminalTheme = resolveTerminalThemePalette(appearanceTheme, resolvedTheme)
+  const terminalTheme = terminalPaletteFor(resolvedTheme)
   const hostRef = useRef<HTMLDivElement>(null)
   const terminalRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
   const { confirmTerminalClose, confirmationDialog } = useTerminalCloseConfirmation(scopeId)
-  const [currentZoom, setCurrentZoom] = useState<number>(defaultZoom)
+  const [currentZoom, setCurrentZoom] = useState<number>(TERMINAL_DEFAULT_ZOOM)
   // Being the selected tab is not enough to be on screen: the whole panel is
   // hidden whenever another resource is open.
   const onscreen = active && visible
@@ -254,14 +234,11 @@ const TerminalView = memo(function TerminalView({
     clearVisibleScreen()
   }, [clearVisibleScreen, scopeId, terminalId])
 
-  const applyZoom = useCallback(
-    (action: DesktopZoomAction) => {
-      setCurrentZoom((current) =>
-        resolveDesktopZoom(current, action, defaultZoom, TERMINAL_ZOOM_BOUNDS)
-      )
-    },
-    [defaultZoom]
-  )
+  const applyZoom = useCallback((action: DesktopZoomAction) => {
+    setCurrentZoom((current) =>
+      resolveDesktopZoom(current, action, TERMINAL_DEFAULT_ZOOM, TERMINAL_ZOOM_BOUNDS)
+    )
+  }, [])
 
   const shortcutHandlerRef = useRef<(command: TerminalShortcutCommand) => void>(() => {})
   shortcutHandlerRef.current = (command) => {
@@ -403,10 +380,10 @@ const TerminalView = memo(function TerminalView({
     // Resizing is debounced, and deliberately not applied to hidden tabs.
     //
     // Every distinct column count reaches the shell as a SIGWINCH and makes it
-    // repaint its prompt. Dragging the panel divider produces a new width each
-    // frame, so fitting on every observation walks the shell through dozens of
-    // widths — which is the flickering, scrolling, newline-spewing mess. Only
-    // the size the drag settles on is worth telling the PTY about.
+    // repaint its prompt. Resizing the window produces a new width each frame,
+    // so fitting on every observation walks the shell through dozens of widths
+    // — which is the flickering, scrolling, newline-spewing mess. Only the size
+    // it settles on is worth telling the PTY about.
     //
     // Hidden tabs are skipped because they measure 0x0, and fitting that would
     // resize their PTY to nonsense. They refit on activation.
@@ -456,10 +433,6 @@ const TerminalView = memo(function TerminalView({
     if (!terminal) return
     terminal.options.theme = terminalTheme
   }, [terminalTheme])
-
-  useEffect(() => {
-    setCurrentZoom(defaultZoom)
-  }, [defaultZoom])
 
   useEffect(() => {
     const terminal = terminalRef.current
@@ -552,7 +525,7 @@ const TerminalView = memo(function TerminalView({
   )
 
   const copySelection = useCallback(() => {
-    if (selectionSnapshot) void navigator.clipboard.writeText(selectionSnapshot.text)
+    if (selectionSnapshot) void copyWithToast(selectionSnapshot.text, 'selection')
   }, [selectionSnapshot])
 
   const addSelectionToChat = useCallback(() => {
@@ -576,24 +549,24 @@ const TerminalView = memo(function TerminalView({
       }
       if (result === 'too-large') {
         toast.warning('Paste is too large for the terminal', {
-          description: `Paste up to ${formatPasteLimit(PASTE_LIMITS.TERMINAL_BYTES)} at once, or use a file.`,
+          description: `Keep this under ${formatPasteLimit(PASTE_LIMITS.TERMINAL_BYTES)}, or use a file`,
         })
         return
       }
-      toast.error(`Failed to paste. Press ${formatShortcut('V')} to paste.`)
+      toast.error("Couldn't paste", { description: `Press ${formatShortcut('V')} to paste` })
     })()
   }
 
   const newTab = useCallback(() => {
     void openTerminal(undefined, scopeId).catch(() => {
-      toast.error('Failed to open a terminal. Try again.')
+      toast.error("Couldn't open a terminal")
     })
   }, [scopeId])
 
   async function closeThisTerminal() {
     if (!(await confirmTerminalClose([terminalId]))) return
     void closeTerminal(terminalId, scopeId).catch(() => {
-      toast.error('Failed to close the terminal. Try again.')
+      toast.error("Couldn't close the terminal")
     })
   }
 
@@ -611,7 +584,7 @@ const TerminalView = memo(function TerminalView({
         data-paste-max-bytes={PASTE_LIMITS.TERMINAL_BYTES}
         onPointerDown={() => terminalRef.current?.focus()}
         onContextMenu={openMenu}
-        className={cn('absolute inset-0 pt-[7px] pr-2 pb-1 pl-1.5', !active && 'hidden')}
+        className={cn('absolute inset-0 p-2', !active && 'hidden')}
         style={{ backgroundColor: terminalTheme.background }}
       />
       <TerminalContextMenu
@@ -627,10 +600,11 @@ const TerminalView = memo(function TerminalView({
         onZoomIn={() => applyZoom('in')}
         onZoomOut={() => applyZoom('out')}
         onActualSize={() => applyZoom('reset')}
-        appearanceTheme={appearanceTheme}
-        profiles={profiles}
-        onAppearanceThemeChange={onAppearanceThemeChange}
-        appearanceThemePending={appearanceThemePending}
+        zoom={{
+          level: currentZoom,
+          ...TERMINAL_ZOOM_BOUNDS,
+          actualSize: TERMINAL_DEFAULT_ZOOM,
+        }}
         onNewTab={newTab}
         onCloseTerminal={closeThisTerminal}
       />
@@ -650,9 +624,6 @@ interface TerminalSessionProps {
 
 export function TerminalSession({ visible, scopeId }: TerminalSessionProps) {
   const panelRef = useRef<HTMLDivElement>(null)
-  const [appearanceTheme, setAppearanceTheme] = useState<TerminalAppearanceTheme>('app')
-  const [profiles, setProfiles] = useState<TerminalThemeProfile[]>([])
-  const [defaultZoom, setDefaultZoom] = useState<DesktopZoomPercent>(100)
   // Scope activation happens after a navigation commits. Selecting this
   // panel's bucket directly avoids briefly rendering the previous chat's
   // terminal ids and then sending user actions for them under the new scope.
@@ -662,54 +633,6 @@ export function TerminalSession({ visible, scopeId }: TerminalSessionProps) {
   const suspended = useCopilotTerminalStore((state) => state.sessions[scopeId]?.suspended ?? false)
   const { tabs, activeTerminalId } = tabsState
   const [focusRequest, setFocusRequest] = useState({ terminalId: '', nonce: 0 })
-  const availableProfiles = useMemo(
-    () => withSelectedProfile(profiles, appearanceTheme),
-    [appearanceTheme, profiles]
-  )
-
-  useEffect(() => {
-    if (!visible) return
-    let active = true
-    void Promise.all([loadDesktopTerminalAppearance(), loadDesktopTerminalThemeProfiles()]).then(
-      ([nextAppearance, nextProfiles]) => {
-        if (!active) return
-        setProfiles(nextProfiles)
-        setAppearanceTheme(refreshSelectedTerminalProfile(nextProfiles, nextAppearance.theme))
-        setDefaultZoom(nextAppearance.defaultZoom)
-      }
-    )
-    return () => {
-      active = false
-    }
-  }, [visible])
-
-  useEffect(() => {
-    let active = true
-    const unsubscribe = onTerminalDefaultZoomChanged((zoom) => {
-      if (active) setDefaultZoom(zoom)
-    })
-    return () => {
-      active = false
-      unsubscribe()
-    }
-  }, [])
-
-  const { pending: appearanceThemePending, mutate: setTerminalAppearanceTheme } =
-    useDesktopPreferenceMutation(
-      (bridge, theme: TerminalAppearanceTheme) =>
-        typeof theme === 'string'
-          ? bridge.settings.setTerminalTheme(theme)
-          : (bridge.terminalThemes?.selectProfile(theme.id) ?? Promise.resolve(undefined)),
-      'Failed to update terminal theme',
-      (preferences) => setAppearanceTheme(preferences.terminalTheme)
-    )
-  // Stable so the memoized TerminalView can bail out; recomputing the bridge
-  // check per render would hand every terminal a fresh closure.
-  const hasDesktopBridge = Boolean(getDesktopBridge())
-  const handleAppearanceThemeChange = useCallback(
-    (theme: TerminalAppearanceTheme) => void setTerminalAppearanceTheme(theme),
-    [setTerminalAppearanceTheme]
-  )
 
   useEffect(() => {
     if (!visible || suspended) return
@@ -743,11 +666,6 @@ export function TerminalSession({ visible, scopeId }: TerminalSessionProps) {
             active={tab.terminalId === activeTerminalId}
             visible={visible}
             scopeId={scopeId}
-            appearanceTheme={appearanceTheme}
-            profiles={availableProfiles}
-            onAppearanceThemeChange={hasDesktopBridge ? handleAppearanceThemeChange : undefined}
-            appearanceThemePending={appearanceThemePending}
-            defaultZoom={defaultZoom}
             focusRequest={focusRequest.terminalId === tab.terminalId ? focusRequest.nonce : 0}
           />
         ))}

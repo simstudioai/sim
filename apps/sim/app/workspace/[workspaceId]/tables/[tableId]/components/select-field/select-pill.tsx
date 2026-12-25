@@ -30,14 +30,13 @@ export function selectedOptionIds(column: ColumnDefinition, value: unknown): str
 
 interface SelectPillProps {
   option: SelectOption
-  size?: 'sm' | 'md'
   className?: string
 }
 
 /** A single option pill, rendered through the shared neutral `Badge`. */
-export function SelectPill({ option, size = 'sm', className }: SelectPillProps) {
+export function SelectPill({ option, className }: SelectPillProps) {
   return (
-    <Badge variant='gray' size={size} className={cn('max-w-full', className)}>
+    <Badge className={cn('max-w-full', className)}>
       <OverflowText label={option.name} />
     </Badge>
   )

@@ -2,7 +2,7 @@
 
 /**
  * The canonical "view only" chip field: a read-only {@link ChipInput} at full
- * opacity with a trailing copy-to-clipboard button. View-only is a display
+ * opacity with a trailing {@link CopyButton}. View-only is a display
  * mode, not a disabled state — the value stays fully legible and selectable;
  * only the copy adornment marks it as non-editable. Reach for this (or
  * `ChipModalField type='copy'`, which renders it) instead of a `disabled`
@@ -17,12 +17,11 @@
  * ```
  */
 import * as React from 'react'
-import { useCopyToClipboard } from '../../hooks/use-copy-to-clipboard'
-import { Check, Duplicate } from '../../icons'
 import { cn } from '../../lib/cn'
-import { Button } from '../button/button'
 import { ChipInput, type ChipInputProps } from '../chip-input/chip-input'
-import { Tooltip } from '../tooltip/tooltip'
+import { CopyButton } from '../copy-button/copy-button'
+import { overflowTextFadeClass } from '../overflow-text/overflow-text'
+import { useIsOverflowing } from '../tooltip/tooltip'
 
 export interface ChipCopyInputProps extends Omit<
   ChipInputProps,
@@ -37,33 +36,33 @@ export interface ChipCopyInputProps extends Omit<
   copyLabel?: string
 }
 
-/** Forwards its ref to the inner `<input>`, exactly like {@link ChipInput}. */
+/**
+ * Forwards its ref to the inner `<input>`, exactly like {@link ChipInput}. A value too long for
+ * the field fades at its trailing edge instead of cutting off.
+ */
 export const ChipCopyInput = React.forwardRef<HTMLInputElement, ChipCopyInputProps>(
   ({ value, copyLabel = 'Copy', inputClassName, ...props }, ref) => {
-    const { copied, copy } = useCopyToClipboard()
+    const { ref: measureRef, isOverflowing } = useIsOverflowing<HTMLInputElement>(value)
+    const inputRef = React.useCallback(
+      (node: HTMLInputElement | null) => {
+        measureRef(node)
+        if (typeof ref === 'function') ref(node)
+        else if (ref) ref.current = node
+      },
+      [measureRef, ref]
+    )
 
     return (
       <ChipInput
-        ref={ref}
+        ref={inputRef}
         readOnly
         value={value}
-        inputClassName={cn('cursor-default', inputClassName)}
-        endAdornment={
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <Button
-                type='button'
-                variant='quiet'
-                size='icon'
-                onClick={() => copy(value)}
-                aria-label={copyLabel}
-              >
-                {copied ? <Check className='size-[13px]' /> : <Duplicate className='size-[13px]' />}
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content>{copied ? 'Copied!' : copyLabel}</Tooltip.Content>
-          </Tooltip.Root>
-        }
+        inputClassName={cn(
+          'cursor-default',
+          isOverflowing && overflowTextFadeClass,
+          inputClassName
+        )}
+        endAdornment={<CopyButton value={value} label={copyLabel} />}
         {...props}
       />
     )

@@ -1,11 +1,13 @@
 import type React from 'react'
 import { perceivedBrightness } from '@sim/utils/color'
+import { formatCount, formatDuration } from '@sim/utils/formatting'
 import { AgentSkillsIcon, WorkflowIcon } from '@/components/icons'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
 import { hasUnhandledError } from '@/lib/logs/execution/trace-spans/trace-spans'
 import type { TraceSpan } from '@/lib/logs/types'
 import { LoopTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/loop/loop-config'
 import { ParallelTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/parallel/parallel-config'
+import { DEFAULT_BLOCK_TILE_COLOR } from '@/blocks/accent'
 import { getBlockDisplay } from '@/blocks/display'
 import { getBlockDisplayByToolId } from '@/blocks/tool-blocks'
 import { PROVIDER_DEFINITIONS } from '@/providers/models'
@@ -24,8 +26,6 @@ function tryParseMcpToolName(toolId: string): string | null {
   const toolName = parts.slice(2).join('-')
   return toolName.length > 0 ? toolName : null
 }
-
-const DEFAULT_BLOCK_COLOR = '#6b7280'
 
 export interface BlockIconAndColor {
   icon: React.ComponentType<{ className?: string }> | null
@@ -72,12 +72,12 @@ export function getBlockIconAndColor(
   if (lowerType === 'model' && provider) {
     const providerDef = PROVIDER_DEFINITIONS[provider]
     if (providerDef?.icon)
-      return { icon: providerDef.icon, bgColor: providerDef.color ?? DEFAULT_BLOCK_COLOR }
+      return { icon: providerDef.icon, bgColor: providerDef.color ?? DEFAULT_BLOCK_TILE_COLOR }
   }
   const blockType = lowerType === 'model' ? 'agent' : lowerType
   const blockConfig = getBlockDisplay(blockType)
   if (blockConfig) return { icon: blockConfig.icon, bgColor: blockConfig.bgColor }
-  return { icon: null, bgColor: DEFAULT_BLOCK_COLOR }
+  return { icon: null, bgColor: DEFAULT_BLOCK_TILE_COLOR }
 }
 
 /**
@@ -88,13 +88,15 @@ export function getBlockIconAndColor(
 const MAX_YIQ_SUM = 255_000
 
 /**
- * Near-black bgColors disappear against the dark-mode surface (--bg: #1b1b1b).
+ * Near-black bgColors disappear against the dark-mode surface (--bg: #141414).
  * Below the brightness threshold we fall back to the neutral block color used
  * for blocks with no distinct identity; everything brighter passes through.
  */
 export function adjustBgForContrast(bgColor: string): string {
   const brightness = perceivedBrightness(bgColor)
-  return brightness !== null && brightness < 30_000 / MAX_YIQ_SUM ? DEFAULT_BLOCK_COLOR : bgColor
+  return brightness !== null && brightness < 30_000 / MAX_YIQ_SUM
+    ? DEFAULT_BLOCK_TILE_COLOR
+    : bgColor
 }
 
 export function parseTime(value?: string | number | null): number {
@@ -105,13 +107,12 @@ export function parseTime(value?: string | number | null): number {
 
 export function formatTokenCount(value: number | undefined): string | undefined {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined
-  return value.toLocaleString('en-US')
+  return formatCount(value)
 }
 
 export function formatTtft(ms: number | undefined): string | undefined {
   if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return undefined
-  if (ms < 1000) return `${Math.round(ms)}ms`
-  return `${(ms / 1000).toFixed(2)}s`
+  return formatDuration(ms, { precision: 2 })
 }
 
 export function formatTps(
@@ -121,7 +122,7 @@ export function formatTps(
   if (typeof outputTokens !== 'number' || !(outputTokens > 0)) return undefined
   if (!(durationMs > 0)) return undefined
   const tps = Math.round(outputTokens / (durationMs / 1000))
-  return tps > 0 ? `${tps.toLocaleString('en-US')} tok/s` : undefined
+  return tps > 0 ? `${formatCount(tps)} tok/s` : undefined
 }
 
 export function getDisplayName(span: TraceSpan): string {

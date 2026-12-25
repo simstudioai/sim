@@ -636,13 +636,6 @@ export const FlowBlock: BlockConfig = {
       },
       placeholder: '[{"entityType":"category-id","name":"Operating temperature"}]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-array',
-        prompt:
-          'Generate valid JSON for Flow entities: Array of 1\u2013100 entities: [{entityType, name, id?}]. IDs may be omitted for server generation. Return only JSON. Use only supplied category IDs and field keys.',
-        placeholder: 'Describe the entities to generate',
-      },
     },
     {
       id: 'entityId',
@@ -708,13 +701,6 @@ export const FlowBlock: BlockConfig = {
       },
       placeholder: '"Updated name"',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-value',
-        prompt:
-          'Generate valid JSON for Flow value: Field value as JSON, matching the data model: string, number, boolean, array, object, or null. Use only supplied category IDs and field keys. Return ONLY one raw JSON value, without markdown fences or prose.',
-        placeholder: 'Describe the value to generate',
-      },
     },
     {
       id: 'updates',
@@ -730,13 +716,6 @@ export const FlowBlock: BlockConfig = {
       },
       placeholder: '[{"entityId":"entity-id","key":"name","value":"Operating range"}]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-array',
-        prompt:
-          'Generate valid JSON for Flow updates: Array of 1\u2013100 field updates: [{entityId, key, value}]. Return only JSON. Use only supplied category IDs and field keys.',
-        placeholder: 'Describe the updates to generate',
-      },
     },
     {
       id: 'destinationId',
@@ -837,13 +816,6 @@ export const FlowBlock: BlockConfig = {
       placeholder:
         '{"kind":"field","category_id":"category-id","field_key":"name","operation":"contains","value":"temperature"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Generate valid JSON for Flow filter: Filter object: {kind:"type",operation:"overlaps",values:[categoryId]}, {kind:"field",category_id,field_key,operation:"contains",value}, or {kind:"group",operator:"and"|"or",conditions:[...]}. Use data-model IDs and field-compatible operators; at most 50 nodes and 5 group levels. Return only JSON. Use only supplied category IDs and field keys.',
-        placeholder: 'Describe the filter to generate',
-      },
     },
     {
       id: 'timezone',

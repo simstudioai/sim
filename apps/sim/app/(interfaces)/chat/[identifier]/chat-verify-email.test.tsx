@@ -12,7 +12,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/auth/client', () => authClientMock)
-vi.mock('@/hooks/queries/github-stars', () => ({ useGitHubStars: () => ({ data: 0 }) }))
 
 import ChatClient from '@/app/(interfaces)/chat/[identifier]/chat'
 

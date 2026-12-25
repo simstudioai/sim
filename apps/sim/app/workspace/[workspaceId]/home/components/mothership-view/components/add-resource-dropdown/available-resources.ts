@@ -1,5 +1,8 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { formatRelativeTime } from '@sim/utils/formatting'
+import { noop } from '@sim/utils/helpers'
 import { isBrowserAgentAvailable } from '@/lib/browser-agent/transport'
+import { formatDayTime } from '@/lib/core/utils/date-display'
 import { subscribeDesktopPreferences } from '@/lib/desktop'
 import { isIntegrationUsable } from '@/lib/integrations/access'
 import { isTerminalAvailable } from '@/lib/terminal/transport'
@@ -9,7 +12,6 @@ import {
   getResourceConfig,
 } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
 import type { MothershipResourceType } from '@/app/workspace/[workspaceId]/home/types'
-import { formatDate } from '@/app/workspace/[workspaceId]/logs/utils'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 import { listIntegrationsByPopularity } from '@/blocks/integration-matcher'
 import { useWorkspaceDashboard } from '@/hooks/queries/dashboards'
@@ -64,6 +66,14 @@ export interface AvailableResources {
   isHydrating: boolean
 }
 
+/** One workspace's lists, which can fail one by one. */
+interface WorkspaceResources extends AvailableResources {
+  /** True while enabled and at least one list failed to load. */
+  isError: boolean
+  /** Re-reads the lists that failed. */
+  retry: () => void
+}
+
 interface UseAvailableResourcesOptions {
   /** Chat can attach every folder family, so these lists also gate mention hydration. */
   includeFolderMentions?: boolean
@@ -116,7 +126,7 @@ const LOG_DROPDOWN_FILTERS = {
 export function useAvailableResources(
   workspaceId: string,
   options?: UseAvailableResourcesOptions
-): AvailableResources {
+): WorkspaceResources {
   const dashboardsEnabled = useFeatureFlag('dashboards')
   const testsEnabled = useFeatureFlag('workflow-tests')
   const enabled = options?.enabled ?? true
@@ -134,16 +144,16 @@ export function useAvailableResources(
   // Destructured without `= []` defaults on purpose: a literal default allocates a
   // fresh array every render while `data` is undefined (exactly the disabled state),
   // which would bust the group memo below on every render. Undefined is stable.
-  const { data: workflows, isPending: workflowsPending } = useWorkflows(workspaceId, {
+  const workflowsQuery = useWorkflows(workspaceId, {
     enabled: enabled && Boolean(workspaceId),
   })
-  const { data: tables, isPending: tablesPending } = useTablesList(workspaceId, 'active', {
+  const tablesQuery = useTablesList(workspaceId, 'active', {
     enabled: enabled && Boolean(workspaceId),
   })
-  const { data: dashboardData, isPending: dashboardsPending } = useWorkspaceDashboard(workspaceId, {
+  const dashboardQuery = useWorkspaceDashboard(workspaceId, {
     enabled: enabled && dashboardsEnabled && !excludeTypes?.includes('dashboard'),
   })
-  const { data: tests, isPending: testsPending } = useWorkflowTests(workspaceId, {
+  const testsQuery = useWorkflowTests(workspaceId, {
     enabled: enabled && testsEnabled && !excludeTypes?.includes('test'),
   })
   const {
@@ -154,30 +164,24 @@ export function useAvailableResources(
     limit: RECENT_FILE_LIMIT,
     enabled,
   })
-  const { data: knowledgeBases, isPending: knowledgeBasesPending } = useKnowledgeBasesQuery(
-    workspaceId,
-    { enabled: enabled && Boolean(workspaceId) }
-  )
-  const { data: folders, isPending: foldersPending } = useFolders(workspaceId, {
+  const knowledgeBasesQuery = useKnowledgeBasesQuery(workspaceId, {
     enabled: enabled && Boolean(workspaceId),
   })
-  const { data: tableFolders, isPending: tableFoldersPending } = useFolders(workspaceId, {
+  const foldersQuery = useFolders(workspaceId, {
+    enabled: enabled && Boolean(workspaceId),
+  })
+  const tableFoldersQuery = useFolders(workspaceId, {
     enabled: enabled && Boolean(workspaceId) && !excludeTypes?.includes('table'),
     resourceType: 'table',
   })
-  const { data: knowledgeBaseFolders, isPending: knowledgeBaseFoldersPending } = useFolders(
-    workspaceId,
-    {
-      enabled: enabled && Boolean(workspaceId) && !excludeTypes?.includes('knowledgebase'),
-      resourceType: 'knowledge_base',
-    }
-  )
-  const { data: fileFolders, isPending: fileFoldersPending } = useWorkspaceFileFolders(
-    workspaceId,
-    'active',
-    { enabled: enabled && Boolean(workspaceId) }
-  )
-  const { data: tasks, isPending: tasksPending } = useMothershipChats(workspaceId, {
+  const knowledgeBaseFoldersQuery = useFolders(workspaceId, {
+    enabled: enabled && Boolean(workspaceId) && !excludeTypes?.includes('knowledgebase'),
+    resourceType: 'knowledge_base',
+  })
+  const fileFoldersQuery = useWorkspaceFileFolders(workspaceId, 'active', {
+    enabled: enabled && Boolean(workspaceId),
+  })
+  const tasksQuery = useMothershipChats(workspaceId, {
     enabled: enabled && Boolean(workspaceId),
   })
   const integrationsIncluded = !excludeTypes?.includes('integration')
@@ -197,11 +201,21 @@ export function useAvailableResources(
       ),
     [getIntegrationAccess]
   )
-  const { data: logsData, isPending: logsPending } = useLogsList(
-    workspaceId,
-    LOG_DROPDOWN_FILTERS,
-    { enabled: enabled && Boolean(workspaceId) }
-  )
+  const logsQuery = useLogsList(workspaceId, LOG_DROPDOWN_FILTERS, {
+    enabled: enabled && Boolean(workspaceId),
+  })
+  const { data: workflows, isPending: workflowsPending } = workflowsQuery
+  const { data: tables, isPending: tablesPending } = tablesQuery
+  const { data: dashboardData, isPending: dashboardsPending } = dashboardQuery
+  const { data: tests, isPending: testsPending } = testsQuery
+  const { data: knowledgeBases, isPending: knowledgeBasesPending } = knowledgeBasesQuery
+  const { data: folders, isPending: foldersPending } = foldersQuery
+  const { data: tableFolders, isPending: tableFoldersPending } = tableFoldersQuery
+  const { data: knowledgeBaseFolders, isPending: knowledgeBaseFoldersPending } =
+    knowledgeBaseFoldersQuery
+  const { data: fileFolders, isPending: fileFoldersPending } = fileFoldersQuery
+  const { data: tasks, isPending: tasksPending } = tasksQuery
+  const { data: logsData, isPending: logsPending } = logsQuery
   const logs = useMemo(() => (logsData?.pages ?? []).flatMap((page) => page.logs), [logsData])
 
   /**
@@ -229,6 +243,35 @@ export function useAvailableResources(
       tasksPending ||
       logsPending ||
       (integrationsIncluded && integrationAccess.isPending))
+
+  const listQueries = [
+    workflowsQuery,
+    tablesQuery,
+    dashboardQuery,
+    testsQuery,
+    knowledgeBasesQuery,
+    foldersQuery,
+    tableFoldersQuery,
+    knowledgeBaseFoldersQuery,
+    fileFoldersQuery,
+    tasksQuery,
+    logsQuery,
+  ]
+  /** A failed list makes the menu say why over a `Try again` row, never read as empty. */
+  const isError =
+    enabled &&
+    Boolean(workspaceId) &&
+    (listQueries.some((query) => query.isError) ||
+      (integrationsIncluded && Boolean(integrationAccess.availabilityError)))
+  const retryRef = useRef(noop)
+  useEffect(() => {
+    retryRef.current = () => {
+      for (const query of listQueries) if (query.isError) void query.refetch()
+      if (integrationAccess.availabilityError) integrationAccess.refetchAvailability()
+    }
+  })
+  /** Re-reads only the lists that failed; stable, so the result memo below holds. */
+  const retry = useCallback(() => retryRef.current(), [])
 
   const groups = useMemo(() => {
     if (!enabled) return NO_RESOURCE_GROUPS
@@ -320,14 +363,13 @@ export function useAvailableResources(
         type: 'log' as const,
         items: logs.map((log) => {
           const workflowName = log.workflow?.name ?? log.workflowId ?? 'Unknown'
-          const when = formatDate(log.createdAt)
           return {
             id: log.id,
-            name: `${workflowName} · ${when.compact}`,
+            name: `${workflowName} · ${formatDayTime(log.createdAt)}`,
             mentionFamily: getResourceConfig('log').label,
             executionId: log.executionId ?? undefined,
             workflowName,
-            time: when.relative,
+            time: formatRelativeTime(log.createdAt),
             status: log.status,
           }
         }),
@@ -399,7 +441,7 @@ export function useAvailableResources(
   // consumers' downstream memos still key on them; only this wrapper changes
   // when hydration settles.
   return useMemo(
-    () => ({ groups, structureFolders, isHydrating }),
-    [groups, structureFolders, isHydrating]
+    () => ({ groups, structureFolders, isHydrating, isError, retry }),
+    [groups, structureFolders, isHydrating, isError, retry]
   )
 }

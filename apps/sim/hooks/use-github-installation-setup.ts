@@ -3,22 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import type { StartGitHubSearchSetupBody } from '@/lib/api/contracts/knowledge/github-setup'
 import {
   credentialGroupOAuthCompletionChannel,
   isCredentialGroupOAuthFailure,
 } from '@/lib/credential-groups/oauth-completion'
 import { isDesktopApp } from '@/lib/desktop'
-import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { resolveGitHubSetupUrl } from '@/lib/knowledge/github-setup-navigation'
 import {
   isGitHubSetupTerminalError,
   useCancelGitHubSearchSetup,
+  useConnectDesktopGitHubSetup,
   useGitHubSearchSetup,
   useStartGitHubSearchSetup,
 } from '@/hooks/queries/github-search-setup'
-import { fetchOAuthCredentials, oauthCredentialKeys } from '@/hooks/queries/oauth/credentials'
+import { oauthCredentialKeys } from '@/hooks/queries/oauth/credentials'
 import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
 
 interface GitHubInstallationSetupProps {
@@ -34,35 +34,7 @@ export function useGitHubInstallationSetup({
   const active = useRef<{ setupId: string; tab: Window } | null>(null)
   const nativeAbort = useRef<AbortController | null>(null)
   const client = useQueryClient()
-  const nativeConnection = useMutation({
-    mutationFn: async ({
-      body,
-      signal,
-    }: {
-      body: StartGitHubSearchSetupBody
-      signal: AbortSignal
-    }) => {
-      const result = await connectDesktopSource({ kind: 'github-setup', body }, signal)
-      const credentials = await fetchOAuthCredentials(
-        { providerId: 'github-repositories', organizationId: body.organizationId },
-        signal
-      )
-      signal.throwIfAborted()
-      if (
-        !result.credentialId ||
-        !credentials.some((credential) => credential.id === result.credentialId)
-      )
-        throw new Error('GitHub is not available for this source. Try connecting again.')
-      await Promise.all([
-        client.invalidateQueries({ queryKey: oauthCredentialKeys.lists() }),
-        client.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(body.organizationId),
-        }),
-      ])
-      signal.throwIfAborted()
-      return result.credentialId
-    },
-  })
+  const nativeConnection = useConnectDesktopGitHubSetup()
   const { mutateAsync: startNative, isPending: nativePending } = nativeConnection
   const checking = useRef<string | null>(null)
   const callback = useRef(onConnected)
@@ -220,7 +192,7 @@ export function useGitHubInstallationSetup({
           callback.current(credentialId)
         } catch (failure) {
           if (!controller.signal.aborted)
-            setError(getErrorMessage(failure, 'Failed to connect GitHub. Try again.'))
+            setError(getErrorMessage(failure, "Couldn't connect GitHub. Try again."))
         } finally {
           if (nativeAbort.current === controller) nativeAbort.current = null
         }
@@ -250,7 +222,7 @@ export function useGitHubInstallationSetup({
         tab.close()
         active.current = null
         setSetupId(undefined)
-        setError(getErrorMessage(failure, 'Failed to connect GitHub. Try again.'))
+        setError(getErrorMessage(failure, "Couldn't connect GitHub. Try again."))
         void cancelSetup({ organizationId, setupId: id }).catch(() => undefined)
       }
     },

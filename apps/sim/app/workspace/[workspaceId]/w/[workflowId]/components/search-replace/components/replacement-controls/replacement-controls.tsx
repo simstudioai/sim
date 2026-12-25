@@ -9,6 +9,8 @@ interface ReplacementControlsProps {
   usesResourceReplacement: boolean
   eligibleCount: number
   disabled?: boolean
+  /** Why the replace buttons are disabled, when a temporary state does it. */
+  disabledReason?: string
   isApplying?: boolean
   canReplaceActive: boolean
   canReplaceAll: boolean
@@ -25,6 +27,7 @@ export function ReplacementControls({
   usesResourceReplacement,
   eligibleCount,
   disabled,
+  disabledReason,
   isApplying,
   canReplaceActive,
   canReplaceAll,
@@ -43,11 +46,11 @@ export function ReplacementControls({
           }))}
           value={replacement}
           onChange={onReplacementChange}
-          placeholder='Choose replacement...'
+          placeholder='Select replacement'
           searchable
           onSearchChange={onReplacementSearchChange}
-          searchPlaceholder='Search resources...'
-          emptyMessage='No replacements found'
+          searchPlaceholder='Search resources…'
+          emptyMessage='No matching replacements'
           disabled={disabled || compatibleResourceOptions.length === 0}
         />
       ) : (
@@ -60,25 +63,26 @@ export function ReplacementControls({
       )}
 
       <div className='flex items-center justify-between gap-2 max-md:flex-wrap'>
-        <span className='text-xs text-[var(--text-muted)]'>
+        <span className='text-caption text-[var(--text-muted)]'>
           {eligibleCount} replaceable match{eligibleCount === 1 ? '' : 'es'}
         </span>
         <div className='flex shrink-0 gap-1.5 max-md:ml-auto'>
           <Button
-            className='h-8 text-xs max-md:pointer-coarse:min-h-11'
-            variant='default'
+            className='max-md:pointer-coarse:min-h-11'
             disabled={disabled || isApplying || !canReplaceActive}
+            disabledReason={disabled ? disabledReason : undefined}
             onClick={onReplaceActive}
           >
             Replace
           </Button>
           <Button
-            className='h-8 text-xs max-md:pointer-coarse:min-h-11'
+            className='max-md:pointer-coarse:min-h-11'
             variant='active'
             disabled={disabled || isApplying || !canReplaceAll}
+            disabledReason={disabled ? disabledReason : undefined}
             onClick={onReplaceAll}
           >
-            {isApplying ? 'Replacing...' : 'Replace all'}
+            {isApplying ? 'Replacing…' : 'Replace all'}
           </Button>
         </div>
       </div>

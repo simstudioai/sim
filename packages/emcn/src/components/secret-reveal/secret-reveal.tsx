@@ -18,10 +18,9 @@
  */
 'use client'
 
-import { useCopyToClipboard } from '../../hooks/use-copy-to-clipboard'
-import { Button, Check, Duplicate } from '../../index'
 import { cn } from '../../lib/cn'
 import { chipFieldSurfaceClass, chipFieldTextClass } from '../chip/chrome'
+import { CopyButton } from '../copy-button/copy-button'
 
 const REDACTED_DOTS = '••••••••••••••••••••••••••••••••'
 
@@ -34,22 +33,12 @@ export interface SecretRevealProps {
 }
 
 export function SecretReveal({ value, className, redacted = false }: SecretRevealProps) {
-  const { copied, copy } = useCopyToClipboard()
   const isHidden = redacted || !value
-
-  const handleCopy = () => {
-    if (isHidden || !value) return
-    copy(value)
-  }
 
   return (
     <div
       data-sim-extension-ignore
-      className={cn(
-        'flex h-[30px] w-full items-center gap-1.5 px-2',
-        chipFieldSurfaceClass,
-        className
-      )}
+      className={cn('flex h-7.5 w-full items-center gap-2 px-2', chipFieldSurfaceClass, className)}
     >
       <code
         className={cn(
@@ -60,12 +49,7 @@ export function SecretReveal({ value, className, redacted = false }: SecretRevea
       >
         {isHidden ? REDACTED_DOTS : value}
       </code>
-      {!isHidden && (
-        <Button variant='ghost' size='icon' className='shrink-0' onClick={handleCopy}>
-          {copied ? <Check className='size-[14px]' /> : <Duplicate className='size-[14px]' />}
-          <span className='sr-only'>Copy to clipboard</span>
-        </Button>
-      )}
+      {!redacted && value && <CopyButton value={value} />}
     </div>
   )
 }

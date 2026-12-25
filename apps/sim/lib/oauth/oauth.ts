@@ -1935,20 +1935,20 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
             {
               id: 'environment',
               label: 'Environment',
-              placeholder: 'Select an Intuit environment',
+              placeholder: 'Select Intuit environment',
               secret: false,
               options: [
                 { value: 'sandbox', label: 'Sandbox' },
                 { value: 'production', label: 'Production' },
               ],
-              hint: 'Use the environment that matches the credentials in your Intuit app.',
+              hint: 'Use the environment that matches the credentials in your Intuit app',
             },
             {
               id: 'webhookVerifierToken',
               label: 'Webhook verifier token',
               placeholder: 'Enter your Intuit app webhook verifier token',
               secret: true,
-              hint: 'Used only to authenticate QuickBooks webhook triggers for this Intuit app.',
+              hint: 'Used only to authenticate QuickBooks webhook triggers for this Intuit app',
             },
           ],
         },

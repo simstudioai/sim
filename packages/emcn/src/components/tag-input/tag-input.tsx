@@ -17,21 +17,7 @@
  *   onRemove={(value, index) => {
  *     setItems(prev => prev.filter((_, i) => i !== index))
  *   }}
- *   placeholder="Enter emails"
- * />
- * ```
- *
- * @example With file input enabled
- * ```tsx
- * <TagInput
- *   items={items}
- *   onAdd={handleAdd}
- *   onRemove={handleRemove}
- *   fileInputOptions={{
- *     enabled: true,
- *     accept: '.csv,.txt',
- *     extractValues: (text) => text.match(/[\w.-]+@[\w.-]+\.\w+/g) || [],
- *   }}
+ *   placeholder="you@company.com"
  * />
  * ```
  */
@@ -39,10 +25,11 @@
 
 import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { Paperclip, Plus, X } from '../../icons'
+import { Plus, X } from '../../icons'
 import { cn } from '../../lib/cn'
 import { handleKeyboardActivation } from '../../lib/keyboard'
-import { ChipTag, chipTagVariants } from '../chip-tag/chip-tag'
+import { Badge, badgeVariants } from '../badge/badge'
+import { fieldOutlineClass, focusRingOutsetClass } from '../chip/chrome'
 import { Tooltip } from '../tooltip/tooltip'
 
 /**
@@ -52,7 +39,7 @@ import { Tooltip } from '../tooltip/tooltip'
  * - `default` matches the standard Input component styling for consistent height.
  *   Like `ChipInput`, it shows no focus ring — the surface stays calm and the
  *   caret carries focus.
- * - `block` matches the multi-row "Description" textarea pattern: larger radius,
+ * - `block` matches the multi-row "Description" textarea pattern:
  *   top-aligned items, and taller min-height — for use inside
  *   form sections where the tag input visually pairs with textarea fields.
  *   Uses `content-start` so wrapped flex lines pack tightly at `h-5` (20px) row
@@ -61,14 +48,12 @@ import { Tooltip } from '../tooltip/tooltip'
  *   `max-h` scrolls vertically.
  */
 const tagInputVariants = cva(
-  'flex w-full cursor-text flex-wrap gap-2 overflow-y-auto border border-[var(--border-1)] bg-[var(--surface-5)] px-2 transition-colors',
+  'flex w-full cursor-text flex-wrap gap-2 overflow-y-auto border border-[var(--border-control)] bg-[var(--surface-2)] px-2 transition-colors',
   {
     variants: {
       variant: {
-        default:
-          'items-center rounded-sm py-1.5 focus-within:outline-hidden dark:bg-[var(--surface-5)]',
-        block:
-          'min-h-[112px] content-start items-start rounded-lg py-2 focus-within:outline-hidden dark:bg-[var(--surface-4)]',
+        default: 'items-center rounded-lg py-1.5',
+        block: 'min-h-[112px] content-start items-start rounded-lg py-2',
       },
     },
     defaultVariants: {
@@ -91,22 +76,6 @@ export interface TagItem {
 }
 
 /**
- * Options for enabling file input functionality.
- */
-interface FileInputOptions {
-  /** Whether file input is enabled */
-  enabled: boolean
-  /** Accepted file types (default: '.csv,.txt,text/csv,text/plain') */
-  accept?: string
-  /** Icon component to render (default: Paperclip) */
-  icon?: React.ComponentType<{ className?: string }>
-  /** Extract values from file content. Each extracted value will be passed to onAdd. */
-  extractValues?: (text: string) => string[]
-  /** Tooltip text for the file input button */
-  tooltip?: string
-}
-
-/**
  * Props for the TagInput component.
  */
 interface TagInputProps extends VariantProps<typeof tagInputVariants> {
@@ -117,7 +86,7 @@ interface TagInputProps extends VariantProps<typeof tagInputVariants> {
    * Return true if the value was valid and added, false if invalid.
    */
   onAdd: (value: string) => boolean
-  /** Batch counterpart used by paste/file import to avoid one render per value. */
+  /** Batch counterpart used by paste to avoid one render per value. */
   onAddMany?: (values: string[]) => void
   /** Callback when a tag is removed (receives value, index, and isValid) */
   onRemove: (value: string, index: number, isValid: boolean) => void
@@ -146,10 +115,6 @@ interface TagInputProps extends VariantProps<typeof tagInputVariants> {
   autoFocus?: boolean
   /** Custom keys that trigger tag addition (defaults to Enter, comma, space) */
   triggerKeys?: string[]
-  /** Optional render function for tag suffix content */
-  renderTagSuffix?: (value: string, index: number) => React.ReactNode
-  /** Options for enabling file input (drag/drop and file picker) */
-  fileInputOptions?: FileInputOptions
 }
 
 interface TagInputTagProps {
@@ -157,7 +122,6 @@ interface TagInputTagProps {
   index: number
   onRemove: TagInputProps['onRemove']
   disabled: boolean
-  suffix?: React.ReactNode
 }
 
 const TagInputTag = React.memo(function TagInputTag({
@@ -165,7 +129,6 @@ const TagInputTag = React.memo(function TagInputTag({
   index,
   onRemove,
   disabled,
-  suffix,
 }: TagInputTagProps) {
   const handleRemove = React.useCallback(() => {
     onRemove(item.value, index, item.isValid)
@@ -174,10 +137,9 @@ const TagInputTag = React.memo(function TagInputTag({
   const showError = !item.isValid && !!item.error
 
   const tag = (
-    <ChipTag
-      variant='invite'
-      invalid={!item.isValid}
-      className='max-w-full min-w-0 bg-[var(--surface-6)] shadow-none dark:bg-[var(--surface-3)]'
+    <Badge
+      variant={item.isValid ? 'field' : 'red'}
+      className='max-w-full min-w-0'
       rightIcon={disabled ? undefined : X}
       onRightIconClick={disabled ? undefined : handleRemove}
       rightIconLabel={`Remove ${item.value}`}
@@ -186,8 +148,7 @@ const TagInputTag = React.memo(function TagInputTag({
         {item.value}
       </span>
       {showError && <span className='sr-only'>{item.error}</span>}
-      {suffix}
-    </ChipTag>
+    </Badge>
   )
 
   if (!showError) return tag
@@ -217,7 +178,7 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
       onAddMany,
       onRemove,
       onInputChange,
-      placeholder = 'Enter values',
+      placeholder,
       placeholderWithTags = 'Add another',
       disabled = false,
       className,
@@ -227,102 +188,22 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
       name,
       autoFocus = false,
       triggerKeys = ['Enter', ',', ' '],
-      renderTagSuffix,
-      fileInputOptions,
       variant,
     },
     ref
   ) => {
     const effectiveMaxHeight = maxHeight ?? (variant === 'block' ? 'max-h-48' : 'max-h-32')
     const [inputValue, setInputValue] = React.useState('')
-    const [isDragging, setIsDragging] = React.useState(false)
     const internalRef = React.useRef<HTMLInputElement>(null)
-    const fileInputRef = React.useRef<HTMLInputElement>(null)
     const inputRef = (ref as React.RefObject<HTMLInputElement>) || internalRef
 
     const hasItems = items.length > 0
-    const fileInputEnabled = fileInputOptions?.enabled ?? false
-    const FileIcon = fileInputOptions?.icon ?? Paperclip
-    const fileAccept = fileInputOptions?.accept ?? '.csv,.txt,text/csv,text/plain'
 
     React.useEffect(() => {
       if (autoFocus && inputRef.current) {
         inputRef.current.focus()
       }
     }, [autoFocus, inputRef])
-
-    const handleFileContent = React.useCallback(
-      async (file: File) => {
-        try {
-          const text = await file.text()
-          const extractValues = fileInputOptions?.extractValues
-          if (extractValues) {
-            const values = extractValues(text)
-            if (onAddMany) onAddMany(values)
-            else values.forEach((value) => onAdd(value))
-          }
-        } catch {}
-      },
-      [fileInputOptions?.extractValues, onAdd, onAddMany]
-    )
-
-    const handleDragOver = React.useCallback(
-      (e: React.DragEvent) => {
-        if (!fileInputEnabled) return
-        e.preventDefault()
-        e.stopPropagation()
-        e.dataTransfer.dropEffect = 'copy'
-        setIsDragging(true)
-      },
-      [fileInputEnabled]
-    )
-
-    const handleDragLeave = React.useCallback(
-      (e: React.DragEvent) => {
-        if (!fileInputEnabled) return
-        e.preventDefault()
-        e.stopPropagation()
-        setIsDragging(false)
-      },
-      [fileInputEnabled]
-    )
-
-    const handleDrop = React.useCallback(
-      async (e: React.DragEvent) => {
-        if (!fileInputEnabled) return
-        e.preventDefault()
-        e.stopPropagation()
-        setIsDragging(false)
-
-        const files = Array.from(e.dataTransfer.files)
-        const acceptPatterns = fileAccept.split(',').map((p) => p.trim().toLowerCase())
-
-        const validFiles = files.filter((f) => {
-          const ext = `.${f.name.split('.').pop()?.toLowerCase()}`
-          const type = f.type.toLowerCase()
-          return acceptPatterns.some((pattern) => pattern === ext || pattern === type)
-        })
-
-        for (const file of validFiles) {
-          await handleFileContent(file)
-        }
-      },
-      [fileInputEnabled, fileAccept, handleFileContent]
-    )
-
-    const handleFileInputChange = React.useCallback(
-      async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const files = e.target.files
-        if (!files) return
-
-        for (const file of Array.from(files)) {
-          await handleFileContent(file)
-        }
-
-        e.target.value = ''
-      },
-      [handleFileContent]
-    )
 
     const handleKeyDown = React.useCallback(
       (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -379,37 +260,13 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
       <div
         role='group'
         aria-label='Tag input'
-        className={cn(
-          tagInputVariants({ variant }),
-          effectiveMaxHeight,
-          'relative',
-          fileInputEnabled && 'pr-7',
-          isDragging && 'border-dashed border-[var(--border)] bg-[var(--surface-5)]',
-          className
-        )}
+        className={cn(tagInputVariants({ variant }), effectiveMaxHeight, className)}
         onClick={handleContainerClick}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return
           handleKeyboardActivation(event, handleContainerClick)
         }}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
       >
-        {fileInputEnabled && (
-          <input
-            ref={fileInputRef}
-            type='file'
-            accept={fileAccept}
-            onChange={handleFileInputChange}
-            className='hidden'
-          />
-        )}
-        {isDragging && (
-          <div className='absolute inset-0 flex items-center justify-center rounded-sm bg-[color-mix(in_srgb,var(--surface-5)_90%,transparent)]'>
-            <span className='text-small text-[var(--text-tertiary)]'>Drop file here</span>
-          </div>
-        )}
         {items.map((item, index) => (
           <TagInputTag
             key={`item-${index}`}
@@ -417,17 +274,12 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
             index={index}
             onRemove={onRemove}
             disabled={disabled}
-            suffix={item.isValid ? renderTagSuffix?.(item.value, index) : undefined}
           />
         ))}
         <div
           className={cn(
             'flex h-5 max-w-full min-w-0 items-center',
-            inputValue.trim() &&
-              cn(
-                chipTagVariants({ variant: 'invite' }),
-                'max-w-full min-w-0 bg-[var(--surface-6)] shadow-none dark:bg-[var(--surface-3)]'
-              )
+            inputValue.trim() && cn(badgeVariants({ variant: 'field' }), 'max-w-full min-w-0')
           )}
         >
           <div className='relative inline-flex h-5 max-w-full min-w-0 items-center overflow-hidden'>
@@ -455,7 +307,8 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
               placeholder={hasItems ? placeholderWithTags : placeholder}
               size={hasItems ? placeholderWithTags?.length || 10 : placeholder?.length || 12}
               className={cn(
-                'appearance-none border-none bg-transparent align-middle font-sans outline-hidden placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50',
+                'appearance-none border-none bg-transparent align-middle font-sans placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-40',
+                fieldOutlineClass,
                 inputValue.trim()
                   ? 'absolute top-0 left-0 size-full p-0 text-sm leading-5 text-inherit'
                   : 'h-5 w-auto min-w-0 p-0 text-sm leading-5 text-[var(--text-body)]',
@@ -482,34 +335,17 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
                   inputRef.current?.focus()
                 }
               }}
-              className='relative flex shrink-0 items-center opacity-80 transition-opacity before:absolute before:inset-[-10px] before:content-[""] focus:outline-hidden hover-hover:opacity-100'
+              className={cn(
+                'relative flex shrink-0 items-center rounded-sm opacity-80 transition-opacity before:absolute before:inset-[-10px] before:content-[""] hover-hover:opacity-100',
+                focusRingOutsetClass
+              )}
               disabled={disabled}
               aria-label='Add tag'
             >
-              <Plus className='size-[14px]' />
+              <Plus className='size-3.5' />
             </button>
           )}
         </div>
-        {fileInputEnabled && !disabled && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type='button'
-                onClick={(e) => {
-                  e.stopPropagation()
-                  fileInputRef.current?.click()
-                }}
-                className='absolute right-2 bottom-[9px] -m-1.5 p-1.5 text-[var(--text-tertiary)] transition-colors hover-hover:text-[var(--text-secondary)]'
-                aria-label={fileInputOptions?.tooltip ?? 'Upload file'}
-              >
-                <FileIcon className='size-3.5' />
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              {fileInputOptions?.tooltip ?? 'Upload file'}
-            </Tooltip.Content>
-          </Tooltip.Root>
-        )}
       </div>
     )
   }

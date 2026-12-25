@@ -1,30 +1,31 @@
 'use client'
 
-import { Chip, ChipDropdown, ChipSwitch, ChipTag, toast } from '@sim/emcn'
+import type { ReactNode } from 'react'
+import { ActivityRow, Badge, ChipDropdown, EmptyLine, Switch } from '@sim/emcn'
+import { formatDate } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
 import { AccessRequestReview } from '@/components/access-requests/access-request-review'
 import {
   accessRequestUrlOptions,
   accessReviewSearchParams,
+  organizationAccessRequestIdParam,
 } from '@/components/access-requests/search-params'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
+import { QueryLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/lib/access-requests/constants'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
-import {
-  ACCESS_REQUEST_PAGE_SIZE,
   useAccessRequestSettings,
-  useOrganizationAccessRequests,
+  useOrganizationAccessRequestPages,
   useUpdateAccessRequestSettings,
 } from '@/hooks/queries/access-requests'
 import { useDebounce } from '@/hooks/use-debounce'
@@ -33,175 +34,150 @@ import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 interface OrganizationAccessRequestsProps {
   organizationId: string
   actions?: SettingsAction[]
+  /** The page's view tabs, under the title. */
+  tabs?: ReactNode
 }
+
+const STATUS_OPTIONS = [
+  { value: 'pending', label: 'Pending' },
+  { value: 'fulfilled', label: ACCESS_REQUEST_STATUS_LABELS.fulfilled },
+  { value: 'declined', label: 'Declined' },
+  { value: 'cancelled', label: 'Cancelled' },
+  { value: 'closed', label: 'Closed' },
+  { value: 'all', label: 'All requests' },
+]
 
 export function OrganizationAccessRequests({
   organizationId,
   actions,
+  tabs,
 }: OrganizationAccessRequestsProps) {
   const [params, setParams] = useQueryStates(accessReviewSearchParams, {
     ...accessRequestUrlOptions,
   })
+  const requestView = useSettingsSubview({ idParam: organizationAccessRequestIdParam.key })
   const searchTerm = params['request-search']
   const setSearchTerm = useDebouncedSearchSetter((value, options) =>
-    setParams({ 'request-search': value, 'request-page': 0 }, options)
+    setParams({ 'request-search': value }, options)
   )
   const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS)
   const searchPending = searchTerm.trim() !== debouncedSearch
-  const page = params['request-page']
-  const requests = useOrganizationAccessRequests(
-    organizationId,
-    page * ACCESS_REQUEST_PAGE_SIZE,
-    params['request-status'],
-    debouncedSearch
-  )
+  const status = params['request-status']
+  const requests = useOrganizationAccessRequestPages(organizationId, status, debouncedSearch)
+  const requestsBlocked = isBlockingQueryError(requests)
+  const requestPages = requestsBlocked ? undefined : requests.data
+  const requestsError = <QueryLoadError query={requests} fallback="Couldn't load requests" />
   const settings = useAccessRequestSettings(organizationId)
   const updateSettings = useUpdateAccessRequestSettings(organizationId)
-  const status = params['request-status']
   const requestLabel =
     status === 'all' ? 'Requests' : `${ACCESS_REQUEST_STATUS_LABELS[status]} requests`
-  const requestCount = !searchPending && !requests.isError ? requests.data?.total : undefined
 
-  const content = (
-    <div className='flex flex-col gap-7'>
-      {settings.isPending ? (
-        <SettingsEmptyState variant='inline'>Loading request settings...</SettingsEmptyState>
-      ) : settings.isError ? (
-        <SettingsQueryErrorState
-          variant='inline'
-          error={settings.error}
-          fallback='Failed to load request settings'
-          isRetrying={settings.isFetching}
-          onRetry={() => void settings.refetch()}
-        />
-      ) : (
-        <SettingsResourceRow
-          title='Allow requests'
-          description={
-            settings.data.allowRequests === false
-              ? 'New requests and approvals are paused. You can still decline pending requests.'
-              : undefined
-          }
-          trailing={
-            <ChipSwitch
-              aria-label='Allow requests'
-              size='compact'
-              options={[
-                { value: 'enabled', label: 'Enabled' },
-                { value: 'paused', label: 'Paused' },
-              ]}
-              value={settings.data.allowRequests ? 'enabled' : 'paused'}
-              onChange={(value) =>
-                updateSettings.mutate(value === 'enabled', {
-                  onError: (error) => toast.error(error.message),
-                })
-              }
-              disabled={updateSettings.isPending}
-            />
-          }
-        />
-      )}
-      <SettingsSection
-        label={requestCount === undefined ? requestLabel : `${requestLabel} (${requestCount})`}
-        action={
+  return (
+    <SettingsPanel
+      actions={actions}
+      search={{
+        value: searchTerm,
+        onChange: setSearchTerm,
+        placeholder: 'Search requests…',
+        maxLength: ACCESS_REQUEST_MAX_SEARCH_LENGTH,
+        trailing: (
           <ChipDropdown
-            value={params['request-status']}
+            value={status}
             onChange={(value) =>
-              void setParams({
-                'request-status': value as (typeof params)['request-status'],
-                'request-page': 0,
-              })
+              void setParams({ 'request-status': value as (typeof params)['request-status'] })
             }
-            options={[
-              { value: 'pending', label: 'Pending' },
-              { value: 'fulfilled', label: ACCESS_REQUEST_STATUS_LABELS.fulfilled },
-              { value: 'declined', label: 'Declined' },
-              { value: 'cancelled', label: 'Cancelled' },
-              { value: 'closed', label: 'Closed' },
-              { value: 'all', label: 'All requests' },
-            ]}
+            options={STATUS_OPTIONS}
             aria-label='Filter request status'
+            variant='ghost'
           />
-        }
-      >
-        {searchPending || requests.isPending ? (
-          <SettingsEmptyState variant='inline'>
-            <span role='status'>Loading requests...</span>
-          </SettingsEmptyState>
-        ) : requests.isError ? (
-          <SettingsQueryErrorState
-            variant='inline'
-            error={requests.error}
-            fallback='Failed to load requests'
-            isRetrying={requests.isFetching}
-            onRetry={() => void requests.refetch()}
-          />
-        ) : (
-          <div className={RESOURCE_LIST_STACK}>
-            {requests.data.requests.length === 0 && (
-              <SettingsEmptyState variant='inline'>
-                {debouncedSearch
-                  ? 'No requests found'
+        ),
+      }}
+      tabs={tabs}
+    >
+      {/* The list waits for the policy read, so nothing moves when it lands. */}
+      {settings.isPending ? null : (
+        <>
+          {!settings.data ? (
+            <QueryLoadError query={settings} fallback="Couldn't load request settings" />
+          ) : (
+            <SettingsSection label='Policy'>
+              <SettingsRow
+                label='Allow requests'
+                htmlFor='allow-access-requests'
+                description={
+                  settings.data.allowRequests === false
+                    ? 'New requests and approvals are paused; pending requests can still be declined'
+                    : undefined
+                }
+              >
+                <Switch
+                  id='allow-access-requests'
+                  checked={settings.data.allowRequests}
+                  onCheckedChange={(checked) =>
+                    updateSettings.mutate(checked, {
+                      onError: (error) => toastError("Couldn't update request settings", error),
+                    })
+                  }
+                  disabled={updateSettings.isPending}
+                />
+              </SettingsRow>
+            </SettingsSection>
+          )}
+          {debouncedSearch &&
+          !searchPending &&
+          requestPages?.pages.every((page) => page.requests.length === 0) &&
+          !requests.hasNextPage ? (
+            <EmptyLine>No matching requests</EmptyLine>
+          ) : (
+            <SettingsList
+              title={requestLabel}
+              empty={
+                searchPending || requests.isPending
+                  ? null
                   : status === 'pending'
                     ? 'No pending requests'
                     : status === 'all'
                       ? 'No requests yet'
-                      : `No ${ACCESS_REQUEST_STATUS_LABELS[status].toLowerCase()} requests`}
-              </SettingsEmptyState>
-            )}
-            {requests.data.requests.map((request) => (
-              <SettingsResourceRow
-                key={request.id}
-                title={request.targetLabel}
-                description={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${new Date(request.createdAt).toLocaleDateString()}`}
-                badge={
-                  <ChipTag variant='gray'>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</ChipTag>
-                }
-                onClick={() => void setParams({ 'request-id': request.id }, { history: 'push' })}
-                clickLabel={`Review ${request.targetLabel} request from ${request.requester.name || request.requester.email}`}
-              />
-            ))}
-          </div>
-        )}
-        {!searchPending && (page > 0 || requests.data?.hasMore) && (
-          <div className='mt-5 flex items-center justify-between'>
-            <Chip
-              disabled={page === 0 || requests.isFetching}
-              onClick={() => void setParams({ 'request-page': page - 1 })}
+                      : `No ${ACCESS_REQUEST_STATUS_LABELS[status].toLowerCase()} requests`
+              }
+              status={requestsBlocked && !searchPending ? requestsError : undefined}
             >
-              Previous
-            </Chip>
-            <span className='text-sm text-[var(--text-muted)]'>Page {page + 1}</span>
-            <Chip
-              disabled={!requests.data?.hasMore || requests.isFetching}
-              onClick={() => void setParams({ 'request-page': page + 1 })}
-            >
-              Next
-            </Chip>
-          </div>
-        )}
-      </SettingsSection>
-      {params['request-id'] && (
+              {!searchPending &&
+                requestPages?.pages
+                  .flatMap((page) => page.requests)
+                  .map((request) => (
+                    <ActivityRow
+                      key={request.id}
+                      title={request.targetLabel}
+                      detail={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${formatDate(new Date(request.createdAt))}`}
+                      textMetadata={<Badge>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</Badge>}
+                      onOpen={() => requestView.open(request.id)}
+                    />
+                  ))}
+            </SettingsList>
+          )}
+          {!searchPending &&
+            !requestsBlocked &&
+            requests.isError &&
+            !requests.isFetchNextPageError &&
+            requestsError}
+          {!searchPending && (
+            <SettingsListPagination
+              {...requests}
+              hasNextPage={!requestsBlocked && requests.hasNextPage}
+              fallback="Couldn't load more requests"
+            />
+          )}
+        </>
+      )}
+      {requestView.id && (
         <AccessRequestReview
-          key={params['request-id']}
+          key={requestView.id}
           organizationId={organizationId}
-          requestId={params['request-id']}
-          onClose={() => void setParams({ 'request-id': null })}
+          requestId={requestView.id}
+          onClose={() => requestView.close()}
         />
       )}
-    </div>
-  )
-
-  const search = {
-    value: searchTerm,
-    onChange: setSearchTerm,
-    placeholder: 'Search requests...',
-    maxLength: ACCESS_REQUEST_MAX_SEARCH_LENGTH,
-  }
-
-  return (
-    <SettingsPanel actions={actions} search={search}>
-      {content}
     </SettingsPanel>
   )
 }

@@ -1,32 +1,26 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipLink, Send, toast } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { ChipConfirmModal, toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
+import { DetailsPage } from '@/components/details-header/details-header'
+import { EmptyState } from '@/components/empty-state/empty-state'
+import { AgentSkillsIcon } from '@/components/icons'
 import { AddPeopleModal } from '@/components/permissions'
-import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
-import {
-  CredentialDetailHeading,
-  CredentialDetailLayout,
-  UnsavedChangesModal,
-  useUnsavedChangesGuard,
-} from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { SkillTile } from '@/app/workspace/[workspaceId]/components/skill-tile'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { QueryLoadError } from '@/components/resource-states'
+import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
+import { readableData } from '@/lib/api/client/errors'
+import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail'
+import { deleteAction, shareAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SkillEditorsCard } from '@/app/workspace/[workspaceId]/skills/[skillId]/components/skill-editors-card'
 import {
-  type SkillFieldErrors,
   SkillFields,
+  useSkillDraft,
 } from '@/app/workspace/[workspaceId]/skills/components/skill-fields'
 import { useSkillEditorsController } from '@/app/workspace/[workspaceId]/skills/components/skill-members'
-import {
-  isSkillNameConflictError,
-  parseSkillMarkdown,
-  validateSkillName,
-} from '@/app/workspace/[workspaceId]/skills/components/utils'
 import { useDeleteSkill, useSkills, useUpdateSkill } from '@/hooks/queries/skills'
 
 const logger = createLogger('SkillDetail')
@@ -37,16 +31,17 @@ interface SkillDetailProps {
 }
 
 /**
- * Full-page skill detail, mirroring the integration credential detail surface:
- * a fixed action bar (Share / Delete / Discard / Save), a heading, editable Name /
- * Description / Content sections, and the Skill Editors roster. Non-editors
- * and built-in template skills render read-only.
+ * Full-page skill detail: Back, the skill with its commands (Share, Discard, Save, then Delete),
+ * its editable Details, and the Skill editors roster. Non-editors and
+ * built-in template skills render read-only; commands pause while the connection is down.
  */
 export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   const router = useRouter()
   const skillsHref = `/workspace/${workspaceId}/skills`
 
-  const { data: skills = [], isPending, isPlaceholderData } = useSkills(workspaceId)
+  const skillsQuery = useSkills(workspaceId)
+  const { isPending, isPlaceholderData } = skillsQuery
+  const skills = readableData(skillsQuery) ?? []
   // `keepPreviousData` carries the old cache entry across a workspace-id change,
   // so another workspace's list can read as success with no match — treat that as
   // loading so the detail never flashes "Skill not found"
@@ -63,82 +58,50 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   })
   const canEdit = !isBuiltin && !!skill?.canEdit
 
-  const [nameDraft, setNameDraft] = useState('')
-  const [descriptionDraft, setDescriptionDraft] = useState('')
-  const [contentDraft, setContentDraft] = useState('')
-  /** Bumped to remount the seed-once rich Content editor on programmatic sets. */
-  const [contentSeed, setContentSeed] = useState(0)
-  const [errors, setErrors] = useState<SkillFieldErrors>({})
+  const draftState = useSkillDraft()
+  const { draft } = draftState
   const [shareOpen, setShareOpen] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [prevSkillId, setPrevSkillId] = useState<string | null>(null)
 
-  /** Applies a full skill shape to all three drafts and remounts the Content editor. */
-  const seedDrafts = (source: { name: string; description: string; content: string }) => {
-    setNameDraft(source.name)
-    setDescriptionDraft(source.description)
-    setContentDraft(source.content)
-    setErrors({})
-    setContentSeed((seed) => seed + 1)
-  }
-
-  // Seed drafts when the skill first resolves (or the route id changes); a
+  // Seed the draft when the skill first resolves (or the route id changes); a
   // background refetch of the same skill must not clobber an in-progress edit.
   if (skill && skill.id !== prevSkillId) {
     setPrevSkillId(skill.id)
-    seedDrafts(skill)
+    draftState.seed(skill)
   }
 
   const isDirty =
     !!skill &&
     !isBuiltin &&
-    (nameDraft !== skill.name ||
-      descriptionDraft !== skill.description ||
-      contentDraft !== skill.content)
+    (draft.name !== skill.name ||
+      draft.description !== skill.description ||
+      draft.content !== skill.content)
 
   const guard = useUnsavedChangesGuard({ isDirty, backHref: skillsHref })
 
   const handleSave = async () => {
-    if (!skill || !canEdit || !isDirty || updateSkill.isPending) return
-
-    const newErrors: SkillFieldErrors = {}
-    const nameError = validateSkillName(nameDraft)
-    if (nameError) newErrors.name = nameError
-    if (!descriptionDraft.trim()) newErrors.description = 'Description is required'
-    if (!contentDraft.trim()) newErrors.content = 'Content is required'
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors)
-      return
-    }
-
+    if (!skill || !canEdit || !isDirty || updateSkill.isPending || !draftState.validate()) return
     try {
       // Partial update: only the fields that changed go over the wire.
       await updateSkill.mutateAsync({
         workspaceId,
         skillId: skill.id,
         updates: {
-          ...(nameDraft !== skill.name ? { name: nameDraft } : {}),
-          ...(descriptionDraft !== skill.description ? { description: descriptionDraft } : {}),
-          ...(contentDraft !== skill.content ? { content: contentDraft } : {}),
+          ...(draft.name !== skill.name ? { name: draft.name } : {}),
+          ...(draft.description !== skill.description ? { description: draft.description } : {}),
+          ...(draft.content !== skill.content ? { content: draft.content } : {}),
         },
       })
-      setErrors({})
-      toast.success(`Saved "${nameDraft}"`)
+      toast.success(`"${draft.name}" saved`)
     } catch (error) {
-      if (isSkillNameConflictError(error)) {
-        setErrors({ name: getErrorMessage(error, 'This skill name is already taken.') })
-      } else {
-        toast.error('Failed to save skill', {
-          description: getErrorMessage(error, 'Try again.'),
-        })
-      }
+      draftState.failSave(error, "Couldn't save skill")
       logger.error('Failed to save skill', error)
     }
   }
 
   const handleConfirmDelete = async () => {
     if (!skill) return
-    setShowDeleteConfirm(false)
     // Optimistic: the skill leaves the list cache before the request resolves, so
     // this surface goes clean mid-flight — release up front, rearm if it fails.
     guard.release()
@@ -147,126 +110,89 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       router.replace(skillsHref)
     } catch (error) {
       guard.rearm()
-      toast.error('Failed to delete skill', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
       logger.error('Failed to delete skill', error)
+      throw error
     }
   }
 
-  /**
-   * Pasting a full SKILL.md destructures it into the fields. Gated on a real
-   * YAML `name:` key so a stray `---` or heading-only snippet pastes as
-   * ordinary content instead of silently overwriting all three fields.
-   */
-  const handleContentPaste = (text: string): boolean => {
-    const parsed = parseSkillMarkdown(text)
-    if (!parsed.nameFromFrontmatter) return false
-    seedDrafts(parsed)
-    return true
-  }
-
-  const back = (
-    <ChipLink href={skillsHref} onClick={guard.handleBackClick} leftIcon={ArrowLeft}>
-      Skills
-    </ChipLink>
-  )
-
-  const handleDiscard = () => {
-    if (skill) seedDrafts(skill)
-  }
-
-  const actions =
-    skill && canEdit ? (
-      <>
-        <Chip leftIcon={Send} onClick={() => setShareOpen(true)}>
-          Share
-        </Chip>
-        <Chip onClick={() => setShowDeleteConfirm(true)} disabled={deleteSkill.isPending}>
-          Delete
-        </Chip>
-        <SaveDiscardChips
-          dirty={isDirty}
-          saving={updateSkill.isPending}
-          onSave={handleSave}
-          onDiscard={handleDiscard}
-        />
-      </>
-    ) : null
+  const actions = canEdit
+    ? [
+        shareAction(() => setShareOpen(true)),
+        deleteAction(() => setShowDeleteConfirm(true), { disabled: deleteSkill.isPending }),
+        ...saveDiscardActions({
+          dirty: isDirty,
+          saving: updateSkill.isPending,
+          onSave: handleSave,
+          onDiscard: () => skill && draftState.seed(skill),
+        }),
+      ]
+    : undefined
+  const header = { backHref: skillsHref, onBack: guard.handleBackClick }
 
   // A delete is optimistic and settles before `router.replace` commits, so the row
   // is gone for a few frames while this surface is still mounted — hold the loading
   // frame through both phases instead of flashing "Skill not found" on the way out.
   if ((skillsLoading || deleteSkill.isPending || deleteSkill.isSuccess) && !skill) {
-    return (
-      <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Loading...</SettingsEmptyState>
-      </CredentialDetailLayout>
-    )
+    return <DetailsPage {...header} />
+  }
+
+  const loadError = skillsQuery.error && (
+    <QueryLoadError query={skillsQuery} fallback="Couldn't load skill" />
+  )
+
+  if (!skill && loadError) {
+    return <DetailsPage {...header}>{loadError}</DetailsPage>
   }
 
   if (!skill) {
     return (
-      <CredentialDetailLayout back={back} actions={actions}>
-        <SettingsEmptyState variant='inline'>Skill not found</SettingsEmptyState>
-      </CredentialDetailLayout>
+      <DetailsPage {...header}>
+        <EmptyState inset='none' title='Skill not found' />
+      </DetailsPage>
     )
   }
 
-  const readOnly = isBuiltin || !canEdit
-  const lockReason = !readOnly
-    ? null
-    : isBuiltin
-      ? 'Built-in skills are read-only'
-      : 'Only skill editors can edit this skill'
-
   return (
     <>
-      <CredentialDetailLayout back={back} actions={actions}>
-        <CredentialDetailHeading
-          leading={<SkillTile />}
-          title={skill.name}
-          subtitle={isBuiltin ? 'Built-in skill' : skill.description}
-        />
+      <DetailsPage
+        {...header}
+        subject={{
+          title: skill.name,
+          leading: <AgentSkillsIcon />,
+          detail: isBuiltin ? 'Built-in skill' : skill.description,
+          actions,
+        }}
+      >
+        {loadError}
 
-        <SkillFields
-          name={nameDraft}
-          description={descriptionDraft}
-          content={contentDraft}
-          onNameChange={(value) => {
-            setNameDraft(value)
-            if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }))
-          }}
-          onDescriptionChange={(value) => {
-            setDescriptionDraft(value)
-            if (errors.description) setErrors((prev) => ({ ...prev, description: undefined }))
-          }}
-          onContentChange={(value) => {
-            setContentDraft(value)
-            if (errors.content) setErrors((prev) => ({ ...prev, content: undefined }))
-          }}
-          errors={errors}
-          contentKey={`${skill.id}:${contentSeed}`}
-          workspaceId={workspaceId}
-          disabled={readOnly}
-          lockReason={lockReason}
-          onPasteText={handleContentPaste}
-        />
+        <SettingsSection label='Details'>
+          <SkillFields
+            skill={draftState}
+            workspaceId={workspaceId}
+            contentKeyPrefix={skill.id}
+            disabled={!canEdit}
+            readOnlyReason={
+              isBuiltin
+                ? 'Built-in skills are read-only'
+                : canEdit
+                  ? null
+                  : 'Only skill editors can edit this skill'
+            }
+          />
+        </SettingsSection>
 
         {!isBuiltin && <SkillEditorsCard editors={editors} canEdit={canEdit} />}
-      </CredentialDetailLayout>
+      </DetailsPage>
 
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        srTitle='Delete skill'
-        title='Delete skill'
-        text={['Delete ', { text: skill.name, bold: true }, '? This cannot be undone.']}
+        title={`Delete ${skill?.name ?? 'skill'}`}
+        text='This cannot be undone'
         confirm={{
           label: 'Delete',
           onClick: handleConfirmDelete,
-          pending: deleteSkill.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
       />
 

@@ -49,7 +49,7 @@ export function restoreHighlightPlaceholders(
       html.replace(
         placeholder,
         () =>
-          `<span style="color: var(--brand-secondary);${emphasized ? ' font-weight: 500;' : ''}">${escapeHtml(original)}</span>`
+          `<span style="color: var(--brand-blue);${emphasized ? ' font-weight: 500;' : ''}">${escapeHtml(original)}</span>`
       ),
     highlightedCode
   )

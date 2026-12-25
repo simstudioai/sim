@@ -1,4 +1,4 @@
-import { ChipConfirmModal } from '@sim/emcn'
+import { ChipConfirmModal, ChipModalError } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatQuotedNameList } from '@sim/utils/string'
 
@@ -6,6 +6,7 @@ const MAX_LISTED_CREDENTIALS = 3
 
 interface RemoveMemberDialogProps {
   open: boolean
+  /** The member's name, or the organization's when the viewer leaves (the title names it). */
   memberName: string
   isSelfRemoval?: boolean
   isExternalRemoval?: boolean
@@ -42,21 +43,21 @@ export function RemoveMemberDialog({
   isSubmitting = false,
 }: RemoveMemberDialogProps) {
   const title = isSelfRemoval
-    ? 'Leave organization'
+    ? `Leave ${memberName}`
     : isExternalRemoval
       ? 'Remove external member'
       : 'Remove member'
 
-  const errorMessage = error ? getErrorMessage(error) || 'Failed to remove member' : null
+  const errorMessage = error ? getErrorMessage(error) || "Couldn't remove member. Try again" : null
 
   const credentialWarning = credentialImpactFailed
-    ? `Couldn't check which credentials this affects. Credentials tied to ${isSelfRemoval ? 'you' : 'them'} may stop working.`
+    ? `Couldn't check which credentials this affects. Credentials tied to ${isSelfRemoval ? 'you' : 'them'} may stop working`
     : breakingCredentials.length > 0
       ? `${breakingCredentials.length === 1 ? 'A credential' : `${breakingCredentials.length} credentials`} ${
           isSelfRemoval ? 'you own' : 'they own'
         } (${formatQuotedNameList(breakingCredentials, MAX_LISTED_CREDENTIALS)}) will stop working in organization workspaces until another member reconnects ${
           breakingCredentials.length === 1 ? 'it' : 'them'
-        }.`
+        }`
       : null
 
   return (
@@ -70,22 +71,20 @@ export function RemoveMemberDialog({
       title={title}
       text={
         isSelfRemoval
-          ? 'Leave this organization? You lose access to its resources. This cannot be undone.'
+          ? 'You lose access to its resources'
           : isExternalRemoval
             ? [
-                'Remove ',
                 { text: memberName, bold: true },
-                ' from all organization workspaces? They lose access to those workspaces and the credentials shared in them. This cannot be undone.',
+                ' loses access to every organization workspace and the credentials shared in them. This cannot be undone',
               ]
             : [
-                'Remove ',
                 { text: memberName, bold: true },
-                ' from the organization? This cannot be undone.',
+                ' loses access to the organization. This cannot be undone',
               ]
       }
       confirm={{
         label: isSelfRemoval ? 'Leave organization' : 'Remove',
-        onClick: () => onConfirmRemove(),
+        onClick: () => void onConfirmRemove(),
         pending: isSubmitting,
         /**
          * `disabled`, not `pending`: the impact check is a precondition, and
@@ -103,11 +102,7 @@ export function RemoveMemberDialog({
       ) : credentialWarning ? (
         <p className='mt-1 px-2 text-caption text-[var(--text-muted)]'>{credentialWarning}</p>
       ) : null}
-      {errorMessage ? (
-        <p role='alert' className='mt-1 px-2 text-caption text-[var(--text-error)]'>
-          {errorMessage}
-        </p>
-      ) : null}
+      <ChipModalError>{errorMessage}</ChipModalError>
     </ChipConfirmModal>
   )
 }

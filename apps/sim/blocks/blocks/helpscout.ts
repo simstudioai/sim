@@ -64,13 +64,6 @@ const LIST_OPERATIONS = [
 
 const CUSTOMER_PROFILE_OPERATIONS = ['create_customer', 'update_customer']
 
-const TIMESTAMP_WAND = {
-  enabled: true,
-  prompt:
-    'Generate an ISO 8601 UTC timestamp in the format YYYY-MM-DDTHH:mm:ssZ for the time described. Return ONLY the timestamp string.',
-  generationType: 'timestamp',
-} as const
-
 /** The status dropdown the active operation shows, collapsed onto the tools' shared `status` param. */
 function resolveStatus(params: Record<string, unknown>, operation: string): unknown {
   switch (operation) {
@@ -540,11 +533,6 @@ export const HelpScoutBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '(email:"jane@example.com")',
       condition: { field: 'operation', value: ['list_conversations', 'list_customers'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a Help Scout search query wrapped in parentheses using fields such as subject, tag, email, body, customerIds, number, assigned, status, createdAt, or modifiedAt for conversations, and firstName, lastName, or email for customers. Combine terms with AND, OR, and NOT, quote values, and use ranges like createdAt:[2024-01-01T00:00:00Z TO *]. Return ONLY the query.',
-      },
     },
     {
       id: 'folderId',
@@ -585,7 +573,6 @@ export const HelpScoutBlock: BlockConfig = {
       placeholder: '2024-05-04T12:00:00Z',
       mode: 'advanced',
       condition: { field: 'operation', value: ['list_conversations', 'list_customers'] },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'conversationSortField',
@@ -789,12 +776,6 @@ export const HelpScoutBlock: BlockConfig = {
       placeholder: '[{ "id": 104, "value": "168" }]',
       condition: { field: 'operation', value: 'update_custom_fields' },
       required: { field: 'operation', value: 'update_custom_fields' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Help Scout custom field values as [{"id": <field id number>, "value": "<value>"}]. Dropdown fields take the option ID, dates use YYYY-MM-DD. Include every field the conversation should keep. Return ONLY the JSON array.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'snoozedUntil',
@@ -803,7 +784,6 @@ export const HelpScoutBlock: BlockConfig = {
       placeholder: '2025-02-15T12:00:00Z',
       condition: { field: 'operation', value: 'snooze_conversation' },
       required: { field: 'operation', value: 'snooze_conversation' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'unsnoozeOnCustomerReply',
@@ -835,12 +815,6 @@ export const HelpScoutBlock: BlockConfig = {
       placeholder: '{ "plan": "Plus", "employees": 25 }',
       condition: { field: 'operation', value: 'update_customer_properties' },
       required: { field: 'operation', value: 'update_customer_properties' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of Help Scout customer property values keyed by property slug, e.g. {"plan": "Plus"}. Use null to remove a value, YYYY-MM-DD for dates, and the option ID or label for dropdowns. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'workflowType',

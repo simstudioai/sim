@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, toast, Tooltip } from '@sim/emcn'
+import { Badge, Chip, toast } from '@sim/emcn'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -15,16 +15,20 @@ import { useCurrentWorkflow } from '@/app/workspace/[workspaceId]/w/[workflowId]
 import { apiKeysQueryOptions } from '@/hooks/queries/api-key-list'
 import { workflowMcpServersQueryOptions } from '@/hooks/queries/workflow-mcp-servers'
 import { workspaceSettingsQueryOptions } from '@/hooks/queries/workspace'
-import type { WorkspaceUserPermissions } from '@/hooks/use-user-permissions'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 
 interface DeployProps {
   activeWorkflowId: string | null
-  userPermissions: WorkspaceUserPermissions
   disabled?: boolean
+  /** Why deploying is paused for an admin while the connection is down. */
+  pausedReason?: string
 }
 
-export function Deploy({ activeWorkflowId, userPermissions, disabled = false }: DeployProps) {
+/**
+ * The Deploy chip and its modal. Render it only for a workspace admin, the one role that can
+ * deploy; everyone else sees {@link DeployStatus}.
+ */
+export function Deploy({ activeWorkflowId, disabled = false, pausedReason }: DeployProps) {
   const queryClient = useQueryClient()
   const { workspaceId } = useWorkflowScope()
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -55,11 +59,10 @@ export function Deploy({ activeWorkflowId, userPermissions, disabled = false }: 
   })
 
   const isEmpty = !hasBlocks()
-  const canDeploy = userPermissions.canAdmin
   const isDisabled =
     disabled ||
+    Boolean(pausedReason) ||
     isDeploying ||
-    !canDeploy ||
     isEmpty ||
     /*
      * A click is interpreted against `isDeployed`: deployed opens the modal,
@@ -91,7 +94,11 @@ export function Deploy({ activeWorkflowId, userPermissions, disabled = false }: 
         /* The palette can't render a disabled state for this action yet, so a
            gated invocation reports the same reason the button's tooltip shows. */
         if (isRegistryLoading || isDisabled) {
-          toast({ message: isRegistryLoading ? 'Workflow is still loading' : getTooltipText() })
+          toast({
+            message: isRegistryLoading
+              ? 'Workflow is still loading'
+              : (getDisabledReason() ?? (isDeploying ? 'Already deploying' : "Can't deploy yet")),
+          })
           return
         }
         void onDeployClick()
@@ -99,38 +106,30 @@ export function Deploy({ activeWorkflowId, userPermissions, disabled = false }: 
     },
   ])
 
-  const getTooltipText = () => {
+  /** Why the button is disabled; `null` when the label says it all. */
+  const getDisabledReason = (): string | null => {
     if (isEmpty) {
       return 'Cannot deploy an empty workflow'
     }
-    if (!canDeploy) {
-      return 'Only workspace admins can deploy'
+    if (pausedReason) {
+      return pausedReason
     }
     if (disabled) {
       return 'Workflow is locked'
     }
-    if (isDeploying) {
-      return 'Deploying...'
-    }
     if (isDeploymentSettling) {
-      return 'Checking for changes...'
+      return 'Checking for changes…'
     }
     if (deployReadiness.isBlocked && !isDeployed) {
       return deployReadiness.tooltip
     }
-    if (buttonStatus === 'changed') {
-      return 'Update deployment'
-    }
-    if (buttonStatus === 'live') {
-      return 'Active deployment'
-    }
-    return 'Deploy workflow'
+    return null
   }
 
   const getButtonLabel = () => {
     /*
      * The label carries the busy state, matching every sibling control on this
-     * surface (`{isUndeploying ? 'Undeploying...' : 'Undeploy'}` in the modal
+     * surface (`{isUndeploying ? 'Undeploying…' : 'Undeploy'}` in the modal
      * footer) and the vocabulary `deployReadiness` already speaks. This chip was
      * the one button that announced nothing and merely went disabled.
      *
@@ -141,7 +140,7 @@ export function Deploy({ activeWorkflowId, userPermissions, disabled = false }: 
      * tooltip, where they explain why the button is disabled.
      */
     if (isDeploying) {
-      return 'Deploying...'
+      return 'Deploying…'
     }
 
     switch (buttonStatus) {
@@ -167,25 +166,21 @@ export function Deploy({ activeWorkflowId, userPermissions, disabled = false }: 
     ])
   }
 
+  const isChipDisabled = isRegistryLoading || isDisabled
+
   return (
     <>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <span className='inline-flex'>
-            <Chip
-              mobileCompact
-              variant='border'
-              onClick={onDeployClick}
-              onMouseEnter={prefetchDeployModal}
-              onFocus={prefetchDeployModal}
-              disabled={isRegistryLoading || isDisabled}
-            >
-              {getButtonLabel()}
-            </Chip>
-          </span>
-        </Tooltip.Trigger>
-        <Tooltip.Content>{getTooltipText()}</Tooltip.Content>
-      </Tooltip.Root>
+      <Chip
+        mobileCompact
+        variant='border-shadow'
+        onClick={onDeployClick}
+        onMouseEnter={prefetchDeployModal}
+        onFocus={prefetchDeployModal}
+        disabled={isChipDisabled}
+        disabledReason={isChipDisabled ? (getDisabledReason() ?? undefined) : undefined}
+      >
+        {getButtonLabel()}
+      </Chip>
 
       <DeployModal
         key={activeWorkflowId ?? 'no-workflow'}
@@ -197,4 +192,40 @@ export function Deploy({ activeWorkflowId, userPermissions, disabled = false }: 
       />
     </>
   )
+}
+
+interface DeployStatusProps {
+  activeWorkflowId: string | null
+}
+
+/**
+ * The deployment status, read-only, for a member who can't deploy: Live, or Update available
+ * when the draft differs from the live version. Nothing while the workflow is undeployed or its
+ * status is unknown.
+ */
+export function DeployStatus({ activeWorkflowId }: DeployStatusProps) {
+  const hydrationPhase = useWorkflowRegistry((state) => state.hydration.phase)
+  const isRegistryLoading = hydrationPhase === 'idle' || hydrationPhase === 'state-loading'
+  const deployReadiness = useDeployReadiness(activeWorkflowId)
+  const { status } = useDeploymentViewState({
+    workflowId: activeWorkflowId,
+    enabled: !isRegistryLoading,
+    deployReadiness,
+  })
+
+  if (status === 'live') {
+    return (
+      <Badge variant='green' dot className='self-center'>
+        Live
+      </Badge>
+    )
+  }
+  if (status === 'changed') {
+    return (
+      <Badge variant='amber' dot className='self-center'>
+        Update available
+      </Badge>
+    )
+  }
+  return null
 }

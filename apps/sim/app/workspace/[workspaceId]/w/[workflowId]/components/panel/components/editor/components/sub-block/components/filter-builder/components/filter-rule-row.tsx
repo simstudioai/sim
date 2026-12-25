@@ -1,23 +1,26 @@
 import { useRef } from 'react'
 import {
   Badge,
-  Button,
   cn,
+  CollapsibleCardBody,
+  CollapsibleCardHeader,
+  CollapsibleCardRoot,
   Combobox,
   type ComboboxOption,
-  handleKeyboardActivation,
   Input,
   Label,
   Trash,
 } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import type { FilterRule } from '@/lib/table/query-builder/constants'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import {
   getActiveWorkflowSearchHighlight,
   getWorkflowSearchLabelHighlight,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import type { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
@@ -49,12 +52,14 @@ export function FilterRuleRow({
   comparisonOptions,
   logicalOptions,
   isReadOnly,
+  isPreview,
   onAdd,
   onRemove,
   onUpdate,
   onToggleCollapse,
   inputController,
 }: FilterRuleRowProps) {
+  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
   const activeSearchTarget = useActiveSearchTarget()
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
   const valueInputRef = useRef<HTMLInputElement>(null)
@@ -102,55 +107,42 @@ export function FilterRuleRow({
     })
 
   const renderHeader = () => (
-    <div
-      role='group'
+    <CollapsibleCardHeader
+      collapsed={rule.collapsed}
       aria-label={`Condition ${index + 1}`}
-      className='flex cursor-pointer items-center justify-between rounded-t-[4px] bg-[var(--surface-4)] px-2.5 py-[5px]'
-      onClick={() => onToggleCollapse(rule.id)}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return
-        handleKeyboardActivation(event, () => onToggleCollapse(rule.id))
-      }}
+      onToggle={() => onToggleCollapse(rule.id)}
+      actions={
+        rowEditing.hidden ? undefined : (
+          <CardRowActions
+            blockedReason={rowEditing.blockedReason}
+            actions={[
+              { label: 'Add condition', icon: Plus, onClick: onAdd },
+              {
+                label: 'Delete condition',
+                icon: Trash,
+                onClick: () => onRemove(rule.id),
+                destructive: true,
+              },
+            ]}
+          />
+        )
+      }
     >
-      <div className='flex min-w-0 flex-1 items-center gap-2'>
-        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
-          {rule.collapsed && rule.column
-            ? formatDisplayText(getColumnLabel(rule.column), {
-                workflowSearchHighlight: getLabelHighlight('column', getColumnLabel(rule.column)),
-              })
-            : `Condition ${index + 1}`}
-        </span>
-        {rule.collapsed && rule.column && (
-          <Badge variant='type' size='sm'>
-            {formatDisplayText(getOperatorLabel(rule.operator), {
-              workflowSearchHighlight: getLabelHighlight(
-                'operator',
-                getOperatorLabel(rule.operator)
-              ),
-            })}
-          </Badge>
-        )}
-      </div>
-      <div
-        role='presentation'
-        className='flex items-center gap-2 pl-2'
-        onClick={(e) => e.stopPropagation()}
-      >
-        <Button variant='ghost' onClick={onAdd} disabled={isReadOnly} className='h-auto p-0'>
-          <Plus className='size-[14px]' />
-          <span className='sr-only'>Add condition</span>
-        </Button>
-        <Button
-          variant='ghost'
-          onClick={() => onRemove(rule.id)}
-          disabled={isReadOnly}
-          className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)]'
-        >
-          <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete condition</span>
-        </Button>
-      </div>
-    </div>
+      <span className='block truncate text-sm text-[var(--text-muted)]'>
+        {rule.collapsed && rule.column
+          ? formatDisplayText(getColumnLabel(rule.column), {
+              workflowSearchHighlight: getLabelHighlight('column', getColumnLabel(rule.column)),
+            })
+          : `Condition ${index + 1}`}
+      </span>
+      {rule.collapsed && rule.column && (
+        <Badge>
+          {formatDisplayText(getOperatorLabel(rule.operator), {
+            workflowSearchHighlight: getLabelHighlight('operator', getOperatorLabel(rule.operator)),
+          })}
+        </Badge>
+      )}
+    </CollapsibleCardHeader>
   )
 
   const renderValueInput = () => (
@@ -173,8 +165,7 @@ export function FilterRuleRow({
         }
         disabled={isReadOnly}
         autoComplete='off'
-        placeholder='Enter value'
-        className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-foreground'
+        className='allow-scroll w-full overflow-auto [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
       />
       <div
         ref={overlayRef}
@@ -208,10 +199,10 @@ export function FilterRuleRow({
   )
 
   const renderContent = () => (
-    <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+    <CollapsibleCardBody>
       {index > 0 && (
         <div className='flex flex-col gap-1.5'>
-          <Label className='text-small'>Logic</Label>
+          <Label className='text-control'>Logic</Label>
           <Combobox
             options={logicalOptions}
             value={rule.logicalOperator}
@@ -234,7 +225,7 @@ export function FilterRuleRow({
       )}
 
       <div className='flex flex-col gap-1.5'>
-        <Label className='text-small'>Column</Label>
+        <Label className='text-control'>Column</Label>
         <Combobox
           options={columns}
           value={rule.column}
@@ -254,7 +245,7 @@ export function FilterRuleRow({
       </div>
 
       <div className='flex flex-col gap-1.5'>
-        <Label className='text-small'>Operator</Label>
+        <Label className='text-control'>Operator</Label>
         <Combobox
           options={comparisonOptions}
           value={rule.operator}
@@ -277,22 +268,16 @@ export function FilterRuleRow({
       </div>
 
       <div className='flex flex-col gap-1.5'>
-        <Label className='text-small'>Value</Label>
+        <Label className='text-control'>Value</Label>
         {renderValueInput()}
       </div>
-    </div>
+    </CollapsibleCardBody>
   )
 
   return (
-    <div
-      data-filter-id={rule.id}
-      className={cn(
-        'rounded-sm border border-[var(--border-1)]',
-        rule.collapsed ? 'overflow-hidden' : 'overflow-visible'
-      )}
-    >
+    <CollapsibleCardRoot data-filter-id={rule.id} collapsed={rule.collapsed}>
       {renderHeader()}
       {!rule.collapsed && renderContent()}
-    </div>
+    </CollapsibleCardRoot>
   )
 }

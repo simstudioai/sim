@@ -10,8 +10,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   MENU_STYLES,
-  toast,
 } from '@sim/emcn'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { useSession } from '@/lib/auth/client'
 import { MEETING_SPEAKER_NAME_MAX_LENGTH } from '@/lib/meetings/constants'
@@ -36,14 +36,17 @@ export function SpeakerNameMenu({ organizationId, meeting, label, name }: Speake
     if (nameSpeaker.isPending) return
     nameSpeaker.mutate(
       { label, name: next },
-      { onSuccess: () => setOpen(false), onError: (error) => toast.error(error.message) }
+      {
+        onSuccess: () => setOpen(false),
+        onError: (error) => toastError("Couldn't name speaker", error),
+      }
     )
   }
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button
-          variant='ghost-secondary'
+          variant='ghost'
           className='max-w-full justify-start p-0 text-left text-caption leading-5 break-words focus-visible:underline'
         >
           {name}
@@ -125,7 +128,6 @@ function SpeakerNameOptions({ meeting, label, name, saving, onSave }: SpeakerNam
           ref={inputRef}
           value={draft}
           maxLength={MEETING_SPEAKER_NAME_MAX_LENGTH}
-          placeholder='Type a name'
           aria-label={`Name ${label}`}
           className={MENU_STYLES.searchInput}
           onChange={(event) => setDraft(event.target.value)}

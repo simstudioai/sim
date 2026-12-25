@@ -1,6 +1,6 @@
 'use client'
 
-import { Database, Plus } from '@sim/emcn/icons'
+import { Plus, Upload } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { FOLDERED_RESOURCE_HEADERS } from '@/app/workspace/[workspaceId]/components/folders/foldered-resources'
 import {
@@ -13,23 +13,22 @@ import { DOCUMENT_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/[id]/d
 const KNOWLEDGE_HEADER = FOLDERED_RESOURCE_HEADERS.knowledge_base
 
 const ACTIONS: ChromeActionSpec[] = [
-  { text: 'New connector', icon: Plus },
-  { text: 'New documents', icon: Plus, variant: 'primary' },
+  { label: 'Add source', icon: Plus },
+  { label: 'Upload documents', icon: Upload },
 ]
 
 const BREADCRUMBS: BreadcrumbItem[] = [
-  { label: KNOWLEDGE_HEADER.rootLabel, icon: Database, onClick: noop },
-  { label: '…', terminal: true },
+  { label: KNOWLEDGE_HEADER.rootLabel, onClick: noop },
+  { label: '…' },
 ]
 
 export default function KnowledgeBaseLoading() {
   return (
     <ResourceChromeFallback
-      icon={Database}
       breadcrumbs={BREADCRUMBS}
       columns={DOCUMENT_COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search documents...'
+      searchPlaceholder='Search documents…'
       hasSort
       hasFilter
     />

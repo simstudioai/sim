@@ -289,7 +289,7 @@ function OutputSelectMenu({
   const folderOption = (node: WorkflowOutputMenuNode): ComboboxOption => ({
     label: 'Outputs',
     value: `folder:${node.blockId}`,
-    suffixElement: <ChevronRight className='size-[12px] text-[var(--text-tertiary)]' />,
+    suffixElement: <ChevronRight className='size-3.5 text-[var(--text-icon)]' />,
     onSelect: () => setMenuPath((currentPath) => [...currentPath, node.blockId]),
     keepOpen: true,
   })
@@ -302,7 +302,7 @@ function OutputSelectMenu({
           fallbackLabel={node.blockName.charAt(0).toUpperCase()}
           size='sm'
         />
-        <span className='text-small'>{node.blockName}</span>
+        <span className='text-control'>{node.blockName}</span>
       </div>
     ),
     items: [
@@ -322,7 +322,7 @@ function OutputSelectMenu({
             {
               label: 'Back',
               value: `back:${activeMenuNode.blockId}`,
-              iconElement: <ArrowLeft className='size-[14px] text-[var(--text-tertiary)]' />,
+              iconElement: <ArrowLeft className='size-3.5 text-[var(--text-icon)]' />,
               onSelect: () => setMenuPath((currentPath) => currentPath.slice(0, -1)),
               keepOpen: true,
             },

@@ -80,7 +80,7 @@ import {
   useScopedWorkflowId,
   useWorkflowScope,
 } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { ActionBar } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/action-bar/action-bar'
 import {
   useBlockProperties,
@@ -739,6 +739,8 @@ export const WorkflowBlock = memo(function WorkflowBlock({
 
   const userPermissions = useUserPermissionsContext()
   const canEditWorkflow = userPermissions.canEdit && !data.isWorkflowLocked
+  /** The action bar shows by role; while the connection is down its actions stay, disabled. */
+  const showActionBar = userPermissions.hasEditRole && !data.isWorkflowLocked
 
   const currentStoreBlock = currentWorkflow.getBlockById(id)
 
@@ -1343,12 +1345,10 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       onSelect={handleClick}
       contentRef={contentRef}
       actionBar={
-        !data.isPreview && !data.isEmbedded ? (
+        !data.isPreview && !data.isEmbedded && showActionBar ? (
           <ActionBar
             blockId={id}
             blockType={type}
-            disabled={!canEditWorkflow}
-            variant='swell'
             isRunning={isExecuting}
             isWorkflowRunning={isWorkflowRunning}
           />

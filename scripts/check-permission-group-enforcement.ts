@@ -119,6 +119,7 @@ const NO_PAGE_READS: Readonly<Record<string, string>> = {
   'meetings.record': 'the server sends the recording policy the record button reads',
   'telemetry.browser':
     'the account settings response sends the telemetry policy the Privacy switch reads',
+  'logs.export': 'no UI surface; export is API-only',
 }
 
 /**

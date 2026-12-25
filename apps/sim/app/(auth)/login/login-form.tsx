@@ -236,7 +236,7 @@ export default function LoginPage({
             errorHandled = true
             setResetSuccessMessage(null)
             if (ctx.error.code === 'INVALID_EMAIL_OR_PASSWORD') {
-              setPasswordErrors(['Invalid email or password'])
+              setPasswordErrors(['Invalid email or password.'])
               setShowValidationError(true)
             } else if (ctx.error.code === 'INVALID_EMAIL') {
               setEmailErrors(['Enter a valid email address.'])
@@ -244,7 +244,7 @@ export default function LoginPage({
             } else if (ctx.error.code === 'EMAIL_PASSWORD_DISABLED') {
               setPolicyError('Email and password sign-in is disabled.')
             } else {
-              setPolicyError('Failed to sign in. Try again later.')
+              setPolicyError("Couldn't sign in. Try again later.")
             }
           },
         }
@@ -254,7 +254,7 @@ export default function LoginPage({
         // Show error if not already handled by onError callback
         if (!errorHandled) {
           setResetSuccessMessage(null)
-          const errorMessage = result?.error?.message || 'Failed to sign in. Try again.'
+          const errorMessage = result?.error?.message || "Couldn't sign in. Try again."
           setPasswordErrors([errorMessage])
           setShowValidationError(true)
         }
@@ -272,8 +272,11 @@ export default function LoginPage({
         return
       }
 
-      /** Fallback when better-auth does not redirect: a document navigation, like signup's, so the workspace shell initializes its own theme store. */
-      window.location.href = safeCallbackUrl
+      navigatingAway = true
+      // better-auth's redirect plugin has already started this navigation when it returns a URL;
+      // assigning it again would cancel that request mid-flight. Either way it is a document
+      // navigation, like signup's, so the workspace shell initializes its own theme store.
+      if (!result.data.redirect || !result.data.url) window.location.href = safeCallbackUrl
     } catch (err: any) {
       if (err.message?.includes('not verified') || err.code?.includes('EMAIL_NOT_VERIFIED')) {
         redirectToVerify(email)
@@ -282,7 +285,7 @@ export default function LoginPage({
 
       logger.error('Uncaught login error:', err)
       setResetSuccessMessage(null)
-      setPolicyError('Could not connect. Check your connection and try again.')
+      setPolicyError("Couldn't connect. Check your connection and try again.")
     } finally {
       if (!navigatingAway) setIsLoading(false)
     }
@@ -293,7 +296,7 @@ export default function LoginPage({
     if (!forgotPasswordEmail) {
       setResetStatus({
         type: 'error',
-        message: 'Enter your email address',
+        message: 'Enter your email address.',
       })
       return
     }
@@ -302,7 +305,7 @@ export default function LoginPage({
     if (!emailValidation.isValid) {
       setResetStatus({
         type: 'error',
-        message: 'Enter a valid email address',
+        message: 'Enter a valid email address.',
       })
       return
     }
@@ -319,15 +322,15 @@ export default function LoginPage({
           },
         })
       } catch (requestError) {
-        let errorMessage = getErrorMessage(requestError, 'Failed to request password reset')
+        let errorMessage = getErrorMessage(requestError, "Couldn't request password reset")
 
         if (
           errorMessage.includes('Invalid body parameters') ||
           errorMessage.includes('invalid email')
         ) {
-          errorMessage = 'Enter a valid email address'
+          errorMessage = 'Enter a valid email address.'
         } else if (errorMessage.includes('Email is required')) {
-          errorMessage = 'Enter your email address'
+          errorMessage = 'Enter your email address.'
         } else if (
           errorMessage.includes('user not found') ||
           errorMessage.includes('User not found')
@@ -350,7 +353,7 @@ export default function LoginPage({
       logger.error('Error requesting password reset:', { error })
       setResetStatus({
         type: 'error',
-        message: getErrorMessage(error, 'Failed to request password reset'),
+        message: getErrorMessage(error, "Couldn't request password reset"),
       })
     } finally {
       setIsSubmittingReset(false)
@@ -403,7 +406,7 @@ export default function LoginPage({
       <AuthStack>
         <AuthHeader
           title='Reset your password'
-          description='We’ll send you a reset link if an account exists.'
+          description="We'll send you a reset link if an account exists."
         />
         <form
           className='au:space-y-5'
@@ -431,7 +434,7 @@ export default function LoginPage({
           )}
           <AuthSubmitButton
             loading={isSubmittingReset}
-            loadingLabel='Sending...'
+            loadingLabel='Sending…'
             disabled={!forgotPasswordEmail.trim()}
           >
             Send reset link
@@ -504,7 +507,6 @@ export default function LoginPage({
                 <PasswordInput
                   id='password'
                   name='password'
-                  placeholder='Enter your password'
                   required
                   autoCapitalize='none'
                   autoComplete='current-password'
@@ -529,11 +531,7 @@ export default function LoginPage({
               </AuthFormMessage>
             )}
 
-            <AuthSubmitButton
-              loading={isLoading}
-              loadingLabel='Signing in...'
-              disabled={!canSubmit}
-            >
+            <AuthSubmitButton loading={isLoading} loadingLabel='Signing in…' disabled={!canSubmit}>
               Sign in
             </AuthSubmitButton>
           </form>

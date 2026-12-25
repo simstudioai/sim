@@ -1,6 +1,6 @@
 ---
 name: add-trigger
-description: Create webhook or polling triggers for a Sim integration
+description: Create webhook or polling triggers for a Sim integration: trigger configs under `apps/sim/triggers/{service}/`, the webhook provider or polling handler, registration, and block wiring. Use when adding or changing a service's trigger.
 argument-hint: <service-name>
 ---
 
@@ -15,14 +15,7 @@ argument-hint: <service-name>
 
 ## Hard Rule: No Guessed Webhook Payload Schemas
 
-If the service docs do not clearly show the webhook payload JSON for an event, you MUST tell the user instead of guessing trigger outputs or `formatInput` mappings.
-
-- Do NOT invent payload field names
-- Do NOT guess nested event object paths
-- Do NOT infer output fields from the UI or marketing docs
-- Do NOT write `formatInput` against unverified webhook bodies
-
-If the payload shape is unknown, do one of these instead:
+If the service docs do not clearly show the webhook payload JSON for an event, tell the user instead of guessing. Never invent payload field names, guess nested event paths, infer outputs from the UI or marketing docs, or write `formatInput` against an unverified body. Instead:
 1. Ask the user for sample webhook payloads
 2. Ask the user for a test webhook source so you can inspect a real event
 3. Implement only the event registration/setup portions whose payloads are documented
@@ -203,7 +196,7 @@ All provider-specific webhook logic lives in a single handler file: `apps/sim/li
 |---|---|---|
 | HMAC signature auth | `verifyAuth` via `createHmacVerifier` | Ashby, Jira, Linear, Typeform |
 | Custom token auth | `verifyAuth` via `verifyTokenAuth` | Generic, Google Forms |
-| Event filtering | `matchEvent` | GitHub, Jira, Attio, HubSpot |
+| Event filtering | `matchEvent` | GitHub, Jira, Attio, Linear |
 | Idempotency dedup | `extractIdempotencyId` | Slack, Stripe, Linear, Jira |
 | Custom input formatting | `formatInput` | Slack, Teams, Attio, Ashby |
 | Auto webhook creation | `createSubscription` | Ashby, Grain, Calendly, Airtable |
@@ -213,57 +206,7 @@ All provider-specific webhook logic lives in a single handler file: `apps/sim/li
 
 If none apply, you don't need a handler. The default handler provides bearer token auth.
 
-### Example Handler
-
-```typescript
-import { createLogger } from '@sim/logger'
-import { safeCompare } from '@sim/security/compare'
-import { hmacSha256Hex } from '@sim/security/hmac'
-import type { EventMatchContext, FormatInputContext, FormatInputResult, WebhookProviderHandler } from '@/lib/webhooks/providers/types'
-import { createHmacVerifier } from '@/lib/webhooks/providers/utils'
-
-const logger = createLogger('WebhookProvider:{Service}')
-
-function validate{Service}Signature(secret: string, signature: string, body: string): boolean {
-  if (!secret || !signature || !body) return false
-  return safeCompare(hmacSha256Hex(body, secret), signature)
-}
-
-export const {service}Handler: WebhookProviderHandler = {
-  verifyAuth: createHmacVerifier({
-    configKey: 'webhookSecret',
-    headerName: 'X-{Service}-Signature',
-    validateFn: validate{Service}Signature,
-    providerLabel: '{Service}',
-    requireSecret: true,
-  }),
-
-  async matchEvent({ body, requestId, providerConfig }: EventMatchContext) {
-    const triggerId = providerConfig.triggerId as string | undefined
-    if (triggerId && triggerId !== '{service}_webhook') {
-      const { is{Service}EventMatch } = await import('@/triggers/{service}/utils')
-      if (!is{Service}EventMatch(triggerId, body as Record<string, unknown>)) return false
-    }
-    return true
-  },
-
-  async formatInput({ body }: FormatInputContext): Promise<FormatInputResult> {
-    const b = body as Record<string, unknown>
-    return {
-      input: {
-        eventType: b.type,
-        resourceId: (b.data as Record<string, unknown>)?.id ?? null,
-        resource: b.data,
-      },
-    }
-  },
-
-  extractIdempotencyId(body: unknown) {
-    const obj = body as Record<string, unknown>
-    return obj.id && obj.type ? `${obj.type}:${obj.id}` : null
-  },
-}
-```
+Before writing a handler, read `references/provider-handler.md` for a full example (`createHmacVerifier` with `requireSecret: true`, `matchEvent` with a dynamic `await import()` of trigger utils, `formatInput`, `extractIdempotencyId`).
 
 ### Register the Handler
 
@@ -295,52 +238,7 @@ If they differ: the tag dropdown shows fields that don't exist, or actual data h
 
 ## Automatic Webhook Registration
 
-If the service API supports programmatic webhook creation, implement `createSubscription` and `deleteSubscription` on the handler. The orchestration layer calls these automatically — **no code touches `route.ts`, `provider-subscriptions.ts`, or `deploy.ts`**.
-
-If the provider also has a manual mode where the user types `webhookSecret`, `signingSecret`, `secretToken`, or `eventTypes`, declare `createsSubscription(config)` too, returning whether this config registers a subscription. Without it, a redeploy that changes only one of those fields keeps the old value.
-
-```typescript
-import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
-import { getNotificationUrl, getProviderConfig } from '@/lib/webhooks/provider-subscription-utils'
-import type { DeleteSubscriptionContext, SubscriptionContext, SubscriptionResult } from '@/lib/webhooks/providers/types'
-
-export const {service}Handler: WebhookProviderHandler = {
-  async createSubscription(ctx: SubscriptionContext): Promise<SubscriptionResult | undefined> {
-    const config = getProviderConfig(ctx.webhook)
-    const apiKey = config.apiKey as string
-    if (!apiKey) throw new Error('{Service} API Key is required.')
-
-    const res = await fetch('https://api.{service}.com/webhooks', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: getNotificationUrl(ctx.webhook) }),
-    })
-
-    if (!res.ok) throw new Error(`{Service} error: ${res.status}`)
-    const { id } = await readResponseJsonWithLimit<{ id: string }>(res, {
-      maxBytes: 1024 * 1024,
-      label: '{Service} webhook creation response',
-    })
-    return { providerConfigUpdates: { externalId: id } }
-  },
-
-  async deleteSubscription(ctx: DeleteSubscriptionContext): Promise<void> {
-    const config = getProviderConfig(ctx.webhook)
-    const { apiKey, externalId } = config as { apiKey?: string; externalId?: string }
-    if (!apiKey || !externalId) return
-    await fetch(`https://api.{service}.com/webhooks/${externalId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${apiKey}` },
-    }).catch(() => {})
-  },
-}
-```
-
-**Key points:**
-- Throw from `createSubscription` — orchestration rolls back the DB webhook
-- Never throw from `deleteSubscription` — log non-fatally
-- Return `{ providerConfigUpdates: { externalId } }` — orchestration merges into `providerConfig`
-- Add `apiKey` field to `build{Service}ExtraFields` with `password: true`
+If the service API supports programmatic webhook creation, implement `createSubscription` and `deleteSubscription` on the handler; orchestration calls them, so **no code touches `route.ts`, `provider-subscriptions.ts`, or `deploy.ts`**. Read `references/auto-registration.md` first: it has the template, `createsSubscription(config)` for providers with a manual-secret mode, and the throw/rollback rules.
 
 ## Trigger Outputs Schema
 
@@ -368,7 +266,7 @@ export function buildOutputs(): Record<string, TriggerOutput> {
 
 Use polling when the service lacks reliable webhooks (e.g., Google Sheets, Google Drive, Google Calendar, Gmail, RSS, IMAP). Polling triggers do NOT use `buildTriggerSubBlocks` — they define subBlocks manually.
 
-Before writing a polling trigger, read `references/polling.md`: directory layout, the `PollingProviderHandler` template and its key patterns (provider-specific first poll, per-item failures, versioned idempotency keys, the per-poll cap and where the cursor stops, `outboundFetch` and `PollFetchError`, static log messages, server-side timestamps), canonical selector/manual-id pairs, the `poller.ts` config with `polling: true` and its own provider ID, the 4 registration places plus block wiring, the `docker/crontab` line (`bun run check:crontab`) and self-hosting docs, and reference implementations.
+Before writing a polling trigger, read `references/polling.md`: the `PollingProviderHandler` template and its key patterns (first poll, per-item failures, idempotency keys, the per-poll cap and cursor, egress, logging), the `poller.ts` config, the 4 registration places, the `docker/crontab` line, and reference implementations.
 
 ## Option Lists: `selectorKey` or `options`, never a per-block fetcher
 
@@ -379,14 +277,14 @@ shared context builder runs in trigger mode, and it aliases only the legacy cred
 credential sub-block (such as `triggerCredentials`) needs `canonicalParamId: 'oauthCredential'`, or a
 manifest `sourceFields` alias when a legacy source id must be retained.
 
-## Checklist
+## No Calls Back into Sim
 
-Webhook and polling routes are legitimate external ingress boundaries. They must not call this
-Sim app's own API routes to reuse provider or business logic. Extract the shared provider operation
-or authorized application use case and call it directly from the trigger handler and any other
-server adapter. HTTP is reserved for an actual cross-process/capability boundary. Tool work uses a
-registered `InternalToolConfig.operation`; a `directExecution` property fails
-`bun run check:tool-request-boundary`.
+Webhook and polling routes are external ingress boundaries. They never call this Sim app's own API
+routes to reuse provider or business logic: call the shared provider operation or authorized
+application use case directly. Tool work uses a registered `InternalToolConfig.operation`; a
+`directExecution` property fails `bun run check:tool-request-boundary`.
+
+## Checklist
 
 ### Trigger Definition
 - [ ] Created `utils.ts` with options, instructions, extra fields, and output builders
@@ -411,25 +309,16 @@ registered `InternalToolConfig.operation`; a `directExecution` property fails
 ### Auto Registration (if supported)
 - [ ] `createSubscription` and `deleteSubscription` on the handler
 - [ ] NO changes to `route.ts`, `provider-subscriptions.ts`, or `deploy.ts`
-- [ ] API key field uses `password: true`
+- [ ] API key field uses `password: true` (a trigger's registration key only; a tool block's key is a saved token credential, `add-integration` → Token credentials)
 
 ### Polling Trigger (if applicable)
-- [ ] Handler implements `PollingProviderHandler` at `lib/webhooks/polling/{service}.ts`
-- [ ] Trigger config has `polling: true` and defines subBlocks manually (no `buildTriggerSubBlocks`)
-- [ ] Provider string matches across: trigger config, handler, `POLLING_PROVIDER_IDS`, polling registry
-- [ ] First poll handles existing data deliberately (seed and emit nothing, or a bounded window)
-- [ ] Added provider to `POLLING_PROVIDER_IDS` in `triggers/constants.ts`
-- [ ] Added handler to `POLLING_HANDLERS` in `lib/webhooks/polling/registry.ts`
-- [ ] Each item has its own try/catch; item failures never reach `recordPollSourceFailure`
-- [ ] Runs per poll are capped (`MAX_ITEMS_PER_POLL`), and the cursor never passes an item that was cut off or failed
-- [ ] Log and `recordPollSourceFailure` messages are static; ids go in metadata
-- [ ] Added the `docker/crontab` line with its `# <name>: <description>` comment; `bun run check:crontab` passes
-- [ ] Ran `bun run generate:self-hosting-docs` and committed the result
+- [ ] Every key pattern in `references/polling.md` followed (per-item try/catch, `MAX_ITEMS_PER_POLL` cap, cursor never past a cut-off or failed item, static log messages, deliberate first poll)
+- [ ] Provider string matches across trigger config (`polling: true`, subBlocks defined manually), handler, `POLLING_PROVIDER_IDS`, and `POLLING_HANDLERS`
+- [ ] `docker/crontab` line with its `# <name>: <description>` comment; `bun run check:crontab` passes; `bun run generate:self-hosting-docs` run and committed
 - [ ] Payload shape matches trigger `outputs` schema
 
 ### Testing
 - [ ] `bun run type-check` passes
-- [ ] Manually verify output keys match trigger `outputs` keys
 - [ ] Trigger UI shows correctly in the block
 - [ ] Ran `bun run generate:docs` and committed the refreshed pages — trigger sections
       render into the owning integration's docs page, and CI's `bun run check:docs` fails on stale

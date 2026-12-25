@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { parseDiffFromFile } from '@pierre/diffs'
-import { Button, cn } from '@sim/emcn'
+import { Chip, cn } from '@sim/emcn'
 import { diffWordsWithSpace } from 'diff'
 import { SimFileDiff } from '@/components/diff/sim-file-diff'
 
@@ -85,28 +85,27 @@ export function TextDiff({ oldText, newText, language }: TextDiffProps) {
   if (!fileDiff)
     return (
       <p className='text-caption text-[var(--text-tertiary)]'>
-        Too long to compare line by line: {oldLines} lines before, {newLines} lines after.
+        Too long to compare line by line: {oldLines} lines before, {newLines} lines after
       </p>
     )
 
   const regions = fileDiff.hunks.length
   /* Normalizing endings can leave nothing to show for a value that did change. */
   if (regions === 0)
-    return <p className='text-small text-[var(--text-secondary)]'>Only line endings changed</p>
+    return <p className='text-control text-[var(--text-secondary)]'>Only line endings changed</p>
 
   return (
-    <div className='overflow-hidden rounded-sm border border-[var(--border-1)]'>
+    <div className='overflow-hidden rounded-sm border border-[var(--border)]'>
       {regions > MANY_REGIONS && (
-        <Button
-          type='button'
-          variant='quiet'
+        <Chip
           size='sm'
+          fullWidth
           onClick={() => setExpandAll((value) => !value)}
-          className='w-full justify-between rounded-none border-b border-[var(--border-1)] text-left'
+          rightAdornment={<span>{expandAll ? 'Collapse unchanged' : 'Show all lines'}</span>}
+          className='rounded-none border-b border-[var(--border)]'
         >
-          <span>{regions} changed regions</span>
-          <span>{expandAll ? 'Collapse unchanged' : 'Show all lines'}</span>
-        </Button>
+          {`${regions} changed regions`}
+        </Chip>
       )}
       <SimFileDiff
         fileDiff={fileDiff}
@@ -118,16 +117,14 @@ export function TextDiff({ oldText, newText, language }: TextDiffProps) {
         }}
       />
       {capped && (
-        <Button
-          type='button'
-          variant='quiet'
+        <Chip
           size='sm'
+          fullWidth
           onClick={() => setShowRest(true)}
-          className='w-full justify-start rounded-none border-t border-[var(--border-1)] text-left'
+          className='rounded-none border-t border-[var(--border)]'
         >
-          {oneSidedLines - ONE_SIDED_VISIBLE_LINES} more{' '}
-          {oneSidedLines - ONE_SIDED_VISIBLE_LINES === 1 ? 'line' : 'lines'}
-        </Button>
+          {`${oneSidedLines - ONE_SIDED_VISIBLE_LINES} more ${oneSidedLines - ONE_SIDED_VISIBLE_LINES === 1 ? 'line' : 'lines'}`}
+        </Chip>
       )}
     </div>
   )
@@ -147,7 +144,7 @@ export function InlineDiff({ oldText, newText }: InlineDiffProps) {
   // Whitespace counts, so a value that differs only by a space still shows where.
   const parts = useMemo(() => diffWordsWithSpace(oldText, newText), [oldText, newText])
   return (
-    <span className='text-small break-words whitespace-pre-wrap text-[var(--text-primary)]'>
+    <span className='text-control break-words whitespace-pre-wrap text-[var(--text-primary)]'>
       {parts.map((part, index) => (
         <span
           key={index}

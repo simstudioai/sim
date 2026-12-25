@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   userId: 'reader',
   summarize: vi.fn(),
+  askAssistant: vi.fn(),
   urlUpdate: vi.fn(),
 }))
 vi.mock('@/lib/auth/client', () => authClientMock)
@@ -33,6 +34,9 @@ vi.mock('@/hooks/use-speech-to-text', () => ({
   useSpeechToText: () => ({ isSupported: false }),
 }))
 vi.mock('@/hooks/queries/kb/connectors', () => kbConnectorsQueriesMock)
+vi.mock('@/app/o/[organizationId]/components/organization-conversation', () => ({
+  OrganizationConversation: ({ header }: { header?: import('react').ReactNode }) => header,
+}))
 vi.mock(
   '@/app/workspace/[workspaceId]/home/components/message-content/components/source-card',
   () => ({
@@ -58,6 +62,7 @@ vi.mock(
   })
 )
 
+import { ApiClientError } from '@/lib/api/client/errors'
 import type {
   WorkspaceKnowledgeSearchBody,
   WorkspaceKnowledgeSearchData,
@@ -68,19 +73,22 @@ import {
   seedDeploymentShape,
 } from '@/lib/core/config/deployment-shape'
 import type { ResourceScope } from '@/lib/core/resource-scope'
+import { HomeRecents } from '@/app/o/[organizationId]/home/components/home-recents'
+import { OrganizationHome } from '@/app/o/[organizationId]/home/home'
 import { KnowledgeSearchResults } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results/knowledge-search-results'
-import { OrganizationSearch } from '@/ee/sim-search/components/search/search'
-import { SearchLandingHistory } from '@/ee/sim-search/components/search/search-landing-history'
+import { SearchMode } from '@/ee/sim-search/components/search/search'
+import { mothershipChatKeys } from '@/hooks/queries/mothership-chats'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { searchHistoryKeys } from '@/hooks/queries/utils/search-history-keys'
 import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 
-nextNavigationMockFns.mockUsePathname.mockReturnValue('/o/organization/search')
+nextNavigationMockFns.mockUsePathname.mockReturnValue('/o/organization/home')
 authClientMockFns.mockUseSession.mockImplementation(() => ({
   data: { user: { id: mocks.userId } },
 }))
 organizationProviderMockFns.mockUseOrganizationContext.mockImplementation(() => ({
   organization: { id: 'organization', name: 'Acme' },
+  viewer: { userId: 'reader' },
   searchAccess: { memberScoped: true },
 }))
 kbConnectorsQueriesMockFns.mockUseSearchIndex.mockImplementation(() => ({
@@ -132,6 +140,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount())
+  organizationProviderMockFns.mockUseOptionalOrganizationContext.mockImplementation(() => null)
   client.clear()
   container.remove()
   vi.useRealTimers()
@@ -141,14 +150,16 @@ async function render({
   scope = { kind: 'organization', organizationId: 'organization' },
   query = 'launch',
   params = '',
-  organizationPage = false,
+  page,
   filters,
   topK,
+  withAskAssistant = false,
 }: {
+  withAskAssistant?: boolean
   scope?: ResourceScope
   query?: string
   params?: string
-  organizationPage?: boolean
+  page?: 'home' | 'search'
   filters?: import('@/lib/api/contracts/knowledge').WorkspaceSearchFilters
   topK?: number
 } = {}) {
@@ -156,8 +167,10 @@ async function render({
     root.render(
       <QueryClientProvider client={client}>
         <NuqsTestingAdapter hasMemory searchParams={params} onUrlUpdate={mocks.urlUpdate}>
-          {organizationPage ? (
-            <OrganizationSearch userId='reader' />
+          {page === 'home' ? (
+            <OrganizationHome userId='reader' />
+          ) : page === 'search' ? (
+            <SearchMode userId='reader' />
           ) : (
             <KnowledgeSearchResults
               scope={scope}
@@ -165,6 +178,7 @@ async function render({
               filters={filters}
               topK={topK}
               onSummarize={mocks.summarize}
+              onAskAssistant={withAskAssistant ? mocks.askAssistant : undefined}
             />
           )}
         </NuqsTestingAdapter>
@@ -228,7 +242,7 @@ describe('live search submission feedback', () => {
     async (draft) => {
       const shape = resolveDeploymentShape()
       seedDeploymentShape({ ...shape, features: shape.features })
-      await render({ organizationPage: true, params: '?q=launch' })
+      await render({ page: 'search', params: '?q=launch' })
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1)
       })
@@ -304,7 +318,7 @@ describe('live search submission feedback', () => {
   it('acknowledges the submitted query before exposing refinement controls', async () => {
     const shape = resolveDeploymentShape()
     seedDeploymentShape({ ...shape, features: shape.features })
-    await render({ organizationPage: true, params: '?q=launch' })
+    await render({ page: 'search', params: '?q=launch' })
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1)
     })
@@ -350,6 +364,10 @@ describe('live search submission feedback', () => {
 })
 
 it('removes cached private history when access is denied during revalidation', async () => {
+  organizationProviderMockFns.mockUseOptionalOrganizationContext.mockImplementation(() =>
+    organizationProviderMockFns.mockUseOrganizationContext()
+  )
+  client.setQueryData(mothershipChatKeys.organizationList('organization', 'active'), [])
   client.setQueryData(searchHistoryKeys.list('organization', 'reader'), {
     sources: [
       {
@@ -358,53 +376,31 @@ it('removes cached private history when access is denied during revalidation', a
         viewedAt: new Date().toISOString(),
       },
     ],
-    queries: [{ query: 'private query', searchedAt: new Date().toISOString() }],
   })
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <SearchLandingHistory organizationId='organization' userId='reader' onSearch={() => {}}>
-          <input aria-label='Search' />
-        </SearchLandingHistory>
+        <NuqsTestingAdapter>
+          <HomeRecents />
+        </NuqsTestingAdapter>
       </QueryClientProvider>
     )
     await vi.advanceTimersByTimeAsync(1)
   })
   expect(container.querySelector('a[href="https://example.com/private"]')).not.toBeNull()
-  mockRequestJson.mockRejectedValue(new Error('Forbidden'))
+  mockRequestJson.mockRejectedValue(
+    new ApiClientError({ status: 403, message: 'Forbidden', body: null })
+  )
   await act(async () => {
     await client.invalidateQueries({ queryKey: searchHistoryKeys.list('organization', 'reader') })
     await vi.advanceTimersByTimeAsync(1)
   })
   expect(container.querySelector('a[href="https://example.com/private"]')).toBeNull()
-  expect(container.querySelector('[aria-label="Recent activity"]')).toBeNull()
-})
-
-it('keeps an unsent draft when a different recent search is opened', async () => {
-  const draftKey = 'reader:organization:organization:search'
-  useMothershipDraftsStore
-    .getState()
-    .setDraft(draftKey, { text: 'unfinished question', searchQuery: '' })
-  client.setQueryData(searchHistoryKeys.list('organization', 'reader'), {
-    sources: [],
-    queries: [{ query: 'launch', searchedAt: new Date().toISOString() }],
-  })
-  await render({ organizationPage: true })
-  const recent = [...container.querySelectorAll('button')].find(
-    (button) => button.textContent === 'launch'
-  )
-  expect(recent).not.toBeUndefined()
-  await act(async () => {
-    recent!.click()
-    await vi.advanceTimersByTimeAsync(1)
-  })
-  expect(useMothershipDraftsStore.getState().drafts[draftKey]?.text).toBe('unfinished question')
-  expect(requests.at(-1)?.body.query).toBe('launch')
 })
 
 describe('the view the organization page opens in', () => {
   const openPage = async (params = '') => {
-    await render({ organizationPage: true, params })
+    await render({ page: 'home', params })
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100)
     })
@@ -416,6 +412,7 @@ describe('the view the organization page opens in', () => {
     mocks.urlUpdate.mockClear()
     organizationProviderMockFns.mockUseOrganizationContext.mockImplementation(() => ({
       organization: { id: 'organization', name: 'Acme' },
+      viewer: { userId: 'reader' },
       searchAccess: { memberScoped: true },
       mothershipAvailable: true,
     }))
@@ -423,6 +420,7 @@ describe('the view the organization page opens in', () => {
   afterEach(() => {
     organizationProviderMockFns.mockUseOrganizationContext.mockImplementation(() => ({
       organization: { id: 'organization', name: 'Acme' },
+      viewer: { userId: 'reader' },
       searchAccess: { memberScoped: true },
     }))
   })
@@ -438,7 +436,7 @@ describe('the view the organization page opens in', () => {
 
   it('opens Search next time for someone who picked it', async () => {
     await openPage()
-    const searchTab = [...container.querySelectorAll('nav[aria-label="Search views"] button')].find(
+    const searchTab = [...container.querySelectorAll('nav[aria-label="Home modes"] button')].find(
       (button) => button.textContent === 'Search'
     )
     await act(async () => {
@@ -458,5 +456,26 @@ describe('the view the organization page opens in', () => {
     mocks.urlUpdate.mockClear()
     await openPage()
     expect(openedView()).toBe('assistant')
+  })
+})
+
+describe('handing a search over to Assistant', () => {
+  const askAssistantButton = () =>
+    Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'ask Assistant'
+    )
+
+  it.each([
+    ['a question that finds nothing', 'how do we rotate the sso cert?', true],
+    ['a question that finds documents', 'how do we rotate the sso cert?', false],
+    ['keywords that find nothing', 'sso cert', true],
+  ])('offers Assistant for %s, carrying the query', async (_case, query, empty) => {
+    mocks.askAssistant.mockClear()
+    await render({ query, withAskAssistant: true })
+    await complete(0, { empty })
+    const button = askAssistantButton()
+    if (!button) throw new Error('No way across to Assistant')
+    act(() => button.click())
+    expect(mocks.askAssistant).toHaveBeenCalledWith(query, expect.anything())
   })
 })

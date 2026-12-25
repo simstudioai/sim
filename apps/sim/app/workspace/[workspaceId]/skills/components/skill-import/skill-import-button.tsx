@@ -1,8 +1,9 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Chip, Loader, toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { Chip, Spinner, toast } from '@sim/emcn'
+import { Upload } from '@sim/emcn/icons'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   type ParsedSkill,
   readSkillFile,
@@ -28,8 +29,8 @@ export function SkillImportButton({ onImport, disabled = false }: SkillImportBut
     try {
       onImport(await readSkillFile(file))
     } catch (error) {
-      toast.error('Failed to import skill', {
-        description: getErrorMessage(error, 'Try a .md or .zip file.'),
+      toast.error("Couldn't import skill", {
+        description: getUserFacingErrorMessage(error, 'Try a .md or .zip file'),
       })
     } finally {
       setImporting(false)
@@ -38,8 +39,12 @@ export function SkillImportButton({ onImport, disabled = false }: SkillImportBut
 
   return (
     <>
-      <Chip onClick={() => inputRef.current?.click()} disabled={disabled || importing}>
-        {importing ? <Loader className='size-[14px]' animate /> : 'Import'}
+      <Chip
+        leftIcon={Upload}
+        onClick={() => inputRef.current?.click()}
+        disabled={disabled || importing}
+      >
+        {importing ? <Spinner /> : 'Import'}
       </Chip>
       <input
         ref={inputRef}

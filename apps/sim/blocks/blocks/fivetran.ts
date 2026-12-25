@@ -157,20 +157,6 @@ const SYNC_FREQUENCY_OPTIONS = [
   { label: 'Every 24 hours', id: '1440' },
 ] as const
 
-const TIMESTAMP_WAND = {
-  enabled: true,
-  prompt:
-    'Generate an ISO 8601 UTC timestamp such as 2026-01-01T00:00:00Z from the user description. Return ONLY the timestamp.',
-  generationType: 'timestamp',
-} as const
-
-const SCHEMA_TABLE_MAP_WAND = {
-  enabled: true,
-  prompt:
-    'Generate a JSON object that maps each Fivetran schema name to an array of table names, e.g. {"public": ["users", "orders"]}. Return ONLY the JSON object.',
-  generationType: 'json-object',
-} as const
-
 function toOptionalBoolean(value: unknown): boolean | undefined {
   if (value === true || value === 'true') return true
   if (value === false || value === 'false') return false
@@ -580,12 +566,6 @@ export const FivetranBlock: BlockConfig = {
       placeholder:
         '{"server_host_name": "...", "http_path": "...", "catalog": "...", "auth_type": "PERSONAL_ACCESS_TOKEN", "personal_access_token": "..."}',
       condition: { field: 'operation', value: 'create_destination' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Fivetran destination config JSON object from the user description, with the destination-specific connection fields (for Databricks: server_host_name, http_path, catalog, auth_type, and personal_access_token or oauth2_client_id and oauth2_secret). Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'region',
@@ -623,12 +603,6 @@ export const FivetranBlock: BlockConfig = {
       language: 'json',
       placeholder: '{"public": {"enabled": true, "tables": {"orders": {"enabled": false}}}}',
       condition: { field: 'operation', value: 'update_schema_config' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Fivetran schema config JSON object keyed by schema name, where each schema has "enabled" and optionally "tables" keyed by table name with "enabled". Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'config',
@@ -638,12 +612,6 @@ export const FivetranBlock: BlockConfig = {
       placeholder: '{"schema": "okta", "domain": "acme", "api_token": "..."}',
       condition: { field: 'operation', value: [...CONNECTION_SETTINGS_OPS] },
       required: { field: 'operation', value: 'create_connection' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Fivetran connection config JSON object from the user description, with the connector-specific fields. When creating a connection, include the destination name: "schema" for most connectors, "schema_prefix" for database connectors, or "schema" and "table" for file connectors. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'auth',
@@ -784,7 +752,6 @@ export const FivetranBlock: BlockConfig = {
       placeholder: 'Leave empty to re-sync every table, or {"public": ["users"]}',
       condition: { field: 'operation', value: 'resync_connection' },
       mode: 'advanced',
-      wandConfig: SCHEMA_TABLE_MAP_WAND,
     },
     {
       id: 'tables',
@@ -794,7 +761,6 @@ export const FivetranBlock: BlockConfig = {
       placeholder: '{"okta": ["system_log", "user"]}',
       condition: { field: 'operation', value: 'resync_tables' },
       required: { field: 'operation', value: 'resync_tables' },
-      wandConfig: SCHEMA_TABLE_MAP_WAND,
     },
     {
       id: 'excludeMode',
@@ -845,12 +811,6 @@ export const FivetranBlock: BlockConfig = {
       placeholder: '{"orders": {"enabled": false}}',
       condition: { field: 'operation', value: 'update_connection_schema' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Fivetran table config JSON object keyed by table name, where each table has "enabled" (true or false). Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'tableEnabled',
@@ -885,7 +845,6 @@ export const FivetranBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '2026-01-01T00:00:00Z (defaults to one hour ago)',
       condition: { field: 'operation', value: 'get_sync_history' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'endTime',
@@ -893,7 +852,6 @@ export const FivetranBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '2026-01-01T01:00:00Z (defaults to now)',
       condition: { field: 'operation', value: 'get_sync_history' },
-      wandConfig: TIMESTAMP_WAND,
     },
     {
       id: 'redirectUri',

@@ -3,10 +3,9 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  getPeopleChartContract,
+  getPeopleGraphContract,
   getPersonContract,
   importPeopleContract,
-  listDepartmentsContract,
   listPeopleContract,
   type PeopleImportBody,
   type PersonBody,
@@ -14,99 +13,50 @@ import {
 } from '@/lib/api/contracts/people'
 
 const PEOPLE_STALE_TIME = 60 * 1000
+/** The whole chart is the heaviest read and changes rarely; edits invalidate it. */
+const PEOPLE_GRAPH_STALE_TIME = 5 * 60 * 1000
 const VISIBLE_PROFILE_REFRESH_MS = 5 * 60_000
 
 export const peopleKeys = {
   all: ['people'] as const,
   organization: (organizationId: string) => [...peopleKeys.all, organizationId] as const,
-  list: (
-    organizationId: string,
-    search: string,
-    department: string,
-    scope?: 'roots' | 'members',
-    departmentKey?: string
-  ) =>
-    [
-      ...peopleKeys.organization(organizationId),
-      'list',
-      scope,
-      search,
-      department,
-      departmentKey,
-    ] as const,
-  chart: (organizationId: string, memberId: string, page: number) =>
-    [...peopleKeys.organization(organizationId), 'chart', memberId, page] as const,
-  departments: (organizationId: string, search: string) =>
-    [...peopleKeys.organization(organizationId), 'departments', search] as const,
+  list: (organizationId: string, search: string, scope?: 'members') =>
+    [...peopleKeys.organization(organizationId), 'list', scope, search] as const,
+  graph: (organizationId: string) => [...peopleKeys.organization(organizationId), 'graph'] as const,
   person: (organizationId: string, memberId: string) =>
     [...peopleKeys.organization(organizationId), 'person', memberId] as const,
 }
 
+/** People matching a search, paged; `members` leaves out directory entries with no account. */
 export function usePeople(
   organizationId: string,
   search: string,
-  department: string,
-  options: { scope?: 'roots' | 'members'; enabled?: boolean; departmentKey?: string } = {}
+  options: { scope?: 'members'; enabled?: boolean } = {}
 ) {
   return useInfiniteQuery({
-    queryKey: peopleKeys.list(
-      organizationId,
-      search,
-      department,
-      options.scope,
-      options.departmentKey
-    ),
+    queryKey: peopleKeys.list(organizationId, search, options.scope),
     enabled: options.enabled,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ signal, pageParam }) =>
       requestJson(listPeopleContract, {
         params: { id: organizationId },
-        query: {
-          scope: options.scope,
-          search: search || undefined,
-          department: options.departmentKey ? undefined : department || undefined,
-          departmentKey: options.departmentKey || undefined,
-          cursor: pageParam,
-        },
+        query: { scope: options.scope, search: search || undefined, cursor: pageParam },
         signal,
       }),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     staleTime: PEOPLE_STALE_TIME,
     placeholderData: (previous, query) =>
-      query?.queryKey[1] === organizationId && query.queryKey[3] === options.scope
-        ? previous
-        : undefined,
+      query?.queryKey[1] === organizationId ? previous : undefined,
   })
 }
 
-export function usePeopleChart(organizationId: string, memberId: string, page: number) {
+/** The whole organization's reporting structure, for the People chart. */
+export function usePeopleGraph(organizationId: string) {
   return useQuery({
-    queryKey: peopleKeys.chart(organizationId, memberId, page),
+    queryKey: peopleKeys.graph(organizationId),
     queryFn: ({ signal }) =>
-      requestJson(getPeopleChartContract, {
-        params: { id: organizationId },
-        query: { memberId: memberId || undefined, page },
-        signal,
-      }),
-    refetchInterval: VISIBLE_PROFILE_REFRESH_MS,
-    retry: (failures, error) => !(isApiClientError(error) && error.status === 404) && failures < 1,
-    staleTime: PEOPLE_STALE_TIME,
-  })
-}
-
-export function useDepartments(organizationId: string, search: string, enabled: boolean) {
-  return useInfiniteQuery({
-    queryKey: peopleKeys.departments(organizationId, search),
-    enabled,
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ signal, pageParam }) =>
-      requestJson(listDepartmentsContract, {
-        params: { id: organizationId },
-        query: { search: search || undefined, cursor: pageParam },
-        signal,
-      }),
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
-    staleTime: PEOPLE_STALE_TIME,
+      requestJson(getPeopleGraphContract, { params: { id: organizationId }, signal }),
+    staleTime: PEOPLE_GRAPH_STALE_TIME,
   })
 }
 

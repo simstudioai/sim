@@ -1,23 +1,22 @@
 import { useCallback, useRef, useState } from 'react'
 import {
   Badge,
-  Button,
   calculateGutterWidth,
   cn,
   Code,
+  CollapsibleCardBody,
+  CollapsibleCardHeader,
+  CollapsibleCardRoot,
   Combobox,
   type ComboboxOption,
   Expandable,
   ExpandableContent,
   getCodeEditorProps,
-  handleKeyboardActivation,
-  highlight,
   Input,
   Label,
-  languages,
-  Tooltip,
 } from '@sim/emcn'
-import { ArrowLeftRight, Plus, Trash } from '@sim/emcn/icons'
+import { Plus, Trash } from '@sim/emcn/icons'
+import { highlight, languages } from '@sim/emcn/prism'
 import Editor from 'react-simple-code-editor'
 import {
   createDefaultInputFormatField,
@@ -25,11 +24,13 @@ import {
   parseInputFormatFiles,
 } from '@/lib/workflows/input-format'
 import type { InputFormatFieldState } from '@/lib/workflows/input-format-schema'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import {
   FileUpload,
   type FileValueUpdate,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/file-upload/file-upload'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
+import { ModeToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/mode-toggle'
 import {
   controlValueToFiles,
   defaultFileFieldMode,
@@ -38,6 +39,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/starter/input-format-files'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
@@ -58,8 +60,6 @@ interface FieldFormatProps {
   showType?: boolean
   showValue?: boolean
   showDescription?: boolean
-  valuePlaceholder?: string
-  descriptionPlaceholder?: string
   config?: any
 }
 
@@ -101,8 +101,6 @@ function FieldFormat({
   showType = true,
   showValue = false,
   showDescription = false,
-  valuePlaceholder = 'Enter default value',
-  descriptionPlaceholder = 'Describe this field',
 }: FieldFormatProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const [storeValue, setStoreValue] = useSubBlockValue<Field[]>(blockId, subBlockId)
@@ -139,8 +137,9 @@ function FieldFormat({
   const value = isPreview ? previewValue : storeValue
   const fields: Field[] = Array.isArray(value) && value.length > 0 ? value : [fallbackField]
   const isReadOnly = isPreview || disabled
+  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
 
-  const renderFieldLabel = (label: string) => <Label>{label}</Label>
+  const renderFieldLabel = (label: string) => <Label className='text-control'>{label}</Label>
 
   /**
    * Resolves the current editor mode for a file field. The uploader is only
@@ -166,32 +165,17 @@ function FieldFormat({
     if (!canUseUploader) return null
     const label = mode === 'upload' ? 'Switch to JSON' : 'Switch to file uploader'
     return (
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <button
-            type='button'
-            className='flex size-[12px] shrink-0 items-center justify-center bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-50'
-            onClick={() =>
-              setFileFieldModes((prev) => ({
-                ...prev,
-                [field.id]: mode === 'upload' ? 'json' : 'upload',
-              }))
-            }
-            disabled={isReadOnly}
-            aria-label={label}
-          >
-            <ArrowLeftRight
-              className={cn(
-                'h-[12px]! w-[12px]!',
-                mode === 'json' ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
-              )}
-            />
-          </button>
-        </Tooltip.Trigger>
-        <Tooltip.Content side='top'>
-          <p>{label}</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
+      <ModeToggle
+        active={mode === 'json'}
+        label={label}
+        onToggle={() =>
+          setFileFieldModes((prev) => ({
+            ...prev,
+            [field.id]: mode === 'upload' ? 'json' : 'upload',
+          }))
+        }
+        disabled={isReadOnly}
+      />
     )
   }
 
@@ -351,7 +335,9 @@ function FieldFormat({
       (newValue) => updateField(field.id, 'name', newValue)
     )
 
-    const inputClassName = cn('[letter-spacing:inherit] text-transparent caret-foreground')
+    const inputClassName = cn(
+      '[letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
+    )
 
     return (
       <>
@@ -383,15 +369,11 @@ function FieldFormat({
             if (el) nameOverlayRefs.current[field.id] = el
           }}
           className={cn(
-            'absolute inset-0 flex items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
+            'absolute inset-0 flex scrollbar-none items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
             !isReadOnly && 'pointer-events-none'
           )}
-          style={{ scrollbarWidth: 'none' }}
         >
-          <div
-            className='w-full whitespace-pre'
-            style={{ scrollbarWidth: 'none', minWidth: 'fit-content' }}
-          >
+          <div className='w-full min-w-fit whitespace-pre'>
             {formatDisplayText(
               fieldValue,
               accessiblePrefixes
@@ -420,46 +402,32 @@ function FieldFormat({
    * Renders the field header with name, type badge, and action buttons
    */
   const renderFieldHeader = (field: Field, index: number) => (
-    <div
-      role='group'
+    <CollapsibleCardHeader
+      collapsed={field.collapsed}
       aria-label={`${title} ${index + 1}`}
-      className='flex cursor-pointer items-center justify-between rounded-t-[3px] bg-[var(--surface-4)] px-2.5 py-[5px]'
-      onClick={() => toggleCollapse(field.id)}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return
-        handleKeyboardActivation(event, () => toggleCollapse(field.id))
-      }}
+      onToggle={() => toggleCollapse(field.id)}
+      actions={
+        rowEditing.hidden ? undefined : (
+          <CardRowActions
+            blockedReason={rowEditing.blockedReason}
+            actions={[
+              { label: `Add ${title.toLowerCase()}`, icon: Plus, onClick: addField },
+              {
+                label: 'Delete field',
+                icon: Trash,
+                onClick: () => removeField(field.id),
+                destructive: true,
+              },
+            ]}
+          />
+        )
+      }
     >
-      <div className='flex min-w-0 flex-1 items-center gap-2'>
-        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
-          {field.name || `${title} ${index + 1}`}
-        </span>
-        {field.name && showType && (
-          <Badge variant='type' size='sm'>
-            {field.type}
-          </Badge>
-        )}
-      </div>
-      <div
-        role='presentation'
-        className='flex items-center gap-2 pl-2'
-        onClick={(e) => e.stopPropagation()}
-      >
-        <Button variant='ghost' onClick={addField} disabled={isReadOnly} className='h-auto p-0'>
-          <Plus className='size-[14px]' />
-          <span className='sr-only'>Add {title.toLowerCase()}</span>
-        </Button>
-        <Button
-          variant='ghost'
-          onClick={() => removeField(field.id)}
-          disabled={isReadOnly}
-          className='h-auto p-0 text-[var(--text-error)] hover-hover:text-[var(--text-error)] hover-hover:opacity-90'
-        >
-          <Trash className='size-[14px]' />
-          <span className='sr-only'>Delete field</span>
-        </Button>
-      </div>
-    </div>
+      <span className='block truncate text-sm text-[var(--text-muted)]'>
+        {field.name || `${title} ${index + 1}`}
+      </span>
+      {field.name && showType && <Badge>{field.type}</Badge>}
+    </CollapsibleCardHeader>
   )
 
   /**
@@ -497,7 +465,9 @@ function FieldFormat({
       (newValue) => updateField(field.id, 'value', newValue)
     )
 
-    const inputClassName = cn('[letter-spacing:inherit] text-transparent caret-foreground')
+    const inputClassName = cn(
+      '[letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
+    )
 
     const tagDropdown = fieldState.showTags && (
       <TagDropdown
@@ -518,11 +488,7 @@ function FieldFormat({
 
       const renderLineNumbers = () => {
         return Array.from({ length: lineCount }, (_, i) => (
-          <div
-            key={i}
-            className='font-mono text-xs text-[var(--text-muted)]'
-            style={{ height: `${21}px`, lineHeight: `${21}px` }}
-          >
+          <div key={i} className='h-5.25 font-mono text-xs leading-5.25 text-[var(--text-muted)]'>
             {i + 1}
           </div>
         ))
@@ -553,11 +519,7 @@ function FieldFormat({
 
       const renderLineNumbers = () => {
         return Array.from({ length: lineCount }, (_, i) => (
-          <div
-            key={i}
-            className='font-mono text-xs text-[var(--text-muted)]'
-            style={{ height: `${21}px`, lineHeight: `${21}px` }}
-          >
+          <div key={i} className='h-5.25 font-mono text-xs leading-5.25 text-[var(--text-muted)]'>
             {i + 1}
           </div>
         ))
@@ -605,11 +567,7 @@ function FieldFormat({
       const gutterWidth = calculateGutterWidth(lineCount)
       const renderLineNumbers = () =>
         Array.from({ length: lineCount }, (_, i) => (
-          <div
-            key={i}
-            className='font-mono text-xs text-[var(--text-muted)]'
-            style={{ height: `${21}px`, lineHeight: `${21}px` }}
-          >
+          <div key={i} className='h-5.25 font-mono text-xs leading-5.25 text-[var(--text-muted)]'>
             {i + 1}
           </div>
         ))
@@ -655,7 +613,6 @@ function FieldFormat({
               input && syncOverlayScroll(field.id, input.scrollLeft)
             }, 0)
           }
-          placeholder={valuePlaceholder}
           disabled={isReadOnly}
           autoComplete='off'
           className={cn('allow-scroll w-full overflow-x-auto overflow-y-hidden', inputClassName)}
@@ -665,15 +622,11 @@ function FieldFormat({
             if (el) overlayRefs.current[field.id] = el
           }}
           className={cn(
-            'absolute inset-0 flex items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
+            'absolute inset-0 flex scrollbar-none items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
             !isReadOnly && 'pointer-events-none'
           )}
-          style={{ scrollbarWidth: 'none' }}
         >
-          <div
-            className='w-full whitespace-pre'
-            style={{ scrollbarWidth: 'none', minWidth: 'fit-content' }}
-          >
+          <div className='w-full min-w-fit whitespace-pre'>
             {formatDisplayText(
               fieldValue,
               accessiblePrefixes
@@ -690,16 +643,12 @@ function FieldFormat({
   return (
     <div className='space-y-2'>
       {fields.map((field, index) => (
-        <div
-          key={field.id}
-          data-field-id={field.id}
-          className='overflow-hidden rounded-sm border border-[var(--border-1)]'
-        >
+        <CollapsibleCardRoot key={field.id} data-field-id={field.id} className='overflow-hidden'>
           {renderFieldHeader(field, index)}
 
           <Expandable expanded={!field.collapsed}>
             <ExpandableContent>
-              <div className='flex flex-col gap-2 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'>
+              <CollapsibleCardBody>
                 <div className='flex flex-col gap-1.5'>
                   {renderFieldLabel('Name')}
                   <div className='relative'>{renderNameInput(field)}</div>
@@ -736,19 +685,17 @@ function FieldFormat({
                             input && syncDescriptionOverlayScroll(field.id, input.scrollLeft)
                           }, 0)
                         }
-                        placeholder={descriptionPlaceholder}
                         disabled={isReadOnly}
                         autoComplete='off'
-                        className='allow-scroll w-full overflow-x-auto overflow-y-hidden [letter-spacing:inherit] text-transparent caret-foreground placeholder:text-muted-foreground/50'
+                        className='allow-scroll w-full overflow-x-auto overflow-y-hidden [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]'
                       />
                       <div
                         ref={(el) => {
                           if (el) descriptionOverlayRefs.current[field.id] = el
                         }}
-                        style={{ scrollbarWidth: 'none' }}
                         className={cn(
-                          'pointer-events-none absolute inset-0 flex items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
-                          isReadOnly && 'opacity-50'
+                          'pointer-events-none absolute inset-0 flex scrollbar-none items-center overflow-x-auto bg-transparent px-2 py-1.5 font-sans text-sm',
+                          isReadOnly && 'opacity-40'
                         )}
                       >
                         <span className='w-full whitespace-pre' style={{ minWidth: 'fit-content' }}>
@@ -793,10 +740,10 @@ function FieldFormat({
                     <div className='relative'>{renderValueInput(field)}</div>
                   </div>
                 )}
-              </div>
+              </CollapsibleCardBody>
             </ExpandableContent>
           </Expandable>
-        </div>
+        </CollapsibleCardRoot>
       ))}
     </div>
   )
@@ -809,19 +756,9 @@ export function InputFormat(
 }
 
 export function ResponseFormat(
-  props: Omit<
-    FieldFormatProps,
-    'title' | 'placeholder' | 'showType' | 'showValue' | 'valuePlaceholder'
-  >
+  props: Omit<FieldFormatProps, 'title' | 'placeholder' | 'showType' | 'showValue'>
 ) {
   return (
-    <FieldFormat
-      {...props}
-      title='Field'
-      placeholder='output'
-      showType={false}
-      showValue={true}
-      valuePlaceholder='Enter return value'
-    />
+    <FieldFormat {...props} title='Field' placeholder='output' showType={false} showValue={true} />
   )
 }

@@ -224,12 +224,6 @@ export const ProspeoBlock: BlockConfig = {
       placeholder:
         '[{"identifier":"1","linkedin_url":"https://www.linkedin.com/in/eva-kiegler"},{"identifier":"2","full_name":"Jane Doe","company_website":"acme.com"}]',
       condition: { field: 'operation', value: 'prospeo_bulk_enrich_person' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Build a JSON array of up to 50 person records to enrich via Prospeo. Each item must include an "identifier" plus one valid match key set: linkedin_url, email, person_id, or (first_name + last_name + company_*), or (full_name + company_*). Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'bep_only_verified_email',
@@ -275,12 +269,6 @@ export const ProspeoBlock: BlockConfig = {
       placeholder:
         '[{"identifier":"1","company_website":"intercom.com"},{"identifier":"2","company_linkedin_url":"https://www.linkedin.com/company/deloitte"}]',
       condition: { field: 'operation', value: 'prospeo_bulk_enrich_company' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Build a JSON array of up to 50 company records to enrich via Prospeo. Each item must include an "identifier" plus one of: company_website, company_linkedin_url, company_name, or company_id. Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
 
     // Search Person
@@ -293,12 +281,6 @@ export const ProspeoBlock: BlockConfig = {
       placeholder:
         '{"person_seniority":{"include":["Founder/Owner"]},"company_industry":{"exclude":["Semiconductors"]}}',
       condition: { field: 'operation', value: 'prospeo_search_person' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Build a Prospeo Search Person filters JSON object based on the user description. Use the documented filters (person_seniority, person_departments, person_year_of_experience, person_location, person_job_title, company_industry, company_headcount_range, company_funding, company_technology, etc.) with include/exclude or min/max keys as appropriate. Do not use only exclude filters. Return ONLY the JSON object for the filters value.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sp_page',
@@ -319,12 +301,6 @@ export const ProspeoBlock: BlockConfig = {
       placeholder:
         '{"company_funding":{"stage":["Series B","Series C"]},"company_industry":{"exclude":["Semiconductors"]}}',
       condition: { field: 'operation', value: 'prospeo_search_company' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Build a Prospeo Search Company filters JSON object based on the user description. Use the documented filters (company_industry, company_headcount_range, company_funding, company_technology, company_email_provider, company_naics, company_sics, company_location, etc.) with include/exclude or min/max keys as appropriate. Do not use only exclude filters. Return ONLY the JSON object for the filters value.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sc_page',

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AuthButton as Chip, AuthIdentity } from '@sim/auth-ui'
+import { AuthButton, AuthIdentity } from '@sim/auth-ui'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { createDesktopHandoffTokenContract } from '@/lib/api/contracts/desktop-auth'
@@ -63,19 +63,19 @@ export function AuthorizeHandoff({ state, port, email }: AuthorizeHandoffProps) 
       title='Sign in to Sim Desktop'
       description={
         status === 'error'
-          ? (errorMessage ?? 'Failed to sign in to the desktop app. Try again.')
+          ? (errorMessage ?? "Couldn't sign in to the desktop app. Try again.")
           : `The Sim desktop app on this computer will be signed in as ${email}.`
       }
     >
       {
-        <Chip
+        <AuthButton
           fullWidth
           variant='primary'
           disabled={status === 'working'}
           onClick={() => void authorize()}
         >
-          {status === 'working' ? 'Signing in...' : status === 'error' ? 'Try again' : 'Continue'}
-        </Chip>
+          {status === 'working' ? 'Signing in…' : status === 'error' ? 'Try again' : 'Continue'}
+        </AuthButton>
       }
     </DesktopHandoffShell>
   )

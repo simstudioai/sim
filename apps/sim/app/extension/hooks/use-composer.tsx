@@ -47,11 +47,11 @@ export function useExtensionComposer(scopeKey: string) {
       connected ? (
         <>
           <DropdownMenuItem onSelect={() => requestAction('capture-page')}>
-            <Globe className='size-[14px]' />
+            <Globe />
             Current page
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => requestAction('capture-selection')}>
-            <Highlighter className='size-[14px]' />
+            <Highlighter />
             Selected text
           </DropdownMenuItem>
           {referenceEnabled !== undefined && (
@@ -64,7 +64,7 @@ export function useExtensionComposer(scopeKey: string) {
             </DropdownMenuCheckboxItem>
           )}
           <DropdownMenuItem onSelect={() => requestAction('site-access')}>
-            <Settings className='size-[14px]' />
+            <Settings />
             Page access
           </DropdownMenuItem>
         </>
@@ -101,7 +101,7 @@ export function useExtensionComposer(scopeKey: string) {
         snapshots.length > 0 || contexts?.some((context) => context.kind === 'browser_page')
       if (reference && !hasPage && referenceEnabled !== false) {
         if (!connected && window.parent !== window) {
-          toast.info('Connecting to Sim. Try again in a moment.')
+          toast.info('Connecting to Sim', { description: 'Try again in a moment' })
           return false
         }
         if (referenceEnabled) {
@@ -134,7 +134,7 @@ export function useExtensionComposer(scopeKey: string) {
               {referenceEnabled ? 'Current page' : undefined}
             </Chip>
           </Tooltip.Trigger>
-          <Tooltip.Content side='top'>
+          <Tooltip.Content>
             {referenceEnabled
               ? 'Includes the active page when you send. Click to attach it now.'
               : 'Attach current page'}

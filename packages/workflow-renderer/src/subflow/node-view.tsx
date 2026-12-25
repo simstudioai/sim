@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChipTag, cn, handleKeyboardActivation, Tooltip } from '@sim/emcn'
+import { Badge, cn, handleKeyboardActivation, Tooltip } from '@sim/emcn'
 import { Ban, Lock, Repeat, Split } from '@sim/emcn/icons'
 import { getWorkflowTypeAccent } from '@sim/workflow-renderer/workflow-type'
 import {
@@ -131,16 +131,16 @@ function SubflowStateIndicator({ label, Icon }: SubflowStateIndicatorProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <ChipTag
+        <Badge
           variant='workflow'
           tone='neutral'
           className='size-5 shrink-0 justify-center p-0'
           aria-label={label}
         >
-          <Icon className='size-[12px] shrink-0' />
-        </ChipTag>
+          <Icon className='size-3 shrink-0' />
+        </Badge>
       </Tooltip.Trigger>
-      <Tooltip.Content side='top'>
+      <Tooltip.Content>
         <span className='text-sm'>{label}</span>
       </Tooltip.Content>
     </Tooltip.Root>
@@ -536,7 +536,7 @@ export function SubflowNodeView({
           <div
             aria-hidden='true'
             data-workflow-action-bar-bridge=''
-            className='pointer-events-auto absolute -top-[28px] right-0 z-10 h-[28px] w-[240px]'
+            className='pointer-events-auto absolute -top-7 right-0 z-10 h-7 w-60'
           />
           <div
             ref={actionMenuHostRef}
@@ -630,7 +630,7 @@ export function SubflowNodeView({
           <div className='relative z-10 flex shrink-0 items-center gap-1'>
             {!isEnabled && <SubflowStateIndicator label='Disabled' Icon={Ban} />}
             {isLocked && <SubflowStateIndicator label='Locked' Icon={Lock} />}
-            <ChipTag
+            <Badge
               variant={blockTypeAccent.variant}
               tone={blockTypeAccent.tone}
               className={cn(
@@ -639,9 +639,9 @@ export function SubflowNodeView({
               )}
               data-subflow-type-tag={data.kind}
             >
-              <BlockIcon className='size-[14px] shrink-0' />
+              <BlockIcon className='size-3.5 shrink-0' />
               {blockTypeLabel}
-            </ChipTag>
+            </Badge>
           </div>
         </div>
 
@@ -665,7 +665,7 @@ export function SubflowNodeView({
           <div
             role='separator'
             aria-orientation='horizontal'
-            className='absolute right-[8px] bottom-2 z-20 flex size-[32px] cursor-se-resize items-center justify-center text-muted-foreground'
+            className='absolute right-2 bottom-2 z-20 flex size-8 cursor-se-resize items-center justify-center text-[var(--text-muted)]'
             style={{ pointerEvents: 'auto' }}
           />
         )}

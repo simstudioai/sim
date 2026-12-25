@@ -1,7 +1,7 @@
 'use client'
 
 import type { RefObject } from 'react'
-import { Popover, PopoverAnchor, PopoverContent, PopoverDivider, PopoverItem } from '@sim/emcn'
+import { DropdownMenuItem, PositionedMenu } from '@sim/emcn'
 import { createPortal } from 'react-dom'
 
 interface PreviewContextMenuProps {
@@ -10,17 +10,11 @@ interface PreviewContextMenuProps {
   menuRef: RefObject<HTMLDivElement | null>
   onClose: () => void
   onCopy: () => void
-  onSearch?: () => void
-  wrapText?: boolean
-  onToggleWrap?: () => void
-  /** When true, only shows Copy option (for subblock values) */
-  copyOnly?: boolean
 }
 
 /**
- * Context menu for preview editor sidebar.
- * Provides copy, search, and display options.
- * Uses createPortal to render outside any transformed containers (like modals).
+ * Copy menu for a value in the preview editor sidebar, portalled so a transformed container
+ * (a modal) does not offset it.
  */
 export function PreviewContextMenu({
   isOpen,
@@ -28,58 +22,20 @@ export function PreviewContextMenu({
   menuRef,
   onClose,
   onCopy,
-  onSearch,
-  wrapText,
-  onToggleWrap,
-  copyOnly = false,
 }: PreviewContextMenuProps) {
   if (typeof document === 'undefined') return null
 
   return createPortal(
-    <Popover open={isOpen} onOpenChange={(open) => !open && onClose()} size='sm'>
-      <PopoverAnchor
-        style={{
-          position: 'fixed',
-          left: `${position.x}px`,
-          top: `${position.y}px`,
-          width: '1px',
-          height: '1px',
+    <PositionedMenu open={isOpen} position={position} onClose={onClose} ref={menuRef}>
+      <DropdownMenuItem
+        onSelect={() => {
+          onCopy()
+          onClose()
         }}
-      />
-      <PopoverContent ref={menuRef} align='start' side='bottom' sideOffset={4}>
-        <PopoverItem
-          onClick={() => {
-            onCopy()
-            onClose()
-          }}
-        >
-          Copy
-        </PopoverItem>
-
-        {!copyOnly && onSearch && (
-          <>
-            <PopoverDivider />
-            <PopoverItem
-              onClick={() => {
-                onSearch()
-                onClose()
-              }}
-            >
-              Search
-            </PopoverItem>
-          </>
-        )}
-
-        {!copyOnly && onToggleWrap && (
-          <>
-            <PopoverDivider />
-            <PopoverItem showCheck={wrapText} onClick={onToggleWrap}>
-              Wrap text
-            </PopoverItem>
-          </>
-        )}
-      </PopoverContent>
-    </Popover>,
+      >
+        Copy
+      </DropdownMenuItem>
+    </PositionedMenu>,
     document.body
   )
 }

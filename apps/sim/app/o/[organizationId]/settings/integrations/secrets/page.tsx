@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { OrganizationSecretsPage } from '@/components/secrets/organization-secrets-page'
 
-export const metadata: Metadata = { title: 'Generic Secrets' }
+export const metadata: Metadata = { title: 'Generic secrets' }
 
 interface OrganizationSecretsPageProps {
   params: Promise<{ organizationId: string }>

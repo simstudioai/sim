@@ -33,7 +33,7 @@ import {
   useScopedWorkflowId,
   useWorkflowScope,
 } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { createCommand } from '@/app/workspace/[workspaceId]/utils/commands'
 import { ReplacementControls } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/search-replace/components'
 import { useWorkflowResourceReplacementOptions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/search-replace/hooks/use-workflow-resource-replacement-options'
@@ -42,6 +42,7 @@ import {
   useWorkflowSearchReferenceHydration,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/search-replace/hooks/use-workflow-search-reference-hydration'
 import {
+  FLOATING_PANEL_CLASS,
   useFloatBoundarySync,
   useFloatDrag,
   useFloatLayout,
@@ -303,9 +304,9 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
     }
   }, [focusRef])
 
-  const panelHeight = isReplaceExpanded
-    ? SEARCH_PANEL_EXPANDED_HEIGHT
-    : SEARCH_PANEL_COLLAPSED_HEIGHT
+  /** A reader can search but never replace, so the replace row never opens for them. */
+  const isReplaceShown = userPermissions.hasEditRole && isReplaceExpanded
+  const panelHeight = isReplaceShown ? SEARCH_PANEL_EXPANDED_HEIGHT : SEARCH_PANEL_COLLAPSED_HEIGHT
   const { isFloatingLayout, updatePosition } = useFloatLayout({
     ref: panelRef,
     onPositionChange: setPosition,
@@ -467,7 +468,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
   }
 
   const handleApply = (matchIds: string[], replaceActiveIndex?: number) => {
-    if (!workflowId || isApplying || searchReadOnly) return
+    if (!workflowId || isApplying || searchReadOnly || !userPermissions.canEdit) return
     if (replaceActiveIndex !== undefined) afterReplaceIndexRef.current = replaceActiveIndex
     setIsApplying(true)
     let committed = false
@@ -484,11 +485,9 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
 
       if (plan.conflicts.length > 0) {
         const [firstConflict] = plan.conflicts
-        toast.error(
-          firstConflict?.reason
-            ? `Failed to replace: ${firstConflict.reason}`
-            : 'Some matches changed. Search again.'
-        )
+        toast.error("Couldn't replace matches", {
+          description: firstConflict?.reason || 'Some matches changed. Search again',
+        })
         return
       }
 
@@ -542,7 +541,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
         })),
       })
       if (!applied) {
-        toast.error('Failed to replace matches')
+        toast.error("Couldn't replace matches")
         return
       }
 
@@ -581,7 +580,10 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
       role='dialog'
       aria-label='Search and replace'
       ref={panelRef}
-      className='fixed z-[var(--z-dropdown)] flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 pt-0.5 pb-2 max-md:relative max-md:top-auto! max-md:left-auto! max-md:max-h-[50%] max-md:min-h-0! max-md:w-full! max-md:shrink-0 max-md:rounded-none'
+      className={cn(
+        FLOATING_PANEL_CLASS,
+        'max-md:relative max-md:top-auto! max-md:left-auto! max-md:max-h-[50%] max-md:min-h-0! max-md:w-full! max-md:shrink-0 max-md:rounded-none'
+      )}
       style={{
         left: `${actualPosition.x}px`,
         top: `${actualPosition.y}px`,
@@ -591,27 +593,28 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
     >
       <div
         role='presentation'
-        className='flex h-[32px] shrink-0 cursor-grab items-center justify-between gap-2.5 bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-11 max-md:cursor-default'
+        className='flex h-8 shrink-0 cursor-grab items-center justify-between gap-2.5 bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-11 max-md:cursor-default'
         onMouseDown={(event) => {
           if (isFloatingLayout()) handleMouseDown(event)
         }}
       >
         <div className='flex min-w-0 items-center'>
-          <span className='truncate text-small text-[var(--text-primary)]'>Search and replace</span>
+          <span className='truncate text-sm text-[var(--text-primary)]'>Search and replace</span>
         </div>
         <div
           role='presentation'
           className='flex shrink-0 items-center gap-2'
           onMouseDown={(event) => event.stopPropagation()}
         >
-          <span className='text-xs text-[var(--text-muted)]'>{matchCountLabel}</span>
+          <span className='text-caption text-[var(--text-muted)]'>{matchCountLabel}</span>
           <Button
             aria-label='Close search'
             variant='ghost'
-            className='size-[26px] p-0 max-md:pointer-coarse:size-11'
+            size='icon-sm'
+            className='max-md:pointer-coarse:size-11'
             onClick={close}
           >
-            <X className='size-[14px]' />
+            <X className='size-3.5' />
           </Button>
         </div>
       </div>
@@ -622,23 +625,27 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
         {...scrollFadeAttributes(controlsEdges)}
       >
         <div className='grid grid-cols-[2rem_minmax(0,1fr)_2rem_2rem] items-start gap-1.5 max-md:pointer-coarse:grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_2.75rem]'>
-          <Button
-            variant='ghost'
-            className='size-8 p-0 max-md:pointer-coarse:size-11'
-            aria-label={isReplaceExpanded ? 'Hide replace controls' : 'Show replace controls'}
-            onClick={() => setIsReplaceExpanded((expanded) => !expanded)}
-          >
-            <ChevronRight
-              className={cn(
-                'size-[14px] text-[var(--text-icon)] transition-transform',
-                isReplaceExpanded && 'rotate-90'
-              )}
-            />
-          </Button>
+          {userPermissions.hasEditRole && (
+            <Button
+              variant='ghost'
+              size='icon'
+              className='max-md:pointer-coarse:size-11'
+              aria-label={isReplaceShown ? 'Hide replace controls' : 'Show replace controls'}
+              onClick={() => setIsReplaceExpanded((expanded) => !expanded)}
+            >
+              <ChevronRight
+                className={cn(
+                  'size-4 text-[var(--text-icon)] transition-transform',
+                  isReplaceShown && 'rotate-90'
+                )}
+              />
+            </Button>
+          )}
           <Input
             ref={searchInputRef}
+            className='col-start-2'
             value={query}
-            placeholder='Search'
+            placeholder='Search workflow…'
             onKeyDown={(event) => {
               if (event.key !== 'Enter') return
               event.preventDefault()
@@ -649,30 +656,33 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
           <Button
             aria-label='Previous match'
             variant='ghost'
-            className='size-8 p-0 max-md:pointer-coarse:size-11'
+            size='icon'
+            className='max-md:pointer-coarse:size-11'
             disabled={hydratedMatches.length === 0}
             onClick={() => handleMoveActiveMatch(-1)}
           >
-            <ChevronUp className='size-[14px] text-[var(--text-icon)]' />
+            <ChevronUp className='size-4 text-[var(--text-icon)]' />
           </Button>
           <Button
             aria-label='Next match'
             variant='ghost'
-            className='size-8 p-0 max-md:pointer-coarse:size-11'
+            size='icon'
+            className='max-md:pointer-coarse:size-11'
             disabled={hydratedMatches.length === 0}
             onClick={() => handleMoveActiveMatch(1)}
           >
-            <ChevronDown className='size-[14px] text-[var(--text-icon)]' />
+            <ChevronDown className='size-4 text-[var(--text-icon)]' />
           </Button>
 
-          {isReplaceExpanded && (
+          {isReplaceShown && (
             <div className='col-start-2 col-end-5'>
               <ReplacementControls
                 replacement={replacement}
                 compatibleResourceOptions={compatibleResourceOptions}
                 usesResourceReplacement={usesResourceReplacement}
                 eligibleCount={eligibleMatchIds.length}
-                disabled={!userPermissions.canEdit || searchReadOnly}
+                disabled={searchReadOnly || !userPermissions.canEdit}
+                disabledReason={userPermissions.editPausedReason}
                 isApplying={isApplying}
                 canReplaceActive={Boolean(
                   activeMatch?.editable && hasReplacement && !activeReplacementIssue

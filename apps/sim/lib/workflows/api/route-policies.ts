@@ -246,8 +246,8 @@ const concealInternalWorkflowAuthorization = createInternalResourceConcealmentPo
 export const internalWorkflowErrorPolicies = {
   concealWorkflowAuthorization: concealInternalWorkflowAuthorization,
   /**
-   * The Code tab's source read: concealed as `concealWorkflowAuthorization` does, and refused for
-   * want of a slot with `429` and `Retry-After`.
+   * The editor's source read (Download as code): concealed as `concealWorkflowAuthorization`
+   * does, and refused for want of a slot with `429` and `Retry-After`.
    */
   concealWorkflowSourceRead: extendInternalErrorPolicy(
     concealInternalWorkflowAuthorization,

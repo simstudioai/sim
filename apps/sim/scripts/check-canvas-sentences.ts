@@ -19,8 +19,8 @@
  *
  * `--block` scopes to one registry entry, so an authoring agent can verify its
  * own file without running the fleet. `--require-coverage` promotes the
- * coverage report from a progress meter to a hard failure — leave it off until
- * the rollout completes. `--render` prints each sentence as the card reads it,
+ * coverage report from a progress meter to a hard failure, as CI's
+ * `check:canvas-sentences` runs it. `--render` prints each sentence as the card reads it,
  * which is the only way to review prose at this volume.
  */
 

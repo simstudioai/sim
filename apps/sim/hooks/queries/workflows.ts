@@ -2,6 +2,7 @@
  * React Query hooks for managing workflow metadata and mutations.
  */
 
+import { useEffect } from 'react'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import {
@@ -12,6 +13,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { readableData } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { revertToDeploymentVersionContract } from '@/lib/api/contracts/deployments'
 import {
@@ -40,7 +42,6 @@ import {
   mapWorkflow,
   WORKFLOW_LIST_STALE_TIME,
 } from '@/hooks/queries/utils/workflow-list-query'
-import { workflowSourceKeys } from '@/hooks/queries/workflow-source'
 import { useFolderStore } from '@/stores/folders/store'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
@@ -51,7 +52,7 @@ const logger = createLogger('WorkflowQueries')
 
 export { type WorkflowQueryScope, workflowKeys } from '@/hooks/queries/utils/workflow-keys'
 
-export const WORKFLOW_STATE_STALE_TIME = 30 * 1000
+const WORKFLOW_STATE_STALE_TIME = 30 * 1000
 const WORKFLOW_DEPLOYMENT_VERSION_STATE_STALE_TIME = 5 * 60 * 1000
 
 /**
@@ -87,6 +88,15 @@ export function useWorkflowState(workflowId: string | undefined) {
 }
 
 /**
+ * The workflow lists of a few other workspaces, one read each: the owners of resources a chat
+ * opened from outside the current workspace. For every workspace in an organization, read the
+ * organization-scoped list instead.
+ */
+export function useOwnerWorkflowLists(owners: readonly string[]) {
+  return useQueries({ queries: owners.map((owner) => getWorkflowListQueryOptions(owner)) })
+}
+
+/**
  * Batched workflow-state fetch for callers that need state for several
  * workflows at once (e.g. a table with multiple workflow groups). One
  * subscription per unique workflow id — duplicates in `workflowIds` are
@@ -115,6 +125,36 @@ export function useWorkflowStates(
     map.set(id, (results[i].data as WorkflowState | null | undefined) ?? null)
   })
   return map
+}
+
+/**
+ * Reads one workflow's canonical detail for a surface that opens a workflow missing from the
+ * workspace's cached list. When the detail is this workspace's and not archived, it is added to
+ * that list, since only the authorized detail can seed the sidebar's metadata (its real folder
+ * included). Subscribes to the unselected envelope: a disabled observer on the canvas hydration
+ * query can cancel the registry's imperative fetch when StrictMode detaches it.
+ */
+export function useWorkflowDetailIntoList(workspaceId: string, workflowId: string) {
+  const queryClient = useQueryClient()
+  const query = useQuery({
+    queryKey: workflowKeys.state(workflowId),
+    queryFn: ({ signal }) => fetchWorkflowEnvelope(workflowId, signal),
+    staleTime: WORKFLOW_STATE_STALE_TIME,
+  })
+  const detail = readableData(query)
+  useEffect(() => {
+    if (!detail || detail.workspaceId !== workspaceId || detail.archivedAt) return
+    const metadata = mapWorkflow({
+      ...detail,
+      createdAt: detail.createdAt.toISOString(),
+      updatedAt: detail.updatedAt.toISOString(),
+      archivedAt: null,
+    })
+    queryClient.setQueryData<WorkflowMetadata[]>(workflowKeys.list(workspaceId), (current = []) =>
+      current.some((workflow) => workflow.id === workflowId) ? current : [...current, metadata]
+    )
+  }, [detail, queryClient, workflowId, workspaceId])
+  return query
 }
 
 export function useWorkflows(
@@ -478,9 +518,8 @@ export function useDuplicateWorkflowMutation() {
         logger.info('[DuplicateWorkflow] Rolled back to previous state')
       }
     },
-    onSettled: (_data, _error, variables) => {
-      return invalidateWorkflowLists(queryClient, variables.workspaceId)
-    },
+    onSettled: (_data, _error, variables) =>
+      invalidateWorkflowLists(queryClient, variables.workspaceId),
   })
 }
 
@@ -532,8 +571,6 @@ export function useUpdateWorkflow() {
       }
     },
     onSettled: (_data, _error, variables) => {
-      // The printed source carries the workflow's name and description.
-      queryClient.invalidateQueries({ queryKey: workflowSourceKeys.detail(variables.workflowId) })
       return invalidateWorkflowLists(queryClient, variables.workspaceId)
     },
   })

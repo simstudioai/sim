@@ -1,25 +1,29 @@
 'use client'
 
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useState } from 'react'
 import {
-  Check,
+  Button,
   ChipModal,
   ChipModalBody,
+  ChipModalDescription,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  ChipSwitch,
   type ClipboardContent,
   cn,
-  Duplicate,
+  CopyButton,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  MenuActionItems,
   Split,
   ThumbsDown,
   ThumbsUp,
   toast,
-  Tooltip,
-  useCopyToClipboard,
 } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
@@ -27,9 +31,9 @@ import { useSubmitCopilotFeedback } from '@/hooks/queries/copilot-feedback'
 import { useForkMothershipChat } from '@/hooks/queries/mothership-chats'
 import { useFolderStore } from '@/stores/folders/store'
 
-const ICON_CLASS = 'size-[14px]'
-const BUTTON_CLASS =
-  'flex size-[26px] items-center pointer-coarse:size-[44px] justify-center rounded-[6px] text-[var(--text-icon)] transition-colors hover-hover:bg-[var(--surface-hover)] focus-visible:outline-hidden'
+const ICON_CLASS = 'size-4'
+/** 28px action buttons, 4px apart; touch keeps a 44px target. */
+const BUTTON_CLASS = 'pointer-coarse:size-11'
 
 interface MessageActionsProps {
   content: string
@@ -41,8 +45,12 @@ interface MessageActionsProps {
   messageId?: string
 }
 
-/** Fork refusals whose message tells the person what to do: the response is unfinished, or the chat is too long. */
-const FORK_REFUSAL_STATUSES = new Set([409, 413])
+type Rating = 'good' | 'bad'
+
+const RATING_OPTIONS = [
+  { value: 'good', label: 'Good response', icon: ThumbsUp },
+  { value: 'bad', label: 'Bad response', icon: ThumbsDown },
+] as const
 
 export const MessageActions = memo(function MessageActions({
   content,
@@ -59,67 +67,43 @@ export const MessageActions = memo(function MessageActions({
     ? { organizationId: params.organizationId }
     : params.workspaceId
   const { chatId, copyOnly, onNavigateToChat } = useChatSurface()
-  const { copied, copy: copyMessage } = useCopyToClipboard({ resetMs: 1500 })
-  const [copiedRequestId, setCopiedRequestId] = useState(false)
-  const [pendingFeedback, setPendingFeedback] = useState<'up' | 'down' | null>(null)
+  const [pendingFeedback, setPendingFeedback] = useState<Rating | null>(null)
+  /** The rating given this session; it isn't read back, so it resets on reload. */
+  const [rating, setRating] = useState<Rating | null>(null)
   const [feedbackText, setFeedbackText] = useState('')
-  const requestIdTimeoutRef = useRef<number | null>(null)
   const submitFeedback = useSubmitCopilotFeedback()
   const forkChat = useForkMothershipChat(owner)
 
-  useEffect(() => {
-    return () => {
-      if (requestIdTimeoutRef.current !== null) {
-        window.clearTimeout(requestIdTimeoutRef.current)
-      }
-    }
-  }, [])
-
-  const copyToClipboard = () => {
+  const getClipboardContent = () => {
     const contentToCopy = getCopyContent?.() ?? content
-    if (!contentToCopy) return
+    if (!contentToCopy) return null
     const copyContent = prepareContentForCopy?.(contentToCopy) ?? contentToCopy
-    if (typeof copyContent === 'string' && !copyContent) return
-    void copyMessage(copyContent)
+    return typeof copyContent === 'string' && !copyContent ? null : copyContent
   }
 
-  const copyRequestId = async () => {
-    if (!requestId) return
-    try {
-      await navigator.clipboard.writeText(requestId)
-      setCopiedRequestId(true)
-      if (requestIdTimeoutRef.current !== null) {
-        window.clearTimeout(requestIdTimeoutRef.current)
-      }
-      requestIdTimeoutRef.current = window.setTimeout(() => setCopiedRequestId(false), 1500)
-    } catch {
-      /* clipboard unavailable */
-    }
-  }
-
-  const handleFeedbackClick = (type: 'up' | 'down') => {
+  const handleFeedbackClick = (type: Rating) => {
     if (chatId && userQuery) {
       setPendingFeedback(type)
       setFeedbackText('')
-      setCopiedRequestId(false)
     }
   }
 
   const handleSubmitFeedback = () => {
     if (!pendingFeedback || !chatId || !userQuery) return
-    const text = feedbackText.trim()
-    if (!text) {
-      setPendingFeedback(null)
-      setFeedbackText('')
-      return
-    }
-    submitFeedback.mutate({
-      chatId,
-      userQuery,
-      agentResponse: content,
-      isPositiveFeedback: pendingFeedback === 'up',
-      feedback: text,
-    })
+    const submitted = pendingFeedback
+    submitFeedback.mutate(
+      {
+        chatId,
+        userQuery,
+        agentResponse: content,
+        isPositiveFeedback: submitted === 'good',
+        feedback: feedbackText.trim() || undefined,
+      },
+      {
+        onSuccess: () => setRating(submitted),
+        onError: (error) => toastError("Couldn't send feedback", error),
+      }
+    )
     setPendingFeedback(null)
     setFeedbackText('')
   }
@@ -128,7 +112,6 @@ export const MessageActions = memo(function MessageActions({
     if (!open) {
       setPendingFeedback(null)
       setFeedbackText('')
-      setCopiedRequestId(false)
     }
   }
 
@@ -138,7 +121,7 @@ export const MessageActions = memo(function MessageActions({
       const result = await forkChat.mutateAsync({ chatId, upToMessageId: messageId })
       if (result.failedFileCopies) {
         toast.warning(
-          `Failed to copy ${result.failedFileCopies} file${result.failedFileCopies === 1 ? '' : 's'} to the fork`
+          `Couldn't copy ${result.failedFileCopies} file${result.failedFileCopies === 1 ? '' : 's'} to the fork`
         )
       }
       if (onNavigateToChat) {
@@ -150,11 +133,7 @@ export const MessageActions = memo(function MessageActions({
         router.push(`/workspace/${params.workspaceId}/chat/${result.id}`)
       }
     } catch (error) {
-      toast.error(
-        isApiClientError(error) && FORK_REFUSAL_STATUSES.has(error.status)
-          ? error.message
-          : 'Failed to fork chat'
-      )
+      toastError("Couldn't fork chat", error)
     }
   }
 
@@ -170,105 +149,98 @@ export const MessageActions = memo(function MessageActions({
 
   return (
     <>
-      <div className='flex items-center gap-0.5'>
+      <div className='flex items-center gap-1'>
         {canCopyContent && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type='button'
-                aria-label='Copy message'
-                onClick={copyToClipboard}
-                className={BUTTON_CLASS}
-              >
-                {copied ? <Check className={ICON_CLASS} /> : <Duplicate className={ICON_CLASS} />}
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>
-              {copied ? 'Copied message' : 'Copy message'}
-            </Tooltip.Content>
-          </Tooltip.Root>
+          <CopyButton
+            value={getClipboardContent}
+            label='Copy response'
+            size='md'
+            className={BUTTON_CLASS}
+          />
         )}
         {canSubmitFeedback && (
-          <>
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <button
-                  type='button'
-                  aria-label='Like'
-                  onClick={() => handleFeedbackClick('up')}
-                  className={BUTTON_CLASS}
-                >
-                  <ThumbsUp className={ICON_CLASS} />
-                </button>
-              </Tooltip.Trigger>
-              <Tooltip.Content side='top'>Good response</Tooltip.Content>
-            </Tooltip.Root>
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <button
-                  type='button'
-                  aria-label='Dislike'
-                  onClick={() => handleFeedbackClick('down')}
-                  className={BUTTON_CLASS}
-                >
-                  <ThumbsDown className={ICON_CLASS} />
-                </button>
-              </Tooltip.Trigger>
-              <Tooltip.Content side='top'>Bad response</Tooltip.Content>
-            </Tooltip.Root>
-          </>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type='button'
+                variant='quiet'
+                size='icon'
+                aria-label='Rate response'
+                className={BUTTON_CLASS}
+              >
+                {rating === 'bad' ? (
+                  <ThumbsDown className={cn(ICON_CLASS, 'fill-current')} />
+                ) : (
+                  <ThumbsUp className={cn(ICON_CLASS, rating === 'good' && 'fill-current')} />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='start' width='menu'>
+              <MenuActionItems
+                actions={RATING_OPTIONS.map((option) => ({
+                  id: option.value,
+                  label: option.label,
+                  icon: option.icon,
+                  onSelect: () => handleFeedbackClick(option.value),
+                }))}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
         {canFork && (
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <button
-                type='button'
-                aria-label='Fork in new chat'
-                onClick={handleFork}
-                disabled={forkChat.isPending}
-                className={cn(BUTTON_CLASS, forkChat.isPending && 'cursor-not-allowed opacity-50')}
-              >
-                <Split className={cn(ICON_CLASS, 'rotate-90')} />
-              </button>
-            </Tooltip.Trigger>
-            <Tooltip.Content side='top'>Fork in new chat</Tooltip.Content>
-          </Tooltip.Root>
+          <Button
+            type='button'
+            variant='quiet'
+            size='icon'
+            aria-label='Fork in new chat'
+            onClick={handleFork}
+            disabled={forkChat.isPending}
+            className={BUTTON_CLASS}
+          >
+            <Split className={cn(ICON_CLASS, 'rotate-90')} />
+          </Button>
         )}
       </div>
 
       <ChipModal
         open={pendingFeedback !== null}
         onOpenChange={handleModalClose}
-        srTitle='Give feedback'
+        srTitle='Share feedback'
       >
-        <ChipModalHeader onClose={() => handleModalClose(false)}>Give feedback</ChipModalHeader>
+        <ChipModalHeader
+          onClose={() => handleModalClose(false)}
+          description={
+            <ChipModalDescription>What could Sim have done better?</ChipModalDescription>
+          }
+        >
+          Share feedback
+        </ChipModalHeader>
         <ChipModalBody>
+          <ChipModalField type='custom' title='Response quality'>
+            {(aria) => (
+              <ChipSwitch
+                {...aria}
+                options={RATING_OPTIONS}
+                value={pendingFeedback ?? 'good'}
+                onChange={setPendingFeedback}
+              />
+            )}
+          </ChipModalField>
           <ChipModalField
             type='textarea'
-            title='Feedback'
+            title='Details (optional)'
+            placeholder='Tell us what was missing or how the response could improve'
             value={feedbackText}
             onChange={setFeedbackText}
             rows={6}
             minHeight={140}
             resizable
-            placeholder={
-              pendingFeedback === 'up'
-                ? 'Tell us what was helpful...'
-                : 'Tell us what went wrong...'
-            }
           />
+          {requestId && <ChipModalField type='copy' title='Request ID' value={requestId} />}
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => handleModalClose(false)}
-          secondaryActions={
-            pendingFeedback === 'down' && requestId
-              ? [{ label: copiedRequestId ? 'Copied' : 'Copy ID', onClick: copyRequestId }]
-              : undefined
-          }
-          primaryAction={{
-            label: 'Submit',
-            onClick: handleSubmitFeedback,
-          }}
+          primaryAction={{ label: 'Send feedback', onClick: handleSubmitFeedback }}
         />
       </ChipModal>
     </>

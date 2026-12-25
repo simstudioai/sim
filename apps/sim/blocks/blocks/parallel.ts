@@ -52,12 +52,6 @@ export const ParallelBlock: BlockConfig = {
         'Enter concise keyword queries separated by commas (e.g., "Founding year UN", "United Nations established")',
       required: true,
       condition: { field: 'operation', value: 'search' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate 1-5 concise keyword web search queries (3-6 words each) for the described research goal. Return ONLY the queries as a comma-separated list.',
-        placeholder: 'Describe what you want to find...',
-      },
     },
     {
       id: 'objective',

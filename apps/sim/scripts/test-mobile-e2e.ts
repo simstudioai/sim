@@ -104,6 +104,8 @@ const navigationDiagnostics: {
   path: string
   error: string
 }[] = []
+/** The narrowest window with the docked desktop sidebar; narrower ones open it from the top bar. */
+const DESKTOP_MIN_WIDTH = 1024
 const viewports = [
   { name: 'small-phone', width: 320, height: 568, touch: true },
   { name: 'android', width: 360, height: 800, touch: true },
@@ -315,12 +317,12 @@ async function visit(page: Page, route: string) {
     home: page.getByRole('textbox', { name: 'Message', exact: true }),
     files: page.getByText(folderName, { exact: true }),
     tables: page.getByText('Mobile E2E table', { exact: true }),
-    knowledge: page.getByText('Upload documents to give your agents a memory they can search.', {
+    knowledge: page.getByText('No knowledge bases yet', {
       exact: true,
     }),
     logs: page.getByRole('row').filter({ hasText: 'Mobile E2E workflow' }),
-    integrations: page.getByPlaceholder('Search integrations...', { exact: true }),
-    'settings/general': page.getByRole('button', { name: 'Theme', exact: true }),
+    integrations: page.getByPlaceholder('Search integrations…', { exact: true }),
+    'settings/general': page.getByRole('button', { name: /^Theme: / }),
   }
   const content = contentByRoute[route]
   if (content) await expect(content).toBeVisible({ timeout: 120_000 })
@@ -579,7 +581,7 @@ async function exerciseViewport(
       await check(`${prefix}/${route} fits the screen`, page, async () => {
         await visit(page, route)
         await expectNoOverflow(page)
-        if (viewport.width < 768) {
+        if (viewport.width < DESKTOP_MIN_WIDTH) {
           await expect(
             page.getByRole('button', { name: 'Open navigation', exact: true })
           ).toBeVisible()
@@ -634,6 +636,7 @@ async function exerciseViewport(
               composer.evaluate((element) => {
                 let ancestor = element.parentElement
                 while (ancestor) {
+                  if (ancestor.querySelector('h1')) break
                   if (
                     ancestor.scrollHeight > ancestor.clientHeight &&
                     getComputedStyle(ancestor).overflowY === 'auto'
@@ -659,6 +662,18 @@ async function exerciseViewport(
               )
             try {
               await page.setViewportSize({ width, height: 520 })
+              // Home's sections under the composer load per account, so an empty test workspace
+              // can fit the screen; give its scroller room so both scroll boundaries are real.
+              const homeScrolls = await heading.evaluate((element) => {
+                let ancestor = element.parentElement
+                while (ancestor && getComputedStyle(ancestor).overflowY !== 'auto') {
+                  ancestor = ancestor.parentElement
+                }
+                if (!ancestor) return false
+                ancestor.style.paddingBottom = '100vh'
+                return ancestor.scrollHeight > ancestor.clientHeight
+              })
+              assert(homeScrolls, 'Home must scroll for its boundaries to be checked')
               await composer.fill('A draft line\n'.repeat(30))
               await expect
                 .poll(async () => (await readScroll().catch(() => null))?.max ?? 0, {
@@ -731,7 +746,7 @@ async function exerciseViewport(
           await openNavigation.tap()
           await expectContained(page, sidebar)
           if (viewport.name === 'phone') await capture(page, `${browserName}-phone-navigation`)
-          await sidebar.getByRole('link', { name: 'New chat', exact: true }).tap()
+          await sidebar.getByRole('link', { name: 'Home', exact: true }).tap()
           await expect(page).toHaveURL(`${baseUrl.origin}/workspace/${workspaceId}/home`, {
             timeout: 120_000,
           })
@@ -777,12 +792,14 @@ async function exerciseViewport(
       page,
       async () => {
         await visit(page, 'knowledge')
-        const newBase = page.getByRole('button', { name: 'New base', exact: true }).first()
+        const newBase = page
+          .getByRole('button', { name: 'New knowledge base', exact: true })
+          .first()
         await expect(newBase).toBeEnabled({ timeout: 120_000 })
         await newBase.click()
-        const dialog = page.getByRole('dialog', { name: 'Create Knowledge Base', exact: true })
+        const dialog = page.getByRole('dialog', { name: 'Create knowledge base', exact: true })
         await expectContained(page, dialog)
-        const field = dialog.getByPlaceholder('Enter knowledge base name')
+        const field = dialog.getByRole('textbox', { name: 'Name', exact: true })
         await field.fill('Mobile E2E draft')
         if (viewport.touch && viewport.width < 768) {
           assert.equal(
@@ -802,7 +819,7 @@ async function exerciseViewport(
         await dialog.getByRole('button', { name: 'Close', exact: true }).click()
         await expect(dialog).toHaveCount(0)
         await expect(
-          page.getByRole('button', { name: 'New base', exact: true }).first()
+          page.getByRole('button', { name: 'New knowledge base', exact: true }).first()
         ).toBeEnabled()
       }
     )
@@ -813,10 +830,10 @@ async function exerciseViewport(
         await visit(page, `chat/${chatId}`)
         await expect(
           page.getByRole('button', {
-            name: /^(Expand resource view|Collapse resource view|Back to chat)$/,
+            name: /^(Open panel(, .*)?|Close panel|Back)$/,
           })
         ).toBeVisible()
-        const backToChat = page.getByRole('button', { name: 'Back to chat', exact: true })
+        const backToChat = page.getByRole('button', { name: 'Back', exact: true })
         const summary = page.getByText('Mobile project summary', { exact: false })
         await expect
           .poll(async () => (await summary.isVisible()) || (await backToChat.isVisible()), {
@@ -846,8 +863,8 @@ async function exerciseViewport(
           await composer.press('Enter')
           await expect(composer).toHaveValue('Keep this draft\n')
         }
-        const expand = page.getByRole('button', { name: 'Expand resource view', exact: true })
-        if (await expand.isVisible()) await expand.click()
+        const open = page.getByRole('button', { name: /^Open panel/ })
+        if (await open.isVisible()) await open.click()
         const resource = page.locator('[data-mothership-panel]')
         await expectContained(page, resource)
         await expect(resource.locator(`[data-row-id="${tableRowId}"][data-col="0"]`)).toBeVisible({
@@ -875,46 +892,14 @@ async function exerciseViewport(
             composerBounds.x + composerBounds.width <= resourceBounds.x,
             'Wide screens must retain side-by-side chat and resources'
           )
-          try {
-            if (viewport.name === 'tablet') {
-              await page.setViewportSize({ width: 768, height: viewport.height })
-            }
-            const divider = page.getByRole('separator', {
-              name: 'Resize resource view',
-              exact: true,
-            })
-            for (const key of ['Home', 'End']) {
-              await divider.press(key)
-              await expect(async () => {
-                const measurement = await divider.evaluate((element) => {
-                  const panel = document.querySelector('[data-mothership-panel]')
-                  if (!panel) throw new Error('Resource panel is unavailable')
-                  return {
-                    width: panel.getBoundingClientRect().width,
-                    min: Number.parseFloat(element.getAttribute('aria-valuemin') ?? ''),
-                    now: Number.parseFloat(element.getAttribute('aria-valuenow') ?? ''),
-                    max: Number.parseFloat(element.getAttribute('aria-valuemax') ?? ''),
-                  }
-                })
-                const { width, min, now, max } = measurement
-                assert(
-                  min <= now && now <= max,
-                  `The panel width must stay within its accessible range: ${JSON.stringify(measurement)}`
-                )
-                assert(
-                  Math.abs(now - width) <= 1,
-                  `The resize value must describe the visible panel: ${JSON.stringify(measurement)}`
-                )
-              }).toPass({ timeout: 20_000 })
-              await expectContained(page, composer)
-              await expectNoOverflow(page)
-            }
-          } finally {
-            if (viewport.name === 'tablet') {
-              await page.setViewportSize({ width: viewport.width, height: viewport.height })
-            }
-          }
-          await page.getByRole('button', { name: 'Collapse resource view', exact: true }).click()
+          const expand = page.getByRole('button', { name: 'Expand panel', exact: true })
+          await expand.click()
+          await expect(composer).toBeHidden()
+          await expectContained(page, resource)
+          await expectNoOverflow(page)
+          await page.getByRole('button', { name: 'Restore split panel', exact: true }).click()
+          await expectContained(page, composer)
+          await page.getByRole('button', { name: 'Close panel', exact: true }).click()
         }
         await expect(composer).toHaveValue(
           viewport.width < 768 ? 'Keep this draft\n' : 'Keep this draft'
@@ -1074,16 +1059,16 @@ async function exerciseViewport(
           await page.getByRole('button', { name: 'Column options', exact: true }).first().tap()
           await expectContained(page, page.getByRole('menu'))
           await page.getByRole('menuitem', { name: 'Edit column', exact: true }).tap()
-          const columnConfig = page.getByRole('dialog', { name: 'Configure column', exact: true })
+          const columnConfig = page.getByRole('dialog', { name: 'Edit column', exact: true })
           await expectContained(page, columnConfig)
           await expect
             .poll(async () => (await columnConfig.boundingBox())?.width)
             .toBe(viewport.width)
           await capture(page, `${browserName}-phone-column-config`)
           await columnConfig.getByRole('button', { name: 'Close', exact: true }).tap()
-          await expect(columnConfig).not.toBeInViewport()
+          await expect(columnConfig).toHaveCount(0)
           for (const [name, dialogName] of [
-            ['Workflow', 'Configure workflow'],
+            ['Workflow', 'Add workflow'],
             ['Enrichments', 'Enrichments'],
           ] as const) {
             await page.getByRole('button', { name: 'New column', exact: true }).first().tap()
@@ -1095,7 +1080,7 @@ async function exerciseViewport(
               .toBe(viewport.width)
             await capture(page, `${browserName}-phone-${name.toLowerCase()}-config`)
             await configuration.getByRole('button', { name: 'Close', exact: true }).tap()
-            await expect(configuration).not.toBeInViewport()
+            await expect(configuration).toHaveCount(0)
           }
           await expectNoOverflow(page)
         }
@@ -1110,12 +1095,12 @@ async function exerciseViewport(
         await expect(
           page.getByRole('separator', { name: 'Resize log details panel', exact: true })
         ).toBeHidden()
-        await expect(details.getByText('Workflow Output', { exact: true })).toBeVisible({
+        await expect(details.getByText('Workflow output', { exact: true })).toBeVisible({
           timeout: 120_000,
         })
         await capture(page, `${browserName}-phone-log-details`)
         await details.getByRole('button', { name: 'Close', exact: true }).tap()
-        await expect(details).not.toBeInViewport()
+        await expect(details).toHaveCount(0)
       })
 
       await check(`${prefix}/standalone settings sections remain accessible`, page, async () => {
@@ -1123,7 +1108,7 @@ async function exerciseViewport(
           page.goto('/selfhost/settings/general', { waitUntil: 'commit', timeout: 360_000 })
         )
         assert(response && response.status() < 400)
-        await expect(page.getByRole('button', { name: 'Theme', exact: true })).toBeVisible({
+        await expect(page.getByRole('button', { name: /^Theme: / })).toBeVisible({
           timeout: 120_000,
         })
         const navigation = page.getByRole('navigation', {
@@ -1131,9 +1116,9 @@ async function exerciseViewport(
           exact: true,
         })
         await expectContained(page, navigation)
-        await navigation.getByRole('button', { name: 'General', exact: true }).tap()
+        await navigation.getByRole('button', { name: 'Preferences', exact: true }).tap()
         await expectContained(page, page.getByRole('menu'))
-        await page.getByRole('menuitemradio', { name: 'General', exact: true }).tap()
+        await page.getByRole('menuitemradio', { name: 'Preferences', exact: true }).tap()
         await expect(page.getByRole('menu')).toHaveCount(0)
         await expect(page).toHaveURL(/\/selfhost\/settings\/general/)
         await expect(navigation).toBeVisible()
@@ -1157,9 +1142,12 @@ async function exerciseViewport(
           await visit(page, 'files')
           const sidebar = page.getByRole('complementary', { name: 'Workspace sidebar' })
           if (viewport.name === 'tablet') {
+            await expect(sidebar).toBeHidden()
+            await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
+            await expect(sidebar).toBeVisible()
+            await expect(contentShell(page)).toBeVisible()
             await sidebar.getByRole('button', { name: 'Collapse sidebar', exact: true }).click()
-            await expect.poll(async () => (await sidebar.boundingBox())?.width).toBeLessThan(100)
-            await sidebar.getByRole('button', { name: 'Expand sidebar', exact: true }).click()
+            await expect(sidebar).toBeHidden()
             await expectDesktopPreference(context, page)
           }
           await page.setViewportSize({ width: 1440, height: 1000 })
@@ -1167,8 +1155,7 @@ async function exerciseViewport(
           await expect.poll(async () => (await sidebar.boundingBox())?.width).toBe(400)
           await expectDesktopPreference(context, page)
           await page.setViewportSize({ width: viewport.width, height: viewport.height })
-          if (viewport.width < 768) await expect(sidebar).toBeHidden()
-          else await expect(sidebar).toBeVisible()
+          await expect(sidebar).toBeHidden()
           await expectDesktopPreference(context, page)
           await expectNoOverflow(page)
         }
@@ -1183,7 +1170,7 @@ async function exerciseViewport(
           await page.getByRole('button', { name: 'Workflow', exact: true }).tap()
           await expectContained(page, panel)
           await capture(page, `${browserName}-${viewport.name}-workflow-panel`)
-          await page.getByRole('button', { name: 'Back to canvas', exact: true }).tap()
+          await panel.getByRole('button', { name: 'Close', exact: true }).tap()
           await expect(panel).toBeHidden()
           await expect
             .poll(async () => {
@@ -1202,7 +1189,7 @@ async function exerciseViewport(
           })
           await expectContained(page, notifications)
           const unlock = notifications.getByRole('button', {
-            name: 'Unlock Workflow',
+            name: 'Unlock workflow',
             exact: true,
           })
           await expectContained(page, unlock)
@@ -1246,7 +1233,11 @@ async function exerciseViewport(
           const deploy = panel.getByRole('button', { name: 'Deploy', exact: true })
           for (const control of [actions, run, deploy]) {
             const bounds = await control.boundingBox()
-            assert(bounds && bounds.height === 30, 'Workflow action faces must stay compact')
+            // Faces keep their desktop size (28px icon button, 32px chip); touch only widens the hit area.
+            assert(
+              bounds && bounds.height >= 28 && bounds.height <= 32,
+              `Workflow action faces must stay compact: ${bounds?.height}`
+            )
           }
           if (viewport.width < 768) {
             const bounds = await actions.boundingBox()
@@ -1264,9 +1255,7 @@ async function exerciseViewport(
               canvasBounds.width > 0 && canvasBounds.x + canvasBounds.width <= panelBounds.x + 1,
               'Regular views must keep the canvas beside the workflow panel'
             )
-            await expect(
-              page.getByRole('button', { name: 'Back to canvas', exact: true })
-            ).toBeHidden()
+            await expect(panel.getByRole('button', { name: 'Close', exact: true })).toBeHidden()
           }
           await expectNoOverflow(page)
           await capture(page, `${browserName}-${viewport.name}-workflow-regular-layout`)

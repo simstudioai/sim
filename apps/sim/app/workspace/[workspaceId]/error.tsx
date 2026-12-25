@@ -8,7 +8,6 @@ export default function WorkspaceError({ error, reset }: ErrorBoundaryProps) {
       error={error}
       reset={reset}
       title='Something went wrong'
-      description='Try again or refresh the page.'
       loggerName='WorkspaceError'
     />
   )

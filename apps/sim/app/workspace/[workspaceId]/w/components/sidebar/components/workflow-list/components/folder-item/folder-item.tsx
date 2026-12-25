@@ -9,23 +9,24 @@ import {
   OverflowText,
   RowActions,
   rowActionsGroupClass,
-  toast,
 } from '@sim/emcn'
 import { ChevronRight, Folder, FolderOpen, Lock, MoreHorizontal } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
+import { toastError } from '@/lib/api/client/error-toast'
 import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { generateSubfolderName } from '@/lib/workspaces/naming'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { parseMoveOptionValue } from '@/app/workspace/[workspaceId]/components/folders/move-options'
+import { INLINE_RENAME_INPUT_CLASS } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
+import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
 import { DeleteModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/delete-modal/delete-modal'
 import {
   useFolderExpand,
   useItemDrag,
-  useItemRename,
   useSidebarListContext,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
 import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
@@ -52,6 +53,7 @@ import {
 import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
 import { useCreateWorkflow } from '@/hooks/queries/workflows'
 import { useContextMenu } from '@/hooks/use-context-menu'
+import { useInlineRename } from '@/hooks/use-inline-rename'
 import { useFolderStore } from '@/stores/folders/store'
 import type { FolderTreeNode } from '@/stores/folders/types'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
@@ -72,13 +74,15 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     onFolderClick,
     onItemDragStart,
     onItemDragEnd,
+    getMoveOptions,
+    onMoveSelection,
   } = useSidebarListContext()
   const router = useRouter()
-  const updateFolderMutation = useUpdateFolder()
+  const { mutate: updateFolder, mutateAsync: updateFolderAsync } = useUpdateFolder()
   const createWorkflowMutation = useCreateWorkflow()
   const createWorkflowMutate = createWorkflowMutation.mutate
-  const createFolderMutation = useCreateFolder()
-  const userPermissions = useUserPermissionsContext()
+  const { mutateAsync: createFolder, isPending: isCreatingFolder } = useCreateFolder()
+  const { hasEditRole, hasAdminRole, editPausedReason } = useUserPermissionsContext()
   const selectedFolders = useFolderStore((state) => state.selectedFolders)
   const isSelected = selectedFolders.has(folder.id)
 
@@ -187,7 +191,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
        * `use-folder-operations`, which already names through this helper.
        */
       const name = await generateSubfolderName(workspaceId, folder.id)
-      const result = await createFolderMutation.mutateAsync({
+      const result = await createFolder({
         workspaceId,
         name,
         parentId: folder.id,
@@ -201,18 +205,32 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
       }
     } catch (error) {
       logger.error('Failed to create folder:', error)
-      toast.error(getErrorMessage(error, 'Failed to create folder'))
+      toastError("Couldn't create folder", error)
     }
-  }, [createFolderMutation, workspaceId, folder.id, effectiveLocked, expandFolder])
+  }, [createFolder, workspaceId, folder.id, effectiveLocked, expandFolder])
+
+  const handleCopyId = useCallback(() => copyRecordId(folder.id), [folder.id])
+
+  const handleMove = useCallback(
+    (optionValue: string) => {
+      const selection = capturedSelectionRef.current
+      if (!selection) return
+      onMoveSelection(
+        { workflowIds: selection.workflowIds, folderIds: selection.folderIds },
+        parseMoveOptionValue(optionValue)
+      )
+    },
+    [onMoveSelection]
+  )
 
   const handleToggleLock = useCallback(() => {
     if (inheritedFolderLocked) return
-    updateFolderMutation.mutate({
+    updateFolder({
       workspaceId,
       id: folder.id,
       updates: { locked: !folder.locked },
     })
-  }, [folder.id, folder.locked, inheritedFolderLocked, updateFolderMutation, workspaceId])
+  }, [folder.id, folder.locked, inheritedFolderLocked, updateFolder, workspaceId])
 
   const onDragStart = useCallback(
     (e: React.DragEvent) => {
@@ -340,26 +358,22 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
   )
 
   const {
-    isEditing,
+    editingId,
     editValue,
-    isRenaming,
+    isSaving: isRenaming,
     inputRef,
     setEditValue,
-    handleStartEdit,
+    startRename,
+    submitRename,
     handleKeyDown: handleRenameKeyDown,
-    handleInputBlur,
-  } = useItemRename({
-    initialName: folder.name,
-    onSave: async (newName) => {
-      await updateFolderMutation.mutateAsync({
-        workspaceId,
-        id: folder.id,
-        updates: { name: newName },
-      })
-    },
-    itemType: 'folder',
-    itemId: folder.id,
+  } = useInlineRename({
+    onSave: (id, name) => updateFolderAsync({ workspaceId, id, updates: { name } }),
   })
+  const isEditing = editingId !== null
+  const handleStartEdit = useCallback(
+    () => startRename(folder.id, folder.name),
+    [startRename, folder.id, folder.name]
+  )
 
   isEditingRef.current = isEditing
 
@@ -367,11 +381,10 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     (e: React.MouseEvent) => {
       e.preventDefault()
       e.stopPropagation()
-      if (!effectiveLocked) {
-        handleStartEdit()
-      }
+      if (effectiveLocked || !hasEditRole || editPausedReason) return
+      handleStartEdit()
     },
-    [effectiveLocked, handleStartEdit]
+    [effectiveLocked, hasEditRole, editPausedReason, handleStartEdit]
   )
 
   const handleFolderSelect = useCallback(
@@ -398,11 +411,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
   )
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (isEditing) {
-      handleRenameKeyDown(e)
-    } else if (e.target === e.currentTarget) {
-      handleExpandKeyDown(e)
-    }
+    if (!isEditing && e.target === e.currentTarget) handleExpandKeyDown(e)
   }
 
   const handleMorePointerDown = useCallback(() => {
@@ -502,6 +511,15 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     return workflowIds.length > 0 || hasWorkflows
   }, [isContextMenuOpen, hasWorkflows])
 
+  /** Built only while the menu is open, from the selection captured when it opened. */
+  const moveOptions = useMemo(
+    () =>
+      isContextMenuOpen && hasEditRole
+        ? getMoveOptions(capturedSelectionRef.current?.folderIds ?? [])
+        : undefined,
+    [isContextMenuOpen, hasEditRole, getMoveOptions]
+  )
+
   return (
     <>
       <div
@@ -537,8 +555,8 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
             value={editValue}
             onChange={(e) => setEditValue(e.target.value)}
             onKeyDown={handleRenameKeyDown}
-            onBlur={handleInputBlur}
-            className='min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+            onBlur={() => void submitRename()}
+            className={cn(INLINE_RENAME_INPUT_CLASS, 'flex-1')}
             maxLength={50}
             disabled={isRenaming}
             onClick={(e) => {
@@ -556,7 +574,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
               className='flex min-w-0 flex-1 items-center gap-1'
               onDoubleClick={handleDoubleClick}
             >
-              <OverflowText label={folder.name} className='flex-1 text-[var(--text-body)]' />
+              <OverflowText label={folder.name} className='flex-1' />
             </div>
             <RowActions
               open={isContextMenuOpen}
@@ -564,7 +582,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
               indicator={
                 folder.locked ? (
                   <Lock
-                    className='size-[14px] text-[var(--text-icon)]'
+                    className='size-4 text-[var(--text-icon)]'
                     role='img'
                     aria-label='Folder is locked'
                     aria-hidden={false}
@@ -573,11 +591,11 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
               }
             >
               <SidebarRowAction
-                aria-label='Folder options'
+                aria-label={`Actions for ${folder.name}`}
                 onPointerDown={handleMorePointerDown}
                 onClick={handleMoreClick}
               >
-                <MoreHorizontal className='size-[16px] text-[var(--text-icon)]' />
+                <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
               </SidebarRowAction>
             </RowActions>
           </div>
@@ -589,6 +607,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         position={position}
         menuRef={menuRef}
         onClose={closeMenu}
+        onCopyId={!isMixedSelection && selectedFolders.size <= 1 ? handleCopyId : undefined}
         onRename={handleStartEdit}
         renameInputRef={inputRef}
         onCreate={handleCreateWorkflowInFolder}
@@ -596,33 +615,40 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         onDuplicate={handleDuplicate}
         onExport={handleExport}
         onDelete={handleOpenDeleteModal}
-        showCreate={!isMixedSelection && selectedFolders.size <= 1}
-        showCreateFolder={!isMixedSelection && selectedFolders.size <= 1}
-        showRename={!isMixedSelection && selectedFolders.size <= 1}
-        showDuplicate={true}
-        duplicateLockReason={
-          canDuplicateSelection ? undefined : 'Unlock the containing folder to duplicate'
-        }
-        showExport={true}
-        disableRename={!userPermissions.canEdit || effectiveLocked}
-        disableCreate={
-          !userPermissions.canEdit || effectiveLocked || createWorkflowMutation.isPending
-        }
-        disableCreateFolder={
-          !userPermissions.canEdit || effectiveLocked || createFolderMutation.isPending
-        }
-        disableDuplicate={
-          !userPermissions.canEdit ||
-          isDuplicatingSelection ||
-          !hasExportableContent ||
+        onMove={hasEditRole ? handleMove : undefined}
+        moveOptions={moveOptions}
+        disableMove={effectiveLocked}
+        showCreate={hasEditRole && !isMixedSelection && selectedFolders.size <= 1}
+        showCreateFolder={hasEditRole && !isMixedSelection && selectedFolders.size <= 1}
+        showRename={hasEditRole && !isMixedSelection && selectedFolders.size <= 1}
+        showDuplicate={hasEditRole}
+        duplicateDisabledReason={
           !canDuplicateSelection
+            ? 'Unlock the containing folder to duplicate'
+            : hasExportableContent
+              ? undefined
+              : 'This folder has no workflows'
         }
-        disableExport={!userPermissions.canEdit || isExporting || !hasExportableContent}
-        showDelete={userPermissions.canEdit}
+        showExport
+        disableRename={effectiveLocked}
+        disableCreate={effectiveLocked || createWorkflowMutation.isPending}
+        disableCreateFolder={effectiveLocked || isCreatingFolder}
+        disableDuplicate={isDuplicatingSelection || !hasExportableContent || !canDuplicateSelection}
+        disableExport={isExporting || !hasExportableContent}
+        exportDisabledReason={hasExportableContent ? undefined : 'This folder has no workflows'}
+        showDelete={hasEditRole}
         disableDelete={effectiveLocked || !canDeleteSelection}
+        deleteDisabledReason={
+          effectiveLocked
+            ? 'Unlock to delete'
+            : canDeleteSelection
+              ? undefined
+              : 'A workspace keeps at least one workflow'
+        }
+        editPausedReason={editPausedReason}
         onToggleLock={handleToggleLock}
-        showLock={!isMixedSelection && selectedFolders.size <= 1}
-        disableLock={!userPermissions.canAdmin || inheritedFolderLocked}
+        showLock={hasAdminRole && !isMixedSelection && selectedFolders.size <= 1}
+        disableLock={inheritedFolderLocked}
         isLocked={effectiveLocked}
         selectedCount={contextMenuSelectedCount}
       />

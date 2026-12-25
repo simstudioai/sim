@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
-import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
+import { type Principal, resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { credentialGroup as credentialGroupTable } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import type {
@@ -104,7 +104,11 @@ export function defineOrganizationAccountsUseCase<
   R,
 >(definition: {
   operation: O
-  execute(args: { input: I; context: OrganizationMembershipContext }): Promise<R>
+  execute(args: {
+    input: I
+    context: OrganizationMembershipContext
+    principal: Principal
+  }): Promise<R>
   projectAudit?(
     result: NoInfer<R>
   ): { resourceId: string; resourceName: string; description: string } | null
@@ -130,8 +134,9 @@ export function defineOrganizationAccountsUseCase<
         if (group)
           await requireOrganizationAccountsSetup(context.organizationId, group.credentialGroupId)
       }
+      const args = { input, context, principal }
       return runWithOutboundOrganization(context.organizationId, async () => {
-        const result = await definition.execute({ input, context }).catch((error: unknown) => {
+        const result = await definition.execute(args).catch((error: unknown) => {
           if (error instanceof ManagedMcpConnectorError)
             throw new OrchestrationError(
               error.code === 'bad_gateway' ? 'internal' : error.code,

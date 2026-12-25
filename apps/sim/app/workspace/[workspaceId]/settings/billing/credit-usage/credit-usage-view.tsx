@@ -1,31 +1,27 @@
 'use client'
 
-import { useState } from 'react'
-import {
-  Calendar,
-  ChipCombobox,
-  chipVariants,
-  cn,
-  type ComboboxOption,
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-  toast,
-} from '@sim/emcn'
-import { ArrowLeft, Download } from '@sim/emcn/icons'
+import { Badge, cn, type ComboboxOption, EmptyLine, toast } from '@sim/emcn'
+import { Download } from '@sim/emcn/icons'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import type { UsageLogEntry, UsageLogPeriod } from '@/lib/api/contracts/user'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
+import type { UsageLogPeriod } from '@/lib/api/contracts/user'
 import { formatApportionedCreditCost, formatCreditsLabel } from '@/lib/billing/credits/conversion'
 import { BILLING_USAGE_LOG_SOURCE_LABELS } from '@/lib/billing/usage-sources'
-import { formatDateShort } from '@/lib/core/utils/date-display'
+import { saveBlob } from '@/lib/uploads/client/download'
+import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
 import {
   creditUsageParsers,
   creditUsageUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/billing/credit-usage/search-params'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
+import { ActivityLog } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
 import { useUsageLogs } from '@/hooks/queries/usage-logs'
 
 const PERIOD_OPTIONS: ComboboxOption[] = [
@@ -35,32 +31,6 @@ const PERIOD_OPTIONS: ComboboxOption[] = [
   { value: 'all', label: 'All time' },
   { value: 'custom', label: 'Custom range' },
 ]
-
-/** Workflow-sourced rows name the specific workflow; everything else uses the plain source label. */
-function rowLabel(log: UsageLogEntry): string {
-  if (log.source === 'workflow' && log.workflowName) return `Workflow: ${log.workflowName}`
-  return BILLING_USAGE_LOG_SOURCE_LABELS[log.source]
-}
-
-interface UsageLogRowProps {
-  log: UsageLogEntry
-}
-
-function UsageLogRow({ log }: UsageLogRowProps) {
-  return (
-    <div className='flex items-center gap-2.5 rounded-lg p-2 text-left'>
-      <span className='w-[150px] shrink-0 text-caption text-[var(--text-muted)]'>
-        {formatDateTime(new Date(log.createdAt))}
-      </span>
-      <span className='min-w-0 flex-1 truncate text-sm text-[var(--text-body)]'>
-        {rowLabel(log)}
-      </span>
-      <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
-        {formatApportionedCreditCost(log.creditCost, log.hasCost)}
-      </span>
-    </div>
-  )
-}
 
 interface CreditUsageViewProps {
   backHref?: string
@@ -72,24 +42,6 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
     creditUsageParsers,
     creditUsageUrlKeys
   )
-  const [datePickerOpen, setDatePickerOpen] = useState(false)
-
-  const handlePeriodChange = (value: string) => {
-    if (value === 'custom') {
-      setDatePickerOpen(true)
-      return
-    }
-    setFilters({ period: value as UsageLogPeriod, startDate: null, endDate: null })
-  }
-
-  const handleDateRangeApply = (nextStart: string, nextEnd: string) => {
-    setFilters({ period: 'custom', startDate: nextStart, endDate: nextEnd })
-    setDatePickerOpen(false)
-  }
-
-  const handleDatePickerCancel = () => {
-    setDatePickerOpen(false)
-  }
 
   /**
    * Downloads a CSV of every log matching the current filter. Fetches rather
@@ -106,140 +58,128 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
     }
 
     // boundary-raw-fetch: downloads a CSV blob and reads a response header before saving — a plain anchor navigation can't do either
-    const response = await fetch(`/api/users/me/usage-logs/export?${params.toString()}`)
-    if (!response.ok) {
-      toast.error('Failed to export credit usage')
+    const response = await fetch(`/api/users/me/usage-logs/export?${params.toString()}`).catch(
+      () => null
+    )
+    if (!response?.ok) {
+      toast.error("Couldn't export credit usage")
       return
     }
     if (response.headers.get('X-Export-Truncated') === '1') {
-      toast.info('Export truncated — narrow the date range to see everything')
+      toast.info('Export cut short', { description: 'Narrow the date range to get everything' })
     }
 
-    const blob = await response.blob()
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `credit-usage-${period}-${new Date().toISOString().slice(0, 10)}.csv`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
+    saveBlob(
+      await response.blob(),
+      `credit-usage-${period}-${new Date().toISOString().slice(0, 10)}.csv`
+    )
   }
 
-  const periodDisplayLabel =
-    period === 'custom' && startDate && endDate
-      ? `${formatDateShort(startDate)} - ${formatDateShort(endDate)}`
-      : (PERIOD_OPTIONS.find((option) => option.value === period)?.label ?? 'Last 30 days')
-
-  const {
-    data,
-    isLoading,
-    isError,
-    isPlaceholderData,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = useUsageLogs({
+  const usageLogs = useUsageLogs({
     period,
     startDate: period === 'custom' ? startDate || undefined : undefined,
     endDate: period === 'custom' ? endDate || undefined : undefined,
   })
+  const {
+    error,
+    isLoading,
+    isFetching,
+    isPlaceholderData,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+    refetch,
+  } = usageLogs
+  const loadBlocked = isBlockingQueryError(usageLogs)
+  const data = loadBlocked ? undefined : usageLogs.data
 
   const logs = data?.pages.flatMap((page) => page.logs) ?? []
   const totalCredits = data?.pages[0]?.summary.totalCredits
-  const hasBlockingError = isError && data === undefined
-  const totalCreditsLabel = isLoading
-    ? 'Loading…'
-    : hasBlockingError
-      ? 'Unavailable'
-      : isPlaceholderData
-        ? 'Updating…'
-        : formatCreditsLabel(totalCredits ?? 0)
 
   return (
     <SettingsPanel
-      back={{
-        text: 'Subscription',
-        icon: ArrowLeft,
-        onSelect: () => router.push(backHref),
-      }}
+      back={{ onSelect: () => leaveToSettingsPage(router, backHref) }}
       actions={[
         {
-          text: 'Export',
+          label: 'Export',
           icon: Download,
           onSelect: () => void handleExport(),
           disabled: logs.length === 0 || isPlaceholderData,
         },
       ]}
       title='Credit usage'
-      description='Each event that used credits.'
     >
-      <div className='flex items-center justify-between'>
-        <span className='text-small text-[var(--text-muted)]'>Total: {totalCreditsLabel}</span>
-        <div className='relative'>
-          <ChipCombobox
+      <SettingsSection label='Summary'>
+        <SettingsRow label='Time range'>
+          <DateRangeFilter
             options={PERIOD_OPTIONS}
+            customValue='custom'
             value={period}
-            onChange={handlePeriodChange}
-            overlayContent={
-              <span className='truncate text-[var(--text-primary)]'>{periodDisplayLabel}</span>
+            startDate={startDate ?? undefined}
+            endDate={endDate ?? undefined}
+            showTime
+            onPresetChange={(value) =>
+              setFilters({ period: value as UsageLogPeriod, startDate: null, endDate: null })
+            }
+            onRangeChange={(start, end) =>
+              setFilters({ period: 'custom', startDate: start, endDate: end })
             }
           />
-          <Popover
-            open={datePickerOpen}
-            onOpenChange={(isOpen) => {
-              if (!isOpen) handleDatePickerCancel()
-            }}
-          >
-            <PopoverAnchor className='pointer-events-none absolute inset-0' />
-            <PopoverContent align='start' sideOffset={4} className='w-auto p-0'>
-              <Calendar
-                mode='range'
-                showTime
-                startDate={startDate ?? undefined}
-                endDate={endDate ?? undefined}
-                onRangeChange={handleDateRangeApply}
-                onCancel={handleDatePickerCancel}
-              />
-            </PopoverContent>
-          </Popover>
-        </div>
-      </div>
+        </SettingsRow>
+        {!isLoading && !loadBlocked && (
+          <SettingsRow label='Total'>
+            <span
+              className={cn(
+                'text-sm text-[var(--text-primary)]',
+                isPlaceholderData && 'opacity-50 transition-opacity'
+              )}
+            >
+              {formatCreditsLabel(totalCredits ?? 0)}
+            </span>
+          </SettingsRow>
+        )}
+      </SettingsSection>
 
-      <div
-        className={cn(
-          '-mx-2 flex flex-col gap-y-0.5',
-          isPlaceholderData && 'opacity-50 transition-opacity'
-        )}
-      >
-        {isLoading ? (
-          <SettingsEmptyState variant='inline'>Loading usage…</SettingsEmptyState>
-        ) : hasBlockingError ? (
-          <SettingsEmptyState variant='inline'>Couldn't load credit usage.</SettingsEmptyState>
-        ) : logs.length === 0 ? (
-          <SettingsEmptyState variant='inline'>No credit usage in this period.</SettingsEmptyState>
-        ) : (
-          <>
-            {logs.map((log) => (
-              <UsageLogRow key={log.id} log={log} />
-            ))}
-            {hasNextPage && (
-              <button
-                type='button'
-                onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-                aria-label='Load more usage'
-                className={cn(
-                  chipVariants({ fullWidth: true }),
-                  'text-small text-[var(--text-muted)]'
-                )}
-              >
-                {isFetchingNextPage ? 'Loading…' : 'Load more'}
-              </button>
-            )}
-          </>
-        )}
-      </div>
+      {error && (loadBlocked || !isFetchNextPageError) && (
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
+          fallback="Couldn't load credit usage"
+        />
+      )}
+      {isLoading || loadBlocked ? null : (
+        <div
+          className={cn(
+            'flex flex-col gap-2',
+            isPlaceholderData && 'opacity-50 transition-opacity'
+          )}
+        >
+          <SettingsSection label='Usage'>
+            <ActivityLog
+              entries={logs.map((log) => {
+                const sourceLabel = BILLING_USAGE_LOG_SOURCE_LABELS[log.source]
+                const workflowName = log.source === 'workflow' ? log.workflowName : null
+                return {
+                  id: log.id,
+                  timestamp: formatDateTime(new Date(log.createdAt)),
+                  event: workflowName ? <Badge>{sourceLabel}</Badge> : null,
+                  description: workflowName || sourceLabel,
+                  actor: formatApportionedCreditCost(log.creditCost, log.hasCost),
+                }
+              })}
+              emptyState={<EmptyLine>No credit usage in this period</EmptyLine>}
+            />
+          </SettingsSection>
+          <SettingsListPagination
+            hasNextPage={hasNextPage}
+            isFetchingNextPage={isFetchingNextPage}
+            isFetchNextPageError={isFetchNextPageError}
+            error={error}
+            fetchNextPage={fetchNextPage}
+            fallback="Couldn't load more credit usage"
+          />
+        </div>
+      )}
     </SettingsPanel>
   )
 }

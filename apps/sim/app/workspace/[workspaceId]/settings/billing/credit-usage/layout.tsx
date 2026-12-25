@@ -1,7 +1,4 @@
-import {
-  SettingsHeaderProvider,
-  SettingsHeaderShell,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
+import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settings/settings-header'
 
 /**
  * Credit usage is a static route outside `[section]`, so it does not inherit

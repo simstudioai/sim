@@ -284,7 +284,7 @@ export const SLACK_CAPABILITIES: readonly SlackCapability[] = [
 export const SLACK_MANAGED_USER_AUTHORIZATION_CAPABILITY = {
   id: 'managed_user_authorization',
   label: 'Managed user authorization',
-  description: 'Let people authorize this Slack app for use in Credential Groups.',
+  description: 'Let people authorize this Slack app for use in Credential groups.',
   defaultChecked: true,
 } as const
 

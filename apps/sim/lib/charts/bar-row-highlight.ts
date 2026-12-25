@@ -28,7 +28,7 @@ export function installBarRowHighlight(
       return (chart.getWidth() * Number.parseFloat(value)) / 100
     return typeof value === 'string' && Number.isFinite(Number(value)) ? Number(value) : 0
   }
-  const color = getComputedStyle(chart.getDom()).getPropertyValue('--text-body').trim()
+  const color = getComputedStyle(chart.getDom()).getPropertyValue('--text-primary').trim()
   let current: number | null = null
   /** Geometry last drawn; a resize changes it for the same row, so rows alone cannot dedupe. */
   let drawn = ''

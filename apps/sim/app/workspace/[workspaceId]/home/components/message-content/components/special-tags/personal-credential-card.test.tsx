@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   fetched: true,
   metadataError: null as Error | null,
   startPending: false,
-  canEdit: false,
+  hasEditRole: false,
   list: vi.fn(),
   start: vi.fn(),
   refetch: vi.fn(),
@@ -35,8 +35,8 @@ vi.mock('@/hooks/use-permission-config', () => ({
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/desktop', () => libDesktopMock)
 vi.mock('@/lib/auth/client', () => authClientMock)
-vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-provider', () => ({
-  useUserPermissionsContext: () => ({ canEdit: mocks.canEdit }),
+vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-context', () => ({
+  useUserPermissionsContext: () => ({ hasEditRole: mocks.hasEditRole }),
 }))
 vi.mock('@/hooks/queries/personal-credentials', () => ({
   usePersonalCredentials: (workspaceId: string, options: unknown) => {
@@ -148,7 +148,7 @@ beforeEach(() => {
   mocks.fetched = true
   mocks.metadataError = null
   mocks.startPending = false
-  mocks.canEdit = false
+  mocks.hasEditRole = false
   mocks.error = null
   mocks.desktop = false
   mocks.refetch.mockImplementation(async () => ({ isSuccess: true, data: mocks.rows }))
@@ -212,7 +212,7 @@ describe('Assistant credential card', () => {
   })
 
   it('hides workspace secrets, service accounts and API key reveals even for editors', async () => {
-    mocks.canEdit = true
+    mocks.hasEditRole = true
     await render([
       slack,
       { type: 'secret_input', name: 'HIDDEN_SECRET' },

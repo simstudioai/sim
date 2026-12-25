@@ -4,7 +4,6 @@
 import { act, type ChangeEventHandler, type ReactNode } from 'react'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
-import { getErrorMessage } from '@sim/utils/errors'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +23,37 @@ const {
 }))
 
 vi.mock('@sim/emcn', () => ({
-  ChipTag: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  EmptyLine: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  ActivityRow: ({
+    title,
+    detail,
+    textMetadata,
+    actions,
+    onOpen,
+  }: {
+    title: string
+    detail?: ReactNode
+    textMetadata?: ReactNode
+    actions?: ReactNode
+    onOpen?: () => void
+  }) => (
+    <li>
+      {onOpen ? (
+        <button type='button' onClick={onOpen}>
+          {title}
+          {detail}
+        </button>
+      ) : (
+        <span>
+          {title}
+          {detail}
+        </span>
+      )}
+      {textMetadata}
+      {actions}
+    </li>
+  ),
+  Badge: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Button: ({ children, ...props }: { children?: ReactNode }) => (
     <button type='button' {...props}>
       {children}
@@ -70,31 +99,8 @@ vi.mock('@sim/emcn', () => ({
     id?: string
     placeholder?: string
   }) => <input id={id} placeholder={placeholder} value={value ?? ''} onChange={onChange} />,
-  ChipSelect: () => <div />,
-  ChipModalTabs: ({
-    tabs,
-    value,
-    onChange,
-  }: {
-    tabs: Array<{ label: string; value: string }>
-    value: string
-    onChange: (value: string) => void
-  }) => (
-    <div role='radiogroup'>
-      {tabs.map((tab) => (
-        <button
-          key={tab.value}
-          type='button'
-          role='radio'
-          aria-checked={tab.value === value}
-          onClick={() => onChange(tab.value)}
-        >
-          {tab.label}
-        </button>
-      ))}
-    </div>
-  ),
-  ChipSwitch: ({
+  ChipDropdown: () => <div />,
+  ChipTabs: ({
     options,
     value,
     onChange,
@@ -103,18 +109,18 @@ vi.mock('@sim/emcn', () => ({
     value: string
     onChange: (value: string) => void
   }) => (
-    <div>
+    <nav>
       {options.map((option) => (
         <button
           key={option.value}
           type='button'
-          aria-pressed={option.value === value}
+          aria-current={option.value === value ? 'page' : undefined}
           onClick={() => onChange(option.value)}
         >
           {option.label}
         </button>
       ))}
-    </div>
+    </nav>
   ),
   ChipTextarea: ({
     value,
@@ -125,7 +131,7 @@ vi.mock('@sim/emcn', () => ({
   }) => <textarea value={value ?? ''} onChange={onChange} />,
   Expandable: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   ExpandableContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  Info: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  FieldError: ({ children }: { children?: ReactNode }) => <p role='alert'>{children}</p>,
   Label: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Switch: () => <button type='button'>Switch</button>,
   cn: (...values: unknown[]) => values.filter(Boolean).join(' '),
@@ -137,10 +143,6 @@ vi.mock('@sim/emcn', () => ({
 
 vi.mock('@/lib/auth/client', () => authClientMock)
 
-vi.mock('@/app/workspace/[workspaceId]/components/credential-detail', () => ({
-  UnsavedChangesModal: () => null,
-}))
-
 /** Domain management has its own tests; this suite covers the provider form and tab navigation. */
 vi.mock('@/ee/sso/components/verified-domains-section', () => ({
   VerifiedDomainsSection: () => <div>Domain ownership settings</div>,
@@ -151,59 +153,37 @@ vi.mock('@/ee/scim/components/scim-section', () => ({
   ScimSection: () => <div>Directory provisioning settings</div>,
 }))
 
-/** Surface the real Save/Update action so submit paths are reachable from tests. */
+/** Surface the Save action so submit paths are reachable from tests. */
 vi.mock('@/components/settings/save-discard-actions', () => ({
-  saveDiscardActions: ({ saveLabel, onSave }: { saveLabel?: string; onSave?: () => void }) => [
-    { text: saveLabel ?? 'Save', onSelect: onSave },
+  saveDiscardActions: ({ onSave }: { onSave?: () => void }) => [
+    { label: 'Save', onSelect: onSave },
   ],
 }))
 
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-empty-state', () => ({
-  SettingsEmptyState: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  SettingsQueryErrorState: ({
-    error,
-    fallback,
-    isRetrying,
-    onRetry,
-  }: {
-    error: unknown
-    fallback: string
-    isRetrying: boolean
-    onRetry: () => void
-  }) => (
-    <div>
-      <span>{getErrorMessage(error, fallback)}</span>
-      <button type='button' disabled={isRetrying} onClick={onRetry}>
-        {isRetrying ? 'Retrying…' : 'Try again'}
-      </button>
-    </div>
-  ),
-}))
-
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-panel', () => ({
+vi.mock('@/components/settings/settings-panel', () => ({
   SettingsPanel: ({
     actions = [],
     back,
     children,
   }: {
-    actions?: Array<{ text: string; onSelect?: () => void; disabled?: boolean }>
-    back?: { text: string; onSelect: () => void }
+    actions?: Array<{ label: string; onSelect?: () => void; disabled?: boolean }>
+    back?: { onSelect: () => void }
     children?: ReactNode
   }) => (
     <div>
       {back && (
         <button type='button' onClick={back.onSelect}>
-          {back.text}
+          Back
         </button>
       )}
       {actions.map((action) => (
         <button
-          key={action.text}
+          key={action.label}
           type='button'
           onClick={action.onSelect}
           disabled={action.disabled}
         >
-          {action.text}
+          {action.label}
         </button>
       ))}
       {children}
@@ -232,29 +212,21 @@ vi.mock('@/ee/sso/hooks/sso', () => ({
   useSSOProviders: mockUseSSOProviders,
 }))
 
-/** The resource row is design-system chrome; here it is a labelled button carrying its text. */
-vi.mock('@/app/workspace/[workspaceId]/settings/components/settings-resource-row', () => ({
-  RESOURCE_LIST_STACK: '',
-  SettingsResourceRow: ({
+/** The list is design-system chrome; here it is its title over its rows. */
+vi.mock('@/components/settings/settings-list', () => ({
+  SettingsList: ({
     title,
-    description,
-    badge,
-    clickLabel,
-    onClick,
+    actions,
+    children,
   }: {
-    title: ReactNode
-    description?: ReactNode
-    badge?: ReactNode
-    clickLabel?: string
-    onClick?: () => void
+    title: string
+    actions?: ReactNode
+    children?: ReactNode
   }) => (
-    <div>
-      <button type='button' aria-label={clickLabel} onClick={onClick}>
-        {title}
-        {description}
-      </button>
-      {badge}
-    </div>
+    <section aria-label={title}>
+      {actions}
+      <ul>{children}</ul>
+    </section>
   ),
 }))
 
@@ -298,13 +270,15 @@ function findButton(text: string) {
 /** The sign-in tab lists providers before showing one, so edits start here. */
 function openProvider(providerId: string) {
   act(() =>
-    container.querySelector<HTMLButtonElement>(`[aria-label="Open ${providerId}"]`)?.click()
+    Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent?.startsWith(providerId))
+      ?.click()
   )
 }
 
+/** A saved provider opens straight into its form. */
 function startEditing(providerId = 'provider-a') {
   openProvider(providerId)
-  act(() => findButton('Edit')?.click())
 }
 
 let container: HTMLDivElement
@@ -384,7 +358,7 @@ describe('SSO client secret preservation', () => {
     renderSso('org-a')
     startEditing()
     expect(container.querySelector('#sso-client-secret')).toBeNull()
-    expect(findButton('Update')).toBeUndefined()
+    expect(findButton('Save')).toBeUndefined()
   })
 
   function secretInput() {
@@ -421,7 +395,7 @@ describe('SSO client secret preservation', () => {
     renderSso('org-a')
     startEditing()
     await act(async () => {
-      findButton('Update')?.click()
+      findButton('Save')?.click()
     })
 
     expect(mutateAsync).toHaveBeenCalledTimes(1)
@@ -439,7 +413,7 @@ describe('SSO client secret preservation', () => {
     typeSecret('brand-new-secret')
 
     await act(async () => {
-      findButton('Update')?.click()
+      findButton('Save')?.click()
     })
 
     expect(mutateAsync).toHaveBeenCalledTimes(1)
@@ -461,7 +435,7 @@ describe('SSO client secret preservation', () => {
     typeSecret('   ')
 
     await act(async () => {
-      findButton('Update')?.click()
+      findButton('Save')?.click()
     })
 
     expect(mutateAsync).not.toHaveBeenCalled()

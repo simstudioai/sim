@@ -2,16 +2,15 @@
 
 import { useState } from 'react'
 import {
-  ChipButtonGroup,
-  ChipButtonGroupItem,
   ChipModal,
   ChipModalBody,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Tooltip,
+  ChipSwitch,
+  Info,
 } from '@sim/emcn'
-import { CircleInfo, Lock } from '@sim/emcn/icons'
+import { Lock } from '@sim/emcn/icons'
 import type { TableLocks } from '@/lib/table/types'
 import { LOCK_FIELDS } from '@/app/workspace/[workspaceId]/tables/[tableId]/lock-copy'
 import { useUpdateTableLocks } from '@/hooks/queries/tables'
@@ -99,35 +98,23 @@ export function LockSettingsModal({
             title={
               <span className='inline-flex items-center gap-1.5'>
                 {field.label}
-                <Tooltip.Root>
-                  {/* Not `asChild`: the hint is each row's only explanation, so
-                      the trigger must be a focusable button for keyboard users. */}
-                  <Tooltip.Trigger
-                    type='button'
-                    aria-label={`About ${field.label.toLowerCase()}`}
-                    className='inline-flex cursor-help'
-                  >
-                    <CircleInfo className='size-[14px] text-[var(--text-icon)]' />
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>
-                    <p>{field.hint}</p>
-                  </Tooltip.Content>
-                </Tooltip.Root>
+                <Info label={`About ${field.label.toLowerCase()}`}>{field.hint}</Info>
               </span>
             }
           >
-            <ChipButtonGroup
+            <ChipSwitch
               aria-label={field.label}
               className='shrink-0'
               value={(overrides[field.key] ?? locks[field.key]) ? 'deny' : 'allow'}
               disabled={updateLocks.isPending}
-              onValueChange={(value) =>
+              onChange={(value) =>
                 setOverrides((prev) => ({ ...prev, [field.key]: value === 'deny' }))
               }
-            >
-              <ChipButtonGroupItem value='deny'>Deny</ChipButtonGroupItem>
-              <ChipButtonGroupItem value='allow'>Allow</ChipButtonGroupItem>
-            </ChipButtonGroup>
+              options={[
+                { value: 'deny', label: 'Deny' },
+                { value: 'allow', label: 'Allow' },
+              ]}
+            />
           </ChipModalField>
         ))}
       </ChipModalBody>
@@ -135,8 +122,8 @@ export function LockSettingsModal({
         onCancel={onClose}
         cancelDisabled={updateLocks.isPending}
         primaryAction={{
-          label: updateLocks.isPending ? 'Saving...' : 'Save',
-          onClick: handleSave,
+          label: updateLocks.isPending ? 'Saving…' : 'Save',
+          onClick: () => void handleSave(),
           disabled: !dirty || updateLocks.isPending,
         }}
       />

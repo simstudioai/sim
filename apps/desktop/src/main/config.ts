@@ -1,10 +1,5 @@
 import { copyFileSync, readFileSync } from 'node:fs'
-import type {
-  DesktopZoomPercent,
-  MeetingShortcut,
-  QuickChatShortcut,
-  TerminalAppearanceTheme,
-} from '@sim/desktop-bridge'
+import type { MeetingShortcut, QuickChatShortcut } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { isLoopbackHostname } from '@sim/security/ssrf'
 import { writeJsonFileAtomicallySync } from '@/main/atomic-json-file'
@@ -73,6 +68,8 @@ export interface BrowserKnownSiteSetting {
   hostname: string
   lastVisitedAt: string
   signInCompletedAt?: string
+  /** The last visit was over plain HTTP, so Home reopens the site on `http:`. */
+  insecure?: true
 }
 
 export interface DesktopSettings {
@@ -123,16 +120,8 @@ export interface DesktopSettings {
   /** Ask before operating an app for the first time; by default every unprotected app is allowed. */
   computerUseAskForApps?: boolean
   computerUseAllowedApps?: Array<{ bundleId: string; displayName: string }>
-  /** Device-wide browser page appearance; `app` follows Sim. */
-  browserTheme?: 'app' | 'light' | 'dark'
-  /** Device-wide default zoom for built-in browser pages. */
-  browserDefaultZoom?: DesktopZoomPercent
   /** Folder where the built-in browser saves downloaded files. */
   browserDownloadDirectory?: string
-  /** Device-wide terminal canvas appearance; `app` follows Sim. */
-  terminalTheme?: TerminalAppearanceTheme
-  /** Device-wide default zoom for built-in terminal canvases. */
-  terminalDefaultZoom?: DesktopZoomPercent
   /**
    * Top-level sites visited in the dedicated agent-browser profile. This is
    * local inference metadata only; no cookies, credentials, or account data
@@ -266,6 +255,17 @@ const DEFAULT_SETTINGS: DesktopSettings = {
 }
 
 /**
+ * Keys an earlier release stored for the removed Browser and Terminal theme and zoom
+ * pickers. Dropped on load so the next write leaves them off disk.
+ */
+const RETIRED_SETTINGS_KEYS = [
+  'browserTheme',
+  'browserDefaultZoom',
+  'terminalTheme',
+  'terminalDefaultZoom',
+] as const
+
+/**
  * Why the settings file on disk was not used.
  *
  * - `read-error`: the file exists but could not be read (permissions, a busy
@@ -345,7 +345,9 @@ export function createConfigStore(
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       loadProblem = { kind: 'unparseable' }
     } else {
-      const loadedSettings = { ...DEFAULT_SETTINGS, ...(parsed as Partial<DesktopSettings>) }
+      const stored: Record<string, unknown> = { ...parsed }
+      for (const key of RETIRED_SETTINGS_KEYS) delete stored[key]
+      const loadedSettings = { ...DEFAULT_SETTINGS, ...(stored as Partial<DesktopSettings>) }
       const validated =
         typeof loadedSettings.origin === 'string'
           ? validateOriginInput(loadedSettings.origin)
@@ -466,7 +468,7 @@ export function createConfigStore(
           return {
             ok: false,
             error:
-              'Sim could not read its settings file, so it will not replace it. Restart Sim to try again.',
+              "Sim couldn't read its settings file, so it won't replace it. Restart Sim to try again.",
           }
         }
         const previousOrigin = settings.origin
@@ -487,7 +489,7 @@ export function createConfigStore(
         } catch (error) {
           settings.origin = previousOrigin
           logger.error('Could not recover invalid desktop settings', { error })
-          return { ok: false, error: 'Could not repair the desktop settings file' }
+          return { ok: false, error: "Couldn't repair the desktop settings file" }
         }
       }
       // Re-confirming the origin already stored is the common case in the
@@ -497,7 +499,7 @@ export function createConfigStore(
       // for this write to persist.
       if (origin === settings.origin) {
         if (!saveTimer && !unsavedChanges) return { ok: true, origin }
-        if (!writeNow()) return { ok: false, error: 'Could not save the desktop settings file' }
+        if (!writeNow()) return { ok: false, error: "Couldn't save the desktop settings file" }
         writeFailedThisSession = false
         return { ok: true, origin }
       }
@@ -508,7 +510,7 @@ export function createConfigStore(
       // is the one setting whose loss strands the app on the wrong server.
       if (!writeNow()) {
         settings.origin = previousOrigin
-        return { ok: false, error: 'Could not save the desktop settings file' }
+        return { ok: false, error: "Couldn't save the desktop settings file" }
       }
       // A server change relaunches, so the stores reopen against a file that now writes.
       writeFailedThisSession = false

@@ -1,154 +1,111 @@
 ---
 name: validate-integration
-description: Validate an existing Sim integration (tools, block, registry, and resolved-secret/model-input boundaries) against the service's API docs and Sim execution conventions
+description: Validate an existing Sim integration (tools, block, registrations, auth and deployment metadata, resolved-secret boundaries) against the service's API docs and Sim conventions, then fix what it finds. Use when auditing or reviewing an integration under `apps/sim/tools/{service}` and `apps/sim/blocks/blocks/{service}.ts`.
 argument-hint: <service-name> [api-docs-url]
 ---
 
 # Validate Integration Skill
 
-Validate that an existing integration is correct, complete, and follows Sim conventions:
-1. Read the service's API documentation (via WebFetch or Context7)
-2. Read every tool, the block, and registry entries
-3. Cross-reference everything against the API docs and Sim conventions
-4. Report all issues found, grouped by severity (critical, warning, suggestion)
-5. Fix all issues after reporting them
+1. Read every integration file (Step 1) and the official API docs (Step 2)
+2. Cross-reference them against the Step 3–9 checklists
+3. Report findings by severity (Step 10)
+4. Fix every critical and warning, regenerate derived artifacts, and confirm the Validation Output
 
 ## Step 1: Gather All Files
 
-Read **every** file for the integration — do not skip any:
+Read every file; do not skip any:
 
 ```
 apps/sim/tools/{service}/          # All tool files, types.ts, index.ts
 apps/sim/blocks/blocks/{service}.ts # Block definition
 apps/sim/tools/registry.ts          # Tool registry entries for this service
-apps/sim/blocks/registry-maps.ts    # Block + meta registry entry (BLOCK_REGISTRY / BLOCK_META_REGISTRY)
+apps/sim/blocks/registry-maps.ts    # BLOCK_REGISTRY / BLOCK_META_REGISTRY entries
 apps/sim/components/icons.tsx        # Icon definition
-apps/sim/lib/auth/connectors/providers.ts # Better Auth connector providers (buildConnectorProviders) — should use getCanonicalScopesForProvider()
-apps/sim/lib/oauth/oauth.ts         # OAuth provider config — single source of truth for scopes
-apps/sim/lib/oauth/utils.ts         # Scope utilities, SCOPE_DESCRIPTIONS for modal UI
-packages/deployment-config/src/env-capabilities.ts # OAuth client runtime capability source of truth
+apps/sim/lib/auth/connectors/providers.ts # Better Auth connector providers (buildConnectorProviders)
+apps/sim/lib/oauth/oauth.ts         # OAuth provider config: single source of truth for scopes
+apps/sim/lib/oauth/utils.ts         # Scope utilities, SCOPE_DESCRIPTIONS for the modal UI
+packages/deployment-config/src/env-capabilities.ts # OAUTH_CLIENT_CAPABILITIES
 apps/sim/lib/core/config/env.ts     # Runtime env schema for capability fields
-packages/sim-setup/src/capability-config.ts # Exhaustive CLI input-mode mapping for OAuth fields
+packages/sim-setup/src/capability-config.ts # CLI prompts derived from the capability (getOAuthClientSetupFields)
 packages/deployment-config/src/integrations.json # Generated client-safe integration catalog
 packages/deployment-config/src/service-account-providers.generated.ts # Generated provider-ID facts
 packages/deployment-config/src/service-account-metadata.ts # Handwritten deployment policy
 ```
 
-If the block, its triggers, or connector fields use a `selectorKey`, also apply the `validate-selector` skill and read
-the key's entry in `apps/sim/lib/selectors/manifest.ts`, its server attachment and provider listing
-primitive, and the shared context builder. Selector provider logic runs only server-side through
-`selectors.execute`.
+If the block, its triggers, or connector fields use a `selectorKey`, also apply the
+`validate-selector` skill and read the key's entry in `apps/sim/lib/selectors/manifest.ts`, its
+server attachment and provider listing primitive, and the shared context builder.
 
 ## Step 2: Pull API Documentation
 
-Fetch the official API docs for the service. They are the **source of truth** for endpoint URLs,
-HTTP methods, auth headers, required vs optional parameters, parameter types and allowed values,
-response shapes and field names, pagination patterns (which param name, which response field), rate
-limits, and error formats.
+The official docs are the source of truth for endpoint URLs, HTTP methods, auth headers, required
+vs optional parameters, types and allowed values, response shapes and field names, pagination,
+rate limits, and error formats.
 
-### Hard Rule: No Guessed Response Schemas
-
-If the official docs do not clearly show the response JSON shape for an endpoint, you MUST tell the user instead of guessing.
-
-- Do NOT assume field names from nearby endpoints
-- Do NOT infer nested JSON paths without evidence
-- Do NOT treat "likely" fields as confirmed outputs
-- Do NOT accept implementation guesses as valid just because they are defensive
-
-If a response schema is unknown, the validation must explicitly call that out and require:
-1. sample responses from the user,
-2. live test credentials for verification, or
-3. trimming the tool/block down to only documented fields.
+**Hard rule: no guessed response schemas.** If the docs do not clearly show an endpoint's response
+JSON, say so in the report instead of accepting the implementation's guess, even a defensive one:
+no field names borrowed from nearby endpoints, no inferred nested paths. Require sample responses
+from the user, live test credentials, or trimming the tool/block to documented fields.
 
 ## Step 3: Validate Tools
 
-For **every** tool file, check:
+For every tool file:
 
 ### Tool ID and Naming
-- [ ] Tool ID uses `snake_case`: `{service}_{action}` (e.g., `x_create_tweet`, `slack_send_message`)
-- [ ] Tool `name` is human-readable (e.g., `'X Create Tweet'`)
-- [ ] Tool `description` is a concise one-liner describing what it does
-- [ ] Tool `version` is set (`'1.0.0'` or `'2.0.0'` for V2)
+- [ ] ID is `snake_case` `{service}_{action}`; `name` is human-readable; `description` is a one-liner
+- [ ] `version` is set (`'1.0.0'`, or `'2.0.0'` for V2)
 
 ### Effect
-- [ ] Every tool declares `effect`, and the label matches the API docs, not the name (rules: `add-tools` → Declaring the effect)
+- [ ] Every tool declares `effect`, and the label matches the API docs, not the name (`add-tools` → Declaring the effect)
 - [ ] Any `// tool-effect: <reason>` sits on a genuine verb/label exception, and `bun run check:tool-effects` passes
-- [ ] A dry run (`sim workflows run <workflowId> --dry --input '{…}'` on a workflow using the block) lists every write operation in `sideEffects.stubbed` (at most 50 entries; the rest are counted in `sideEffects.omitted.stubbed`) with the request the API docs expect where `request` is not `null`, and every read runs for real; a write absent from `stubbed` counts only if its block ran (not on an untaken branch or `--mock`ed) (rules: `add-tools` → Declaring the effect)
-- [ ] A write's `dryRunOutput`, where it declares one, echoes only what its request determines, provider-assigned ids as `dryRunId(kind, n)`, and shares any param normalisation with the request builder through a named helper (rules: `add-tools` → Declaring the effect)
+- [ ] A dry run (`sim workflows run <workflowId> --dry --input '{…}'` on a workflow using the block) lists every write operation in `sideEffects.stubbed` with the request the API docs expect, and every read runs for real (how to read it: `add-tools/references/dry-run.md`)
+- [ ] A write's `dryRunOutput`, where it declares one, echoes only what its request determines, provider-assigned ids as `dryRunId(kind, n)`, and shares any param normalisation with the request builder through a named helper
 
 ### Params
-- [ ] All required API params are marked `required: true`
-- [ ] All optional API params are marked `required: false`
-- [ ] Every param has explicit `required: true` or `required: false` — never omitted
-- [ ] Param types match the API (`'string'`, `'number'`, `'boolean'`, `'json'`)
-- [ ] Visibility is correct:
-  - `'hidden'` — ONLY for OAuth access tokens and system-injected params
-  - `'user-only'` — for API keys, credentials, and account-specific IDs the user must provide
-  - `'user-or-llm'` — for everything else (search queries, content, filters, IDs that could come from other blocks)
-- [ ] Every param has a `description` that explains what it does
+- [ ] Every param sets `required: true` or `required: false` explicitly, matching the API
+- [ ] Types match the API (`'string'`, `'number'`, `'boolean'`, `'json'`, `'file'`, `'file[]'`)
+- [ ] Visibility: `'hidden'` only for OAuth access tokens and system-injected params; `'user-only'`
+      for API keys, credentials, and account-specific IDs the user must provide; `'user-or-llm'`
+      for everything else
 
 ### Request
-- [ ] URL matches the API endpoint exactly (correct base URL, path segments, path params)
-- [ ] HTTP method matches the API spec (GET, POST, PUT, PATCH, DELETE)
-- [ ] Headers include correct auth pattern:
-  - OAuth: `Authorization: Bearer ${params.accessToken}`
-  - API Key: correct header name and format per the service's docs
-- [ ] `Content-Type` header is set for POST/PUT/PATCH requests
-- [ ] Body sends all required fields and only includes optional fields when provided
-- [ ] For GET requests with query params: URL is constructed correctly with query string
-- [ ] Each single ID path segment goes through `safeUrlPathSegment(params.id, 'id')` from `@/tools/url-path` (trims, rejects empty, dot, and separator values, then encodes); query values use `encodeURIComponent` or `URLSearchParams`
+- [ ] URL, path params, and HTTP method match the API exactly
+- [ ] Auth header matches the docs (OAuth: `Authorization: Bearer ${params.accessToken}`)
+- [ ] `Content-Type` set for POST/PUT/PATCH; body sends required fields and optional ones only when provided
+- [ ] Each single ID path segment goes through `safeUrlPathSegment(params.id, 'id')` from `@/tools/url-path`; query values use `encodeURIComponent` or `URLSearchParams`
 
 ### Response / transformResponse
-- [ ] Correctly parses the API response (`await response.json()`)
-- [ ] Extracts the right fields from the response structure (e.g., `data.data` vs `data` vs `data.results`)
-- [ ] All nullable fields use `?? null`
-- [ ] All optional arrays use `?? []`
-- [ ] Error cases are handled: checks for missing/empty data and returns meaningful error
-- [ ] Does NOT do raw JSON dumps — extracts meaningful, individual fields
-- [ ] Every extracted field is backed by official docs or live-verified sample payloads
+- [ ] Extracts the right fields from the response structure (`data.data` vs `data` vs `data.results`)
+- [ ] Nullable fields use `?? null` (output marked `nullable: true`); optional arrays use `?? []`
+- [ ] Checks for error conditions before accessing data, with meaningful messages
+- [ ] No raw JSON dumps; every extracted field is backed by official docs or live-verified sample payloads
 
 ### Outputs
-- [ ] All output fields match what the API actually returns
-- [ ] No fields are missing that the API provides and users would commonly need
-- [ ] No phantom fields defined that the API doesn't return
-- [ ] `optional: true` is set on fields that may not exist in all responses
-- [ ] When using `type: 'json'` and the shape is known, `properties` defines the inner fields (tool outputs only — block outputs do not support `properties`)
-- [ ] When using `type: 'array'`, `items` defines the item structure with `properties` (tool outputs only)
-- [ ] Field descriptions are accurate and helpful
+- [ ] Every output matches what the API returns: none the users would commonly need are missing, no phantom fields
+- [ ] `optional: true` only on fields a response may omit
+- [ ] Known `json` shapes declare `properties`; `array` outputs declare `items`
 
-### Types (types.ts)
-- [ ] Has param interfaces for every tool (e.g., `XCreateTweetParams`)
-- [ ] Has response interfaces for every tool (extending `ToolResponse`)
-- [ ] Optional params use `?` in the interface (e.g., `replyTo?: string`)
-- [ ] Field names in types match actual API field names
-- [ ] Shared response types are properly reused (e.g., `XTweetResponse` shared across tweet tools)
-
-### Barrel Export (index.ts)
-- [ ] Every tool is exported
-- [ ] All types are re-exported (`export * from './types'`)
-- [ ] No orphaned exports (tools that don't exist)
-
-### Tool Registry (tools/registry.ts)
-- [ ] Every tool is imported and registered
-- [ ] Registry keys use snake_case and match tool IDs exactly
-- [ ] Entries are in alphabetical order within the file
+### Types, barrel, registry
+- [ ] `types.ts` has a params and a response interface per tool (extending `ToolResponse`), optional params use `?`, field names match the API
+- [ ] `index.ts` exports every tool and `export * from './types'`, with no orphaned exports
+- [ ] Every tool is registered in `tools/registry.ts` under its exact ID, alphabetically
 
 ### Resolved-Secret Provenance and Model Input
 
-For every request field, determine whether it is ordinary API input, model-visible text/structured
-content, opaque model input, or a value persisted into Sim-owned durable storage.
+For every request field, decide whether it is ordinary API input, model-visible text/structured
+content, opaque model input, or a value persisted into Sim-owned durable storage (rules:
+`add-tools/references/resolved-secrets.md`).
 
-Treat model-input provenance as opt-in. Require official documentation or an unambiguous local
-execution path proving that the exact field reaches an AI model. If the evidence is ambiguous,
-leave the integration unchanged; do not infer a model boundary merely from natural-language,
-search, extraction, or "AI-powered" marketing terminology.
+Model-input provenance is opt-in. Require official documentation or an unambiguous local execution
+path proving that the exact field reaches an AI model. If the evidence is ambiguous, leave the
+integration unchanged; natural-language, search, extraction, or "AI-powered" wording is not evidence.
 
 - [ ] AI-consumed text/structured fields use `request.modelInput` with `mode: 'project'` and a minimal exact selector; nested/JSON-string adapters preserve shape through `applyProjected`
 - [ ] Ordinary external URLs, domains, resource IDs, and control fields retain normal request semantics unless the exact field is proven model-visible; an AI-backed provider or later model processing of the referenced resource is not sufficient evidence
 - [ ] Serialized content proven to be sent directly to an external model is selected by `request.modelInput`, projected before the existing formatter parses it, and has deterministic formatter behavior when a whole-value placeholder is invalid for the serialized grammar
 - [ ] Actual inline/raw AI-consumed bytes owned by a registered in-process operation use `operation.modelInput` with `privateInputPaths` (or `mode: 'private-provenance'`), and the operation calls `validateOpaqueModelInputProvenance` before model egress; storage keys, paths, signed URLs, and ordinary remote URLs are not treated as byte provenance, while tracked stored bytes are authorized independently at the owning model-egress boundary
 - [ ] Persisted workspace-file contents are checked with the shared provenance guard only when their bytes or decoded content cross into a model/tool-result boundary; ordinary file APIs remain unchanged. Unsupported secret-bearing file paths are rejected at `file_write`
-- [ ] Sim-owned durable writes and internal execution handoffs that can enter workflows/models use field-scoped `operation.secretProvenance`; the owning operation validates the exact selection and scope, strip private metadata, and persist, import, or propagate it at the owning boundary
+- [ ] Sim-owned durable writes and internal execution handoffs that can enter workflows/models use field-scoped `operation.secretProvenance`; the owning operation validates the exact selection and scope, strips private metadata, and persists, imports, or propagates it at the owning boundary
 - [ ] Private provenance is never attached to external URLs; registered in-process operations preserve it through `operation.modelInput` / `operation.secretProvenance`, while proven model-visible external fields use request projection and other external inputs remain unchanged
 - [ ] No tool performs raw secret plaintext/source substitution or serializes plaintext provenance
 - [ ] No `transformResponse` or tool-local helper blanket-sanitizes ordinary third-party results; only execution-scoped, activated Sim provenance is projected at shared model/log boundaries
@@ -157,117 +114,65 @@ search, extraction, or "AI-powered" marketing terminology.
 - [ ] Diagnostic projection is applied only to values carrying execution-scoped provenance; ordinary provider responses, filenames, URLs, and errors are unchanged
 - [ ] Tests cover named `{{NAME}}` projection, unproven identical public text, nested and serialized shape handling, unchanged ordinary external inputs, malformed/incomplete metadata, headerless legacy requests, metadata stripping, and durable legacy/stale/scope cases when applicable
 
-Treat a missing or bypassed model, durable, or internal-execution provenance boundary as
-**critical**. Do not fix it with a tool-specific string replacer or by sanitizing every provider
-result; repair the shared request, in-process operation, persistence, or re-entry boundary
-that owns the data.
+A missing or bypassed model, durable, or internal-execution provenance boundary is **critical**. Do
+not fix it with a tool-specific string replacer or by sanitizing every provider result; repair the
+shared request, in-process operation, persistence, or re-entry boundary that owns the data.
 
 ## Step 4: Validate Block
 
 ### Block ↔ Tool Alignment
 
-This is the most important validation — the block must be perfectly aligned with every tool it references.
-
-For **each tool** in `tools.access`:
-- [ ] The operation dropdown has an option whose ID matches the tool ID (or the `tools.config.tool` function correctly maps to it)
-- [ ] Every **required** tool param (except `accessToken`) has a corresponding subBlock input that is:
-  - Shown when that operation is selected (correct `condition`)
-  - Marked as `required: true` (or conditionally required)
-- [ ] Every **optional** tool param has a corresponding subBlock input (or is intentionally omitted if truly never needed)
-- [ ] Every subBlock `id` is unique (duplicates collide silently; the last definition wins). `blocks.test.ts` fails a duplicate within one condition unless the copies are a basic/advanced mode-swap pair, one basic plus trigger-mode copies, or all carry `canonicalParamId`. The only sanctioned cross-condition reuse is the hosted-key `apiKey` pair (`add-hosted-key` skill)
-- [ ] The `tools.config.tool` function returns the correct tool ID for every possible operation value
-- [ ] Each subBlock (or its `canonicalParamId`) is named exactly after the tool param it fills. A required `user-only` param that is only renamed in `tools.config.params` fails `bun run apps/sim/scripts/check-block-registry.ts origin/staging`; remap only optional or `user-or-llm` params
+The most important check. For each tool in `tools.access`:
+- [ ] The operation dropdown has an option that `tools.config.tool` maps to that tool ID
+- [ ] Every required tool param (except `accessToken`) has a subBlock shown for that operation (correct `condition`) and marked required (or conditionally required)
+- [ ] Every optional tool param has a subBlock, or is intentionally omitted
+- [ ] Every subBlock `id` is unique (rules: `.claude/rules/sim-integrations.md`; the hosted-key `apiKey` pair is the one sanctioned cross-condition reuse)
+- [ ] Each subBlock (or its `canonicalParamId`) is named exactly after the tool param it fills. A required `user-only` param renamed only in `tools.config.params` fails `bun run apps/sim/scripts/check-block-registry.ts origin/staging`; remap only optional or `user-or-llm` params
 
 ### SubBlocks
-- [ ] Operation dropdown lists ALL tool operations available in `tools.access`
-- [ ] Dropdown option labels are human-readable and descriptive
-- [ ] Conditions use correct syntax:
-  - Single value: `{ field: 'operation', value: 'x_create_tweet' }`
-  - Multiple values (OR): `{ field: 'operation', value: ['x_create_tweet', 'x_delete_tweet'] }`
-  - Negation: `{ field: 'operation', value: 'delete', not: true }`
-  - Compound: `{ field: 'op', value: 'send', and: { field: 'type', value: 'dm' } }`
-- [ ] Condition arrays include ALL operations that use that field — none missing
-- [ ] `dependsOn` is set for fields that need other values (selectors depending on credential, cascading dropdowns)
-- [ ] SubBlock types match tool param types:
-  - Enum/fixed options → `dropdown`
-  - Free text → `short-input`
-  - Long text/content → `long-input`
-  - True/false → `switch` (a Yes/No `dropdown` only when the tool needs a third "unset" state)
-  - Credentials → `oauth-input` with correct `serviceId`
-  - Every tool with a `credential`/`oauthCredential` param declares `oauth: { required: true, provider }` matching that `serviceId`, plus `credentialKind: 'service-account'` when only service accounts are supported
+- [ ] The operation dropdown lists every operation in `tools.access`, with human-readable labels
+- [ ] Condition arrays include every operation that uses the field (syntax: `add-block` → Conditions, dependsOn, required)
+- [ ] `dependsOn` set where a field needs another value (selectors on the credential, cascading dropdowns)
+- [ ] SubBlock types fit the param: enum → `dropdown` (default via `value: () => '...'` where sensible); text → `short-input` / `long-input`; boolean → `switch` (a Yes/No `dropdown` only when the tool needs a third "unset" state); credential → `oauth-input` with the right `serviceId`
+- [ ] Every tool with a `credential`/`oauthCredential` param declares `oauth: { required: true, provider }` matching that `serviceId`, plus `credentialKind: 'service-account'` when only service accounts are supported
 - [ ] In a new block or credential-only successor, a pasted key, token, or token + host comes from a saved token credential (add-integration → Token credentials), not an inline `password` field (legacy blocks keep theirs); a successor changes its legacy block only by `hideFromToolbar` and `sunset`, and its picker sits under the operation
 - [ ] For a token-credential integration, every tool in `tools.access` declares the service's `tokenCredentialOAuth` policy, every param that decides the request host is mapped, and the stored domain is in the form the tools build URLs from (`check-block-registry.ts origin/staging` passes)
-- [ ] A non-successor token block's tools declare `oauth: { required: true, provider, credentialKind: 'service-account' }` and pin every host or account param in `authoritativeParams` (`check-block-registry` enforces this for every block with a saved-credential picker)
-- [ ] A keyless provider appears in every table in `lib/credentials/workload-identity/audiences.ts` and in `MIXED_MODE_PROVIDERS` (`prepare-workload-identity.ts`), and the provider catalog shows `keyless` only when the deployment can sign tokens
+- [ ] A non-successor token block's tools declare `oauth: { required: true, provider, credentialKind: 'service-account' }` and pin every host or account param in `authoritativeParams`
+- [ ] A keyless provider appears in every table in `lib/credentials/workload-identity/audiences.ts` and in `STORED_RECONNECT` (`lib/credentials/application/prepare-workload-identity.ts`), and the provider catalog shows `keyless` only when the deployment can sign tokens
 - [ ] The `tokenCheckValidator` request uses the tools' host and auth, its normalizers refuse anything that could steer the host or path, and a fake key is rejected without a valid scoped key being refused
-- [ ] Dropdown `value: () => 'default'` is set for dropdowns with a sensible default
-- [ ] Every `short-input`, `long-input`, `code`, and selector subBlock has a `placeholder` — including password fields (`Enter your API key`). Formatted values show the shape (`2023-01-01T00:00:00Z`); optional fields with a server default name it. See add-integration → Step 3
+- [ ] Every `short-input`, `long-input`, `code`, and selector subBlock has a `placeholder`, password fields included (add-integration → Step 3)
 
 ### Advanced Mode
-- [ ] Optional, rarely-used fields are set to `mode: 'advanced'`:
-  - Pagination tokens / next tokens
-  - Time range filters (start/end time)
-  - Sort order / direction options
-  - Max results / per page limits
-  - Reply settings / threading options
-  - Rarely used IDs (reply-to, quote-tweet, etc.)
-  - Exclude filters
-- [ ] **Required** fields are NEVER set to `mode: 'advanced'`
-- [ ] Fields that users fill in most of the time are NOT set to `mode: 'advanced'`
-
-### WandConfig
-- [ ] Timestamp fields have `wandConfig` with `generationType: 'timestamp'`
-- [ ] Comma-separated list fields have `wandConfig` with a descriptive prompt
-- [ ] Complex filter/query fields have `wandConfig` with format examples in the prompt
-- [ ] All `wandConfig` prompts end with an explicit `Return ONLY the <format>` instruction so the generated value can be pasted directly into the field
-- [ ] `wandConfig.placeholder` describes what to type in natural language
+- [ ] Optional, rarely used fields are `mode: 'advanced'` (pagination tokens, time ranges, sort, max results, reply/threading settings, rarely used IDs, exclude filters); required and commonly filled fields are not
 
 ### Tools Config
-- [ ] `tools.access` lists **every** tool ID the block can use — none missing
-- [ ] `tools.config.tool` returns the correct tool ID for each operation
-- [ ] Type coercions are in `tools.config.params` (runs at execution time), NOT in `tools.config.tool` (runs at serialization time before variable resolution — coercing there destroys dynamic references like `<Block.output>`)
-- [ ] `tools.config.params` handles:
-  - `Number()` conversion for numeric params that come as strings from inputs
-  - `Boolean` / string-to-boolean conversion for toggle params
-  - Empty string → `undefined` conversion for optional dropdown values
-  - SubBlock ID → tool param name remapping only for optional or `user-or-llm` params
+- [ ] `tools.access` lists every tool ID the block can use
+- [ ] `tools.config.tool` returns the correct tool ID for every operation value
+- [ ] Type coercions are in `tools.config.params` (runs at execution), never `tools.config.tool` (runs at serialization, where coercion destroys `<Block.output>` references)
+- [ ] `tools.config.params` converts numeric strings with `Number()`, toggles to booleans, and empty optional dropdown values to `undefined`
 
 ### Block Outputs
-- [ ] Outputs cover the key fields returned by ALL tools (not just one operation)
-- [ ] Output types are correct (`'string'`, `'number'`, `'boolean'`, `'json'`, `'file'`, `'file[]'`)
-- [ ] `type: 'json'` outputs describe inner fields in the description string: `'User profile (id, name, username, bio)'` or `'[{address, status, type}]'` for arrays
-- [ ] **Do NOT add a `properties: {...}` field on block outputs.** Block-level `OutputFieldDefinition` (from `@sim/workflow-types/blocks`) only accepts `{ type, description?, condition?, hiddenFromDisplay? }`. Nested `properties` is a tool-level construct (`OutputProperty`) — adding it to a block output will fail TypeScript at build time
-- [ ] No opaque `type: 'json'` with vague descriptions like `'Response data'`
-- [ ] Outputs that only appear for certain operations use `condition` if supported, or document which operations return them
+- [ ] Outputs cover the key fields of every tool, with correct types
+- [ ] Known `json`/`array` shapes declare `properties`/`items` (`OutputFieldDefinition` in `packages/workflow-types/src/blocks.ts`); no opaque `json` described only as `'Response data'`; no `optional` (tool outputs only)
+- [ ] Outputs only some operations return carry a `condition` that admits every operation whose tool returns them (`blocks.test.ts` → Output conditions)
 
 ### Block Metadata
-- [ ] `type` is snake_case (e.g., `'x'`, `'cloudflare'`)
-- [ ] `name` is human-readable (e.g., `'X'`, `'Cloudflare'`)
-- [ ] `description` is a concise one-liner
-- [ ] `longDescription` provides detail for docs
-- [ ] `docsLink` points to `'https://docs.sim.ai/integrations/{service}'`
-- [ ] `category` is `'tools'`
-- [ ] `bgColor` uses the service's brand color hex
-- [ ] `icon` references the correct icon component from `@/components/icons`
-- [ ] `authMode` is set correctly (`AuthMode.OAuth` or `AuthMode.ApiKey`)
-- [ ] Block + meta are registered in `blocks/registry-maps.ts` (`BLOCK_REGISTRY` / `BLOCK_META_REGISTRY`) alphabetically
+- [ ] `type` is snake_case; `name`, `description`, `longDescription` are set
+- [ ] `docsLink` is `'https://docs.sim.ai/integrations/{service}'`; `category` is `'tools'`; `bgColor` is the brand hex; `icon` comes from `@/components/icons`
+- [ ] `authMode` matches the auth type (`add-integration/references/deployment-availability.md`)
+- [ ] Block + meta registered alphabetically in `blocks/registry-maps.ts`
 
 ### BlockMeta
-- [ ] `{Service}BlockMeta` is exported in the same file as the block
-- [ ] Has at least 7 templates, each with `icon`, `title`, `prompt`, `modules`, `category`, and `tags`
-- [ ] Prompts describe concrete use cases, not generic descriptions of what the service does
-- [ ] `alsoIntegrations` is set on any template whose prompt references another service
-- [ ] `skills` present (3–5 mainstream, 2–3 niche), each grounded in `tools.access` — flag any skill implying an unsupported action
-- [ ] **Each skill is real, not hallucinated** — web-search and confirm it maps to a popular use case attested online (vendor use-case pages, official docs describing the workflow, reputable "top automations" articles); rewrite/remove any you cannot source
+- [ ] `{Service}BlockMeta` is exported from the block file with at least 7 templates, each with `icon`, `title`, `prompt`, `modules`, `category`, and `tags`
+- [ ] Prompts describe concrete use cases; `alsoIntegrations` is set on any template whose prompt references another service
+- [ ] `skills` present (3–5 mainstream, 2–3 niche), each grounded in `tools.access`; flag any skill implying an unsupported action
+- [ ] Each skill is real: web-search and confirm it maps to a popular use case attested online (vendor use-case pages, official docs, reputable "top automations" articles); rewrite or remove any you cannot source
 - [ ] Each skill has a kebab-case `name` (≤64 chars, unique), a one-line `description`, and markdown `content` with `# Title` + `## Steps` + an output/guidance section
 
 ### Block Inputs
-- [ ] `inputs` section lists all subBlock params that the block accepts
-- [ ] Input types match the subBlock types
-- [ ] When using `canonicalParamId`, inputs list the canonical ID (not the raw subBlock IDs)
+- [ ] `inputs` lists every param the block accepts, with types matching the subBlocks, keyed by canonical ID where `canonicalParamId` is used
 
 ### Dynamic Selectors
-
 - [ ] Every remote `selectorKey` is classified in the browser-safe manifest and has exactly one server attachment
 - [ ] The manifest allowlists the minimal active `dependsOn` context and matches list/search/detail, pagination, scope, and stale-time behavior
 - [ ] Canonical basic/advanced and trigger/action modes project only their active values; exact `{{KEY}}` references remain unresolved in the browser
@@ -278,47 +183,38 @@ For **each tool** in `tools.access`:
 
 ## Step 5: Validate OAuth Scopes (if OAuth service)
 
-Scopes are centralized — the single source of truth is `OAUTH_PROVIDERS` in `lib/oauth/oauth.ts`.
-
 - [ ] Scopes defined in `lib/oauth/oauth.ts` under `OAUTH_PROVIDERS[provider].services[service].scopes`
-- [ ] `lib/auth/connectors/providers.ts` (`buildConnectorProviders`) uses `getCanonicalScopesForProvider(providerId)` — NOT a hardcoded array
-- [ ] Block `requiredScopes` uses `getScopesForService(serviceId)` — NOT a hardcoded array
-- [ ] No hardcoded scope arrays in `lib/auth/connectors/providers.ts` or block files (should all use utility functions)
-- [ ] Each scope has a human-readable description in `SCOPE_DESCRIPTIONS` within `lib/oauth/utils.ts`
-- [ ] No excess scopes that aren't needed by any tool
+- [ ] `lib/auth/connectors/providers.ts` uses `getCanonicalScopesForProvider(providerId)` and block `requiredScopes` uses `getScopesForService(serviceId)`; no hardcoded scope arrays anywhere
+- [ ] Each scope has a description in `SCOPE_DESCRIPTIONS` (or `PROVIDER_SCOPE_DESCRIPTIONS` for a generic name) in `lib/oauth/utils.ts`
+- [ ] No scope that no tool needs
 
 ## Step 6: Validate Deployment Availability (if OAuth service)
 
-The deployment UI and setup CLI do not infer OAuth client fields from scopes. They resolve the
-block's generated `oauthServiceId` through the shared deployment capability catalog. Two kinds of
-service need no capability (`resolveOAuthIntegrationAvailability` in `packages/deployment-config/src/integration-availability.ts`):
+The deployment UI and setup CLI resolve the block's generated `oauthServiceId` through the shared
+capability catalog. Two kinds of service need no capability
+(`resolveOAuthIntegrationAvailability` in `packages/deployment-config/src/integration-availability.ts`):
 one in `CREDENTIAL_CONFIGURED_OAUTH_SERVICE_IDS` (such as QuickBooks), and one with service-account
 metadata and no `deploymentRequirement`.
 
 - [ ] The visible integration block has exactly one distinct `oauth-input.serviceId`
-- [ ] `resolveOAuthClientCapabilityId(serviceId)` returns the intended provider capability
-- [ ] The resolved provider exists in `OAUTH_CLIENT_CAPABILITIES`
-- [ ] Every field listed by that capability exists in `apps/sim/lib/core/config/env.ts`
-- [ ] Every capability field has the correct `text` or `secret` entry in `OAUTH_CLIENT_SETUP_FIELDS`; no CLI naming heuristic is required
-- [ ] Shared Google/Microsoft service IDs resolve to their provider capability rather than duplicate entries
-- [ ] `npx sim-setup add integration <capabilityId>` is the command emitted by availability; the CLI has only the exhaustive input-mode projection, not a second runtime provider definition
+- [ ] `resolveOAuthClientCapabilityId(serviceId)` returns the intended provider capability, and it exists in `OAUTH_CLIENT_CAPABILITIES` (shared Google/Microsoft service IDs resolve to their provider capability, not duplicates)
+- [ ] Every field that capability lists exists in `apps/sim/lib/core/config/env.ts`, and the client ID field ends in `_CLIENT_ID` (the CLI asks for that one in the clear and hides the rest)
+- [ ] Availability emits `npx sim-setup add integration <capabilityId>`
 - [ ] If the canonical OAuth service declares `serviceAccountProviderId`, the generated `SERVICE_ACCOUNT_PROVIDER_BY_OAUTH_SERVICE_ID[serviceId]` has the same provider ID
-- [ ] The service-account `deploymentRequirement` matches how that credential actually works: omitted for an independent path, `'oauth-client'` when it needs the OAuth client fields, or `'preview-gated'` when controlled by a preview block
+- [ ] The service-account `deploymentRequirement` matches how that credential works: omitted for an independent path, `'oauth-client'` when it needs the OAuth client fields, `'preview-gated'` when a preview block controls it
 
-Treat a missing capability as **critical**: runtime availability intentionally throws instead of
-silently exposing an unusable integration.
+A missing capability is **critical**: runtime availability throws rather than expose an unusable
+integration.
 
 ## Step 7: Validate Pagination Consistency
 
-If any tools support pagination:
-- [ ] Pagination param names match the API docs (e.g., `pagination_token` vs `next_token` vs `cursor`)
-- [ ] Different API endpoints that use different pagination param names have separate subBlocks in the block
-- [ ] Pagination response fields (`nextToken`, `cursor`, etc.) are included in tool outputs
-- [ ] Pagination subBlocks are set to `mode: 'advanced'`
+- [ ] Pagination param names match the docs (`pagination_token` vs `next_token` vs `cursor`); endpoints with different names get separate subBlocks
+- [ ] Pagination response fields (`nextToken`, `cursor`, …) are in tool outputs, and pagination subBlocks are `mode: 'advanced'`
 
 ## Step 8: Validate Memory Load Safety
 
-If any tool lists, searches, exports, imports, downloads, uploads, paginates, batches, transforms arrays, or reads file/HTTP bodies, read `.agents/skills/memory-load-check/SKILL.md` and apply it to the integration.
+If any tool lists, searches, exports, imports, downloads, uploads, paginates, batches, transforms
+arrays, or reads file/HTTP bodies, apply the `memory-load-check` skill to the integration.
 
 - [ ] List/search tools expose API limits and do not auto-fetch every page into memory
 - [ ] Transform logic does not build unbounded arrays, maps, sets, or `Promise.all` fan-outs
@@ -335,81 +231,58 @@ If any tool lists, searches, exports, imports, downloads, uploads, paginates, ba
 ## Step 9: Validate Error Handling
 
 - [ ] `transformResponse` checks for error conditions before accessing data
-- [ ] Error responses include meaningful messages (not just generic "failed")
-- [ ] HTTP error status codes are handled (check `response.ok` or status codes)
+- [ ] HTTP error statuses are handled (`response.ok` or status codes) with meaningful messages, not a generic "failed"
 
 ## Step 10: Report and Fix
 
 ### Report Format
 
-Group findings by severity, each with the file and what to change:
+Group findings by severity, each with the file and what to change. Read
+`references/report-format.md` for what belongs in each tier.
 
-- **Critical**: will cause runtime errors or incorrect behavior. A missing or bypassed model,
-  durable, or internal-execution provenance boundary and a missing deployment capability are always
-  critical.
-- **Warning**: follows conventions incorrectly or has usability issues.
+- **Critical**: runtime errors or incorrect behavior. A missing or bypassed model, durable, or
+  internal-execution provenance boundary and a missing deployment capability are always critical.
+- **Warning**: conventions followed incorrectly, or usability issues.
 - **Suggestion**: minor improvements.
-
-Before writing the report, read `references/report-format.md` for the catalog of findings that
-belong in each tier.
 
 ### Fix All Issues
 
-After reporting, fix every **critical** and **warning** issue. Apply **suggestions** where they don't add unnecessary complexity.
+After reporting, fix every critical and warning. Apply suggestions where they add no unnecessary
+complexity.
 
 ### Regenerate Derived Artifacts
 
-Several files are generated from tool and block definitions. Editing a tool or block WITHOUT regenerating them fails CI, so run this before pushing:
+Editing a tool or block without regenerating fails CI. Before pushing:
 
 ```bash
-bun run generate                     # every generator below (and any other generate:<x>/check:<x> pair)
+bun run generate                     # every generate:<x> (tool metadata, docs, deployment config, …)
 bun run check:integration-catalog    # registry ↔ committed deployment metadata drift
 bun run check:docs                   # committed docs ↔ what the generator renders today
-bun run check:deployment-config     # OAuth registry/catalog ↔ provider-ID fact drift
-bun run check:audits                 # every audit CI enforces, including check:docs
-bun run apps/sim/scripts/check-block-registry.ts origin/staging  # block ↔ tool param coverage (CI, not in check:audits)
+bun run check:deployment-config      # OAuth registry/catalog ↔ provider-ID fact drift
+bun run check:audits                 # every audit CI enforces, check:canvas-sentences --require-coverage included
+git fetch origin staging              # the block-registry check diffs against it
+bun run apps/sim/scripts/check-block-registry.ts origin/staging  # block ↔ tool param coverage (not in check:audits)
 ```
 
-Which change needs which generator (`generate:tool-metadata` for tool metadata such as `outputs`/`params`/descriptions,
-`generate:docs` after it and for block metadata, `generate:deployment-config` for OAuth or service-account changes)
-and what each check catches: read `references/derived-artifacts.md` before regenerating.
+Before regenerating, read `references/derived-artifacts.md`: which change needs which generator,
+what each check catches, and why you diff the output but commit all of it (reverting catch-up
+hunks fails `check:docs`).
 
-**Always diff the regen output before committing — but commit all of it.** The generators also true
-up drift already on the base branch; reverting those hunks fails `check:docs`. Investigate a hunk
-that looks like content loss instead of reverting it (details in `references/derived-artifacts.md`).
+The docs page must carry a `{/* MANUAL-CONTENT-START:intro */}` region at the top of the page. If
+it is missing, write one from the template in add-integration → Step 8;
+check an existing one against what the block ships (no removed or unshipped operations).
 
-The integration's page must carry a `{/* MANUAL-CONTENT-START:intro */}` section directly under
-`<BlockInfoCard />`. If it is missing, write one using the template in add-integration → Step 8, and
-check an existing intro against what the block actually ships (no removed or unshipped operations).
-
-If an icon changed, `apps/sim/components/icons.tsx` is the source of truth and `apps/docs/components/icons.tsx` is its generated mirror — they must end up byte-identical for that component.
+If an icon changed, `apps/sim/components/icons.tsx` is the source and `apps/docs/components/icons.tsx`
+its generated mirror; they must end up byte-identical for that component.
 
 ### Validation Output
 
 After fixing, confirm:
 1. `bun run lint` passes with no fixes needed
-2. TypeScript compiles clean (no type errors) — check the error list is empty for the files you touched; pre-existing unrelated errors in a worktree usually mean workspace packages resolve to the main checkout
-3. The integration's tests pass, and any test you added actually fails without its fix (revert it once and watch it go red)
-4. Derived artifacts regenerated and their diffs reviewed (see above)
-5. `bun run check:integration-catalog` passes
-6. `bun run check:docs` passes
-7. `bun run apps/sim/scripts/check-block-registry.ts origin/staging` passes
-8. For OAuth or service-account changes, `bun run check:deployment-config` passes
-9. For OAuth or service-account changes, `bun run --cwd apps/sim test lib/integrations/availability.server.test.ts` passes
-10. Re-read all modified files to verify fixes are correct
-11. Any remaining unknown response schemas were explicitly reported to the user instead of guessed
-
-## Checklist Summary
-
-The step checklists above are the full list; this is the final pass before you finish a round.
-
-- [ ] Read every file in Step 1 and the official API docs; unknown response schemas reported to the user, not guessed
-- [ ] Completed the Step 3–9 checklists for every tool and the block, including OAuth scopes and deployment availability for OAuth services, every dynamic selector through the shared manifest, server attachment, and `selectors.execute` boundary, and memory load safety (`.agents/skills/memory-load-check/SKILL.md`) when tools list/search/download/import/export/batch data
-- [ ] Confirmed legacy persisted data keeps working, tracked invalid provenance fails closed, and ordinary third-party results remain unchanged absent activated Sim provenance
-- [ ] Validated `{Service}BlockMeta` exported with at least 7 templates
-- [ ] Reported all issues grouped by severity, and fixed all critical and warning issues
-- [ ] Ran `bun run generate:tool-metadata` if any tool metadata changed (outputs, params, descriptions, effect, …), and confirmed `bun run check:tool-metadata` passes
-- [ ] Ran `bun run generate:docs` if any block or tool metadata changed, and committed the full generated diff — including stale-page catch-up for other integrations (`bun run check:docs` fails CI on reverted generator output)
-- [ ] Regenerated deployment config when block/OAuth metadata changed and ran both catalog checks
-- [ ] Validated the docs page has an accurate `MANUAL-CONTENT-START:intro` section
-- [ ] Every Validation Output item passes, including `bun run lint`, a clean TypeScript compile, and added tests that fail without their fix
+2. TypeScript compiles clean for the files you touched (pre-existing unrelated errors in a worktree usually mean workspace packages resolve to the main checkout)
+3. The integration's tests pass, and any test you added fails without its fix (revert it once and watch it go red)
+4. Legacy persisted data keeps working, tracked invalid provenance fails closed, and ordinary third-party results are unchanged absent activated Sim provenance
+5. Derived artifacts regenerated and their diffs reviewed; `bun run check:tool-metadata`, `bun run check:integration-catalog`, `bun run check:docs`, and `bun run apps/sim/scripts/check-block-registry.ts origin/staging` pass
+6. For OAuth or service-account changes, `bun run check:deployment-config` and `bun run --cwd apps/sim test lib/integrations/availability.server.test.ts` pass
+7. Re-read every modified file to verify the fixes
+8. Any remaining unknown response schemas were reported to the user, not guessed

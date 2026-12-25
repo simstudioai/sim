@@ -1,4 +1,9 @@
 import { toArray } from '@sim/utils/object'
+
+/** The editor's collapsible section bar (Connections), shared by the live and preview editors. */
+export const EDITOR_SECTION_HEADER_CLASS =
+  'flex shrink-0 cursor-pointer items-center gap-2 px-2.5 py-1.25'
+
 /**
  * Extracts the raw value from a preview context entry.
  *

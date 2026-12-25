@@ -110,14 +110,14 @@ export function AddPeopleModal({
         const reason = getErrorMessage(firstError?.reason, 'Try again in a moment.')
         errors.push(
           failures.length === targets.length
-            ? `Failed to add people. ${reason}`
-            : `Failed to add ${failures.length} of ${targets.length} people. ${reason}`
+            ? `Couldn't add people. ${reason}`
+            : `Couldn't add ${failures.length} of ${targets.length} people. ${reason}`
         )
       }
       setSubmitError(errors.join(' '))
     } catch (error) {
       logger.error('Failed to look up workspace members', error)
-      setSubmitError(`Failed to add people. ${getErrorMessage(error, 'Try again in a moment.')}`)
+      setSubmitError(`Couldn't add people. ${getErrorMessage(error, 'Try again in a moment.')}`)
     } finally {
       setIsAdding(false)
     }
@@ -132,8 +132,8 @@ export function AddPeopleModal({
       pending={isAdding}
       error={submitError}
       primaryAction={{
-        label: isAdding ? 'Adding...' : 'Add',
-        onClick: handleAddPeople,
+        label: isAdding ? 'Adding…' : 'Add',
+        onClick: () => void handleAddPeople(),
         disabled: emailsToAdd.length === 0 || isAdding,
       }}
     >
@@ -142,7 +142,6 @@ export function AddPeopleModal({
         value={emailsToAdd}
         onChange={setEmailsToAdd}
         validate={validateAddEmail}
-        placeholder='Enter emails'
         disabled={isAdding}
       />
       {!hideRole && (
@@ -153,7 +152,7 @@ export function AddPeopleModal({
           value={roleToAdd}
           placeholder='Select role'
           align='start'
-          onChange={(role) => setRoleToAdd(role as MemberRole)}
+          onChange={setRoleToAdd}
           disabled={isAdding}
         />
       )}

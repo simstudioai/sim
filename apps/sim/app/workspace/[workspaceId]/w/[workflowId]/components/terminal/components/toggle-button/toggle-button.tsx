@@ -16,16 +16,16 @@ export interface ToggleButtonProps {
 export const ToggleButton = memo(function ToggleButton({ isExpanded, onClick }: ToggleButtonProps) {
   return (
     <Button
-      variant='ghost'
-      iconPadding='md'
-      className='-m-1.5 max-md:size-11'
+      variant='quiet'
+      size='icon-sm'
+      mobileCompact
       onClick={onClick}
       aria-label='Toggle terminal'
       aria-expanded={isExpanded}
     >
       <ChevronDown
         className={cn(
-          'size-[14px] shrink-0 transition-transform duration-100 motion-reduce:transition-none',
+          'size-3.5 shrink-0 transition-transform duration-100 motion-reduce:transition-none',
           !isExpanded && 'rotate-180'
         )}
       />

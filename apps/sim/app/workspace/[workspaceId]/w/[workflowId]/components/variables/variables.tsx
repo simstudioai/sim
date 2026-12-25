@@ -7,19 +7,24 @@ import {
   calculateGutterWidth,
   cn,
   Code,
+  CollapsibleCardBody,
+  CollapsibleCardHeader,
+  CollapsibleCardRoot,
   Combobox,
   type ComboboxOption,
+  EmptyLine,
+  FieldError,
   getCodeEditorProps,
-  highlight,
   Input,
   Label,
-  languages,
 } from '@sim/emcn'
 import { Plus, Trash, X } from '@sim/emcn/icons'
+import { highlight, languages } from '@sim/emcn/prism'
 import Editor from 'react-simple-code-editor'
 import { useShallow } from 'zustand/react/shallow'
 import { validateName } from '@/lib/core/utils/validation'
 import {
+  FLOATING_PANEL_CLASS,
   useFloatBoundarySync,
   useFloatDrag,
   useFloatLayout,
@@ -53,8 +58,6 @@ const TYPE_OPTIONS: ComboboxOption[] = [
 /**
  * UI constants for consistent styling and sizing
  */
-const ICON_SIZE = 13
-const HEADER_ICON_SIZE = 16
 const LINE_HEIGHT = 21
 const MIN_EDITOR_HEIGHT = 120
 
@@ -75,7 +78,6 @@ const STRINGS = {
     name: 'variableName',
     number: '42',
     boolean: 'true',
-    plain: 'Plain text value',
     object: '{\n  "key": "value"\n}',
     array: '[\n  1, 2, 3\n]',
   },
@@ -88,7 +90,8 @@ interface VariableHeaderProps {
   isCollapsed: boolean
   onToggleCollapse: () => void
   onRemove: () => void
-  readOnly: boolean
+  canEdit: boolean
+  pausedReason?: string
 }
 
 function VariableHeader({
@@ -97,49 +100,36 @@ function VariableHeader({
   isCollapsed,
   onToggleCollapse,
   onRemove,
-  readOnly,
+  canEdit,
+  pausedReason,
 }: VariableHeaderProps) {
-  function handleHeaderKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      onToggleCollapse()
-    }
-  }
-
   return (
-    <div
-      className='flex cursor-pointer items-center justify-between rounded-t-[4px] bg-[var(--surface-4)] px-2.5 py-[5px]'
-      onClick={onToggleCollapse}
-      onKeyDown={handleHeaderKeyDown}
-      role='button'
-      tabIndex={0}
-      aria-expanded={!isCollapsed}
+    <CollapsibleCardHeader
+      collapsed={isCollapsed}
       aria-controls={`variable-content-${variable.id}`}
+      onToggle={onToggleCollapse}
+      actions={
+        canEdit ? (
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            onClick={onRemove}
+            disabled={Boolean(pausedReason)}
+            disabledReason={pausedReason}
+            destructiveHover
+            className='max-md:pointer-coarse:size-11'
+            aria-label={`Delete ${variable.name || `variable ${index + 1}`}`}
+          >
+            <Trash className='size-3.5' />
+          </Button>
+        ) : undefined
+      }
     >
-      <div className='flex min-w-0 flex-1 items-center gap-2'>
-        <span className='block truncate text-sm text-[var(--text-tertiary)]'>
-          {variable.name || `Variable ${index + 1}`}
-        </span>
-        {variable.name && (
-          <Badge variant='type' size='sm'>
-            {variable.type}
-          </Badge>
-        )}
-      </div>
-      <Button
-        variant='ghost'
-        onClick={(e) => {
-          e.stopPropagation()
-          onRemove()
-        }}
-        className='h-auto shrink-0 p-0 text-[var(--text-error)] max-md:pointer-coarse:size-11 hover-hover:text-[var(--text-error)]'
-        disabled={readOnly}
-        aria-label={`Delete ${variable.name || `variable ${index + 1}`}`}
-      >
-        <Trash style={{ width: `${ICON_SIZE}px`, height: `${ICON_SIZE}px` }} />
-        <span className='sr-only'>Delete variable</span>
-      </Button>
-    </div>
+      <span className='block truncate text-sm text-[var(--text-muted)]'>
+        {variable.name || `Variable ${index + 1}`}
+      </span>
+      {variable.name && <Badge>{variable.type}</Badge>}
+    </CollapsibleCardHeader>
   )
 }
 
@@ -204,10 +194,17 @@ function VariableValueInput({ variable, onUpdate, readOnly }: VariableValueInput
           ? STRINGS.placeholders.number
           : variable.type === 'boolean'
             ? STRINGS.placeholders.boolean
-            : STRINGS.placeholders.plain
+            : undefined
       }
     />
   )
+}
+
+interface VariablesProps {
+  /** Editors on an unlocked workflow see the add and delete commands. */
+  canEdit: boolean
+  /** Why editing is paused (offline); the commands stay visible but disabled. */
+  pausedReason?: string
 }
 
 /**
@@ -218,11 +215,8 @@ function VariableValueInput({ variable, onUpdate, readOnly }: VariableValueInput
  * - Persists position and size
  * - Uses emcn Input/Code/Combobox components for a consistent UI
  */
-interface VariablesProps {
-  readOnly?: boolean
-}
-
-export function Variables({ readOnly = false }: VariablesProps) {
+export function Variables({ canEdit, pausedReason }: VariablesProps) {
+  const readOnly = !canEdit || Boolean(pausedReason)
   const activeWorkflowId = useWorkflowRegistry((s) => s.activeWorkflowId)
 
   const { isOpen, position, width, height, setIsOpen, setPosition, setDimensions } =
@@ -435,7 +429,10 @@ export function Variables({ readOnly = false }: VariablesProps) {
       ref={preventZoomRef}
       role='dialog'
       aria-label='Variables'
-      className='fixed z-30 flex flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-2.5 pt-0.5 pb-2 max-md:absolute max-md:inset-0! max-md:size-auto! max-md:cursor-default! max-md:rounded-none max-md:border-0 max-md:pb-[max(8px,env(safe-area-inset-bottom))]'
+      className={cn(
+        FLOATING_PANEL_CLASS,
+        'max-md:absolute max-md:inset-0! max-md:size-auto! max-md:cursor-default! max-md:rounded-none max-md:border-0 max-md:pb-[max(8px,env(safe-area-inset-bottom))]'
+      )}
       style={{
         left: `${actualPosition.x}px`,
         top: `${actualPosition.y}px`,
@@ -463,19 +460,22 @@ export function Variables({ readOnly = false }: VariablesProps) {
           <span className='shrink-0 text-sm text-[var(--text-primary)]'>Variables</span>
         </div>
         <div className='flex items-center gap-2'>
-          <Button
-            variant='ghost'
-            iconPadding='md'
-            className='-m-1.5 max-md:pointer-coarse:m-0 max-md:pointer-coarse:size-11'
-            onClick={(e) => {
-              e.stopPropagation()
-              handleAddVariable()
-            }}
-            disabled={readOnly}
-            aria-label='Add variable'
-          >
-            <Plus style={{ width: `${HEADER_ICON_SIZE}px`, height: `${HEADER_ICON_SIZE}px` }} />
-          </Button>
+          {canEdit && (
+            <Button
+              variant='ghost'
+              iconPadding='md'
+              className='-m-1.5 max-md:pointer-coarse:m-0 max-md:pointer-coarse:size-11'
+              disabled={Boolean(pausedReason)}
+              disabledReason={pausedReason}
+              onClick={(e) => {
+                e.stopPropagation()
+                handleAddVariable()
+              }}
+              aria-label='Add variable'
+            >
+              <Plus className='size-3.5' />
+            </Button>
+          )}
           <Button
             variant='ghost'
             iconPadding='md'
@@ -483,7 +483,7 @@ export function Variables({ readOnly = false }: VariablesProps) {
             onClick={handleClose}
             aria-label='Close variables panel'
           >
-            <X style={{ width: `${HEADER_ICON_SIZE}px`, height: `${HEADER_ICON_SIZE}px` }} />
+            <X className='size-3.5' />
           </Button>
         </div>
       </div>
@@ -491,19 +491,15 @@ export function Variables({ readOnly = false }: VariablesProps) {
       {/* Content */}
       <div className='flex flex-1 flex-col overflow-hidden pt-2'>
         {workflowVariables.length === 0 ? (
-          <div className='flex h-full items-center justify-center text-small text-[var(--text-placeholder)]'>
-            {STRINGS.emptyState}
-          </div>
+          <EmptyLine>{STRINGS.emptyState}</EmptyLine>
         ) : (
           <div className='h-full overflow-x-hidden overflow-y-auto'>
             <div className='w-full max-w-full space-y-2 overflow-hidden'>
               {workflowVariables.map((variable, index) => (
-                <div
+                <CollapsibleCardRoot
                   key={variable.id}
-                  className={cn(
-                    'rounded-sm border border-[var(--border-1)] bg-[var(--surface-1)]',
-                    (collapsedById[variable.id] ?? false) ? 'overflow-hidden' : 'overflow-visible'
-                  )}
+                  collapsed={collapsedById[variable.id] ?? false}
+                  className='bg-[var(--surface-1)]'
                 >
                   <VariableHeader
                     variable={variable}
@@ -511,16 +507,14 @@ export function Variables({ readOnly = false }: VariablesProps) {
                     isCollapsed={collapsedById[variable.id] ?? false}
                     onToggleCollapse={() => toggleCollapsed(variable.id)}
                     onRemove={() => handleRemoveVariable(variable.id)}
-                    readOnly={readOnly}
+                    canEdit={canEdit}
+                    pausedReason={pausedReason}
                   />
 
                   {!(collapsedById[variable.id] ?? false) && (
-                    <div
-                      id={`variable-content-${variable.id}`}
-                      className='flex flex-col gap-1.5 rounded-b-[4px] border-t border-[var(--border-1)] bg-[var(--surface-2)] px-2.5 pt-1.5 pb-2.5'
-                    >
-                      <div className='flex flex-col gap-1'>
-                        <Label className='text-small'>{STRINGS.labels.name}</Label>
+                    <CollapsibleCardBody id={`variable-content-${variable.id}`} className='gap-1.5'>
+                      <div className='flex flex-col gap-2'>
+                        <Label className='text-control'>{STRINGS.labels.name}</Label>
                         <Input
                           name='name'
                           autoComplete='off'
@@ -532,14 +526,12 @@ export function Variables({ readOnly = false }: VariablesProps) {
                           disabled={readOnly}
                         />
                         {nameErrors[variable.id] && (
-                          <p className='text-xs text-[var(--text-error)]' role='alert'>
-                            {nameErrors[variable.id]}
-                          </p>
+                          <FieldError>{nameErrors[variable.id]}</FieldError>
                         )}
                       </div>
 
-                      <div className='space-y-1'>
-                        <Label className='text-small'>{STRINGS.labels.type}</Label>
+                      <div className='flex flex-col gap-2'>
+                        <Label className='text-control'>{STRINGS.labels.type}</Label>
                         <Combobox
                           options={TYPE_OPTIONS}
                           value={variable.type}
@@ -548,8 +540,8 @@ export function Variables({ readOnly = false }: VariablesProps) {
                         />
                       </div>
 
-                      <div className='space-y-1'>
-                        <Label className='text-small'>{STRINGS.labels.value}</Label>
+                      <div className='flex flex-col gap-2'>
+                        <Label className='text-control'>{STRINGS.labels.value}</Label>
                         <div className='relative'>
                           <VariableValueInput
                             variable={variable}
@@ -558,9 +550,9 @@ export function Variables({ readOnly = false }: VariablesProps) {
                           />
                         </div>
                       </div>
-                    </div>
+                    </CollapsibleCardBody>
                   )}
-                </div>
+                </CollapsibleCardRoot>
               ))}
             </div>
           </div>

@@ -1,10 +1,13 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Checkbox, Label, OverflowText } from '@sim/emcn'
+import { AuthCheckbox } from '@sim/auth-ui'
+import { OverflowText } from '@sim/emcn'
+import { formatCount, formatDollars } from '@sim/utils/formatting'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { ApiClientError } from '@/lib/api/client/errors'
 import {
   SUBSCRIPTION_OFFER_PLAN_NAMES,
@@ -43,7 +46,7 @@ const ACCEPT_ERROR_MESSAGES: Record<string, string> = {
   'invalid-workspace-selection': 'Some of the workspaces you chose are no longer yours to bring.',
   revoked: 'This offer has been revoked.',
   expired: 'This offer has expired.',
-  'workspace-invitation-limit': 'Bring fewer workspaces to send this offer’s teammate invitations.',
+  'workspace-invitation-limit': "Bring fewer workspaces to send this offer's teammate invitations.",
 }
 
 /** Refusals that end the offer for this account; any other is fixable on the form. */
@@ -83,75 +86,74 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
     'a new organization'
   )
   return (
-    <span className='block space-y-3 text-left'>
-      <span className='block text-center text-pretty'>
+    <span className='au:block au:space-y-3 au:text-left'>
+      <span className='au:block au:text-center au:text-pretty'>
         Accept to become the owner of {organization} on{' '}
         {SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]}.
         {details.kind === 'paid' && ' Billing starts only after you accept.'}
       </span>
-      <span className='block rounded-lg border border-[var(--border)] p-4 text-sm tabular-nums'>
+      <span className='au:rounded-[var(--auth-control-radius)] au:border au:border-[var(--auth-border)] au:block au:p-4 au:text-sm au:tabular-nums'>
         {details.kind === 'paid' && details.invoiceAmountUsd !== null && (
-          <span className='flex justify-between gap-4'>
+          <span className='au:flex au:justify-between au:gap-4'>
             <span>Invoice</span>
             <strong>
-              {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(
-                details.invoiceAmountUsd
-              )}{' '}
-              / {details.billingInterval}
+              {formatDollars(details.invoiceAmountUsd)} / {details.billingInterval}
             </strong>
           </span>
         )}
         {details.endsAt && (
-          <span className='flex justify-between gap-4'>
+          <span className='au:flex au:justify-between au:gap-4'>
             <span>Sponsored until</span>
             <strong>{formatSponsorshipDate(details.endsAt)}</strong>
           </span>
         )}
-        <span className='mt-2 flex justify-between gap-4'>
+        <span className='au:mt-2 au:flex au:justify-between au:gap-4'>
           <span>Seats</span>
-          <strong>{details.seats.toLocaleString()}</strong>
+          <strong>{formatCount(details.seats)}</strong>
         </span>
         {details.invitationCount > 0 && (
-          <span className='mt-2 flex justify-between gap-4'>
+          <span className='au:mt-2 au:flex au:justify-between au:gap-4'>
             <span>People invited after activation</span>
-            <strong>{details.invitationCount.toLocaleString()}</strong>
+            <strong>{formatCount(details.invitationCount)}</strong>
           </span>
         )}
       </span>
       {workspaces.length === 0 ? (
-        <span className='block text-center text-sm text-pretty'>
+        <span className='au:block au:text-center au:text-sm au:text-pretty'>
           A new workspace will be created for the organization.
         </span>
       ) : (
-        <span className='block rounded-lg border border-[var(--border)] p-4 text-sm'>
-          <span className='mb-2 block text-[var(--text-muted)]'>Workspaces to bring</span>
+        <span className='au:rounded-[var(--auth-control-radius)] au:border au:border-[var(--auth-border)] au:block au:p-4 au:text-sm'>
+          <span className='au:text-[var(--auth-secondary)] au:mb-2 au:block'>
+            Workspaces to bring
+          </span>
           {workspaces.map((workspace) => (
-            <span key={workspace.id} className='flex items-center gap-2 py-1'>
-              <Checkbox
+            <span key={workspace.id} className='au:flex au:items-center au:gap-2 au:py-1'>
+              <AuthCheckbox
                 id={`offer-workspace-${workspace.id}`}
                 checked={selected.has(workspace.id)}
-                onCheckedChange={(checked) => onToggle(workspace.id, checked === true)}
+                onChange={(event) => onToggle(workspace.id, event.target.checked)}
               />
-              <Label
+              <label
                 htmlFor={`offer-workspace-${workspace.id}`}
-                className='flex min-w-0 flex-1 text-sm leading-normal'
+                className='au:flex au:min-w-0 au:flex-1 au:text-[var(--auth-primary)] au:text-sm'
               >
-                <OverflowText label={workspace.name} className='flex-1' />
-              </Label>
+                <OverflowText label={workspace.name} className='au:flex-1' />
+              </label>
               {workspace.archived && (
-                <span className='text-caption text-[var(--text-muted)]'>Archived</span>
+                <span className='au:text-[var(--auth-secondary)] au:text-caption'>Archived</span>
               )}
             </span>
           ))}
         </span>
       )}
       {details.acceptanceReview?.reason && (
-        <span className='block rounded-lg border border-[var(--border)] p-3 text-center text-sm text-pretty'>
+        <span className='au:rounded-[var(--auth-control-radius)] au:border au:border-[var(--auth-border)] au:block au:p-3 au:text-center au:text-sm au:text-pretty'>
           {details.acceptanceReview.reason}
         </span>
       )}
       {error && (
-        <span className='block text-center text-caption text-pretty text-[var(--text-error)]'>
+        <span className='au:text-[var(--auth-error)] au:block au:text-center au:text-caption au:text-pretty'>
           {error}
         </span>
       )}
@@ -224,10 +226,8 @@ export default function SubscriptionOfferClaim({
     return (
       <InviteLayout>
         <InviteStatusCard
-          type='login'
           title='Sign in again'
           description='Applying your plan signed you out. Sign in with the same account to open your workspace.'
-          icon='userPlus'
           actions={[{ label: 'Sign in', onClick: () => switchAccount('/login') }]}
         />
       </InviteLayout>
@@ -238,14 +238,12 @@ export default function SubscriptionOfferClaim({
     return (
       <InviteLayout>
         <InviteStatusCard
-          type='login'
           title='You have a plan waiting on Sim'
           description={
             registrationDisabled
               ? 'Sign in with the email this offer was sent to.'
               : 'Create an account or sign in with the email this offer was sent to.'
           }
-          icon='userPlus'
           actions={[
             ...(registrationDisabled
               ? []
@@ -259,7 +257,7 @@ export default function SubscriptionOfferClaim({
               label: 'I already have an account',
               onClick: () => router.push(authLink('/login', callbackUrl)),
             },
-            { label: 'Return home', onClick: () => router.push('/') },
+            { label: 'Back to Sim', onClick: () => router.push('/') },
           ]}
         />
       </InviteLayout>
@@ -269,7 +267,7 @@ export default function SubscriptionOfferClaim({
   if (sessionPending || (session?.user && (!tokenResolved || detailsQuery.isPending))) {
     return (
       <InviteLayout>
-        <InviteStatusCard type='loading' title='' description='Loading offer...' />
+        <LoadingStatus>Loading offer…</LoadingStatus>
       </InviteLayout>
     )
   }
@@ -283,7 +281,7 @@ export default function SubscriptionOfferClaim({
   const acceptErrorMessage = acceptErrorCode
     ? (apiErrorField(acceptOffer.error, 'message') ??
       ACCEPT_ERROR_MESSAGES[acceptErrorCode] ??
-      'Failed to claim the offer. Try again.')
+      "Couldn't claim the offer. Try again.")
     : null
   const error =
     (acceptErrorCode && acceptErrorMessage && TERMINAL_ACCEPT_ERRORS.has(acceptErrorCode)
@@ -304,14 +302,12 @@ export default function SubscriptionOfferClaim({
     return (
       <InviteLayout>
         <InviteStatusCard
-          type={wrongAccount ? 'warning' : 'error'}
           title={wrongAccount ? 'Wrong account' : 'Offer unavailable'}
           description={
             wrongAccount
               ? `This offer was sent to a different email address. ${registrationDisabled ? 'Sign in' : 'Create an account or sign in'} with that email to claim it.`
               : error.message
           }
-          icon={wrongAccount ? 'userPlus' : 'error'}
           actions={[
             ...(wrongAccount
               ? [
@@ -324,7 +320,7 @@ export default function SubscriptionOfferClaim({
                   },
                 ]
               : [{ label: 'Try again', onClick: () => window.location.reload() }]),
-            { label: 'Return home', onClick: () => router.push('/') },
+            { label: 'Back to Sim', onClick: () => router.push('/') },
           ]}
         />
       </InviteLayout>
@@ -336,11 +332,9 @@ export default function SubscriptionOfferClaim({
     return (
       <InviteLayout>
         <InviteStatusCard
-          type='error'
           title={details.status === 'expired' ? 'Offer expired' : 'Offer revoked'}
           description='Ask the Sim team to send a new offer.'
-          icon='error'
-          actions={[{ label: 'Return home', onClick: () => router.push('/') }]}
+          actions={[{ label: 'Back to Sim', onClick: () => router.push('/') }]}
         />
       </InviteLayout>
     )
@@ -351,11 +345,9 @@ export default function SubscriptionOfferClaim({
       return (
         <InviteLayout>
           <InviteStatusCard
-            type='error'
             title={`${planName} setup failed`}
             description={`Your organization is created. Contact ${SIM_SUPPORT_EMAIL} to finish setting up its plan.`}
-            icon='error'
-            actions={[{ label: 'Go to Sim', onClick: () => router.push('/') }]}
+            actions={[{ label: 'Back to Sim', onClick: () => router.push('/') }]}
           />
         </InviteLayout>
       )
@@ -364,10 +356,8 @@ export default function SubscriptionOfferClaim({
     return (
       <InviteLayout>
         <InviteStatusCard
-          type='success'
           title={setupStatus === 'ready' ? `${planName} is ready` : `${planName} is being set up`}
           description={setupStatus ? SETUP_DESCRIPTIONS[setupStatus] : NO_SETUP_DESCRIPTION}
-          icon='success'
           actions={[
             ...(setupWorkspaceId || settingUp
               ? [
@@ -380,7 +370,7 @@ export default function SubscriptionOfferClaim({
               : []),
             ...(setupStatus === 'pending'
               ? []
-              : [{ label: 'Go to Sim', onClick: () => router.push('/') }]),
+              : [{ label: 'Back to Sim', onClick: () => router.push('/') }]),
           ]}
         />
       </InviteLayout>
@@ -406,7 +396,6 @@ export default function SubscriptionOfferClaim({
   return (
     <InviteLayout>
       <InviteStatusCard
-        type='invitation'
         title={`${SUBSCRIPTION_OFFER_PLAN_NAMES[details.plan]} offer`}
         description={
           <OfferSummary
@@ -416,7 +405,6 @@ export default function SubscriptionOfferClaim({
             error={acceptErrorMessage}
           />
         }
-        icon='users'
         actions={[
           {
             label: 'Accept',

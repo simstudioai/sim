@@ -1,34 +1,39 @@
 'use client'
 
-import { ChipSwitch } from '@sim/emcn'
+import { ChipTabs } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import { noop } from '@sim/utils/helpers'
 import { useQueryStates } from 'nuqs'
-import { MEETING_COLUMNS, MEETING_VIEWS } from '@/app/o/[organizationId]/meetings/columns'
+import {
+  MEETING_COLUMNS,
+  MEETING_VIEWS,
+  MEETINGS_SEARCH_PLACEHOLDER,
+} from '@/app/o/[organizationId]/meetings/columns'
 import { meetingsParsers, meetingsUrlKeys } from '@/app/o/[organizationId]/meetings/search-params'
-import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 
-/** The meetings list's own header, view switch and columns, with no rows yet. */
+/**
+ * The meetings list's own header, view switch and columns over an empty body, as every list paints
+ * while its rows load.
+ */
 export default function MeetingsLoading() {
   const [{ view }] = useQueryStates(meetingsParsers, meetingsUrlKeys)
   return (
     <div inert aria-busy className='contents'>
-      <Resource>
-        <Resource.Header
-          icon={Mic}
-          title='Meetings'
-          actions={[{ text: 'Record', icon: Mic, variant: 'primary', onSelect: noop }]}
-        />
-        <div className='flex shrink-0 px-4 py-2'>
-          <ChipSwitch
+      <ResourceChromeFallback
+        title='Meetings'
+        tabs={
+          <ChipTabs
             aria-label='Meetings shown'
             value={view}
             options={MEETING_VIEWS}
             onChange={noop}
           />
-        </div>
-        <Resource.Table columns={MEETING_COLUMNS[view]} rows={[]} />
-      </Resource>
+        }
+        columns={MEETING_COLUMNS[view]}
+        actions={[{ label: 'Record', icon: Mic }]}
+        searchPlaceholder={MEETINGS_SEARCH_PLACEHOLDER}
+      />
     </div>
   )
 }

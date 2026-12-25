@@ -1,17 +1,25 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { cn, scrollFadeAttributes, scrollFadeXClass, Tooltip, useScrollEdges } from '@sim/emcn'
+import {
+  cn,
+  focusRingOutsetClass,
+  scrollFadeAttributes,
+  scrollFadeXClass,
+  Tooltip,
+  useScrollEdges,
+} from '@sim/emcn'
 import type { OrganizationUsageCalendar } from '@/lib/api/contracts/organization-usage'
 import { formatApportionedCreditCost } from '@/lib/billing/credits/conversion'
-import { USAGE_PALETTE_CLASS } from '@/ee/organization-usage/constants'
+import { formatMonth, formatWeekday } from '@/lib/core/utils/date-display'
 
+/** Every source's credits, so the theme's blue rather than one source's color; four steps to full ink. */
 const LEVEL_CLASSES = [
   'bg-[var(--surface-active)]',
-  'bg-[color-mix(in_srgb,var(--usage-workflow)_25%,var(--surface-2))]',
-  'bg-[color-mix(in_srgb,var(--usage-workflow)_50%,var(--surface-2))]',
-  'bg-[color-mix(in_srgb,var(--usage-workflow)_75%,var(--surface-2))]',
-  'bg-[var(--usage-workflow)]',
+  'bg-[color-mix(in_srgb,var(--brand-blue)_25%,var(--surface-2))]',
+  'bg-[color-mix(in_srgb,var(--brand-blue)_50%,var(--surface-2))]',
+  'bg-[color-mix(in_srgb,var(--brand-blue)_75%,var(--surface-2))]',
+  'bg-[var(--brand-blue)]',
 ] as const
 const WEEKDAY_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'] as const
 const ARROW_OFFSETS: Record<string, number> = {
@@ -20,21 +28,13 @@ const ARROW_OFFSETS: Record<string, number> = {
   ArrowUp: -1,
   ArrowDown: 1,
 }
-const DAY_FORMAT = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC',
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-  year: 'numeric',
-})
-const MONTH_FORMAT = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short' })
 
 interface UsageHeatmapProps {
   days: OrganizationUsageCalendar['days']
 }
 
 function formatDayUsage(day: OrganizationUsageCalendar['days'][number]) {
-  return `${formatApportionedCreditCost(day.credits, day.hasCost)} on ${DAY_FORMAT.format(new Date(`${day.date}T00:00:00Z`))}`
+  return `${formatApportionedCreditCost(day.credits, day.hasCost)} on ${formatWeekday(day.date)}`
 }
 
 /** Calendar dates stay in UTC for layout; they already describe the viewer's local days. */
@@ -58,19 +58,19 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
     if (date.getUTCDate() !== 1) return []
     const column = Math.floor((index + offset) / 7)
     if (column > weeks - 3) return []
-    return [{ date: day.date, column, label: MONTH_FORMAT.format(date) }]
+    return [{ date: day.date, column, label: formatMonth(day.date) }]
   })
 
   return (
-    <div className={cn('flex min-w-0 flex-col gap-3', USAGE_PALETTE_CLASS)}>
+    <div className='flex min-w-0 flex-col gap-3'>
       <div
         ref={scrollRef}
         className={cn('overflow-x-auto pb-1', scrollFadeXClass)}
         {...scrollFadeAttributes(edges)}
       >
-        <div className='max-w-[860px] min-w-[660px] p-1'>
+        <div className='min-w-160 p-1'>
           <div
-            className='mb-2 ml-8 grid gap-[3px] text-small text-[var(--text-muted)]'
+            className='mb-2 ml-8 grid gap-0.75 text-caption text-[var(--text-muted)]'
             style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}
             aria-hidden='true'
           >
@@ -82,7 +82,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
           </div>
           <div className='relative'>
             <div
-              className='absolute inset-y-0 left-0 grid w-6 grid-rows-7 gap-[3px] text-small text-[var(--text-muted)]'
+              className='absolute inset-y-0 left-0 grid w-6 grid-rows-7 gap-0.75 text-caption text-[var(--text-muted)]'
               aria-hidden='true'
             >
               {WEEKDAY_LABELS.map((label, index) => (
@@ -95,7 +95,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
               ref={gridRef}
               role='group'
               aria-label='Daily credit usage. Use arrow keys to move between days, Home for the first day, or End for today.'
-              className='ml-8 grid gap-[3px]'
+              className='ml-8 grid gap-0.75'
               style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))` }}
             >
               {days.map((day, index) => {
@@ -114,7 +114,8 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
                         data-day-index={index}
                         tabIndex={index === (focusedIndex ?? days.length - 1) ? 0 : -1}
                         className={cn(
-                          'aspect-square rounded-[3px] outline-offset-2 hover:outline hover:outline-1 hover:outline-[var(--text-tertiary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--text-primary)]',
+                          'aspect-square rounded-sm outline-offset-2 hover:outline hover:outline-1 hover:outline-[var(--text-muted)]',
+                          focusRingOutsetClass,
                           LEVEL_CLASSES[level],
                           day.date === selectedDate &&
                             'outline outline-2 outline-[var(--text-primary)]'
@@ -158,7 +159,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
           </div>
         </div>
       </div>
-      <div className='flex flex-wrap items-center justify-between gap-2 text-small text-[var(--text-muted)]'>
+      <div className='flex flex-wrap items-center justify-between gap-2 text-caption text-[var(--text-muted)]'>
         <span aria-live='polite'>
           {selectedDay
             ? formatDayUsage(selectedDay)
@@ -172,7 +173,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
           {LEVEL_CLASSES.map((className) => (
             <span
               key={className}
-              className={cn('size-3 rounded-[3px]', className)}
+              className={cn('size-3 rounded-sm', className)}
               aria-hidden='true'
             />
           ))}

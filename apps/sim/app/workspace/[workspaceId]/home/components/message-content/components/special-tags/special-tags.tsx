@@ -15,16 +15,18 @@ import {
   cn,
   Expandable,
   ExpandableContent,
+  FieldError,
+  focusRingOutsetClass,
   SecretReveal,
   toast,
   Tooltip,
 } from '@sim/emcn'
 import {
   ArrowRight,
+  ArrowUpRight,
   Check,
   ChevronDown,
   Lock,
-  SquareArrowUpRight,
   TerminalWindow,
   TriangleAlert,
 } from '@sim/emcn/icons'
@@ -34,6 +36,7 @@ import {
   CreditLimitRequestAction,
   creditLimitTargetKind,
 } from '@/components/access-requests/credit-limit-request-action'
+import { toastError } from '@/lib/api/client/error-toast'
 import { useSession } from '@/lib/auth/client'
 import { CHAT_PLAN_REQUIRED_REASON } from '@/lib/billing/chat-plan'
 import { isBrowserAgentAvailable, sendBrowserPanelAction } from '@/lib/browser-agent/transport'
@@ -63,6 +66,7 @@ import { finishTerminalHandoff, isTerminalAvailable } from '@/lib/terminal/trans
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { ContextMentionIcon } from '@/app/workspace/[workspaceId]/home/components/context-mention-icon'
 import {
+  INTERACTION_CARD_BUTTON_CLASSES,
   INTERACTION_CARD_ROW_CLASSES,
   InteractionCard,
   InteractionCardActionRow,
@@ -102,7 +106,7 @@ import {
   useServiceAccountConnectTarget,
 } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/use-service-account-connect'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import {
@@ -1846,21 +1850,25 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
           type='button'
           onClick={() => setCollapsedByUser((prev) => !prev)}
           aria-expanded={expanded}
-          className='flex items-center gap-2'
+          className={cn('flex items-center gap-2 rounded-sm', focusRingOutsetClass)}
         >
-          <span className='text-sm text-[var(--text-body)]'>Suggested follow-ups</span>
+          <span className='text-caption leading-4.5 text-[var(--text-muted)]'>
+            Suggested follow-ups
+          </span>
           <ChevronDown
             className={cn(
-              'size-[14px] text-[var(--text-icon)] transition-transform duration-150',
+              'size-3.5 text-[var(--text-icon)] transition-transform duration-150',
               !expanded && '-rotate-90'
             )}
           />
         </button>
       ) : (
-        <span className='block text-sm text-[var(--text-body)]'>Suggested follow-ups</span>
+        <span className='block text-caption leading-4.5 text-[var(--text-muted)]'>
+          Suggested follow-ups
+        </span>
       )}
       <Expandable expanded={expanded}>
-        <ExpandableContent className='mt-1.5'>
+        <ExpandableContent className='mt-2'>
           <div className='flex flex-col'>
             {entries.map(([key, value], i) => {
               const title = value.title
@@ -1872,16 +1880,16 @@ function OptionsDisplay({ data, onSelect }: OptionsDisplayProps) {
                   disabled={disabled}
                   onClick={() => onSelect?.(title)}
                   className={cn(
-                    'flex items-center gap-2 border-[var(--border)] px-2 py-2 text-left transition-colors',
-                    disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-5)]',
-                    i > 0 && 'border-t'
+                    INTERACTION_CARD_ROW_CLASSES,
+                    disabled ? 'cursor-not-allowed' : 'hover-hover:bg-[var(--surface-hover)]',
+                    i > 0 && 'mt-0.5'
                   )}
                 >
-                  <div className='flex size-[16px] shrink-0 items-center justify-center'>
+                  <div className='flex size-4 shrink-0 items-center justify-center'>
                     <span className='text-sm text-[var(--text-icon)]'>{i + 1}</span>
                   </div>
-                  <span className='flex-1 text-sm text-[var(--text-body)]'>{title}</span>
-                  <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+                  <span className='flex-1 text-sm text-[var(--text-primary)]'>{title}</span>
+                  <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
                 </button>
               )
             })}
@@ -1934,7 +1942,7 @@ export function WorkspaceResourceDisplay(props: WorkspaceResourceDisplayProps) {
   }>()
   if (organizationId) {
     const target = props.data.workspaceId
-    if (!target) return <span role='status'>This resource is unavailable.</span>
+    if (!target) return <span role='status'>This resource is unavailable</span>
     return (
       <ResourceWorkspaceHost
         key={target}
@@ -1947,7 +1955,7 @@ export function WorkspaceResourceDisplay(props: WorkspaceResourceDisplayProps) {
     )
   }
   if (!workspaceId || (props.data.workspaceId && props.data.workspaceId !== workspaceId))
-    return <span role='status'>This resource belongs to a different workspace.</span>
+    return <span role='status'>This resource belongs to a different workspace</span>
   return <WorkspaceResourceDisplayContent {...props} workspaceId={workspaceId} />
 }
 
@@ -2019,7 +2027,7 @@ function WorkspaceResourceDisplayContent({
       icon={
         <ContextMentionIcon
           context={context}
-          className='size-[12px] shrink-0 text-[var(--text-icon)]'
+          className='size-3.5 shrink-0 text-[var(--text-icon)]'
         />
       }
       title={resource.title}
@@ -2156,20 +2164,28 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
   const savePersonal = useSavePersonalEnvironment()
   const personalQuery = usePersonalEnvironment({ enabled: scope === 'personal' })
   const personalEnv = personalQuery.data
-  const { canEdit } = useUserPermissionsContext()
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   const attachDescriptions = useWorkspaceSecretDescriptions(useMemo(() => [data], [data]))
 
   // Setting a workspace var needs write/admin (same gate as the secrets manager);
   // personal vars are the user's own, so any member may set them.
   const canManage =
-    scope === 'organization' ? Boolean(organizationSecretInput) : scope === 'personal' || canEdit
+    scope === 'organization'
+      ? Boolean(organizationSecretInput)
+      : scope === 'personal' || hasEditRole
+  const pausedReason = scope === 'workspace' ? editPausedReason : undefined
 
   const isSaving =
     upsertWorkspace.isPending || savePersonal.isPending || organizationSecretInput?.isSaving
   // Personal saves replace the whole map, so block until existing vars are loaded.
   const personalReady = scope !== 'personal' || personalEnv !== undefined
   const canSave =
-    canManage && secretName.length > 0 && value.trim().length > 0 && !isSaving && personalReady
+    canManage &&
+    !pausedReason &&
+    secretName.length > 0 &&
+    value.trim().length > 0 &&
+    !isSaving &&
+    personalReady
 
   const handleSave = async () => {
     if (!canSave) return
@@ -2193,9 +2209,9 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
       setValue('')
       setSaved(true)
       onSaved?.()
-      toast.success(`Saved ${secretName}`)
+      toast.success(`${secretName} saved`)
     } catch {
-      toast.error(`Failed to save ${secretName}. Try again.`)
+      toast.error(`Couldn't save ${secretName}`)
     }
   }
 
@@ -2241,13 +2257,13 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
             >
               <ArrowRight
                 className={cn(
-                  'size-[16px] shrink-0 transition-colors',
-                  canSave ? 'text-[var(--text-body)]' : 'text-[var(--text-icon)]'
+                  'size-4 shrink-0 transition-colors',
+                  canSave ? 'text-[var(--text-primary)]' : 'text-[var(--text-icon)]'
                 )}
               />
             </button>
           </Tooltip.Trigger>
-          <Tooltip.Content>{isSaving ? 'Saving' : 'Save'}</Tooltip.Content>
+          <Tooltip.Content>{pausedReason ?? (isSaving ? 'Saving' : 'Save')}</Tooltip.Content>
         </Tooltip.Root>
       }
     />
@@ -2336,13 +2352,13 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
     try {
       const response = await bridge.localFilesystem({ operation: 'mount_directory' })
       if (!response.ok) {
-        toast.error(response.error)
+        toastError("Couldn't grant folder access", response.error)
       } else if ('mount' in response.data && response.data.mount) {
         setGrantedName(response.data.mount.name)
-        toast.success(`Granted access to ${response.data.mount.name}`)
+        toast.success(`Access to ${response.data.mount.name} granted`)
       }
     } catch {
-      toast.error('Failed to open the folder picker. Try again.')
+      toast.error("Couldn't open the folder picker")
     } finally {
       setPicking(false)
     }
@@ -2354,18 +2370,16 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
       onClick={() => void handleClick()}
       disabled={picking || grantedName !== null}
       className={cn(
-        'flex w-full items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 text-left transition-colors',
-        grantedName === null && !picking && 'hover-hover:bg-[var(--surface-5)]',
-        picking && 'opacity-60'
+        INTERACTION_CARD_BUTTON_CLASSES,
+        grantedName === null && !picking && 'hover-hover:tint-hover',
+        picking && 'cursor-not-allowed opacity-40'
       )}
     >
-      <FolderGrantIcon className='size-[16px] shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-body)]'>
+      <FolderGrantIcon className='size-4 shrink-0' />
+      <span className='flex-1 text-sm text-[var(--text-primary)]'>
         {picking ? 'Choose a folder' : label}
       </span>
-      {grantedName === null && (
-        <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
-      )}
+      {grantedName === null && <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />}
     </button>
   )
 }
@@ -2448,7 +2462,7 @@ function ServiceAccountConnectDisplay({
   onConnected,
 }: CredentialControlProps) {
   const workspaceId = useCredentialWorkspaceId()
-  const { canEdit } = useUserPermissionsContext()
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   const [open, setOpen] = useState(false)
   const [locallyConnected, setLocallyConnected] = useState(false)
 
@@ -2473,7 +2487,7 @@ function ServiceAccountConnectDisplay({
   // members, and honour the provider's own preview gate (custom Slack bots
   // ride the slack_v2 flag) so chat can't surface what the integrations page
   // deliberately hides.
-  if (!target || target.hidden || !canEdit || !workspaceId) return null
+  if (!target || target.hidden || !hasEditRole || !workspaceId) return null
 
   const label = reconnectCredentialId
     ? `Reconnect ${reconnectCredential?.displayName ?? target.serviceName}`
@@ -2487,21 +2501,19 @@ function ServiceAccountConnectDisplay({
         onClick={() => {
           if (!connected) setOpen(true)
         }}
-        disabled={connected}
+        disabled={connected || Boolean(editPausedReason)}
         className={cn(
-          embedded
-            ? INTERACTION_CARD_ROW_CLASSES
-            : 'flex w-full items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 text-left transition-colors',
-          embedded && divided && 'border-t',
-          'hover-hover:bg-[var(--surface-5)]'
+          embedded ? INTERACTION_CARD_ROW_CLASSES : INTERACTION_CARD_BUTTON_CLASSES,
+          embedded && divided && 'mt-0.5',
+          'hover-hover:tint-hover'
         )}
       >
-        <BrandIcon icon={target.serviceIcon} className='size-[16px] shrink-0' />
-        <span className='flex-1 text-sm text-[var(--text-body)]'>{displayLabel}</span>
+        <BrandIcon icon={target.serviceIcon} className='size-4 shrink-0' />
+        <span className='flex-1 text-sm text-[var(--text-primary)]'>{displayLabel}</span>
         {connected ? (
-          <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          <Check className='size-4 shrink-0 text-[var(--text-icon)]' />
         ) : (
-          <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
         )}
       </button>
       {open && (
@@ -2535,7 +2547,7 @@ function CredentialLinkDisplay({
   divided = false,
   onConnected,
 }: CredentialControlProps) {
-  const { canEdit } = useUserPermissionsContext()
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   const integrationName = getCredentialProviderDisplayName(data.provider ?? '')
   const {
     reconnectCredentialId,
@@ -2555,7 +2567,7 @@ function CredentialLinkDisplay({
   const { data: reconnectCredential } = useWorkspaceCredential(reconnectCredentialId)
 
   // Connecting a credential mutates the workspace — hide it from read-only members.
-  if (!data.provider || !canEdit) return null
+  if (!data.provider || !hasEditRole) return null
   // The connect link value comes from the streamed model output, so only
   // render it as a clickable link when it resolves to a real http(s) URL.
   if (!data.value || !isSafeHttpUrl(data.value)) return null
@@ -2573,9 +2585,9 @@ function CredentialLinkDisplay({
   const displayLabel = connected
     ? `Connected ${integrationName}`
     : !isReady
-      ? `Checking ${integrationName} connections`
+      ? `Checking ${integrationName} connections…`
       : status === 'pending'
-        ? `Waiting for ${integrationName} connection`
+        ? `Waiting for ${integrationName} connection…`
         : status === 'failed'
           ? retryLabel
           : label
@@ -2585,22 +2597,23 @@ function CredentialLinkDisplay({
       href={data.value}
       target='_blank'
       rel='noopener noreferrer'
-      onClick={onConnectClick}
-      aria-disabled={!isReady || connectedFromAttempt}
+      onClick={(event) => {
+        if (editPausedReason) event.preventDefault()
+        else onConnectClick(event)
+      }}
+      aria-disabled={!isReady || connectedFromAttempt || Boolean(editPausedReason)}
       className={cn(
-        embedded
-          ? INTERACTION_CARD_ROW_CLASSES
-          : 'flex items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 transition-colors',
-        embedded && divided && 'border-t',
-        'hover-hover:bg-[var(--surface-5)]'
+        embedded ? INTERACTION_CARD_ROW_CLASSES : INTERACTION_CARD_BUTTON_CLASSES,
+        embedded && divided && 'mt-0.5',
+        'hover-hover:tint-hover'
       )}
     >
-      <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-body)]'>{displayLabel}</span>
+      <BrandIcon icon={Icon} className='size-4 shrink-0' />
+      <span className='flex-1 text-sm text-[var(--text-primary)]'>{displayLabel}</span>
       {connected ? (
-        <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+        <Check className='size-4 shrink-0 text-[var(--text-icon)]' />
       ) : (
-        <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+        <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
       )}
     </a>
   )
@@ -2614,9 +2627,9 @@ function PersonalCredentialLinkDisplay({
   onConnected,
 }: CredentialControlProps) {
   const workspaceId = useCredentialWorkspaceId()
-  const { canEdit } = useUserPermissionsContext()
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   const { isCapabilityAllowed } = usePermissionConfig()
-  const canAddToken = canEdit && isCapabilityAllowed('credentials.personal')
+  const canAddToken = hasEditRole && isCapabilityAllowed('credentials.personal')
   const [tokenModalOpen, setTokenModalOpen] = useState(false)
   const provider = data.provider?.trim() ?? ''
   const name = getCredentialProviderDisplayName(provider)
@@ -2634,9 +2647,9 @@ function PersonalCredentialLinkDisplay({
     : connection.hasMetadataError
       ? `Retry checking ${name} connections`
       : !connection.isReady
-        ? `Checking ${name} connections`
+        ? `Checking ${name} connections…`
         : connection.status === 'pending'
-          ? `Waiting for ${name} connection`
+          ? `Waiting for ${name} connection…`
           : connection.status === 'failed'
             ? `Not connected. Connect ${name}`
             : `Connect ${name}`
@@ -2647,7 +2660,8 @@ function PersonalCredentialLinkDisplay({
         disabled={
           (!connection.isReady && !connection.hasMetadataError) ||
           connected ||
-          connection.isStarting
+          connection.isStarting ||
+          (provider.toLowerCase() === 'gitlab' && Boolean(editPausedReason))
         }
         onClick={() => {
           if (connection.hasMetadataError) {
@@ -2660,26 +2674,20 @@ function PersonalCredentialLinkDisplay({
           } else connection.connectOAuth()
         }}
         className={cn(
-          embedded
-            ? INTERACTION_CARD_ROW_CLASSES
-            : 'flex w-full items-center gap-2 rounded-2xl border border-[var(--border)] px-3 py-2.5 text-left transition-colors',
-          embedded && divided && 'border-t',
-          'hover-hover:bg-[var(--surface-5)]'
+          embedded ? INTERACTION_CARD_ROW_CLASSES : INTERACTION_CARD_BUTTON_CLASSES,
+          embedded && divided && 'mt-0.5',
+          'hover-hover:tint-hover'
         )}
       >
-        <BrandIcon icon={Icon} className='size-[16px] shrink-0' />
-        <span className='flex-1 text-sm text-[var(--text-body)]'>{label}</span>
+        <BrandIcon icon={Icon} className='size-4 shrink-0' />
+        <span className='flex-1 text-sm text-[var(--text-primary)]'>{label}</span>
         {connected ? (
-          <Check className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          <Check className='size-4 shrink-0 text-[var(--text-icon)]' />
         ) : (
-          <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />
+          <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
         )}
       </button>
-      {connection.error && (
-        <p role='alert' className='px-3 py-2 text-caption text-[var(--text-error)]'>
-          {connection.error}
-        </p>
-      )}
+      <FieldError>{connection.error}</FieldError>
       {tokenModalOpen && (
         <Suspense fallback={null}>
           <ConnectPersonalTokenModal
@@ -2726,14 +2734,11 @@ function TerminalHandoffDisplay({ data }: { data: CredentialItemData }) {
         finishTerminalHandoff(data.value ?? '', desktopChatScopeId(workspaceId, chatId))
       }}
       disabled={handedBack}
-      className={cn(
-        'flex w-full items-center gap-2 rounded-2xl border border-[var(--border-1)] px-3 py-2.5 text-left transition-colors',
-        !handedBack && 'hover-hover:bg-[var(--surface-5)]'
-      )}
+      className={cn(INTERACTION_CARD_BUTTON_CLASSES, !handedBack && 'hover-hover:tint-hover')}
     >
-      <TerminalWindow className='size-[16px] shrink-0' />
-      <span className='flex-1 text-sm text-[var(--text-body)]'>{label}</span>
-      {!handedBack && <ArrowRight className='size-[16px] shrink-0 text-[var(--text-icon)]' />}
+      <TerminalWindow className='size-4 shrink-0' />
+      <span className='flex-1 text-sm text-[var(--text-primary)]'>{label}</span>
+      {!handedBack && <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />}
     </button>
   )
 }
@@ -2752,43 +2757,43 @@ const CREDENTIAL_CARD_TYPES: ReadonlySet<CredentialTagType> = new Set([
 
 function isCredentialCardItemVisible(
   item: CredentialItemData,
-  canEdit: boolean,
+  hasEditRole: boolean,
   requestMode?: 'agent' | 'assistant' | 'plan'
 ): boolean {
   if (requestMode === 'assistant')
     return (
       item.type === 'link' &&
       Boolean(item.provider?.trim()) &&
-      (item.provider?.trim().toLowerCase() !== 'gitlab' || canEdit)
+      (item.provider?.trim().toLowerCase() !== 'gitlab' || hasEditRole)
     )
   if (item.type === 'sim_key') return false
   if (item.type === 'secret_input')
-    return item.scope === 'personal' || item.scope === 'organization' || canEdit
+    return item.scope === 'personal' || item.scope === 'organization' || hasEditRole
   if (item.type === 'link') {
-    return canEdit && Boolean(item.provider) && Boolean(item.value && isSafeHttpUrl(item.value))
+    return hasEditRole && Boolean(item.provider) && Boolean(item.value && isSafeHttpUrl(item.value))
   }
   // A provider with no service-account setup, or one whose setup is hidden, renders
   // no control, and a card made only of such rows would offer a Submit with nothing
   // to connect. Callers read `useCustomBlockOverlayVersion()` so this re-runs when
   // the block overlay changes.
   if (item.type === 'service_account') {
-    if (!canEdit || !item.provider) return false
+    if (!hasEditRole || !item.provider) return false
     const match = resolveServiceAccountIntegration(item.provider)
     return match !== null && !isServiceAccountSetupHidden(match.serviceAccountProviderId)
   }
-  return canEdit
+  return hasEditRole
 }
 
 /** Whether a terminal credential tag produces the shared question-style card. */
 export function credentialTagHasVisibleCard(
   data: CredentialTagData,
-  canEdit: boolean,
+  hasEditRole: boolean,
   requestMode?: 'agent' | 'assistant' | 'plan'
 ): boolean {
   return (
     data.length > 0 &&
     data.every((item) => CREDENTIAL_CARD_TYPES.has(item.type)) &&
-    data.some((item) => isCredentialCardItemVisible(item, canEdit, requestMode))
+    data.some((item) => isCredentialCardItemVisible(item, hasEditRole, requestMode))
   )
 }
 
@@ -2931,7 +2936,7 @@ function CredentialInputCard({
   const workspaceId = useCredentialWorkspaceId()
   const { organizationId } = useParams<{ organizationId?: string }>()
   const { data: session } = useSession()
-  const { canEdit } = useUserPermissionsContext()
+  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
   useCustomBlockOverlayVersion()
   const upsertWorkspace = useUpsertWorkspaceEnvironment()
   const savePersonal = useSavePersonalEnvironment()
@@ -3057,7 +3062,7 @@ function CredentialInputCard({
   }
   const visibleRows = indexedRows.filter(
     ({ item }) =>
-      isCredentialCardItemVisible(item, canEdit, requestMode) &&
+      isCredentialCardItemVisible(item, hasEditRole, requestMode) &&
       (item.type !== 'secret_input' ||
         item.scope !== 'organization' ||
         organizationSecretInput ||
@@ -3071,6 +3076,10 @@ function CredentialInputCard({
     ({ item }) => item.type === 'link' || item.type === 'service_account'
   )
   const secretRows = visibleRows.filter(({ item }) => item.type === 'secret_input')
+  // Workspace secrets wait out a lost connection; personal and Generic secrets are not the workspace's.
+  const workspaceSecretsPaused =
+    Boolean(editPausedReason) &&
+    secretRows.some(({ item }) => (item.scope ?? 'workspace') === 'workspace')
   const title =
     integrationRows.length > 0 && secretRows.length > 0
       ? 'Set up credentials'
@@ -3103,7 +3112,7 @@ function CredentialInputCard({
             key={`saved-${dataIndex}`}
             className={cn(
               INTERACTION_CARD_ROW_CLASSES,
-              (integrationRows.length > 0 || index > 0) && 'border-t'
+              (integrationRows.length > 0 || index > 0) && 'mt-0.5'
             )}
           >
             <span className='flex-1 text-sm'>{item.name}</span>
@@ -3115,7 +3124,10 @@ function CredentialInputCard({
           key={`${item.type}-${item.name ?? dataIndex}-${dataIndex}`}
           data={item}
           embedded
-          disabled={isSubmitting}
+          disabled={
+            isSubmitting ||
+            (Boolean(editPausedReason) && (item.scope ?? 'workspace') === 'workspace')
+          }
           divided={integrationRows.length > 0 || index > 0}
           secretValue={
             item.type === 'secret_input' ? (secretDrafts[secretIndex ?? -1] ?? '') : undefined
@@ -3216,14 +3228,16 @@ function CredentialInputCard({
       }
     })
     if (results.some((result) => result.status === 'rejected')) {
-      toast.error('Failed to save some secrets. Try the remaining ones again.')
+      toast.error("Couldn't save some secrets", { description: 'Try the remaining ones again' })
       return false
     }
     if (
       currentOrganizationSource.current !== organizationSourceKey &&
       organizationSecretIndexes.some((index) => nextSavedSecretRows.has(index))
     ) {
-      toast.error('Generic Secrets changed. Review the remaining secrets before submitting.')
+      toast.error("Couldn't submit secrets", {
+        description: 'Generic secrets changed. Review the remaining ones before submitting',
+      })
       return false
     }
 
@@ -3286,7 +3300,7 @@ function CredentialInputCard({
         {needsContinuation && onContinue && (
           <InteractionCardActionRow
             label='Submit'
-            disabled={isSubmitting}
+            disabled={isSubmitting || workspaceSecretsPaused}
             onClick={() => void handleSubmit()}
           />
         )}
@@ -3311,7 +3325,7 @@ export function CredentialDisplay(props: Parameters<typeof CredentialDisplayCont
   )
     return (
       <p role='status'>
-        This Generic Secrets request isn't valid here. Ask again in an organization chat, without
+        This Generic secrets request isn't valid here. Ask again in an organization chat, without
         naming a workspace.
       </p>
     )
@@ -3429,10 +3443,11 @@ function CredentialDisplayContent({
  * logs and support, just not on screen.
  */
 function MothershipErrorDisplay({ data }: { data: MothershipErrorTagData }) {
-  return (
-    <p className='text-small leading-[20px] text-[var(--text-secondary)] italic'>{data.message}</p>
-  )
+  return <p className='text-sm text-[var(--text-muted)] not-italic'>{data.message}</p>
 }
+
+/** Warning notice over the shared card shell: the amber badge tint, control radius and padding. */
+const WARNING_NOTICE_CLASSES = 'rounded-lg bg-[var(--badge-amber-bg)] p-2'
 
 function UsageUpgradeDisplay({ data }: { data: UsageUpgradeTagData }) {
   return data.reason === 'job_run_budget' ? (
@@ -3453,19 +3468,15 @@ interface JobRunBudgetDisplayProps {
 function JobRunBudgetDisplay({ message }: JobRunBudgetDisplayProps) {
   return (
     <InteractionCard
+      className={WARNING_NOTICE_CLASSES}
       title={
-        <span className='inline-flex items-center gap-2'>
-          <TriangleAlert
-            aria-hidden
-            className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
-          />
+        <span className='inline-flex items-center gap-2 text-[var(--badge-amber-text)]'>
+          <TriangleAlert aria-hidden className='size-4 shrink-0' />
           Run spend limit reached
         </span>
       }
     >
-      <div className='px-2 pb-2'>
-        <p className='text-small leading-5 text-[var(--text-body)]'>{message}</p>
-      </div>
+      <p className='text-sm text-[var(--badge-amber-text)]'>{message}</p>
     </InteractionCard>
   )
 }
@@ -3490,34 +3501,32 @@ function PlanUsageLimitDisplay({ data }: PlanUsageLimitDisplayProps) {
 
   return (
     <InteractionCard
+      className={WARNING_NOTICE_CLASSES}
       title={
-        <span className='inline-flex items-center gap-2'>
-          <TriangleAlert
-            aria-hidden
-            className='size-[14px] shrink-0 text-[var(--badge-amber-text)]'
-          />
+        <span className='inline-flex items-center gap-2 text-[var(--badge-amber-text)]'>
+          <TriangleAlert aria-hidden className='size-4 shrink-0' />
           {planRequired ? 'Paid plan required' : 'Usage limit reached'}
         </span>
       }
     >
-      <div className='px-2 pb-2'>
-        <p className='text-small leading-5 text-[var(--text-body)]'>{data.message}</p>
+      <div className='flex flex-col items-start gap-2'>
+        <p className='text-sm text-[var(--badge-amber-text)]'>{data.message}</p>
         {canManageBilling ? (
           <ChipLink
             href={href}
             onNavigate={() => rememberSettingsReturnUrl(href)}
-            variant='border'
-            rightIcon={opensInNewTab ? SquareArrowUpRight : ArrowRight}
+            variant='border-shadow'
+            size='sm'
+            rightIcon={opensInNewTab ? ArrowUpRight : ArrowRight}
             target={opensInNewTab ? '_blank' : undefined}
             rel={opensInNewTab ? 'noopener noreferrer' : undefined}
             aria-label={opensInNewTab ? `${buttonLabel} (opens in a new tab)` : undefined}
-            className='mt-2'
           >
             {buttonLabel}
           </ChipLink>
         ) : (
-          <div className='mt-2 flex flex-col items-start gap-2'>
-            <p className='text-small text-[var(--text-secondary)]'>{unavailableMessage}</p>
+          <div className='flex flex-col items-start gap-2'>
+            <p className='text-sm text-[var(--text-muted)]'>{unavailableMessage}</p>
             {hostContext && usageGate.isSuccess && usageGate.data.isExceeded && creditLimitKind && (
               <CreditLimitRequestAction
                 scope={{ kind: 'workspace', workspaceId: hostContext.workspace.id }}

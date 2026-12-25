@@ -11,9 +11,11 @@ import {
   cn,
   formatChartCompactNumber,
 } from '@sim/emcn'
+import { formatCount } from '@sim/utils/formatting'
+import { ResourceLoadError } from '@/components/resource-states'
+import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { OrganizationUsageOverview } from '@/lib/api/contracts/organization-usage'
 import {
-  USAGE_PALETTE_CLASS,
   USAGE_SOURCE_CATEGORIES,
   USAGE_SOURCE_CATEGORY,
   type UsageSourceCategoryId,
@@ -85,23 +87,23 @@ function toCreditLayers(series: OrganizationUsageOverview['series']): CreditLaye
 
 interface UsageCreditsProps {
   overview?: OrganizationUsageOverview
-  isLoading: boolean
-  isError: boolean
+  error: unknown
+  isRetrying: boolean
   /** Dims the figures while a re-keyed fetch resolves, rather than blanking them. */
   isPlaceholderData?: boolean
-  onRetry?: () => void
+  onRetry: () => void
 }
 
 /** Headline, allowance, and the source-stacked credit chart for one window. */
 export function UsageCredits({
   overview,
-  isLoading,
-  isError,
+  error,
+  isRetrying,
   isPlaceholderData,
   onRetry,
 }: UsageCreditsProps) {
-  /** A failed refresh keeps its last data; no figure, badge, or legend may be drawn from it. */
-  const current = isError ? undefined : overview
+  const loadBlocked = isBlockingQueryError({ isError: Boolean(error), error, data: overview })
+  const current = loadBlocked ? undefined : overview
   const { layers, legend } = useMemo(() => toCreditLayers(current?.series ?? []), [current])
   const used = current?.totals.credits ?? 0
   const previous = current?.previousTotals?.credits ?? 0
@@ -111,21 +113,25 @@ export function UsageCredits({
   const highlight = useLegendHighlight(legend.map((item) => item.id))
 
   return (
-    <div
-      className={cn('flex flex-col gap-4', USAGE_PALETTE_CLASS, isPlaceholderData && 'opacity-50')}
-    >
+    <div className={cn('flex flex-col gap-4', isPlaceholderData && 'opacity-50')}>
+      {Boolean(error) && !loadBlocked && (
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(error, "Couldn't load credits")}
+          isRetrying={isRetrying}
+          onRetry={onRetry}
+        />
+      )}
       <div className='flex flex-col gap-1.5'>
         <div className='flex h-7 items-baseline gap-2 whitespace-nowrap'>
-          <span className='text-lg text-[var(--text-body)] tabular-nums'>
-            {current ? used.toLocaleString() : '—'}
+          <span className='text-md text-[var(--text-primary)] tabular-nums'>
+            {current ? formatCount(used) : '—'}
           </span>
           <span className='text-caption text-[var(--text-muted)]'>
             {used === 1 ? 'credit' : 'credits'}
           </span>
           {delta !== null && (
             <Badge
-              variant={delta > 0 ? 'amber' : 'gray-secondary'}
-              size='sm'
+              variant={delta > 0 ? 'amber' : 'gray'}
               aria-label={
                 delta === 0
                   ? 'No change compared with the previous period'
@@ -133,16 +139,12 @@ export function UsageCredits({
               }
             >{`${delta > 0 ? '↑ ' : delta < 0 ? '↓ ' : ''}${Math.abs(delta)}%`}</Badge>
           )}
-          {limit !== null && used > limit && (
-            <Badge variant='red' size='sm'>
-              Over limit
-            </Badge>
-          )}
+          {limit !== null && used > limit && <Badge variant='red'>Over limit</Badge>}
         </div>
         {limit !== null && (
           <div className='flex items-center gap-2'>
             <div
-              className='h-[4px] w-[120px] overflow-hidden rounded-full bg-[var(--border)]'
+              className='h-1 w-30 overflow-hidden rounded-full bg-[var(--border)]'
               role='meter'
               aria-label='Share of the organization allowance used'
               aria-valuemin={0}
@@ -158,15 +160,15 @@ export function UsageCredits({
               />
             </div>
             <span className='text-caption text-[var(--text-muted)] tabular-nums'>
-              {`${Math.round((used / limit) * 100)}% of ${limit.toLocaleString()}`}
+              {`${Math.round((used / limit) * 100)}% of ${formatCount(limit)}`}
             </span>
           </div>
         )}
       </div>
       <ChartFrame
         height={CHART_HEIGHT}
-        loading={isLoading || (!overview && !isError)}
-        error={isError ? 'Failed to load credits' : undefined}
+        loading={!current && !loadBlocked}
+        error={loadBlocked ? "Couldn't load credits" : undefined}
         onRetry={onRetry}
       >
         <BarChart
@@ -178,7 +180,7 @@ export function UsageCredits({
           highlightedSeriesId={highlight.highlightedId}
         />
       </ChartFrame>
-      {legend.length > 1 && <ChartLegend layout='row' items={legend} {...highlight.legendProps} />}
+      {legend.length > 1 && <ChartLegend items={legend} {...highlight.legendProps} />}
     </div>
   )
 }

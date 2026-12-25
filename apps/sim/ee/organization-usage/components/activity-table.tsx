@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  activityListClass,
   Avatar,
   Chip,
   OverflowText,
@@ -11,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@sim/emcn'
-import { formatDuration } from '@sim/utils/formatting'
+import { formatCount, formatDuration } from '@sim/utils/formatting'
 import type { OrganizationActivityBreakdown } from '@/lib/api/contracts/organization-activity'
 import type { ActivityDimension } from '@/lib/billing/core/organization-activity'
 import { formatPercent } from '@/ee/organization-usage/components/activity-summary'
@@ -32,7 +33,7 @@ const DIMENSION_LABELS: Record<ActivityDimension, string> = {
 export function ActivityTable({ rows, dimension, onSelectWorkspace }: ActivityTableProps) {
   const isMember = dimension === 'member'
   return (
-    <div className='-mx-2'>
+    <div className={activityListClass}>
       <Table variant='list'>
         <TableHeader>
           <TableRow>
@@ -67,7 +68,7 @@ export function ActivityTable({ rows, dimension, onSelectWorkspace }: ActivityTa
         <TableBody>
           {rows.map((row) => (
             <TableRow key={row.id}>
-              <TableCell className='max-w-[220px]'>
+              <TableCell className='max-w-55'>
                 {dimension === 'workspace' && row.workspaceId ? (
                   <Chip
                     onClick={() => {
@@ -78,9 +79,12 @@ export function ActivityTable({ rows, dimension, onSelectWorkspace }: ActivityTa
                     {row.label}
                   </Chip>
                 ) : (
-                  <div className='flex min-w-0 items-center gap-2.5'>
+                  <div className='flex min-w-0 items-center gap-2'>
                     {isMember && <Avatar size='xs' name={row.label} src={row.image} aria-hidden />}
-                    <OverflowText label={row.label} className='text-sm text-[var(--text-body)]' />
+                    <OverflowText
+                      label={row.label}
+                      className='text-sm text-[var(--text-primary)]'
+                    />
                   </div>
                 )}
                 {dimension === 'workflow' && row.workspaceName && (
@@ -92,19 +96,19 @@ export function ActivityTable({ rows, dimension, onSelectWorkspace }: ActivityTa
               </TableCell>
               {!isMember && (
                 <TableCell className='text-right tabular-nums'>
-                  {row.workflowRuns.toLocaleString()}
+                  {formatCount(row.workflowRuns)}
                 </TableCell>
               )}
               {(isMember || dimension === 'workspace') && (
                 <TableCell className='text-right tabular-nums'>
-                  {row.chatRuns.toLocaleString()}
+                  {formatCount(row.chatRuns)}
                 </TableCell>
               )}
               {!isMember && (
                 <>
                   {dimension !== 'workspace' && (
                     <TableCell className='text-right tabular-nums'>
-                      {row.failed.toLocaleString()}
+                      {formatCount(row.failed)}
                     </TableCell>
                   )}
                   <TableCell className='text-right tabular-nums'>

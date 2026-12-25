@@ -43,13 +43,13 @@ export const EARLY_INPUT_FORMS: readonly EarlyInputForm[] = [
   },
   {
     path: '/sso',
-    marker: 'Enter your work email to continue',
+    marker: 'ask your admin to check the SSO setup',
     fields: { '#email': 'early@example.test' },
     accepted: enabledButton('Continue with SSO'),
   },
   {
     path: '/reset-password?token=early-input',
-    marker: 'Confirm new password',
+    marker: 'Passwords do not match',
     fields: { '#password': 'Early-input-1', '#confirmPassword': 'Early-input-1' },
     accepted: enabledButton('Reset password'),
   },
@@ -63,7 +63,7 @@ export const EARLY_INPUT_FORMS: readonly EarlyInputForm[] = [
   },
   {
     path: '/verify',
-    marker: 'Email verification is disabled. Redirecting...',
+    marker: 'Email verification is disabled. Redirecting…',
     fields: { 'input[aria-label="Verification code"]': '123456' },
     accepted: enabledButton('Verify email'),
   },

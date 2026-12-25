@@ -24,11 +24,8 @@ import {
   type DesktopServerConfiguration,
   type DesktopUpdateState,
   type DesktopWindowState,
-  type DesktopZoomPercent,
   isComputerUsePermission,
-  isDesktopAppearanceTheme,
   isDesktopScopeId,
-  isDesktopZoomPercent,
   isMeetingShortcut,
   isMeetingShortcutAction,
   isPendingDesktopScopeId,
@@ -58,6 +55,7 @@ import {
   disposeBrowserScope,
   executeTool,
   getKnownSessions,
+  getRecentSites,
   handlePanelAction,
   migrateBrowserScope,
   releaseBrowserToolQueueBoundary,
@@ -120,7 +118,6 @@ import type { Meetings } from '@/main/meetings/feature'
 import { openCallAudioSettings, openMicrophoneSettings } from '@/main/meetings/privacy-settings'
 import { isAppOrigin, openExternalSafe } from '@/main/navigation'
 import type { ScopedEventRouter } from '@/main/scoped-event-router'
-import { findCachedTerminalThemeProfile, listTerminalThemeProfiles } from '@/main/terminal-themes'
 import type { TerminalRegistry } from '@/main/terminal/registry'
 import {
   MAX_CREDENTIAL_ORIGIN_LENGTH,
@@ -1170,65 +1167,12 @@ export function registerIpcHandlers(deps: IpcDeps): void {
           ? deps.settings.setQuickChatShortcut(shortcut)
           : deps.settings.getPreferences(),
     },
-    'desktop:settings:set-appearance': {
-      kind: 'invoke',
-      gate: 'app-origin',
-      denied: null,
-      handler: (key: unknown, value: unknown) => {
-        if (
-          (key === 'browserTheme' || key === 'terminalTheme') &&
-          isDesktopAppearanceTheme(value)
-        ) {
-          return deps.settings.setAppearancePreference(key, value)
-        }
-        return deps.settings.getPreferences()
-      },
-    },
-    'desktop:settings:set-browser-default-zoom': {
-      kind: 'invoke',
-      gate: 'app-origin',
-      denied: null,
-      handler: (zoom: unknown) =>
-        isDesktopZoomPercent(zoom)
-          ? deps.settings.setBrowserDefaultZoom(zoom as DesktopZoomPercent)
-          : deps.settings.getPreferences(),
-    },
-    'desktop:settings:set-terminal-default-zoom': {
-      kind: 'invoke',
-      gate: 'app-origin',
-      denied: null,
-      handler: (zoom: unknown) =>
-        isDesktopZoomPercent(zoom)
-          ? deps.settings.setTerminalDefaultZoom(zoom as DesktopZoomPercent)
-          : deps.settings.getPreferences(),
-    },
     'desktop:settings:choose-browser-download-directory': {
       kind: 'invoke',
       gate: 'app-origin',
       needsUserActivation: true,
       denied: null,
       handler: () => deps.settings.chooseBrowserDownloadDirectory(),
-    },
-    'terminal-themes:list-profiles': {
-      kind: 'invoke',
-      gate: 'app-origin',
-      platformFeature: 'terminalThemes',
-      requires: 'terminal',
-      denied: [],
-      handler: () => listTerminalThemeProfiles(),
-    },
-    'terminal-themes:select-profile': {
-      kind: 'invoke',
-      gate: 'app-origin',
-      platformFeature: 'terminalThemes',
-      requires: 'terminal',
-      needsUserActivation: true,
-      denied: null,
-      handler: (profileId) => {
-        if (typeof profileId !== 'string') return null
-        const profile = findCachedTerminalThemeProfile(profileId)
-        return profile ? deps.settings.selectTerminalProfile(profile) : null
-      },
     },
     'desktop:settings:notify': {
       kind: 'invoke',
@@ -1477,6 +1421,14 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         "read/reset of the surface's own data; gating it on the surface would strand the browsing trail with no way to inspect or erase it",
       denied: { sessions: [] },
       handler: () => getKnownSessions(),
+    },
+    'browser-agent:get-recent-sites': {
+      kind: 'invoke',
+      gate: 'app-origin',
+      requires: 'browser',
+      requiresAccountData: true,
+      denied: { sites: [] },
+      handler: () => getRecentSites(),
     },
     'browser-agent:search-suggestions': {
       kind: 'invoke',

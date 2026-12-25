@@ -14,9 +14,10 @@ export type NavigationSection = UnifiedNavigationSection
 export type NavigationItem = UnifiedSettingsNavigationItem
 
 export const sectionConfig: { key: NavigationSection; title: string }[] = [
-  { key: 'account', title: 'Account' },
+  { key: 'account', title: 'Personal' },
   { key: 'workspace', title: 'Workspace' },
-  { key: 'organization', title: 'Organization' },
+  { key: 'tools', title: 'Tools' },
+  { key: 'enterprise', title: 'Enterprise' },
   { key: 'platform', title: 'Platform' },
 ]
 
@@ -45,6 +46,12 @@ const SECTION_ALIASES: Readonly<Record<string, SettingsSection>> = {
   /** Verified domains moved into the SSO page. */
   domains: 'sso',
   sessions: 'security',
+  /** The removed Mothership operations page; old links land on Admin. */
+  mothership: 'admin',
+  /** Terminal moved into Desktop. */
+  terminal: 'desktop',
+  /** The removed Self-hosting page; its Chat keys link is on BYOK. */
+  'self-host': 'byok',
 }
 
 export interface ResolvedSettingsSection {
@@ -63,13 +70,11 @@ export function resolveSettingsSection(section: string): ResolvedSettingsSection
 }
 
 /**
- * Title + description for a settings section, the single source of truth used by
+ * Title for a settings section, the single source of truth used by
  * `SettingsPanel` to render the page header. Falls back to `null` for sections
  * that are gated off (callers render no title in that case).
  */
-export function getSettingsSectionMeta(
-  section: SettingsSection
-): { label: string; description: string; docsLink?: string } | null {
+export function getSettingsSectionMeta(section: SettingsSection): { label: string } | null {
   const item = navigationItemsById.get(section)
-  return item ? { label: item.label, description: item.description, docsLink: item.docsLink } : null
+  return item ? { label: item.label } : null
 }

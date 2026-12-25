@@ -796,13 +796,6 @@ export const RootlyBlock: BlockConfig = {
       placeholder: '{"platform":"osx","version":"1.29"}',
       condition: { field: 'operation', value: 'rootly_create_incident' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of key-value label pairs for a Rootly incident. Example: {"platform":"osx","version":"1.29","region":"us-east-1"}. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the labels (e.g., "platform osx, version 1.29")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'createPrivate',
@@ -970,13 +963,6 @@ export const RootlyBlock: BlockConfig = {
       placeholder: '{"platform":"osx","version":"1.29"}',
       condition: { field: 'operation', value: 'rootly_update_incident' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of key-value label pairs for a Rootly incident. Example: {"platform":"osx","version":"1.29","region":"us-east-1"}. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the labels (e.g., "platform osx, version 1.29")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'cancellationMessage',
@@ -1649,13 +1635,6 @@ export const RootlyBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'rootly_create_action_item' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format for the requested due date. Return ONLY the date string - no explanations, no extra text.',
-        placeholder: 'Describe the due date (e.g., "next Friday", "in 2 weeks")...',
-        generationType: 'timestamp',
-      },
     },
 
     {
@@ -2097,13 +2076,6 @@ export const RootlyBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'rootly_update_action_item' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format for the requested due date. Return ONLY the date string - no explanations, no extra text.',
-        placeholder: 'Describe the due date (e.g., "next Friday", "in 2 weeks")...',
-        generationType: 'timestamp',
-      },
     },
 
     {

@@ -3,9 +3,8 @@
 import { type ReactNode, useMemo, useState } from 'react'
 import {
   Avatar,
-  Checkbox,
+  CheckboxRow,
   Chip,
-  ChipInput,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -13,18 +12,17 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   cn,
+  EmptyLine,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
+  SearchField,
   useScrollEdges,
 } from '@sim/emcn'
-import { Search } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
+import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { useOrganizationRoster } from '@/hooks/queries/organization'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
@@ -85,10 +83,11 @@ export function AddMembersModal({
   const roster = useOrganizationRoster(organizationId, term, { enabled: open })
   /** While a new search settles, the rows on screen belong to the old one, so none are offered. */
   const waiting = searchTerm.trim() !== term || roster.isPlaceholderData
+  const rosterFailed = isBlockingQueryError(roster)
 
   const filteredMembers = useMemo<OrganizationMemberOption[]>(
     () =>
-      waiting
+      waiting || rosterFailed
         ? []
         : (roster.data?.members ?? [])
             .filter((m) => m.role !== 'external' && !existingMemberUserIds.has(m.userId))
@@ -96,9 +95,8 @@ export function AddMembersModal({
               userId: m.userId,
               user: { name: m.name, email: m.email, image: m.image },
             })),
-    [waiting, roster.data, existingMemberUserIds]
+    [waiting, rosterFailed, roster.data, existingMemberUserIds]
   )
-  const rosterFailed = roster.isError && !roster.isFetchNextPageError
   const everyoneAdded =
     !rosterFailed &&
     !term &&
@@ -136,9 +134,9 @@ export function AddMembersModal({
       onOpenChange={onOpenChange}
       dismissDisabled={isAdding}
       size='sm'
-      srTitle='Add Members'
+      srTitle='Add members'
     >
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Add Members</ChipModalHeader>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Add members</ChipModalHeader>
       <ChipModalBody>
         {everyoneAdded ? (
           <p className='px-2 text-sm text-[var(--text-muted)]'>{everyoneAddedLabel}</p>
@@ -146,11 +144,10 @@ export function AddMembersModal({
           <ChipModalField type='custom' title='Members' submitOnEnter={false}>
             <div className='flex flex-col gap-3'>
               <div className='flex flex-wrap items-center gap-2'>
-                <ChipInput
-                  icon={Search}
-                  placeholder='Search members...'
+                <SearchField
+                  placeholder='Search members…'
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={setSearchTerm}
                   className='min-w-0 flex-1'
                 />
                 <Chip onClick={handleToggleAll}>
@@ -163,60 +160,46 @@ export function AddMembersModal({
                 ref={setScrollElement}
                 role='region'
                 aria-label='Members'
-                className={cn('max-h-[280px] scrollbar-none overflow-y-auto', scrollFadeClass)}
+                className={cn('max-h-70 scrollbar-none overflow-y-auto', scrollFadeClass)}
                 {...scrollFadeAttributes(scrollEdges)}
               >
-                {rosterFailed ? (
-                  <SettingsQueryErrorState
-                    error={roster.error}
-                    fallback='Could not load members'
-                    isRetrying={roster.isFetching}
-                    onRetry={() => void roster.refetch()}
-                    variant='inline'
-                  />
-                ) : roster.isPending || waiting ? (
-                  <SettingsEmptyState variant='inline'>Loading members…</SettingsEmptyState>
-                ) : filteredMembers.length === 0 && !roster.hasNextPage ? (
-                  <SettingsEmptyState variant='inline'>
-                    No members found matching "{searchTerm}"
-                  </SettingsEmptyState>
+                {roster.isError && (rosterFailed || !roster.isFetchNextPageError) && (
+                  <QueryLoadError query={roster} fallback="Couldn't load members" />
+                )}
+                {rosterFailed || roster.isPending || waiting ? null : filteredMembers.length ===
+                    0 && !roster.hasNextPage ? (
+                  <EmptyLine>No matching members</EmptyLine>
                 ) : (
                   <div className='flex flex-col'>
                     {filteredMembers.map((member) => {
                       const name = member.user.name || 'Unknown'
                       return (
-                        <div
+                        <CheckboxRow
                           key={member.userId}
-                          className='flex items-center gap-2.5 rounded-lg p-2 transition-colors hover-hover:bg-[var(--surface-active)]'
+                          id={`add-member-${member.userId}`}
+                          checked={selected.has(member.userId)}
+                          onCheckedChange={() => handleToggleMember(member)}
                         >
-                          <Checkbox
-                            id={`add-member-${member.userId}`}
-                            checked={selected.has(member.userId)}
-                            onCheckedChange={() => handleToggleMember(member)}
-                          />
-                          <label
-                            htmlFor={`add-member-${member.userId}`}
-                            className='flex min-w-0 flex-1 cursor-pointer items-center gap-2.5'
-                          >
+                          <span className='flex h-5 shrink-0 items-center self-start'>
                             <Avatar size='xs' name={name} src={member.user.image} aria-hidden />
-                            <div className='min-w-0 flex-1'>
-                              <OverflowText
-                                label={name}
-                                className='block text-sm text-[var(--text-body)]'
-                              />
-                              <OverflowText
-                                label={member.user.email}
-                                className='block text-caption text-[var(--text-muted)]'
-                              />
-                            </div>
-                          </label>
-                        </div>
+                          </span>
+                          <div className='min-w-0 flex-1'>
+                            <OverflowText
+                              label={name}
+                              className='block text-sm text-[var(--text-primary)]'
+                            />
+                            <OverflowText
+                              label={member.user.email}
+                              className='block text-caption text-[var(--text-muted)]'
+                            />
+                          </div>
+                        </CheckboxRow>
                       )
                     })}
                   </div>
                 )}
-                {!waiting && (
-                  <SettingsListPagination {...roster} fallback='Could not load more members' />
+                {!waiting && !rosterFailed && (
+                  <SettingsListPagination {...roster} fallback="Couldn't load more members" />
                 )}
               </div>
             </div>
@@ -228,7 +211,7 @@ export function AddMembersModal({
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
         primaryAction={{
-          label: isAdding ? 'Adding...' : 'Add Members',
+          label: isAdding ? 'Adding…' : 'Add members',
           onClick: () => onAdd([...selected.values()]),
           disabled: selected.size === 0 || isAdding,
         }}

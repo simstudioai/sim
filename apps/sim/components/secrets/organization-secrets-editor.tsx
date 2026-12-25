@@ -1,16 +1,13 @@
 'use client'
 
-import { ArrowLeft } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
 import { SecretsEditor } from '@/components/secrets/secrets-editor'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { readableData } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SecretSourceMode } from '@/lib/organization-secrets/validation'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import {
   useOrganizationSecrets,
   useSaveOrganizationSecrets,
@@ -27,40 +24,34 @@ export function OrganizationSecretsEditor({ mode, backHref }: OrganizationSecret
   const secrets = useOrganizationSecrets(organization.id, mode, mode === 'member' || viewer.isAdmin)
   const save = useSaveOrganizationSecrets(organization.id)
   const routes = organizationRoutes(organization.id)
-  const back =
-    mode === 'organization'
-      ? { text: 'Sources', href: routes.settingsSection('integrations') }
-      : { text: 'Integrations', href: backHref ?? routes.integrations }
-  if (!secrets.data || secrets.error)
+  const back = {
+    href:
+      mode === 'organization'
+        ? routes.settingsSection('integrations')
+        : (backHref ?? routes.integrations),
+  }
+  const data = readableData(secrets)
+  const errorState = secrets.error && (
+    <QueryLoadError query={secrets} fallback="Couldn't load secrets" />
+  )
+  if (!data)
     return (
-      <SettingsPanel
-        title='Generic Secrets'
-        back={{ text: back.text, icon: ArrowLeft, onSelect: () => router.push(back.href) }}
-      >
-        {secrets.error ? (
-          <SettingsQueryErrorState
-            error={secrets.error}
-            fallback='Failed to load secrets'
-            isRetrying={secrets.isFetching}
-            onRetry={() => void secrets.refetch()}
-            variant='inline'
-          />
-        ) : (
-          <SettingsEmptyState variant='inline'>Loading secrets...</SettingsEmptyState>
-        )}
+      <SettingsPanel title='Generic secrets' back={{ onSelect: () => router.push(back.href) }}>
+        {errorState}
       </SettingsPanel>
     )
-  const data = secrets.data
   return (
-    <SecretsEditor
-      key={data.source.id}
-      back={back}
-      sectionLabel={mode === 'organization' ? 'Organization' : 'Personal'}
-      variables={data.variables}
-      canCreate
-      save={(changes) => save.mutateAsync({ ...changes, sourceId: data.source.id, mode })}
-      isLoading={false}
-      isSaving={save.isPending}
-    />
+    <>
+      {errorState}
+      <SecretsEditor
+        key={data.source.id}
+        back={back}
+        sectionLabel={mode === 'organization' ? 'Organization' : 'Personal'}
+        variables={data.variables}
+        canCreate
+        save={(changes) => save.mutateAsync({ ...changes, sourceId: data.source.id, mode })}
+        isSaving={save.isPending}
+      />
+    </>
   )
 }

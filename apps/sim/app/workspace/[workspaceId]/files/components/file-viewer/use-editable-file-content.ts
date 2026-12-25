@@ -400,7 +400,9 @@ export function useEditableFileContent({
     onRestoreDraft: isUnsupportedEncoding ? restoreConflictingDraft : setDraftContent,
     onRestoreConflictingDraft: restoreConflictingDraft,
     onDiscardCorrectionFailed: () =>
-      toast.error(`Failed to discard changes to "${file.name}". They may still be saved.`),
+      toast.error(`Couldn't discard changes to "${file.name}"`, {
+        description: 'They may still be saved',
+      }),
   })
   const saveStatus = hasConflict ? 'error' : autosaveStatus
 

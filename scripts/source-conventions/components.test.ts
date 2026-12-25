@@ -1,0 +1,557 @@
+import { describe, expect, it } from 'vitest'
+import { hits, lines } from './testing'
+
+describe('inline-props', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/row.tsx'
+
+  it('flags components and hooks typed with an inline object, however they are declared', () => {
+    const source = [
+      'export function Row({ id }: { id: string }) { return null }',
+      'const Cell = ({ value }: { value: number }) => null',
+      'export const Memo = memo(({ id }: { id: string }) => null)',
+      'const Ref = forwardRef(function Ref(props: { id: string }, ref) { return null })',
+      'export function useRowState({ id }: { id: string }) { return id }',
+      'export default function Page({ params }: { params: Promise<{ id: string }> }) { return null }',
+      'export function useRow({ id }: { id?: string } = {}) { return id }',
+      'const Typed: React.FC<{ id: string }> = ({ id }) => null',
+      'const Nested = memo(forwardRef(({ id }: { id: string }, ref) => null))',
+      'const Generic = forwardRef<HTMLDivElement, { id: string }>(({ id }, ref) => null)',
+      'const MemoGeneric = React.memo<{ id: string }>(({ id }) => null)',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'inline-props')).toEqual([
+      'Row',
+      'Cell',
+      'Memo',
+      'Ref',
+      'useRowState',
+      'Page',
+      'useRow',
+      'Typed',
+      'Nested',
+      'Generic',
+      'MemoGeneric',
+    ])
+    expect(
+      hits(COMPONENT, 'export default memo(({ id }: { id: string }) => null)', 'inline-props')
+    ).toEqual(['Default'])
+    // Alone in a file, so no other declaration form can be what admits it.
+    expect(hits(COMPONENT, 'let Row = ({ id }: { id: string }) => null', 'inline-props')).toEqual([
+      'Row',
+    ])
+    expect(
+      hits(COMPONENT, 'const limit = 1, Row = ({ id }: { id: string }) => null', 'inline-props')
+    ).toEqual(['Row'])
+  })
+
+  it('leaves named props, helpers, other params, other apps and tests alone', () => {
+    const source = [
+      'interface RowProps { id: string }',
+      'export function Row({ id }: RowProps) { return null }',
+      'type CellProps = { value: number }',
+      'const Cell = ({ value }: CellProps) => null',
+      'function formatRow(row: { id: string }) { return row.id }',
+      'export function useRows(workspaceId: string, options?: { limit: number }) { return null }',
+      'const handler = (event: { key: string }) => event.key',
+      'const Named = forwardRef<HTMLDivElement, NamedProps>(({ id }, ref) => null)',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'inline-props')).toEqual([])
+    const inline = 'export function Row({ id }: { id: string }) { return null }'
+    expect(hits('apps/sim/lib/rows/format.ts', inline, 'inline-props')).toEqual([])
+    expect(hits('apps/sim/app/workspace/row.test.tsx', inline, 'inline-props')).toEqual([])
+    expect(hits('apps/desktop/src/renderer/row.tsx', inline, 'inline-props')).toEqual([])
+  })
+})
+
+describe('native-title', () => {
+  it('flags title= on a DOM element, in the app and in emcn', () => {
+    const source = "const a = <div title={name}>{name}</div>\nconst b = <h2 title='x'>x</h2>"
+    expect(hits('apps/sim/components/ui/row.tsx', source, 'native-title')).toEqual([
+      '<div>',
+      '<h2>',
+    ])
+    expect(hits('packages/emcn/src/components/x/x.tsx', source, 'native-title')).toHaveLength(2)
+  })
+
+  it('flags title= on the components that hand it to their DOM element', () => {
+    const source = [
+      "const a = <Chip title='Close'>x</Chip>",
+      'const b = <ChipLink href={url} title={url}>{host}</ChipLink>',
+      "const c = <Button aria-label='Close' title='Close' />",
+      "const d = <Link href='/x' title='Open'>x</Link>",
+    ].join('\n')
+    expect(hits('apps/sim/components/ui/row.tsx', source, 'native-title')).toEqual([
+      '<Chip>',
+      '<ChipLink>',
+      '<Button>',
+      '<Link>',
+    ])
+  })
+
+  it('leaves component props and elements whose title is their name alone', () => {
+    const source = [
+      "const a = <ChipModalHeader title='Delete key' />",
+      "const b = <iframe title='Preview' src={src} />",
+      "const c = <abbr title='Single sign-on'>SSO</abbr>",
+      'const d = <svg><title>Logo</title></svg>',
+    ].join('\n')
+    expect(hits('apps/sim/components/ui/row.tsx', source, 'native-title')).toEqual([])
+  })
+
+  it("leaves an image's own title from the content alone, but not one the code writes", () => {
+    const source = [
+      'const a = <img src={src} title={attrs.title ?? undefined} />',
+      "const b = <img src={src} title='Logo' />",
+      'const c = <img src={src} title={`Image ${index}`} />',
+      "const d = <img src={src} title={open ? 'Close' : attrs.title} />",
+      'const e = <div title={attrs.title} />',
+    ].join('\n')
+    expect(lines('apps/sim/components/ui/row.tsx', source, 'native-title')).toEqual([2, 3, 4, 5])
+  })
+})
+
+describe('icon-only-label', () => {
+  const COMPONENT = 'apps/sim/components/ui/toolbar.tsx'
+
+  it('flags icon-only buttons and chips with no accessible name', () => {
+    const source = [
+      "const a = <Button variant='quiet' size='icon'><X /></Button>",
+      "const b = <Button size={'icon-sm'}><X /></Button>",
+      'const c = <Chip iconOnly leftIcon={X} />',
+      "const d = <ChipLink iconOnly href='/x' leftIcon={X} />",
+      "const e = <Button size={compact ? 'icon-sm' : 'icon'}><X /></Button>",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'icon-only-label')).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('leaves labelled, spread, text-sized and iconOnly={false} controls alone', () => {
+    const source = [
+      "const a = <Button size='icon' aria-label='Close'><X /></Button>",
+      "const b = <Button size='icon' {...props}><X /></Button>",
+      "const c = <Button size='sm'>Save</Button>",
+      'const d = <Chip iconOnly={false}>Save</Chip>',
+      "const e = <Chip iconOnly aria-labelledby='x' leftIcon={X} />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'icon-only-label')).toEqual([])
+  })
+})
+
+describe('checkbox-row', () => {
+  const COMPONENT = 'apps/sim/components/ui/tags.tsx'
+
+  it('flags a label that wraps a Checkbox, however deep', () => {
+    const source = [
+      "const a = <label htmlFor='x'><Checkbox id='x' />Tag</label>",
+      "const b = <label><span><Checkbox id='y' /></span>Tag</label>",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'checkbox-row')).toEqual([1, 2])
+  })
+
+  it('leaves CheckboxRow, a sibling Label and emcn alone', () => {
+    const source = [
+      "const a = <CheckboxRow id='x' checked>Tag</CheckboxRow>",
+      "const b = <div><Checkbox id='x' /><Label htmlFor='x'>Tag</Label></div>",
+      "const c = <label htmlFor='x'>Tag</label>",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'checkbox-row')).toEqual([])
+    const emcn = "const a = <label htmlFor='x'><Checkbox id='x' />Tag</label>"
+    expect(
+      hits('packages/emcn/src/components/checkbox-row/checkbox-row.tsx', emcn, 'checkbox-row')
+    ).toEqual([])
+  })
+})
+
+describe('menu-width', () => {
+  const COMPONENT = 'apps/sim/components/ui/menu.tsx'
+
+  it('flags an arbitrary width or min-width on DropdownMenuContent', () => {
+    const source = [
+      "const a = <DropdownMenuContent className='w-[240px]' />",
+      "const b = <DropdownMenuContent className={cn('min-w-[12rem]', wide && 'p-1')} />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'menu-width')).toEqual(['w-[240px]', 'min-w-[12rem]'])
+  })
+
+  it('leaves width=menu, a max width and other elements alone', () => {
+    const source = [
+      "const a = <DropdownMenuContent width='menu' className='max-w-[calc(100vw-24px)]' />",
+      "const b = <PopoverContent className='w-[240px]' />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'menu-width')).toEqual([])
+  })
+})
+
+describe('info-hint', () => {
+  const COMPONENT = 'apps/sim/components/ui/field.tsx'
+
+  it('flags an info icon inside a tooltip trigger', () => {
+    const source = [
+      'const a = <Tooltip.Trigger asChild><CircleInfo className="size-3.5" /></Tooltip.Trigger>',
+      'const b = <TooltipTrigger><span><InfoIcon /></span></TooltipTrigger>',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'info-hint')).toEqual([1, 2])
+  })
+
+  it('leaves the shared Info and other trigger content alone', () => {
+    const source = [
+      "const a = <Info label='Scopes'>Events that start a workflow</Info>",
+      "const b = <Tooltip.Trigger asChild><Button aria-label='Copy' /></Tooltip.Trigger>",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'info-hint')).toEqual([])
+  })
+})
+
+describe('loading-state', () => {
+  const COMPONENT = 'apps/sim/components/ui/list.tsx'
+
+  it('flags pulse placeholders, skeleton elements and a bare Loading line', () => {
+    const source = [
+      "const a = <div className='h-4 w-24 animate-pulse rounded bg-[var(--surface-4)]' />",
+      'const b = <TableSkeleton rows={3} />',
+      'const c = <div className="text-sm">Loading tables…</div>',
+      'const d = <p>Loading</p>',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'loading-state')).toEqual([1, 2, 3, 4])
+  })
+
+  it('leaves LoadingStatus, sr-only text and other copy alone', () => {
+    const source = [
+      'const a = <LoadingStatus>Loading tables…</LoadingStatus>',
+      "const b = <span className='sr-only'>Loading</span>",
+      "const c = <ResourceLoading label='Loading file…' />",
+      'const d = <p>Loaded 3 tables</p>',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'loading-state')).toEqual([])
+  })
+})
+
+describe('alert-owner', () => {
+  const COMPONENT = 'apps/sim/components/ui/remove-dialog.tsx'
+
+  it('flags a hand-built alert in a dialog, on a page and on a component, however deep', () => {
+    const source = [
+      'const a = <ChipConfirmModal open>',
+      "  <p role='alert' className='px-2 text-caption text-[var(--text-error)]'>{error}</p>",
+      '</ChipConfirmModal>',
+      'const b = <ChipModal open><ChipModalBody><div><span role="alert"',
+      '  className={cn("text-[var(--text-error)]", wide && "px-4")}>{error}</span></div>',
+      '</ChipModalBody></ChipModal>',
+      "const c = <pre role={'alert'}>{error}</pre>",
+      "const d = <section role='alert' aria-live='polite'><h2>Page failed</h2></section>",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'alert-owner')).toEqual([2, 4, 7, 8])
+  })
+
+  it('leaves the owning parts, other roles, the canvas, auth pages and the owner module alone', () => {
+    const source = [
+      'const a = <ChipModal open><ChipModalError>{error}</ChipModalError></ChipModal>',
+      'const b = <FieldError>{error}</FieldError>',
+      "const c = <p role='status'>{notice}</p>",
+    ].join('\n')
+    const alert = "const a = <p role='alert'>{error}</p>"
+    expect(hits(COMPONENT, source, 'alert-owner')).toEqual([])
+    expect(
+      hits('apps/sim/app/workspace/[workspaceId]/w/[workflowId]/x.tsx', alert, 'alert-owner')
+    ).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/(auth)/x.tsx',
+        `import { AuthButton } from '@sim/auth-ui'\n${alert}`,
+        'alert-owner'
+      )
+    ).toEqual([])
+    expect(hits('apps/sim/components/resource-states/x.tsx', alert, 'alert-owner')).toEqual([])
+  })
+})
+
+describe('chip-chrome', () => {
+  const COMPONENT = 'apps/sim/components/ui/actions.tsx'
+  const IMPORT = "import { Chip, ChipLink as Link } from '@sim/emcn'\n"
+
+  it('flags a font weight or an outer margin on a chip, through an alias', () => {
+    const source = [
+      "const a = <Chip className='font-medium'>Save</Chip>",
+      "const b = <Link href='/x' className={cn('mt-2', active && '-ml-2')}>Open</Link>",
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'chip-chrome')).toEqual([
+      '<Chip> font-medium',
+      '<Link> mt-2',
+      '<Link> -ml-2',
+    ])
+  })
+
+  it('leaves auto margins, padding, other components and an unimported Chip alone', () => {
+    const source = [
+      "const a = <Chip className='ml-auto justify-center'>Save</Chip>",
+      "const b = <Badge className='font-medium mt-2'>New</Badge>",
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'chip-chrome')).toEqual([])
+    expect(hits(COMPONENT, "const a = <Chip className='mt-2' />", 'chip-chrome')).toEqual([])
+  })
+})
+
+describe('native-control', () => {
+  const COMPONENT = 'apps/sim/components/ui/form.tsx'
+
+  it('flags a native select and the input types emcn draws', () => {
+    const source = [
+      'const a = <select value={v}><option>a</option></select>',
+      "const b = <input type='checkbox' checked={on} />",
+      'const c = <input type={"date"} />',
+      "const d = <input type='range' min={0} />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'native-control')).toEqual([
+      '<select>',
+      "<input type='checkbox'>",
+      "<input type='date'>",
+      "<input type='range'>",
+    ])
+  })
+
+  it('leaves text and file inputs, emcn controls and emcn itself alone', () => {
+    const source = [
+      "const a = <input type='file' hidden />",
+      "const b = <input type='text' />",
+      'const c = <Checkbox checked={on} />',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'native-control')).toEqual([])
+    expect(
+      hits(
+        'packages/emcn/src/components/checkbox/checkbox.tsx',
+        "const a = <input type='checkbox' />",
+        'native-control'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('hover-open', () => {
+  const COMPONENT = 'apps/sim/components/ui/menu-trigger.tsx'
+
+  it('flags an inline hover handler that opens something', () => {
+    const source = [
+      'const a = <div onMouseEnter={() => setMenuOpen(true)} />',
+      'const b = <div onPointerEnter={() => { clear(); setOpen(true) }} />',
+      'const c = <div onMouseOver={() => props.onOpenChange(true)} />',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'hover-open')).toEqual([1, 2, 3])
+  })
+
+  it('leaves closing, prefetching, click opens and named handlers alone', () => {
+    const source = [
+      'const a = <div onMouseEnter={() => prefetch(id)} />',
+      'const b = <div onMouseLeave={() => setOpen(true)} />',
+      'const c = <div onPointerEnter={() => setMenuOpen(false)} />',
+      'const d = <div onClick={() => setOpen(true)} onMouseEnter={handleEnter} />',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'hover-open')).toEqual([])
+  })
+})
+
+describe('action-icon', () => {
+  const COMPONENT = 'apps/sim/components/ui/row-menu.tsx'
+  const IMPORT = "import { Copy as CopyIcon, Pencil, Trash, X } from '@sim/emcn/icons'\n"
+
+  it('flags a verb with another mark in a menu action, an icon prop and a menu row', () => {
+    const source = [
+      "const a = [{ label: 'Delete', icon: X, onSelect: remove }]",
+      "const b = { label: 'Copy link', icon: CopyIcon, href: url }",
+      'const c = <Chip leftIcon={Trash}>Rename</Chip>',
+      'const d = <DropdownMenuItem onSelect={go}><Pencil />Download</DropdownMenuItem>',
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([
+      "'Delete' with X → Trash",
+      "'Copy link' with Copy → Link",
+      "'Rename' with Trash → Pencil",
+      "'Download' with Pencil → Download",
+    ])
+  })
+
+  it('leaves the canonical marks, unmapped verbs, icon-only controls and non-commands alone', () => {
+    const source = [
+      "const a = [{ label: 'Delete', icon: Trash, onSelect: remove }]",
+      "const b = { label: 'Remove from subflow', icon: LogOut, onSelect: remove }",
+      "const c = <ToolbarButton icon={X} label='Delete row' onClick={remove} />",
+      "const d = { label: 'Delete', icon: X }",
+      "const e = { label: pinned ? 'Unpin' : 'Pin', icon: X, onSelect: pin }",
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([])
+  })
+
+  it('holds the verbs the doc names to their mark: Remove, Share, View, Stop, Restore, Resend', () => {
+    const source = [
+      "const a = { label: 'Remove', icon: X, onSelect: remove }",
+      "const b = { label: 'Share', icon: Share, onSelect: share }",
+      "const c = { label: 'View usage', icon: Clock, onSelect: open }",
+      'const d = <Chip leftIcon={CircleStop}>Stop</Chip>',
+      "const e = { label: 'Restore', icon: RefreshCw, onSelect: restore }",
+      "const f = { label: 'Resend invite', icon: RefreshCw, onSelect: resend }",
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([
+      "'Remove' with X → Trash",
+      "'Share' with Share → UserPlus",
+      "'View usage' with Clock → Eye",
+      "'Stop' with CircleStop → Square",
+      "'Restore' with RefreshCw → Undo",
+      "'Resend invite' with RefreshCw → Send",
+    ])
+  })
+
+  it('holds a place to its sidebar mark wherever a label and icon pair, command or not', () => {
+    const source = [
+      "const a = { type: 'file', label: 'Files', icon: File }",
+      "const b = { label: 'Integrations', icon: Connections, href: '/integrations' }",
+      "const c = { label: 'Files', icon: Files }",
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([
+      "'Files' with File → Files",
+      "'Integrations' with Connections → Integration",
+    ])
+  })
+})
+
+describe('labelled-button', () => {
+  const IMPORT = "import { Button } from '@sim/emcn'\n"
+
+  it('flags a labelled emcn Button outside the canvas, at any size', () => {
+    const source = [
+      "const a = <Button variant='quiet' size='sm' onClick={go}>Replace</Button>",
+      "const b = <Button variant='ghost'>Jump to error</Button>",
+    ].join('\n')
+    expect(
+      lines('apps/sim/app/workspace/[workspaceId]/logs/x.tsx', IMPORT + source, 'labelled-button')
+    ).toEqual([2, 3])
+  })
+
+  it('leaves icon buttons, inline text, spreads, other Buttons and the canvas alone', () => {
+    const source = [
+      "const a = <Button size='icon-sm' aria-label='Close'><X /></Button>",
+      "const b = <Button iconPadding='sm' aria-label='Copy'><Copy /></Button>",
+      "const c = <Button variant='ghost' className='h-5 p-0 text-caption'>{time}</Button>",
+      'const d = <Button {...props}>Go</Button>',
+      "const e = <Button size={compact ? 'icon-sm' : 'sm'}>Go</Button>",
+    ].join('\n')
+    expect(
+      hits('apps/sim/app/workspace/[workspaceId]/logs/x.tsx', IMPORT + source, 'labelled-button')
+    ).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/logs/x.tsx',
+        "import { Button } from '@/components/ui'\nconst a = <Button>Go</Button>",
+        'labelled-button'
+      )
+    ).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/x.tsx',
+        `${IMPORT}const a = <Button>Go</Button>`,
+        'labelled-button'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('destructive-item', () => {
+  const COMPONENT = 'apps/sim/components/ui/row-menu.tsx'
+
+  it('flags a Delete or Remove row that is not marked destructive', () => {
+    const source = [
+      'const a = <DropdownMenuItem onSelect={remove}>Delete</DropdownMenuItem>',
+      "const b = <DropdownMenuItem variant={x ? 'default' : 'quiet'}>Remove member</DropdownMenuItem>",
+      "const c = [{ label: 'Remove', icon: X, onSelect: remove }]",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'destructive-item')).toEqual([1, 2, 3])
+  })
+
+  it('leaves marked rows, spread objects and other labels alone', () => {
+    const source = [
+      "const a = <DropdownMenuItem variant='destructive'>Delete</DropdownMenuItem>",
+      "const b = [{ label: 'Delete', icon: Trash, destructive: true, onSelect: remove }]",
+      "const c = [{ label: 'Remove', variant: 'destructive', icon: X, onSelect: remove }]",
+      "const d = { label: 'Delete', onSelect: remove, ...state }",
+      "const e = { label: 'Delete', value: 'delete' }",
+      'const f = <DropdownMenuItem>Rename</DropdownMenuItem>',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'destructive-item')).toEqual([])
+  })
+})
+
+describe('subview-key-literal', () => {
+  const PAGE = 'apps/sim/ee/sso/components/sso-settings.tsx'
+
+  it('flags a literal id or create key', () => {
+    const source = [
+      "const a = useSettingsSubview({ idParam: 'provider' })",
+      'const b = useSettingsSubview({',
+      '  idParam: providerIdParam.key,',
+      '  createParam: `create-provider`,',
+      '})',
+    ].join('\n')
+    expect(lines(PAGE, source, 'subview-key-literal')).toEqual([1, 4])
+  })
+
+  it('leaves search-params constants and tests alone', () => {
+    const source = [
+      'const a = useSettingsSubview({ idParam: ssoProviderIdParam.key })',
+      'const b = useSettingsSubview({ idParam: GRANT_ID_PARAM, createParam: CREATE_GRANT_PARAM })',
+    ].join('\n')
+    expect(hits(PAGE, source, 'subview-key-literal')).toEqual([])
+    expect(
+      hits(
+        'apps/sim/components/settings/use-settings-subview.test.tsx',
+        "useSettingsSubview({ idParam: 'recordId' })",
+        'subview-key-literal'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('legacy-field', () => {
+  const source = "import { ChipInput, Combobox, Input, Textarea } from '@sim/emcn'"
+
+  it('flags the legacy fields outside the canvas, in the app and the shells', () => {
+    for (const file of [
+      'apps/sim/app/workspace/[workspaceId]/settings/components/general/general.tsx',
+      'apps/sim/ee/sso/components/sso-settings.tsx',
+      'apps/extension/src/sidepanel.tsx',
+    ]) {
+      expect(hits(file, source, 'legacy-field')).toEqual(['Combobox', 'Input', 'Textarea'])
+    }
+  })
+
+  it('leaves the canvas, its preview, other packages and same-named imports alone', () => {
+    for (const file of [
+      'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/variables/variables.tsx',
+      'apps/sim/app/workspace/[workspaceId]/w/components/preview/components/preview-editor/preview-editor.tsx',
+    ]) {
+      expect(hits(file, source, 'legacy-field')).toEqual([])
+    }
+    expect(
+      hits(
+        'apps/sim/components/ui/field.tsx',
+        "import { Input } from '@/components/ui/input'\nimport { ChipInput } from '@sim/emcn'",
+        'legacy-field'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('auth-ui-alias', () => {
+  it('flags an auth part bound under another name, anywhere', () => {
+    const source = "import { AuthButton as Chip, AuthLinkButton, cn } from '@sim/auth-ui'"
+    expect(hits('apps/sim/app/unsubscribe/unsubscribe.tsx', source, 'auth-ui-alias')).toEqual([
+      'AuthButton as Chip',
+    ])
+    expect(hits('apps/desktop/src/renderer/offline/index.tsx', source, 'auth-ui-alias')).toEqual([
+      'AuthButton as Chip',
+    ])
+  })
+
+  it('leaves own names, namespaces and other packages alone', () => {
+    const source = [
+      "import { AuthButton, AuthLabel } from '@sim/auth-ui'",
+      "import * as Auth from '@sim/auth-ui'",
+      "import { Chip as EmcnChip } from '@sim/emcn'",
+    ].join('\n')
+    expect(hits('apps/sim/app/unsubscribe/unsubscribe.tsx', source, 'auth-ui-alias')).toEqual([])
+  })
+})

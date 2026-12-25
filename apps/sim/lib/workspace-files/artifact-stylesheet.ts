@@ -106,17 +106,17 @@ export function simTokenOverrides(theme: 'dark' | 'light'): string {
  * - layout: global.css --spacing-fd-container 1400px, TOC column 268px,
  *   --content-gap 2.25rem. There is no left sidebar — the TOC is the page's
  *   only navigation rail.
- * The face is the PLATFORM's, not the docs' webfont: --font-sans is the
- * system stack (pages live inside the app, and Inter read as foreign next to
- * emcn/sim chrome). The docs' geometry survives; only the face differs.
+ * The face is a system stack, not the docs' Inter webfont: the frame loads no
+ * webfont, and Inter read as foreign beside the app's chrome. The docs'
+ * geometry survives; only the face differs.
  */
 /**
- * The dark palette, mirrored from globals.css and emitted under BOTH dark
- * selectors (the prefers-color-scheme fallback and the explicit
- * data-theme="dark" stamp) from this single constant — two hand-maintained
- * copies is how the badge colors already diverged between them. The
- * mirror-vs-app sync is enforced by artifact-stylesheet.test.ts, which parses
- * globals.css and fails naming any token that drifts.
+ * The dark palette, emitted under BOTH dark selectors (the prefers-color-scheme
+ * fallback and the explicit data-theme="dark" stamp) from this single constant —
+ * two hand-maintained copies is how the badge colors already diverged between
+ * them. It is a fixed palette, kept as is because exported artifacts carry it; nothing checks it against
+ * globals.css. Inside the app, {@link simTokenOverrides} rebinds the
+ * {@link ARTIFACT_TOKENS} subset to the live values.
  */
 const DARK_TOKEN_DECLARATIONS = `
   --bg: #1b1b1b;
@@ -190,9 +190,8 @@ export const SIM_ARTIFACT_STYLESHEET = `
   --code-bg: #f5f5f5;
   --code-surface: var(--surface-5);
   --selection-bg: #add6ff;
-  /* The PLATFORM stack, not the docs' webfont: pages live inside the app,
-     and emcn/sim render the system face — Inter here read as foreign. The
-     docs' geometry survives; the face is the platform's. */
+  /* A system stack, not the docs' Inter webfont: the frame loads no webfont,
+     and Inter read as foreign beside the app's chrome. */
   --font-sans: ui-sans-serif, -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --text-caption: 12px;

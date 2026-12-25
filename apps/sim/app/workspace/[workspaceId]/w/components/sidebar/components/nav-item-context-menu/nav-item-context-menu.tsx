@@ -1,7 +1,7 @@
 'use client'
 
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@sim/emcn'
-import { Duplicate, SquareArrowUpRight } from '@sim/emcn/icons'
+import { PositionedMenu } from '@sim/emcn'
+import { openInNewTabAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 
 interface NavItemContextMenuProps {
   isOpen: boolean
@@ -9,7 +9,6 @@ interface NavItemContextMenuProps {
   menuRef: React.RefObject<HTMLDivElement | null>
   onClose: () => void
   onOpenInNewTab: () => void
-  onCopyLink: () => void
 }
 
 export function NavItemContextMenu({
@@ -18,48 +17,14 @@ export function NavItemContextMenu({
   menuRef,
   onClose,
   onOpenInNewTab,
-  onCopyLink,
 }: NavItemContextMenuProps) {
   return (
-    <DropdownMenu open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <div
-          style={{
-            position: 'fixed',
-            left: `${position.x}px`,
-            top: `${position.y}px`,
-            width: '1px',
-            height: '1px',
-            pointerEvents: 'none',
-          }}
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        ref={menuRef}
-        align='start'
-        side='bottom'
-        sideOffset={4}
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        <DropdownMenuItem
-          onSelect={() => {
-            onOpenInNewTab()
-            onClose()
-          }}
-        >
-          <SquareArrowUpRight />
-          Open in new tab
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={() => {
-            onCopyLink()
-            onClose()
-          }}
-        >
-          <Duplicate />
-          Copy link
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      ref={menuRef}
+      actions={() => [openInNewTabAction(onOpenInNewTab)]}
+    />
   )
 }

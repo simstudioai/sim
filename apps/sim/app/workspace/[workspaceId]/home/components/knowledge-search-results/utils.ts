@@ -97,4 +97,6 @@ export interface SearchResultsProps {
   /** Sends the query itself to Assistant, bound to the same filters. */
   onAskAssistant?: (query: string, filters: WorkspaceSearchFilters) => void
   onSearchChange?: (search: SearchResource) => void
+  /** Clears the query that matched nothing; the no-match line offers Clear only when given. */
+  onClearSearch?: () => void
 }

@@ -107,7 +107,6 @@ export type PageActionContext =
   | 'knowledge'
   | 'knowledgeBase'
   | 'logs'
-  | 'logsDashboard'
 
 /** Where an {@link ActionItem} (a verb) is available. */
 type ActionContext = 'global' | PageActionContext
@@ -139,7 +138,7 @@ export interface ActionItem {
   run: () => void
 }
 
-export type ActionGroupLabel = 'Sim' | 'Actions'
+export type ActionGroupLabel = 'Actions' | 'This page'
 
 /**
  * The page's own entity section, hoisted directly under its action group in
@@ -153,12 +152,11 @@ export const PAGE_CONTEXT_HOISTED_SECTION: Partial<Record<PageActionContext, Sea
   knowledge: 'knowledgeBases',
   knowledgeBase: 'knowledgeBases',
   logs: 'logs',
-  logsDashboard: 'logs',
 }
 
 /** Presentation group for an action without changing its stable result identity. */
 export function getActionGroupLabel(action: ActionItem): ActionGroupLabel {
-  return action.context === 'global' ? 'Sim' : 'Actions'
+  return action.context === 'global' ? 'Actions' : 'This page'
 }
 
 export interface SearchModalProps {
@@ -176,10 +174,16 @@ export interface SearchModalProps {
   logs?: LogItem[]
   integrations?: IntegrationSearchItem[]
   connectedAccounts?: IntegrationSearchItem[]
+  /** The sidebar's destinations, Home first, which open the palette's list. */
+  destinations?: PageItem[]
   /** Page the palette was opened on, when that page contributes actions. */
   pageContext?: PageActionContext | null
-  canEdit?: boolean
-  canAdmin?: boolean
+  /** The viewer's role can edit, whatever the connection: edit and run commands show on it. */
+  hasEditRole?: boolean
+  /** The viewer's role can administer, whatever the connection: Deploy shows on it. */
+  hasAdminRole?: boolean
+  /** Why the connection has paused editing: the edit commands stay listed and toast it when run. */
+  editPausedReason?: string
   onCreateWorkflow?: () => void
   onCreateFolder?: () => void
   onImportWorkflow?: () => void
@@ -201,10 +205,12 @@ export interface CommandItemProps {
   labelPrefix?: string
   /** Right-aligned trailing metadata. */
   meta?: string
+  /** `canvas` for the block selector card's 30px rows; the ⌘K palette's are 36px. */
+  size?: 'palette' | 'canvas'
 }
 
 export const SECTION_LABELS: Record<SearchSection, string> = {
-  actions: 'Sim',
+  actions: 'Actions',
   blocks: 'Blocks',
   triggers: 'Triggers',
   tools: 'Tools',
@@ -214,9 +220,9 @@ export const SECTION_LABELS: Record<SearchSection, string> = {
   workspaces: 'Workspaces',
   files: 'Files',
   tables: 'Tables',
-  knowledgeBases: 'Knowledge Bases',
+  knowledgeBases: 'Knowledge bases',
   logs: 'Logs',
-  connectedAccounts: 'Connected Integrations',
+  connectedAccounts: 'Connected integrations',
   integrations: 'Integrations',
   chats: 'Chats',
 }
@@ -265,18 +271,25 @@ export function getGlobalSearchResults(
 }
 
 /**
- * `scroll-mt-12` mirrors the list's `pt-12`: the search input floats over the
- * top 48px of the scrollport, and cmdk keeps the selection visible with
- * `scrollIntoView({ block: 'nearest' })` — without the scroll margin, arrowing
- * upward (or loop-wrapping to the first row) parks the row under the input.
- * Group headings need the same margin because cmdk scrolls the heading into
- * view when the selection is its group's first row.
+ * The command palette's group label and row: a label sits at the
+ * foot of a 36px band, 8px above and 4px below; a row is 36px with a 16px icon 12px from its
+ * text, on the hover tint while selected.
  */
 export const GROUP_HEADING_CLASSNAME =
-  '[&_[cmdk-group-heading]]:flex [&_[cmdk-group-heading]]:h-[18px] [&_[cmdk-group-heading]]:items-center [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:mb-2 [&_[cmdk-group-heading]]:scroll-mt-12 [&_[cmdk-group-heading]]:text-small [&_[cmdk-group-heading]]:text-[var(--text-muted)]'
+  '[&_[cmdk-group-heading]]:flex [&_[cmdk-group-heading]]:h-9 [&_[cmdk-group-heading]]:items-end [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-caption [&_[cmdk-group-heading]]:leading-4.5 [&_[cmdk-group-heading]]:text-[var(--text-muted)]'
 
 export const COMMAND_ITEM_CLASSNAME =
-  'group mx-0.5 flex h-[30px] w-full cursor-pointer items-center gap-2 rounded-lg border border-transparent px-2 text-left text-sm scroll-mt-12 scroll-mb-1.5 aria-selected:border-[var(--border-1)] aria-selected:bg-[var(--surface-active)] data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50'
+  'group flex h-9 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left text-sm aria-selected:bg-[var(--surface-hover)] data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40'
+
+/**
+ * The canvas block selector's group label and row, sized for its narrow card: an 18px label 8px
+ * above its rows, and 30px rows with the icon 8px from the text.
+ */
+export const CANVAS_GROUP_HEADING_CLASSNAME =
+  '[&_[cmdk-group-heading]]:mb-2 [&_[cmdk-group-heading]]:flex [&_[cmdk-group-heading]]:h-[18px] [&_[cmdk-group-heading]]:items-center [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:text-caption [&_[cmdk-group-heading]]:text-[var(--text-muted)]'
+
+export const CANVAS_COMMAND_ITEM_CLASSNAME =
+  'group flex h-7.5 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm aria-selected:bg-[var(--surface-hover)] data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40'
 
 /** Characters that begin a new word — a match here scores higher. */
 const SEPARATORS = new Set([' ', '-', '_', '/', '.', ':', '(', ')'])
@@ -613,7 +626,7 @@ export function scoreActions(
   actions: ActionItem[],
   search: string,
   maxResults = Number.POSITIVE_INFINITY,
-  groupLabel: ActionGroupLabel = 'Sim'
+  groupLabel: ActionGroupLabel = 'Actions'
 ): Array<{ item: ActionItem; score: number }> {
   const query = search.trim().toLowerCase()
   return scoreItemsForSection(

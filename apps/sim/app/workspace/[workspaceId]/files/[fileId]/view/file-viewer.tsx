@@ -21,7 +21,7 @@ export function FileViewer() {
   const serveUrl = `/api/files/serve/${encodeURIComponent(file.key)}?context=workspace&t=${file.size}`
 
   return (
-    <div className='desktop-title-bar-page fixed inset-0 z-50 bg-[var(--bg)]'>
+    <div className='desktop-title-bar-page fixed inset-0 z-[var(--z-dropdown)] bg-[var(--bg)]'>
       <DesktopTitleBarLane />
       <iframe
         src={serveUrl}

@@ -2,6 +2,7 @@
 
 import { type ComponentType, useState } from 'react'
 import {
+  type ChipDropdownOption,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -19,6 +20,7 @@ import {
   useKeylessSetup,
   useSavedConnectionSubmit,
 } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/keyless-connection'
+import { SECRET_TEXTAREA_CLASS } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal/styles'
 import { withBrandIcon } from '@/blocks/brand-icon'
 
 interface DatabricksAccountModalProps {
@@ -36,8 +38,15 @@ interface DatabricksAccountModalProps {
 type DatabricksAuthType = 'oidc_federation' | 'service_principal' | 'personal_access_token'
 
 const AUTH_TYPE_HINTS: Partial<Record<DatabricksAuthType, string>> = {
-  oidc_federation: 'No secret is stored.',
+  oidc_federation: 'No secret is stored',
 }
+
+/** Every sign-in method; the keyless one shows only when Sim's OIDC issuer is available. */
+const AUTH_OPTIONS: ChipDropdownOption<DatabricksAuthType>[] = [
+  { value: 'oidc_federation', label: 'Service principal (keyless, via Sim OIDC)' },
+  { value: 'service_principal', label: 'Service principal OAuth secret' },
+  { value: 'personal_access_token', label: 'Personal access token' },
+]
 
 /** The account-level CLI command that makes the service principal trust this credential. */
 function buildFederationPolicyCommand(issuer: string, audience: string, subject: string) {
@@ -127,13 +136,9 @@ function DatabricksAccountForm({
       ? buildFederationPolicyCommand(keyless.trust.issuer, keyless.audience, keyless.trust.subject)
       : null
   const action = credentialId ? 'Reconnect' : 'Add'
-  const authOptions = [
-    ...(keyless.available
-      ? [{ value: 'oidc_federation', label: 'Service principal (keyless, via Sim OIDC)' }]
-      : []),
-    { value: 'service_principal', label: 'Service principal OAuth secret' },
-    { value: 'personal_access_token', label: 'Personal access token' },
-  ]
+  const authOptions = keyless.available
+    ? AUTH_OPTIONS
+    : AUTH_OPTIONS.filter((option) => option.value !== 'oidc_federation')
 
   return (
     <ChipModal open={open} onOpenChange={onOpenChange} srTitle={`${action} Databricks connection`}>
@@ -146,11 +151,11 @@ function DatabricksAccountForm({
           title='Authentication'
           value={authType}
           onChange={(value) => {
-            setSelectedAuthType(value as DatabricksAuthType)
+            setSelectedAuthType(value)
             clearError()
           }}
           options={authOptions}
-          placeholder='Choose how Sim signs in to Databricks'
+          placeholder='Select sign-in method'
           required
           hint={AUTH_TYPE_HINTS[authType]}
         />
@@ -171,7 +176,7 @@ function DatabricksAccountForm({
                 {...aria}
                 value={token}
                 onChange={edit(setToken)}
-                placeholder='dapi...'
+                placeholder='dapi…'
                 autoComplete='new-password'
                 data-lpignore='true'
               />
@@ -198,7 +203,6 @@ function DatabricksAccountForm({
                 {...aria}
                 value={clientSecret}
                 onChange={edit(setClientSecret)}
-                placeholder='Enter the service principal OAuth secret'
                 autoComplete='new-password'
                 data-lpignore='true'
               />
@@ -217,14 +221,14 @@ function DatabricksAccountForm({
           <ChipModalField
             type='custom'
             title='Federation policy'
-            hint='An account admin runs this once, with the service principal’s numeric ID, before you save. Sign in to the account first with `databricks auth login --host <account console URL> --account-id <account ID>` (not a workspace profile or the workspace web terminal).'
+            hint="An account admin runs this once, with the service principal's numeric ID, before you save. Sign in to the account first with `databricks auth login --host <account console URL> --account-id <account ID>` (not a workspace profile or the workspace web terminal)."
           >
             {(aria) => (
               <ChipTextarea
                 {...aria}
                 readOnly
                 value={federationCommand}
-                className='min-h-[120px] font-mono text-xs'
+                className={SECRET_TEXTAREA_CLASS}
                 spellCheck={false}
               />
             )}
@@ -243,7 +247,6 @@ function DatabricksAccountForm({
           title='Description'
           value={description}
           onChange={setDescription}
-          placeholder='Optional description'
           maxLength={500}
           minHeight={80}
         />
@@ -263,7 +266,7 @@ function DatabricksAccountForm({
           },
         ]}
         primaryAction={{
-          label: isPending ? 'Verifying...' : `${action} connection`,
+          label: isPending ? 'Verifying…' : `${action} connection`,
           onClick: () => {
             if (!disabled) void submit({ config: buildConfig(), displayName, description })
           },

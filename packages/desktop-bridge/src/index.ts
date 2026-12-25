@@ -25,6 +25,7 @@ import type {
   BrowserPanelBounds,
   BrowserPanelSnapshot,
   BrowserPanelSnapshotEncoding,
+  BrowserRecentSitesState,
   BrowserTabsState,
   BrowserTheme,
   BrowserToolName,
@@ -259,10 +260,14 @@ export interface SimDesktopTerminalApi {
   onShortcutCommand(
     callback: (command: TerminalShortcutCommand, scopeId: string, terminalId?: string) => void
   ): () => void
-  /** Subscribe when the device-wide terminal zoom baseline changes. */
-  onDefaultZoomChanged(callback: (zoom: DesktopZoomPercent) => void): () => void
   /** Subscribe when a task's live PTYs are stopped but its restart descriptor is retained. */
   onScopeSuspended(callback: (scopeId: string) => void): () => void
+  /**
+   * Inert: the terminal default-zoom setting is gone. Kept so a web build from before its
+   * removal, which calls this without a guard, keeps working in a newer shell. Remove once
+   * every supported web build is past the release that removed the setting.
+   */
+  onDefaultZoomChanged?(callback: (zoom: unknown) => void): () => void
 }
 
 /**
@@ -394,6 +399,12 @@ export interface SimDesktopBrowserAgentApi {
    */
   getSearchSuggestions?(query: string): Promise<string[]>
   /**
+   * Websites the built-in browser visited recently, newest first; empty while
+   * the browser is switched off. Optional while installed shells that predate
+   * it remain supported.
+   */
+  getRecentSites?(): Promise<BrowserRecentSitesState>
+  /**
    * Erase browsing data from the dedicated profile and resolve the resulting
    * session list. Pass the kinds to clear; omit for all of them. Saved
    * passwords are never included — deleting those is a separate action.
@@ -418,8 +429,12 @@ export interface SimDesktopBrowserAgentApi {
    * Optional for installed shells that predate Ask About This Page.
    */
   onAddPageToChat?(callback: (page: BrowserPageReference) => void): () => void
-  /** Subscribe when the device-level browser appearance preference changes. */
-  onAppearanceThemeChanged(callback: (theme: DesktopAppearanceTheme) => void): () => void
+  /**
+   * Inert: the browser theme setting is gone. Kept so a web build from before its removal,
+   * which calls this without a guard, keeps working in a newer shell. Remove once every
+   * supported web build is past the release that removed the setting.
+   */
+  onAppearanceThemeChanged?(callback: (theme: unknown) => void): () => void
   /** Subscribe to live tab-list changes. */
   onTabsState(callback: (state: BrowserTabsState) => void): () => void
   /**
@@ -859,7 +874,14 @@ export type LocalFilesystemRequest =
 
 export type LocalFilesystemData =
   | { mount: LocalFilesystemMount | null; cancelled: boolean }
-  | { mounts: LocalFilesystemMount[] }
+  | {
+      mounts: LocalFilesystemMount[]
+      /**
+       * Remembered folders Sim cannot open right now (moved, or on a disconnected drive). They can
+       * only be forgotten. Absent on installed shells that predate settings managing folders.
+       */
+      unavailableMounts?: LocalFilesystemMount[]
+    }
   | { forgotten: boolean }
   | { revealed: boolean }
   | { entries: LocalFilesystemEntry[]; truncated: boolean }
@@ -923,9 +945,7 @@ export interface TerminalThemePalette {
   background: string
   foreground: string
   cursor: string
-  cursorAccent?: string
   selectionBackground: string
-  selectionForeground?: string
   black: string
   red: string
   green: string
@@ -943,25 +963,6 @@ export interface TerminalThemePalette {
   brightCyan: string
   brightWhite: string
 }
-
-export const TERMINAL_THEME_ANSI_KEYS = [
-  'black',
-  'red',
-  'green',
-  'yellow',
-  'blue',
-  'magenta',
-  'cyan',
-  'white',
-  'brightBlack',
-  'brightRed',
-  'brightGreen',
-  'brightYellow',
-  'brightBlue',
-  'brightMagenta',
-  'brightCyan',
-  'brightWhite',
-] as const satisfies readonly (keyof TerminalThemePalette)[]
 
 export const TERMINAL_LIGHT_THEME = {
   background: '#fefefe',
@@ -1009,88 +1010,6 @@ export const TERMINAL_DARK_THEME = {
   brightWhite: '#f0f6fc',
 } as const satisfies TerminalThemePalette
 
-type TerminalThemeSource = 'terminal' | 'iterm2'
-
-export interface TerminalSelectedProfile {
-  /** Stable source profile id used to restore this selection. */
-  id: string
-  name: string
-  source: TerminalThemeSource
-  /**
-   * Palette used when the source does not provide appearance-specific colors.
-   * Ignored once both `lightPalette` and `darkPalette` are present.
-   */
-  palette: TerminalThemePalette
-  /** Optional palette used while Sim is in light appearance. */
-  lightPalette?: TerminalThemePalette
-  /** Optional palette used while Sim is in dark appearance. */
-  darkPalette?: TerminalThemePalette
-}
-
-export type TerminalThemeProfile = TerminalSelectedProfile
-
-const TERMINAL_THEME_PALETTE_KEYS: readonly (keyof TerminalThemePalette)[] = [
-  'background',
-  'foreground',
-  'cursor',
-  'selectionBackground',
-  ...TERMINAL_THEME_ANSI_KEYS,
-]
-
-const TERMINAL_THEME_OPTIONAL_PALETTE_KEYS = ['cursorAccent', 'selectionForeground'] as const
-
-const TERMINAL_THEME_COLOR_PATTERN = /^#[0-9a-f]{6}$/i
-
-function isTerminalThemeColor(value: unknown): value is string {
-  return typeof value === 'string' && TERMINAL_THEME_COLOR_PATTERN.test(value)
-}
-
-function isTerminalThemePalette(value: unknown): value is TerminalThemePalette {
-  if (typeof value !== 'object' || value === null) return false
-  const palette = value as Partial<TerminalThemePalette>
-  return (
-    TERMINAL_THEME_PALETTE_KEYS.every((key) => isTerminalThemeColor(palette[key])) &&
-    TERMINAL_THEME_OPTIONAL_PALETTE_KEYS.every(
-      (key) => palette[key] === undefined || isTerminalThemeColor(palette[key])
-    )
-  )
-}
-
-export function isTerminalSelectedProfile(value: unknown): value is TerminalSelectedProfile {
-  if (typeof value !== 'object' || value === null) return false
-  const candidate = value as Partial<TerminalSelectedProfile>
-  return (
-    typeof candidate.id === 'string' &&
-    candidate.id.length > 0 &&
-    candidate.id.length <= 300 &&
-    typeof candidate.name === 'string' &&
-    candidate.name.length > 0 &&
-    candidate.name.length <= 200 &&
-    (candidate.source === 'terminal' || candidate.source === 'iterm2') &&
-    isTerminalThemePalette(candidate.palette) &&
-    (candidate.lightPalette === undefined || isTerminalThemePalette(candidate.lightPalette)) &&
-    (candidate.darkPalette === undefined || isTerminalThemePalette(candidate.darkPalette))
-  )
-}
-
-/**
- * Copies only the known profile fields, so untrusted source output and stored
- * config never carry extra keys. The single definition of a profile's shape —
- * new palette slots are added here rather than at each call site.
- */
-export function cloneTerminalSelectedProfile(
-  profile: TerminalSelectedProfile
-): TerminalSelectedProfile {
-  return {
-    id: profile.id,
-    name: profile.name,
-    source: profile.source,
-    palette: { ...profile.palette },
-    ...(profile.lightPalette ? { lightPalette: { ...profile.lightPalette } } : {}),
-    ...(profile.darkPalette ? { darkPalette: { ...profile.darkPalette } } : {}),
-  }
-}
-
 export interface DesktopPreferences {
   /** Allows authorized local file tools to run without per-folder approval on this device. */
   fullFileAccess?: boolean
@@ -1126,19 +1045,19 @@ export interface DesktopPreferences {
    * macOS lets Sim read those apps. Present only on a Mac where this person can record meetings.
    */
   meetingSpeakerNames?: { enabled: boolean; allowed: boolean }
-  /**
-   * Appearance used by browser pages on this device. `app` follows Sim's
-   * current preference; explicit values override it.
-   */
-  browserTheme: DesktopAppearanceTheme
-  /** Default page zoom used by current and future built-in browser tabs. */
-  browserDefaultZoom: DesktopZoomPercent
   /** Folder where the built-in browser saves downloads on this device. */
   browserDownloadDirectory: string
-  /** Appearance used by terminal canvases on this device. */
-  terminalTheme: TerminalAppearanceTheme
-  /** Default canvas zoom used by current and future built-in terminal tabs. */
-  terminalDefaultZoom: DesktopZoomPercent
+  /**
+   * Inert: the browser and terminal theme and zoom settings are gone, and a current shell always
+   * sends `'app'` and `100` for these four (an older one sends what was stored). Kept so a web
+   * build from before their removal, whose Terminal settings page reads them without a guard,
+   * keeps rendering in a newer shell. Nothing reads them now. Remove once every supported web
+   * build is past the release that removed the settings.
+   */
+  browserTheme?: unknown
+  browserDefaultZoom?: unknown
+  terminalTheme?: unknown
+  terminalDefaultZoom?: unknown
 }
 
 /** Accelerators the meeting shortcuts can be bound to; the user picks them in desktop settings. */
@@ -1182,14 +1101,6 @@ export function isQuickChatShortcut(value: unknown): value is QuickChatShortcut 
   return (QUICK_CHAT_SHORTCUTS as readonly unknown[]).includes(value)
 }
 
-export const DESKTOP_ZOOM_PERCENTS = [67, 75, 80, 90, 100, 110, 125, 150, 175, 200] as const
-
-export type DesktopZoomPercent = (typeof DESKTOP_ZOOM_PERCENTS)[number]
-
-export function isDesktopZoomPercent(value: unknown): value is DesktopZoomPercent {
-  return typeof value === 'number' && (DESKTOP_ZOOM_PERCENTS as readonly number[]).includes(value)
-}
-
 export type DesktopZoomAction = 'in' | 'out' | 'reset'
 
 export type TerminalShortcutCommand = 'clear' | `zoom-${DesktopZoomAction}`
@@ -1212,22 +1123,6 @@ export function resolveDesktopZoom(
   const base = Number.isFinite(current) && current > 0 ? current : defaultZoom
   const next = action === 'in' ? base * DESKTOP_ZOOM_STEP_RATIO : base / DESKTOP_ZOOM_STEP_RATIO
   return Math.min(bounds.max, Math.max(bounds.min, next))
-}
-
-const DESKTOP_APPEARANCE_THEMES = ['app', 'light', 'dark'] as const
-
-export type DesktopAppearanceTheme = (typeof DESKTOP_APPEARANCE_THEMES)[number]
-
-export function isDesktopAppearanceTheme(value: unknown): value is DesktopAppearanceTheme {
-  return (
-    typeof value === 'string' && (DESKTOP_APPEARANCE_THEMES as readonly string[]).includes(value)
-  )
-}
-
-export type TerminalAppearanceTheme = DesktopAppearanceTheme | TerminalSelectedProfile
-
-export function isTerminalAppearanceTheme(value: unknown): value is TerminalAppearanceTheme {
-  return isDesktopAppearanceTheme(value) || isTerminalSelectedProfile(value)
 }
 
 /** Boolean preferences handled by the generic settings setter. */
@@ -1285,21 +1180,18 @@ interface SimDesktopSettingsApi {
   /** Keeps settings in sync when folder consent changes access in the native shell. */
   onFullFileAccessChanged?(callback: (preferences: DesktopPreferences) => void): () => void
   notify(payload: DesktopNotificationPayload): Promise<boolean>
-  /** Overrides the appearance requested by browser pages. */
-  setBrowserTheme(theme: DesktopAppearanceTheme): Promise<DesktopPreferences>
-  /** Sets the default page zoom for current and future browser tabs. */
-  setBrowserDefaultZoom(zoom: DesktopZoomPercent): Promise<DesktopPreferences>
   /** Shows a native folder picker and persists the selected browser download location. */
   chooseBrowserDownloadDirectory(): Promise<DesktopPreferences | null>
-  /** Overrides the terminal canvas appearance. */
-  setTerminalTheme(theme: DesktopAppearanceTheme): Promise<DesktopPreferences>
-  /** Sets the default canvas zoom for current and future terminal tabs. */
-  setTerminalDefaultZoom(zoom: DesktopZoomPercent): Promise<DesktopPreferences>
-}
-
-interface SimDesktopTerminalThemesApi {
-  listProfiles(): Promise<TerminalThemeProfile[]>
-  selectProfile(profileId: string): Promise<DesktopPreferences | null>
+  /**
+   * Inert: the browser and terminal theme and default-zoom settings are gone. Each resolves to the
+   * current preferences and changes nothing. Kept so a web build from before their removal, which
+   * calls them without a guard, keeps working in a newer shell. Remove with `onAppearanceThemeChanged`
+   * and `onDefaultZoomChanged`.
+   */
+  setBrowserTheme?(theme: unknown): Promise<DesktopPreferences>
+  setBrowserDefaultZoom?(zoom: unknown): Promise<DesktopPreferences>
+  setTerminalTheme?(theme: unknown): Promise<DesktopPreferences>
+  setTerminalDefaultZoom?(zoom: unknown): Promise<DesktopPreferences>
 }
 
 /**
@@ -1674,8 +1566,6 @@ export interface SimDesktopApi {
   meetings?: SimDesktopMeetingsApi
   /** Why `meetings` is missing: this Mac's macOS. Without this, the shell predates meetings. */
   meetingsNeedNewerMacos?: true
-  /** Reads and selects Terminal.app or iTerm2 color profiles. Present only on macOS. */
-  terminalThemes?: SimDesktopTerminalThemesApi
 }
 export {
   DESKTOP_IMPORT_TOKEN_HEADER,

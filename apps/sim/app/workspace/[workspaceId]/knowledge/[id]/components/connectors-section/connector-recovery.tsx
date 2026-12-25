@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Chip } from '@sim/emcn'
+import { ActivityRow, Chip } from '@sim/emcn'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import {
@@ -11,7 +11,6 @@ import {
 import { getCanonicalScopesForProvider, getProviderIdFromServiceId } from '@/lib/oauth'
 import { getMissingRequiredScopes } from '@/lib/oauth/utils'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { getConnectorRequiredScopes, isConnectorCredentialTypeAllowed } from '@/connectors/auth'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
@@ -25,6 +24,8 @@ interface ConnectorRecoveryProps {
   isSearchIndex?: boolean
   canEdit: boolean
   disabled?: boolean
+  /** Why editing is paused: the recovery commands stay, disabled with it. */
+  disabledReason?: string
   onEdit?: () => void
 }
 
@@ -34,9 +35,11 @@ export function ConnectorRecovery({
   knowledgeBaseId,
   isSearchIndex = false,
   canEdit,
-  disabled = false,
+  disabled: disabledProp = false,
+  disabledReason,
   onEdit,
 }: ConnectorRecoveryProps) {
+  const disabled = disabledProp || Boolean(disabledReason)
   const { isCapabilityAllowed } = usePermissionConfig()
   // Without a credential to reauthorize, reconnecting connects a new personal account.
   const canReconnect =
@@ -103,16 +106,20 @@ export function ConnectorRecovery({
   return (
     <>
       {connector.accessMode === 'members' && connector.memberSyncStatus === 'disabled' && (
-        <SettingsResourceRow
+        <ActivityRow
+          readOnly
+          flush
           title='Member sync is disabled'
-          description={
+          detail={
             connector.lastMemberSyncError ??
-            'Members cannot search this source until its access settings are fixed.'
+            'Members cannot search this source until its access settings are fixed'
           }
         />
       )}
       {connector.status === 'disabled' || reconnectRequired ? (
-        <SettingsResourceRow
+        <ActivityRow
+          readOnly
+          flush
           title={
             !canEdit
               ? pausedTitle
@@ -122,14 +129,15 @@ export function ConnectorRecovery({
                   ? 'Reconnect to resume syncing'
                   : pausedTitle
           }
-          trailing={
+          actions={
             canEdit && requiresAccountSettings && onEdit ? (
-              <Chip disabled={disabled} onClick={onEdit}>
+              <Chip disabled={disabled} disabledReason={disabledReason} onClick={onEdit}>
                 Settings
               </Chip>
             ) : canEdit && canReconnect && !requiresAccountSettings && serviceId && providerId ? (
               <Chip
                 disabled={disabled || Boolean(connector.credentialId && !selectedCredential)}
+                disabledReason={disabledReason}
                 onClick={openReconnect}
               >
                 Reconnect
@@ -138,11 +146,13 @@ export function ConnectorRecovery({
           }
         />
       ) : missingScopes.length > 0 ? (
-        <SettingsResourceRow
+        <ActivityRow
+          readOnly
+          flush
           title='Additional permissions required'
-          trailing={
+          actions={
             canEdit ? (
-              <Chip disabled={disabled} onClick={openReconnect}>
+              <Chip disabled={disabled} disabledReason={disabledReason} onClick={openReconnect}>
                 Update access
               </Chip>
             ) : undefined
@@ -181,7 +191,6 @@ export function ConnectorRecovery({
             mode='reauthorize'
             open
             onOpenChange={onOAuthOpenChange}
-            toolName={connectorDef?.name ?? connector.connectorType}
             requiredScopes={getCanonicalScopesForProvider(providerId)}
             newScopes={missingScopes}
             serviceId={serviceId}

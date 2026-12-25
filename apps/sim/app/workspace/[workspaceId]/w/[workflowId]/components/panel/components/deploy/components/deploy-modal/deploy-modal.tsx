@@ -4,14 +4,15 @@ import { useEffect, useId, useRef, useState } from 'react'
 import {
   Badge,
   ChipConfirmModal,
-  chipContentIconClass,
   ChipModal,
   ChipModalBody,
+  ChipModalError,
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
-  cn,
-  Loader,
+  ChipSwitch,
+  OverflowText,
+  Spinner,
   toast,
   Tooltip,
 } from '@sim/emcn'
@@ -22,8 +23,9 @@ import type { DeploymentOperationSummary } from '@/lib/api/contracts/deployments
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { getInputFormatExample as getInputFormatExampleUtil } from '@/lib/workflows/operations/deployment-utils'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { CreateApiKeyModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
+import { CreateWorkflowMcpServerModal } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/components/create-workflow-mcp-server-modal'
 import {
   releaseDeployAction,
   tryAcquireDeployAction,
@@ -130,6 +132,7 @@ export function DeployModal({
   const activateVersionInFlightRef = useRef(false)
 
   const [isCreateKeyModalOpen, setIsCreateKeyModalOpen] = useState(false)
+  const [isCreateMcpServerOpen, setIsCreateMcpServerOpen] = useState(false)
   const [isApiInfoModalOpen, setIsApiInfoModalOpen] = useState(false)
   const userPermissions = useUserPermissionsContext()
   const canManageWorkspaceKeys = userPermissions.canAdmin
@@ -151,7 +154,10 @@ export function DeployModal({
   )
   const apiKeyWorkspaceKeys = apiKeysData?.workspaceKeys || []
   const apiKeyPersonalKeys = apiKeysData?.personalKeys || []
-  const allowPersonalApiKeys = workspaceSettingsData?.workspace?.allowPersonalApiKeys ?? true
+  /** A personal key is offered only where it would work: the workspace allows them and no group withholds them. */
+  const allowPersonalApiKeys =
+    (workspaceSettingsData?.workspace?.allowPersonalApiKeys ?? true) &&
+    isCapabilityAllowed('personal_api_key.use')
   const defaultKeyType = allowPersonalApiKeys ? 'personal' : 'workspace'
   const isApiKeysLoading = isLoadingKeys || isLoadingSettings
   const createButtonDisabled =
@@ -173,9 +179,10 @@ export function DeployModal({
     refetch: refetchChatInfo,
   } = useChatDeploymentInfo(workflowId, { enabled: open })
 
-  const { data: mcpServers = [] } = useWorkflowMcpServers(workflowWorkspaceId || '', {
-    enabled: open,
-  })
+  const { data: mcpServers = [], isLoading: isLoadingMcpServers } = useWorkflowMcpServers(
+    workflowWorkspaceId || '',
+    { enabled: open }
+  )
   const hasMcpServers = mcpServers.length > 0
 
   const deployMutation = useDeployWorkflow()
@@ -364,7 +371,7 @@ export function DeployModal({
       if (deployActionIdRef.current !== actionId) return
       if (!isWorkflowStillActive(workflowId)) return
       logger.error('Error deploying workflow:', { error })
-      const errorMessage = toError(error).message || 'Failed to deploy workflow'
+      const errorMessage = toError(error).message || "Couldn't deploy workflow"
       setDeployError(errorMessage)
     } finally {
       releaseDeployAction(workflowId)
@@ -390,7 +397,7 @@ export function DeployModal({
     } catch (error) {
       if (!isWorkflowStillActive(workflowId)) return
       logger.error('Error promoting version:', { error })
-      setDeployError(toError(error).message || `Failed to promote v${version} to live`)
+      setDeployError(toError(error).message || `Couldn't promote v${version} to live`)
     } finally {
       activateVersionInFlightRef.current = false
       setIsActivatingVersion(false)
@@ -408,7 +415,6 @@ export function DeployModal({
     try {
       const result = await undeployMutation.mutateAsync({ workflowId: targetWorkflowId })
       if (!isWorkflowStillActive(targetWorkflowId)) return
-      setUndeployTargetWorkflowId(null)
       onOpenChange(false)
       /**
        * Partial cleanup warnings (e.g. external subscription teardown left to
@@ -421,7 +427,7 @@ export function DeployModal({
     } catch (error: unknown) {
       if (!isWorkflowStillActive(targetWorkflowId)) return
       logger.error('Error undeploying workflow:', { error })
-      toast.error('Failed to undeploy workflow', { description: toError(error).message })
+      throw error
     }
   }
 
@@ -452,7 +458,7 @@ export function DeployModal({
         workflowId,
       })
       if (!checkResult.passed) {
-        setDeployError(checkResult.error || 'Failed to validate workflow')
+        setDeployError(checkResult.error || "Couldn't validate workflow")
         return
       }
 
@@ -473,7 +479,7 @@ export function DeployModal({
       if (deployActionIdRef.current !== actionId) return
       if (!isWorkflowStillActive(workflowId)) return
       logger.error('Error redeploying workflow:', { error })
-      const errorMessage = toError(error).message || 'Failed to redeploy workflow'
+      const errorMessage = toError(error).message || "Couldn't redeploy workflow"
       setDeployError(errorMessage)
     } finally {
       releaseDeployAction(workflowId)
@@ -529,15 +535,15 @@ export function DeployModal({
   const isUndeploying = undeployMutation.isPending
   const chatActionLabel = chatSuccess
     ? chatExists
-      ? 'Updated'
+      ? 'Saved'
       : 'Launched'
     : chatSubmitting
       ? chatExists
-        ? 'Updating...'
-        : 'Launching...'
+        ? 'Saving…'
+        : 'Launching…'
       : chatExists
-        ? 'Update'
-        : 'Launch Chat'
+        ? 'Save'
+        : 'Launch chat'
 
   return (
     <>
@@ -549,29 +555,26 @@ export function DeployModal({
         srTitle='Workflow deployment'
         aria-describedby={descriptionId}
         size='lg'
-        className='h-[76vh] [&>div]:h-full'
+        fixedHeight
       >
         <ChipModalHeader onClose={handleCloseModal}>Workflow deployment</ChipModalHeader>
 
-        <ChipModalBody>
-          <p id={descriptionId} className='sr-only'>
-            Configure and manage workflow deployment settings including API, MCP, and chat options.
-          </p>
-          <ChipModalTabs
-            tabs={visibleTabs}
+        <p id={descriptionId} className='sr-only'>
+          Configure and manage workflow deployment settings including API, MCP, and chat options.
+        </p>
+        <ChipModalTabs>
+          <ChipSwitch
+            options={visibleTabs}
             value={activeTab}
             onChange={(value) => {
               if (isDeployModalTab(value)) setActiveTab(value)
             }}
             aria-label='Deployment settings'
           />
-          {deployError && (
-            <div role='alert'>
-              <Badge variant='red' size='lg' dot className='max-w-full truncate'>
-                {deployError}
-              </Badge>
-            </div>
-          )}
+        </ChipModalTabs>
+
+        <ChipModalBody>
+          <ChipModalError>{deployError}</ChipModalError>
           {activeTab === 'general' && (
             <GeneralDeploy
               workflowId={workflowId}
@@ -606,7 +609,6 @@ export function DeployModal({
               onRefetchChat={handleRefetchChat}
               chatSubmitting={chatSubmitting}
               setChatSubmitting={setChatSubmitting}
-              canRevealPassword={userPermissions.canAdmin}
               onValidationChange={setIsChatFormValid}
               onDeploymentComplete={handleCloseModal}
               onDeployed={handleChatDeployed}
@@ -656,7 +658,7 @@ export function DeployModal({
               onClick: () => setIsApiInfoModalOpen(true),
             }}
             primaryAction={{
-              label: 'Generate API key',
+              label: 'New API key',
               onClick: () => setIsCreateKeyModalOpen(true),
               disabled: createButtonDisabled,
             }}
@@ -683,6 +685,18 @@ export function DeployModal({
             }}
           />
         )}
+        {activeTab === 'mcp' && isDeployed && !isLoadingMcpServers && !hasMcpServers && (
+          <ChipModalFooter
+            onCancel={handleCloseModal}
+            hideCancel
+            primaryAction={{
+              label: 'Create MCP server',
+              onClick: () => setIsCreateMcpServerOpen(true),
+              disabled: !userPermissions.canAdmin,
+              disabledReason: userPermissions.editPausedReason,
+            }}
+          />
+        )}
         {activeTab === 'mcp' && isDeployed && hasMcpServers && (
           <ChipModalFooter
             onCancel={handleCloseModal}
@@ -696,11 +710,11 @@ export function DeployModal({
                 }),
             }}
             primaryAction={{
-              label: mcpToolSubmitting ? 'Saving...' : 'Save tool',
+              label: mcpToolSubmitting ? 'Saving…' : 'Save',
               type: 'submit',
               form: 'mcp-deploy-form',
               disabled: mcpToolSubmitting || !mcpToolCanSave,
-              disabledTooltip: mcpToolSaveDisabledReason ?? undefined,
+              disabledReason: mcpToolSaveDisabledReason ?? undefined,
             }}
           />
         )}
@@ -711,21 +725,24 @@ export function DeployModal({
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setUndeployTargetWorkflowId(null)
         }}
-        srTitle='Undeploy API'
-        title='Undeploy API'
+        title='Undeploy workflow'
         text={[
-          'Undeploy this workflow? ',
           {
-            text: 'Its API endpoint will be removed and external users will lose access.',
-            error: true,
+            text: 'Its API endpoint is removed and external users lose access',
           },
         ]}
         confirm={{
           label: 'Undeploy',
           onClick: handleUndeploy,
-          pending: isUndeploying,
-          pendingLabel: 'Undeploying...',
+          pendingLabel: 'Undeploying…',
         }}
+      />
+
+      <CreateWorkflowMcpServerModal
+        open={isCreateMcpServerOpen}
+        onOpenChange={setIsCreateMcpServerOpen}
+        workspaceId={workflowWorkspaceId || ''}
+        canChangeVisibility
       />
 
       <CreateApiKeyModal
@@ -755,33 +772,28 @@ type DeploymentAttemptStatus = DeploymentOperationSummary['status']
 
 interface StatusBadgeProps {
   isDeployed: boolean
-  needsRedeployment: boolean
   attemptStatus?: DeploymentAttemptStatus
   attemptErrorMessage?: string | null
 }
 
 /**
- * Lifecycle-aware deployment status badge. Pending attempts render amber
- * (labelled Retrying once an attempt has recorded a transient error), failed
- * attempts render red with the failure reason in a tooltip, and a settled
- * live deployment falls back to the Live/Update states.
+ * A deployment attempt still in flight or one that failed. Pending attempts render amber
+ * (labelled Retrying once an attempt has recorded a transient error) and failed attempts red,
+ * each with what it means for the live version in a tooltip. A settled deployment needs no
+ * badge: the versions table marks the live version and the footer offers Update when the
+ * draft changed.
  */
-function StatusBadge({
-  isDeployed,
-  needsRedeployment,
-  attemptStatus,
-  attemptErrorMessage,
-}: StatusBadgeProps) {
+function StatusBadge({ isDeployed, attemptStatus, attemptErrorMessage }: StatusBadgeProps) {
   if (attemptStatus === 'preparing' || attemptStatus === 'activating') {
     const isRetrying = Boolean(attemptErrorMessage)
     return (
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
-          <Badge variant='amber' size='lg' dot className='cursor-default'>
+          <Badge variant='amber' dot className='cursor-default'>
             {isRetrying ? 'Retrying' : 'Pending'}
           </Badge>
         </Tooltip.Trigger>
-        <Tooltip.Content side='top' className='max-w-[320px]'>
+        <Tooltip.Content className='max-w-[320px]'>
           {isRetrying && <p className='text-caption'>{attemptErrorMessage}</p>}
           <p className='text-caption'>
             {isRetrying
@@ -801,11 +813,11 @@ function StatusBadge({
     return (
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
-          <Badge variant='red' size='lg' dot className='cursor-default'>
+          <Badge variant='red' dot className='cursor-default'>
             Failed
           </Badge>
         </Tooltip.Trigger>
-        <Tooltip.Content side='top' className='max-w-[320px]'>
+        <Tooltip.Content className='max-w-[320px]'>
           <p className='text-caption'>{attemptErrorMessage || 'Deployment failed'}</p>
           <p className='text-caption'>
             {isDeployed ? 'The previous version is still live.' : 'The workflow is not deployed.'}
@@ -815,13 +827,7 @@ function StatusBadge({
     )
   }
 
-  if (!isDeployed) return null
-
-  return (
-    <Badge variant={needsRedeployment ? 'amber' : 'green'} size='lg' dot>
-      {needsRedeployment ? 'Update deployment' : 'Live'}
-    </Badge>
-  )
+  return null
 }
 
 interface GeneralFooterProps {
@@ -861,24 +867,19 @@ function GeneralFooter({
     <div className='flex min-w-0 flex-col gap-1'>
       <StatusBadge
         isDeployed={Boolean(isDeployed)}
-        needsRedeployment={needsRedeployment}
         attemptStatus={attemptStatus}
         attemptErrorMessage={attemptErrorMessage}
       />
       {blockedMessage && (
-        <div
-          className='max-w-[300px] truncate text-xs text-[var(--text-muted)]'
-          title={blockedMessage}
-        >
-          {blockedMessage}
-        </div>
+        <OverflowText
+          label={blockedMessage}
+          className='max-w-[300px] text-caption text-[var(--text-muted)]'
+        />
       )}
     </div>
   )
   const deployActionLoading = isSubmitting || isDeploymentSettling
-  const deployLoader = deployActionLoading ? (
-    <Loader className={cn(chipContentIconClass, 'text-current')} animate />
-  ) : null
+  const deployLoader = deployActionLoading ? <Spinner className='text-current' /> : null
 
   if (!isDeployed) {
     return (
@@ -887,7 +888,7 @@ function GeneralFooter({
         leadingContent={status}
         primaryAction={{
           label: 'Deploy',
-          onClick: onDeploy,
+          onClick: () => void onDeploy(),
           disabled: isDeployBlocked,
           leftAdornment: deployLoader,
         }}
@@ -898,7 +899,7 @@ function GeneralFooter({
   const hasUpdateAction = needsRedeployment || isDeploymentSettling
 
   const undeployAction = {
-    label: isUndeploying ? 'Undeploying...' : 'Undeploy',
+    label: isUndeploying ? 'Undeploying…' : 'Undeploy',
     onClick: onUndeploy,
     disabled: isUndeploying || isSubmitting,
   }
@@ -910,7 +911,7 @@ function GeneralFooter({
       primaryAdjacentAction={undeployAction}
       primaryAction={{
         label: 'Update',
-        onClick: onRedeploy,
+        onClick: () => void onRedeploy(),
         disabled: isDeployBlocked,
         leftAdornment: deployLoader,
       }}

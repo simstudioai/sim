@@ -33,7 +33,7 @@ interface EnvVarDropdownProps {
   /** Callback when the dropdown should close */
   onClose?: () => void
   /** Custom styles for positioning */
-  style?: Pick<React.CSSProperties, 'top' | 'left' | 'zIndex'>
+  style?: Pick<React.CSSProperties, 'top' | 'left'>
   /** Workspace ID for loading workspace-specific environment variables */
   workspaceId?: string
   /** Maximum height for the dropdown */
@@ -286,7 +286,6 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
         <div
           className={cn('pointer-events-none', className)}
           style={{
-            zIndex: style?.zIndex,
             position: inputElement ? 'fixed' : 'absolute',
             top: inputElement ? `${caretViewport.top}px` : style?.top,
             left: inputElement ? `${caretViewport.left}px` : style?.left,
@@ -301,7 +300,6 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
         side={side}
         align='start'
         collisionPadding={6}
-        style={{ zIndex: 100000000 }}
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
@@ -313,8 +311,8 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
                 openEnvironmentSettings()
               }}
             >
-              <Plus className='size-3' />
-              <span>Create Secret</span>
+              <Plus className='size-4' />
+              <span>New secret</span>
             </PopoverItem>
           </PopoverScrollArea>
         ) : (

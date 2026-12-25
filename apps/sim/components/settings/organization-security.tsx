@@ -1,18 +1,17 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipConfirmModal, ChipCopyInput, Label, Switch, toast } from '@sim/emcn'
+import { ChipConfirmModal, ChipCopyInput, EmptyLine, Switch, toast } from '@sim/emcn'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
-import { getErrorMessage } from '@sim/utils/errors'
 import dynamic from 'next/dynamic'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { OrganizationTwoFactorPolicy } from '@/lib/api/contracts/organization'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { useOrganizationSummary } from '@/hooks/queries/organization'
 import { useOrganizationNetwork } from '@/hooks/queries/organization-network'
 import {
@@ -37,20 +36,18 @@ export function OrganizationSecuritySettings({
   organizationId,
 }: OrganizationSecuritySettingsProps) {
   const { hosted, features } = useDeploymentShape()
-
-  return (
-    <div className='flex flex-col gap-7'>
+  const sections = (
+    <div className='flex flex-col gap-6'>
       {hosted || features.sessionPolicies ? (
-        <SettingsSection label='Session policies'>
-          <SessionPolicySettings key={organizationId} organizationId={organizationId} />
-        </SettingsSection>
-      ) : (
-        <SettingsPanel />
-      )}
+        <SessionPolicySettings key={organizationId} organizationId={organizationId} />
+      ) : null}
       <OrganizationTwoFactorSection organizationId={organizationId} />
       <OrganizationNetworkSection organizationId={organizationId} />
     </div>
   )
+
+  /** Session policies own the page header (their Save and Sign-out actions live in it). */
+  return hosted || features.sessionPolicies ? sections : <SettingsPanel>{sections}</SettingsPanel>
 }
 
 function membersPhrase(count: number): string {
@@ -60,22 +57,22 @@ function membersPhrase(count: number): string {
 function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage: boolean): string {
   if (!policy.isEntitled) {
     return policy.requireTwoFactor
-      ? 'Not enforced. Requires an Enterprise plan.'
-      : 'Requires an Enterprise plan.'
+      ? 'Not enforced. Requires an Enterprise plan'
+      : 'Requires an Enterprise plan'
   }
   if (canManage && !policy.requireTwoFactor && !policy.viewerHasTwoFactor) {
-    return 'Set up two-factor authentication on your own account in General first.'
+    return 'Set up two-factor authentication on your own account in Preferences first'
   }
   const missing = policy.membersWithoutTwoFactor
   if (missing === null) {
     return policy.requireTwoFactor
-      ? 'Members must use two-factor authentication.'
-      : 'Two-factor authentication is optional for members.'
+      ? 'Members must use two-factor authentication'
+      : 'Two-factor authentication is optional for members'
   }
-  if (missing === 0) return 'Every member has set up two-factor authentication.'
+  if (missing === 0) return 'Every member has set up two-factor authentication'
   return policy.requireTwoFactor
-    ? `${membersPhrase(missing)} will be asked to set it up when they next sign in.`
-    : `${membersPhrase(missing)} ${missing === 1 ? 'hasn’t' : 'haven’t'} set it up.`
+    ? `${membersPhrase(missing)} will be asked to set it up when they next sign in`
+    : `${membersPhrase(missing)} ${missing === 1 ? "hasn't" : "haven't"} set it up`
 }
 
 /**
@@ -91,36 +88,25 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
   const [showEnableConfirm, setShowEnableConfirm] = useState(false)
 
   if (!data) {
-    return (
-      <SettingsSection label='Two-factor authentication'>
-        {error ? (
-          <SettingsQueryErrorState
-            error={error}
-            fallback='Failed to load the two-factor requirement'
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
-            variant='inline'
-          />
-        ) : (
-          <SettingsEmptyState variant='inline'>
-            <span role='status'>Loading two-factor requirement…</span>
-          </SettingsEmptyState>
-        )}
-      </SettingsSection>
-    )
+    return error ? (
+      <QueryLoadError
+        query={{ error, isFetching, refetch }}
+        fallback="Couldn't load the two-factor requirement"
+      />
+    ) : null
   }
 
-  const save = async (requireTwoFactor: boolean) => {
+  const makeTwoFactorRequired = async () => {
+    await updatePolicy.mutateAsync({ organizationId, requireTwoFactor: true })
+    toast.success('Members must now use two-factor authentication')
+  }
+
+  const makeTwoFactorOptional = async () => {
     try {
-      await updatePolicy.mutateAsync({ organizationId, requireTwoFactor })
-      setShowEnableConfirm(false)
-      toast.success(
-        requireTwoFactor
-          ? 'Members must now use two-factor authentication'
-          : 'Two-factor authentication is now optional'
-      )
+      await updatePolicy.mutateAsync({ organizationId, requireTwoFactor: false })
+      toast.success('Two-factor authentication is now optional')
     } catch (updateError) {
-      toast.error(getErrorMessage(updateError, 'Failed to update the two-factor requirement'))
+      toastError("Couldn't update the two-factor requirement", updateError)
     }
   }
 
@@ -129,13 +115,11 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
   return (
     <>
       <SettingsSection label='Two-factor authentication'>
-        <div className='flex items-center justify-between gap-3'>
-          <div className='flex flex-col gap-1'>
-            <Label htmlFor='require-two-factor'>Require two-factor authentication</Label>
-            <p className='text-caption text-[var(--text-muted)]'>
-              {describeTwoFactorPolicy(data, canManage)}
-            </p>
-          </div>
+        <SettingsRow
+          htmlFor='require-two-factor'
+          label='Require two-factor'
+          description={describeTwoFactorPolicy(data, canManage)}
+        >
           <Switch
             id='require-two-factor'
             checked={data.requireTwoFactor}
@@ -144,7 +128,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
                 setShowEnableConfirm(true)
                 return
               }
-              void save(false)
+              void makeTwoFactorOptional()
             }}
             /** Turning it off stays available even if the viewer's own two-factor lapsed. */
             disabled={
@@ -153,7 +137,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
               (!data.requireTwoFactor && (!data.isEntitled || !data.viewerHasTwoFactor))
             }
           />
-        </div>
+        </SettingsRow>
       </SettingsSection>
 
       <ChipConfirmModal
@@ -163,7 +147,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
         text={
           missing === null
             ? [
-                'Members without two-factor authentication will be signed out and asked to set it up when they next sign in.',
+                'Members without two-factor authentication are signed out and asked to set it up when they next sign in',
               ]
             : missing > 0
               ? [
@@ -171,16 +155,15 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
                     text: `${membersPhrase(missing)} without two-factor authentication`,
                     bold: true,
                   },
-                  ' will be signed out and asked to set it up when they next sign in.',
+                  ' are signed out and asked to set it up when they next sign in',
                 ]
-              : ['Every member has two-factor authentication set up, so nobody is signed out.']
+              : ['Every member has two-factor authentication set up, so nobody is signed out']
         }
         confirm={{
           label: 'Require',
           variant: 'primary',
-          onClick: () => void save(true),
-          pending: updatePolicy.isPending,
-          pendingLabel: 'Saving...',
+          onClick: makeTwoFactorRequired,
+          pendingLabel: 'Saving…',
         }}
       />
     </>
@@ -188,26 +171,25 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
 }
 
 function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySettingsProps) {
-  const { data, error, isPending, isFetching, refetch } = useOrganizationNetwork(organizationId)
+  const network = useOrganizationNetwork(organizationId)
+  const { error, isPending, isFetching, refetch } = network
+  if (isPending) return null
+  const loadError = (
+    <QueryLoadError
+      query={{ error, isFetching, refetch }}
+      fallback="Couldn't load network settings"
+    />
+  )
+  const data = readableData(network)
+  if (!data || data.mode === 'unavailable') return loadError
 
   return (
     <SettingsSection label='Outbound IP addresses'>
-      {isPending ? (
-        <SettingsEmptyState variant='inline'>
-          <span role='status'>Loading network settings…</span>
-        </SettingsEmptyState>
-      ) : error || data?.mode === 'unavailable' ? (
-        <SettingsQueryErrorState
-          error={error}
-          fallback='Could not load network settings'
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
-          variant='inline'
-        />
-      ) : data?.mode === 'gateway' && data.publicIps.length > 0 ? (
-        <div className='flex flex-col gap-3'>
+      {error && loadError}
+      {data?.mode === 'gateway' && data.publicIps.length > 0 ? (
+        <div className='flex flex-col gap-2'>
           <p className='text-caption text-[var(--text-muted)]'>
-            Allowlist every address below for supported HTTPS connections.
+            Allowlist every address below for supported HTTPS connections
           </p>
           <div className='flex flex-col gap-2'>
             {data.publicIps.map((ip) => (
@@ -222,13 +204,15 @@ function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySett
           </div>
         </div>
       ) : data ? (
-        <p role='status' className='text-sm text-[var(--text-muted)]'>
-          {data.mode === 'blocked'
-            ? 'Supported HTTPS connections are paused.'
-            : data.mode === 'gateway'
-              ? 'Your outbound IP addresses aren’t available yet.'
-              : 'Outbound IP addresses are not configured for this organization.'}
-        </p>
+        <div role='status'>
+          <EmptyLine>
+            {data.mode === 'blocked'
+              ? 'Supported HTTPS connections are paused'
+              : data.mode === 'gateway'
+                ? "Your outbound IP addresses aren't available yet"
+                : 'Outbound IP addresses are not configured for this organization'}
+          </EmptyLine>
+        </div>
       ) : null}
     </SettingsSection>
   )

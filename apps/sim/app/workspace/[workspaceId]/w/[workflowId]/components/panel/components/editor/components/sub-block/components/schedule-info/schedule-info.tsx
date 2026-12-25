@@ -1,4 +1,5 @@
 import { Badge } from '@sim/emcn'
+import { formatDayTime } from '@/lib/core/utils/date-display'
 import { describeScheduleDisable } from '@/lib/workflows/schedules/disable-reasons'
 import { parseCronToHumanReadable } from '@/lib/workflows/schedules/utils'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -52,62 +53,36 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
         <div className='space-y-1'>
           <div className='flex flex-wrap items-center gap-2'>
             {isAutoDisabled ? (
-              <Badge
-                variant='outline'
-                className='cursor-pointer'
-                style={{
-                  borderColor: 'var(--warning)',
-                  color: 'var(--warning)',
-                }}
-                onClick={handleRedeploy}
-              >
-                {redeployMutation.isPending ? 'redeploying...' : 'disabled'}
+              <Badge variant='orange' className='cursor-pointer' onClick={handleRedeploy}>
+                {redeployMutation.isPending ? 'Redeploying…' : 'Disabled'}
               </Badge>
             ) : failedCount > 0 ? (
-              <Badge
-                variant='outline'
-                style={{
-                  borderColor: 'var(--warning)',
-                  color: 'var(--warning)',
-                }}
-              >
-                {failedCount} failed
-              </Badge>
+              <Badge variant='orange'>{failedCount} failed</Badge>
             ) : null}
           </div>
           {isAutoDisabled && (
-            <p className='text-caption text-[var(--text-tertiary)]'>
+            <p className='text-caption text-[var(--text-muted)]'>
               {disabledReason
                 ? describeScheduleDisable(disabledReason)
-                : `Turned off by Sim after ${MAX_CONSECUTIVE_FAILURES} consecutive failures.`}
+                : `Turned off by Sim after ${MAX_CONSECUTIVE_FAILURES} consecutive failures`}
             </p>
           )}
           {redeployMutation.isError && (
-            <p className='text-caption text-[var(--text-error)]'>Failed to redeploy. Try again.</p>
+            <p className='text-caption text-[var(--text-error)]'>Couldn't redeploy. Try again.</p>
           )}
         </div>
       )}
 
       {/* Schedule info - only show when active */}
       {!isDisabled && (
-        <div className='text-caption text-[var(--text-tertiary)]'>
+        <div className='text-caption text-[var(--text-muted)]'>
           {schedule?.cronExpression && (
             <span>{parseCronToHumanReadable(schedule.cronExpression, timezone)}</span>
           )}
           {nextRunAt && (
             <>
               {schedule?.cronExpression && <span className='mx-1'>·</span>}
-              <span>
-                Next:{' '}
-                {nextRunAt.toLocaleString('en-US', {
-                  timeZone: timezone,
-                  month: 'short',
-                  day: 'numeric',
-                  hour: 'numeric',
-                  minute: '2-digit',
-                  hour12: true,
-                })}
-              </span>
+              <span>Next: {formatDayTime(nextRunAt, timezone)}</span>
             </>
           )}
         </div>

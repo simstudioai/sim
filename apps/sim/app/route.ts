@@ -33,7 +33,7 @@ const FALLBACK_POLICY =
   "default-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 
 const FALLBACK_HTML =
-  '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sim</title><p>Sim is temporarily unavailable. Please try again shortly.</p><p><a href="/login">Sign in</a></p></html>'
+  '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sim</title><p>Sim is temporarily unavailable. Try again shortly.</p><p><a href="/login">Sign in</a></p></html>'
 
 const warnUnavailable = throttledWarning(logger, 'Website homepage unavailable')
 const warnStale = throttledWarning(logger, 'Serving a stale website homepage')

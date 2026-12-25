@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, focusRingClass, Tooltip } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
 import type { SortDirection, WorkflowGroup } from '@/lib/table'
 import { HeaderLabel } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/headers/header-label'
@@ -20,6 +20,8 @@ interface ColumnHeaderMenuProps {
   schemaLockedReason?: string
   /** Why deleting is unavailable; disables the destructive column row. */
   deleteLockedReason?: string
+  /** Why editing is paused; disables Pin and Hide, which no table lock covers. */
+  editPausedReason?: string
   isRenaming: boolean
   isColumnSelected: boolean
   renameValue: string
@@ -72,6 +74,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
   readOnly,
   schemaLockedReason,
   deleteLockedReason,
+  editPausedReason,
   isRenaming,
   isColumnSelected,
   renameValue,
@@ -165,7 +168,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
 
   const handleDragStart = useCallback(
     (e: React.DragEvent) => {
-      if (readOnly || isRenaming) {
+      if (readOnly || isRenaming || !onDragStart) {
         e.preventDefault()
         return
       }
@@ -180,14 +183,14 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
 
       const ghost = document.createElement('div')
       ghost.textContent = ghostLabel
-      ghost.className = 'text-small'
+      ghost.className = 'text-control'
       ghost.style.cssText =
         'position:absolute;top:-9999px;padding:4px 8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;white-space:nowrap;color:var(--text-primary)'
       document.body.appendChild(ghost)
       e.dataTransfer.setDragImage(ghost, ghost.offsetWidth / 2, ghost.offsetHeight / 2)
       requestAnimationFrame(() => ghost.parentNode?.removeChild(ghost))
 
-      onDragStart?.(column.key)
+      onDragStart(column.key)
     },
     [column.key, column.name, ownGroup, configuredWorkflow, readOnly, isRenaming, onDragStart]
   )
@@ -266,11 +269,11 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
       data-column-drag-group={column.workflowGroupId}
       className={cn(
         'group relative border-r border-b border-[var(--border)] bg-[var(--bg)] p-0 text-left align-middle',
-        stickyLeft !== undefined && 'z-[11]',
+        stickyLeft !== undefined && 'z-11',
         isLastPinned && '[box-shadow:2px_0_0_0_var(--border)]'
       )}
       style={stickyLeft !== undefined ? { position: 'sticky', left: stickyLeft } : undefined}
-      draggable={!readOnly && !isRenaming}
+      draggable={!readOnly && !isRenaming && Boolean(onDragStart)}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragOver={handleDragOver}
@@ -279,7 +282,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
       onContextMenu={handleContextMenu}
     >
       {/* Selection tint as a separate overlay so the th's opaque `--bg` stays
-          intact — `bg-[rgba(...)]` would otherwise replace `bg-[var(--bg)]`,
+          intact — a translucent `bg-*` would otherwise replace `bg-[var(--bg)]`,
           letting the sticky thead leak rows from below through it. */}
       {isColumnSelected && (
         <div
@@ -305,7 +308,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
               if (e.key === 'Escape') onRenameCancel()
             }}
             onBlur={onRenameSubmit}
-            className='ml-1.5 min-w-0 flex-1 border-0 bg-transparent p-0 text-small text-[var(--text-primary)] outline-hidden focus:ring-0 focus:outline-hidden'
+            className='ml-1.5 min-w-0 flex-1 border-0 bg-transparent p-0 text-control text-[var(--text-primary)] outline-hidden focus:ring-0 focus:outline-hidden'
           />
         </div>
       ) : readOnly ? (
@@ -318,14 +321,17 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
           />
           <HeaderLabel
             label={column.workflowGroupId ? column.headerLabel : column.name}
-            className='ml-1.5 text-small text-[var(--text-primary)]'
+            className='ml-1.5 text-control text-[var(--text-primary)]'
           />
         </div>
       ) : (
         <div className='flex size-full min-w-0 items-center'>
           <button
             type='button'
-            className='flex min-w-0 flex-1 cursor-pointer items-center px-2 py-[7px] outline-hidden'
+            className={cn(
+              'flex min-w-0 flex-1 cursor-pointer items-center px-2 py-[7px]',
+              focusRingClass
+            )}
             onClick={handleHeaderClick}
             onMouseEnter={opensWorkflowSidebar ? prefetchWorkflowSidebarBody : undefined}
             onFocus={opensWorkflowSidebar ? prefetchWorkflowSidebarBody : undefined}
@@ -339,18 +345,26 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
             />
             <HeaderLabel
               label={column.workflowGroupId ? column.headerLabel : column.name}
-              className='ml-1.5 text-small text-[var(--text-primary)]'
+              className='ml-1.5 text-control text-[var(--text-primary)]'
             />
           </button>
-          <button
-            type='button'
-            className='flex h-full shrink-0 cursor-pointer items-center pr-2.5 pl-0.5 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--text-primary)] max-md:min-w-8 max-md:justify-center max-md:opacity-100 pointer-coarse:opacity-100'
-            onClick={handleChevronClick}
-            draggable={false}
-            aria-label='Column options'
-          >
-            <ChevronDown className='size-[10px] shrink-0' />
-          </button>
+          <Tooltip.Root>
+            <Tooltip.Trigger asChild>
+              <button
+                type='button'
+                className={cn(
+                  'flex h-full shrink-0 cursor-pointer items-center pr-2.5 pl-0.5 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100 hover:text-[var(--text-primary)] focus-visible:opacity-100 max-md:min-w-8 max-md:justify-center max-md:opacity-100 pointer-coarse:opacity-100',
+                  focusRingClass
+                )}
+                onClick={handleChevronClick}
+                draggable={false}
+                aria-label='Column options'
+              >
+                <ChevronDown className='size-3.5 shrink-0' />
+              </button>
+            </Tooltip.Trigger>
+            <Tooltip.Content>Column options</Tooltip.Content>
+          </Tooltip.Root>
           <ColumnOptionsMenu
             open={menuOpen}
             onOpenChange={setMenuOpen}
@@ -360,6 +374,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
             onOpenConfig={onOpenConfig}
             schemaLockedReason={schemaLockedReason}
             deleteLockedReason={deleteLockedReason}
+            editPausedReason={editPausedReason}
             onInsertLeft={onInsertLeft}
             onInsertRight={onInsertRight}
             onDeleteColumn={onDeleteColumn}
@@ -375,7 +390,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
         </div>
       )}
       <div
-        className='absolute top-0 -right-[3px] z-[1] hidden h-full w-[6px] cursor-col-resize md:block'
+        className='absolute top-0 -right-[3px] z-1 hidden h-full w-[6px] cursor-col-resize md:block'
         draggable={false}
         onDragStart={(e) => e.stopPropagation()}
         onPointerDown={handleResizePointerDown}

@@ -3,8 +3,6 @@
 import { Children, type ComponentProps, type ReactNode } from 'react'
 import {
   Avatar,
-  ChipButtonGroup,
-  ChipButtonGroupItem,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -12,9 +10,10 @@ import {
   ChipModalFooter,
   type ChipModalFooterAction,
   ChipModalHeader,
+  ChipSwitch,
   OverflowText,
 } from '@sim/emcn'
-import { Send } from '@sim/emcn/icons'
+import { UserPlus } from '@sim/emcn/icons'
 
 /** What is being shared; names the dialog ("Share file"). */
 export type ShareDialogKind = 'file' | 'meeting' | 'secret' | 'integration' | 'skill'
@@ -65,7 +64,7 @@ export function ShareDialog({
       srTitle={`Share ${name}`}
       dismissDisabled={pending}
     >
-      <ChipModalHeader icon={Send} onClose={onClose}>
+      <ChipModalHeader icon={UserPlus} onClose={onClose}>
         Share {kind}
       </ChipModalHeader>
       <ChipModalBody>
@@ -93,20 +92,16 @@ export function ShareDialogAddPeople(
 
 interface ShareDialogPeopleProps {
   loading?: boolean
-  /** {@link ShareDialogPerson} rows. With none and not loading, the section is hidden. */
+  /** {@link ShareDialogPerson} rows. The section is hidden while loading or with none. */
   children?: ReactNode
 }
 
 /** The "People with access" list. */
 export function ShareDialogPeople({ loading = false, children }: ShareDialogPeopleProps) {
-  if (!loading && Children.toArray(children).length === 0) return null
+  if (loading || Children.toArray(children).length === 0) return null
   return (
     <ChipModalField type='custom' title='People with access'>
-      {loading ? (
-        <p className='text-sm text-[var(--text-muted)]'>Loading…</p>
-      ) : (
-        <ul className='flex flex-col gap-2'>{children}</ul>
-      )}
+      <ul className='flex flex-col gap-2'>{children}</ul>
     </ChipModalField>
   )
 }
@@ -131,10 +126,10 @@ export function ShareDialogPerson({
 }: ShareDialogPersonProps) {
   return (
     <li className='flex flex-col gap-1'>
-      <div className='flex items-center gap-2.5'>
+      <div className='flex items-center gap-2'>
         <Avatar size='sm' name={name} src={image} aria-hidden />
         <div className='flex min-w-0 flex-1 flex-col'>
-          <OverflowText label={name} className='text-sm text-[var(--text-body)]' />
+          <OverflowText label={name} className='text-sm text-[var(--text-primary)]' />
           <OverflowText label={email} className='text-caption text-[var(--text-muted)]' />
         </div>
         {actions}
@@ -168,22 +163,13 @@ export function ShareDialogAccess<T extends string>({
   return (
     <ChipModalField type='custom' title='General access' hint={hint}>
       {(aria) => (
-        <ChipButtonGroup
+        <ChipSwitch
           {...aria}
           value={value}
-          onValueChange={(next) => {
-            const option = options.find((each) => each.value === next)
-            if (option) onValueChange(option.value)
-          }}
-          aria-label='General access'
+          onChange={onValueChange}
           disabled={disabled}
-        >
-          {options.map((option) => (
-            <ChipButtonGroupItem key={option.value} value={option.value}>
-              {option.label}
-            </ChipButtonGroupItem>
-          ))}
-        </ChipButtonGroup>
+          options={options}
+        />
       )}
     </ChipModalField>
   )

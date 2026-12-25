@@ -253,6 +253,7 @@ async function readLogsWithDatabase(
         .limit(fetchSize)
 
   const jobConditions: SQL[] = [eq(jobExecutionLogs.workspaceId, p.workspaceId)]
+  const jobTitle = sql<string | null>`${jobExecutionLogs.executionData}->'trigger'->>'source'`
   let jobFilterConditions: SQL[] = jobConditions
 
   if (includeJobLogs) {
@@ -291,8 +292,12 @@ async function readLogsWithDatabase(
       jobConditions.push(lte(jobExecutionLogs.startedAt, new Date(p.endDate)))
     }
 
+    // As for runs: the run ID or the name the list shows, which for a job is its title.
     if (p.search) {
-      jobConditions.push(sql`${jobExecutionLogs.executionId} ILIKE ${`%${p.search}%`}`)
+      const searchTerm = `%${p.search}%`
+      jobConditions.push(
+        sql`(${jobExecutionLogs.executionId} ILIKE ${searchTerm} OR ${jobTitle} ILIKE ${searchTerm})`
+      )
     }
     if (p.executionId) {
       jobConditions.push(eq(jobExecutionLogs.executionId, p.executionId))
@@ -350,7 +355,7 @@ async function readLogsWithDatabase(
             totalDurationMs: jobExecutionLogs.totalDurationMs,
             cost: jobExecutionLogs.cost,
             createdAt: jobExecutionLogs.createdAt,
-            jobTitle: sql<string | null>`${jobExecutionLogs.executionData}->'trigger'->>'source'`,
+            jobTitle,
             sortValue: sql<unknown>`${jobSortExpr}`.as('sort_value'),
           })
           .from(jobExecutionLogs)
@@ -507,12 +512,14 @@ async function readLogsWithDatabase(
           eq(pausedExecutions.executionId, workflowExecutionLogs.executionId)
         )
       : workflowCountBase
-    const workflowCountWithFilters = hasWorkflowSpecificFilters
-      ? workflowCountWithPauses.leftJoin(
-          workflow,
-          eq(workflowExecutionLogs.workflowId, workflow.id)
-        )
-      : workflowCountWithPauses
+    // The plain-text search also matches the workflow's name, so it needs the join too.
+    const workflowCountWithFilters =
+      hasWorkflowSpecificFilters || p.search
+        ? workflowCountWithPauses.leftJoin(
+            workflow,
+            eq(workflowExecutionLogs.workflowId, workflow.id)
+          )
+        : workflowCountWithPauses
     const workflowCountQuery = workflowCountWithFilters.where(and(...workflowFilterConditions))
     const jobCountQuery = includeJobLogs
       ? database

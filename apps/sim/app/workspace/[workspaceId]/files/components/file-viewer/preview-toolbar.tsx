@@ -1,5 +1,12 @@
+'use client'
+
 import { Chip, cn } from '@sim/emcn'
 import { ChevronLeft, ChevronRight, RefreshCw, ZoomIn, ZoomOut } from '@sim/emcn/icons'
+import {
+  FileControls,
+  useFileControlsHosted,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
+import { FindChip } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-find'
 
 interface PreviewNavigationControls {
   current: number
@@ -21,12 +28,26 @@ interface PreviewZoomControls {
 }
 
 interface PreviewToolbarProps {
+  /** Opens the file's find, as Cmd/Ctrl+F does. */
+  onFind?: () => void
   navigation?: PreviewNavigationControls
   zoom?: PreviewZoomControls
   className?: string
 }
 
-export function PreviewToolbar({ navigation, zoom, className }: PreviewToolbarProps) {
+/** The file's find, page and zoom controls: in the host's bar when it has one, else a line of their own. */
+export function PreviewToolbar({ onFind, navigation, zoom, className }: PreviewToolbarProps) {
+  const hosted = useFileControlsHosted()
+  const find = onFind && <FindChip onOpen={onFind} />
+  if (hosted) {
+    return (
+      <FileControls>
+        {find}
+        {navigation && <PreviewNavigationControls {...navigation} />}
+        {zoom && <PreviewZoomControls {...zoom} />}
+      </FileControls>
+    )
+  }
   return (
     <div
       className={cn(
@@ -35,6 +56,7 @@ export function PreviewToolbar({ navigation, zoom, className }: PreviewToolbarPr
       )}
     >
       <div className='flex items-center gap-1'>
+        {find}
         {navigation && <PreviewNavigationControls {...navigation} />}
       </div>
       <div className='flex items-center gap-1 max-md:ml-auto'>
@@ -61,7 +83,7 @@ function PreviewNavigationControls({
         disabled={!canPrevious}
         aria-label={`Previous ${label}`}
       />
-      <span className='min-w-[4.5rem] text-center text-sm text-[var(--text-body)]'>
+      <span className='min-w-[4.5rem] text-center text-sm text-[var(--text-primary)]'>
         {total > 0 ? `${current} / ${total}` : '0 / 0'}
       </span>
       <Chip
@@ -90,7 +112,9 @@ function PreviewZoomControls({
         </Chip>
       )}
       <Chip leftIcon={ZoomOut} onClick={onZoomOut} disabled={!canZoomOut} aria-label='Zoom out' />
-      <span className='min-w-[3.25rem] text-center text-sm text-[var(--text-body)]'>{label}</span>
+      <span className='min-w-[3.25rem] text-center text-sm text-[var(--text-primary)]'>
+        {label}
+      </span>
       <Chip leftIcon={ZoomIn} onClick={onZoomIn} disabled={!canZoomIn} aria-label='Zoom in' />
     </>
   )

@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
+import { toastError } from '@/lib/api/client/error-toast'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { OrganizationChat } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chats'
+import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
 import { useChatSelection } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-chat-selection'
-import { useFlyoutInlineRename } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-flyout-inline-rename'
 import { useHoverMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-hover-menu'
 import {
   MothershipChatDeleteError,
@@ -17,6 +16,7 @@ import {
   useSetMothershipChatPinned,
 } from '@/hooks/queries/mothership-chats'
 import { useContextMenu } from '@/hooks/use-context-menu'
+import { useInlineRename } from '@/hooks/use-inline-rename'
 import { useFolderStore } from '@/stores/folders/store'
 
 interface UseOrganizationChatActionsProps {
@@ -52,13 +52,12 @@ export function useOrganizationChatActions({
     menuSelection?.chatIds.length === 1
       ? chats.find((chat) => chat.id === menuSelection.chatId)
       : undefined
-  const rename = useFlyoutInlineRename({
-    itemType: 'chat',
+  const rename = useInlineRename({
     onSave: async (chatId, title) => {
       try {
         await renameChat({ chatId, title })
       } catch (error) {
-        toast.error(getErrorMessage(error, 'Failed to rename chat'))
+        toastError("Couldn't rename chat", error)
         throw error
       }
     },
@@ -132,8 +131,8 @@ export function useOrganizationChatActions({
       if (current) {
         const routes = organizationRoutes(organizationId)
         router.push(
-          current.href.startsWith(`${routes.search}/`)
-            ? `${routes.search}?mode=assistant`
+          current.href.startsWith(`${routes.searchChats}/`)
+            ? serializeOrganizationHome(routes.home, { mode: 'assistant' })
             : routes.home
         )
       }
@@ -150,7 +149,10 @@ export function useOrganizationChatActions({
           setChatIdsToDelete((ids) => ids.filter((id) => !deletedIds.has(id)))
           redirectIfDeleted(error.deletedChatIds)
         }
-        toast.error(error.message)
+        toastError(
+          chatsToDelete.length === 1 ? "Couldn't delete chat" : "Couldn't delete chats",
+          error
+        )
       },
     }
     if (chatsToDelete.length === 1) {
@@ -173,33 +175,36 @@ export function useOrganizationChatActions({
   ])
 
   const startRename = useCallback(() => {
-    if (chatId && chatName !== undefined) rename.startRename({ id: chatId, name: chatName })
+    if (chatId && chatName !== undefined) rename.startRename(chatId, chatName)
   }, [chatId, chatName, rename.startRename])
 
   const togglePin = useCallback(() => {
     if (!chatId) return
-    pinChat({ chatId, pinned: !chatPinned }, { onError: (error) => toast.error(error.message) })
+    pinChat(
+      { chatId, pinned: !chatPinned },
+      {
+        onError: (error) =>
+          toastError(chatPinned ? "Couldn't unpin chat" : "Couldn't pin chat", error),
+      }
+    )
   }, [chatId, chatPinned, pinChat])
 
   const markRead = useCallback(() => {
-    if (chatId) readChat(chatId, { onError: (error) => toast.error(error.message) })
+    if (!chatId) return
+    readChat(chatId, {
+      onError: (error) => toastError("Couldn't mark chat as read", error),
+    })
   }, [chatId, readChat])
 
   const markUnread = useCallback(() => {
-    if (chatId) unreadChat(chatId, { onError: (error) => toast.error(error.message) })
+    if (!chatId) return
+    unreadChat(chatId, {
+      onError: (error) => toastError("Couldn't mark chat as unread", error),
+    })
   }, [chatId, unreadChat])
 
   const openInNewTab = useCallback(() => {
     if (chatHref) window.open(chatHref, '_blank', 'noopener,noreferrer')
-  }, [chatHref])
-
-  const copyLink = useCallback(async () => {
-    if (!chatHref) return
-    try {
-      await navigator.clipboard.writeText(new URL(chatHref, window.location.origin).href)
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to copy link'))
-    }
   }, [chatHref])
 
   return {
@@ -224,6 +229,5 @@ export function useOrganizationChatActions({
     markRead,
     markUnread,
     openInNewTab,
-    copyLink,
   }
 }

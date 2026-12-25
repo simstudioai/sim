@@ -13,6 +13,7 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { Globe } from '@sim/emcn/icons'
+import { formatDayTime } from '@/lib/core/utils/date-display'
 import { ResourceMention } from '@/app/workspace/[workspaceId]/home/components/message-content/components/resource-mention'
 
 interface PageContextProps {
@@ -30,13 +31,13 @@ export function PageContext({ snapshot, onRemove, label }: PageContextProps) {
 
   return (
     <span
-      className='ph-no-capture inline-flex max-w-[min(220px,100%)] min-w-0 align-middle'
+      className='ph-no-capture inline-flex max-w-60 min-w-0 align-middle'
       role={onRemove ? 'group' : undefined}
       aria-label={onRemove ? 'Page attached to next message' : undefined}
     >
       <ResourceMention
         variant={onRemove ? 'field' : 'mono'}
-        icon={<Globe className='size-[12px] shrink-0 text-[var(--text-icon)]' />}
+        icon={<Globe className='size-3.5 shrink-0 text-[var(--text-icon)]' />}
         title={
           label ??
           `${snapshot.kind === 'selection' ? `Selection · ${title}` : title}${snapshot.truncated ? ' · Partial' : ''}`
@@ -56,37 +57,34 @@ export function PageContext({ snapshot, onRemove, label }: PageContextProps) {
         <ChipModalHeader onClose={() => setOpen(false)}>{title}</ChipModalHeader>
         <ChipModalBody>
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <ChipLink
-              href={snapshot.url}
-              target='_blank'
-              rel='noopener noreferrer'
-              title={snapshot.url}
-            >
+            <ChipLink href={snapshot.url} target='_blank' rel='noopener noreferrer'>
               {hostname}
             </ChipLink>
-            <time className='text-caption text-[var(--text-muted)]' dateTime={snapshot.capturedAt}>
-              {new Date(snapshot.capturedAt).toLocaleString(undefined, {
-                dateStyle: 'short',
-                timeStyle: 'short',
-              })}
+            <time
+              className='text-caption leading-4.5 text-[var(--text-muted)]'
+              dateTime={snapshot.capturedAt}
+            >
+              {formatDayTime(snapshot.capturedAt)}
             </time>
           </div>
           {snapshot.truncated && (
-            <p className='text-caption text-[var(--text-muted)]'>Some page text was left out.</p>
+            <p className='text-caption leading-4.5 text-[var(--text-muted)]'>
+              Some page text was left out
+            </p>
           )}
           <pre
             ref={setPreview}
             {...scrollFadeAttributes(edges)}
             className={cn(
-              'max-h-[50dvh] overflow-auto py-3 font-sans text-small break-words whitespace-pre-wrap',
+              'max-h-[50dvh] overflow-auto py-3 font-sans text-sm break-words whitespace-pre-wrap',
               scrollFadeClass
             )}
           >
             {snapshot.text}
           </pre>
           {onRemove && (
-            <p className='text-caption text-[var(--text-muted)]'>
-              Saved in this chat when you send your message.
+            <p className='text-caption leading-4.5 text-[var(--text-muted)]'>
+              Saved in this chat when you send your message
             </p>
           )}
         </ChipModalBody>

@@ -1,5 +1,3 @@
-import { toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import {
   hashKey,
   type InfiniteData,
@@ -12,6 +10,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
+import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts'
 import {
@@ -387,7 +386,7 @@ export function useUpdateOrganizationMember() {
       })
     },
     onError: (error) => {
-      toast.error('Failed to update member', { description: getErrorMessage(error, 'Try again.') })
+      toastError("Couldn't update member", error)
     },
     onSettled: (_data, _error, variables) => {
       if (variables.seatClass !== undefined) {
@@ -574,9 +573,7 @@ export function useUpdateInvitation() {
       })
     },
     onError: (error) => {
-      toast.error('Failed to update invitation', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
+      toastError("Couldn't update invitation", error)
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
@@ -611,11 +608,6 @@ export function useCancelInvitation() {
         query: {},
       })
     },
-    onError: (error) => {
-      toast.error('Failed to revoke invitation', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
-    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -647,11 +639,6 @@ export function useResendInvitation() {
     mutationFn: async ({ invitationId }: ResendInvitationParams) => {
       return requestJson(resendInvitationContract, {
         params: { id: invitationId },
-      })
-    },
-    onError: (error) => {
-      toast.error('Failed to resend invitation', {
-        description: getErrorMessage(error, 'Try again.'),
       })
     },
     onSettled: (_data, _error, variables) => {

@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Button, Tooltip } from '@sim/emcn'
+import { Chip, FieldError, Popover, PopoverAnchor, PopoverContent } from '@sim/emcn'
 import type { TableRow as TableRowType } from '@/lib/table'
 import { columnTypeOf } from '@/lib/table/column-types'
 import { useTimezone } from '@/hooks/queries/general-settings'
@@ -29,10 +29,12 @@ interface ExpandedCellPopoverProps {
 
 const EXPANDED_CELL_MIN_WIDTH = 420
 const EXPANDED_CELL_HEIGHT = 280
+const VIEWPORT_PAD = 8
 
 /**
- * Anchored cell editor. Floats over the double-clicked cell, minimum width
- * {@link EXPANDED_CELL_MIN_WIDTH}, fixed height, internally scrollable.
+ * Anchored cell editor: an emcn popover over the double-clicked cell, minimum width
+ * {@link EXPANDED_CELL_MIN_WIDTH}, fixed height, internally scrollable. Escape and a click
+ * outside close it; so does scrolling the table.
  */
 export function ExpandedCellPopover({
   expandedCell,
@@ -44,9 +46,9 @@ export function ExpandedCellPopover({
   saveBlockedReason,
   scrollContainer,
 }: ExpandedCellPopoverProps) {
-  const rootRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const [rect, setRect] = useState<{ top: number; left: number; width: number } | null>(null)
+  const cellRef = useRef<HTMLElement | null>(null)
+  const [cellRect, setCellRect] = useState<{ width: number; height: number } | null>(null)
 
   const target = useMemo(() => {
     if (!expandedCell) return null
@@ -86,44 +88,20 @@ export function ExpandedCellPopover({
   }, [target])
 
   useLayoutEffect(() => {
-    if (!expandedCell || !target) {
-      setRect(null)
-      return
-    }
-    const selector = `[data-table-scroll] [data-row-id="${target.row.id}"][data-col="${target.colIndex}"]`
-    const el = document.querySelector<HTMLElement>(selector)
+    const selector = target
+      ? `[data-table-scroll] [data-row-id="${target.row.id}"][data-col="${target.colIndex}"]`
+      : null
+    const el = expandedCell && selector ? document.querySelector<HTMLElement>(selector) : null
+    cellRef.current = el
     if (!el) {
-      setRect(null)
+      setCellRect(null)
       return
     }
     const r = el.getBoundingClientRect()
-    setRect({ top: r.top, left: r.left, width: r.width })
-    // Focus textarea on open so typing works immediately.
-    requestAnimationFrame(() => textareaRef.current?.focus())
+    setCellRect({ width: r.width, height: r.height })
   }, [expandedCell, target])
 
   const onCloseEvent = useEffectEvent(onClose)
-
-  useEffect(() => {
-    if (!expandedCell) return
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        onCloseEvent()
-      }
-    }
-    const handleMouseDown = (e: MouseEvent) => {
-      if (!rootRef.current) return
-      if (rootRef.current.contains(e.target as Node)) return
-      onCloseEvent()
-    }
-    window.addEventListener('keydown', handleKey)
-    window.addEventListener('mousedown', handleMouseDown)
-    return () => {
-      window.removeEventListener('keydown', handleKey)
-      window.removeEventListener('mousedown', handleMouseDown)
-    }
-  }, [expandedCell])
 
   // Close on table scroll — re-anchoring mid-scroll is more jarring than dismissing.
   useEffect(() => {
@@ -133,69 +111,61 @@ export function ExpandedCellPopover({
     return () => scrollContainer.removeEventListener('scroll', handler)
   }, [expandedCell, scrollContainer])
 
-  if (!expandedCell || !target || !rect) return null
+  if (!expandedCell || !target || !cellRect) return null
 
-  const VIEWPORT_PAD = 8
   const width = Math.min(
-    Math.max(rect.width, EXPANDED_CELL_MIN_WIDTH),
+    Math.max(cellRect.width, EXPANDED_CELL_MIN_WIDTH),
     window.innerWidth - VIEWPORT_PAD * 2
   )
-  // Clamp to viewport. Prefer anchoring at the cell's left edge; if the popover
-  // would overflow right, align its right edge with the cell's right edge
-  // (mirroring Radix/menu flip behavior). Same idea for bottom-of-viewport.
-  const cellRight = rect.left + rect.width
-  const overflowsRight = rect.left + width > window.innerWidth - VIEWPORT_PAD
-  const left = Math.min(
-    window.innerWidth - width - VIEWPORT_PAD,
-    Math.max(VIEWPORT_PAD, overflowsRight ? cellRight - width : rect.left)
-  )
-  const overflowsBottom = rect.top + EXPANDED_CELL_HEIGHT > window.innerHeight - VIEWPORT_PAD
-  const top = overflowsBottom
-    ? Math.max(VIEWPORT_PAD, window.innerHeight - EXPANDED_CELL_HEIGHT - VIEWPORT_PAD)
-    : rect.top
 
   return (
-    <div
-      ref={rootRef}
-      role='dialog'
-      aria-label={`Expanded view of ${target.column.name}`}
-      className='fixed z-50 flex flex-col overflow-hidden rounded-md border border-[var(--border-1)] bg-[var(--bg)] shadow-md'
-      style={{ top, left, width, height: EXPANDED_CELL_HEIGHT }}
-    >
-      {isEditable ? (
-        <ExpandedCellEditor
-          key={`${expandedCell.rowId}:${expandedCell.columnKey ?? expandedCell.columnName}`}
-          initialValue={
-            target.column.type === 'date'
-              ? storageToDisplay(formatValueForInput(target.value, 'date'), { seconds: true })
-              : formatValueForInput(target.value, target.column.type)
-          }
-          column={target.column}
-          rowId={target.row.id}
-          onSave={onSave}
-          saveBlockedReason={saveBlockedReason}
-          onClose={onClose}
-          textareaRef={textareaRef}
-        />
-      ) : (
-        <>
-          <div className='min-h-0 flex-1 overflow-auto px-2.5 py-2'>
-            {displayText ? (
-              <pre className='font-sans text-small break-words whitespace-pre-wrap text-[var(--text-primary)]'>
-                {displayText}
-              </pre>
-            ) : (
-              <span className='text-small text-[var(--text-tertiary)]'>(empty)</span>
-            )}
-          </div>
-          <div className='flex items-center justify-end border-t border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
-            <Button variant='ghost' size='sm' onClick={onClose}>
-              Close
-            </Button>
-          </div>
-        </>
-      )}
-    </div>
+    <Popover open onOpenChange={(open) => !open && onClose()}>
+      <PopoverAnchor virtualRef={cellRef} />
+      <PopoverContent
+        aria-label={`Expanded view of ${target.column.name}`}
+        // Opens over the cell, its top edge on the cell's, then flips and shifts to stay on screen.
+        sideOffset={-cellRect.height}
+        collisionPadding={VIEWPORT_PAD}
+        maxHeight={EXPANDED_CELL_HEIGHT}
+        style={{ width, height: EXPANDED_CELL_HEIGHT }}
+        className='overflow-hidden p-0'
+        onOpenAutoFocus={() => textareaRef.current?.focus()}
+      >
+        {isEditable ? (
+          <ExpandedCellEditor
+            key={`${expandedCell.rowId}:${expandedCell.columnKey ?? expandedCell.columnName}`}
+            initialValue={
+              target.column.type === 'date'
+                ? storageToDisplay(formatValueForInput(target.value, 'date'), { seconds: true })
+                : formatValueForInput(target.value, target.column.type)
+            }
+            column={target.column}
+            rowId={target.row.id}
+            onSave={onSave}
+            saveBlockedReason={saveBlockedReason}
+            onClose={onClose}
+            textareaRef={textareaRef}
+          />
+        ) : (
+          <>
+            <div className='min-h-0 grow basis-0 overflow-auto px-2.5 py-2'>
+              {displayText ? (
+                <pre className='font-sans text-control break-words whitespace-pre-wrap text-[var(--text-primary)]'>
+                  {displayText}
+                </pre>
+              ) : (
+                <span className='text-control text-[var(--text-muted)]'>(empty)</span>
+              )}
+            </div>
+            <div className='flex items-center justify-end border-t border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
+              <Chip size='sm' onClick={onClose}>
+                Close
+              </Chip>
+            </div>
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -275,43 +245,25 @@ function ExpandedCellEditor({
         }}
         onKeyDown={handleTextareaKeyDown}
         readOnly={Boolean(saveBlockedReason)}
-        className='min-h-0 flex-1 resize-none bg-transparent px-2.5 py-2 font-sans text-small text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] max-md:pointer-coarse:text-md'
+        className='min-h-0 grow basis-0 resize-none bg-transparent px-2.5 py-2 font-sans text-control text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] max-md:pointer-coarse:text-md'
         spellCheck={false}
         autoCorrect='off'
       />
-      <div className='flex items-center justify-between border-t border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
-        {parseError ? (
-          <span className='text-caption text-[var(--text-error)]'>{parseError}</span>
-        ) : saveBlockedReason ? (
-          // Saving is refused, so the ↵ half of the shortcut hint would be a lie.
-          <span className='text-caption text-[var(--text-tertiary)]'>
-            <kbd className='font-mono'>esc</kbd> close
-          </span>
-        ) : (
-          <span className='text-caption text-[var(--text-tertiary)]'>
-            <kbd className='font-mono'>↵</kbd> save · <kbd className='font-mono'>esc</kbd> cancel
-          </span>
-        )}
-        <div className='flex items-center gap-1.5'>
-          <Button variant='ghost' size='sm' onClick={onClose}>
+      <div className='flex items-center gap-2 border-t border-[var(--border)] bg-[var(--surface-2)] px-2 py-1.5'>
+        <FieldError>{parseError}</FieldError>
+        <div className='ml-auto flex items-center gap-1.5'>
+          <Chip size='sm' onClick={onClose}>
             Cancel
-          </Button>
-          {saveBlockedReason ? (
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <span className='inline-flex'>
-                  <Button size='sm' variant='primary' disabled>
-                    Save
-                  </Button>
-                </span>
-              </Tooltip.Trigger>
-              <Tooltip.Content>{saveBlockedReason}</Tooltip.Content>
-            </Tooltip.Root>
-          ) : (
-            <Button size='sm' variant='primary' onClick={handleSave}>
-              Save
-            </Button>
-          )}
+          </Chip>
+          <Chip
+            variant='primary'
+            size='sm'
+            disabled={Boolean(saveBlockedReason)}
+            disabledReason={saveBlockedReason}
+            onClick={handleSave}
+          >
+            Save
+          </Chip>
         </div>
       </div>
     </>

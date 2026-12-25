@@ -1,7 +1,7 @@
 'use client'
 
 import { memo } from 'react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@sim/emcn'
+import { PositionedMenu } from '@sim/emcn'
 import { FolderPlus, Plus } from '@sim/emcn/icons'
 
 interface KnowledgeListContextMenuProps {
@@ -10,8 +10,9 @@ interface KnowledgeListContextMenuProps {
   onClose: () => void
   onAddKnowledgeBase?: () => void
   onAddFolder?: () => void
-  disableAdd?: boolean
   disableAddFolder?: boolean
+  /** Set while the connection pauses editing: every item stays, disabled with this reason. */
+  editPausedReason?: string
 }
 
 /**
@@ -24,46 +25,30 @@ export const KnowledgeListContextMenu = memo(function KnowledgeListContextMenu({
   onClose,
   onAddKnowledgeBase,
   onAddFolder,
-  disableAdd = false,
   disableAddFolder = false,
+  editPausedReason,
 }: KnowledgeListContextMenuProps) {
   return (
-    <DropdownMenu open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <div
-          style={{
-            position: 'fixed',
-            left: `${position.x}px`,
-            top: `${position.y}px`,
-            width: '1px',
-            height: '1px',
-            pointerEvents: 'none',
-          }}
-          tabIndex={-1}
-          aria-hidden
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align='start'
-        side='bottom'
-        sideOffset={4}
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        {/* New folder, New base — the order the page header presents them once
-            `orderHeaderActions` has pinned the primary action last. */}
-        {onAddFolder && (
-          <DropdownMenuItem disabled={disableAddFolder} onSelect={onAddFolder}>
-            <FolderPlus />
-            New folder
-          </DropdownMenuItem>
-        )}
-        {onAddKnowledgeBase && (
-          <DropdownMenuItem disabled={disableAdd} onSelect={onAddKnowledgeBase}>
-            <Plus />
-            New base
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      actions={() => [
+        onAddFolder && {
+          label: 'New folder',
+          icon: FolderPlus,
+          disabled: Boolean(editPausedReason) || disableAddFolder,
+          disabledReason: editPausedReason,
+          onSelect: onAddFolder,
+        },
+        onAddKnowledgeBase && {
+          label: 'New knowledge base',
+          icon: Plus,
+          disabled: Boolean(editPausedReason),
+          disabledReason: editPausedReason,
+          onSelect: onAddKnowledgeBase,
+        },
+      ]}
+    />
   )
 })

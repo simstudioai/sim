@@ -398,12 +398,6 @@ export const IAMBlock: BlockConfig = {
         '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ec2.amazonaws.com"},"Action":"sts:AssumeRole"}]}',
       condition: { field: 'operation', value: 'create_role' },
       required: { field: 'operation', value: 'create_role' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an AWS IAM trust policy JSON document. The policy should use Version "2012-10-17" and contain a Statement array with Effect, Principal, and Action fields. Return ONLY the JSON - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'groupName',
@@ -643,12 +637,6 @@ export const IAMBlock: BlockConfig = {
       placeholder: 's3:GetObject,ec2:DescribeInstances',
       condition: { field: 'operation', value: 'simulate_principal_policy' },
       required: { field: 'operation', value: 'simulate_principal_policy' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of AWS IAM action names to simulate (e.g., s3:GetObject,ec2:DescribeInstances,iam:ListUsers). Return ONLY the comma-separated list - no explanations, no extra text.',
-        placeholder: 'Describe the actions you want to check',
-      },
     },
     {
       id: 'resourceArns',
@@ -668,13 +656,6 @@ export const IAMBlock: BlockConfig = {
       condition: { field: 'operation', value: 'simulate_principal_policy' },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of AWS IAM simulation context entries. Each element must have contextKeyName (a full condition context key such as aws:SourceIp), contextKeyValues (an array of strings), and contextKeyType (one of string, stringList, numeric, numericList, boolean, booleanList, ip, ipList, binary, binaryList, date, dateList). Return ONLY the JSON array - no explanations, no extra text.',
-        generationType: 'json-array',
-        placeholder: 'Describe the request conditions to simulate, e.g. "from IP 203.0.113.10"',
-      },
     },
     {
       id: 'pathPrefix',

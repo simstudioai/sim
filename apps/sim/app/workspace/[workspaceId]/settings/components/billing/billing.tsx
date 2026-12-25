@@ -1,24 +1,27 @@
 'use client'
+import { useState } from 'react'
 import {
-  ArrowRight,
+  ActivityRow,
   Badge,
   Chip,
+  ChipConfirmModal,
   ChipLink,
-  chipVariants,
-  cn,
   Credit,
-  Label,
   OverflowText,
-  Skeleton,
   Switch,
   toast,
-  Tooltip,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
-import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { toastError } from '@/lib/api/client/error-toast'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import { useSession, useSubscription } from '@/lib/auth/client'
 import { ON_DEMAND_UNLIMITED, USAGE_UNAVAILABLE_MESSAGE } from '@/lib/billing/constants'
 import { formatCreditCost } from '@/lib/billing/credits/conversion'
@@ -50,7 +53,6 @@ import { getBaseUrl } from '@/lib/core/utils/urls'
 import { AwsMarketplaceSubscriptionSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/aws-marketplace-subscription-section/aws-marketplace-subscription-section'
 import { CreditUsageSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/credit-usage-section/credit-usage-section'
 import { EnterprisePaymentMethodRow } from '@/app/workspace/[workspaceId]/settings/components/billing/components/enterprise-payment-method-row/enterprise-payment-method-row'
-import { EnterpriseSeatsSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/enterprise-seats-section/enterprise-seats-section'
 import {
   SponsoredBadge,
   SponsoredExplorePlansChip,
@@ -62,10 +64,7 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/billing/components/sponsorship/sponsorship'
 import { UsageLimitField } from '@/app/workspace/[workspaceId]/settings/components/billing/components/usage-limit-field/usage-limit-field'
 import { getSubscriptionPermissions } from '@/app/workspace/[workspaceId]/settings/components/billing/subscription-permissions'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import { RESOURCE_ROW_ARROW_CLASSES } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { SeatsSection } from '@/app/workspace/[workspaceId]/settings/components/seats-section'
 import { useAwsMarketplaceBilling } from '@/hooks/queries/aws-marketplace'
 import {
   useBillingUsageNotifications,
@@ -96,10 +95,15 @@ const INVOICE_STATUS_BADGES: Record<string, InvoiceStatusBadge> = {
   void: { variant: 'gray', label: 'Void' },
 }
 
-function getPeriodEndLabel(isCancelledAtPeriodEnd: boolean, isTrialing: boolean): string {
-  if (isCancelledAtPeriodEnd) return 'Access until'
-  if (isTrialing) return 'Free trial ends'
-  return 'Next billing date'
+function getPeriodEndRow(
+  isCancelledAtPeriodEnd: boolean,
+  isTrialing: boolean
+): { label: string; description?: string } {
+  if (isCancelledAtPeriodEnd) return { label: 'Access until' }
+  if (isTrialing) {
+    return { label: 'Free trial ends', description: 'Your paid plan starts after this date' }
+  }
+  return { label: 'Next billing date' }
 }
 
 /** Resolve a Stripe invoice status to its badge presentation. */
@@ -144,42 +148,42 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   const router = useRouter()
   const isOrganizationScope = scope === 'organization'
 
-  const {
-    data: subscriptionData,
-    error: subscriptionError,
-    isFetchedAfterMount: isSubscriptionFetchedAfterMount,
-    isFetching: isSubscriptionFetching,
-    isLoading: isSubscriptionLoading,
-    refetch: refetchSubscription,
-  } = useSubscriptionData({
+  const subscriptionQuery = useSubscriptionData({
     includeOrg: false,
     enabled: !isOrganizationScope,
   })
+  const {
+    isFetchedAfterMount: isSubscriptionFetchedAfterMount,
+    isLoading: isSubscriptionLoading,
+    refetch: refetchSubscription,
+  } = subscriptionQuery
+  const subscriptionData = readableData(subscriptionQuery)
   const billingOrganizationId = isOrganizationScope ? (organizationId ?? null) : null
   const marketplaceBilling = useAwsMarketplaceBilling(billingOrganizationId)
   const { billedThroughMarketplace } = marketplaceBilling
 
-  const {
-    data: organizationBillingData,
-    error: organizationBillingError,
-    isFetchedAfterMount: isOrganizationBillingFetchedAfterMount,
-    isFetching: isOrganizationBillingFetching,
-    isLoading: isOrgBillingLoading,
-    refetch: refetchOrganizationBilling,
-  } = useOrganizationBillingSummary(billingOrganizationId || '', {
+  const organizationBillingQuery = useOrganizationBillingSummary(billingOrganizationId || '', {
     enabled: isOrganizationScope,
   })
+  const {
+    isFetchedAfterMount: isOrganizationBillingFetchedAfterMount,
+    isLoading: isOrgBillingLoading,
+    refetch: refetchOrganizationBilling,
+  } = organizationBillingQuery
+  const organizationBillingData = readableData(organizationBillingQuery)
 
   // A disabled query still returns its cached data, so a no-longer-sponsored org would keep it.
   const sponsored = isOrganizationScope && organizationBillingData?.data.sponsored === true
+  const sponsorshipQuery = useOrganizationSponsorship(billingOrganizationId ?? '', {
+    enabled: sponsored,
+  })
   const {
-    data: sponsorshipData,
+    error: sponsorshipError,
     isPending: isSponsorshipPending,
     isFetching: isSponsorshipFetching,
     refetch: refetchSponsorship,
-  } = useOrganizationSponsorship(billingOrganizationId ?? '', {
-    enabled: sponsored,
-  })
+  } = sponsorshipQuery
+  const sponsorshipData = readableData(sponsorshipQuery)
   const sponsorship = sponsored ? (sponsorshipData ?? null) : null
 
   const updateUserLimit = useUpdateUsageLimit()
@@ -192,6 +196,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   const betterAuthSubscription = useSubscription()
   const openBillingPortal = useOpenBillingPortal()
   const endProTrial = useEndProTrial()
+  const [confirmingPaidPlan, setConfirmingPaidPlan] = useState(false)
 
   const organizationBilling = organizationBillingData?.data
   const enterpriseSelfServe = isOrganizationScope
@@ -215,8 +220,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   const isFetchedAfterMount = isOrganizationScope
     ? isOrganizationBillingFetchedAfterMount
     : isSubscriptionFetchedAfterMount
-  const isFetching = isOrganizationScope ? isOrganizationBillingFetching : isSubscriptionFetching
-  const billingError = isOrganizationScope ? organizationBillingError : subscriptionError
+  const billingQuery = isOrganizationScope ? organizationBillingQuery : subscriptionQuery
 
   const subscription = {
     isFree: isFree(plan),
@@ -255,12 +259,13 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
    * when the payer has no Stripe customer. Waiting to derive `isFree` serialized two independent
    * requests for every paid account and organization.
    */
-  const { data: invoicesData } = useInvoices({
+  const invoicesQuery = useInvoices({
     context: shouldUseOrganizationBillingContext ? 'organization' : 'user',
     organizationId: shouldUseOrganizationBillingContext
       ? (billingOrganizationId ?? undefined)
       : undefined,
   })
+  const invoicesData = readableData(invoicesQuery)
 
   const planIncludedAmount =
     subscription.isOrgScoped && organizationBilling
@@ -333,16 +338,9 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   const isTogglingOnDemand = updateUserLimit.isPending || updateOrgLimit.isPending
 
   const handleToggleOnDemand = async () => {
-    if (!permissions.canEditUsageLimit) {
-      toast.error("Can't change on-demand usage", {
-        description: 'Only organization admins can change on-demand usage.',
-      })
-      return
-    }
-
     try {
       if (shouldUseOrganizationBillingContext && !billingOrganizationId) {
-        throw new Error('Billing is unavailable. Refresh and try again.')
+        throw new Error('Billing is unavailable. Refresh and try again')
       }
 
       let nextLimit = ON_DEMAND_UNLIMITED
@@ -361,26 +359,16 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       }
     } catch (error) {
       logger.error('Failed to toggle on-demand billing', { error })
-      toast.error("Couldn't update on-demand usage", {
-        description: getErrorMessage(error, 'Try again in a moment.'),
-      })
+      toastError("Couldn't update on-demand usage", error)
     }
   }
 
   const handleOpenBillingPortal = () => {
-    if (!permissions.canManageBilling) {
-      toast.error("Can't manage payment method", {
-        description: 'Only organization admins can manage billing.',
-      })
-      return
-    }
     const portalWindow = window.open('', '_blank')
     const context = subscription.isOrgScoped ? 'organization' : 'user'
     if (context === 'organization' && !billingOrganizationId) {
       portalWindow?.close()
-      toast.error('Billing unavailable', {
-        description: 'Billing is unavailable. Refresh and try again.',
-      })
+      toast.error("Couldn't open billing portal", { description: 'Refresh and try again' })
       return
     }
     openBillingPortal.mutate(
@@ -397,25 +385,17 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
         onError: (error) => {
           portalWindow?.close()
           logger.error('Failed to open billing portal', { error })
-          toast.error("Couldn't open billing portal", {
-            description: getErrorMessage(error, 'Try again in a moment.'),
-          })
+          toastError("Couldn't open billing portal", error)
         },
       }
     )
   }
 
   const handleCancelSubscription = async () => {
-    if (!permissions.canManageBilling) {
-      toast.error("Can't cancel subscription", {
-        description: 'Only organization admins can cancel the subscription.',
-      })
-      return
-    }
     if (!betterAuthSubscription.cancel) return
     try {
       if (subscription.isOrgScoped && !billingOrganizationId) {
-        throw new Error('Billing is unavailable. Refresh and try again.')
+        throw new Error('Billing is unavailable. Refresh and try again')
       }
       const referenceId = subscription.isOrgScoped ? billingOrganizationId : session?.user?.id
       const returnUrl = getBaseUrl() + window.location.pathname
@@ -425,23 +405,15 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       })
     } catch (error) {
       logger.error('Failed to cancel subscription', { error })
-      toast.error("Couldn't cancel subscription", {
-        description: getErrorMessage(error, 'Try again in a moment.'),
-      })
+      toastError("Couldn't cancel subscription", error)
     }
   }
 
   const handleRestoreSubscription = async () => {
-    if (!permissions.canManageBilling) {
-      toast.error("Can't restore subscription", {
-        description: 'Only organization admins can restore the subscription.',
-      })
-      return
-    }
     if (!betterAuthSubscription.restore) return
     try {
       if (subscription.isOrgScoped && !billingOrganizationId) {
-        throw new Error('Billing is unavailable. Refresh and try again.')
+        throw new Error('Billing is unavailable. Refresh and try again')
       }
       const referenceId = subscription.isOrgScoped ? billingOrganizationId : session?.user?.id
       await betterAuthSubscription.restore({ referenceId: referenceId || '' })
@@ -449,9 +421,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
       else await refetchSubscription()
     } catch (error) {
       logger.error('Failed to restore subscription', { error })
-      toast.error("Couldn't restore subscription", {
-        description: getErrorMessage(error, 'Try again in a moment.'),
-      })
+      toastError("Couldn't restore subscription", error)
     }
   }
 
@@ -459,15 +429,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
   if (isOrganizationScope ? !organizationBilling : !subscriptionData?.data) {
     return (
       <SettingsPanel>
-        <SettingsQueryErrorState
-          error={billingError}
-          fallback='Failed to load billing information'
-          isRetrying={isFetching}
-          onRetry={() => {
-            if (isOrganizationScope) void refetchOrganizationBilling()
-            else void refetchSubscription()
-          }}
-        />
+        <QueryLoadError query={billingQuery} fallback="Couldn't load billing information" />
       </SettingsPanel>
     )
   }
@@ -533,52 +495,64 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
     ? 'Explore organization plans'
     : 'Explore personal plans'
 
+  /** The Payment method row's `Manage in Stripe` opens the same portal as the invoices' View all. */
+  const showsStripePortalRow =
+    (subscription.isPaid || subscription.isEnterprise) &&
+    !sponsored &&
+    !(enterpriseSelfServe && billingOrganizationId)
+
   const weeklyRefreshRow = subscription.isPaid && weeklyRefreshDollars > 0 && (
-    <div className='flex items-center justify-between'>
-      <span className='text-small text-[var(--text-body)]'>Weekly refresh</span>
-      <span className='text-small text-[var(--text-muted)]'>
+    <SettingsRow label='Weekly refresh'>
+      <span className='text-sm text-[var(--text-primary)]'>
         +{formatCreditCost(weeklyRefreshDollars)}
       </span>
-    </div>
+    </SettingsRow>
   )
 
   return (
     <SettingsPanel>
-      <div className='flex items-center justify-between gap-3'>
-        <div className='flex items-center gap-2.5'>
-          <div className='size-9 shrink-0'>
-            <div className='flex size-full items-center justify-center rounded-xl border border-[var(--border-1)] bg-[var(--bg)]'>
-              <Credit className='size-5 text-[var(--text-icon)]' />
-            </div>
-          </div>
-          <div className='flex min-w-0 flex-col'>
-            <div className='flex min-w-0 items-center gap-2'>
-              <OverflowText label={planTitle} className='text-sm text-[var(--text-body)]' />
+      {billingQuery.error && (
+        <QueryLoadError query={billingQuery} fallback="Couldn't load billing information" />
+      )}
+      {marketplaceBilling.error && (
+        <ResourceLoadError
+          message={getUserFacingErrorMessage(
+            marketplaceBilling.error,
+            "Couldn't check AWS Marketplace billing"
+          )}
+          isRetrying={marketplaceBilling.isRetrying}
+          onRetry={marketplaceBilling.retry}
+        />
+      )}
+      <SettingsSection label='Plan'>
+        <SettingsRow
+          leading={<Credit className='size-4 text-[var(--text-icon)]' />}
+          label={
+            <span className='flex min-w-0 items-center gap-2'>
+              <OverflowText label={planTitle} className='text-sm text-[var(--text-primary)]' />
               {sponsored && <SponsoredBadge />}
-            </div>
-            <OverflowText label={priceText} className='text-caption text-[var(--text-muted)]' />
-          </div>
-        </div>
-        {!subscription.isEnterprise &&
-          marketplaceBilling.isResolved &&
-          !billedThroughMarketplace &&
-          (sponsored ? (
-            <SponsoredExplorePlansChip label={explorePlansLabel} />
-          ) : canExplorePlans && upgradeHref ? (
-            <ChipLink
-              href={upgradeHref}
-              variant='border-shadow'
-              onMouseEnter={prefetchUpgrade}
-              onFocus={prefetchUpgrade}
-            >
-              {explorePlansLabel}
-            </ChipLink>
-          ) : (
-            <Chip variant='border-shadow' disabled>
-              {explorePlansLabel}
-            </Chip>
-          ))}
-      </div>
+            </span>
+          }
+          description={priceText}
+        >
+          {canExplorePlans &&
+            !subscription.isEnterprise &&
+            marketplaceBilling.isResolved &&
+            !billedThroughMarketplace &&
+            (sponsored ? (
+              <SponsoredExplorePlansChip label={explorePlansLabel} />
+            ) : upgradeHref ? (
+              <ChipLink
+                variant='border-shadow'
+                href={upgradeHref}
+                onMouseEnter={prefetchUpgrade}
+                onFocus={prefetchUpgrade}
+              >
+                {explorePlansLabel}
+              </ChipLink>
+            ) : null)}
+        </SettingsRow>
+      </SettingsSection>
 
       {sponsorshipActions && <SponsorshipEndingCallout actions={sponsorshipActions} />}
 
@@ -596,174 +570,151 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
       {showOnDemand && (
         <SettingsSection label='On-demand usage'>
-          <div className='flex items-center justify-between'>
-            <Label htmlFor='on-demand-usage'>Allow usage beyond your plan's included amount</Label>
-            {onDemandLockedOn ? (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <span className='inline-flex'>
-                    <Switch
-                      id='on-demand-usage'
-                      checked
-                      disabled
-                      onCheckedChange={handleToggleOnDemand}
-                    />
-                  </span>
-                </Tooltip.Trigger>
-                <Tooltip.Content className='max-w-[260px]'>
-                  <p>
-                    {effectiveCurrentUsage === null
-                      ? USAGE_UNAVAILABLE_MESSAGE
-                      : "Can't be turned off until your usage is back within your plan."}
-                  </p>
-                </Tooltip.Content>
-              </Tooltip.Root>
-            ) : (
-              <Switch
-                id='on-demand-usage'
-                checked={isOnDemandActive}
-                disabled={isTogglingOnDemand || !permissions.canEditUsageLimit}
-                onCheckedChange={handleToggleOnDemand}
-              />
-            )}
-          </div>
+          <SettingsRow
+            htmlFor='on-demand-usage'
+            label='Allow on-demand usage'
+            description={
+              onDemandLockedOn
+                ? effectiveCurrentUsage === null
+                  ? USAGE_UNAVAILABLE_MESSAGE
+                  : "Can't be turned off until your usage is back within your plan"
+                : "Keep running past your plan's included amount"
+            }
+          >
+            <Switch
+              id='on-demand-usage'
+              checked={onDemandLockedOn || isOnDemandActive}
+              disabled={onDemandLockedOn || isTogglingOnDemand || !permissions.canEditUsageLimit}
+              onCheckedChange={handleToggleOnDemand}
+            />
+          </SettingsRow>
         </SettingsSection>
       )}
 
       {!isOrganizationScope && !subscription.isFree && !subscription.isEnterprise && (
         <SettingsSection label='Usage notifications'>
-          <div className='flex items-center justify-between'>
-            <Label htmlFor='usage-notifications'>Email me when I reach 80% usage</Label>
+          <SettingsRow
+            htmlFor='usage-notifications'
+            label='Usage alerts'
+            description='Email me when I reach 80% usage'
+          >
             <Switch
               id='usage-notifications'
               checked={!!billingUsageNotificationsEnabled}
               disabled={updateGeneralSetting.isPending}
               onCheckedChange={(value: boolean) => {
                 if (value !== billingUsageNotificationsEnabled) {
-                  updateGeneralSetting.mutate({
-                    key: 'billingUsageNotificationsEnabled',
-                    value,
-                  })
+                  updateGeneralSetting.mutate(
+                    { key: 'billingUsageNotificationsEnabled', value },
+                    { onError: (error) => toastError("Couldn't save usage alerts", error) }
+                  )
                 }
               }}
             />
-          </div>
+          </SettingsRow>
         </SettingsSection>
       )}
 
-      {(subscription.isPaid || subscription.isEnterprise) && (
+      {(subscription.isPaid || subscription.isEnterprise) &&
+        sponsored &&
+        (sponsorshipError || (!sponsorshipActions && !isSponsorshipPending)) && (
+          // Settled without a sponsorship (an error, or none while the summary still says
+          // sponsored): say so and offer a retry. Every other Subscription row is for unsponsored
+          // plans, so the section is left out rather than painted empty.
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(
+              sponsorshipError,
+              "Couldn't load the sponsorship details"
+            )}
+            isRetrying={isSponsorshipFetching}
+            onRetry={() => void refetchSponsorship()}
+          />
+        )}
+
+      {(subscription.isPaid || subscription.isEnterprise) && (!sponsored || sponsorshipActions) && (
         <SettingsSection label='Subscription'>
-          <div className='flex flex-col gap-4'>
-            {sponsored &&
-              (sponsorshipActions ? (
-                <SponsorshipSubscriptionRows actions={sponsorshipActions}>
-                  {weeklyRefreshRow}
-                </SponsorshipSubscriptionRows>
-              ) : isSponsorshipPending ? (
-                <div className='flex flex-col gap-2'>
-                  <Skeleton className='h-4 w-1/2' />
-                  <Skeleton className='h-4 w-1/3' />
-                </div>
-              ) : (
-                // Settled without a sponsorship (an error, or none while the summary still says
-                // sponsored): say so and offer a retry; the sponsored-only controls stay hidden.
-                <div className='flex items-center justify-between'>
-                  <span className='text-small text-[var(--text-muted)]'>
-                    Couldn't load the sponsorship details
-                  </span>
-                  <Chip disabled={isSponsorshipFetching} onClick={() => void refetchSponsorship()}>
-                    Retry
-                  </Chip>
-                </div>
-              ))}
+          {sponsored && sponsorshipActions && (
+            <SponsorshipSubscriptionRows actions={sponsorshipActions}>
+              {weeklyRefreshRow}
+            </SponsorshipSubscriptionRows>
+          )}
 
-            {periodEnd && !sponsored && (
-              <div className='flex items-center justify-between'>
-                <span className='text-small text-[var(--text-body)]'>
-                  {getPeriodEndLabel(isCancelledAtPeriodEnd, isTrialing)}
-                </span>
-                <span className='text-small text-[var(--text-muted)]'>
-                  {new Date(periodEnd).toLocaleDateString()}
-                </span>
-              </div>
-            )}
+          {periodEnd && !sponsored && (
+            <SettingsRow {...getPeriodEndRow(isCancelledAtPeriodEnd, isTrialing)}>
+              <span className='text-sm text-[var(--text-primary)]'>
+                {formatDate(new Date(periodEnd))}
+              </span>
+            </SettingsRow>
+          )}
 
-            {isTrialing && !isOrganizationScope && canManageBilling && !isCancelledAtPeriodEnd && (
-              <div className='flex items-center justify-between'>
-                <span className='text-small text-[var(--text-body)]'>
-                  End the trial and start paying today
-                </span>
-                <Chip
-                  disabled={endProTrial.isPending}
-                  onClick={() =>
-                    endProTrial.mutate(undefined, {
-                      onSuccess: () => toast.success('Your paid plan has started'),
-                      onError: (error) =>
-                        toast.error("Couldn't start your paid plan", {
-                          description: getErrorMessage(error, 'Try again.'),
-                        }),
-                    })
-                  }
-                >
-                  Start paid plan
-                </Chip>
-              </div>
-            )}
+          {isTrialing && !isOrganizationScope && canManageBilling && !isCancelledAtPeriodEnd && (
+            <SettingsRow label='End trial' description='End the trial and start paying today'>
+              <Chip
+                variant='border-shadow'
+                disabled={endProTrial.isPending}
+                onClick={() => setConfirmingPaidPlan(true)}
+              >
+                Start paid plan
+              </Chip>
+            </SettingsRow>
+          )}
 
-            {!sponsored && weeklyRefreshRow}
+          {!sponsored && weeklyRefreshRow}
 
-            {sponsored ? null : enterpriseSelfServe && billingOrganizationId ? (
-              <EnterprisePaymentMethodRow
-                organizationId={billingOrganizationId}
-                canManage={permissions.canManageEnterprisePayment}
-              />
-            ) : (
-              <div className='flex items-center justify-between'>
-                <span className='text-small text-[var(--text-body)]'>
-                  {hasPaymentProblem ? paymentProblemLabel : 'Payment method'}
-                </span>
-                <Chip
-                  variant={hasPaymentProblem ? 'primary' : undefined}
-                  disabled={!canManageBilling || openBillingPortal.isPending}
-                  onClick={handleOpenBillingPortal}
-                >
-                  Manage in Stripe
-                </Chip>
-              </div>
-            )}
-
-            {!subscription.isEnterprise && !sponsored && (
-              <div className='flex items-center justify-between'>
-                <span className='text-small text-[var(--text-body)]'>
-                  {isCancelledAtPeriodEnd ? 'Subscription canceled' : 'Cancel subscription'}
-                </span>
-                {isCancelledAtPeriodEnd ? (
+          {sponsored ? null : enterpriseSelfServe && billingOrganizationId ? (
+            <EnterprisePaymentMethodRow
+              organizationId={billingOrganizationId}
+              canManage={permissions.canManageEnterprisePayment}
+            />
+          ) : (
+            (canManageBilling || hasPaymentProblem) && (
+              <SettingsRow
+                label='Payment method'
+                description={
+                  hasPaymentProblem ? (
+                    <span className='text-[var(--text-error)]'>{paymentProblemLabel}</span>
+                  ) : undefined
+                }
+              >
+                {canManageBilling && (
                   <Chip
-                    variant='primary'
-                    disabled={!canManageBilling}
-                    onClick={handleRestoreSubscription}
+                    variant='border-shadow'
+                    disabled={openBillingPortal.isPending}
+                    onClick={handleOpenBillingPortal}
                   >
-                    Restore
-                  </Chip>
-                ) : (
-                  <Chip
-                    variant='destructive'
-                    disabled={!canManageBilling}
-                    onClick={handleCancelSubscription}
-                  >
-                    Cancel
+                    Manage in Stripe
                   </Chip>
                 )}
-              </div>
-            )}
-          </div>
+              </SettingsRow>
+            )
+          )}
+
+          {!subscription.isEnterprise && !sponsored && canManageBilling && (
+            <SettingsRow
+              label={isCancelledAtPeriodEnd ? 'Subscription canceled' : 'Cancel subscription'}
+              description={
+                isCancelledAtPeriodEnd
+                  ? 'Restore it to keep your plan after this period'
+                  : 'Stop your plan at the end of this period'
+              }
+            >
+              {isCancelledAtPeriodEnd ? (
+                <Chip variant='border-shadow' onClick={handleRestoreSubscription}>
+                  Restore
+                </Chip>
+              ) : (
+                <Chip variant='border-shadow' onClick={handleCancelSubscription} destructiveHover>
+                  Cancel
+                </Chip>
+              )}
+            </SettingsRow>
+          )}
         </SettingsSection>
       )}
 
       {enterpriseSelfServe && (
-        <EnterpriseSeatsSection
-          terms={enterpriseSelfServe}
-          billingInterval={billingInterval ?? 'year'}
+        <SeatsSection
+          contract={{ terms: enterpriseSelfServe, billingInterval: billingInterval ?? 'year' }}
         />
       )}
 
@@ -775,66 +726,64 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
         />
       )}
 
+      {!subscription.isFree && invoicesQuery.error && (
+        <QueryLoadError query={invoicesQuery} fallback="Couldn't load invoices" />
+      )}
+
       {!subscription.isFree && invoices.length > 0 && (
-        <SettingsSection label='Invoices'>
-          <div className='-mx-2 flex flex-col gap-y-0.5'>
-            {invoices.map((invoice) => {
-              const rowClassName =
-                'flex items-center gap-2.5 rounded-lg p-2 text-left transition-colors'
-              const rowContent = (
-                <>
-                  <span className='shrink-0 text-sm text-[var(--text-body)]'>{invoice.date}</span>
-                  <Badge variant={invoice.badge.variant} size='sm'>
-                    {invoice.badge.label}
-                  </Badge>
-                  <span className='shrink-0 text-caption text-[var(--text-muted)]'>
-                    {invoice.amount}
-                  </span>
-                  <span className='min-w-0 flex-1 truncate text-caption text-[var(--text-muted)]'>
-                    {invoice.description ?? ''}
-                  </span>
-                  <ArrowRight className={RESOURCE_ROW_ARROW_CLASSES} />
-                </>
-              )
-
-              return invoice.url ? (
-                <a
-                  key={invoice.id}
-                  href={invoice.url}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  className={cn(rowClassName, 'hover-hover:bg-[var(--surface-active)]')}
-                >
-                  {rowContent}
-                </a>
-              ) : (
-                <div key={invoice.id} className={cn(rowClassName, 'cursor-default')}>
-                  {rowContent}
-                </div>
-              )
-            })}
-
-            {invoicesData?.hasMore && (
-              <button
-                type='button'
+        <SettingsList
+          title='Invoices'
+          actions={
+            invoicesData?.hasMore && !showsStripePortalRow && canManageBilling ? (
+              <Chip
                 onClick={handleOpenBillingPortal}
-                disabled={openBillingPortal.isPending || !canManageBilling}
+                disabled={openBillingPortal.isPending}
                 aria-label='View all invoices'
-                className={cn(
-                  chipVariants({ fullWidth: true }),
-                  'text-small text-[var(--text-muted)]'
-                )}
               >
                 View all
-              </button>
-            )}
-          </div>
-        </SettingsSection>
+              </Chip>
+            ) : undefined
+          }
+        >
+          {invoices.map((invoice) => {
+            const row = {
+              title: invoice.date,
+              detail: invoice.description ?? undefined,
+              textMetadata: (
+                <>
+                  {invoice.amount}
+                  <Badge variant={invoice.badge.variant}>{invoice.badge.label}</Badge>
+                </>
+              ),
+            }
+            return invoice.url ? (
+              <ActivityRow key={invoice.id} {...row} href={invoice.url} />
+            ) : (
+              <ActivityRow key={invoice.id} {...row} readOnly />
+            )
+          })}
+        </SettingsList>
       )}
 
       {!isOrganizationScope && !subscription.isEnterprise && (
         <CreditUsageSection href={creditUsageHref} />
       )}
+
+      <ChipConfirmModal
+        open={confirmingPaidPlan}
+        onOpenChange={setConfirmingPaidPlan}
+        title='Start paid plan'
+        text='Your free trial ends now and your card is charged for the plan today'
+        confirm={{
+          label: 'Start paid plan',
+          variant: 'primary',
+          pendingLabel: 'Starting…',
+          onClick: async () => {
+            await endProTrial.mutateAsync(undefined)
+            toast.success('Your paid plan has started')
+          },
+        }}
+      />
 
       {sponsorshipActions && billingOrganizationId && (
         <SponsorshipModals

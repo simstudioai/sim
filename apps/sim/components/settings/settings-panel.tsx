@@ -1,21 +1,22 @@
 'use client'
 
 import { createContext, type ReactNode, type Ref, useContext } from 'react'
+import { createPortal } from 'react-dom'
 import { getSettingsSectionMeta, type SettingsPlane } from '@/components/settings/navigation'
 import {
   type SettingsAction,
   type SettingsBackAction,
   type SettingsHeaderSearch,
   useSettingsHeader,
+  useSettingsHeaderSlots,
 } from '@/components/settings/settings-header'
 
 interface SettingsSectionContextValue {
-  plane?: SettingsPlane
+  /** A standalone plane resolves its own heading; the workspace shell passes `meta` instead. */
+  plane?: Exclude<SettingsPlane, 'workspace'>
   section: string
   meta?: {
     label: string
-    description: string
-    docsLink?: string
   }
 }
 
@@ -42,7 +43,8 @@ interface SettingsPanelBaseProps {
   children?: ReactNode
   actions?: SettingsAction[]
   search?: SettingsHeaderSearch
-  docsLink?: string
+  /** The page's view tabs (`ChipTabs`), under the title and above the search. */
+  tabs?: ReactNode
   scrollContainerRef?: Ref<HTMLDivElement>
 }
 
@@ -51,12 +53,13 @@ type SettingsPanelProps = SettingsPanelBaseProps &
     | {
         back: SettingsBackAction
         title?: string
-        description?: string
+        /** A detail page's data line under the title (email, owner and date, reach), never prose. */
+        meta?: string
       }
     | {
         back?: undefined
         title?: never
-        description?: never
+        meta?: never
       }
   )
 
@@ -65,25 +68,34 @@ export function SettingsPanel({
   actions,
   back,
   search,
+  tabs,
   title,
-  description,
-  docsLink,
+  meta,
   scrollContainerRef,
 }: SettingsPanelProps) {
   const context = useContext(SettingsSectionContext)
-  const meta =
+  const section =
     context?.meta ??
     (context?.plane ? getSettingsSectionMeta(context.plane, context.section) : null)
 
   useSettingsHeader({
-    title: title ?? meta?.label,
-    description: title !== undefined ? description : (description ?? meta?.description),
-    docsLink: docsLink ?? meta?.docsLink,
+    title: title ?? section?.label,
+    meta,
     back,
     actions,
     search,
     scrollContainerRef,
   })
 
-  return <>{children}</>
+  const slots = useSettingsHeaderSlots()
+
+  return (
+    <>
+      {search?.trailing && slots?.searchTrailing
+        ? createPortal(search.trailing, slots.searchTrailing)
+        : null}
+      {tabs && (slots?.tabs ? createPortal(tabs, slots.tabs) : tabs)}
+      {children}
+    </>
+  )
 }

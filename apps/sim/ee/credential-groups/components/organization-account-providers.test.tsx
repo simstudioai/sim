@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { act } from 'react'
+import { act, type ReactNode } from 'react'
 import { toast } from '@sim/emcn'
 import {
   organizationAccountsQueriesMock,
@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   addAsync: vi.fn(),
   configure: vi.fn(),
   update: vi.fn(),
+  updateAsync: vi.fn(),
   remove: vi.fn(),
   reset: vi.fn(),
   slack: vi.fn<(props: unknown) => null>(() => null),
@@ -25,6 +26,30 @@ const mocks = vi.hoisted(() => ({
   updatePending: false,
 }))
 vi.mock('@/hooks/queries/organization-accounts', () => organizationAccountsQueriesMock)
+vi.mock('@/components/settings/settings-panel', () => ({
+  /** The header chips render as buttons so header actions are reachable from tests. */
+  SettingsPanel: ({
+    actions = [],
+    children,
+  }: {
+    actions?: Array<{ label: string; onSelect: () => void; disabled?: boolean }>
+    children?: ReactNode
+  }) => (
+    <>
+      {actions.map((action) => (
+        <button
+          key={action.label}
+          type='button'
+          disabled={action.disabled}
+          onClick={action.onSelect}
+        >
+          {action.label}
+        </button>
+      ))}
+      {children}
+    </>
+  ),
+}))
 vi.mock('@/ee/credential-groups/components/slack-managed-users-modal', () => ({
   SlackManagedUsersModal: mocks.slack,
 }))
@@ -97,6 +122,7 @@ describe('organization provider configuration UI', () => {
     organizationAccountsQueriesMockFns.mockUseUpdateOrganizationAccounts.mockImplementation(() => ({
       isPending: mocks.updatePending,
       mutate: mocks.update,
+      mutateAsync: mocks.updateAsync,
       reset: mocks.reset,
     }))
     organizationAccountsQueriesMockFns.mockUseAddOrganizationAccountMcpProvider.mockImplementation(
@@ -126,6 +152,7 @@ describe('organization provider configuration UI', () => {
     mocks.addAsync.mockResolvedValue({ mcpServer: { ...provider, enabled: true } })
     mocks.add.mockImplementation((_input, { onSuccess }) => onSuccess())
     mocks.update.mockImplementation((_input, { onSuccess }) => onSuccess())
+    mocks.updateAsync.mockResolvedValue(undefined)
     mocks.addError = null
     mocks.updatePending = false
     container = document.createElement('div')
@@ -175,55 +202,41 @@ describe('organization provider configuration UI', () => {
       requiredScopes: ['search:read'],
     }
     await render([], [github, gmail, slack])
-    const menu = document.querySelector<HTMLButtonElement>(
-      'button[aria-label="Integration actions"]'
-    )
-    expect(menu).not.toBeNull()
-    await act(async () =>
-      menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    )
-    const reapply = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (node) => node.textContent?.trim() === 'Re-apply app configuration'
-    )
-    expect(reapply).toBeDefined()
-    await act(async () => reapply?.click())
-    expect(mocks.update).not.toHaveBeenCalled()
+    await clickButton('Re-apply app configuration')
+    expect(mocks.updateAsync).not.toHaveBeenCalled()
     await clickButton('Re-apply')
-    expect(mocks.update).toHaveBeenCalledExactlyOnceWith(
-      {
-        organizationId: 'org-1',
-        groupId: 'group-1',
-        update: {
-          options: [
-            {
-              id: github.id,
-              provider: github.provider,
-              label: github.label,
-              required: github.required,
-            },
-            {
-              id: gmail.id,
-              provider: gmail.provider,
-              label: gmail.label,
-              required: gmail.required,
-            },
-            {
-              id: slack.id,
-              provider: slack.provider,
-              label: slack.label,
-              required: slack.required,
-              slackBotCredentialId: slack.slackBotCredentialId,
-            },
-          ],
-        },
+    expect(mocks.updateAsync).toHaveBeenCalledExactlyOnceWith({
+      organizationId: 'org-1',
+      groupId: 'group-1',
+      update: {
+        options: [
+          {
+            id: github.id,
+            provider: github.provider,
+            label: github.label,
+            required: github.required,
+          },
+          {
+            id: gmail.id,
+            provider: gmail.provider,
+            label: gmail.label,
+            required: gmail.required,
+          },
+          {
+            id: slack.id,
+            provider: slack.provider,
+            label: slack.label,
+            required: slack.required,
+            slackBotCredentialId: slack.slackBotCredentialId,
+          },
+        ],
       },
-      expect.any(Object)
-    )
+    })
     expect(mocks.add).not.toHaveBeenCalled()
     expect(mocks.remove).not.toHaveBeenCalled()
   })
 
-  it('loads existing settings for Configure and preserves a saved secret left blank', async () => {
+  it('opening a row loads its existing settings and preserves a saved secret left blank', async () => {
     organizationAccountsQueriesMockFns.mockUseOrganizationDatabricksSetup.mockReturnValue({
       data: {
         server: {
@@ -238,7 +251,7 @@ describe('organization provider configuration UI', () => {
       error: null,
     })
     await render([{ ...provider, enabled: true }])
-    await clickButton('Configure')
+    await clickButton('Databricks')
     const secret = document.querySelector<HTMLInputElement>(
       'input[placeholder="Leave blank to keep the current secret"]'
     )

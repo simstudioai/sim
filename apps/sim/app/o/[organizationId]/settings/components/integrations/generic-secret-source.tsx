@@ -1,48 +1,34 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  Chip,
-  ChipConfirmModal,
-  ChipLink,
-  ChipModal,
-  ChipModalBody,
-  ChipModalError,
-  ChipModalField,
-  ChipModalFooter,
-  ChipModalHeader,
-  ChipSwitch,
-  toast,
-} from '@sim/emcn'
-import { KeySquare } from '@sim/emcn/icons'
+import { ActivityRow, ChipConfirmModal, ChipModalField, ChipSwitch } from '@sim/emcn'
+import { Lock } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
-import { IdentityTile } from '@/components/identity-tile/identity-tile'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import type { GenericSecretSource } from '@/lib/api/contracts/organization-secrets'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SecretSourceMode } from '@/lib/organization-secrets/validation'
-import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SourceSetupModal } from '@/app/o/[organizationId]/settings/components/integrations/source-setup-modal'
+import { deleteAction, openLinkAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { BrandIcon } from '@/blocks/brand-icon'
 import {
   useConfigureOrganizationSecretSource,
   useRemoveOrganizationSecretSource,
 } from '@/hooks/queries/organization-secrets'
 
 export const GENERIC_SECRETS_SOURCE_TYPE = 'generic-secrets'
-export const GENERIC_SECRETS_META = { name: 'Generic Secrets', icon: KeySquare }
+
+/**
+ * Who holds the secrets, as a row's detail: admins see the mode they chose, members the same words
+ * as the other rows on their Connect page.
+ */
+export function genericSecretSourceDetail(mode: SecretSourceMode, admin: boolean) {
+  if (admin) return mode === 'organization' ? 'Organization' : 'Member'
+  return mode === 'organization' ? 'Organization managed' : 'Personal'
+}
 
 /** Generic secrets belong to the organization rather than an external provider. */
-export function GenericSecretSourceIcon() {
-  const { organization } = useOrganizationContext()
-  return (
-    <IdentityTile
-      size='lg'
-      initial={(organization.name.trim()[0] || 'O').toUpperCase()}
-      logoUrl={organization.logo}
-      alt={organization.name}
-    />
-  )
-}
+export const GENERIC_SECRETS_META = { name: 'Generic secrets', icon: Lock }
 
 interface GenericSecretSourceModalProps {
   organizationId: string
@@ -58,23 +44,32 @@ export function GenericSecretSourceModal({
   const [mode, setMode] = useState<SecretSourceMode>(source?.mode ?? 'organization')
   const update = useConfigureOrganizationSecretSource(organizationId)
   const router = useRouter()
-  const close = () => {
-    if (!update.isPending) onClose()
-  }
   return (
-    <ChipModal
-      open
-      dismissDisabled={update.isPending}
-      onOpenChange={(open) => {
-        if (!open) close()
+    <SourceSetupModal
+      title='Generic secrets'
+      srTitle='Generic secrets'
+      onClose={onClose}
+      pending={update.isPending}
+      error={update.error?.message}
+      primaryAction={{
+        label: update.isPending ? 'Saving…' : source ? 'Save' : 'Add source',
+        onClick: () =>
+          update.mutate(
+            { sourceId: source?.id ?? null, mode },
+            {
+              onSuccess: () => {
+                onClose()
+                if (mode === 'organization')
+                  router.push(organizationRoutes(organizationId).organizationSecrets)
+              },
+            }
+          ),
       }}
-      srTitle='Generic Secrets'
     >
-      <ChipModalHeader onClose={close}>Generic Secrets</ChipModalHeader>
-      <ChipModalBody>
-        <ChipModalField type='custom' title='Mode'>
+      <ChipModalField type='custom' title='Mode'>
+        {(aria) => (
           <ChipSwitch
-            aria-label='Mode'
+            {...aria}
             value={mode}
             onChange={setMode}
             disabled={update.isPending}
@@ -83,78 +78,40 @@ export function GenericSecretSourceModal({
               { value: 'member', label: 'Member' },
             ]}
           />
-        </ChipModalField>
-        <ChipModalError>{update.error?.message}</ChipModalError>
-      </ChipModalBody>
-      <ChipModalFooter
-        onCancel={close}
-        primaryAction={{
-          label: update.isPending ? 'Saving' : source ? 'Save' : 'Add source',
-          disabled: update.isPending,
-          onClick: () =>
-            update.mutate(
-              { sourceId: source?.id ?? null, mode },
-              {
-                onSuccess: () => {
-                  onClose()
-                  if (mode === 'organization')
-                    router.push(organizationRoutes(organizationId).organizationSecrets)
-                },
-              }
-            ),
-        }}
-      />
-    </ChipModal>
+        )}
+      </ChipModalField>
+    </SourceSetupModal>
   )
 }
 
 interface GenericSecretSourceRowProps {
   organizationId: string
   source: GenericSecretSource
-  admin?: boolean
 }
 
-export function GenericSecretSourceRow({
-  organizationId,
-  source,
-  admin = false,
-}: GenericSecretSourceRowProps) {
+/** The source's row in organization settings: opens its mode, with Remove and Open secrets. */
+export function GenericSecretSourceRow({ organizationId, source }: GenericSecretSourceRowProps) {
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
   const remove = useRemoveOrganizationSecretSource(organizationId)
   const routes = organizationRoutes(organizationId)
   return (
     <>
-      <SettingsResourceRow
-        iconVariant='custom'
-        icon={<GenericSecretSourceIcon />}
-        title='Generic Secrets'
-        description={source.mode === 'organization' ? 'Organization' : 'Member'}
-        trailing={
-          <div className='flex gap-2'>
-            {admin ? (
-              <>
-                {source.mode === 'organization' && (
-                  <ChipLink href={routes.organizationSecrets}>Secrets</ChipLink>
-                )}
-                <Chip onClick={() => setEditing(true)}>Configure</Chip>
-                <RowActionsMenu
-                  label='Generic Secrets source actions'
-                  actions={[
-                    {
-                      label: 'Remove source',
-                      destructive: true,
-                      onSelect: () => setRemoving(true),
-                    },
-                  ]}
-                />
-              </>
-            ) : source.mode === 'member' ? (
-              <ChipLink href={routes.memberSecrets}>Manage secrets</ChipLink>
-            ) : (
-              <span className='text-small text-[var(--text-muted)]'>Organization managed</span>
-            )}
-          </div>
+      <ActivityRow
+        leading={<BrandIcon icon={GENERIC_SECRETS_META.icon} />}
+        title={GENERIC_SECRETS_META.name}
+        detail={genericSecretSourceDetail(source.mode, true)}
+        onOpen={() => setEditing(true)}
+        actions={
+          <SettingsRowActions
+            subject={GENERIC_SECRETS_META.name}
+            actions={[
+              deleteAction(() => setRemoving(true), { label: 'Remove' }),
+              ...(source.mode === 'organization'
+                ? [openLinkAction(routes.organizationSecrets, 'Open secrets')]
+                : []),
+            ]}
+          />
         }
       />
       {editing && (
@@ -166,20 +123,13 @@ export function GenericSecretSourceRow({
       )}
       <ChipConfirmModal
         open={removing}
-        onOpenChange={(open) => {
-          if (!remove.isPending) setRemoving(open)
-        }}
-        title='Remove Generic Secrets source?'
-        text='This deletes its organization and member secrets.'
+        onOpenChange={setRemoving}
+        title='Remove Generic secrets source'
+        text='This deletes its organization and member secrets'
         confirm={{
           label: 'Remove source',
           variant: 'destructive',
-          pending: remove.isPending,
-          onClick: () =>
-            remove.mutate(source.id, {
-              onSuccess: () => setRemoving(false),
-              onError: (error) => toast.error(error.message),
-            }),
+          onClick: () => remove.mutateAsync(source.id),
         }}
       />
     </>

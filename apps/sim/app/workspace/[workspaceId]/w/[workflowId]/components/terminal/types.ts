@@ -1,14 +1,6 @@
 import { chipContentGap, chipContentLabelClass, chipVariants, cn } from '@sim/emcn'
 
 /**
- * Terminal filter configuration state
- */
-export interface TerminalFilters {
-  blockIds: Set<string>
-  statuses: Set<'error' | 'info'>
-}
-
-/**
  * Context menu position for positioning floating menus
  */
 export interface ContextMenuPosition {
@@ -38,8 +30,3 @@ export const ROW_STYLES = {
   statusIdle: 'text-[var(--text-muted)]',
   nested: 'mt-0.5 ml-[3px] flex min-w-0 flex-col gap-0.5 border-[var(--border)] border-l pl-[9px]',
 } as const
-
-/**
- * Common badge styling for status badges
- */
-export const BADGE_STYLE = 'rounded-sm px-1 py-[0px] text-xs'

@@ -1,6 +1,6 @@
 # Deferred-content implementation
 
-Detail for the add-connector SKILL.md section Content Deferral. `getDocument` return values (`markSkipped`, `null`, throw) and body caps are in SKILL.md under What `getDocument` returns. The `contentHash` must be identical whether produced by `listDocuments` (stub) or `getDocument` (full doc); both should use the same stub function to guarantee this.
+Detail for the add-connector SKILL.md section Content Deferral. `getDocument` return values (`markSkipped`, `null`, throw) and body caps are in SKILL.md under What `getDocument` returns.
 
 ## Content hash examples
 
@@ -20,10 +20,10 @@ contentHash: `dropbox:${entry.id}:${entry.content_hash ?? entry.server_modified}
 contentHash: `confluence:${page.id}:${page.version?.number ?? page.version?.createdAt ?? ''}`
 ```
 
-## Implementation Pattern
+## Implementation pattern
 
 ```typescript
-// 1. Create a stub function (sync, no API calls)
+// 1. One stub function (sync, no API calls) builds the hash for both paths
 function fileToStub(file: ServiceFile): ExternalDocument {
   return {
     externalId: file.id,
@@ -48,7 +48,7 @@ listDocuments: async (accessToken, sourceConfig, cursor) => {
   return { documents, nextCursor, hasMore }
 }
 
-// 3. getDocument fetches content and returns full doc with SAME contentHash
+// 3. getDocument fetches content and returns the full doc with the SAME contentHash
 getDocument: async (accessToken, sourceConfig, externalId) => {
   const metadata = await fetchWithRetry(metadataUrl, { ... })
   // null only for a confirmed deletion; any other failure throws
@@ -74,9 +74,9 @@ If only the listing carries title, URL, or tag fields, `getDocument` may return 
 
 The same `syncContext` object is passed to `listDocuments` and `getDocument` within one sync run (`apps/sim/lib/knowledge/connectors/sync-engine.ts`), and it may hold a `Map`. To reuse listing fields at hydration, cache them there: `cacheHeader` / `readCachedHeader` in `apps/sim/connectors/fathom/fathom.ts`.
 
-## Reference Implementations
+## Reference implementations
 
-- **Google Drive**: `apps/sim/connectors/google-drive/google-drive.ts` — file download/export with `modifiedTime` hash
-- **GitHub**: `apps/sim/connectors/github/github.ts` — git blob SHA hash
-- **Notion**: `apps/sim/connectors/notion/notion.ts` — blocks API with `last_edited_time` hash
-- **Confluence**: `apps/sim/connectors/confluence/confluence.ts` — version number hash
+- **Google Drive**: `apps/sim/connectors/google-drive/google-drive.ts` (download/export, `modifiedTime` hash)
+- **GitHub**: `apps/sim/connectors/github/github.ts` (git blob SHA hash)
+- **Notion**: `apps/sim/connectors/notion/notion.ts` (blocks API, `last_edited_time` hash)
+- **Confluence**: `apps/sim/connectors/confluence/confluence.ts` (version number hash)

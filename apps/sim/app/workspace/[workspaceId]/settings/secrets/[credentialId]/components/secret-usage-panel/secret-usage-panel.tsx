@@ -1,18 +1,20 @@
 'use client'
 
 import { useMemo } from 'react'
-import { ChipLink } from '@sim/emcn'
-import { formatDateTime } from '@sim/utils/formatting'
+import { ChipLink, EmptyLine } from '@sim/emcn'
+import { Eye } from '@sim/emcn/icons'
+import { formatCount, formatDateTime } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsActionChip } from '@/components/settings/settings-header'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { SecretUsageEntryPayload, SecretUsageScope } from '@/lib/api/contracts'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
-import { TriggerBadge } from '@/app/workspace/[workspaceId]/logs/utils'
+import { TriggerLabel } from '@/app/workspace/[workspaceId]/logs/utils'
 import {
   ActivityLog,
   type ActivityLogEntry,
 } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { useSecretUsage } from '@/hooks/queries/credentials'
 
 /**
@@ -22,9 +24,10 @@ import { useSecretUsage } from '@/hooks/queries/credentials'
  */
 const EXPIRED_LOG_ACTION = {
   id: 'view-log',
-  text: 'View log',
+  label: 'View log',
+  icon: Eye,
   disabled: true,
-  tooltip: 'This run\u2019s log is past your workspace\u2019s retention window',
+  disabledReason: "This run's log is past your workspace's retention window",
   onSelect: () => {},
 } as const
 
@@ -46,26 +49,26 @@ function usedBy(entry: SecretUsageEntryPayload): string {
  *
  * Rows are per-day buckets, so the timestamp is the most recent use in that day and the run
  * count only appears when it is above one — a "1 run" on every row is noise, not data. The
- * trigger badge is the Logs page's own, so a row reads the same here as at the run it links to.
+ * trigger label is the Logs page's own, so a row reads the same here as at the run it links to.
  */
 export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsagePanelProps) {
-  const { data, isPending, isError } = useSecretUsage({ workspaceId, name: secretName, scope })
+  const usage = useSecretUsage({ workspaceId, name: secretName, scope })
+  const { data, isPending, isError, error, isFetching, refetch } = usage
 
   const entries = useMemo<ActivityLogEntry[]>(
     () =>
       (data?.entries ?? []).map((entry) => ({
         id: entry.id,
         timestamp: formatDateTime(new Date(entry.lastUsedAt)),
-        event: <TriggerBadge trigger={entry.lastTrigger ?? entry.source} />,
-        /**
-         * Plain text, so the name sits flush under its column header — a chip's own
-         * padding would indent it out of line with every other column.
-         */
+        event: <TriggerLabel trigger={entry.lastTrigger ?? entry.source} />,
+        /** Plain text, so the name sits flush with the row's detail line below it. */
         description: (
           <span className='flex min-w-0 items-center gap-2'>
             <FloatingOverflowText label={usedBy(entry)} className='block' />
             {entry.useCount > 1 && (
-              <span className='shrink-0 text-[var(--text-muted)]'>{entry.useCount} runs</span>
+              <span className='shrink-0 text-[var(--text-muted)]'>
+                {formatCount(entry.useCount)} runs
+              </span>
             )}
           </span>
         ),
@@ -75,48 +78,35 @@ export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsage
          * and MCP resolutions have none). A row whose run has since been pruned — usage
          * outlives logs on purpose — keeps the chip but disables it, so the reader learns the
          * log expired instead of clicking into an empty Logs view.
-         *
-         * `border` is the outline-only variant: a bare chip renders as unadorned
-         * `--text-body` text at `text-sm`, which next to the Actor cell's `--text-secondary`
-         * `text-small` reads as one more data column rather than a control. The outline is
-         * the lightest chrome that says "this is a button" without adding a fill to every row.
-         * The negative margin lets the 30px pill overhang the row's text line instead of
-         * growing it, so a row with a link is the same height as one without.
          */
         trailing: entry.lastExecutionId ? (
           entry.lastExecutionAvailable ? (
             <ChipLink
+              variant='border-shadow'
+              prefetch={false}
               href={`/workspace/${workspaceId}/logs?executionId=${entry.lastExecutionId}`}
-              variant='border'
-              className='-my-1'
             >
               View log
             </ChipLink>
           ) : (
-            <span className='-my-1 inline-flex'>
-              <SettingsActionChip action={EXPIRED_LOG_ACTION} />
-            </span>
+            <SettingsActionChip action={EXPIRED_LOG_ACTION} />
           )
         ) : undefined,
       })),
     [data?.entries, workspaceId]
   )
 
-  if (isError) {
-    return <SettingsEmptyState variant='inline'>Could not load usage.</SettingsEmptyState>
-  }
+  const loadError = isError && (
+    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load usage" />
+  )
+
+  if (isBlockingQueryError(usage)) return loadError
+  if (isPending) return null
 
   return (
-    <ActivityLog
-      entries={entries}
-      eventLabel='Trigger'
-      descriptionLabel='Used by'
-      eventColumn='compact'
-      emptyState={
-        <SettingsEmptyState variant='inline'>
-          {isPending ? 'Loading…' : 'This secret has not been used yet.'}
-        </SettingsEmptyState>
-      }
-    />
+    <>
+      {loadError}
+      <ActivityLog entries={entries} emptyState={<EmptyLine>No usage yet</EmptyLine>} />
+    </>
   )
 }

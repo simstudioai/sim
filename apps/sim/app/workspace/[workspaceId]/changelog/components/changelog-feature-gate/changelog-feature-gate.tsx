@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 
 interface ChangelogFeatureGateProps {
@@ -9,11 +10,5 @@ interface ChangelogFeatureGateProps {
 
 export function ChangelogFeatureGate({ children }: ChangelogFeatureGateProps) {
   const enabled = useFeatureFlag('changelog')
-  return enabled ? (
-    children
-  ) : (
-    <div role='alert' className='p-6 text-[var(--text-muted)]'>
-      The changelog is not enabled
-    </div>
-  )
+  return enabled ? children : <EmptyState title='Changelog is not enabled' />
 }

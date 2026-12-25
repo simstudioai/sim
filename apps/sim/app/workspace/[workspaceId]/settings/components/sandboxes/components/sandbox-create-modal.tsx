@@ -9,26 +9,28 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  EmptyLine,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useParams } from 'next/navigation'
-import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import type { SandboxDependencyIssue } from '@/lib/api/contracts/sandboxes'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { ManagedCliSelect } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/components/managed-cli-select'
 import {
   DEPENDENCY_PLACEHOLDERS,
   emptyDraft,
   extractIssues,
   LANGUAGE_OPTIONS,
-  SANDBOX_UPGRADE_DESCRIPTION,
   SANDBOX_UPGRADE_TITLE,
   type SandboxDraft,
   type SandboxLanguage,
   SYSTEM_PACKAGE_PLACEHOLDER,
   toSubmittedLines,
 } from '@/app/workspace/[workspaceId]/settings/components/sandboxes/utils'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import { type Sandbox, useCreateSandbox, useSandboxes } from '@/hooks/queries/sandboxes'
 
@@ -65,7 +67,11 @@ export function SandboxCreateModal({
   // one the user actually opened. It shares the picker's cache entry either way.
   const { data } = useSandboxes(open ? workspaceId : undefined)
   const permissions = useUserPermissionsContext()
-  const canAdmin = canMutateWorkspaceSettingsSection('sandboxes', permissions)
+  const canAdmin = canMutateWorkspaceSettingsSection(
+    'sandboxes',
+    workspaceRoleCapabilities(permissions)
+  )
+  const { editPausedReason } = permissions
   // Assume entitled until the list answers — a flash of the upgrade copy on a
   // workspace that has it would be worse than a late, accurate one.
   const entitled = data?.entitled ?? true
@@ -117,7 +123,7 @@ export function SandboxCreateModal({
         setSystemPackageIssues(lineIssues.field === 'systemPackages' ? lineIssues.issues : [])
         return
       }
-      setError(getErrorMessage(caught, 'Failed to create sandbox'))
+      setError(getErrorMessage(caught, "Couldn't create sandbox. Try again"))
     }
   }
 
@@ -127,16 +133,9 @@ export function SandboxCreateModal({
 
       <ChipModalBody>
         {gate === 'plan' ? (
-          <SettingsUpgradeNotice
-            title={SANDBOX_UPGRADE_TITLE}
-            description={SANDBOX_UPGRADE_DESCRIPTION}
-            canUpgrade={canAdmin}
-            compact
-          />
+          <SettingsUpgradeNotice title={SANDBOX_UPGRADE_TITLE} canUpgrade={canAdmin} />
         ) : gate === 'permission' ? (
-          <SettingsEmptyState variant='inline'>
-            Only workspace admins can create sandboxes.
-          </SettingsEmptyState>
+          <EmptyLine>Only workspace admins can create sandboxes</EmptyLine>
         ) : (
           <>
             <ChipModalField
@@ -154,9 +153,7 @@ export function SandboxCreateModal({
             <ChipModalField type='custom' title='Language'>
               <ChipDropdown
                 value={draft.language}
-                onChange={(language) =>
-                  setDraft((prev) => ({ ...prev, language: language as SandboxLanguage }))
-                }
+                onChange={(language) => setDraft((prev) => ({ ...prev, language }))}
                 options={LANGUAGE_OPTIONS.map((option) => ({
                   label: option.label,
                   value: option.value,
@@ -174,7 +171,7 @@ export function SandboxCreateModal({
               placeholder={DEPENDENCY_PLACEHOLDERS[draft.language]}
               rows={8}
               disabled={saving}
-              hint='One per line. Version pins are optional.'
+              hint='One per line. Version pins are optional'
               error={
                 dependencyIssues.length > 0 ? (
                   <>
@@ -204,7 +201,7 @@ export function SandboxCreateModal({
               placeholder={SYSTEM_PACKAGE_PLACEHOLDER}
               rows={6}
               disabled={saving}
-              hint='One Debian/APT package per line. Version pins are optional.'
+              hint='One Debian/APT package per line. Version pins are optional'
               error={
                 systemPackageIssues.length > 0 ? (
                   <>
@@ -228,9 +225,10 @@ export function SandboxCreateModal({
           onCancel={() => onOpenChange(false)}
           cancelDisabled={saving}
           primaryAction={{
-            label: saving ? 'Creating...' : 'Create',
+            label: saving ? 'Creating…' : 'Create',
             onClick: () => void handleCreate(),
-            disabled: saving || draft.name.trim().length === 0,
+            disabled: saving || draft.name.trim().length === 0 || Boolean(editPausedReason),
+            disabledReason: editPausedReason,
           }}
         />
       )}

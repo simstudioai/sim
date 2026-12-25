@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
-import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { toastError } from '@/lib/api/client/error-toast'
 import { captureEvent } from '@/lib/posthog/client'
+import { saveBlob } from '@/lib/uploads/client/download'
 import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
 import { toastFailedItems } from '@/app/workspace/[workspaceId]/w/hooks/toast-failed-items'
 import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
@@ -64,7 +64,6 @@ export function useExportWorkflow({ workspaceId, onSuccess }: UseExportWorkflowP
 
         if (!workspaceIdRef.current) return
         const {
-          downloadFile,
           exportWorkflowsToZip,
           exportWorkflowToJson,
           fetchWorkflowsForExport,
@@ -92,11 +91,11 @@ export function useExportWorkflow({ workspaceId, onSuccess }: UseExportWorkflowP
         if (exportedWorkflows.length === 1) {
           const jsonContent = exportWorkflowToJson(exportedWorkflows[0])
           const filename = `${sanitizePathSegment(exportedWorkflows[0].workflow.name)}.json`
-          downloadFile(jsonContent, filename, 'application/json')
+          saveBlob(new Blob([jsonContent], { type: 'application/json' }), filename)
         } else {
           const zipBlob = await exportWorkflowsToZip(exportedWorkflows)
           const zipFilename = `workflows-export-${Date.now()}.zip`
-          downloadFile(zipBlob, zipFilename, 'application/zip')
+          saveBlob(zipBlob, zipFilename)
         }
         toastFailedItems('export', failed, workflowsToExport.length)
 
@@ -118,9 +117,7 @@ export function useExportWorkflow({ workspaceId, onSuccess }: UseExportWorkflowP
         onSuccessRef.current?.()
       } catch (error) {
         logger.error('Error exporting workflow(s):', { error })
-        toast.error('Failed to export', {
-          description: getErrorMessage(error, 'Try again.'),
-        })
+        toastError("Couldn't export", error)
       } finally {
         setIsExporting(false)
       }

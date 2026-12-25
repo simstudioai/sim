@@ -1,5 +1,6 @@
 import type { ComponentPropsWithRef, ReactNode } from 'react'
 import { chipVariants } from '@sim/emcn'
+import { INLINE_RENAME_INPUT_CLASS } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 
 interface SidebarRenameRowProps extends Omit<
   ComponentPropsWithRef<'input'>,
@@ -10,8 +11,7 @@ interface SidebarRenameRowProps extends Omit<
 }
 
 /**
- * A text field drawn as the existing sidebar row instead of a form field: inline renaming, and the
- * chat search box.
+ * A text field drawn as the existing sidebar row instead of a form field, for inline renaming.
  */
 export function SidebarRenameRow({
   leadingAdornment,
@@ -25,7 +25,7 @@ export function SidebarRenameRow({
       {leadingAdornment}
       <input
         type='text'
-        className='w-full min-w-0 border-0 bg-transparent p-0 text-sm text-[var(--text-body)] outline-hidden placeholder:text-[var(--text-muted)] focus:ring-0 focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden'
+        className={INLINE_RENAME_INPUT_CLASS}
         maxLength={100}
         autoComplete='off'
         autoCorrect='off'

@@ -56,7 +56,7 @@ placeholders. Mark what the sentence is *about*; leave the details optional.
 A card opens in **basic** mode, so a standalone `mode: 'advanced'` field is not on
 it. `core` on one is a promise the card cannot keep: the clause drops and, since a
 fresh card has no filled rows either, the block paints a bare header. This is the
-single most common way to get it wrong — 35 sentences shipped it — and it is now
+single most common way to get it wrong, and it is now
 caught by `check:canvas-sentences`.
 
 It bites hardest on **list operations**, whose only fields are usually advanced
@@ -191,8 +191,8 @@ the run and their header already says so, so a sentence would only repeat it.
    reads. `Add tag ⟨id⟩ to contact ⟨x⟩` and `… to conversation ⟨y⟩` both bare
    to `Add tag ⟨id⟩`; marking the target clause `core` is what tells them apart.
 4. **An optional clause carrying the action's target or scope.** This one the
-   validator cannot catch — 895 clauses fleet-wide fit the shape and only ~45
-   are defects, so the discriminator is semantic. Ask what the sentence means
+   validator cannot catch: most clauses that fit the shape are fine, so the
+   discriminator is semantic. Ask what the sentence means
    with that clause gone. `Remove user ⟨id⟩` reads as deleting the user, not
    removing them from a group; `Delete records from ⟨index⟩` reads as clearing
    the whole index. If the truncated reading names a broader or different
@@ -214,7 +214,7 @@ the run and their header already says so, so a sentence would only repeat it.
 
 ### Versioned blocks
 
-28 files export a `_v2` (or `_v3`…) variant that spreads the base — `export const
+Many files export a `_v2` (or `_v3`…) variant that spreads the base — `export const
 GmailV2Block = { ...GmailBlock, type: 'gmail_v2', ... }`. The spread carries
 `canvasPresentation` with it, which is right only when the variant has the *same*
 operation dropdown.

@@ -41,11 +41,16 @@ import {
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/table'
 
 /**
- * The `@`-mention link scheme, registered on the Link mark — without it the schema strips the
- * `sim:<kind>/<id>` href on parse/round-trip, dropping the mention. `optionalSlashes` allows the
- * slash-less `sim:kind/id` form.
+ * Whether the Link mark keeps `url`: what TipTap allows, plus the `@`-mention scheme, which the
+ * schema would otherwise strip on parse, dropping the mention. Registering the scheme as a TipTap
+ * protocol does the same for one editor but warns for every editor created after the first.
  */
-const SIM_LINK_PROTOCOL = { scheme: SIM_LINK_SCHEME, optionalSlashes: true } as const
+function isAllowedLink(
+  url: string,
+  { defaultValidate }: { defaultValidate: (url: string) => boolean }
+) {
+  return defaultValidate(url) || url.startsWith(`${SIM_LINK_SCHEME}:`)
+}
 
 /**
  * Inline code that can combine with bold/italic/strike (GFM permits `**`x`**`, `~~`x`~~`).
@@ -239,7 +244,7 @@ export function createMarkdownContentExtensions(
     .configure({ HTMLAttributes: { class: 'code-editor-theme' } })
   return [
     TableAwareStarterKit.configure({
-      link: { openOnClick: false, protocols: [SIM_LINK_PROTOCOL] },
+      link: { openOnClick: false, isAllowedUri: isAllowedLink },
       underline: false,
       codeBlock: false,
       code: false,

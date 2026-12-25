@@ -86,9 +86,7 @@ it('rotates credentials without bypassing a provider cooldown or publishing the 
   )
   expect(rotated.retryAt).toBe(paused.retryAt)
   expect(fetchPage.mock.calls.length).toBe(before)
-  const previous = await db.transaction((tx) =>
-    getChartBranch(tx, organizationId, { memberId: director }, 1, 4)
-  )
+  const previous = await db.transaction((tx) => getChartBranch(tx, organizationId, director, 1, 4))
   expect(previous?.person.title).toBe('Founder')
   fetchPage.mockImplementationOnce(async (url, opts) => {
     expect(opts.headers.Authorization).toBe(`SSWS ${rotatedToken}`)
@@ -201,7 +199,7 @@ it('resumes a large Entra hierarchy past a user deleted mid-read without replayi
     .where(eq(entry.organizationId, organizationId))
   const verifyPriorChart = async () => {
     const branch = await db.transaction((tx) =>
-      getChartBranch(tx, organizationId, { memberId: director.id }, 1, 4)
+      getChartBranch(tx, organizationId, director.id, 1, 4)
     )
     expect(branch?.person.title).toBe('Founder')
     expect(branch?.totalReports).toBe(0)
@@ -236,7 +234,7 @@ it('resumes a large Entra hierarchy past a user deleted mid-read without replayi
   expect(calls.get(employee(1))).toBe(2)
   expect(userOffsets.filter((offset) => offset === 0)).toHaveLength(1)
   const branch = await db.transaction((tx) =>
-    getChartBranch(tx, organizationId, { memberId: director.id }, Math.ceil((total - 1) / 4), 4)
+    getChartBranch(tx, organizationId, director.id, Math.ceil((total - 1) / 4), 4)
   )
   expect(branch?.person.title).toBe('Director')
   expect(branch?.totalReports).toBe(total - 1)

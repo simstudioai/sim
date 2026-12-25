@@ -2,27 +2,33 @@
 
 import { type ReactNode, useState } from 'react'
 import {
-  Checkbox,
+  ActivityRow,
+  Badge,
+  CheckboxRow,
   Chip,
   ChipConfirmModal,
   ChipDropdown,
-  ChipInput,
-  ChipSelect,
-  ChipSwitch,
-  ChipTag,
-  Info,
+  ChipTabs,
   OverflowText,
-  Search,
+  SearchField,
+  Switch,
   toast,
 } from '@sim/emcn'
-import { ArrowLeft, Plus } from '@sim/emcn/icons'
+import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { useQueryState } from 'nuqs'
 import { CustomPatternsEditor } from '@/components/pii/custom-patterns-editor'
+import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
-import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { SettingsRow } from '@/components/settings/settings-row'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { RetentionOverride } from '@/lib/api/contracts/primitives'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import {
@@ -40,13 +46,13 @@ import {
   type PiiStagePolicy,
   type PiiStages,
 } from '@/lib/guardrails/pii-entities'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+  retentionPolicyCreateParam,
+  retentionPolicyIdParam,
+  retentionStageParam,
+} from '@/app/o/[organizationId]/settings/components/search-params'
+import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import {
   MAX_RETENTION_DAYS,
   MIN_RETENTION_DAYS,
@@ -66,6 +72,9 @@ const logger = createLogger('DataRetentionSettings')
 
 /** Sentinel `RetentionSelect` value meaning "inherit the org-level value". */
 const INHERIT = 'inherit'
+
+/** The `policy` URL value that opens the organization defaults; any other value is a workspace id. */
+const ORGANIZATION_POLICY_ID = 'organization'
 
 const DAY_OPTIONS = [
   { value: '1', label: '1 day' },
@@ -104,9 +113,9 @@ interface PolicyDraft {
 }
 
 interface EditingPolicy {
+  /** The open sub-view the draft belongs to: the policy id, or `new` for an override being added. */
+  key: string
   draft: PolicyDraft
-  original: PolicyDraft
-  isNew: boolean
 }
 
 /**
@@ -224,15 +233,15 @@ function stageSummary(stages: PiiStages): string {
 }
 
 /** Row-summary label for a retention field driven by stored hours. */
-function retentionLabel(hours: number | null | undefined, neverLabel = 'forever'): string {
+function retentionLabel(hours: number | null | undefined): string {
   if (hours === undefined) return 'inherited'
-  if (hours === null) return neverLabel
+  if (hours === null) return 'forever'
   return `${Math.round(hours / 24)}d`
 }
 
 /** Row-summary label for a retention field driven by a `RetentionSelect` day value. */
-function dayValueLabel(days: string, neverLabel = 'forever'): string {
-  if (days === 'never') return neverLabel
+function dayValueLabel(days: string): string {
+  if (days === 'never') return 'forever'
   if (!days) return '—'
   return `${days}d`
 }
@@ -269,7 +278,18 @@ function RetentionSelect({
     ? withInherit
     : [...withInherit, { value, label: `${value} days (custom)` }]
 
-  return <ChipSelect value={value} onChange={onChange} options={options} align='start' />
+  return (
+    <div className='w-45'>
+      <ChipDropdown
+        value={value}
+        onChange={onChange}
+        options={options}
+        align='start'
+        fullWidth
+        matchTriggerWidth={false}
+      />
+    </div>
+  )
 }
 
 interface EntityCheckboxGridProps {
@@ -309,34 +329,24 @@ function EntityCheckboxGrid({
 
   return (
     <div className='flex flex-col gap-3'>
-      <ChipInput
-        icon={Search}
-        placeholder='Search PII types...'
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className='w-full'
-      />
+      <SearchField placeholder='Search PII types…' value={search} onChange={setSearch} />
       {belowSearch}
       <div className='flex flex-col gap-3'>
         {groups.map((group) => (
           <div key={group.label} className='flex flex-col gap-1.5'>
-            <span className='text-small text-[var(--text-muted)]'>{group.label}</span>
+            <span className='text-caption text-[var(--text-muted)]'>{group.label}</span>
             <div className='grid grid-cols-2 gap-x-2 gap-y-0.5'>
               {group.entities.map((entity) => {
                 const checkboxId = `pii-${entity.value}`
                 return (
-                  <label
+                  <CheckboxRow
                     key={entity.value}
-                    htmlFor={checkboxId}
-                    className='flex cursor-pointer items-center gap-2 rounded-md px-2 py-[5px] transition-colors hover-hover:bg-[var(--surface-active)]'
+                    id={checkboxId}
+                    checked={selected.includes(entity.value)}
+                    onCheckedChange={() => toggle(entity.value)}
                   >
-                    <Checkbox
-                      id={checkboxId}
-                      checked={selected.includes(entity.value)}
-                      onCheckedChange={() => toggle(entity.value)}
-                    />
                     <OverflowText label={entity.label} className='text-sm' />
-                  </label>
+                  </CheckboxRow>
                 )
               })}
             </div>
@@ -354,12 +364,16 @@ interface PiiLanguageSelectProps {
 
 function PiiLanguageSelect({ value, onChange }: PiiLanguageSelectProps) {
   return (
-    <ChipSelect
-      value={value}
-      onChange={(language) => onChange(language as PIILanguage)}
-      options={PII_LANGUAGES.map((l) => ({ value: l.value, label: l.label }))}
-      align='start'
-    />
+    <div className='w-45'>
+      <ChipDropdown
+        value={value}
+        onChange={onChange}
+        options={PII_LANGUAGES.map((l) => ({ value: l.value, label: l.label }))}
+        align='start'
+        fullWidth
+        matchTriggerWidth={false}
+      />
+    </div>
   )
 }
 
@@ -389,24 +403,23 @@ function PiiStagePanel({ stageKey, description, value, onChange }: PiiStagePanel
   }
 
   return (
-    <div className='flex flex-col gap-4'>
-      <span className='text-small text-[var(--text-muted)]'>{description}</span>
+    <div className='flex flex-col gap-6'>
+      <span className='text-caption text-[var(--text-muted)]'>{description}</span>
 
       <div className='flex flex-col gap-2'>
-        <div className='flex items-center gap-1.5'>
-          <span className='text-small text-[var(--text-muted)]'>Entity types</span>
-          <Info side='top' align='start'>
-            US Social Security Number, US bank account number, and Date or time often redact more
-            than intended.
-          </Info>
+        <div className='flex flex-col gap-1'>
+          <span className='text-sm text-[var(--text-primary)]'>Entity types</span>
+          <span className='text-caption text-[var(--text-muted)]'>
+            US Social Security Number, US bank account number and Date or time often redact more
+            than intended
+          </span>
         </div>
         <EntityCheckboxGrid
           groups={groups}
           selected={value.entityTypes}
           onChange={(entityTypes) => update({ entityTypes })}
           belowSearch={
-            <div className='flex items-center justify-between gap-3'>
-              <span className='text-small text-[var(--text-muted)]'>Language</span>
+            <SettingsRow label='Language'>
               <PiiLanguageSelect
                 value={value.language}
                 onChange={(language) =>
@@ -416,18 +429,17 @@ function PiiStagePanel({ stageKey, description, value, onChange }: PiiStagePanel
                   })
                 }
               />
-            </div>
+            </SettingsRow>
           }
         />
       </div>
 
       <div className='flex flex-col gap-2'>
-        <div className='flex items-center gap-1.5'>
-          <span className='text-small text-[var(--text-muted)]'>Custom patterns</span>
-          <Info side='top' align='start'>
-            Redact text that matches a regular expression, such as employee IDs or ticket numbers.
-            Each match becomes its replacement text in angle brackets, like &lt;EMPLOYEE_ID&gt;.
-          </Info>
+        <div className='flex flex-col gap-1'>
+          <span className='text-sm text-[var(--text-primary)]'>Custom patterns</span>
+          <span className='text-caption text-[var(--text-muted)]'>
+            Each match becomes its replacement in angle brackets, like &lt;EMPLOYEE_ID&gt;
+          </span>
         </div>
         <CustomPatternsEditor
           patterns={value.customPatterns ?? []}
@@ -450,7 +462,7 @@ interface PolicyDetailProps {
   onBack: () => void
   onDiscard: () => void
   onSave: () => void
-  onRemove: () => void
+  onRemove: () => Promise<void>
 }
 
 function PolicyDetail({
@@ -469,11 +481,16 @@ function PolicyDetail({
 }: PolicyDetailProps) {
   const isOrg = draft.isOrgDefault
   const showPiiGrid = isOrg || draft.piiOverride
-  const [activeStage, setActiveStage] = useState<PiiStageKey>(
+  const [defaultStage] = useState<PiiStageKey>(
     () =>
       PII_STAGE_META.find((s) => stageHasContent(draft.piiStages[s.key]))?.key ??
       PII_STAGE_META[0].key
   )
+  const [stageParam, setStageParam] = useQueryState(
+    retentionStageParam.key,
+    retentionStageParam.parser
+  )
+  const activeStage = stageParam ?? defaultStage
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false)
   const activeStageMeta = PII_STAGE_META.find((s) => s.key === activeStage) ?? PII_STAGE_META[0]
   const title = isOrg
@@ -481,16 +498,12 @@ function PolicyDetail({
     : isNew
       ? 'Add workspace override'
       : 'Edit workspace override'
-  const description = isOrg
-    ? 'Applied to every workspace without its own override.'
-    : 'Overrides the organization defaults for the selected workspaces.'
 
   return (
     <>
       <SettingsPanel
-        back={{ text: 'Data retention', icon: ArrowLeft, onSelect: onBack }}
+        back={{ onSelect: onBack }}
         title={title}
-        description={description}
         actions={[
           ...saveDiscardActions({
             dirty: changed,
@@ -501,142 +514,138 @@ function PolicyDetail({
           }),
           ...(canRemove
             ? [
-                {
-                  id: 'delete',
-                  text: 'Remove override',
-                  onSelect: () => setShowRemoveConfirm(true),
+                deleteAction(() => setShowRemoveConfirm(true), {
+                  label: 'Remove override',
                   disabled: isSaving,
-                } satisfies SettingsAction,
+                }),
               ]
             : []),
         ]}
       >
-        <fieldset disabled={isSaving} className='flex min-w-0 flex-col gap-7'>
+        <fieldset disabled={isSaving} className='flex min-w-0 flex-col gap-6'>
           {!isOrg && (
             <SettingsSection label='Workspaces'>
-              <div className='flex items-center justify-between gap-3'>
-                <span className='min-w-0 text-small text-[var(--text-muted)]'>
-                  {draft.workspaceIds.length > 0
-                    ? `Overrides ${draft.workspaceIds.length} workspace${draft.workspaceIds.length === 1 ? '' : 's'}`
-                    : 'Select the workspaces this override applies to'}
-                </span>
-                <ChipDropdown
-                  multiple
-                  showAllOption={false}
-                  allLabel='Select workspaces'
-                  value={draft.workspaceIds}
-                  onChange={(workspaceIds) => onChange({ ...draft, workspaceIds })}
-                  options={workspaceOptions}
-                  className='shrink-0'
-                />
-              </div>
+              <SettingsRow label='Applies to'>
+                <div className='w-45'>
+                  <ChipDropdown
+                    multiple
+                    showAllOption={false}
+                    allLabel='Select workspaces'
+                    align='start'
+                    fullWidth
+                    matchTriggerWidth={false}
+                    value={draft.workspaceIds}
+                    onChange={(workspaceIds) => onChange({ ...draft, workspaceIds })}
+                    options={workspaceOptions}
+                  />
+                </div>
+              </SettingsRow>
             </SettingsSection>
           )}
 
           <SettingsSection label='Retention'>
-            <div className='flex flex-col gap-3'>
-              <div className='flex items-center justify-between gap-3'>
-                <span className='text-small text-[var(--text-muted)]'>Log retention</span>
+            <SettingsRow
+              label='Log retention'
+              description='Delete execution and job logs after this period'
+            >
+              <RetentionSelect
+                allowInherit={!isOrg}
+                value={draft.logDays}
+                onChange={(logDays) => onChange({ ...draft, logDays })}
+              />
+            </SettingsRow>
+            <SettingsRow
+              label='Soft deletion cleanup'
+              description='Permanently remove deleted resources after this period'
+            >
+              <RetentionSelect
+                allowInherit={!isOrg}
+                value={draft.softDeleteDays}
+                onChange={(softDeleteDays) => onChange({ ...draft, softDeleteDays })}
+              />
+            </SettingsRow>
+            <SettingsRow
+              label='Task cleanup'
+              description='Delete Chat conversations and inbox tasks after this period'
+            >
+              <RetentionSelect
+                allowInherit={!isOrg}
+                value={draft.taskCleanupDays}
+                onChange={(taskCleanupDays) => onChange({ ...draft, taskCleanupDays })}
+              />
+            </SettingsRow>
+            <SettingsRow
+              label='Unused document review'
+              description={
+                draft.unusedDocumentReviewDays !== 'never' &&
+                draft.unusedDocumentReviewDays !== INHERIT
+                  ? 'Uploads nobody uses are sent for review weekly, then archived after 30 days without an answer'
+                  : 'Ask uploaders to review documents nobody uses'
+              }
+            >
+              <RetentionSelect
+                allowInherit={!isOrg}
+                neverLabel='Off'
+                value={draft.unusedDocumentReviewDays}
+                onChange={(unusedDocumentReviewDays) =>
+                  onChange({ ...draft, unusedDocumentReviewDays })
+                }
+              />
+            </SettingsRow>
+            <SettingsRow
+              label='Disconnected documents'
+              description={
+                draft.detachedSourceDays !== 'never' && draft.detachedSourceDays !== INHERIT
+                  ? 'Kept documents are hidden, then deleted unless restored'
+                  : 'Delete the kept documents of a removed source'
+              }
+            >
+              <RetentionSelect
+                allowInherit={!isOrg}
+                neverLabel='Off'
+                value={draft.detachedSourceDays}
+                onChange={(detachedSourceDays) => onChange({ ...draft, detachedSourceDays })}
+              />
+            </SettingsRow>
+            {draft.transcriptDays !== null && (
+              <SettingsRow
+                label='Meeting transcripts'
+                description={
+                  isShorterRetention(draft.transcriptDays, original.transcriptDays) ? (
+                    <span className='text-[var(--text-error)]'>
+                      Transcripts of older meetings are permanently deleted
+                    </span>
+                  ) : undefined
+                }
+              >
                 <RetentionSelect
-                  allowInherit={!isOrg}
-                  value={draft.logDays}
-                  onChange={(logDays) => onChange({ ...draft, logDays })}
+                  value={draft.transcriptDays}
+                  onChange={(transcriptDays) => onChange({ ...draft, transcriptDays })}
                 />
-              </div>
-              <div className='flex items-center justify-between gap-3'>
-                <span className='text-small text-[var(--text-muted)]'>Soft deletion cleanup</span>
+              </SettingsRow>
+            )}
+            {draft.deletedMeetingDays !== null && (
+              <SettingsRow
+                label='Deleted meetings'
+                description={
+                  isShorterRetention(draft.deletedMeetingDays, original.deletedMeetingDays) ? (
+                    <span className='text-[var(--text-error)]'>
+                      Older deleted meetings are permanently deleted
+                    </span>
+                  ) : undefined
+                }
+              >
                 <RetentionSelect
-                  allowInherit={!isOrg}
-                  value={draft.softDeleteDays}
-                  onChange={(softDeleteDays) => onChange({ ...draft, softDeleteDays })}
+                  value={draft.deletedMeetingDays}
+                  onChange={(deletedMeetingDays) => onChange({ ...draft, deletedMeetingDays })}
                 />
-              </div>
-              <div className='flex items-center justify-between gap-3'>
-                <span className='text-small text-[var(--text-muted)]'>Task cleanup</span>
-                <RetentionSelect
-                  allowInherit={!isOrg}
-                  value={draft.taskCleanupDays}
-                  onChange={(taskCleanupDays) => onChange({ ...draft, taskCleanupDays })}
-                />
-              </div>
-              <div className='flex items-center justify-between gap-3'>
-                <div className='flex flex-col gap-1'>
-                  <span className='text-small text-[var(--text-muted)]'>
-                    Unused document review
-                  </span>
-                  {draft.unusedDocumentReviewDays !== 'never' &&
-                    draft.unusedDocumentReviewDays !== INHERIT && (
-                      <p className='text-caption text-[var(--text-muted)]'>
-                        Uploads nobody uses are sent for review weekly, then archived after 30 days
-                        without an answer.
-                      </p>
-                    )}
-                </div>
-                <RetentionSelect
-                  allowInherit={!isOrg}
-                  neverLabel='Off'
-                  value={draft.unusedDocumentReviewDays}
-                  onChange={(unusedDocumentReviewDays) =>
-                    onChange({ ...draft, unusedDocumentReviewDays })
-                  }
-                />
-              </div>
-              <div className='flex items-center justify-between gap-3'>
-                <div className='flex flex-col gap-1'>
-                  <span className='text-small text-[var(--text-muted)]'>
-                    Disconnected documents
-                  </span>
-                  {draft.detachedSourceDays !== 'never' && draft.detachedSourceDays !== INHERIT && (
-                    <p className='text-caption text-[var(--text-muted)]'>
-                      Kept documents are hidden, then deleted unless restored.
-                    </p>
-                  )}
-                </div>
-                <RetentionSelect
-                  allowInherit={!isOrg}
-                  neverLabel='Off'
-                  value={draft.detachedSourceDays}
-                  onChange={(detachedSourceDays) => onChange({ ...draft, detachedSourceDays })}
-                />
-              </div>
-              {draft.transcriptDays !== null && (
-                <div className='flex items-center justify-between gap-3'>
-                  <div className='flex flex-col gap-1'>
-                    <span className='text-small text-[var(--text-muted)]'>Meeting transcripts</span>
-                    {isShorterRetention(draft.transcriptDays, original.transcriptDays) && (
-                      <p className='text-caption text-[var(--text-error)]'>
-                        Transcripts of older meetings will be permanently deleted.
-                      </p>
-                    )}
-                  </div>
-                  <RetentionSelect
-                    value={draft.transcriptDays}
-                    onChange={(transcriptDays) => onChange({ ...draft, transcriptDays })}
-                  />
-                </div>
-              )}
-              {draft.deletedMeetingDays !== null && (
-                <div className='flex items-center justify-between gap-3'>
-                  <div className='flex flex-col gap-1'>
-                    <span className='text-small text-[var(--text-muted)]'>Deleted meetings</span>
-                    {isShorterRetention(draft.deletedMeetingDays, original.deletedMeetingDays) && (
-                      <p className='text-caption text-[var(--text-error)]'>
-                        Older deleted meetings will be permanently deleted.
-                      </p>
-                    )}
-                  </div>
-                  <RetentionSelect
-                    value={draft.deletedMeetingDays}
-                    onChange={(deletedMeetingDays) => onChange({ ...draft, deletedMeetingDays })}
-                  />
-                </div>
-              )}
-            </div>
+              </SettingsRow>
+            )}
           </SettingsSection>
 
           <SettingsSection
             label='PII redaction'
-            action={
+            actions={
               showPiiGrid ? (
                 <Chip
                   onClick={() =>
@@ -661,53 +670,39 @@ function PolicyDetail({
               ) : undefined
             }
           >
-            <div className='flex flex-col gap-4'>
-              {!isOrg && (
-                <div className='flex items-center justify-between gap-3'>
-                  <span className='text-small text-[var(--text-muted)]'>
-                    Organization redaction defaults
-                  </span>
-                  <ChipSwitch
-                    value={draft.piiOverride ? 'override' : 'inherit'}
-                    onChange={(mode) => onChange({ ...draft, piiOverride: mode === 'override' })}
-                    aria-label='PII redaction override mode'
-                    options={[
-                      { value: 'inherit', label: 'Inherit' },
-                      { value: 'override', label: 'Override' },
-                    ]}
-                  />
-                </div>
-              )}
-              {!isOrg && draft.piiOverride && (
-                <span className='text-caption text-[var(--text-muted)]'>
-                  Replaces all of the organization’s redaction settings for this workspace.
-                </span>
-              )}
-              {showPiiGrid && (
-                <>
-                  <ChipSwitch
-                    value={activeStage}
-                    onChange={setActiveStage}
-                    aria-label='Redaction stage'
-                    options={PII_STAGE_META.map((stage) => ({
-                      value: stage.key,
-                      label: stage.label,
-                    }))}
-                  />
-                  <PiiStagePanel
-                    stageKey={activeStage}
-                    description={activeStageMeta.description}
-                    value={draft.piiStages[activeStage]}
-                    onChange={(next) =>
-                      onChange({
-                        ...draft,
-                        piiStages: { ...draft.piiStages, [activeStage]: next },
-                      })
-                    }
-                  />
-                </>
-              )}
-            </div>
+            {!isOrg && (
+              <SettingsRow label='Override redaction' htmlFor='pii-redaction-override'>
+                <Switch
+                  id='pii-redaction-override'
+                  checked={draft.piiOverride}
+                  onCheckedChange={(piiOverride) => onChange({ ...draft, piiOverride })}
+                />
+              </SettingsRow>
+            )}
+            {showPiiGrid && (
+              <div className='flex flex-col gap-3'>
+                <ChipTabs
+                  value={activeStage}
+                  onChange={(stage) => void setStageParam(stage)}
+                  aria-label='Redaction stage'
+                  options={PII_STAGE_META.map((stage) => ({
+                    value: stage.key,
+                    label: stage.label,
+                  }))}
+                />
+                <PiiStagePanel
+                  stageKey={activeStage}
+                  description={activeStageMeta.description}
+                  value={draft.piiStages[activeStage]}
+                  onChange={(next) =>
+                    onChange({
+                      ...draft,
+                      piiStages: { ...draft.piiStages, [activeStage]: next },
+                    })
+                  }
+                />
+              </div>
+            )}
           </SettingsSection>
         </fieldset>
       </SettingsPanel>
@@ -717,7 +712,7 @@ function PolicyDetail({
         onOpenChange={setShowRemoveConfirm}
         title='Remove override'
         text={[
-          'Remove the retention and PII redaction override for ',
+          'The organization defaults apply to ',
           {
             text:
               draft.workspaceIds.length === 1
@@ -725,14 +720,12 @@ function PolicyDetail({
                 : `these ${draft.workspaceIds.length} workspaces`,
             bold: true,
           },
-          '? ',
-          { text: 'The organization defaults apply instead.', error: true },
+          ' instead',
         ]}
         confirm={{
           label: 'Remove override',
           onClick: onRemove,
-          pending: isSaving,
-          pendingLabel: 'Removing...',
+          pendingLabel: 'Removing…',
         }}
       />
     </>
@@ -746,12 +739,13 @@ interface DataRetentionSettingsProps {
 interface DataRetentionFormProps {
   initialData: DataRetentionResponse
   orgId: string
-  workspaces: WorkspaceSummary[]
+  /** Undefined when the workspace list failed to load. */
+  workspaces: WorkspaceSummary[] | undefined
 }
 
 function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetentionFormProps) {
   const updateMutation = useUpdateOrganizationRetention()
-  const workspaceOptions = workspaces
+  const workspaceOptions = (workspaces ?? [])
     .filter((w) => w.organizationId === orgId)
     .map((w) => ({ value: w.id, label: w.name }))
   const workspaceName = (id: string) =>
@@ -796,7 +790,37 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
   const [overrides, setOverrides] = useState<RetentionOverride[]>(
     () => data.configured.retentionOverrides ?? []
   )
-  const [editing, setEditing] = useState<EditingPolicy | null>(null)
+  const policyView = useSettingsSubview({
+    idParam: retentionPolicyIdParam.key,
+    createParam: retentionPolicyCreateParam.key,
+  })
+  const [draftEdit, setDraftEdit] = useState<EditingPolicy | null>(null)
+  /** The stage tab is scoped to one policy, so opening or closing a policy resets it. */
+  const [, setRetentionStage] = useQueryState(retentionStageParam.key, retentionStageParam.parser)
+
+  const overrideWorkspaceIds = Array.from(
+    new Set([...overrides.map((o) => o.workspaceId), ...piiOverrides.map((p) => p.workspaceId)])
+  ).sort((a, b) => workspaceName(a).localeCompare(workspaceName(b)))
+  const takenWorkspaceIds = new Set(overrideWorkspaceIds)
+  const freeWorkspaces = workspaceOptions.filter((w) => !takenWorkspaceIds.has(w.value))
+
+  /** The policy the URL opens, read from the saved state; a stale id shows the list. */
+  const openPolicy: { key: string; original: PolicyDraft; isNew: boolean } | null =
+    policyView.creating
+      ? freeWorkspaces.length > 0
+        ? { key: 'new', original: newOverrideDraft(), isNew: true }
+        : null
+      : policyView.id === ORGANIZATION_POLICY_ID
+        ? { key: policyView.id, original: orgDraft(), isNew: false }
+        : policyView.id !== null && takenWorkspaceIds.has(policyView.id)
+          ? { key: policyView.id, original: overrideDraft(policyView.id), isNew: false }
+          : null
+  const editing = openPolicy
+    ? {
+        ...openPolicy,
+        draft: draftEdit?.key === openPolicy.key ? draftEdit.draft : openPolicy.original,
+      }
+    : null
 
   const editingChanged =
     editing !== null &&
@@ -807,50 +831,33 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
     onDiscard: handleDiscard,
   })
 
-  const overrideWorkspaceIds = Array.from(
-    new Set([...overrides.map((o) => o.workspaceId), ...piiOverrides.map((p) => p.workspaceId)])
-  ).sort((a, b) => workspaceName(a).localeCompare(workspaceName(b)))
-  const takenWorkspaceIds = new Set(overrideWorkspaceIds)
-  const freeWorkspaces = workspaceOptions.filter((w) => !takenWorkspaceIds.has(w.value))
-
   /** Options for the detail workspace picker — excludes workspaces taken by OTHER overrides. */
   function workspacePickerOptions(draft: PolicyDraft): { value: string; label: string }[] {
     const others = new Set(overrideWorkspaceIds.filter((id) => !draft.workspaceIds.includes(id)))
     return workspaceOptions.filter((w) => !others.has(w.value))
   }
 
+  /** The three windows and PII, short enough to read whole; the detail view shows the rest. */
   function orgRowSummary(): string {
-    const parts = [
-      `Log ${dayValueLabel(logDays)}`,
-      `Soft-delete ${dayValueLabel(softDeleteDays)}`,
-      `Task ${dayValueLabel(taskCleanupDays)}`,
-      `Unused document review ${dayValueLabel(unusedDocumentReviewDays, 'off')}`,
-      `Disconnected documents ${dayValueLabel(detachedSourceDays, 'off')}`,
-      ...(transcriptDays === null ? [] : [`Transcripts ${dayValueLabel(transcriptDays)}`]),
-      ...(deletedMeetingDays === null
-        ? []
-        : [`Deleted meetings ${dayValueLabel(deletedMeetingDays)}`]),
-    ]
-    parts.push(
+    return [
+      `Logs ${dayValueLabel(logDays)}`,
+      `Soft-deletes ${dayValueLabel(softDeleteDays)}`,
+      `Tasks ${dayValueLabel(taskCleanupDays)}`,
       defaultPii && anyStageHasContent(defaultPii.stages)
         ? `PII: ${stageSummary(defaultPii.stages)}`
-        : 'No PII'
-    )
-    return parts.join(' · ')
+        : 'No PII',
+    ].join(' · ')
   }
 
   function overrideRowSummary(workspaceId: string): string {
     const ov = overrides.find((o) => o.workspaceId === workspaceId)
     const pii = piiOverrides.find((p) => p.workspaceId === workspaceId)
-    const parts = [
-      `Log ${retentionLabel(ov?.logRetentionHours)}`,
-      `Soft-delete ${retentionLabel(ov?.softDeleteRetentionHours)}`,
-      `Task ${retentionLabel(ov?.taskCleanupHours)}`,
-      `Unused document review ${retentionLabel(ov?.unusedDocumentReviewHours, 'off')}`,
-      `Disconnected documents ${retentionLabel(ov?.detachedConnectorDocumentRetentionHours, 'off')}`,
-    ]
-    parts.push(pii ? `PII: ${stageSummary(pii.stages)}` : 'PII inherited')
-    return parts.join(' · ')
+    return [
+      `Logs ${retentionLabel(ov?.logRetentionHours)}`,
+      `Soft-deletes ${retentionLabel(ov?.softDeleteRetentionHours)}`,
+      `Tasks ${retentionLabel(ov?.taskCleanupHours)}`,
+      pii ? `PII: ${stageSummary(pii.stages)}` : 'PII inherited',
+    ].join(' · ')
   }
 
   async function persist(next: RetentionState) {
@@ -883,8 +890,8 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
     }
   }
 
-  function openEditOrg() {
-    const draft: PolicyDraft = {
+  function orgDraft(): PolicyDraft {
+    return {
       isOrgDefault: true,
       workspaceIds: [],
       logDays,
@@ -897,12 +904,10 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       piiOverride: true,
       piiStages: defaultPii?.stages ?? emptyPiiStages(),
     }
-    setEditing({ draft, original: draft, isNew: false })
   }
 
-  function openAddOverride() {
-    if (freeWorkspaces.length === 0) return
-    const draft: PolicyDraft = {
+  function newOverrideDraft(): PolicyDraft {
+    return {
       isOrgDefault: false,
       workspaceIds: [],
       logDays: INHERIT,
@@ -915,13 +920,12 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       piiOverride: false,
       piiStages: emptyPiiStages(),
     }
-    setEditing({ draft, original: draft, isNew: true })
   }
 
-  function openEditOverride(workspaceId: string) {
+  function overrideDraft(workspaceId: string): PolicyDraft {
     const ov = overrides.find((o) => o.workspaceId === workspaceId)
     const pii = piiOverrides.find((p) => p.workspaceId === workspaceId)
-    const draft: PolicyDraft = {
+    return {
       isOrgDefault: false,
       workspaceIds: [workspaceId],
       logDays: hoursToOverrideValue(ov?.logRetentionHours),
@@ -934,15 +938,16 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       piiOverride: Boolean(pii),
       piiStages: pii?.stages ?? emptyPiiStages(),
     }
-    setEditing({ draft, original: draft, isNew: false })
   }
 
   function closeEditing() {
-    setEditing(null)
+    setDraftEdit(null)
+    policyView.close()
+    void setRetentionStage(null)
   }
 
   function handleDiscard() {
-    if (editing) setEditing({ ...editing, draft: editing.original })
+    setDraftEdit(null)
   }
 
   async function savePolicy() {
@@ -1005,38 +1010,41 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       closeEditing()
       toast.success('Workspace override saved')
     } catch (error) {
-      const msg = toError(error).message
-      logger.error('Failed to save data retention policy', { error: msg })
-      toast.error(msg)
+      logger.error('Failed to save data retention policy', { error })
+      toastError("Couldn't save retention policy", error)
     }
   }
 
   async function removeCurrentOverride() {
     if (!editing || editing.draft.isOrgDefault) return
     const idSet = new Set(editing.original.workspaceIds)
-    try {
-      await persist({
-        ...snapshot(),
-        overrides: overrides.filter((o) => !idSet.has(o.workspaceId)),
-        piiOverrides: piiOverrides.filter((p) => !idSet.has(p.workspaceId)),
-      })
-      closeEditing()
-      toast.success('Workspace override removed')
-    } catch (error) {
-      const msg = toError(error).message
-      logger.error('Failed to remove workspace override', { error: msg })
-      toast.error(msg)
-    }
+    await persist({
+      ...snapshot(),
+      overrides: overrides.filter((o) => !idSet.has(o.workspaceId)),
+      piiOverrides: piiOverrides.filter((p) => !idSet.has(p.workspaceId)),
+    })
+    closeEditing()
+    toast.success('Workspace override removed')
   }
 
   const listActions = [
     {
       id: 'add-override',
-      text: 'Add override',
+      label: 'Add override',
       icon: Plus,
       variant: 'primary' as const,
-      onSelect: openAddOverride,
+      onSelect: () => {
+        setDraftEdit(null)
+        void setRetentionStage(null)
+        policyView.create()
+      },
       disabled: freeWorkspaces.length === 0,
+      disabledReason:
+        freeWorkspaces.length > 0
+          ? undefined
+          : workspaces
+            ? 'Every workspace already has an override'
+            : "Workspaces haven't loaded",
     },
   ]
 
@@ -1044,6 +1052,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
     <>
       {editing ? (
         <PolicyDetail
+          key={editing.key}
           draft={editing.draft}
           original={editing.original}
           isNew={editing.isNew}
@@ -1052,7 +1061,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
           canRemove={!editing.draft.isOrgDefault && !editing.isNew}
           workspaceOptions={workspacePickerOptions(editing.draft)}
           onChange={(draft) => {
-            if (!updateMutation.isPending) setEditing({ ...editing, draft })
+            if (!updateMutation.isPending) setDraftEdit({ key: editing.key, draft })
           }}
           onBack={() => guard.guardBack(closeEditing)}
           onDiscard={handleDiscard}
@@ -1061,28 +1070,30 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
         />
       ) : (
         <SettingsPanel actions={listActions}>
-          <SettingsSection label='Retention policies'>
-            <div className={RESOURCE_LIST_STACK}>
-              <SettingsResourceRow
-                title='Organization'
-                description={orgRowSummary()}
-                badge={<ChipTag variant='gray'>Default</ChipTag>}
-                onClick={openEditOrg}
-                clickLabel='Open organization retention policy'
-                navigable
+          <SettingsList>
+            <ActivityRow
+              title='Organization'
+              detail={orgRowSummary()}
+              textMetadata={<Badge>Default</Badge>}
+              onOpen={() => {
+                setDraftEdit(null)
+                void setRetentionStage(null)
+                policyView.open(ORGANIZATION_POLICY_ID)
+              }}
+            />
+            {overrideWorkspaceIds.map((workspaceId) => (
+              <ActivityRow
+                key={workspaceId}
+                title={workspaceName(workspaceId)}
+                detail={overrideRowSummary(workspaceId)}
+                onOpen={() => {
+                  setDraftEdit(null)
+                  void setRetentionStage(null)
+                  policyView.open(workspaceId)
+                }}
               />
-              {overrideWorkspaceIds.map((workspaceId) => (
-                <SettingsResourceRow
-                  key={workspaceId}
-                  title={workspaceName(workspaceId)}
-                  description={overrideRowSummary(workspaceId)}
-                  onClick={() => openEditOverride(workspaceId)}
-                  clickLabel={`Open ${workspaceName(workspaceId)} retention override`}
-                  navigable
-                />
-              ))}
-            </div>
-          </SettingsSection>
+            ))}
+          </SettingsList>
         </SettingsPanel>
       )}
     </>
@@ -1090,34 +1101,52 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
 }
 
 export function DataRetentionSettings({ organizationId: orgId }: DataRetentionSettingsProps) {
-  const { data, isLoading } = useOrganizationRetention(orgId)
-  const { data: workspaces = [] } = useWorkspacesQuery(Boolean(orgId))
+  const retention = useOrganizationRetention(orgId)
+  const { error, isLoading, isFetching, refetch } = retention
+  const data = readableData(retention)
+  const workspaces = useWorkspacesQuery(Boolean(orgId))
   const { billingEnabled } = useDeploymentShape()
 
-  if (isLoading) {
-    return (
-      <SettingsPanel
-        actions={[
-          {
-            id: 'add-override',
-            text: 'Add override',
-            icon: Plus,
-            variant: 'primary',
-            disabled: true,
-            onSelect: () => undefined,
-          },
-        ]}
-      />
-    )
-  }
+  if (isLoading || workspaces.isLoading) return <SettingsPanel />
+
+  const errorState = (
+    <>
+      {error && (
+        <QueryLoadError
+          query={{ error, isFetching, refetch }}
+          fallback="Couldn't load data retention settings"
+        />
+      )}
+      {workspaces.error && (
+        <QueryLoadError query={workspaces} fallback="Couldn't load workspaces" />
+      )}
+    </>
+  )
 
   if (!data) {
-    return <SettingsEmptyState>Failed to load data retention settings.</SettingsEmptyState>
+    return <SettingsPanel>{errorState}</SettingsPanel>
   }
 
   if (billingEnabled && !data.isEnterprise) {
-    return <SettingsEmptyState>Data retention requires an Enterprise plan.</SettingsEmptyState>
+    return (
+      <SettingsPanel>
+        {errorState}
+        <SettingsSection label='Plan'>
+          <SettingsUpgradeNotice title='Data retention requires an Enterprise plan' />
+        </SettingsSection>
+      </SettingsPanel>
+    )
   }
 
-  return <DataRetentionForm key={orgId} initialData={data} orgId={orgId} workspaces={workspaces} />
+  return (
+    <>
+      {errorState}
+      <DataRetentionForm
+        key={orgId}
+        initialData={data}
+        orgId={orgId}
+        workspaces={readableData(workspaces)}
+      />
+    </>
+  )
 }

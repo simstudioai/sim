@@ -4,57 +4,49 @@ description: Add a runtime feature flag (AppConfig-backed on prod, secret fallba
 argument-hint: <flag-name>
 ---
 
-# Add Feature Flag Skill
+# Add Feature Flag
 
-You add a **runtime feature flag** to Sim that can change on prod with no redeploy (AWS AppConfig). Prefer a global on/off flag unless the rollout actually needs per-workspace, per-organization, per-user, or platform-admin targeting. When AppConfig isn't the source of truth, the flag falls back to a single **secret** (on/off only).
+A **runtime feature flag** changes on prod with no redeploy (AWS AppConfig). Prefer a global on/off flag unless the rollout needs per-workspace, per-organization, per-user, or platform-admin targeting.
 
-## When to use this vs `env-flags.ts`
-
-- **Feature flag** (`@/lib/core/config/feature-flags.ts`): runtime global on/off by default, optionally scoped by `workspaceId`/`userId`/`orgId`/admin. This skill.
-- **Env flag** (`@/lib/core/config/env-flags.ts`): deploy-time capability/environment detection (`isProd`, `isHosted`, `isBillingEnabled`). A module-load boolean. **Do not add gated flags here.**
-
-If the user wants a fixed per-deployment toggle, send them to `env-flags.ts` instead.
+Use `@/lib/core/config/env-flags.ts` instead for a fixed per-deployment toggle or capability detection (`isProd`, `isHosted`, `isBillingEnabled`): those are module-load booleans. Never add gated flags there.
 
 ## The flag model
 
-A flag's **gating rule lives only in the hosted AppConfig document**. It is ON for a context when any configured clause matches:
+A flag's gating rule lives only in the hosted AppConfig document (`AppConfigGateRule` in `@/lib/core/config/appconfig-rules.ts`). It is ON for a context when any clause matches:
 
 ```ts
-interface FeatureFlagRule {
+{
   enabled?: boolean       // global default for everyone
   workspaceIds?: string[] // allowlisted workspace ids
   orgIds?: string[]       // allowlisted organization ids
   userIds?: string[]      // allowlisted user ids
-  adminEnabled?: boolean  // platform admins (user.role === 'admin')
+  adminEnabled?: boolean  // platform admins
 }
 ```
 
-Critically, **none of this is expressible in code** — gating (especially `adminEnabled`) can only be set through AppConfig, so no environment can grant access from a code literal. Off-AppConfig (self-hosted/OSS/local), a flag is simply on or off, derived from its fallback secret.
+None of this is expressible in code, so no environment can grant access from a code literal. Off AppConfig (self-hosted, OSS, local), a flag is on or off from its fallback secret, or always off when `fallback` is `null`.
 
 ## Steps
 
-1. **Confirm the granularity before editing code.** If the user has not already specified it, stop and ask:
+1. **Confirm the granularity before editing code.** If the user has not said, stop and ask:
 
    > Should `<flag-name>` be a global on/off flag (recommended), or does it need rollout targeting by workspace, organization, user, and/or platform admin?
 
-   - Recommend **global**. Do not infer scoped gating merely because the call site already has a workspace, user, or organization id.
-   - If the user chooses scoped gating but does not name the dimensions, ask which of workspace, organization, user, and platform admin it needs. Wire only the selected dimensions.
-   - If the user wants a fixed per-deployment toggle rather than a runtime AppConfig flag, use `env-flags.ts` instead.
+   - Recommend **global**. Don't infer scoped gating because the call site already has a workspace, user, or organization id.
+   - If the user picks scoped gating without naming dimensions, ask which of workspace, organization, user, and platform admin. Wire only those.
 
-2. **Define the flag.** Add one entry to the `FEATURE_FLAGS` registry in `apps/sim/lib/core/config/feature-flags.ts`. Each entry is the flag's whole definition — name (kebab-case key), `description`, and the `fallback` secret consulted when AppConfig isn't the source of truth (truthy ⇒ on globally):
+2. **Define the flag.** Add one entry to `FEATURE_FLAGS` in `apps/sim/lib/core/config/feature-flags.ts`, keyed by the kebab-case name:
 
    ```ts
-   const FEATURE_FLAGS = {
-     '<flag-name>': {
-       description: '<what this gates>',
-       fallback: '<FLAG_SECRET>',
-     },
-   }
+   '<flag-name>': {
+     description: '<what this gates>',
+     fallback: '<FLAG_SECRET>', // or null for AppConfig-only
+   },
    ```
 
-   `fallback` is the env/secret key (typed as `keyof typeof env`), so add `<FLAG_SECRET>` to `apps/sim/lib/core/config/env.ts` first (and the deployment's secret store) — it won't typecheck otherwise. Do **not** add workspace/org/user/admin defaults here — that gating exists only in AppConfig. Adding the entry makes `<flag-name>` a valid `FeatureFlagName`.
+   `fallback` is typed `keyof typeof env | null`, so add `<FLAG_SECRET>` to `apps/sim/lib/core/config/env.ts` (and the deployment's secret store) first; a truthy value turns the flag on globally off AppConfig. Use `null` for a flag that must stay off outside AppConfig. Never add workspace/org/user/admin defaults here. The entry makes `<flag-name>` a valid `FeatureFlagName`.
 
-3. **Gate the call site at the chosen granularity.** For the recommended global mode, pass no context:
+3. **Gate the call site at the chosen granularity.** Global mode passes no context, and never fetches or threads ids just for the flag:
 
    ```ts
    import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
@@ -64,33 +56,23 @@ Critically, **none of this is expressible in code** — gating (especially `admi
    }
    ```
 
-   Do not fetch, resolve, or thread through user or organization context solely for a global flag.
+   Scoped mode passes only the selected dimensions: `isFeatureEnabled('<flag-name>', { workspaceId, userId, orgId })`.
 
-   For scoped rollout, pass only the dimensions the user selected. Admin status is resolved internally, so ordinary callers pass `userId`, not a role:
+   - Workspace targeting uses `workspaceId`, organization targeting `orgId`; user and platform-admin targeting need `userId` (admin status is resolved internally, so pass `userId`, not a role).
+   - A missing id skips its clause; with no `userId` the admin clause is `false` without a DB read.
+   - Admin routes that already know the caller is an admin may pass `{ userId, isAdmin: true }` to skip the lookup.
+   - A decision that must not be made on a guess uses `isFeatureKnownEnabled`, which returns `null` when the AppConfig document could not be read instead of answering from the fallback.
+   - **Client/UI flags:** resolve server-side (server component, route, or loader) and pass the boolean down as a prop. There is no client AppConfig.
 
-   ```ts
-   import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
+4. **(Prod) configure in AppConfig.** The infra `feature-flags` profile schema is permissive, so a new flag needs **no infra change**. Operators add the flag to the hosted `feature-flags` document with `enabled` for global rollout or only the selected `workspaceIds`/`orgIds`/`userIds`/`adminEnabled` clauses, then start a `sim-<env>-fast` deployment (the AppConfig runbook in the infra README, same flow as `access-control`).
 
-   if (await isFeatureEnabled('<flag-name>', { workspaceId, userId, orgId })) {
-     // gated behavior
-   }
-   ```
+5. **Test only new evaluation logic.** A flag reusing the existing clauses is already covered by `apps/sim/lib/core/config/feature-flags.test.ts`; add no per-flag case. When you change how flags evaluate (a new clause kind, a new fallback path), add a case there that passes the `test-audit` authoring gate.
 
-   - Workspace targeting uses `workspaceId`; organization targeting uses `orgId`; user and platform-admin targeting require `userId`.
-   - Missing ids are fine — a clause with no matching id is skipped; with no `userId`, the admin clause resolves to `false` without a DB read.
-   - Admin routes that already know the caller is an admin may pass `{ userId, isAdmin: true }` to skip the role lookup.
-   - **Client/UI flags:** resolve server-side (in a server component, route, or loader) and pass the boolean down as a prop. There is no client AppConfig.
+6. **Clean up after rollout.** When the feature ships to everyone, delete the `FEATURE_FLAGS` entry, the `<FLAG_SECRET>` env entry, the AppConfig entry, and the call sites. Dead flags are the main failure mode of flag systems.
 
-4. **(Prod) configure in AppConfig.** The infra `feature-flags` profile schema is permissive, so a new flag needs **no infra change**. Operators add the flag to the hosted `feature-flags` document using `enabled` for global rollout or only the selected `workspaceIds`/`orgIds`/`userIds`/`adminEnabled` clauses for scoped rollout, then start a `sim-<env>-fast` deployment (see the AppConfig runbook in the infra README — same flow as `access-control`). The fallback secret only applies when AppConfig is disabled.
+## Rules
 
-5. **Test only new evaluation logic.** A flag that reuses the existing clauses is already covered by `apps/sim/lib/core/config/feature-flags.test.ts`; add no per-flag case. When you change how flags evaluate (a new clause kind, a new fallback path), add a case there that passes the `test-audit` authoring gate.
-
-6. **Clean up after rollout.** When the feature ships to everyone, delete the flag's entry from `FEATURE_FLAGS`, the `<FLAG_SECRET>` env entry, the AppConfig document, and the call sites. Leaving dead flags around is the main failure mode of flag systems.
-
-## Notes
-
-- Flag keys are `kebab-case`.
-- Never read flags via raw `fetch` or a new AppConfig client — always go through `isFeatureEnabled` / `getFeatureFlags`.
-- Never bake gating into code. The fallback is a single boolean secret; workspace/org/user/admin scoping is AppConfig-only.
-- Never add or propagate request context unless the user chose scoped rollout.
-- The admin check reads the DB **replica** (`dbReplica`) and is resolved lazily, so an admin-gated flag adds at most one cheap replica read, and only when `adminEnabled` is the deciding clause.
+- Read flags only through `isFeatureEnabled` / `isFeatureKnownEnabled` / `getFeatureFlags`, never a raw `fetch` or a new AppConfig client.
+- The fallback is a single boolean secret; workspace/org/user/admin scoping is AppConfig-only.
+- Add or propagate request context only when the user chose scoped rollout.
+- The admin check is lazy and reads the DB replica, so an admin-gated flag costs at most one cheap read, only when `adminEnabled` is the deciding clause.

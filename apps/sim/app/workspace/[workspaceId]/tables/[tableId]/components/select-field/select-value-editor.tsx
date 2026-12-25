@@ -78,7 +78,7 @@ export function SelectValueEditor({
       value={selectedOptionIds(column, value)[0] ?? CLEAR_VALUE}
       onChange={(id) => onChange(id === CLEAR_VALUE ? null : id)}
       options={singleOptions}
-      placeholder='Select an option'
+      placeholder='Select option'
       align={align}
       fullWidth={fullWidth}
       matchTriggerWidth={false}

@@ -1,12 +1,13 @@
 'use client'
 
 import { Suspense } from 'react'
-import { AuthButton as Chip, AuthHeader, AuthLoader as Loader } from '@sim/auth-ui'
+import { AuthButton, AuthHeader, AuthLinkButton } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useSearchParams } from 'next/navigation'
 import type { UnsubscribeType } from '@/lib/api/contracts/user'
 import { AuthSubmitButton } from '@/app/(auth)/components'
 import { InviteLayout } from '@/app/invite/components'
+import UnsubscribeLoading from '@/app/unsubscribe/loading'
 import { useUnsubscribe, useUnsubscribeMutation } from '@/hooks/queries/unsubscribe'
 
 function UnsubscribeContent() {
@@ -25,9 +26,9 @@ function UnsubscribeContent() {
   const error = !hasParams
     ? 'Missing email or token in URL'
     : query.isError
-      ? getErrorMessage(query.error, 'Failed to validate unsubscribe link')
+      ? getErrorMessage(query.error, "Couldn't validate unsubscribe link")
       : unsubscribe.isError
-        ? getErrorMessage(unsubscribe.error, 'Failed to process unsubscribe request')
+        ? getErrorMessage(unsubscribe.error, "Couldn't process unsubscribe request")
         : null
 
   const handleUnsubscribe = (type: UnsubscribeType) => {
@@ -35,26 +36,16 @@ function UnsubscribeContent() {
     unsubscribe.mutate({ email, token, type })
   }
 
-  if (loading) {
-    return (
-      <InviteLayout>
-        <AuthHeader title='Loading' description='Validating your unsubscribe link…' />
-        <div className='au:mt-[var(--auth-group-gap)] au:flex au:w-full au:items-center au:justify-center au:py-8'>
-          <Loader className='au:size-8 au:text-[var(--auth-secondary)]' animate />
-        </div>
-      </InviteLayout>
-    )
-  }
+  if (loading) return <UnsubscribeLoading />
 
   if (error) {
     return (
       <InviteLayout>
         <AuthHeader title='Invalid unsubscribe link' description={error} />
-
-        <div className='au:mt-[var(--auth-group-gap)] au:w-full au:space-y-3'>
-          <AuthSubmitButton type='button' onClick={() => window.history.back()} loadingLabel=''>
-            Go back
-          </AuthSubmitButton>
+        <div className='au:mt-[var(--auth-group-gap)] au:w-full'>
+          <AuthLinkButton variant='primary' href='/' fullWidth>
+            Back to Sim
+          </AuthLinkButton>
         </div>
       </InviteLayout>
     )
@@ -65,10 +56,9 @@ function UnsubscribeContent() {
       <InviteLayout>
         <AuthHeader
           title='Important account emails'
-          description='Transactional emails like password resets, account confirmations, and security alerts cannot be unsubscribed from as they contain essential information for your account.'
+          description="Emails like password resets and security alerts can't be turned off."
         />
-
-        <div className='au:mt-[var(--auth-group-gap)] au:w-full au:space-y-3'>
+        <div className='au:mt-[var(--auth-group-gap)] au:w-full'>
           <AuthSubmitButton type='button' onClick={() => window.close()} loadingLabel=''>
             Close
           </AuthSubmitButton>
@@ -81,11 +71,10 @@ function UnsubscribeContent() {
     return (
       <InviteLayout>
         <AuthHeader
-          title='Successfully unsubscribed'
-          description='You have been unsubscribed from our emails. You will stop receiving emails within 48 hours.'
+          title='Unsubscribed'
+          description="You'll stop getting our emails within 48 hours."
         />
-
-        <div className='au:mt-[var(--auth-group-gap)] au:w-full au:space-y-3'>
+        <div className='au:mt-[var(--auth-group-gap)] au:w-full'>
           <AuthSubmitButton type='button' onClick={() => window.close()} loadingLabel=''>
             Close
           </AuthSubmitButton>
@@ -117,8 +106,8 @@ function UnsubscribeContent() {
           loadingLabel='Unsubscribing…'
         >
           {isAlreadyUnsubscribedFromAll
-            ? 'Unsubscribed from All Emails'
-            : 'Unsubscribe from All Marketing Emails'}
+            ? 'Unsubscribed from all emails'
+            : 'Unsubscribe from all marketing emails'}
         </AuthSubmitButton>
 
         <div className='au:py-2 au:text-center'>
@@ -127,7 +116,7 @@ function UnsubscribeContent() {
           </span>
         </div>
 
-        <Chip
+        <AuthButton
           fullWidth
           onClick={() => handleUnsubscribe('marketing')}
           disabled={
@@ -138,11 +127,11 @@ function UnsubscribeContent() {
           variant='outline'
         >
           {data?.currentPreferences.unsubscribeMarketing
-            ? 'Unsubscribed from Marketing'
-            : 'Unsubscribe from Marketing Emails'}
-        </Chip>
+            ? 'Unsubscribed from marketing'
+            : 'Unsubscribe from marketing emails'}
+        </AuthButton>
 
-        <Chip
+        <AuthButton
           fullWidth
           onClick={() => handleUnsubscribe('updates')}
           disabled={
@@ -153,11 +142,11 @@ function UnsubscribeContent() {
           variant='outline'
         >
           {data?.currentPreferences.unsubscribeUpdates
-            ? 'Unsubscribed from Updates'
-            : 'Unsubscribe from Product Updates'}
-        </Chip>
+            ? 'Unsubscribed from updates'
+            : 'Unsubscribe from product updates'}
+        </AuthButton>
 
-        <Chip
+        <AuthButton
           fullWidth
           onClick={() => handleUnsubscribe('notifications')}
           disabled={
@@ -168,9 +157,9 @@ function UnsubscribeContent() {
           variant='outline'
         >
           {data?.currentPreferences.unsubscribeNotifications
-            ? 'Unsubscribed from Notifications'
-            : 'Unsubscribe from Notifications'}
-        </Chip>
+            ? 'Unsubscribed from notifications'
+            : 'Unsubscribe from notifications'}
+        </AuthButton>
       </div>
 
       <div className='au:mt-[var(--auth-group-gap)]'>
@@ -185,16 +174,7 @@ function UnsubscribeContent() {
 
 export default function Unsubscribe() {
   return (
-    <Suspense
-      fallback={
-        <InviteLayout>
-          <AuthHeader title='Loading' description='Validating your unsubscribe link…' />
-          <div className='au:mt-[var(--auth-group-gap)] au:flex au:w-full au:items-center au:justify-center au:py-8'>
-            <Loader className='au:size-8 au:text-[var(--auth-secondary)]' animate />
-          </div>
-        </InviteLayout>
-      }
-    >
+    <Suspense fallback={<UnsubscribeLoading />}>
       <UnsubscribeContent />
     </Suspense>
   )

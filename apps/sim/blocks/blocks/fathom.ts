@@ -138,11 +138,6 @@ export const FathomBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp (e.g., 2025-01-01T00:00:00Z)',
       condition: { field: 'operation', value: 'fathom_list_meetings' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'createdBefore',
@@ -151,11 +146,6 @@ export const FathomBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp (e.g., 2025-12-31T23:59:59Z)',
       condition: { field: 'operation', value: 'fathom_list_meetings' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'recordedBy',

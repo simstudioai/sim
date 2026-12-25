@@ -204,22 +204,22 @@ export function useVerification({
         const message =
           response?.error?.code === SSO_REQUIRED_ERROR_CODE && response.error.message
             ? response.error.message
-            : 'Invalid verification code. Please check and try again.'
+            : 'Invalid verification code. Check it and try again.'
         setStatus('error')
         setErrorMessage(message)
         logger.info('Error state after API error:', { errorMessage: message })
         setOtp('')
       }
     } catch (error: any) {
-      let message = 'Verification failed. Please check your code and try again.'
+      let message = 'Verification failed. Check your code and try again.'
 
       if (error.message?.includes('expired')) {
-        message = 'The verification code has expired. Please request a new one.'
+        message = 'The verification code has expired. Request a new one.'
       } else if (error.message?.includes('invalid')) {
         logger.info('Setting invalid OTP state - caught error')
-        message = 'Invalid verification code. Please check and try again.'
+        message = 'Invalid verification code. Check it and try again.'
       } else if (error.message?.includes('attempts')) {
-        message = 'Too many failed attempts. Please request a new code.'
+        message = 'Too many failed attempts. Request a new code.'
       }
 
       setStatus('error')
@@ -252,11 +252,11 @@ export function useVerification({
       })
       .then((response) => {
         if (response.error) {
-          setErrorMessage('Failed to resend verification code. Please try again later.')
+          setErrorMessage("Couldn't resend verification code. Try again later.")
         }
       })
       .catch(() => {
-        setErrorMessage('Failed to resend verification code. Please try again later.')
+        setErrorMessage("Couldn't resend verification code. Try again later.")
       })
       .finally(() => {
         setIsResending(false)

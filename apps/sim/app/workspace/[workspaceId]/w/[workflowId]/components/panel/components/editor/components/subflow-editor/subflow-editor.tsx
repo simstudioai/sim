@@ -1,12 +1,16 @@
 'use client'
 
 import {
+  cn,
   Code as CodeEditor,
   Combobox,
   FieldDivider,
+  focusRingClass,
   getCodeEditorProps,
   Input,
   Label,
+  PanelResizer,
+  type PanelResizerKey,
 } from '@sim/emcn'
 import { ChevronUp } from '@sim/emcn/icons'
 import SimpleCodeEditor from 'react-simple-code-editor'
@@ -17,8 +21,10 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { EDITOR_SECTION_HEADER_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { escapeHtml } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/utils'
+import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
 import type { BlockState } from '@/stores/workflows/workflow/types'
 import type { ConnectedBlock } from '../../hooks/use-block-connections'
 import { useSubflowEditor } from '../../hooks/use-subflow-editor'
@@ -36,6 +42,7 @@ interface SubflowEditorProps {
   hasIncomingConnections: boolean
   incomingConnections: ConnectedBlock[]
   handleConnectionsResizeMouseDown: (e: React.MouseEvent) => void
+  handleConnectionsResizeStep: (key: PanelResizerKey) => void
   toggleConnectionsCollapsed: () => void
   userCanEdit: boolean
   isConnectionsAtMinHeight: boolean
@@ -56,6 +63,7 @@ export function SubflowEditor({
   hasIncomingConnections,
   incomingConnections,
   handleConnectionsResizeMouseDown,
+  handleConnectionsResizeStep,
   toggleConnectionsCollapsed,
   userCanEdit,
   isConnectionsAtMinHeight,
@@ -117,23 +125,23 @@ export function SubflowEditor({
   }
 
   return (
-    <div className='flex flex-1 flex-col overflow-hidden pt-[0px]'>
+    <div className='flex flex-1 flex-col overflow-hidden'>
       <div ref={subBlocksRef} className='subblocks-section flex flex-1 flex-col overflow-hidden'>
-        <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-[9px] pb-2'>
+        <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2'>
           <div
             data-workflow-search-subblock-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.type}
             data-workflow-search-canonical-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.type}
             className='rounded-md'
           >
-            <Label className='mb-[6.5px] block pl-0.5 text-small'>
-              {currentBlock.type === 'loop' ? 'Loop Type' : 'Parallel Type'}
+            <Label className='mb-2 block pl-0.5'>
+              {currentBlock.type === 'loop' ? 'Loop type' : 'Parallel type'}
             </Label>
             <Combobox
               options={typeOptions}
               value={currentType || ''}
               onChange={handleSubflowTypeChange}
               disabled={!userCanEdit}
-              placeholder='Select type...'
+              placeholder='Select type'
             />
           </div>
 
@@ -144,12 +152,12 @@ export function SubflowEditor({
             data-workflow-search-canonical-id={configSearchFieldId}
             className='rounded-md'
           >
-            <Label className='mb-[6.5px] block pl-0.5 text-small'>
+            <Label className='mb-2 block pl-0.5'>
               {isCountMode
-                ? `${currentBlock.type === 'loop' ? 'Loop' : 'Parallel'} Iterations`
+                ? `${currentBlock.type === 'loop' ? 'Loop' : 'Parallel'} iterations`
                 : isConditionMode
-                  ? 'While Condition'
-                  : `${currentBlock.type === 'loop' ? 'Collection' : 'Parallel'} Items`}
+                  ? 'While condition'
+                  : `${currentBlock.type === 'loop' ? 'Collection' : 'Parallel'} items`}
             </Label>
 
             {isCountMode ? (
@@ -167,8 +175,8 @@ export function SubflowEditor({
                     workflowSearchHighlight: configSearchHighlight,
                   })}
                 </div>
-                <div className='text-micro text-[var(--text-muted)]'>
-                  Enter a whole number greater than 0.
+                <div className='text-caption text-[var(--text-muted)]'>
+                  Whole number greater than 0
                 </div>
               </div>
             ) : (
@@ -215,24 +223,26 @@ export function SubflowEditor({
             <div
               data-workflow-search-subblock-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.batchSize}
               data-workflow-search-canonical-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.batchSize}
-              className='relative mt-4 rounded-md'
+              className='mt-4 rounded-md'
             >
-              <Label className='mb-[6.5px] block pl-0.5 text-small'>Parallel Batch Size</Label>
-              <Input
-                type='text'
-                value={batchSizeValue}
-                onChange={handleParallelBatchSizeChange}
-                onBlur={handleParallelBatchSizeBlur}
-                disabled={!userCanEdit}
-                className='mb-1 [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
-              />
-              <div className='pointer-events-none absolute inset-x-0 top-[26px] flex h-8 items-center overflow-hidden px-2 font-sans text-sm'>
-                {formatDisplayText(batchSizeValue, {
-                  workflowSearchHighlight: batchSizeSearchHighlight,
-                })}
-              </div>
-              <div className='text-micro text-[var(--text-muted)]'>
-                Run 1 to 20 parallel branches at a time.
+              <Label className='mb-2 block pl-0.5'>Parallel batch size</Label>
+              <div className='relative'>
+                <Input
+                  type='text'
+                  value={batchSizeValue}
+                  onChange={handleParallelBatchSizeChange}
+                  onBlur={handleParallelBatchSizeBlur}
+                  disabled={!userCanEdit}
+                  className='mb-1 [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
+                />
+                <div className='pointer-events-none absolute inset-x-0 top-0 flex h-8 items-center overflow-hidden px-2 font-sans text-sm'>
+                  {formatDisplayText(batchSizeValue, {
+                    workflowSearchHighlight: batchSizeSearchHighlight,
+                  })}
+                </div>
+                <div className='text-caption text-[var(--text-muted)]'>
+                  Run 1 to 20 parallel branches at a time
+                </div>
               </div>
             </div>
           )}
@@ -241,22 +251,27 @@ export function SubflowEditor({
 
       {hasIncomingConnections && (
         <div
-          className={`connections-section flex shrink-0 flex-col overflow-hidden border-[var(--border)] border-t${
-            !isResizing ? ' transition-[height] duration-100 ease-out' : ''
-          }`}
+          className={cn(
+            'connections-section flex shrink-0 flex-col overflow-hidden border-t border-[var(--border)]',
+            !isResizing && 'transition-[height] duration-100 ease-out'
+          )}
           style={{ height: `${connectionsHeight}px` }}
         >
           <div className='relative'>
-            <div
-              role='separator'
-              aria-orientation='horizontal'
-              className='absolute top-[-4px] right-0 left-0 z-30 h-[8px] cursor-ns-resize'
+            <PanelResizer
+              orientation='horizontal'
+              aria-label='Resize connections'
+              value={connectionsHeight}
+              aria-valuemin={EDITOR_CONNECTIONS_HEIGHT.MIN}
+              aria-valuemax={EDITOR_CONNECTIONS_HEIGHT.MAX}
+              onStep={handleConnectionsResizeStep}
               onMouseDown={handleConnectionsResizeMouseDown}
+              className='absolute -top-1 right-0 left-0 z-30 h-2'
             />
           </div>
 
           <div
-            className='flex shrink-0 cursor-pointer items-center gap-2 px-2.5 pt-[5px] pb-[5px]'
+            className={cn(EDITOR_SECTION_HEADER_CLASS, focusRingClass)}
             onClick={toggleConnectionsCollapsed}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -269,11 +284,12 @@ export function SubflowEditor({
             aria-label={isConnectionsAtMinHeight ? 'Expand connections' : 'Collapse connections'}
           >
             <ChevronUp
-              className={`size-[14px] transition-transform${
-                !isConnectionsAtMinHeight ? ' rotate-180' : ''
-              }`}
+              className={cn(
+                'size-3.5 transition-transform',
+                !isConnectionsAtMinHeight && 'rotate-180'
+              )}
             />
-            <div className='text-small text-[var(--text-primary)]'>Connections</div>
+            <div className='text-control text-[var(--text-primary)]'>Connections</div>
           </div>
 
           <div className='flex-1 overflow-x-hidden overflow-y-auto px-1.5 pb-2'>

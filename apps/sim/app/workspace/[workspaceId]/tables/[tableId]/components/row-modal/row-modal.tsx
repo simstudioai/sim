@@ -18,6 +18,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { resolveCurrencyCode } from '@sim/table-cells/currency'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
 import { useParams } from 'next/navigation'
 import type { ColumnDefinition, TableInfo, TableRow } from '@/lib/table'
 import { getColumnId } from '@/lib/table/column-keys'
@@ -198,27 +199,18 @@ export function RowModal({
     } catch (err) {
       const action = isAddMode ? 'add' : 'edit'
       logger.error(`Failed to ${action} row:`, err)
-      setError(getErrorMessage(err, `Failed to ${action} row`))
+      setError(getErrorMessage(err, `Couldn't ${action} row. Try again.`))
     }
   }
 
   const handleDelete = async () => {
-    setError(null)
-
     const idsToDelete = rowIds ?? (row ? [row.id] : [])
-
-    try {
-      if (idsToDelete.length === 1) {
-        await deleteRowMutation.mutateAsync(idsToDelete[0])
-      } else {
-        await deleteRowsMutation.mutateAsync(idsToDelete)
-      }
-
-      onSuccess()
-    } catch (err) {
-      logger.error('Failed to delete row(s):', err)
-      setError(getErrorMessage(err, 'Failed to delete rows'))
+    if (idsToDelete.length === 1) {
+      await deleteRowMutation.mutateAsync(idsToDelete[0])
+    } else {
+      await deleteRowsMutation.mutateAsync(idsToDelete)
     }
+    onSuccess()
   }
 
   const handleClose = () => {
@@ -234,21 +226,14 @@ export function RowModal({
       <ChipConfirmModal
         open={isOpen}
         onOpenChange={handleClose}
-        srTitle={`Delete ${isSingleRow ? 'row' : `${deleteCount} rows`}`}
-        title={`Delete ${isSingleRow ? 'row' : `${deleteCount} rows`}`}
-        text={[
-          `Delete ${isSingleRow ? 'this row' : `these ${deleteCount} rows`}? `,
-          { text: 'This cannot be undone.', error: true },
-        ]}
+        title={`Delete ${isSingleRow ? 'row' : `${formatCount(deleteCount)} rows`}`}
+        text='This cannot be undone'
         confirm={{
           label: 'Delete',
           onClick: handleDelete,
-          pending: isSubmitting,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
         }}
-      >
-        <ChipModalError>{error}</ChipModalError>
-      </ChipConfirmModal>
+      />
     )
   }
 
@@ -256,10 +241,10 @@ export function RowModal({
     <ChipModal
       open={isOpen}
       onOpenChange={handleClose}
-      srTitle={isAddMode ? 'Add row' : 'Edit row'}
+      srTitle={isAddMode ? 'New row' : 'Edit row'}
       size='lg'
     >
-      <ChipModalHeader onClose={handleClose}>{isAddMode ? 'Add row' : 'Edit row'}</ChipModalHeader>
+      <ChipModalHeader onClose={handleClose}>{isAddMode ? 'New row' : 'Edit row'}</ChipModalHeader>
       <ChipModalBody>
         <form onSubmit={handleFormSubmit} className='contents'>
           <button type='submit' hidden disabled={isSubmitting || !canSubmit} />
@@ -293,14 +278,8 @@ export function RowModal({
         onCancel={handleClose}
         cancelDisabled={isSubmitting}
         primaryAction={{
-          label: isAddMode
-            ? isSubmitting
-              ? 'Adding...'
-              : 'Add row'
-            : isSubmitting
-              ? 'Updating...'
-              : 'Update row',
-          onClick: () => handleFormSubmit(),
+          label: isAddMode ? (isSubmitting ? 'Adding…' : 'Add') : isSubmitting ? 'Saving…' : 'Save',
+          onClick: () => void handleFormSubmit(),
           disabled: isSubmitting || !canSubmit,
         }}
       />
@@ -320,18 +299,10 @@ function ColumnTitle({ column }: { column: ColumnDefinition }) {
     <>
       {column.name}
       {column.unique && (
-        <span className='ml-1.5 text-xs font-normal text-[var(--text-tertiary)]'>(unique)</span>
+        <span className='ml-1.5 text-caption font-normal text-[var(--text-muted)]'>(unique)</span>
       )}
     </>
   )
-}
-
-function columnFieldHint(column: ColumnDefinition): string {
-  const typeLabel =
-    column.type === 'currency'
-      ? `currency (${resolveCurrencyCode(column.currencyCode)})`
-      : column.type
-  return `Type: ${typeLabel}${column.required ? '' : ' (optional)'}`
 }
 
 interface TimezoneBlockedColumnFieldProps {
@@ -353,24 +324,23 @@ function TimezoneBlockedColumnField({
       : value === null || value === undefined
         ? ''
         : JSON.stringify(value)
-  const displayValue = status === 'loading' ? 'Loading timezone...' : rawValue || 'No value'
 
   return (
     <ChipModalField
       type='custom'
       title={<ColumnTitle column={column} />}
       required={column.required}
-      hint={columnFieldHint(column)}
     >
       {(aria) => (
         <Chip
           {...aria}
-          variant='border'
+          variant='border-shadow'
           fullWidth
+          disabled={status === 'loading'}
           onClick={onAttemptEdit}
           aria-label={`Edit ${column.name}`}
         >
-          {displayValue}
+          {rawValue || 'No value'}
         </Chip>
       )}
     </ChipModalField>
@@ -380,22 +350,18 @@ function TimezoneBlockedColumnField({
 function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
   const checkboxId = useId()
   const title = <ColumnTitle column={column} />
-  const hint = columnFieldHint(column)
   const definition = columnTypeOf(column)
 
   if (definition.editor === 'toggle') {
     return (
-      <ChipModalField type='custom' title={title} required={column.required} hint={hint}>
+      <ChipModalField type='custom' title={title} required={column.required}>
         <div className='flex items-center gap-2'>
           <Checkbox
             id={checkboxId}
             checked={Boolean(value)}
             onCheckedChange={(checked) => onChange(checked === true)}
           />
-          <Label
-            htmlFor={checkboxId}
-            className='text-small font-normal text-[var(--text-tertiary)]'
-          >
+          <Label htmlFor={checkboxId} className='text-sm font-normal text-[var(--text-muted)]'>
             {value ? 'True' : 'False'}
           </Label>
         </div>
@@ -412,7 +378,6 @@ function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
         type='textarea'
         title={title}
         required={column.required}
-        hint={hint}
         mono
         value={formatValueForInput(value, column.type)}
         onChange={onChange}
@@ -435,7 +400,7 @@ function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
         ? ttlValueFromPicker(day, time, offsetParts.offset)
         : localPartsToDateValue(day, time, timeZone)
     return (
-      <ChipModalField type='custom' title={title} required={column.required} hint={hint}>
+      <ChipModalField type='custom' title={title} required={column.required}>
         <ChipDatePicker
           value={parts.day ? (parts.time ? `${parts.day}T${parts.time}` : parts.day) : undefined}
           label={
@@ -452,7 +417,6 @@ function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
             const [day, time] = picked.split('T')
             onChange(valueFromParts(day, time ?? null))
           }}
-          placeholder='Select date'
           fullWidth
         />
       </ChipModalField>
@@ -461,7 +425,7 @@ function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
 
   if (definition.editor === 'select') {
     return (
-      <ChipModalField type='custom' title={title} required={column.required} hint={hint}>
+      <ChipModalField type='custom' title={title} required={column.required}>
         <SelectValueEditor column={column} value={value} onChange={onChange} fullWidth />
       </ChipModalField>
     )
@@ -472,7 +436,6 @@ function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
       type='input'
       title={title}
       required={column.required}
-      hint={hint}
       // A native number input rejects the formatted amounts this type's parser
       // exists to accept, so those types take a text field — the same shape the
       // grid's inline editor uses.
@@ -481,7 +444,7 @@ function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
       }
       value={formatValueForInput(value, column.type)}
       onChange={onChange}
-      placeholder={`Enter ${column.name}`}
+      hint={column.type === 'currency' ? resolveCurrencyCode(column.currencyCode) : undefined}
     />
   )
 }

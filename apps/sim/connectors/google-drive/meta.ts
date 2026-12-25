@@ -42,8 +42,6 @@ export const googleDriveConnectorMeta: ConnectorMeta = {
 
   /** `files.list` reports each file's own permissions, so one crawl can mirror them. */
   mirrorsSourceAcls: true,
-  adminSetupHint:
-    'Use a service account with domain-wide delegation and Google Workspace Directory access to index selected employees’ Drives with their existing permissions.',
 
   configFields: [
     {
@@ -62,7 +60,6 @@ export const googleDriveConnectorMeta: ConnectorMeta = {
       id: 'userEmails',
       title: 'Users',
       showInAdminModeOnly: true,
-      setupGroup: 'options',
       type: 'short-input',
       multi: true,
       required: false,
@@ -111,7 +108,6 @@ export const googleDriveConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'fileType',
-      setupGroup: 'options',
       title: 'File Type',
       type: 'dropdown',
       required: false,
@@ -125,7 +121,6 @@ export const googleDriveConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'maxFiles',
-      setupGroup: 'options',
       title: 'Max Files',
       type: 'short-input',
       required: false,

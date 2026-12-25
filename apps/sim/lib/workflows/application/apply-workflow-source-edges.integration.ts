@@ -160,7 +160,7 @@ describe('apply edges: identity, row lock, live triggers', () => {
     }
   )
 
-  check('a source-meta-only apply stores the meta and notifies open Code tabs', async () => {
+  check('a source-meta-only apply stores the meta and notifies open editors', async () => {
     const seeded = await seedWorkflow()
     const source = await getSource(seeded.workflowId)
     const before = await snapshot(seeded.workflowId)

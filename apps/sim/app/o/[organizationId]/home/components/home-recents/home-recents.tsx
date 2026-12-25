@@ -1,0 +1,238 @@
+'use client'
+
+import { useState } from 'react'
+import {
+  Button,
+  Chip,
+  chipIconSlotClass,
+  ChipLink,
+  chipVariants,
+  cn,
+  OverflowText,
+  scrollFadeAttributes,
+  scrollFadeXClass,
+  Section,
+  useScrollEdges,
+} from '@sim/emcn'
+import { MessageSquareText, X } from '@sim/emcn/icons'
+import { ResourceLoadError } from '@/components/resource-states'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
+import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
+import { organizationRoutes } from '@/lib/navigation/paths'
+import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import {
+  SourceIcon,
+  sourceLabel,
+} from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip'
+import { useSourceNavigation } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
+import {
+  type MothershipChatMetadata,
+  useMothershipChats,
+  useOrganizationMothershipChats,
+} from '@/hooks/queries/mothership-chats'
+import { useRemoveSearchHistorySources, useSearchHistory } from '@/hooks/queries/search-history'
+
+const RECENTS_LIMIT = 10
+const RECENT_CLASS = 'max-w-60 shrink-0'
+
+/** A source as the history returns it: when it was last opened. */
+type VisitedSource = ViewedSearchSource & { viewedAt: string }
+
+/** One chip's sources: the newest, and every message from the same place. */
+interface RecentSource {
+  source: VisitedSource
+  label: string
+  urls: string[]
+}
+
+/** Chat connectors title each message by its channel or space, so a title names a place. */
+const PLACE_TITLED_CONNECTORS = new Set(['slack', 'discord', 'microsoft_teams', 'google_chat'])
+
+/**
+ * The history keeps sources newest first, one per address. Messages from one channel are one chip
+ * at its latest visit; any other document keeps its own chip, even when its title matches another.
+ */
+function groupSources(sources: readonly VisitedSource[]): RecentSource[] {
+  const groups = new Map<string, RecentSource>()
+  for (const source of sources) {
+    const label = sourceLabel(source)
+    const key =
+      source.connectorType && PLACE_TITLED_CONNECTORS.has(source.connectorType)
+        ? `${source.connectorType}\0${label.toLowerCase()}`
+        : source.url
+    const existing = groups.get(key)
+    if (existing) existing.urls.push(source.url)
+    else groups.set(key, { source, label, urls: [source.url] })
+  }
+  return [...groups.values()]
+}
+
+interface RecentSourceLinkProps {
+  recent: RecentSource
+  onRemove: () => void
+}
+
+/** A document chip whose mark turns into the × that takes it off Recents. */
+function RecentSourceLink({ recent, onRemove }: RecentSourceLinkProps) {
+  const navigate = useSourceNavigation(recent.source)
+  return (
+    <span className={cn('group/recent relative inline-flex', RECENT_CLASS)}>
+      <a
+        href={recent.source.url}
+        target='_blank'
+        rel='noopener noreferrer'
+        onClick={navigate}
+        onAuxClick={navigate}
+        className={cn(chipVariants(), 'max-w-full')}
+      >
+        <span
+          className={cn(
+            chipIconSlotClass,
+            'group-focus-within/recent:invisible group-hover/recent:invisible pointer-coarse:invisible'
+          )}
+        >
+          <SourceIcon source={recent.source} />
+        </span>
+        <OverflowText label={recent.label} className='text-sm text-[var(--text-primary)]' />
+      </a>
+      <Button
+        variant='quiet'
+        size='icon-sm'
+        aria-label={`Remove ${recent.label} from Recents`}
+        onClick={onRemove}
+        className='absolute top-1/2 left-1 -translate-y-1/2 opacity-0 group-focus-within/recent:opacity-100 group-hover/recent:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100'
+      >
+        <X aria-hidden className='size-3.5' />
+      </Button>
+    </span>
+  )
+}
+
+type Recent =
+  | { kind: 'source'; at: number; recent: RecentSource }
+  | { kind: 'chat'; at: number; chat: MothershipChatMetadata }
+
+interface HomeRecentsProps {
+  /** Lists this workspace's chats; without it, the viewer's chats in the organization. */
+  workspaceId?: string
+  /** Opens a chat in place, as the Chrome new tab does; without it a chat is a link. */
+  onOpenChat?: (chatId: string) => void
+}
+
+/**
+ * Recents, as a browser's new tab shows them: what the viewer last worked on, newest first, in one
+ * scrolling row under the composer. That is the documents they opened from Search, where they can
+ * search the organization, and their chats. Hovering a document's mark turns it into the × that
+ * takes it off. Its header holds the place until both reads settle, so the empty line never
+ * flashes and nothing below it moves; a failed read raises its notice over what the other loaded.
+ */
+export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
+  const organization = useOptionalOrganizationContext()
+  const organizationId = organization?.organization.id
+  const userId = organization?.viewer.userId
+  const searchOrganizationId = organization?.searchAccess.memberScoped ? organizationId : undefined
+  const history = useSearchHistory(searchOrganizationId, userId)
+  const remove = useRemoveSearchHistorySources(searchOrganizationId, userId)
+  const workspaceChats = useMothershipChats(workspaceId, { enabled: Boolean(workspaceId) })
+  // Organization chats need the Agent; a Search-only member still sees the documents they opened.
+  const chatsEnabled =
+    Boolean(workspaceId) || Boolean(organizationId && organization?.mothershipAvailable)
+  const organizationChats = useOrganizationMothershipChats(organizationId ?? '', 'active', {
+    enabled: !workspaceId && chatsEnabled,
+  })
+  const chats = workspaceId ? workspaceChats : organizationChats
+  // The row mounts only once the reads settle, so the fade watches the element itself, not a ref
+  // that was still empty when the hook first ran.
+  const [row, setRow] = useState<HTMLDivElement | null>(null)
+  const edges = useScrollEdges(row, { axis: 'x' })
+  const reads = [...(searchOrganizationId ? [history] : []), ...(chatsEnabled ? [chats] : [])]
+  // Recents keeps its place from the first paint, its row blank until both reads settle, so the
+  // sections under it never move.
+  if (reads.some((query) => query.isPending)) {
+    return (
+      <div className='mt-8'>
+        <Section label='Recents' empty={null}>
+          <div aria-hidden className='h-7.5' />
+        </Section>
+      </div>
+    )
+  }
+  const failed = reads.find((query) => query.error)
+  // Each read stands on its own: one that fails or is refused drops only its own items, and a
+  // refused revalidation drops its cached data too, since access may have been revoked.
+  const sources = (searchOrganizationId && readableData(history)?.sources) || []
+  const chatList = (chatsEnabled && readableData(chats)) || []
+  const recents: Recent[] = [
+    ...groupSources(sources).map((recent): Recent => ({
+      kind: 'source',
+      at: Date.parse(recent.source.viewedAt),
+      recent,
+    })),
+    ...chatList.map((chat): Recent => ({
+      kind: 'chat',
+      at: chat.updatedAt.getTime(),
+      chat,
+    })),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, RECENTS_LIMIT)
+  const chatHref = (chat: MothershipChatMetadata) => {
+    if (workspaceId)
+      return `/workspace/${encodeURIComponent(workspaceId)}/chat/${encodeURIComponent(chat.id)}`
+    const routes = organizationRoutes(organizationId ?? '')
+    return chat.mode === 'assistant' ? routes.searchChat(chat.id) : routes.chat(chat.id)
+  }
+  return (
+    <div className='mt-8'>
+      <Section label='Recents' empty='Nothing opened yet'>
+        {failed && (
+          <ResourceLoadError
+            message="Couldn't load recents"
+            isRetrying={failed.isFetching}
+            onRetry={() => void failed.refetch()}
+          />
+        )}
+        {recents.length > 0 && (
+          <div
+            ref={setRow}
+            className={cn('flex gap-0.5 overflow-x-auto', scrollFadeXClass)}
+            {...scrollFadeAttributes(edges)}
+          >
+            {recents.map((recent) =>
+              recent.kind === 'source' ? (
+                <RecentSourceLink
+                  key={`source:${recent.recent.source.url}`}
+                  recent={recent.recent}
+                  onRemove={() =>
+                    remove.mutate(recent.recent.urls, {
+                      onError: (error) => toastError("Couldn't remove from Recents", error),
+                    })
+                  }
+                />
+              ) : onOpenChat ? (
+                <Chip
+                  key={`chat:${recent.chat.id}`}
+                  leftIcon={MessageSquareText}
+                  className={RECENT_CLASS}
+                  onClick={() => onOpenChat(recent.chat.id)}
+                >
+                  {recent.chat.name}
+                </Chip>
+              ) : (
+                <ChipLink
+                  key={`chat:${recent.chat.id}`}
+                  href={chatHref(recent.chat)}
+                  leftIcon={MessageSquareText}
+                  className={RECENT_CLASS}
+                >
+                  {recent.chat.name}
+                </ChipLink>
+              )
+            )}
+          </div>
+        )}
+      </Section>
+    </div>
+  )
+}

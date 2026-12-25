@@ -525,7 +525,7 @@ async function loginWithOAuth(
     } catch (revocationError) {
       printLine(
         styles().yellow(
-          `Could not revoke the uncommitted login (${safeOneLine(getErrorMessage(revocationError))}). Revoke Sim CLI in Settings → General → Authorized apps.`
+          `Could not revoke the uncommitted login (${safeOneLine(getErrorMessage(revocationError))}). Revoke Sim CLI in Settings → Preferences → Authorized apps.`
         )
       )
     }
@@ -542,7 +542,7 @@ async function loginWithOAuth(
   printLine(
     styles().dim(
       grantsWriteAccess(tokens.scope)
-        ? '  Renews itself; revoke it any time in Settings → General → Authorized apps, or with: sim logout'
+        ? '  Renews itself; revoke it any time in Settings → Preferences → Authorized apps, or with: sim logout'
         : '  Read-only login — commands that change anything will be refused.'
     )
   )
@@ -755,7 +755,7 @@ async function loginWithHandoff(
       : `the newest key named "CLI (…Z)", created at about ${new Date().toISOString().slice(0, 19).replace('T', ' ')}Z,`
     printLine(
       styles().yellow(
-        `API key ${keyId} was created on your account but could not be stored safely. Revoke ${listedAs} in Settings → Sim API keys.`
+        `API key ${keyId} was created on your account but could not be stored safely. Revoke ${listedAs} in Settings → Personal API keys.`
       )
     )
     throw error
@@ -786,7 +786,7 @@ async function loginWithHandoff(
 
 /**
  * Revokes the complete server-side token family before forgetting it locally.
- * Settings → General → Authorized apps is broader: it revokes every independent login
+ * Settings → Preferences → Authorized apps is broader: it revokes every independent login
  * for the client. An unreachable server must not stop someone clearing their
  * machine, but it is said out loud so nobody assumes revocation succeeded.
  */
@@ -817,7 +817,7 @@ async function revokeStoredOAuth(credential: StoredOAuthCredential): Promise<voi
   } catch (error) {
     printLine(
       styles().yellow(
-        `  Could not revoke the login on ${displayEndpoint} (${safeOneLine(getErrorMessage(error))}). Revoke it in Settings → General → Authorized apps.`
+        `  Could not revoke the login on ${displayEndpoint} (${safeOneLine(getErrorMessage(error))}). Revoke it in Settings → Preferences → Authorized apps.`
       )
     )
   }
@@ -851,7 +851,9 @@ export function logoutCommand(): Command {
         printLine(styles().green(`✓ Removed profile "${safeOneLine(profileName)}".`))
         if (credential?.kind === 'api_key') {
           printLine(
-            styles().dim('  The key itself is still active — revoke it in Settings → Sim API keys.')
+            styles().dim(
+              '  The key itself is still active — revoke it in Settings → Personal API keys.'
+            )
           )
         }
         return
@@ -886,7 +888,9 @@ export function logoutCommand(): Command {
       if (credential.kind === 'api_key') {
         /** Local API-key removal cannot revoke the server-side key. */
         printLine(
-          styles().dim('  The key itself is still active — revoke it in Settings → Sim API keys.')
+          styles().dim(
+            '  The key itself is still active — revoke it in Settings → Personal API keys.'
+          )
         )
       }
     })

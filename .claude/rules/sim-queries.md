@@ -7,9 +7,7 @@ paths:
 
 # React Query Patterns
 
-All React Query hooks live in `hooks/queries/`, or in an enterprise feature's `ee/<feature>/hooks/`. All server state must go through React Query — never use `useState` + `fetch` in components for data fetching or mutations.
-
-For *client* view-state that belongs in a shareable link (tabs, filters, search, pagination, selected entity id), use URL query params via nuqs — see `.claude/rules/sim-url-state.md`. React Query owns remote data; nuqs owns shareable client view-state.
+React Query hooks live in `hooks/queries/`, or in an enterprise feature's `ee/<feature>/hooks/`; a component or another hook calls them and never imports `useQuery`, `useQueries`, `useInfiniteQuery`, `useSuspenseQuery` or `useMutation` itself (`check:react-query` `query-hook-location`; `useQueryClient` is fine anywhere). Shareable client view-state goes in the URL instead (`.claude/rules/sim-url-state.md`). Hooks import named type aliases from `@/lib/api/contracts/**` and call `requestJson`; the raw-`fetch` exceptions are in `.claude/rules/sim-api-contracts.md`.
 
 ## Query Key Factory
 
@@ -27,18 +25,18 @@ export const entityKeys = {
 
 Never use inline query keys — always use the factory.
 
-**Every identifier the `queryFn` forwards into the fetch MUST appear in the `queryKey`.** (Query-machinery identifiers — `signal`, `pageParam` — are exempt; they aren't fetch-scoping args.) If the fetch is scoped by `workspaceId`, `cursor`, `limit`, an org id, etc., those values must be part of the key — otherwise distinct fetch args share one cache entry (a cross-tenant / per-param cache collision). The lone exception is a globally-unique id used as the key while a second fetch arg is only an authz scope that cannot collide; annotate those with `// rq-lint-allow: <reason>`. Enforced by the `key-fetch-arg-drift` check in `scripts/check-react-query-patterns.ts`.
+**Every identifier the `queryFn` forwards into the fetch appears in the `queryKey`** (`workspaceId`, `cursor`, `limit`, an org id; not `signal` or `pageParam`), or distinct fetches share one cache entry, across tenants included. The lone exception is a globally-unique id as the key while a second fetch arg is only an authz scope that cannot collide: annotate it `// rq-lint-allow: <reason>`.
 
 ## Server-importable query primitives must NOT live in a `'use client'` module
 
-Next.js rewrites **every** export of a `'use client'` module into a *client reference* in the server bundle. Server-evaluated code — RSC `page.tsx`/`layout.tsx`, `prefetch.ts`, route handlers, **block definitions**, triggers/workers — can only *render* such an export as a component or pass it as a prop; **calling** one throws at runtime (`Attempted to call X from the server but X is on the client` — for an object export it surfaces as `X.list is not a function`). `next build` does **not** catch this — only SSR/runtime does.
+Next.js turns **every** export of a `'use client'` module into a client reference in the server bundle. Server-evaluated code (RSC `page.tsx`/`layout.tsx`, `prefetch.ts`, route handlers, **block definitions**, triggers/workers) can render such an export but **calling** one throws at runtime (`Attempted to call X from the server but X is on the client`, or `X.list is not a function` for an object). `next build` does **not** catch it.
 
 So any **query-key factory, standalone `requestJson` fetcher, mapper, or constant** that a server module imports must live in a **non-`'use client'`** module:
 
 - key factories → `hooks/queries/utils/<entity>-keys.ts` (see `folder-keys.ts`, `table-keys.ts`, `credential-keys.ts`)
 - standalone fetchers/mappers → `hooks/queries/utils/fetch-*.ts` / `*-list-query.ts` (see `fetch-workflow-envelope.ts`, `fetch-workspace-credentials.ts`)
 
-The `'use client'` hook module then imports these back for its hooks. **Never** define a server-imported factory/fetcher directly in a `'use client'` hooks file — it crashes SSR (this caused the tables-page crash). Enforced for prefetch/route/trigger/block files by `scripts/check-client-boundary-imports.ts` (`bun run check:client-boundary`, run in CI). Escape hatch for a genuinely browser-only path: `// client-boundary-allow: <reason>` on the line above the import.
+The `'use client'` hook module imports these back. `bun run check:client-boundary` checks prefetch, route, trigger and block files; for a genuinely browser-only path, put `// client-boundary-allow: <reason>` on the line above the import.
 
 ## File Structure
 
@@ -51,10 +49,9 @@ The `'use client'` hook module then imports these back for its hooks. **Never** 
 
 ## Query Hook
 
-- Every `queryFn` must destructure and forward `signal` for request cancellation
-- Every query must have an explicit `staleTime`, assigned from a named exported constant (`ENTITY_LIST_STALE_TIME`), never an inline numeric literal. A server-side prefetch (`prefetch.ts`) hydrating the same query key must import and reuse that constant, not restate the number — this is what keeps a prefetched cache entry from going stale out of sync with the client hook that reads it
-- Use `keepPreviousData` only on variable-key queries (where params change), never on static keys
-- Same-origin JSON calls must go through `requestJson(contract, ...)` from `@/lib/api/client/request` against the contract in `@/lib/api/contracts/**`
+- Every `queryFn` destructures and forwards `signal`.
+- Every query has an explicit `staleTime` from a named exported constant (`ENTITY_LIST_STALE_TIME`), never an inline number; a `prefetch.ts` seeding the same key reuses that constant.
+- `keepPreviousData` only on variable-key queries, never on static keys.
 
 ```typescript
 import { requestJson } from '@/lib/api/client/request'
@@ -88,10 +85,8 @@ export function useEntityList(workspaceId?: string, options?: { enabled?: boolea
 
 ## Mutation Hook
 
-- Use targeted invalidation (`entityKeys.lists()`) not broad (`entityKeys.all`) when possible
-- Invalidation must cover all affected query key prefixes (lists, details, related views)
-- Use `onSuccess` invalidation for plain mutations; use `onSettled` for optimistic mutations so the cache is reconciled on both success and error (see Optimistic Updates below)
-- `mutationFn` calls go through `requestJson(contract, { body, signal })` from `@/lib/api/client/request` — same boundary rule as queries
+- Invalidate targeted prefixes (`entityKeys.lists()`), not `entityKeys.all`, and cover every affected prefix (lists, details, related views).
+- Plain mutations invalidate in `onSuccess`; optimistic ones in `onSettled`, so the cache reconciles on error too.
 
 ```typescript
 export function useCreateEntity() {
@@ -106,8 +101,6 @@ export function useCreateEntity() {
 ```
 
 ## Optimistic Updates
-
-For optimistic mutations, use `onSettled` (not `onSuccess`) for cache reconciliation — `onSettled` fires on both success and error, ensuring the cache is always reconciled with the server.
 
 ```typescript
 export function useUpdateEntity() {
@@ -135,7 +128,7 @@ For optimistic mutations syncing with Zustand, use `createOptimisticMutationHand
 
 ## useCallback Dependencies
 
-Never include mutation objects (e.g., `createEntity`) in `useCallback` dependency arrays — the mutation object is not referentially stable and changes on every state update. The `.mutate()` and `.mutateAsync()` functions are stable in TanStack Query v5.
+Never put a mutation object (`createEntity`) in a `useCallback` dependency array: it changes on every state update, while `.mutate()` / `.mutateAsync()` are stable.
 
 ```typescript
 // ✗ Bad — causes unnecessary recreations
@@ -165,10 +158,6 @@ Seed with `setQueryData` only when the prefetch must be able to *decline* to cre
 
 Keep prefetch imports light. A page prefetch's imports land in that route's server graph, so pulling a barrel to reach one function can drag thousands of modules behind it — `bun run check:tool-registry-boundary` gates this per page.
 
-## Boundary Types
-
-Hooks import named type aliases from `@/lib/api/contracts/**` and never import `zod`. The raw-`fetch` exceptions and the `// boundary-raw-fetch: <reason>` annotation are in `.claude/rules/sim-api-contracts.md`.
-
 ## Naming
 
 - **Keys**: `entityKeys`
@@ -178,4 +167,4 @@ Hooks import named type aliases from `@/lib/api/contracts/**` and never import `
 
 ## Enforcement
 
-`scripts/check-react-query-patterns.ts` (`bun run check:react-query`, run in CI) statically enforces these conventions: every `useQuery`/`useInfiniteQuery`/`useSuspenseQuery` declares an explicit `staleTime`, inline `queryFn`s destructure `signal`, `queryKey`s reference a colocated factory rather than an inline literal, every `*Keys` factory in `hooks/queries/**` and `ee/<feature>/hooks/**` exposes an `all` root key, every identifier the `queryFn` forwards into the fetch also appears in the `queryKey` (`key-fetch-arg-drift`), an inline status-keyed `refetchInterval` arrow has a terminal bound (`unbounded-status-poll`; a poll passed as a named function is not inspected), and `'always'` refetches carry a reason (`eager-refetch`). Any violation under `apps/sim/**` fails. For a genuine exception, put `// rq-lint-allow: <reason>` on the line directly above the flagged construct.
+`bun run check:react-query` enforces the key factory (with its `all` root), `staleTime`, `signal`, key/fetch-arg agreement (`key-fetch-arg-drift`), a terminal bound on an inline status-keyed `refetchInterval` (`unbounded-status-poll`; a named poll function is not inspected), a reason on `'always'` refetches (`eager-refetch`), and one request per org rather than per workspace (`workspace-query-fanout`, see `sim-react-performance.md`). For a genuine exception, put `// rq-lint-allow: <reason>` on the line directly above the flagged construct.

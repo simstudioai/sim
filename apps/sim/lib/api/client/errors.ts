@@ -26,6 +26,69 @@ export function isApiClientError(error: unknown): error is ApiClientError {
   return error instanceof ApiClientError
 }
 
+/**
+ * The HTTP status a failed read carries: its own, or one an error it wraps as `cause` carries,
+ * since fetchers rename a 401 or 404 for display (`new Error('Authentication required', { cause })`)
+ * and Better Auth's client rejects with a plain `{ status, message }`.
+ */
+function readErrorStatus(error: unknown): number | undefined {
+  for (let current = error, depth = 0; current && depth < 5; depth++) {
+    if (typeof current !== 'object') return undefined
+    const { status, cause } = current as { status?: unknown; cause?: unknown }
+    if (typeof status === 'number') return status
+    current = cause
+  }
+  return undefined
+}
+
+interface RefusedReadOptions {
+  /** Count a 401 (signed out) as refused; a widget that hides on refusal passes `false`. */
+  includeSignedOut?: boolean
+}
+
+/** The server refused the read: signed out (401), forbidden (403) or gone (404). */
+export function isRefusedReadError(
+  error: unknown,
+  { includeSignedOut = true }: RefusedReadOptions = {}
+): boolean {
+  const status = readErrorStatus(error)
+  return (includeSignedOut && status === 401) || status === 403 || status === 404
+}
+
+interface QueryErrorState {
+  isError: boolean
+  error: unknown
+  data: unknown
+}
+
+/**
+ * A failed read that replaces the view: nothing has loaded yet, or the server refused the read,
+ * so the cached data is no longer the viewer's to see. Any other refetch failure keeps the cached
+ * data on screen, and the caller still renders its load error so the notice is raised.
+ */
+export function isBlockingQueryError(query: QueryErrorState): boolean {
+  return (
+    query.isError &&
+    (query.data === undefined || query.data === null || isRefusedReadError(query.error))
+  )
+}
+
+/**
+ * The query's data for rendering: `undefined` once {@link isBlockingQueryError} says the view must
+ * clear (nothing loaded, or the server refused the read), otherwise the data, cached or fresh.
+ */
+export function readableData<Q extends QueryErrorState>(query: Q): Q['data'] | undefined {
+  return isBlockingQueryError(query) ? undefined : query.data
+}
+
+/** A real 404, or a read that succeeded with no record: the only cases that may say "not found". */
+export function isNotFoundRead(query: QueryErrorState & { isSuccess: boolean }): boolean {
+  return (
+    (isBlockingQueryError(query) && readErrorStatus(query.error) === 404) ||
+    (query.isSuccess && query.data == null)
+  )
+}
+
 export interface ValidationIssue {
   /** Path of the failing field, e.g. ['updates', 'name']. */
   path: ReadonlyArray<string | number>
@@ -104,4 +167,18 @@ export function findValidationIssue(
 /** True when the error is a recognised validation failure (client or server). */
 export function isValidationError(error: unknown): boolean {
   return extractValidationIssues(error).length > 0
+}
+
+/**
+ * The message to show a person for a failed request: a 4xx's own message (a name already taken,
+ * a limit reached) or a client-side error the code raised on purpose, and `fallback` ("Couldn't …
+ * Try again.") for a server fault or a dropped connection, whose text is not written for people.
+ */
+export function getUserFacingErrorMessage(error: unknown, fallback: string): string {
+  if (isApiClientError(error)) {
+    return error.status < 500 && error.message ? error.message : fallback
+  }
+  if (error instanceof TypeError) return fallback
+  if (error instanceof Error && error.message) return error.message
+  return fallback
 }

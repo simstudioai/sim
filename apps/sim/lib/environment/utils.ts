@@ -8,6 +8,7 @@ import { eq, inArray, sql, type SQLWrapper } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
 import {
   createWorkspaceEnvCredentials,
@@ -781,7 +782,7 @@ export async function upsertWorkspaceEnvVars(
     action: AuditAction.ENVIRONMENT_UPDATED,
     resourceType: AuditResourceType.ENVIRONMENT,
     resourceId: workspaceId,
-    description: `Updated ${updatedKeys.length} workspace environment variable(s)`,
+    description: `Updated ${countLabel(updatedKeys.length, 'workspace environment variable')}`,
     metadata: { variableCount: updatedKeys.length, updatedKeys },
   })
 
