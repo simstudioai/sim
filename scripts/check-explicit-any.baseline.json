@@ -225,7 +225,6 @@
     "apps/sim/lib/webhooks/providers/zoho-desk.test.ts": 6,
     "apps/sim/lib/workflows/blocks/outputs.ts": 8,
     "apps/sim/lib/workflows/comparison/compare.test.ts": 11,
-    "apps/sim/lib/workflows/comparison/format-description.test.ts": 1,
     "apps/sim/lib/workflows/custom-blocks/child-execution.test.ts": 1,
     "apps/sim/lib/workflows/custom-tools/operations.ts": 1,
     "apps/sim/lib/workflows/diff/types.ts": 1,
