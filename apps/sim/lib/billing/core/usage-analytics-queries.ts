@@ -71,7 +71,7 @@ function breakdownConditions(scope: SQL[], dimension: UsageBreakdownDimension): 
   if (dimension === 'byok') conditions.push(eq(usageLog.category, 'model_unbilled'))
   /**
    * Only `source = 'workflow'` rows ever carry a `workflow_id` — Chat, Agent block,
-   * Wand, knowledge base, and voice have none by construction, not by omission. So a
+   * knowledge base, and voice have none by construction, not by omission. So a
    * workflow list excludes them outright; bucketing them into an "other" row put most
    * of an organization's usage into a list it does not belong in.
    */

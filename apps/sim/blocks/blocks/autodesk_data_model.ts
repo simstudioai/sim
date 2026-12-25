@@ -336,12 +336,6 @@ export const AutodeskDataModelBlock: BlockConfig = {
       type: 'long-input',
       placeholder: "RSQL, e.g. property.name.Length>5.0 or metadata.name=='Tower.rvt'",
       condition: { field: 'operation', value: AEC_FILTER_QUERY_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Write an Autodesk AEC Data Model RSQL filter query. Properties by name: property.name.<Name><op><value>, quoting a name with spaces as 'property.name.Element Name'. Category: property.name.category==Walls. Operators: == (case-insensitive), !=, =contains=, =startsWith=, =endsWith=, =caseSensitive= for strings; == != < > <= >= for numbers and dates (floats need a decimal, e.g. 2.0). Combine with and / or and parentheses. Metadata: metadata.createdOn>=2026-01-01T00:00:00Z, metadata.name=='X.rvt' (element groups). Return ONLY the filter string.",
-        placeholder: 'Describe which elements or models to keep...',
-      },
     },
     {
       id: 'versionNumber',
@@ -369,12 +363,6 @@ export const AutodeskDataModelBlock: BlockConfig = {
       placeholder: 'query { hubs { results { id name } } }',
       condition: { field: 'operation', value: ['aec_custom_query', 'mfg_custom_query'] },
       required: { field: 'operation', value: ['aec_custom_query', 'mfg_custom_query'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a GraphQL query for whichever Autodesk API the request is about. Revit model data uses the Autodesk AEC Data Model API (POST /aec/graphql). Root queries include hubs, projects(hubId), elementGroupsByProject(projectId, filter, pagination), elementGroupsByFolder(projectId, folderId), elementsByElementGroup(elementGroupId, filter: {query}, pagination), elementsByProject(projectId, filter, pagination), elementAtTip(elementId), propertyDefinitionsByElementGroup(elementGroupId), distinctPropertyValuesInElementGroupByName(elementGroupId, name), and distinctPropertyValuesInElementGroupById(elementGroupId, propertyDefinitionId). Element fields include properties(filter: {names}), references { results { name value { id name } } }, and referencedBy(name: "Type"). A query may cost at most 1000 points, so keep page sizes and nested lists small. Lists return { pagination { cursor pageSize } results { ... } }. Fusion design data uses the Autodesk Manufacturing Data Model v3 API (POST /mfg/v3/graphql/public). Root queries include hubs, projects(hubId), foldersByProject(projectId), itemsByFolder(hubId, folderId), item(hubId, itemId), model(modelId), component(componentId), componentFromState(state), and searchByHub(hubId, searchCriteria: {query}). Component fields include allProperties, customProperties(filter: {names}), and baseProperties. v3 has no componentVersion: go item -> ... on DesignItem { tipRootModel { id component { id } } }. Names are Property objects: select name { value }. Lists return { pagination { cursor pageSize } results { ... } }. Return ONLY the GraphQL document.',
-        placeholder: 'Describe the data you want...',
-      },
     },
     {
       id: 'variables',
@@ -383,13 +371,6 @@ export const AutodeskDataModelBlock: BlockConfig = {
       language: 'json',
       placeholder: '{\n  "id": "..."\n}',
       condition: { field: 'operation', value: ['aec_custom_query', 'mfg_custom_query'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the GraphQL variables JSON object for the query. Return ONLY the JSON object.',
-        placeholder: 'Describe the variable values...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'valuesLimit',

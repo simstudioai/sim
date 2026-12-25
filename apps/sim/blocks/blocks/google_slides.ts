@@ -497,17 +497,6 @@ export const GoogleSlidesBlock: BlockConfig = {
       placeholder: 'Enter slide content',
       condition: { field: 'operation', value: 'write' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate slide content based on the user's description.
-Create clear, concise content suitable for a presentation slide.
-- Use bullet points for lists
-- Keep text brief and impactful
-- Focus on key points
-
-Return ONLY the slide content - no explanations, no markdown formatting markers, no extra text.`,
-        placeholder: 'Describe what you want on this slide...',
-      },
     },
 
     {
@@ -517,22 +506,6 @@ Return ONLY the slide content - no explanations, no markdown formatting markers,
       placeholder: 'Enter title for the new presentation',
       condition: { field: 'operation', value: 'create' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a professional presentation title based on the user's description.
-The title should be:
-- Clear and descriptive
-- Professional and engaging
-- Concise (typically 3-8 words)
-
-Examples:
-- "quarterly sales" -> Q4 2024 Sales Performance Review
-- "product launch" -> Introducing Our New Product Line
-- "team meeting" -> Weekly Team Sync - Updates & Goals
-
-Return ONLY the title - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe your presentation topic...',
-      },
     },
     {
       id: 'folderSelector',
@@ -564,16 +537,6 @@ Return ONLY the title - no explanations, no quotes, no extra text.`,
       type: 'long-input',
       placeholder: 'Enter initial slide content (optional)',
       condition: { field: 'operation', value: 'create' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate initial slide content for a new presentation based on the user's description.
-Create clear, concise content suitable for a title or introductory slide.
-- Keep text brief and impactful
-- Focus on the main message or theme
-
-Return ONLY the slide content - no explanations, no markdown formatting markers, no extra text.`,
-        placeholder: 'Describe the initial slide content...',
-      },
     },
 
     {
@@ -591,14 +554,6 @@ Return ONLY the slide content - no explanations, no markdown formatting markers,
       placeholder: 'Text to replace with',
       condition: { field: 'operation', value: 'replace_all_text' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate replacement text based on the user's description.
-The text should be appropriate for a presentation slide - concise and professional.
-
-Return ONLY the replacement text - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the replacement text...',
-      },
     },
     {
       id: 'matchCase',
@@ -647,28 +602,6 @@ Return ONLY the replacement text - no explanations, no quotes, no extra text.`,
       placeholder: 'JSON array: [{"layoutPlaceholder":{"type":"TITLE"},"objectId":"my_title"}]',
       condition: { field: 'operation', value: 'add_slide' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate Google Slides placeholder ID mappings as a JSON array.
-
-Structure:
-[
-  {
-    "layoutPlaceholder": {"type": "PLACEHOLDER_TYPE", "index": 0},
-    "objectId": "unique_object_id"
-  }
-]
-
-Placeholder types: TITLE, SUBTITLE, BODY, CENTERED_TITLE, HEADER, FOOTER, SLIDE_NUMBER, DATE_AND_TIME, CHART, TABLE, MEDIA, IMAGE
-
-Examples:
-- "title and body placeholders" -> [{"layoutPlaceholder":{"type":"TITLE"},"objectId":"title_1"},{"layoutPlaceholder":{"type":"BODY"},"objectId":"body_1"}]
-- "just a title" -> [{"layoutPlaceholder":{"type":"TITLE"},"objectId":"my_title"}]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the placeholder mappings you need...',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -939,17 +872,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       placeholder: 'Text to insert',
       condition: { field: 'operation', value: 'insert_text' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate text content for a presentation slide based on the user's description.
-The text should be:
-- Clear and concise
-- Professional and appropriate for presentations
-- Well-structured with bullet points if listing items
-
-Return ONLY the text content - no explanations, no markdown formatting markers, no extra text.`,
-        placeholder: 'Describe the text you want to insert...',
-      },
     },
     {
       id: 'insertTextIndex',
@@ -1042,12 +964,6 @@ Return ONLY the text content - no explanations, no markdown formatting markers, 
         'JSON array of Slides API Request objects, e.g. [{"replaceAllText":{...}}, {"updatePageProperties":{...}}]',
       condition: { field: 'operation', value: 'batch_update' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Produce a JSON array of Google Slides API Request objects matching the user's intent. Each item must be a valid Request — for example {"replaceAllText": {...}}, {"updateTextStyle": {...}}, {"createSlide": {...}}. Return ONLY the JSON array, no commentary.`,
-        placeholder: 'Describe the batch update you want to run...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'writeControlJson',

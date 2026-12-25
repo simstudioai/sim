@@ -126,12 +126,6 @@ export const OracleP6Block: BlockConfig = {
       type: 'short-input',
       placeholder: "Status :eq: 'In Progress'",
       condition: { field: 'operation', value: READ_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Write a Primavera P6 EPPM REST filter expression. Use field names exactly as P6 spells them (e.g. Status, ProjectObjectId, LastUpdateDate), the operators :eq:, :gt:, :lt:, :gte:, :lte:, :like:, :and:, :or:, and IN(...), and single-quoted strings and dates, e.g. Status :eq: 'In Progress' :and: LastUpdateDate :gte: '2026-01-01'. Return ONLY the expression.",
-        placeholder: 'Describe the rows you want',
-      },
     },
     {
       id: 'orderBy',
@@ -157,13 +151,6 @@ export const OracleP6Block: BlockConfig = {
       placeholder: '[{"ObjectId":91022,"ActualStartDate":"2026-03-02T08:00:00"}]',
       condition: { field: 'operation', value: WRITE_OBJECTS_OPERATIONS },
       required: { field: 'operation', value: WRITE_OBJECTS_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-array',
-        prompt:
-          'Generate a JSON array of Primavera P6 EPPM objects keyed by exact P6 field names (e.g. ObjectId, ProjectObjectId, WBSObjectId, Id, Name, ActualStartDate, ActualFinishDate, PhysicalPercentComplete). Updates must include each ObjectId. Use dates like 2026-03-02T08:00:00. Return ONLY the JSON array.',
-        placeholder: 'Describe the objects to create or the changes to make',
-      },
     },
     {
       id: 'objectId',
@@ -180,13 +167,6 @@ export const OracleP6Block: BlockConfig = {
       placeholder: 'Defaults to the current data date, e.g. 2026-03-02T08:00:00',
       mode: 'advanced',
       condition: { field: 'operation', value: 'oracle_p6_schedule_project' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Generate a P6 data date as YYYY-MM-DDTHH:MM:SS with no time zone. Return ONLY the timestamp.',
-        placeholder: 'Describe the data date',
-      },
     },
     {
       id: 'waitSeconds',

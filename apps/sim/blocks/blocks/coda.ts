@@ -174,14 +174,6 @@ const TRI_STATE_OPTIONS = [
   { label: 'No', id: 'false' },
 ]
 
-const DATE_WAND = {
-  enabled: true,
-  prompt:
-    'Generate a date in YYYY-MM-DD format based on the user description. Return ONLY the date string.',
-  placeholder: 'Describe the date (e.g., "30 days ago")...',
-  generationType: 'timestamp',
-} as const
-
 export const CodaBlock: BlockConfig = {
   type: 'coda',
   name: 'Coda',
@@ -759,12 +751,6 @@ export const CodaBlock: BlockConfig = {
       placeholder: '# Heading\n\nPage content in the selected format',
       rows: 8,
       condition: canvasContentCondition,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write Coda page content in Markdown based on the user request. Use headings, lists, and short paragraphs. Return ONLY the Markdown content.',
-        placeholder: 'Describe the page content...',
-      },
     },
     {
       id: 'embedUrl',
@@ -861,12 +847,6 @@ export const CodaBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Comma-separated element IDs from Get Page Content',
       condition: { field: 'operation', value: 'delete_page_content' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Coda page element IDs (like cl-lzqh0Q0poT) from the user description. Return ONLY the comma-separated list.',
-        placeholder: 'Describe which elements to delete...',
-      },
     },
     {
       id: 'deleteAllContent',
@@ -901,14 +881,6 @@ export const CodaBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g., c-tuVwxYz:"Done" or "Status":"Done"',
       condition: { field: 'operation', value: 'list_rows' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Coda row filter from the user's description.
-The format is <column_id_or_name>:<JSON value>. Column names must be quoted, and string values must be quoted JSON strings.
-Examples: c-tuVwxYz:"Apple"  "Status":"Done"  "Priority":3  "Done":true
-Return ONLY the filter.`,
-        placeholder: 'Describe which rows to return...',
-      },
     },
     {
       id: 'useColumnNames',
@@ -924,15 +896,6 @@ Return ONLY the filter.`,
       placeholder: '[{ "Name": "Apple", "Price": 1.25 }]',
       condition: { field: 'operation', value: 'upsert_rows' },
       required: { field: 'operation', value: 'upsert_rows' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of rows for a Coda table based on the user's description.
-Each row is an object mapping column IDs (like "c-tuVwxYz") or column names to cell values.
-Example: [{"Name": "Apple", "Price": 1.25}, {"Name": "Pear", "Price": 2}]
-Return ONLY the JSON array.`,
-        placeholder: 'Describe the rows to add...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'keyColumns',
@@ -940,12 +903,6 @@ Return ONLY the JSON array.`,
       type: 'short-input',
       placeholder: 'Comma-separated column IDs or names, e.g., c-tuVwxYz',
       condition: { field: 'operation', value: 'upsert_rows' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Coda column IDs (like c-tuVwxYz) or column names to match existing rows on, from the user description. Return ONLY the comma-separated list.',
-        placeholder: 'Describe the columns that identify a row...',
-      },
     },
     {
       id: 'cells',
@@ -955,15 +912,6 @@ Return ONLY the JSON array.`,
       placeholder: '{ "Status": "Done" }',
       condition: { field: 'operation', value: 'update_row' },
       required: { field: 'operation', value: 'update_row' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of Coda cell updates based on the user's description.
-Keys are column IDs (like "c-tuVwxYz") or column names; values are the new cell values.
-Example: {"Status": "Done", "Owner": "alex@example.com"}
-Return ONLY the JSON object.`,
-        placeholder: 'Describe the changes...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'rowIds',
@@ -973,12 +921,6 @@ Return ONLY the JSON object.`,
       placeholder: 'Comma-separated row IDs, e.g., i-bCdeFgh, i-CdEfgHi',
       condition: { field: 'operation', value: 'delete_rows' },
       required: { field: 'operation', value: 'delete_rows' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Coda row IDs (like i-bCdeFgh) from the user description. Return ONLY the comma-separated list.',
-        placeholder: 'Describe the rows to delete...',
-      },
     },
     {
       id: 'ruleId',
@@ -996,13 +938,6 @@ Return ONLY the JSON object.`,
       language: 'json',
       placeholder: '{ "message": "Hello from Sim" }',
       condition: { field: 'operation', value: 'trigger_automation' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object payload for a Coda webhook automation based on the user description. Return ONLY the JSON object.',
-        placeholder: 'Describe the payload...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'access',
@@ -1092,12 +1027,6 @@ Return ONLY the JSON object.`,
       placeholder: 'Comma-separated names from List Doc Categories',
       condition: { field: 'operation', value: 'publish_doc' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Coda doc category names (like Project management) from the user description. Return ONLY the comma-separated list.',
-        placeholder: 'Describe the categories...',
-      },
     },
     {
       id: 'allowEditorsToChangePermissions',
@@ -1393,12 +1322,6 @@ Return ONLY the JSON object.`,
       placeholder: 'Comma-separated: Admin, DocMaker, Editor',
       condition: { field: 'operation', value: 'list_workspace_members' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Coda workspace roles using only Admin, DocMaker, and Editor, from the user description. Return ONLY the comma-separated list.',
-        placeholder: 'Describe which roles to include...',
-      },
     },
     {
       id: 'docIds',
@@ -1407,12 +1330,6 @@ Return ONLY the JSON object.`,
       placeholder: 'Comma-separated doc IDs',
       condition: { field: 'operation', value: 'list_doc_analytics' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Coda doc IDs (like AbCDeFGH) from the user description. Return ONLY the comma-separated list.',
-        placeholder: 'Describe the docs...',
-      },
     },
     {
       id: 'sinceDate',
@@ -1421,7 +1338,6 @@ Return ONLY the JSON object.`,
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: ANALYTICS_DATE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: DATE_WAND,
     },
     {
       id: 'untilDate',
@@ -1430,7 +1346,6 @@ Return ONLY the JSON object.`,
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: ANALYTICS_DATE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: DATE_WAND,
     },
     {
       id: 'analyticsScale',

@@ -436,12 +436,6 @@ export const ManageEngineSdpBlock: BlockConfig = {
       placeholder: '{"udf_char1": "value"}',
       condition: { field: 'operation', value: REQUEST_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object mapping ManageEngine ServiceDesk Plus user-defined field API names (they start with udf_) to values. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     // Problem write fields.
     {
@@ -536,12 +530,6 @@ export const ManageEngineSdpBlock: BlockConfig = {
       placeholder: '{"udf_char1": "value"}',
       condition: { field: 'operation', value: PROBLEM_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object mapping ManageEngine ServiceDesk Plus user-defined field API names (they start with udf_) to values. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     // Change write fields. `stage` and `status` are mandatory on create only.
     {
@@ -655,11 +643,6 @@ export const ManageEngineSdpBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp',
       condition: { field: 'operation', value: CHANGE_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'scheduledEndTime',
@@ -668,11 +651,6 @@ export const ManageEngineSdpBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp',
       condition: { field: 'operation', value: CHANGE_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     // Create-side switch: the UI's stated value is sent explicitly, because
     // ServiceDesk Plus documents no default for `emergency` and omitting it
@@ -708,12 +686,6 @@ export const ManageEngineSdpBlock: BlockConfig = {
       placeholder: '{"udf_char1": "value"}',
       condition: { field: 'operation', value: CHANGE_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object mapping ManageEngine ServiceDesk Plus user-defined field API names (they start with udf_) to values. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     // Asset write fields. `name` and `product` are mandatory on create only.
     {
@@ -829,12 +801,6 @@ export const ManageEngineSdpBlock: BlockConfig = {
       placeholder: '{"udf_char1": "value"}',
       condition: { field: 'operation', value: ASSET_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object mapping ManageEngine ServiceDesk Plus user-defined field API names (they start with udf_) to values. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     // Solution write fields. All three are mandatory on create only.
     {
@@ -897,12 +863,6 @@ export const ManageEngineSdpBlock: BlockConfig = {
       placeholder: '{"udf_char1": "value"}',
       condition: { field: 'operation', value: SOLUTION_WRITE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object mapping ManageEngine ServiceDesk Plus user-defined field API names (they start with udf_) to values. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     // Note body, shared by all three add-note operations. Unlike the picklists
     // above these genuinely are one concept — the note text — and only one
@@ -957,12 +917,6 @@ export const ManageEngineSdpBlock: BlockConfig = {
       type: 'long-input',
       placeholder: '{"field": "status.name", "condition": "is", "value": "Open"}',
       condition: { field: 'operation', value: LIST_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a ManageEngine ServiceDesk Plus search_criteria object (or an array of them). Each has "field", "condition" (one of: is, is not, lesser than, greater than, lesser or equal, greater or equal, contains, not contains, starts with, ends with, between) and "value". Return ONLY the JSON - no explanations.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'rowCount',

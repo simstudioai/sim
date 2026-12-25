@@ -667,14 +667,6 @@ export const GitLabBlock: BlockConfig = {
         field: 'operation',
         value: ['gitlab_create_issue', 'gitlab_create_merge_request'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a clear, descriptive title for a GitLab issue or merge request based on the user's request.
-The title should be concise but informative.
-
-Return ONLY the title - no explanations, no extra text.`,
-        placeholder: 'Describe the issue or merge request...',
-      },
     },
     {
       id: 'updateTitle',
@@ -701,21 +693,6 @@ Return ONLY the title - no explanations, no extra text.`,
           'gitlab_create_release',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comprehensive description for a GitLab issue, merge request, or release based on the user's request.
-Include relevant sections as appropriate:
-- Summary of changes or problem
-- Context and motivation
-- Testing done (for MRs)
-- Steps to reproduce (for bugs)
-- Highlights and notable changes (for releases)
-
-Use Markdown formatting for readability.
-
-Return ONLY the description - no explanations outside the content.`,
-        placeholder: 'Describe the content in detail...',
-      },
     },
     {
       id: 'body',
@@ -726,15 +703,6 @@ Return ONLY the description - no explanations outside the content.`,
       condition: {
         field: 'operation',
         value: ['gitlab_create_issue_note', 'gitlab_create_merge_request_note'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a helpful GitLab comment based on the user's request.
-The comment should be clear, constructive, and professional.
-Use Markdown formatting for readability.
-
-Return ONLY the comment text - no explanations, no extra formatting.`,
-        placeholder: 'Describe the comment you want to write...',
       },
     },
     {
@@ -871,14 +839,6 @@ Return ONLY the comment text - no explanations, no extra formatting.`,
         field: 'operation',
         value: ['gitlab_create_release'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description of when the release happened or will happen.
-
-Return ONLY the timestamp string - no explanations, no extra text.`,
-        generationType: 'timestamp',
-        placeholder: 'Describe when the release happened...',
-      },
     },
     {
       id: 'releaseMilestones',
@@ -966,14 +926,6 @@ Return ONLY the timestamp string - no explanations, no extra text.`,
         field: 'operation',
         value: ['gitlab_list_commits'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description of the earliest commit date.
-
-Return ONLY the timestamp string - no explanations, no extra text.`,
-        generationType: 'timestamp',
-        placeholder: 'Describe the start of the time range...',
-      },
     },
     {
       id: 'until',
@@ -984,14 +936,6 @@ Return ONLY the timestamp string - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: ['gitlab_list_commits'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description of the latest commit date.
-
-Return ONLY the timestamp string - no explanations, no extra text.`,
-        generationType: 'timestamp',
-        placeholder: 'Describe the end of the time range...',
       },
     },
     {
@@ -1133,13 +1077,6 @@ Return ONLY the timestamp string - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: ['gitlab_create_issue'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a due date in YYYY-MM-DD format based on the user's description.
-
-Return ONLY the date string - no explanations, no extra text.`,
-        placeholder: 'Describe the due date (e.g., "next Friday")...',
       },
     },
     {
@@ -1322,14 +1259,6 @@ Return ONLY the date string - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: ['gitlab_merge_merge_request'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a clear merge commit message based on the user's request.
-The message should summarize what is being merged and why.
-
-Return ONLY the commit message - no explanations, no extra text.`,
-        placeholder: 'Describe the merge...',
       },
     },
     {
@@ -1616,13 +1545,6 @@ Return ONLY the commit message - no explanations, no extra text.`,
         field: 'operation',
         value: ['gitlab_create_pipeline'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object mapping GitLab CI variable names to values based on the user's description, e.g. {"DEPLOY_ENV": "staging", "DRY_RUN": "true"}.
-
-Return ONLY the JSON - no explanations, no extra text.`,
-        placeholder: 'Describe the pipeline variables...',
-      },
     },
     {
       id: 'pipelineInputs',
@@ -1634,13 +1556,6 @@ Return ONLY the JSON - no explanations, no extra text.`,
         field: 'operation',
         value: ['gitlab_create_pipeline'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of GitLab pipeline inputs (spec:inputs) based on the user's description, e.g. {"environment": "staging"}.
-
-Return ONLY the JSON - no explanations, no extra text.`,
-        placeholder: 'Describe the pipeline inputs...',
-      },
     },
     {
       id: 'jobVariables',
@@ -1651,13 +1566,6 @@ Return ONLY the JSON - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: ['gitlab_play_job'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object mapping GitLab job variable names to values based on the user's description, e.g. {"DEPLOY_TARGET": "eu-west"}.
-
-Return ONLY the JSON - no explanations, no extra text.`,
-        placeholder: 'Describe the job variables...',
       },
     },
     {
@@ -1680,13 +1588,6 @@ Return ONLY the JSON - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: ['gitlab_create_release'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of GitLab release asset links based on the user's description. Each entry has "name" and "url", and optionally "link_type" (other, runbook, image, package), e.g. [{"name": "Binaries", "url": "https://example.com/bin.zip"}].
-
-Return ONLY the JSON array - no explanations, no extra text.`,
-        placeholder: 'Describe the release assets...',
       },
     },
     {

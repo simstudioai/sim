@@ -26169,10 +26169,6 @@
             "description": "Language of a code field.",
             "type": "string"
           },
-          "generationType": {
-            "description": "Kind of content AI assistance generates here.",
-            "type": "string"
-          },
           "serviceId": {
             "description": "OAuth service this credential field authenticates.",
             "type": "string"

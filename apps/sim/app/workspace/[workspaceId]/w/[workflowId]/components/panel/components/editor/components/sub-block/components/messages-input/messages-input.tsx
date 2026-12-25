@@ -1,12 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   cn,
   DropdownMenu,
@@ -19,7 +11,6 @@ import {
 import { ChevronDown, ChevronsUpDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import { isEqual } from 'es-toolkit'
-import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { EnvVarDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/env-var-dropdown'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
@@ -28,30 +19,12 @@ import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/
 import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
-import type { WandControlHandlers } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/sub-block'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
-import { useWand } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-wand'
 import type { SubBlockConfig } from '@/blocks/types'
 
 const MIN_TEXTAREA_HEIGHT_PX = 80
 const MAX_TEXTAREA_HEIGHT_PX = 320
-
-/** Pattern to match complete message objects in JSON */
-const COMPLETE_MESSAGE_PATTERN =
-  /"role"\s*:\s*"(system|user|assistant)"[^}]*"content"\s*:\s*"((?:[^"\\]|\\.)*)"/g
-
-/** Pattern to match incomplete content at end of buffer */
-const INCOMPLETE_CONTENT_PATTERN = /"content"\s*:\s*"((?:[^"\\]|\\.)*)$/
-
-/** Pattern to match role before content */
-const ROLE_BEFORE_CONTENT_PATTERN = /"role"\s*:\s*"(system|user|assistant)"[^{]*$/
-
-/**
- * Unescapes JSON string content
- */
-const unescapeContent = (str: string): string =>
-  str.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\')
 
 /**
  * Interface for individual message in the messages array
@@ -83,8 +56,6 @@ interface MessagesInputProps {
   previewValue?: Message[] | null
   /** Whether the input is disabled */
   disabled?: boolean
-  /** Ref to expose wand control handlers to parent */
-  wandControlRef?: React.MutableRefObject<WandControlHandlers | null>
 }
 
 /**
@@ -102,7 +73,6 @@ export function MessagesInput({
   isPreview = false,
   previewValue,
   disabled = false,
-  wandControlRef,
 }: MessagesInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const [messages, setMessages] = useSubBlockValue<Message[]>(blockId, subBlockId, false)
@@ -117,150 +87,6 @@ export function MessagesInput({
     isPreview,
     disabled,
   })
-
-  /**
-   * Gets the current messages as JSON string for wand context
-   */
-  const getMessagesJson = useCallback((): string => {
-    if (localMessages.length === 0) return ''
-    // Filter out empty messages for cleaner context
-    const nonEmptyMessages = localMessages.filter((m) => m.content.trim() !== '')
-    if (nonEmptyMessages.length === 0) return ''
-    return JSON.stringify(nonEmptyMessages, null, 2)
-  }, [localMessages])
-
-  /**
-   * Streaming buffer for accumulating JSON content
-   */
-  const streamBufferRef = useRef<string>('')
-
-  /**
-   * Parses and validates messages from JSON content
-   */
-  const parseMessages = useCallback((content: string): Message[] | null => {
-    try {
-      const parsed = JSON.parse(content)
-      if (Array.isArray(parsed)) {
-        const validMessages: Message[] = parsed
-          .filter(
-            (m): m is { role: string; content: string } =>
-              typeof m === 'object' &&
-              m !== null &&
-              typeof m.role === 'string' &&
-              typeof m.content === 'string'
-          )
-          .map((m) => ({
-            role: (['system', 'user', 'assistant'].includes(m.role)
-              ? m.role
-              : 'user') as Message['role'],
-            content: m.content,
-          }))
-        return validMessages.length > 0 ? validMessages : null
-      }
-    } catch {
-      // Parsing failed
-    }
-    return null
-  }, [])
-
-  /**
-   * Extracts messages from streaming JSON buffer
-   * Uses simple pattern matching for efficiency
-   */
-  const extractStreamingMessages = useCallback(
-    (buffer: string): Message[] => {
-      // Try complete JSON parse first
-      const complete = parseMessages(buffer)
-      if (complete) return complete
-
-      const result: Message[] = []
-
-      // Reset regex lastIndex for global pattern
-      COMPLETE_MESSAGE_PATTERN.lastIndex = 0
-      let match
-      while ((match = COMPLETE_MESSAGE_PATTERN.exec(buffer)) !== null) {
-        result.push({ role: match[1] as Message['role'], content: unescapeContent(match[2]) })
-      }
-
-      // Check for incomplete message at end (content still streaming)
-      const lastContentIdx = buffer.lastIndexOf('"content"')
-      if (lastContentIdx !== -1) {
-        const tail = buffer.slice(lastContentIdx)
-        const incomplete = tail.match(INCOMPLETE_CONTENT_PATTERN)
-        if (incomplete) {
-          const head = buffer.slice(0, lastContentIdx)
-          const roleMatch = head.match(ROLE_BEFORE_CONTENT_PATTERN)
-          if (roleMatch) {
-            const content = unescapeContent(incomplete[1])
-            // Only add if not duplicate of last complete message
-            if (result.length === 0 || result[result.length - 1].content !== content) {
-              result.push({ role: roleMatch[1] as Message['role'], content })
-            }
-          }
-        }
-      }
-
-      return result
-    },
-    [parseMessages]
-  )
-
-  /**
-   * Wand hook for AI-assisted content generation
-   */
-  const { workspaceId } = useWorkflowScope()
-  const wandHook = useWand({
-    workspaceId,
-    wandConfig: config.wandConfig,
-    currentValue: getMessagesJson(),
-    onStreamStart: () => {
-      streamBufferRef.current = ''
-      messageIdsRef.current = [generateShortId()]
-      setLocalMessages([{ role: 'system', content: '' }])
-    },
-    onStreamChunk: (chunk) => {
-      streamBufferRef.current += chunk
-      const extracted = extractStreamingMessages(streamBufferRef.current)
-      if (extracted.length > 0) {
-        while (messageIdsRef.current.length < extracted.length) {
-          messageIdsRef.current.push(generateShortId())
-        }
-        messageIdsRef.current = messageIdsRef.current.slice(0, extracted.length)
-        setLocalMessages(extracted)
-      }
-    },
-    onGeneratedContent: (content) => {
-      const validMessages = parseMessages(content)
-      if (validMessages) {
-        messageIdsRef.current = validMessages.map(() => generateShortId())
-        setLocalMessages(validMessages)
-        setMessages(validMessages)
-      } else {
-        // Fallback: treat as raw system prompt
-        const trimmed = content.trim()
-        if (trimmed) {
-          const fallback: Message[] = [{ role: 'system', content: trimmed }]
-          messageIdsRef.current = [generateShortId()]
-          setLocalMessages(fallback)
-          setMessages(fallback)
-        }
-      }
-    },
-  })
-
-  /**
-   * Expose wand control handlers to parent via ref
-   */
-  useImperativeHandle(
-    wandControlRef,
-    () => ({
-      onWandTrigger: (prompt: string) => {
-        wandHook.generateStream({ prompt })
-      },
-      isWandStreaming: wandHook.isStreaming,
-    }),
-    [wandHook]
-  )
 
   const localMessagesRef = useRef(localMessages)
   localMessagesRef.current = localMessages

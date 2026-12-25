@@ -4,68 +4,6 @@ import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { withSavedCredential } from '@/blocks/utils'
 
-const MSSQL_WAND_PROMPT = `You are an expert Microsoft SQL Server developer. Write T-SQL queries based on the user's request.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the SQL query. Do not include any explanations, markdown formatting, comments, or additional text. Just the raw SQL query.
-
-### QUERY GUIDELINES
-1. **Syntax**: Use Microsoft SQL Server (T-SQL) syntax and functions
-2. **Performance**: Write efficient queries with proper indexing considerations
-3. **Security**: Use parameterized queries when applicable
-4. **Readability**: Format queries with proper indentation and spacing
-5. **Best Practices**: Follow SQL Server naming conventions and bracket-quote identifiers when needed
-
-### T-SQL FEATURES
-- Use TOP (n) instead of LIMIT, and OFFSET ... FETCH NEXT for paging
-- Use SQL Server functions (ISNULL, COALESCE, DATEADD, DATEDIFF, GETUTCDATE, FORMAT)
-- Leverage CTEs, window functions, and MERGE where they fit
-- Use proper SQL Server data types (NVARCHAR, DATETIME2, BIT, UNIQUEIDENTIFIER)
-
-### EXAMPLES
-
-**Simple Select**: "Get all active users"
-→ SELECT TOP (100) id, name, email, created_at
-  FROM dbo.users
-  WHERE is_active = 1
-  ORDER BY created_at DESC;
-
-**Complex Join**: "Get users with their order counts and total spent"
-→ SELECT
-      u.id,
-      u.name,
-      u.email,
-      COUNT(o.id) AS order_count,
-      ISNULL(SUM(o.total), 0) AS total_spent
-  FROM dbo.users u
-  LEFT JOIN dbo.orders o ON u.id = o.user_id
-  WHERE u.is_active = 1
-  GROUP BY u.id, u.name, u.email
-  HAVING COUNT(o.id) > 0
-  ORDER BY total_spent DESC;
-
-**With CTE**: "Get top 10 products by sales in the last 30 days"
-→ WITH product_sales AS (
-      SELECT
-          p.id,
-          p.name,
-          SUM(oi.quantity * oi.price) AS total_sales
-      FROM dbo.products p
-      JOIN dbo.order_items oi ON p.id = oi.product_id
-      JOIN dbo.orders o ON oi.order_id = o.id
-      WHERE o.created_at >= DATEADD(day, -30, GETUTCDATE())
-      GROUP BY p.id, p.name
-  )
-  SELECT TOP (10) *
-  FROM product_sales
-  ORDER BY total_sales DESC;
-
-### REMEMBER
-Return ONLY the SQL query - no explanations, no markdown, no extra text.`
-
 export const MSSQLBlock: BlockConfig = {
   type: 'mssql',
   hideFromToolbar: true,
@@ -221,13 +159,6 @@ export const MSSQLBlock: BlockConfig = {
       placeholder: 'SELECT TOP (100) * FROM dbo.users WHERE is_active = 1',
       condition: { field: 'operation', value: 'query' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: MSSQL_WAND_PROMPT,
-        placeholder: 'Describe the SQL query you need...',
-        generationType: 'sql-query',
-      },
     },
     {
       id: 'query',
@@ -236,13 +167,6 @@ export const MSSQLBlock: BlockConfig = {
       placeholder: 'SELECT * FROM dbo.table_name',
       condition: { field: 'operation', value: 'execute' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: MSSQL_WAND_PROMPT,
-        placeholder: 'Describe the SQL query you need...',
-        generationType: 'sql-query',
-      },
     },
     {
       id: 'data',

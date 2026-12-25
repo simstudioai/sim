@@ -236,12 +236,6 @@ export const AgentPhoneBlock: BlockConfig = {
       placeholder: 'Hi, this is Acme Corp calling about your recent order.',
       condition: { field: 'operation', value: 'create_call' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a short, natural-sounding phone greeting for an AI agent to speak when the recipient answers. Keep it under 2 sentences. Return ONLY the greeting text - no explanations, no extra text.',
-        placeholder: 'Describe the greeting tone and purpose...',
-      },
     },
     {
       id: 'voice',
@@ -258,12 +252,6 @@ export const AgentPhoneBlock: BlockConfig = {
       placeholder: 'You are a friendly support agent from Acme Corp...',
       condition: { field: 'operation', value: 'create_call' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a concise system prompt for an AI phone agent. Describe personality, objective, and constraints clearly. Return ONLY the prompt text - no explanations, no extra text.',
-        placeholder: 'Describe the agent persona and objective...',
-      },
     },
 
     // Calls - shared callId
@@ -349,12 +337,6 @@ export const AgentPhoneBlock: BlockConfig = {
       type: 'long-input',
       placeholder: '{"customerName":"Jane","orderId":"ORD-12345"}',
       condition: { field: 'operation', value: 'update_conversation' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a valid JSON object to store on the conversation as metadata. Use flat string/number values where possible. Return ONLY the JSON object - no explanations, no extra text.',
-        placeholder: 'Describe the fields to store (customer name, order ID, topic)...',
-      },
     },
 
     // Messages - Send
@@ -382,12 +364,6 @@ export const AgentPhoneBlock: BlockConfig = {
       placeholder: 'Hi! Your appointment is confirmed for tomorrow at 3 PM.',
       condition: { field: 'operation', value: 'send_message' },
       required: { field: 'operation', value: 'send_message' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a friendly, concise SMS or iMessage body. Keep it under 160 characters where possible. Return ONLY the message text - no explanations, no extra text.',
-        placeholder: 'Describe the message purpose and tone...',
-      },
     },
     {
       id: 'mediaUrl',
@@ -518,13 +494,6 @@ export const AgentPhoneBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp (e.g. 2025-01-15T12:00:00Z)',
       condition: { field: 'operation', value: [...CURSOR_MESSAGE_OPS] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Convert the natural-language time description to an ISO 8601 timestamp (UTC). Return ONLY the timestamp - no explanations, no extra text.',
-        placeholder: 'Describe the cutoff time (e.g. 2 hours ago)...',
-      },
     },
     {
       id: 'after',
@@ -533,13 +502,6 @@ export const AgentPhoneBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp (e.g. 2025-01-15T12:00:00Z)',
       condition: { field: 'operation', value: [...CURSOR_MESSAGE_OPS] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Convert the natural-language time description to an ISO 8601 timestamp (UTC). Return ONLY the timestamp - no explanations, no extra text.',
-        placeholder: 'Describe the start time (e.g. 2 hours ago)...',
-      },
     },
 
     // Usage

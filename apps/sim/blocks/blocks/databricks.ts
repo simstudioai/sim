@@ -422,18 +422,6 @@ export const DatabricksBlock: BlockConfig = {
       placeholder: '{"key": "value"}',
       condition: { field: 'operation', value: ['run_job', 'repair_run'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of job parameters based on the user's description.
-
-Examples:
-- "set date to yesterday" -> {"date": "2024-01-14"}
-- "process the sales data for Q4" -> {"quarter": "Q4", "dataset": "sales"}
-- "run with debug mode enabled" -> {"debug": "true"}
-
-Return ONLY a valid JSON object - no explanations, no extra text.`,
-        placeholder: 'Describe the job parameters (e.g., "set date to yesterday")...',
-      },
     },
     {
       id: 'notebookParams',
@@ -442,17 +430,6 @@ Return ONLY a valid JSON object - no explanations, no extra text.`,
       placeholder: '{"param1": "value1"}',
       condition: { field: 'operation', value: 'run_job' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of notebook parameters based on the user's description.
-
-Examples:
-- "input path is /data/raw and output path is /data/processed" -> {"input_path": "/data/raw", "output_path": "/data/processed"}
-- "batch size 1000, dry run" -> {"batch_size": "1000", "dry_run": "true"}
-
-Return ONLY a valid JSON object - no explanations, no extra text.`,
-        placeholder: 'Describe the notebook parameters...',
-      },
     },
     {
       id: 'idempotencyToken',
@@ -547,20 +524,6 @@ Return ONLY a valid JSON object - no explanations, no extra text.`,
       placeholder: 'Epoch ms (e.g., 1700000000000)',
       condition: { field: 'operation', value: 'list_runs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's date/time description to an epoch timestamp in milliseconds.
-
-Examples:
-- "yesterday" -> epoch ms for yesterday at 00:00 UTC
-- "last week" -> epoch ms for 7 days ago at 00:00 UTC
-- "2024-01-15" -> epoch ms for 2024-01-15T00:00:00Z
-- "start of this month" -> epoch ms for 1st day of current month
-
-Return ONLY the numeric timestamp in milliseconds - no explanations, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "yesterday", "last week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'startTimeTo',
@@ -569,20 +532,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       placeholder: 'Epoch ms (e.g., 1700100000000)',
       condition: { field: 'operation', value: 'list_runs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's date/time description to an epoch timestamp in milliseconds.
-
-Examples:
-- "now" -> current epoch ms
-- "today" -> epoch ms for today at 23:59:59 UTC
-- "end of last week" -> epoch ms for last Sunday at 23:59:59 UTC
-- "2024-01-15" -> epoch ms for 2024-01-15T23:59:59Z
-
-Return ONLY the numeric timestamp in milliseconds - no explanations, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "now", "end of last week")...',
-        generationType: 'timestamp',
-      },
     },
 
     {
@@ -778,12 +727,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Access Control List using API field names. Initial permissions as [{user_name, group_name, service_principal_name, permission_level}]. Return ONLY the JSON array.',
-        placeholder: 'Describe access control list',
-      },
     },
     {
       id: 'description',
@@ -804,12 +747,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Email Notifications using API field names. Email recipients by event, such as {on_failure: ["ops@example.com"]}. Return ONLY the JSON object.',
-        placeholder: 'Describe email notifications',
-      },
     },
     {
       id: 'webhookNotifications',
@@ -819,12 +756,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Webhook Notifications using API field names. Notification destination IDs grouped by event. Return ONLY the JSON object.',
-        placeholder: 'Describe webhook notifications',
-      },
     },
     {
       id: 'notificationSettings',
@@ -834,12 +765,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Notification Settings using API field names. Notification preferences for skipped runs, canceled runs, and retries. Return ONLY the JSON object.',
-        placeholder: 'Describe notification settings',
-      },
     },
     {
       id: 'timeoutSeconds',
@@ -857,12 +782,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Health using API field names. Health rules as {rules: [{metric, op, value}]}. Return ONLY the JSON object.',
-        placeholder: 'Describe health',
-      },
     },
     {
       id: 'schedule',
@@ -872,12 +791,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Schedule using API field names. Quartz schedule as {quartz_cron_expression, timezone_id, pause_status}. Return ONLY the JSON object.',
-        placeholder: 'Describe schedule',
-      },
     },
     {
       id: 'jobTrigger',
@@ -887,12 +800,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Job Trigger using API field names. Job trigger settings in Databricks API format. Return ONLY the JSON object.',
-        placeholder: 'Describe job trigger',
-      },
     },
     {
       id: 'continuous',
@@ -902,12 +809,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Continuous using API field names. Continuous execution settings; mutually exclusive with schedule. Return ONLY the JSON object.',
-        placeholder: 'Describe continuous',
-      },
     },
     {
       id: 'maxConcurrentRuns',
@@ -924,12 +825,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       condition: { field: 'operation', value: ['create_job', 'submit_run'] },
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Tasks using API field names. Task definitions using Databricks API fields, including task_key, depends_on, and notebook_task or other task types. Return ONLY the JSON array.',
-        placeholder: 'Describe tasks',
-      },
     },
     {
       id: 'jobClusters',
@@ -939,12 +834,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Job Clusters using API field names. Shared job clusters as [{job_cluster_key, new_cluster}]. Return ONLY the JSON array.',
-        placeholder: 'Describe job clusters',
-      },
     },
     {
       id: 'gitSource',
@@ -954,12 +843,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Git Source using API field names. Git repository URL, provider, and branch, tag, or commit. Return ONLY the JSON object.',
-        placeholder: 'Describe git source',
-      },
     },
     {
       id: 'tags',
@@ -969,12 +852,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Tags using API field names. Job tags as a JSON object of string keys and values. Return ONLY the JSON object.',
-        placeholder: 'Describe tags',
-      },
     },
     {
       id: 'queue',
@@ -984,12 +861,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Queue using API field names. Queue behavior as {enabled: true} or {enabled: false}. Return ONLY the JSON object.',
-        placeholder: 'Describe queue',
-      },
     },
     {
       id: 'parameters',
@@ -999,12 +870,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Parameters using API field names. Job parameter definitions as [{name, default}]. Return ONLY the JSON array.',
-        placeholder: 'Describe parameters',
-      },
     },
     {
       id: 'runAs',
@@ -1014,12 +879,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Run As using API field names. Execution identity as {user_name} or {service_principal_name}. Return ONLY the JSON object.',
-        placeholder: 'Describe run as',
-      },
     },
     {
       id: 'editMode',
@@ -1042,12 +901,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Deployment using API field names. External deployment metadata including kind and metadata_file_path. Return ONLY the JSON object.',
-        placeholder: 'Describe deployment',
-      },
     },
     {
       id: 'environments',
@@ -1057,12 +910,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Environments using API field names. Task environments as [{environment_key, spec}]. Return ONLY the JSON array.',
-        placeholder: 'Describe environments',
-      },
     },
     {
       id: 'budgetPolicyId',
@@ -1096,12 +943,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Triggers using API field names. Job trigger definitions; cannot be combined with the singular trigger setting. Return ONLY the JSON array.',
-        placeholder: 'Describe triggers',
-      },
     },
     {
       id: 'environmentVariables',
@@ -1111,12 +952,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Environment Variables using API field names. Named environment variable definitions in Databricks API format. Return ONLY the JSON array.',
-        placeholder: 'Describe environment variables',
-      },
     },
     {
       id: 'maxRetries',
@@ -1168,12 +1003,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       required: { field: 'operation', value: ['reset_job'] },
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks New Settings using API field names. Job settings in Databricks API format; Update merges top-level fields and task keys, Reset replaces all settings. Return ONLY the JSON object.',
-        placeholder: 'Describe new settings',
-      },
     },
     {
       id: 'fieldsToRemove',
@@ -1183,12 +1012,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Fields To Remove using API field names. Settings to remove, such as ["schedule", "tasks/task_key"]. Return ONLY the JSON array.',
-        placeholder: 'Describe fields to remove',
-      },
     },
     {
       id: 'runName',
@@ -1213,12 +1036,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Rerun Tasks using API field names. Task keys to repair; mutually exclusive with rerunAllFailedTasks. Return ONLY the JSON array.',
-        placeholder: 'Describe rerun tasks',
-      },
     },
     {
       id: 'rerunAllFailedTasks',
@@ -1254,12 +1071,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Pipeline Params using API field names. Pipeline refresh settings, including full_refresh and selective table or flow lists. Return ONLY the JSON object.',
-        placeholder: 'Describe pipeline params',
-      },
     },
     {
       id: 'allQueuedRuns',
@@ -1295,12 +1106,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Clone From using API field names. Clone source as {source_cluster_id, clone_source}. Return ONLY the JSON object.',
-        placeholder: 'Describe clone from',
-      },
     },
     {
       id: 'numWorkers',
@@ -1322,12 +1127,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       },
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Autoscale using API field names. Worker range as {min_workers, max_workers}; use this or numWorkers. Return ONLY the JSON object.',
-        placeholder: 'Describe autoscale',
-      },
     },
     {
       id: 'clusterName',
@@ -1351,12 +1150,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Spark Conf using API field names. Spark configuration as a JSON map. Return ONLY the JSON object.',
-        placeholder: 'Describe spark conf',
-      },
     },
     {
       id: 'awsAttributes',
@@ -1366,12 +1159,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Aws Attributes using API field names. AWS compute configuration such as availability, zone_id, and instance_profile_arn. Return ONLY the JSON object.',
-        placeholder: 'Describe aws attributes',
-      },
     },
     {
       id: 'azureAttributes',
@@ -1381,12 +1168,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Azure Attributes using API field names. Azure compute configuration such as availability and spot_bid_max_price. Return ONLY the JSON object.',
-        placeholder: 'Describe azure attributes',
-      },
     },
     {
       id: 'gcpAttributes',
@@ -1396,12 +1177,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Gcp Attributes using API field names. GCP compute configuration such as availability and zone_id. Return ONLY the JSON object.',
-        placeholder: 'Describe gcp attributes',
-      },
     },
     {
       id: 'nodeTypeId',
@@ -1426,12 +1201,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Worker Node Type Flexibility using API field names. Alternative worker node type selection settings. Return ONLY the JSON object.',
-        placeholder: 'Describe worker node type flexibility',
-      },
     },
     {
       id: 'driverNodeTypeFlexibility',
@@ -1441,12 +1210,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Driver Node Type Flexibility using API field names. Alternative driver node type selection settings. Return ONLY the JSON object.',
-        placeholder: 'Describe driver node type flexibility',
-      },
     },
     {
       id: 'sshPublicKeys',
@@ -1456,12 +1219,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Ssh Public Keys using API field names. SSH public keys to install on the cluster. Return ONLY the JSON array.',
-        placeholder: 'Describe ssh public keys',
-      },
     },
     {
       id: 'customTags',
@@ -1471,12 +1228,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Custom Tags using API field names. Custom cluster tags as a JSON map. Return ONLY the JSON object.',
-        placeholder: 'Describe custom tags',
-      },
     },
     {
       id: 'clusterLogConf',
@@ -1486,12 +1237,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Cluster Log Conf using API field names. Cluster log destination in Databricks API format. Return ONLY the JSON object.',
-        placeholder: 'Describe cluster log conf',
-      },
     },
     {
       id: 'sparkEnvVars',
@@ -1501,12 +1246,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Spark Env Vars using API field names. Environment variables for the Spark processes as a JSON map. Return ONLY the JSON object.',
-        placeholder: 'Describe spark env vars',
-      },
     },
     {
       id: 'autoterminationMinutes',
@@ -1537,12 +1276,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Init Scripts using API field names. Cluster initialization script locations in Databricks API format. Return ONLY the JSON array.',
-        placeholder: 'Describe init scripts',
-      },
     },
     {
       id: 'dockerImage',
@@ -1552,12 +1285,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Docker Image using API field names. Custom container image URL and optional basic_auth settings. Return ONLY the JSON object.',
-        placeholder: 'Describe docker image',
-      },
     },
     {
       id: 'instancePoolId',
@@ -1612,12 +1339,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Workload Type using API field names. Permitted workload types in Databricks API format. Return ONLY the JSON object.',
-        placeholder: 'Describe workload type',
-      },
     },
     {
       id: 'dataSecurityMode',
@@ -1778,12 +1499,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Warehouse Tags using API field names. Warehouse tags as {custom_tags: [{key, value}]}. Return ONLY the JSON object.',
-        placeholder: 'Describe warehouse tags',
-      },
     },
     {
       id: 'spotInstancePolicy',
@@ -1820,12 +1535,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '{"key": "value"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Channel using API field names. Warehouse release channel as {name: "CHANNEL_NAME_CURRENT"}. Return ONLY the JSON object.',
-        placeholder: 'Describe channel',
-      },
     },
     {
       id: 'enableServerlessCompute',
@@ -1878,12 +1587,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       required: { field: 'operation', value: ['genie_create_space'] },
       placeholder: '{"version": 2, "data_sources": {"tables": []}}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Serialized Space using API field names. Serialized Genie configuration JSON, including data_sources, instructions, config, and benchmarks; get an example with Get Genie Space. Return ONLY the JSON object.',
-        placeholder: 'Describe serialized space',
-      },
     },
     {
       id: 'title',
@@ -1924,12 +1627,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks SQL Parameters using API field names. Named SQL parameters as [{name, value, type}]; null or omitted value represents SQL NULL. Return ONLY the JSON array.',
-        placeholder: 'Describe sql parameters',
-      },
     },
     {
       id: 'byteLimit',
@@ -1973,12 +1670,6 @@ Return ONLY the numeric timestamp in milliseconds - no explanations, no extra te
       mode: 'advanced',
       placeholder: '[]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Databricks Only using API field names. Task keys to run; omit to run every task. Return ONLY the JSON array.',
-        placeholder: 'Describe only',
-      },
     },
 
     {

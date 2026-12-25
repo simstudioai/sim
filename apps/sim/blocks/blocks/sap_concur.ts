@@ -802,15 +802,6 @@ export const SapConcurBlock: BlockConfig = {
       title: 'Approval Status Code',
       type: 'short-input',
       placeholder: 'A_NOTF, A_PEND, A_APPR...',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a SAP Concur v3 expense report approval status code from the user's request.
-
-Valid codes include A_NOTF (not submitted), A_PEND (pending approval), A_APPR (approved), A_ACCO (pending cost object approval), A_RESU (submitted, pending validation), A_TEXP (approved, pending expense processor review), A_RJCT (sent back to employee), A_PECO (pending expense processor review).
-
-Return ONLY the approval status code - no explanations, no extra text.`,
-        placeholder: 'Describe the approval state (e.g., "reports still awaiting approval")',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
       mode: 'advanced',
     },
@@ -819,15 +810,6 @@ Return ONLY the approval status code - no explanations, no extra text.`,
       title: 'Payment Status Code',
       type: 'short-input',
       placeholder: 'P_NOTP, P_PAID...',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a SAP Concur v3 expense report payment status code from the user's request.
-
-Valid codes include P_NOTP (not paid), P_PROC (processing payment), P_PAYC (payment confirmed), P_PAID (paid).
-
-Return ONLY the payment status code - no explanations, no extra text.`,
-        placeholder: 'Describe the payment state (e.g., "reports that have not been reimbursed")',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
       mode: 'advanced',
     },
@@ -852,17 +834,6 @@ Return ONLY the payment status code - no explanations, no extra text.`,
       title: 'Submit Date After',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
       mode: 'advanced',
     },
@@ -871,17 +842,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Submit Date Before',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
       mode: 'advanced',
     },
@@ -890,17 +850,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Paid Date After',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
       mode: 'advanced',
     },
@@ -909,17 +858,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Paid Date Before',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
       mode: 'advanced',
     },
@@ -928,17 +866,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Modified Date After',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
       mode: 'advanced',
     },
@@ -947,17 +874,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Modified Date Before',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
       mode: 'advanced',
     },
@@ -966,17 +882,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Create Date After',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
       mode: 'advanced',
     },
@@ -985,17 +890,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Create Date Before',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into a SAP Concur v3 expense report date filter.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the first of last month" -> the first day of the previous month, "30 days ago" -> the date 30 days before today.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe the cutoff date (e.g., "the first of last month")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_expense_reports' },
       mode: 'advanced',
     },
@@ -1284,17 +1178,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Start Date',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into the earliest trip start date for a SAP Concur itinerary search.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "the start of this quarter" -> the first day of the current quarter, "two weeks ago" -> the date 14 days before today.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe the earliest trip date (e.g., "the start of this quarter")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_itineraries' },
       mode: 'advanced',
     },
@@ -1303,17 +1186,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'End Date',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into the latest trip end date for a SAP Concur itinerary search.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "end of next month" -> the last day of the following month, "today" -> today's date.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe the latest trip date (e.g., "end of next month")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_itineraries' },
       mode: 'advanced',
     },
@@ -1375,17 +1247,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Created After Date',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into the earliest trip creation date for a SAP Concur itinerary search.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "booked since last Monday" -> the date of the most recent Monday.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe when the trip was booked (e.g., "since last Monday")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_itineraries' },
       mode: 'advanced',
     },
@@ -1394,17 +1255,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Created Before Date',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into the latest trip creation date for a SAP Concur itinerary search.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "booked before this month" -> the last day of the previous month.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe the booking cutoff (e.g., "before this month")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_itineraries' },
       mode: 'advanced',
     },
@@ -1413,17 +1263,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Last Modified Date',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a date into the last-modified cutoff for a SAP Concur itinerary search.
-
-The output must be a calendar date in YYYY-MM-DD form, resolved against the current date. For example "changed in the last week" -> the date 7 days before today.
-
-If the input looks like a reference to another block's output (contains < and >) or is already YYYY-MM-DD, return it as-is.
-Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
-        placeholder: 'Describe the change cutoff (e.g., "changed in the last week")',
-        generationType: 'timestamp',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_itineraries' },
       mode: 'advanced',
     },
@@ -1465,15 +1304,6 @@ Return ONLY the YYYY-MM-DD date - no explanations, no extra text.`,
       title: 'Attributes',
       type: 'short-input',
       placeholder: 'id,active,emails',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of SCIM user attribute names to return from SAP Concur Identity v4.
-
-Use SCIM attribute paths such as id, externalId, userName, active, displayName, name.givenName, name.familyName, emails, emails.value, title, userType, and enterprise extension paths like urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:employeeNumber.
-
-Return ONLY the comma-separated attribute names - no explanations, no extra text.`,
-        placeholder: 'Describe the user fields to return (e.g., "just email and status")',
-      },
       condition: {
         field: 'operation',
         value: ['sap_concur_list_users', 'sap_concur_get_user'],
@@ -1484,15 +1314,6 @@ Return ONLY the comma-separated attribute names - no explanations, no extra text
       title: 'Excluded Attributes',
       type: 'short-input',
       placeholder: 'name,emails',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of SCIM user attribute names to omit from a SAP Concur Identity v4 response.
-
-Use SCIM attribute paths such as name, emails, phoneNumbers, addresses, entitlements, and enterprise extension paths like urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager.
-
-Return ONLY the comma-separated attribute names - no explanations, no extra text.`,
-        placeholder: 'Describe the user fields to drop (e.g., "leave out addresses and phones")',
-      },
       condition: {
         field: 'operation',
         value: ['sap_concur_list_users', 'sap_concur_get_user'],
@@ -1746,17 +1567,6 @@ Return ONLY the comma-separated attribute names - no explanations, no extra text
       title: 'Last Modified Date',
       type: 'short-input',
       placeholder: '1900-01-01T00:00:00 (UTC datetime)',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a moment in time into a SAP Concur Travel Profile summary cutoff.
-
-The output must be a UTC datetime with no timezone suffix, in YYYY-MM-DDTHH:mm:ss form, resolved against the current date. For example "everything" -> 1900-01-01T00:00:00, "changed in the last day" -> the datetime 24 hours before now.
-
-If the input looks like a reference to another block's output (contains < and >) or is already in YYYY-MM-DDTHH:mm:ss form, return it as-is.
-Return ONLY the UTC datetime - no explanations, no extra text.`,
-        placeholder: 'Describe the cutoff (e.g., "profiles changed in the last day")',
-        generationType: 'timestamp',
-      },
       condition: {
         field: 'operation',
         value: 'sap_concur_list_travel_profiles_summary',
@@ -1787,16 +1597,6 @@ Return ONLY the UTC datetime - no explanations, no extra text.`,
       title: 'Travel Config IDs',
       type: 'short-input',
       placeholder: 'Comma-separated config ids',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of SAP Concur travel configuration IDs from the user's request.
-
-Travel configuration IDs are numeric identifiers issued by Concur. Emit them separated by commas with no spaces.
-
-If the input looks like a reference to another block's output (contains < and >), return it as-is.
-Return ONLY the comma-separated travel config IDs - no explanations, no extra text.`,
-        placeholder: 'Describe or paste the travel configurations to scope the search to',
-      },
       condition: { field: 'operation', value: 'sap_concur_list_travel_profiles_summary' },
       mode: 'advanced',
     },
@@ -1901,31 +1701,6 @@ Return ONLY the comma-separated travel config IDs - no explanations, no extra te
       title: 'Request Body (JSON)',
       type: 'long-input',
       placeholder: '{ ... }',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate the JSON request body for the selected SAP Concur operation from the user's request.
-
-Match the payload to the resource being written. Every family below is camelCase EXCEPT exchange rates, which is snake_case.
-
-Expense reports (v4): name, businessPurpose, comment, policyId, countryCode, countrySubDivisionCode, reportDate, startDate, endDate, and reportSource — reportSource is REQUIRED when updating a report and must be one of EA, MOB, OTHER, SE, TR, UI.
-
-Quick expenses (v4): expenseTypeId (required), transactionAmount as { currencyCode, value } (required), transactionDate as YYYY-MM-DD (required), plus optional comment, vendor, paymentTypeId (CASHX, CPAID or PENDC) and location as { city, countryCode, countrySubDivisionCode }.
-
-Travel requests and expected expenses (Request v4): name, businessPurpose, startDate, endDate, startTime, endTime, policy as { id }, mainDestination as { city, countryCode, countrySubDivisionCode }, expenseType, transactionDate, and custom1 through custom20. Amounts here are { value, currency } — this family uses currency, NOT currencyCode. Never send an id field on create.
-
-SCIM users (Identity v4.1): create and update payloads use schemas, userName, name.givenName, name.familyName, emails, active, and companyId inside urn:ietf:params:scim:schemas:extension:enterprise:2.0:User. Update uses urn:ietf:params:scim:api:messages:2.0:PatchOp with Operations. Search payloads use schemas with urn:ietf:params:scim:api:messages:concur:2.0:SearchRequest plus filter, count, attributes and cursor — startIndex is NOT supported as a request parameter.
-
-List items: listId, level, value, shortCode. Cash advances: amountRequested as { currency, amount }, name and userId (all required), plus optional accountCode, comment and purpose.
-
-Exchange rates are the one snake_case family: currency_sets as an array of up to 100 entries, each { from_crn_code, to_crn_code, start_date as YYYY-MM-DD, rate }.
-
-Omit fields the user did not describe rather than inventing identifiers.
-
-Return ONLY the JSON object - no explanations, no extra text.`,
-        placeholder:
-          'Describe the payload in plain language (e.g., "a $42 taxi in USD on March 3")',
-        generationType: 'json-object',
-      },
       condition: { field: 'operation', value: BODY_OPS },
       required: {
         field: 'operation',

@@ -60,49 +60,6 @@ const OPERATION_ID_OPERATIONS = [
   'azure_data_explorer_show_operations',
 ] as const
 
-const KQL_WAND_PROMPT = `Write a Kusto Query Language (KQL) query for Azure Data Explorer based on the user's request.
-
-Rules:
-- Start with the table name, then pipe into operators with |
-- Filter with where, project columns with project, aggregate with summarize ... by
-- Limit results with take or top N by <column>
-- String comparison is case-sensitive with ==, case-insensitive with =~; use contains / has for substring and term matching
-- Time filters use ago(), e.g. where Timestamp > ago(7d)
-- String literals use double quotes
-
-Examples:
-- StormEvents | where State == "FLORIDA" | summarize count() by EventType | top 10 by count_
-- Logs | where Timestamp > ago(1h) and Level == "Error" | project Timestamp, Message | take 100
-
-Return ONLY the KQL query - no explanations, no markdown fences.`
-
-const COLUMN_SCHEMA_WAND_PROMPT = `Write a Kusto CSL column schema for Azure Data Explorer based on the user's request.
-
-Rules:
-- Format is a comma-separated list of Name:type pairs
-- Valid types are bool, datetime, decimal, dynamic, guid, int, long, real, string, and timespan
-- Use datetime for timestamps, long for counts, real for measurements, dynamic for nested JSON
-- Column names use letters, digits, and underscores
-
-Examples:
-- Timestamp:datetime, Level:string, Message:string, ServiceName:string
-- EventTime:datetime, UserId:string, Properties:dynamic, DurationMs:long
-
-Return ONLY the schema - no explanations, no parentheses, no markdown fences.`
-
-/**
- * Kusto matches an ingested query result to the target table positionally, by
- * column type — never by column name — so the prompt has to make column order
- * explicit or the generated query quietly fills the wrong columns.
- */
-const INGEST_QUERY_WAND_PROMPT = `${KQL_WAND_PROMPT.replace('Return ONLY the KQL query - no explanations, no markdown fences.', '')}
-This query's result is ingested into an existing table. Kusto matches columns by
-position and type, NOT by name, so the projected columns must come out in the
-target table's column order. Use an explicit \`project\` listing the columns in
-that order as the final operator.
-
-Return ONLY the KQL query - no explanations, no markdown fences.`
-
 /** Switch and dropdown values arrive as booleans or their string form. */
 function toBoolean(value: unknown): true | undefined {
   return value === true || value === 'true' ? true : undefined
@@ -218,12 +175,6 @@ export const AzureDataExplorerBlock: BlockConfig = {
       placeholder: 'StormEvents | where State == "FLORIDA" | summarize count() by EventType',
       condition: { field: 'operation', value: 'azure_data_explorer_query' },
       required: { field: 'operation', value: 'azure_data_explorer_query' },
-      wandConfig: {
-        enabled: true,
-        prompt: KQL_WAND_PROMPT,
-        placeholder:
-          'Describe the query you want (e.g., "error count per service in the last day")',
-      },
     },
     {
       id: 'readOnly',
@@ -240,13 +191,6 @@ export const AzureDataExplorerBlock: BlockConfig = {
       placeholder: '{"Options":{"servertimeout":"00:04:00"}}',
       condition: { field: 'operation', value: 'azure_data_explorer_query' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Kusto request properties JSON object. The shape is {"Options":{...},"Parameters":{...}}. Common options are servertimeout (a timespan like "00:04:00"), queryconsistency ("strongconsistency" or "weakconsistency"), and truncationmaxrecords. Return ONLY the JSON object.',
-        generationType: 'json-object',
-        placeholder: 'Describe the request options you need',
-      },
     },
 
     {
@@ -272,12 +216,6 @@ export const AzureDataExplorerBlock: BlockConfig = {
       placeholder: 'Timestamp:datetime, Level:string, Message:string, Count:long',
       condition: { field: 'operation', value: 'azure_data_explorer_create_table' },
       required: { field: 'operation', value: 'azure_data_explorer_create_table' },
-      wandConfig: {
-        enabled: true,
-        prompt: COLUMN_SCHEMA_WAND_PROMPT,
-        placeholder:
-          'Describe the columns you want (e.g., "error logs with a timestamp and service")',
-      },
     },
     {
       id: 'tableProperties',
@@ -316,11 +254,6 @@ export const AzureDataExplorerBlock: BlockConfig = {
       placeholder: 'LogsTable | where Level == "Error" and Timestamp > ago(1h)',
       condition: { field: 'operation', value: 'azure_data_explorer_ingest_from_query' },
       required: { field: 'operation', value: 'azure_data_explorer_ingest_from_query' },
-      wandConfig: {
-        enabled: true,
-        prompt: INGEST_QUERY_WAND_PROMPT,
-        placeholder: 'Describe the rows you want to materialize into the table',
-      },
     },
     {
       id: 'ingestAsync',
@@ -358,12 +291,6 @@ export const AzureDataExplorerBlock: BlockConfig = {
       placeholder: '.show table StormEvents details',
       condition: { field: 'operation', value: 'azure_data_explorer_management' },
       required: { field: 'operation', value: 'azure_data_explorer_management' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a single Azure Data Explorer management command for the user\'s request. Management commands start with a dot, e.g. ".show tables details", ".create table Events (Timestamp:datetime, Message:string)", ".alter-merge table Events policy retention softdelete = 30d". Return ONLY the command text.',
-        placeholder: 'Describe the management command you want',
-      },
     },
 
     {

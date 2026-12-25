@@ -165,20 +165,6 @@ export const CloudWatchBlock: BlockConfig = {
       placeholder: 'fields @timestamp, @message\n| sort @timestamp desc\n| limit 20',
       condition: { field: 'operation', value: 'query_logs' },
       required: { field: 'operation', value: 'query_logs' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a CloudWatch Log Insights query based on the user's description.
-The query language supports: fields, filter, stats, sort, limit, parse, display.
-Common patterns:
-- fields @timestamp, @message | sort @timestamp desc | limit 20
-- filter @message like /ERROR/ | stats count(*) by bin(1h)
-- stats avg(duration) as avgDuration by functionName | sort avgDuration desc
-- filter @message like /Exception/ | parse @message "* Exception: *" as prefix, errorMsg
-- stats count(*) as requestCount by status | sort requestCount desc
-
-Return ONLY the query — no explanations, no markdown code blocks.`,
-        placeholder: 'Describe what you want to find in the logs...',
-      },
     },
     {
       id: 'startTime',
@@ -190,14 +176,6 @@ Return ONLY the query — no explanations, no markdown code blocks.`,
         value: ['query_logs', 'get_log_events', 'get_metric_statistics', 'filter_log_events'],
       },
       required: { field: 'operation', value: ['query_logs', 'get_metric_statistics'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix epoch timestamp (in seconds) based on the user's description of a point in time.
-
-Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "1 hour ago", "beginning of today")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endTime',
@@ -209,14 +187,6 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
         value: ['query_logs', 'get_log_events', 'get_metric_statistics', 'filter_log_events'],
       },
       required: { field: 'operation', value: ['query_logs', 'get_metric_statistics'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix epoch timestamp (in seconds) based on the user's description of a point in time.
-
-Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "now", "end of yesterday")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'prefix',
@@ -292,18 +262,6 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
       type: 'short-input',
       placeholder: 'ERROR, ?ERROR ?Exception, %timeout%',
       condition: { field: 'operation', value: 'filter_log_events' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a CloudWatch Logs filter pattern based on the user's description.
-Common patterns:
-- ERROR (matches lines containing ERROR)
-- ?ERROR ?Exception (matches lines containing either term)
-- "Failed to connect" (matches an exact phrase)
-- %timeout%error% (matches lines matching a regular expression)
-
-Return ONLY the filter pattern - no explanations, no extra text.`,
-        placeholder: 'Describe what you want to find in the logs...',
-      },
     },
     {
       id: 'filterLogStreamPrefix',
@@ -576,14 +534,6 @@ Return ONLY the filter pattern - no explanations, no extra text.`,
       placeholder: 'e.g., 1711900800',
       condition: { field: 'operation', value: 'describe_alarm_history' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix epoch timestamp (in seconds) based on the user's description of a point in time.
-
-Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start of the history window (e.g., "7 days ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'alarmHistoryEndDate',
@@ -592,14 +542,6 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
       placeholder: 'e.g., 1711987200',
       condition: { field: 'operation', value: 'describe_alarm_history' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix epoch timestamp (in seconds) based on the user's description of a point in time.
-
-Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end of the history window (e.g., "now")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'scanBy',

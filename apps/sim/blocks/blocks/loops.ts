@@ -219,23 +219,6 @@ export const LoopsBlock: BlockConfig = {
         value: ['create_contact', 'update_contact', 'send_event'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object mapping Loops mailing list IDs to boolean values. Use true to subscribe the contact to a list and false to unsubscribe.
-
-Current value: {context}
-
-The output must be a valid JSON object with string keys (mailing list IDs) and boolean values.
-
-Example:
-{
-  "clxf1nxlb000t0ml79ajwcsj0": true,
-  "clxf2q43u00010mlh12q9ggx1": false
-}
-
-Return ONLY the JSON object - no explanations, no extra text.`,
-        placeholder: 'Describe the mailing list subscriptions...',
-      },
     },
     {
       id: 'customProperties',
@@ -247,26 +230,6 @@ Return ONLY the JSON object - no explanations, no extra text.`,
         value: ['create_contact', 'update_contact'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of custom contact properties for Loops. Values can be strings, numbers, booleans, or ISO 8601 date strings. Send null to reset a property.
-
-Current value: {context}
-
-The output must be a valid JSON object.
-
-Example:
-{
-  "plan": "pro",
-  "company": "Acme Inc",
-  "signupDate": "2024-01-15T00:00:00Z",
-  "isActive": true,
-  "seats": 5
-}
-
-Return ONLY the JSON object - no explanations, no extra text.`,
-        placeholder: 'Describe the custom properties...',
-      },
     },
     // Transactional email fields
     {
@@ -292,24 +255,6 @@ Return ONLY the JSON object - no explanations, no extra text.`,
         field: 'operation',
         value: 'send_transactional_email',
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of data variables for a Loops transactional email template. Values must be strings or numbers, matching the variable names defined in the template.
-
-Current value: {context}
-
-The output must be a valid JSON object with string keys.
-
-Example:
-{
-  "name": "John Smith",
-  "confirmationUrl": "https://example.com/confirm?token=abc123",
-  "expiresIn": 24
-}
-
-Return ONLY the JSON object - no explanations, no extra text.`,
-        placeholder: 'Describe the template variables...',
-      },
     },
     {
       id: 'addToAudience',
@@ -332,26 +277,6 @@ Return ONLY the JSON object - no explanations, no extra text.`,
         value: 'send_transactional_email',
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of file attachments for a Loops transactional email. Each object must have: filename (string), contentType (MIME type string), and data (base64-encoded file content string).
-
-Current value: {context}
-
-The output must be a valid JSON array.
-
-Example:
-[
-  {
-    "filename": "invoice.pdf",
-    "contentType": "application/pdf",
-    "data": "JVBERi0xLjQK..."
-  }
-]
-
-Return ONLY the JSON array - no explanations, no extra text.`,
-        placeholder: 'Describe the attachments...',
-      },
     },
     // Event fields
     {
@@ -373,25 +298,6 @@ Return ONLY the JSON array - no explanations, no extra text.`,
       condition: {
         field: 'operation',
         value: 'send_event',
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of event properties for a Loops event. Values can be strings, numbers, booleans, or ISO 8601 date strings.
-
-Current value: {context}
-
-The output must be a valid JSON object.
-
-Example:
-{
-  "plan": "pro",
-  "amount": 49.99,
-  "currency": "USD",
-  "isUpgrade": true
-}
-
-Return ONLY the JSON object - no explanations, no extra text.`,
-        placeholder: 'Describe the event properties...',
       },
     },
     // List transactional emails pagination fields

@@ -303,11 +303,6 @@ export const JiraBlock: BlockConfig = {
       condition: { field: 'operation', value: 'create_sprint' },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return only an ISO 8601 timestamp with timezone.',
-      },
     },
     {
       id: 'endDate',
@@ -317,11 +312,6 @@ export const JiraBlock: BlockConfig = {
       condition: { field: 'operation', value: 'create_sprint' },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return only an ISO 8601 timestamp with timezone.',
-      },
     },
     {
       id: 'operation',
@@ -598,18 +588,6 @@ export const JiraBlock: BlockConfig = {
       required: { field: 'operation', value: 'write' },
       placeholder: 'Enter new summary for the issue',
       condition: { field: 'operation', value: ['update', 'write'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a concise Jira issue summary/title based on the user's description.
-The summary should:
-- Be clear and descriptive
-- Capture the essence of the issue
-- Be suitable for issue tracking
-
-Return ONLY the summary text - no explanations.`,
-        placeholder:
-          'Describe the issue (e.g., "login page not loading", "add dark mode feature")...',
-      },
     },
     {
       id: 'description',
@@ -617,18 +595,6 @@ Return ONLY the summary text - no explanations.`,
       type: 'long-input',
       placeholder: 'Enter new description for the issue',
       condition: { field: 'operation', value: ['update', 'write'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a detailed Jira issue description based on the user's description.
-The description should:
-- Provide context and details about the issue
-- Include steps to reproduce (for bugs) or requirements (for features)
-- Be professional and clear
-
-Return ONLY the description text - no explanations.`,
-        placeholder:
-          'Describe the issue details (e.g., "users seeing 500 error when clicking submit")...',
-      },
     },
     {
       id: 'issueType',
@@ -675,19 +641,6 @@ Return ONLY the description text - no explanations.`,
       type: 'short-input',
       placeholder: 'YYYY-MM-DD (e.g., 2024-12-31)',
       condition: { field: 'operation', value: ['write', 'update'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a date in YYYY-MM-DD format based on the user's description.
-Examples:
-- "tomorrow" -> Calculate tomorrow's date
-- "next week" -> Calculate 7 days from now
-- "end of month" -> Calculate the last day of the current month
-- "in 2 weeks" -> Calculate 14 days from now
-
-Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the due date (e.g., "next Friday", "end of month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'reporter',
@@ -746,20 +699,6 @@ Return ONLY the date string in YYYY-MM-DD format - no explanations, no quotes, n
       placeholder: '{"customfield_10016": 5, "customfield_10050": {"value": "Option A"}}',
       condition: { field: 'operation', value: ['write', 'update'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object mapping Jira field IDs to values for an issue create or edit request, based on the user's description.
-Use Jira REST API v3 value shapes:
-- Number or text custom fields: "customfield_10016": 5
-- Select lists: "customfield_10050": {"value": "Option A"}
-- Multi-select: "customfield_10051": [{"value": "A"}, {"value": "B"}]
-- User pickers: "customfield_10060": {"accountId": "5b10a2844c20165700ede21g"}
-- Sprint: "customfield_10020": 42
-
-Return ONLY the JSON object - no explanations or markdown formatting.`,
-        placeholder: 'Describe the fields to set (e.g., "story points 5, team Platform")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'updateParentIssue',
@@ -815,17 +754,6 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
       type: 'long-input',
       placeholder: 'Add optional comment for transition',
       condition: { field: 'operation', value: 'transition' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a transition comment for a Jira issue based on the user's description.
-The comment should:
-- Explain the reason for the status change
-- Provide any relevant context
-- Be professional and informative
-
-Return ONLY the comment text - no explanations.`,
-        placeholder: 'Describe the transition reason (e.g., "fixed bug", "ready for QA review")...',
-      },
     },
     {
       id: 'resolution',
@@ -843,15 +771,6 @@ Return ONLY the comment text - no explanations.`,
       placeholder: '{"assignee": {"accountId": "5b10a2844c20165700ede21g"}}',
       condition: { field: 'operation', value: 'transition' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of Jira fields to set on a transition screen, keyed by field ID, based on the user's description.
-Use Jira REST API v3 value shapes (e.g., "assignee": {"accountId": "..."}, "customfield_10050": {"value": "Option A"}).
-
-Return ONLY the JSON object - no explanations or markdown formatting.`,
-        placeholder: 'Describe the fields to set (e.g., "assign to the QA lead")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'jql',
@@ -860,22 +779,6 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
       required: true,
       placeholder: 'Enter JQL query (e.g., project = PROJ AND status = "In Progress")',
       condition: { field: 'operation', value: ['search', 'count_issues'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JQL (Jira Query Language) query based on the user's description.
-JQL syntax examples:
-- project = PROJ
-- status = "In Progress"
-- assignee = currentUser()
-- created >= -7d
-- priority = High AND status != Done
-- labels in (bug, urgent)
-
-Return ONLY the JQL query - no explanations or markdown formatting.`,
-        placeholder:
-          'Describe what you want to search for (e.g., "open bugs assigned to me", "high priority issues from last week")...',
-        generationType: 'sql-query',
-      },
     },
     {
       id: 'nextPageToken',
@@ -931,18 +834,6 @@ Return ONLY the JQL query - no explanations or markdown formatting.`,
       required: true,
       placeholder: 'Enter comment text',
       condition: { field: 'operation', value: ['add_comment', 'update_comment'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Jira issue comment based on the user's description.
-The comment should:
-- Be professional and informative
-- Provide relevant updates or information
-- Be suitable for team collaboration
-
-Return ONLY the comment text - no explanations.`,
-        placeholder:
-          'Describe what you want to comment (e.g., "update on investigation", "requesting review")...',
-      },
     },
     {
       id: 'commentId',
@@ -1002,18 +893,6 @@ Return ONLY the comment text - no explanations.`,
       type: 'long-input',
       placeholder: 'Enter optional worklog comment',
       condition: { field: 'operation', value: ['add_worklog', 'update_worklog'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a worklog comment for Jira based on the user's description.
-The comment should:
-- Describe the work that was done
-- Be concise but informative
-- Be suitable for time tracking records
-
-Return ONLY the comment text - no explanations.`,
-        placeholder:
-          'Describe the work done (e.g., "implemented API endpoint", "fixed login bug")...',
-      },
     },
     {
       id: 'started',
@@ -1021,20 +900,6 @@ Return ONLY the comment text - no explanations.`,
       type: 'short-input',
       placeholder: 'ISO timestamp (defaults to now)',
       condition: { field: 'operation', value: ['add_worklog', 'update_worklog'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS.sssZ (UTC timezone).
-Examples:
-- "now" -> Current timestamp
-- "yesterday at 9am" -> Yesterday's date at 09:00:00.000Z
-- "last Monday at 2pm" -> Calculate last Monday at 14:00:00.000Z
-- "start of today" -> Today's date at 00:00:00.000Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe when the work started (e.g., "yesterday at 9am")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'worklogId',
@@ -1075,18 +940,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'Add optional comment for the link',
       condition: { field: 'operation', value: 'create_link' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comment for a Jira issue link based on the user's description.
-The comment should:
-- Explain why the issues are linked
-- Provide context for the relationship
-- Be concise and clear
-
-Return ONLY the comment text - no explanations.`,
-        placeholder:
-          'Describe the relationship (e.g., "blocks deployment", "related to refactoring effort")...',
-      },
     },
     {
       id: 'linkId',
@@ -1263,23 +1116,6 @@ Return ONLY the comment text - no explanations.`,
       required: true,
       condition: { field: 'operation', value: 'bulk_create' },
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Jira issues to create (at most 50), based on the user's description.
-Each issue is an object with:
-- summary (required)
-- issueType: issue type name, such as "Task", "Bug", "Story", or "Epic"
-- description, environment: plain text
-- assignee, reporter: account IDs
-- priority: priority name or ID
-- parent: parent issue or epic key
-- duedate: YYYY-MM-DD
-- labels, components, fixVersions: arrays of names
-- customFields: object mapping field IDs to Jira REST API v3 values
-
-Return ONLY the JSON array - no explanations or markdown formatting.`,
-        placeholder: 'Describe the issues to create...',
-      },
     },
     {
       id: 'versionId',
@@ -1452,11 +1288,6 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
       placeholder: 'ISO 8601 timestamp with timezone',
       condition: { field: 'operation', value: 'update_sprint' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return only an ISO 8601 timestamp with timezone.',
-      },
     },
     {
       id: 'sprintEndDate',
@@ -1465,11 +1296,6 @@ Return ONLY the JSON array - no explanations or markdown formatting.`,
       placeholder: 'ISO 8601 timestamp with timezone',
       condition: { field: 'operation', value: 'update_sprint' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Return only an ISO 8601 timestamp with timezone.',
-      },
     },
     {
       id: 'listStartAt',

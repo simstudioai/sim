@@ -13,30 +13,20 @@ import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 
 const logger = createLogger('SubBlockValue')
 
-interface UseSubBlockValueOptions {
-  isStreaming?: boolean
-  onStreamingEnd?: () => void
-}
-
 /**
  * Custom hook to get and set values for a sub-block in a workflow.
  * Handles complex object values properly by using deep equality comparison.
- * Supports explicit streaming mode for AI generation.
  *
  * @param blockId The ID of the block containing the sub-block
  * @param subBlockId The ID of the sub-block
  * @param triggerWorkflowUpdate Whether to trigger a workflow update when the value changes
- * @param options Configuration for debouncing and streaming behavior
  * @returns A tuple containing the current value and setter function
  */
 export function useSubBlockValue<T = any>(
   blockId: string,
   subBlockId: string,
-  triggerWorkflowUpdate = false,
-  options?: UseSubBlockValueOptions
+  triggerWorkflowUpdate = false
 ): readonly [T | null, (value: T) => void] {
-  const { isStreaming = false, onStreamingEnd } = options || {}
-
   const { collaborativeSetSubblockValue, collaborativeSetBlockCanonicalMode } =
     useCollaborativeWorkflow()
 
@@ -58,8 +48,6 @@ export function useSubBlockValue<T = any>(
   const valueRef = useRef<T | null>(null)
 
   const lastEmittedValueRef = useRef<T | null>(null)
-  const streamingValueRef = useRef<T | null>(null)
-  const wasStreamingRef = useRef<boolean>(false)
 
   const storeValue = useStoreWithEqualityFn(
     useSubBlockStore,
@@ -138,18 +126,6 @@ export function useSubBlockValue<T = any>(
     ]
   )
 
-  // Handle streaming mode changes
-  useEffect(() => {
-    // If we just exited streaming mode, emit the final value
-    if (wasStreamingRef.current && !isStreaming && streamingValueRef.current !== null) {
-      logger.debug('Streaming ended, persisting final value', { blockId, subBlockId })
-      emitValue(streamingValueRef.current)
-      streamingValueRef.current = null
-      onStreamingEnd?.()
-    }
-    wasStreamingRef.current = isStreaming
-  }, [isStreaming, blockId, subBlockId, emitValue, onStreamingEnd])
-
   // Hook to set a value in the subblock store
   const setValue = useCallback(
     (newValue: T) => {
@@ -177,13 +153,7 @@ export function useSubBlockValue<T = any>(
               ? structuredClone(newValue)
               : newValue
 
-        // If streaming, hold value locally and do not update global store to avoid render-phase updates
-        if (isStreaming) {
-          streamingValueRef.current = valueCopy
-          return
-        }
-
-        // Handle model changes for provider-based blocks - clear API key when provider changes (non-streaming)
+        // Handle model changes for provider-based blocks - clear API key when provider changes
         if (
           subBlockId === 'model' &&
           isProviderBasedBlock &&
@@ -217,7 +187,6 @@ export function useSubBlockValue<T = any>(
       storeValue,
       triggerWorkflowUpdate,
       modelValue,
-      isStreaming,
       emitValue,
       isBaselineView,
       collaborativeSetSubblockValue,
@@ -246,6 +215,5 @@ export function useSubBlockValue<T = any>(
     }
   }, [effectiveValue])
 
-  // Return appropriate tuple based on whether options were provided
   return [effectiveValue, setValue] as const
 }

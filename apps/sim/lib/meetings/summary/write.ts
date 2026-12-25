@@ -62,7 +62,7 @@ interface SummaryModel {
 }
 
 /**
- * The deployment's default model, as the Agent block and wand run it: the organization's own key,
+ * The deployment's default model, as the Agent block runs it: the organization's own key,
  * then Sim's hosted key where the payer may use it, then the deployment's own credentials. Never
  * another model: without credentials for this one, the transcript is sent nowhere.
  */

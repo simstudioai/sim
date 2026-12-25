@@ -1,8 +1,7 @@
 import { BufferIcon } from '@/components/icons'
-import type { BlockConfig, BlockMeta, SubBlockConfig } from '@/blocks/types'
+import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { mapperOperation, normalizeFileInput, withSavedCredential } from '@/blocks/utils'
-import { getToolMetadata } from '@/tools/metadata'
 
 const POST_EDIT_OPS = ['create_post', 'edit_post']
 const ORG_OPS = [
@@ -13,29 +12,6 @@ const ORG_OPS = [
   'get_idea_groups',
   'get_aggregated_post_metrics',
 ]
-
-function jsonWand(
-  toolId: string,
-  field: string,
-  example: string,
-  placeholder: string
-): NonNullable<SubBlockConfig['wandConfig']> {
-  return {
-    enabled: true,
-    generationType: example.trim().startsWith('[') ? 'json-array' : 'json-object',
-    prompt: `Generate the Buffer ${field} input requested by the user. Follow this input contract: ${getToolMetadata(toolId)?.params[field]?.description ?? ''}. Example: ${example}. Use only resource IDs and URLs supplied by the user. Return ONLY the JSON.`,
-    placeholder,
-  }
-}
-
-function timestampWand(purpose: string): NonNullable<SubBlockConfig['wandConfig']> {
-  return {
-    enabled: true,
-    generationType: 'timestamp',
-    prompt: `Generate an ISO 8601 timestamp with timezone for ${purpose}. Return ONLY the ISO 8601 timestamp string.`,
-    placeholder: 'For example, yesterday at midnight UTC',
-  }
-}
 
 export const BufferBlock: BlockConfig = {
   type: 'buffer',
@@ -195,13 +171,6 @@ export const BufferBlock: BlockConfig = {
         value: POST_EDIT_OPS,
         and: { field: 'mode', value: 'customScheduled' },
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp (e.g. 2026-08-01T15:00:00Z) for when the post should publish. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-        placeholder: 'For example, next Friday at 3pm UTC',
-      },
     },
 
     {
@@ -284,12 +253,6 @@ export const BufferBlock: BlockConfig = {
       id: 'channelIds',
       title: 'Channel IDs',
       type: 'short-input',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Format the channel IDs supplied by the user as a comma-separated list. Do not invent IDs. Return ONLY the comma-separated IDs.',
-        placeholder: 'Paste the channel IDs to include',
-      },
       placeholder: 'Comma-separated channel IDs',
       condition: {
         field: 'operation',
@@ -303,12 +266,6 @@ export const BufferBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g. scheduled,sent (draft, needs_approval, scheduled, sending, sent, error)',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Choose Buffer post statuses for the request from draft, needs_approval, scheduled, sending, sent, error. Return ONLY the comma-separated statuses.',
-        placeholder: 'For example, scheduled posts and failed posts',
-      },
       condition: { field: 'operation', value: 'get_posts' },
     },
     {
@@ -374,12 +331,6 @@ export const BufferBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: jsonWand(
-        'buffer_create_post',
-        'assets',
-        '[{"image":{"url":"https://example.com/image.png"}}]',
-        'Describe the media assets and provide their URLs'
-      ),
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_post', 'edit_post'] },
     },
@@ -389,12 +340,6 @@ export const BufferBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{"instagram":{"type":"post","shouldShareToFeed":true}}',
-      wandConfig: jsonWand(
-        'buffer_create_post',
-        'metadata',
-        '{"linkedin":{"firstComment":"Learn more"}}',
-        'Describe the network and its post settings'
-      ),
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_post', 'edit_post'] },
     },
@@ -455,7 +400,6 @@ export const BufferBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[]',
-      wandConfig: jsonWand('buffer_edit_post', 'tagIds', '[]', 'Paste the tag IDs to apply'),
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_post', 'edit_post'] },
     },
@@ -465,12 +409,6 @@ export const BufferBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{}',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt: `Generate a Buffer filter for the operation specified by the user. Post filters: ${getToolMetadata('buffer_get_posts')?.params.filter?.description ?? ''}. Channel filters: ${getToolMetadata('buffer_get_channels')?.params.filter?.description ?? ''}. Example post filter: {"status":["draft"]}. Example channel filter: {"isLocked":false}. Use only IDs supplied by the user. Return ONLY the JSON object.`,
-        placeholder: 'Describe the posts or channels to include',
-      },
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_posts', 'get_channels'] },
     },
@@ -480,12 +418,6 @@ export const BufferBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '[{"field":"dueAt","direction":"asc"}]',
-      wandConfig: jsonWand(
-        'buffer_get_posts',
-        'sort',
-        '[{"field":"dueAt","direction":"asc"}]',
-        'Describe the order for the posts'
-      ),
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_posts'] },
     },
@@ -495,12 +427,6 @@ export const BufferBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{"organizationId":"..."}',
-      wandConfig: jsonWand(
-        'buffer_get_account',
-        'organizationFilter',
-        '{"organizationId":"provided-id"}',
-        'Provide the organization ID to include'
-      ),
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_account'] },
     },
@@ -510,12 +436,6 @@ export const BufferBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{"title":"Idea title","text":"Idea content"}',
-      wandConfig: jsonWand(
-        'buffer_create_idea',
-        'content',
-        '{"title":"Idea title","text":"Idea content"}',
-        'Describe the idea and any media to attach'
-      ),
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_idea'] },
     },
@@ -525,12 +445,6 @@ export const BufferBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{"groupId":"...","placeAfterId":"..."}',
-      wandConfig: jsonWand(
-        'buffer_create_idea',
-        'group',
-        '{"groupId":"provided-id"}',
-        'Provide the group ID and where to place the idea'
-      ),
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_idea'] },
     },
@@ -556,12 +470,6 @@ export const BufferBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{"membership":"ungrouped"}',
-      wandConfig: jsonWand(
-        'buffer_get_ideas',
-        'groupFilter',
-        '{"membership":"ungrouped"}',
-        'Describe which idea groups to include'
-      ),
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_ideas'] },
     },
@@ -571,12 +479,6 @@ export const BufferBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{"in":[],"isEmpty":true}',
-      wandConfig: jsonWand(
-        'buffer_get_ideas',
-        'tagsFilter',
-        '{"in":[],"isEmpty":true}',
-        'Provide tag IDs or request untagged ideas'
-      ),
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_ideas'] },
     },
@@ -586,12 +488,6 @@ export const BufferBlock: BlockConfig = {
       type: 'code',
       language: 'json',
       placeholder: '{"in":[],"isEmpty":true}',
-      wandConfig: jsonWand(
-        'buffer_get_aggregated_post_metrics',
-        'tags',
-        '{"in":[],"isEmpty":true}',
-        'Provide tag IDs or request untagged posts'
-      ),
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_aggregated_post_metrics'] },
     },
@@ -600,7 +496,6 @@ export const BufferBlock: BlockConfig = {
       title: 'Metrics Start Time',
       type: 'short-input',
       placeholder: '2026-10-01T00:00:00Z',
-      wandConfig: timestampWand('the start of the metrics window'),
       required: true,
       condition: { field: 'operation', value: ['get_aggregated_post_metrics'] },
     },
@@ -609,7 +504,6 @@ export const BufferBlock: BlockConfig = {
       title: 'Metrics End Time',
       type: 'short-input',
       placeholder: '2026-10-07T23:59:59Z',
-      wandConfig: timestampWand('the end of the metrics window'),
       required: true,
       condition: { field: 'operation', value: ['get_aggregated_post_metrics'] },
     },
@@ -618,7 +512,6 @@ export const BufferBlock: BlockConfig = {
       title: 'Limit Date',
       type: 'short-input',
       placeholder: 'ISO 8601 timestamp; defaults to today',
-      wandConfig: timestampWand('the date to check daily posting limits'),
       mode: 'advanced',
       condition: { field: 'operation', value: ['get_daily_posting_limits'] },
     },

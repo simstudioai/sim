@@ -258,20 +258,6 @@ export const ContextDevBlock: BlockConfig = {
       placeholder: 'Enter a JSON schema describing the data to extract...',
       condition: { field: 'operation', value: 'extract' },
       required: { field: 'operation', value: 'extract' },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert at writing JSON Schemas for structured web data extraction.
-Generate ONLY the JSON schema based on the user's request.
-The output MUST be a single, valid JSON object, starting with { and ending with }.
-Use standard JSON Schema properties (type, description, properties, items, required).
-
-Current schema: {context}
-
-Do not include any explanations, markdown formatting, or other text outside the JSON object.`,
-        placeholder: 'Describe the data structure you want to extract...',
-        generationType: 'json-schema',
-      },
     },
     {
       id: 'instructions',

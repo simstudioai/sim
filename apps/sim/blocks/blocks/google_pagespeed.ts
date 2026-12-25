@@ -48,11 +48,6 @@ export const GooglePagespeedBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'performance, accessibility, best-practices, seo',
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Google PageSpeed Insights categories to analyze. Valid values are: performance, accessibility, best-practices, seo. Return ONLY the comma-separated list - no explanations, no extra text.',
-      },
     },
     {
       id: 'locale',

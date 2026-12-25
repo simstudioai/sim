@@ -424,13 +424,6 @@ export const PalantirFoundryBlock: BlockConfig = {
       placeholder: '{"type":"base","objectType":"WorkOrder"}',
       condition: { field: 'operation', value: 'palantir_foundry_load_object_set' },
       required: { field: 'operation', value: 'palantir_foundry_load_object_set' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Write a Palantir Foundry object set definition as JSON. Start from {"type":"base","objectType":"WorkOrder"} and wrap it: {"type":"filter","objectSet":{...},"where":{"type":"eq","field":"status","value":"OPEN"}} to filter, {"type":"searchAround","objectSet":{...},"link":"parts"} to follow a link, and {"type":"union","objectSets":[...]}, {"type":"intersect","objectSets":[...]}, or {"type":"subtract","objectSets":[...]} to combine sets. Return ONLY the JSON object.',
-        placeholder: 'Describe the objects and links you want',
-      },
     },
     {
       id: 'objectPrimaryKey',
@@ -491,13 +484,6 @@ export const PalantirFoundryBlock: BlockConfig = {
       type: 'code',
       placeholder: '{"type":"eq","field":"status","value":"OPEN"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Write a Palantir Foundry object search filter as JSON. Leaf filters look like {"type":"eq","field":"status","value":"OPEN"} with types eq, lt, lte, gt, gte, in (value is an array), isNull (value is a boolean), contains, containsAnyTerm, containsAllTerms, containsAllTermsInOrder, and containsAllTermsInOrderPrefixLastTerm. Combine them with {"type":"and","value":[...]}, {"type":"or","value":[...]}, or {"type":"not","value":{...}}, at most three levels deep. Return ONLY the JSON object.',
-        placeholder: 'Describe the objects you want',
-      },
       condition: {
         field: 'operation',
         value: ['palantir_foundry_search_objects', 'palantir_foundry_aggregate_objects'],
@@ -509,12 +495,6 @@ export const PalantirFoundryBlock: BlockConfig = {
       type: 'code',
       placeholder: '[{"type":"count","name":"total"}]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON array of Palantir Foundry aggregation metrics, e.g. [{"type":"count","name":"total"},{"type":"avg","field":"cost","name":"avgCost"}]. Types: count, sum, avg, min, max, approximateDistinct, exactDistinct, approximatePercentile. Return ONLY the JSON array.',
-        placeholder: 'Describe what to measure',
-      },
       condition: { field: 'operation', value: 'palantir_foundry_aggregate_objects' },
       required: { field: 'operation', value: 'palantir_foundry_aggregate_objects' },
     },
@@ -524,12 +504,6 @@ export const PalantirFoundryBlock: BlockConfig = {
       type: 'code',
       placeholder: '[{"type":"exact","field":"status"}]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON array of Palantir Foundry groupings, e.g. [{"type":"exact","field":"status"}], [{"type":"duration","field":"createdAt","value":1,"unit":"MONTHS"}], or [{"type":"fixedWidth","field":"cost","fixedWidth":100}]. Return ONLY the JSON array.',
-        placeholder: 'Describe how to group the results',
-      },
       condition: { field: 'operation', value: 'palantir_foundry_aggregate_objects' },
     },
     {
@@ -550,13 +524,6 @@ export const PalantirFoundryBlock: BlockConfig = {
       type: 'code',
       placeholder: '{"workOrder":"WO-1042","priority":"HIGH"}',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        prompt:
-          'Write a JSON object of parameters for a Palantir Foundry action or query, keyed by parameter ID. Pass an object reference as its primary key, an attachment as its RID, and dates as ISO 8601. Return ONLY the JSON object.',
-        placeholder: 'Describe the values to send',
-      },
       condition: {
         field: 'operation',
         value: [
@@ -572,12 +539,6 @@ export const PalantirFoundryBlock: BlockConfig = {
       type: 'code',
       placeholder: '[{"workOrder":"WO-1042"},{"workOrder":"WO-1043"}]',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON array with one parameter object per Palantir Foundry action to apply, each keyed by parameter ID. Return ONLY the JSON array.',
-        placeholder: 'Describe the actions to apply',
-      },
       condition: { field: 'operation', value: 'palantir_foundry_apply_action_batch' },
       required: { field: 'operation', value: 'palantir_foundry_apply_action_batch' },
     },
