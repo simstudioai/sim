@@ -72,6 +72,7 @@ export type OrganizationSettingsSection =
   | 'glean-import'
 
 export type WorkspaceSettingsSection =
+  | 'workspace'
   | 'requests'
   | 'teammates'
   | 'secrets'
@@ -100,6 +101,7 @@ export interface SettingsNavigationItem<Section extends string = string> {
 }
 
 export type UnifiedSettingsSection =
+  | 'workspace'
   | 'connected-accounts'
   | 'general'
   | 'desktop'
@@ -360,7 +362,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     unified: {
       id: 'requests',
       group: 'workspace',
-      order: 1,
+      order: 2,
       organizationSection: 'requests',
     },
     planes: {
@@ -429,12 +431,24 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     },
   },
   {
+    label: 'General',
+    icon: Workspaces,
+    unified: {
+      id: 'workspace',
+      group: 'workspace',
+      order: 0,
+    },
+    planes: {
+      workspace: { id: 'workspace' },
+    },
+  },
+  {
     label: 'Teammates',
     icon: Users,
     unified: {
       id: 'teammates',
       group: 'workspace',
-      order: 0,
+      order: 1,
     },
     planes: {
       workspace: { id: 'teammates' },
@@ -475,7 +489,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     unified: {
       id: 'secrets',
       group: 'workspace',
-      order: 2,
+      order: 3,
     },
     planes: {
       workspace: { id: 'secrets' },
@@ -521,7 +535,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     unified: {
       id: 'apikeys',
       group: 'workspace',
-      order: 3,
+      order: 4,
     },
     planes: {
       account: {
@@ -551,7 +565,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     unified: {
       id: 'byok',
       group: 'workspace',
-      order: 4,
+      order: 5,
     },
     planes: {
       workspace: { id: 'byok' },
@@ -563,7 +577,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     unified: {
       id: 'sandboxes',
       group: 'workspace',
-      order: 5,
+      order: 6,
       requiresMax: true,
       requiresHosted: true,
       selfHostedOverride: 'sandboxes',
@@ -590,7 +604,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     unified: {
       id: 'inbox',
       group: 'workspace',
-      order: 6,
+      order: 7,
       requiresMax: true,
       requiresHosted: true,
       selfHostedOverride: 'inbox',
@@ -606,7 +620,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
     unified: {
       id: 'recently-deleted',
       group: 'workspace',
-      order: 7,
+      order: 8,
     },
     planes: {
       workspace: { id: 'recently-deleted' },
@@ -1048,6 +1062,7 @@ function isWorkspaceSectionOfferedByDeployment(
 }
 
 const WORKSPACE_MUTATION_PERMISSION: Record<WorkspaceSettingsSection, PermissionType> = {
+  workspace: 'admin',
   requests: 'read',
   teammates: 'admin',
   secrets: 'write',

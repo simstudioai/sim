@@ -36,6 +36,8 @@ export const SECTION_MODULES = {
   'recently-deleted': () =>
     import('@/app/workspace/[workspaceId]/settings/components/recently-deleted/recently-deleted'),
   billing: () => import('@/app/workspace/[workspaceId]/settings/components/billing/billing'),
+  workspace: () =>
+    import('@/app/workspace/[workspaceId]/settings/components/workspace-general/workspace-general'),
   teammates: () => import('@/app/workspace/[workspaceId]/settings/components/teammates/teammates'),
   organization: () =>
     import('@/app/workspace/[workspaceId]/settings/components/team-management/team-management'),

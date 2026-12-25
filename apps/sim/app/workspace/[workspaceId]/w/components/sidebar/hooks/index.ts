@@ -13,6 +13,5 @@ export {
 export { useSidebarResize } from './use-sidebar-resize'
 export { useWorkflowOperations } from './use-workflow-operations'
 export { useWorkflowSelection } from './use-workflow-selection'
-export { useWorkspaceLogoUpload } from './use-workspace-logo-upload'
 export { useWorkspaceManagement } from './use-workspace-management'
 export { useWorkspaceWorkflowsRoom } from './use-workspace-workflows-room'

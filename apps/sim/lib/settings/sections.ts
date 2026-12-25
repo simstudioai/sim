@@ -144,7 +144,7 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
     },
   ],
   workspace: [
-    { id: 'general', label: 'Workspace name and logo' },
+    { id: 'general', label: 'Workspace name and logo', uiSection: 'workspace' },
     {
       id: 'teammates',
       label: 'Teammates',

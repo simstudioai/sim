@@ -159,6 +159,7 @@ describe('settings navigation boundaries', () => {
 
     expect(new Set(items)).toEqual(
       new Set([
+        'workspace',
         'teammates',
         'byok',
         'workflow-mcp-servers',

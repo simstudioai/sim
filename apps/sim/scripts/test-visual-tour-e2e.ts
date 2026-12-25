@@ -162,6 +162,7 @@ const DELETED_WORKFLOW_NAME = 'Legacy invoice sync'
 const DELETED_ORGANIZATION_CHAT_TITLE = 'Vendor shortlist'
 const PUBLISHED_MCP_SERVER_NAME = 'Support tools'
 const SANDBOX_NAME = 'data-science'
+const WORKSPACE_NAME = 'Northwind operations'
 const FORK_NAME = 'Northwind operations staging'
 /** The workspace's own skill, listed beside the built-in ones every workspace has. */
 const SKILL_NAME = 'triage-ticket'
@@ -1339,9 +1340,9 @@ async function seedDatabase(): Promise<string> {
         values (${teammateMemberIds[index]}, ${id}, ${organizationId}, ${index === 0 ? 'admin' : 'member'})`
     }
     await tx`insert into project (id, name, owner_id, organization_id)
-      values (${workspaceId}, 'Northwind operations', ${ownerId}, ${organizationId})`
+      values (${workspaceId}, ${WORKSPACE_NAME}, ${ownerId}, ${organizationId})`
     await tx`insert into workspace (id, project_id, name, owner_id, billed_account_user_id, organization_id)
-      values (${workspaceId}, ${workspaceId}, 'Northwind operations', ${ownerId}, ${ownerId}, ${organizationId})`
+      values (${workspaceId}, ${workspaceId}, ${WORKSPACE_NAME}, ${ownerId}, ${ownerId}, ${organizationId})`
     await tx`insert into permissions (id, user_id, entity_type, entity_id, permission_type)
       values (${generateId()}, ${ownerId}, 'workspace', ${workspaceId}, 'admin'),
              (${generateId()}, ${teammateIds[0]}, 'workspace', ${workspaceId}, 'write'),
@@ -2428,6 +2429,7 @@ async function seedThroughApp(cookie: string): Promise<string | undefined> {
 /** Settings sections from the catalog, so one the sidebar hides is still tried and reported. */
 const WORKSPACE_SECTIONS = [
   'general',
+  'workspace',
   'requests',
   'access-control',
   'audit-logs',
@@ -2670,6 +2672,7 @@ function emptySteps(): Step[] {
   ]
   const settingsPages: [string, string?][] = [
     ['general'],
+    ['workspace'],
     ['teammates'],
     ['secrets'],
     ['apikeys', 'No workspace API keys yet'],
@@ -3390,6 +3393,41 @@ function buildSteps(editorWorkflowId: string | undefined) {
           await sidebarButton(page, 'Switch workspace').click()
           await chooseMenuItem(page, 'New workspace')
           await expect(page.getByRole('dialog', { name: 'Create workspace' })).toBeVisible()
+        },
+      },
+      {
+        area: 'state',
+        page: 'menu-workspace-row',
+        path: `${ws}/home`,
+        ready: composerReady,
+        act: async (page) => {
+          await sidebarButton(page, 'Switch workspace').click()
+          await page
+            .getByRole('button', { name: `Actions for ${WORKSPACE_NAME}`, exact: true })
+            .click()
+          await expect(page.getByRole('menuitem', { name: 'Open in new tab' })).toBeVisible()
+        },
+      },
+      {
+        area: 'state',
+        page: 'dialog-rename-workspace',
+        path: `${ws}/settings/workspace`,
+        ready: shows('Delete workspace'),
+        act: async (page) => {
+          await page
+            .getByRole('button', { name: `Rename workspace: ${WORKSPACE_NAME}`, exact: true })
+            .click()
+          await expect(page.getByRole('dialog', { name: 'Rename workspace' })).toBeVisible()
+        },
+      },
+      {
+        area: 'state',
+        page: 'dialog-delete-workspace',
+        path: `${ws}/settings/workspace`,
+        ready: shows('Delete workspace'),
+        act: async (page) => {
+          await page.getByRole('button', { name: 'Delete', exact: true }).click()
+          await expect(page.getByRole('dialog', { name: `Delete ${WORKSPACE_NAME}` })).toBeVisible()
         },
       },
       {
@@ -4301,6 +4339,7 @@ function buildStressQueues(
     { area: 'workspace', page: 'logs', path: `${soloWs}/logs` },
     { area: 'workspace', page: 'tables', path: `${soloWs}/tables` },
     { area: 'settings', page: 'general', path: `${soloWs}/settings/general` },
+    { area: 'settings', page: 'workspace', path: `${soloWs}/settings/workspace` },
     { area: 'settings', page: 'teammates', path: `${soloWs}/settings/teammates` },
     { area: 'settings', page: 'apikeys', path: `${soloWs}/settings/apikeys` },
     // Someone outside any organization has no Organization page: its link lands on Preferences.
@@ -4318,6 +4357,7 @@ function buildStressQueues(
   const reader: Step[] = [
     { area: 'read-only', page: 'home', path: `${ws}/home`, ready: composerReady },
     { area: 'read-only', page: 'settings-general', path: `${ws}/settings/general` },
+    { area: 'read-only', page: 'settings-workspace', path: `${ws}/settings/workspace` },
     {
       area: 'read-only',
       page: 'settings-teammates',
