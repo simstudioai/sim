@@ -396,9 +396,9 @@ test.describe('desktop shell smoke', () => {
     await expect(picker.getByRole('status')).toHaveText('Already connected to this server.')
     await expect.poll(() => dialogFits(picker)).toBe(true)
 
-    // The picker follows the app's theme, not the system's.
+    // Offline, Sim's theme is unknown, so the picker follows the system's, like every shell page.
     await picker.emulateMedia({ colorScheme: 'dark' })
-    await expect(picker.locator('[data-auth-root]')).toHaveCSS('color-scheme', 'light')
+    await expect(picker.locator('[data-auth-root]')).toHaveCSS('color-scheme', 'dark')
 
     await closeWith(picker, () => picker.keyboard.press('Escape'))
     expect(app.windows()).toHaveLength(1)
