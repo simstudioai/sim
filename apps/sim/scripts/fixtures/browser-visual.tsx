@@ -118,7 +118,6 @@ function BrowserTabStrip() {
   return (
     <TabStrip
       tabs={items}
-      variant='floating'
       dividers={false}
       className={RESOURCE_HEADER_CLASSES.stripGeometry}
       onSelect={(tabId) => sendBrowserPanelAction('switch-tab', { tabId, claim: false }, SCOPE)}

@@ -614,7 +614,6 @@ export function ResourceTabs({
         onClose={handleClose}
         onReorder={handleReorder}
         onTabDragStart={handleTabDragStart}
-        variant='floating'
         dividers={false}
         className={RESOURCE_HEADER_CLASSES.stripGeometry}
         newTabControl={
