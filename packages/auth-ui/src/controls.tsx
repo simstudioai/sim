@@ -23,6 +23,9 @@ import { AuthIcon } from './icons'
 import styles from './styles.module.css'
 import './utilities.css'
 
+/** Matches `@sim/emcn`'s `useCopyToClipboard`, which this package cannot import. */
+const COPIED_RESET_MS = 1500
+
 const PortalContext = createContext<HTMLDivElement | null>(null)
 
 interface AuthRootProps {
@@ -193,7 +196,7 @@ export function AuthReadonlyInput({
   const inputId = useId()
   useEffect(() => {
     if (status !== 'copied') return
-    const timer = setTimeout(() => setStatus('idle'), 2000)
+    const timer = setTimeout(() => setStatus('idle'), COPIED_RESET_MS)
     return () => clearTimeout(timer)
   }, [status])
   async function copy() {
