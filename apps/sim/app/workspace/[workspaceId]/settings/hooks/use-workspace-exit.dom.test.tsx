@@ -68,6 +68,7 @@ describe('leaving the open workspace', () => {
     mockRequestJson.mockReset()
     vi.mocked(toastError).mockClear()
     nextNavigationMockFns.mockUsePathname.mockReturnValue(LEFT_PATH)
+    window.history.replaceState(null, '', LEFT_PATH)
     authClientMockFns.mockUseSession.mockReturnValue({ data: { user: { id: 'me' } } })
     mockRequestJson.mockImplementation((contract) => {
       if (contract === listWorkspacesContract) {
@@ -109,7 +110,7 @@ describe('leaving the open workspace', () => {
     await flush()
     expect(push).toHaveBeenLastCalledWith('/workspace/ws-b')
 
-    render(client, 'ws-b')
+    window.history.replaceState(null, '', '/workspace/ws-b/home')
     refuseLeave(refusal())
     await act(() => expect(leaving).rejects.toThrow('Cannot remove the last admin'))
     expect(push).toHaveBeenLastCalledWith(LEFT_PATH)
@@ -126,7 +127,7 @@ describe('leaving the open workspace', () => {
     })
     await flush()
 
-    render(client, 'ws-c')
+    window.history.replaceState(null, '', '/workspace/ws-c/home')
     refuseLeave(refusal())
     await act(() => expect(leaving).rejects.toThrow('Cannot remove the last admin'))
     expect(push).not.toHaveBeenCalledWith(LEFT_PATH)

@@ -335,7 +335,7 @@ export function KnowledgeBase({
   const [documentToDelete, setDocumentToDelete] = useState<string | null>(null)
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false)
   const [showConnectorsModal, setShowConnectorsModal] = useState(false)
-  useLegacySearchParam()
+  useLegacySearchParam({ enabled: !embedded })
   const [{ search: searchQuery, enabled: enabledFilter, page: currentPage }, setDocumentFilters] =
     useQueryStates(documentFiltersParsers, documentFiltersUrlKeys)
 
