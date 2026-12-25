@@ -1,25 +1,23 @@
 import { useEffect, useRef } from 'react'
 import { toast } from '@sim/emcn'
+import type { ChatError } from '@/app/workspace/[workspaceId]/home/types'
 
 interface UseChatErrorToastProps {
   /** The chat's latest error, or `null` when it has none. */
-  error: string | null
+  error: ChatError | null
 }
-
-const FIXED_TITLE = /^Couldn't [^.]+$/
 
 /**
  * Shows a chat's latest error as a toast, replacing the one before so automatic retries never stack.
- * A fixed `Couldn't X` error is the title; any other text (server or stream detail) goes under the
- * generic title as its description.
+ * The same failure raised again while it is still the latest error keeps its toast.
  */
 export function useChatErrorToast({ error }: UseChatErrorToastProps) {
   const shownRef = useRef<string | null>(null)
+  const title = error?.title
+  const description = error?.description?.replace(/\.$/, '')
   useEffect(() => {
-    if (!error) return
+    if (!title) return
     if (shownRef.current) toast.dismiss(shownRef.current)
-    shownRef.current = FIXED_TITLE.test(error)
-      ? toast.error(error)
-      : toast.error("Couldn't get a response", { description: error.replace(/\.$/, '') })
-  }, [error])
+    shownRef.current = toast.error(title, description ? { description } : undefined)
+  }, [title, description])
 }

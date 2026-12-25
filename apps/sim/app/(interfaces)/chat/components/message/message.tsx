@@ -198,7 +198,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
             {!message.isStreaming && hasContent && (
               <CopyButton
                 value={() => (cleanTextContent as string) || null}
-                label='Copy message'
+                label='Copy response'
                 size='md'
                 className='pointer-coarse:size-11'
               />

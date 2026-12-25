@@ -1066,8 +1066,6 @@ function MessageContentInner({
     [titledBlocks, blockOverlayVersion, isStreaming]
   )
 
-  // The tail slot unmounts while a card awaits the user, so the reply's clock lives here.
-  const [replyStartedAt] = useState(Date.now)
   const [trailingRevealing, setTrailingRevealing] = useState(false)
   const handleTrailingRevealChange = useCallback((revealing: boolean) => {
     setTrailingRevealing(revealing)
@@ -1276,12 +1274,7 @@ function MessageContentInner({
               showShimmer ? 'opacity-100' : 'opacity-0'
             )}
           >
-            <WorkingIndicator
-              label={thinkingLabel}
-              active={showShimmer}
-              startedAt={replyStartedAt}
-              timed={thinkingLabel === THINKING_LABEL}
-            />
+            <WorkingIndicator label={thinkingLabel} active={showShimmer} timed={false} />
           </div>
         </div>
       ) : // The settled tail takes the slot's place in the SAME render and at the

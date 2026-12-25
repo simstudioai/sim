@@ -199,6 +199,12 @@ export interface ChatMessageContext {
   selection?: BrowserTextSelection | TerminalTextSelection
 }
 
+/** A chat failure as its toast reads: a fixed `Couldn't …` title, and any detail under it. */
+export interface ChatError {
+  title: string
+  description?: string
+}
+
 export interface ChatMessage {
   id: string
   streamId?: string

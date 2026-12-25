@@ -16,7 +16,7 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { createSerializer, useQueryStates } from 'nuqs'
 import { AssistantActionReviewProvider } from '@/components/assistant-actions'
-import { HomeFallback, OrganizationLanding } from '@/components/home'
+import { ChatFallback, HomeFallback, OrganizationLanding } from '@/components/home'
 import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
@@ -33,7 +33,6 @@ import {
   ASSISTANT_UNSUPPORTED_FILES_TOAST_ID,
   isAssistantImageType,
 } from '@/lib/uploads/shared/assistant-images'
-import OrganizationChatLoading from '@/app/o/[organizationId]/chat/[chatId]/loading'
 import {
   CustomizeHomeMenu,
   useHomeWidgetChoices,
@@ -144,7 +143,7 @@ export function OrganizationConversation(props: OrganizationConversationProps) {
   )
     return null
   if (isRestoredChatEntry || !isClient)
-    return props.chatId ? <OrganizationChatLoading /> : <HomeFallback header={props.header} />
+    return props.chatId ? <ChatFallback /> : <HomeFallback header={props.header} />
   return (
     <SourceOpenSurfaceProvider surface={props.requestMode === 'assistant' ? 'assistant' : 'agent'}>
       <OrganizationConversationContent

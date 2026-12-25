@@ -600,6 +600,11 @@ const TerminalView = memo(function TerminalView({
         onZoomIn={() => applyZoom('in')}
         onZoomOut={() => applyZoom('out')}
         onActualSize={() => applyZoom('reset')}
+        zoom={{
+          level: currentZoom,
+          ...TERMINAL_ZOOM_BOUNDS,
+          actualSize: TERMINAL_DEFAULT_ZOOM,
+        }}
         onNewTab={newTab}
         onCloseTerminal={closeThisTerminal}
       />

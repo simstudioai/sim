@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
-import { HomeFallback, OrganizationLanding } from '@/components/home'
+import { ChatFallback, HomeFallback, OrganizationLanding } from '@/components/home'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { LandingPromptStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
@@ -121,7 +121,7 @@ interface HomeProps {
 
 export function Home(props: HomeProps) {
   const isRestoredChatEntry = useRestoredChatEntry({ chatId: props.chatId })
-  if (isRestoredChatEntry) return <HomeFallback />
+  if (isRestoredChatEntry) return props.chatId ? <ChatFallback /> : <HomeFallback />
   return (
     <PermissionAccessBoundary configKey='hideCopilot'>
       <HomeContent {...props} />
@@ -201,7 +201,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
     getCurrentRequestId,
   } = chat
   useChatErrorToast({ error })
-  const panel = useChatResourcePanel(chat, controller)
+  const panel = useChatResourcePanel(chat, controller, { receivesAddedContext: true })
   const {
     isResourceCollapsed,
     skipResourceTransition,
@@ -438,8 +438,8 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
           <ChatHeader
             owner={workspaceId}
             chatId={resolvedChatId}
-            // A chat started here keeps this surface mounted, so only a chat's own route can start over by navigating.
-            onNew={chatId ? () => router.push(`/workspace/${workspaceId}/home`) : undefined}
+            // Back on `/home`, useChat clears a chat started here, so New works from either route.
+            onNew={() => router.push(`/workspace/${workspaceId}/home`)}
           />
         )
       }

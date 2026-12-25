@@ -24,22 +24,17 @@ function render(reveal: { id: string; title: string } | null) {
 }
 
 describe('useSidebarSectionCollapse reveal', () => {
-  beforeEach(async () => {
-    localStorage.setItem(
-      'sidebar-sections',
-      JSON.stringify({ state: { collapsed: ['settings:Workspace'] }, version: 0 })
-    )
-    await useSidebarSectionsStore.persist.rehydrate()
+  beforeEach(() => {
+    useSidebarSectionsStore.setState({ collapsed: ['settings:Workspace'] })
     container = document.createElement('div')
     root = createRoot(container)
   })
 
   afterEach(() => {
     act(() => root.unmount())
-    localStorage.clear()
   })
 
-  it('opens a saved-closed group when a deep link lands on one of its sections', () => {
+  it('opens a closed group when a deep link lands on one of its sections', () => {
     render({ id: 'secrets', title: 'Workspace' })
     expect(latest?.open).toBe(true)
   })

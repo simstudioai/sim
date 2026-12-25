@@ -90,14 +90,20 @@ export const MessageActions = memo(function MessageActions({
 
   const handleSubmitFeedback = () => {
     if (!pendingFeedback || !chatId || !userQuery) return
-    setRating(pendingFeedback)
-    submitFeedback.mutate({
-      chatId,
-      userQuery,
-      agentResponse: content,
-      isPositiveFeedback: pendingFeedback === 'good',
-      feedback: feedbackText.trim() || undefined,
-    })
+    const submitted = pendingFeedback
+    submitFeedback.mutate(
+      {
+        chatId,
+        userQuery,
+        agentResponse: content,
+        isPositiveFeedback: submitted === 'good',
+        feedback: feedbackText.trim() || undefined,
+      },
+      {
+        onSuccess: () => setRating(submitted),
+        onError: (error) => toastError("Couldn't send feedback", error),
+      }
+    )
     setPendingFeedback(null)
     setFeedbackText('')
   }
@@ -147,7 +153,7 @@ export const MessageActions = memo(function MessageActions({
         {canCopyContent && (
           <CopyButton
             value={getClipboardContent}
-            label='Copy message'
+            label='Copy response'
             size='md'
             className={BUTTON_CLASS}
           />
@@ -222,7 +228,8 @@ export const MessageActions = memo(function MessageActions({
           </ChipModalField>
           <ChipModalField
             type='textarea'
-            title='Details'
+            title='Details (optional)'
+            placeholder='Tell us what was missing or how the response could improve'
             value={feedbackText}
             onChange={setFeedbackText}
             rows={6}

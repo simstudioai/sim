@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { HomeFallback } from '@/components/home'
+import { ChatFallback } from '@/components/home'
 import { getSession } from '@/lib/auth'
 import { isChatEnabled } from '@/lib/core/config/env-flags'
 import { Home } from '@/app/workspace/[workspaceId]/home/home'
@@ -26,7 +26,7 @@ export default async function ChatPage({ params }: ChatPageProps) {
 
   const [{ chatId }, session] = await Promise.all([params, getSession()])
   return (
-    <Suspense fallback={<HomeFallback />}>
+    <Suspense fallback={<ChatFallback />}>
       <Home
         key={chatId}
         chatId={chatId}

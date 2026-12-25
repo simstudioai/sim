@@ -9,35 +9,28 @@ interface WorkingIndicatorProps {
   label?: string
   /** Ticks the clock once a second; a hidden indicator passes false and costs nothing. */
   active?: boolean
-  /**
-   * When the clock starts. A caller whose indicator can unmount mid-reply passes its own start so
-   * the clock doesn't restart; otherwise it starts when the indicator mounts.
-   */
-  startedAt?: number
   /** Shows "for 42s" after the label; a phase that names a single step reads better without it. */
   timed?: boolean
 }
 
 /**
  * Every chat's one "awaiting reply" line: the platform spinner beside "Working…", then
- * "Working for 2m 42s", timed from `startedAt` (or from when the indicator appeared). Only this
+ * "Working for 2m 42s", timed from when the indicator appeared. Only this
  * line re-renders as it ticks.
  */
 export function WorkingIndicator({
   label = 'Working',
   active = true,
-  startedAt: startedAtProp,
   timed = true,
 }: WorkingIndicatorProps) {
-  const [mountedAt] = useState(Date.now)
-  const startedAt = startedAtProp ?? mountedAt
-  const [now, setNow] = useState(mountedAt)
+  const [startedAt] = useState(Date.now)
+  const [now, setNow] = useState(startedAt)
   useEffect(() => {
-    if (!active) return
+    if (!active || !timed) return
     setNow(Date.now())
     const tick = setInterval(() => setNow(Date.now()), 1_000)
     return () => clearInterval(tick)
-  }, [active])
+  }, [active, timed])
   const elapsedMs = now - startedAt
   return (
     <div className='flex animate-stream-fade-in items-center gap-2'>

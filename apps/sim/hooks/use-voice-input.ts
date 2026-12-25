@@ -83,7 +83,7 @@ export function useVoiceInput({
   onChange,
   onUsageLimitExceeded = (message) =>
     toast.error("Couldn't start voice input", {
-      description: message || 'You are out of credits',
+      description: message || "You're out of credits",
     }),
 }: UseVoiceInputProps) {
   const openPermissionSettings = useContext(VoiceInputPermissionContext)

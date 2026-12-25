@@ -3318,10 +3318,12 @@ try {
         assert.equal(chat.organization_id, organizationId)
         assert.equal(chat.workspace_id, null)
         assert.equal(toRecord(chat.config).conversationMode, 'assistant')
-        // One under the sent message, one under the finished reply.
+        await expect(
+          frame().getByRole('button', { name: 'Copy response', exact: true })
+        ).toHaveCount(1, { timeout: 120_000 })
         await expect(
           frame().getByRole('button', { name: 'Copy message', exact: true })
-        ).toHaveCount(2, { timeout: 120_000 })
+        ).toHaveCount(1)
         await screenshot('organization-assistant-response')
       } else await shell.unroute('**/api/mothership/chat')
     }

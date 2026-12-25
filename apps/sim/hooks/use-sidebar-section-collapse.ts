@@ -8,10 +8,11 @@ interface RevealTarget {
 }
 
 /**
- * Builds each sidebar `Section`'s `collapse` prop, with its open state saved per title on the
- * device so a closed section stays closed across reloads. `locked` holds every section open on
- * the collapsed rail. A Settings sidebar passes the `settings` namespace, so its "Workspace"
- * group and the app sidebar's "Workspace" section open and close apart.
+ * Builds each sidebar `Section`'s `collapse` prop, with its open state kept per title for this
+ * visit, so a closed section stays closed across pages and a reload opens it again. `locked`
+ * holds every section open on the collapsed rail. A Settings sidebar passes the `settings`
+ * namespace, so its "Workspace" group and the app sidebar's "Workspace" section open and close
+ * apart.
  *
  * `reveal` opens the section holding the open item once per item, so a deep link into a closed
  * section still shows its selection; closing that section again afterwards sticks.
@@ -30,14 +31,7 @@ export function useSidebarSectionCollapse(
   const revealId = reveal?.id ?? null
 
   useLayoutEffect(() => {
-    if (!useSidebarSectionsStore.persist.hasHydrated()) {
-      void useSidebarSectionsStore.persist.rehydrate()
-    }
-  }, [])
-
-  useLayoutEffect(() => {
     if (!revealKey || !revealId || revealedIdRef.current === revealId) return
-    if (!useSidebarSectionsStore.persist.hasHydrated()) return
     revealedIdRef.current = revealId
     if (collapsed.includes(revealKey)) setCollapsed(revealKey, false)
   }, [revealKey, revealId, collapsed, setCollapsed])

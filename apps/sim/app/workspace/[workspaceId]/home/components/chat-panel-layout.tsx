@@ -119,7 +119,7 @@ export function ChatPanelControls({
     <>
       {onToggleExpanded && (
         <TabStripAction
-          aria-label={expanded ? 'Restore split view' : `Expand ${label}`}
+          aria-label={expanded ? 'Restore split panel' : 'Expand panel'}
           onClick={onToggleExpanded}
           className='max-md:hidden'
         >
