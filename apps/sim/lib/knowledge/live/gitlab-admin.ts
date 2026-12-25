@@ -244,7 +244,7 @@ async function sourceSets(
         return undefined
       try {
         const host = hostOf(settings)
-        if (SHARED_GITLAB_HOSTS.has(host.replace(/:443$/, ''))) return undefined
+        if (SHARED_GITLAB_HOSTS.has(host.split(':')[0])) return undefined
         const { decrypted } = await decryptApiKey(encryptedApiKey)
         return { id, key: searchedAs(settings, decrypted), host }
       } catch {

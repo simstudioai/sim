@@ -1810,7 +1810,7 @@ describe('GitLab group sources searched together', () => {
     it('lists each source on gitlab.com alone, since one instance-wide search there spans every public project', async () => {
       const onGitLabCom = shared().map((row) => ({
         ...row,
-        config: { ...row.config, host: 'https://GitLab.com:443/' },
+        config: { ...row.config, host: 'https://GitLab.com:0443/' },
       }))
 
       const accounts = await list(onGitLabCom)
