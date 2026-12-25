@@ -10,7 +10,6 @@ import {
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { VIEWS_MENU_PLACEHOLDER } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/views-menu'
-import { usePermissionConfig } from '@/hooks/use-permission-config'
 
 const BREADCRUMBS: BreadcrumbItem[] = [{ label: 'Tables', onClick: noop }, { label: '…' }]
 
@@ -31,11 +30,11 @@ const PENDING_EXPORT_CHIP = (
 
 /**
  * Paints the bar the table editor draws while its record loads (`table.tsx`): the Views
- * placeholder, Filter, Sort and Columns, then Export CSV and Import CSV disabled. The trail's
+ * placeholder, Filter, Sort and Columns, then Export CSV and Import CSV disabled (the
+ * permission read that may hide Export stays out of this chunk). The trail's
  * commands wait for the leaf, as they do on the loaded page.
  */
 export default function TableLoading() {
-  const { isCapabilityAllowed } = usePermissionConfig()
   return (
     <ResourceChromeFallback
       breadcrumbs={BREADCRUMBS}
@@ -43,7 +42,7 @@ export default function TableLoading() {
       hasFilter
       hasSort
       asideEnd={COLUMNS_CHIP}
-      optionsTrailing={isCapabilityAllowed('tables.export') ? PENDING_EXPORT_CHIP : undefined}
+      optionsTrailing={PENDING_EXPORT_CHIP}
       actions={ACTIONS}
       loadingLabel='Loading table…'
     />

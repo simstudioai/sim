@@ -5,6 +5,7 @@ import {
   buildSubBlockValues,
   isSubBlockFeatureEnabled,
   isSubBlockHidden,
+  isSubBlockShownInEditor,
   isSubBlockVisibleForMode,
   isSubBlockVisibleForTriggerMode,
   isToolInputOnlySubBlock,
@@ -122,17 +123,19 @@ export function useEditorSubblockLayout(
         return false
       }
 
-      if (
-        !isSubBlockVisibleForMode(
-          block,
-          effectiveAdvanced,
-          canonicalIndex,
-          rawValues,
-          canonicalModeOverrides
-        )
-      ) {
-        return false
-      }
+      // Additional fields only reveals more fields: a basic field outside a basic/advanced pair
+      // stays, since opening the section writes nothing to the block's advanced mode.
+      const shownByMode =
+        block.mode === 'basic'
+          ? isSubBlockShownInEditor(block, canonicalIndex, rawValues, canonicalModeOverrides)
+          : isSubBlockVisibleForMode(
+              block,
+              effectiveAdvanced,
+              canonicalIndex,
+              rawValues,
+              canonicalModeOverrides
+            )
+      if (!shownByMode) return false
 
       // If there's no condition, the block should be shown
       if (!block.condition) return true

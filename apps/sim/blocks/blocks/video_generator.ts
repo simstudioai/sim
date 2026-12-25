@@ -1054,6 +1054,7 @@ export const VideoGeneratorBlock: BlockConfig = {
       type: 'file-upload',
       condition: { field: 'provider', value: 'runway' },
       placeholder: 'Upload reference image',
+      mode: 'basic',
       multiple: false,
       dependsOn: ['provider'],
       required: true,
