@@ -264,6 +264,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       {runError && state.enabled && !isGoing && (
         <Banner
           role='status'
+          variant='destructive'
           text={runError}
           actionLabel={canRetryRun ? 'Try again' : undefined}
           onAction={
