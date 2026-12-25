@@ -136,7 +136,11 @@ export function ExtensionChat({ workspaceId, workspaceName, loadError }: Extensi
           appHref={appHref}
         />
         {loadError && <div className='px-3 pt-2'>{loadError}</div>}
-        {chat.error && <FieldError className='px-3 py-2'>{chat.error}</FieldError>}
+        {chat.error && (
+          <FieldError className='px-3 py-2'>
+            {[chat.error.title, chat.error.description].filter(Boolean).join('. ')}
+          </FieldError>
+        )}
         {composer.captureError && (
           <FieldError className='px-3 py-2'>{composer.captureError}</FieldError>
         )}
