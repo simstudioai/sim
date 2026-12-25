@@ -213,8 +213,7 @@ function searchedAs(config: Record<string, unknown>, token: string): string {
 const MIN_COMBINED_GROUPS = 5
 
 /**
- * When the organization searches its GitLab groups together, each listed CSV-permission group
- * source of a set of at least {@link MIN_COMBINED_GROUPS} that share {@link searchedAs}, mapped to
+ * Each listed CSV-permission group source of a set of at least {@link MIN_COMBINED_GROUPS} that share {@link searchedAs}, mapped to
  * all of them, sorted by ID. The first is the ID of the account that searches them. A source
  * limited to one branch, or whose host or token cannot be read, is listed alone, as is every
  * source of a set granting the viewer under {@link MIN_COMBINED_GRANTED_SHARE} of the projects
