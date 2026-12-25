@@ -97,7 +97,7 @@ export function LiveMemberIntegrations({
   const routes = organizationRoutes(organizationId)
   const href = (selected: string | null, selectedAccount: string | null = null) =>
     serializeIntegrationView(routes.integrations, {
-      q: navigationSearch,
+      search: navigationSearch,
       category,
       integration: selected,
       account: selectedAccount,
@@ -188,7 +188,10 @@ export function LiveMemberIntegrations({
         leading={<BrandIcon icon={GENERIC_SECRETS_META.icon} />}
         title={GENERIC_SECRETS_META.name}
         detail={genericSecretSourceDetail('member', false)}
-        href={serializeIntegrationView(routes.memberSecrets, { q: navigationSearch, category })}
+        href={serializeIntegrationView(routes.memberSecrets, {
+          search: navigationSearch,
+          category,
+        })}
       />
     ) : (
       <ActivityRow

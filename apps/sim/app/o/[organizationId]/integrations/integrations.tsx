@@ -13,6 +13,7 @@ import { SearchIntegrationConnection } from '@/app/workspace/[workspaceId]/home/
 import { SlackSearchActions } from '@/ee/slack-search/components/slack-search-actions'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
+import { useLegacySearchParam } from '@/hooks/use-legacy-search-param'
 import { useDesktopOAuthConnectListener, useOAuthReturnRouter } from '@/hooks/use-oauth-return'
 
 interface OrganizationIntegrationsProps {
@@ -27,11 +28,14 @@ export function OrganizationIntegrations({
   useOAuthReturnRouter()
   useDesktopOAuthConnectListener()
   const { organization } = useOrganizationContext()
-  const [{ q: search, category }, setFilters] = useQueryStates(
+  useLegacySearchParam()
+  const [{ search, category }, setFilters] = useQueryStates(
     connectionsSearchParsers,
     connectionsSearchUrlKeys
   )
-  const setSearch = useDebouncedSearchSetter((value, options) => setFilters({ q: value }, options))
+  const setSearch = useDebouncedSearchSetter((value, options) =>
+    setFilters({ search: value }, options)
+  )
   const sourceSearch = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
 
   return (
@@ -42,7 +46,7 @@ export function OrganizationIntegrations({
       onSearchChange={setSearch}
       category={category}
       onCategoryChange={(next) => void setFilters({ category: next })}
-      onClearFilters={() => void setFilters({ q: '', category: null })}
+      onClearFilters={() => void setFilters({ search: '', category: null })}
       action={
         slackOnboarding && (
           <SlackSearchActions organizationId={organization.id} {...slackOnboarding} />

@@ -127,6 +127,7 @@ import { useContextMenu } from '@/hooks/use-context-menu'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 import { useInlineRename } from '@/hooks/use-inline-rename'
+import { useLegacySearchParam } from '@/hooks/use-legacy-search-param'
 import { useOAuthReturnForKBConnectors } from '@/hooks/use-oauth-return'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useUrlSort } from '@/hooks/use-url-sort'
@@ -334,7 +335,8 @@ export function KnowledgeBase({
   const [documentToDelete, setDocumentToDelete] = useState<string | null>(null)
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false)
   const [showConnectorsModal, setShowConnectorsModal] = useState(false)
-  const [{ q: searchQuery, enabled: enabledFilter, page: currentPage }, setDocumentFilters] =
+  useLegacySearchParam()
+  const [{ search: searchQuery, enabled: enabledFilter, page: currentPage }, setDocumentFilters] =
     useQueryStates(documentFiltersParsers, documentFiltersUrlKeys)
 
   /** Page 1 is the group's default, so it strips from the URL rather than lingering as `?page=1`. */
@@ -349,7 +351,7 @@ export function KnowledgeBase({
    * doesn't refetch on every keystroke. Changing the search resets pagination.
    */
   const handleSearchChange = useDebouncedSearchSetter((value, options) => {
-    void setDocumentFilters({ q: value, page: 1 }, options)
+    void setDocumentFilters({ search: value, page: 1 }, options)
   })
   const debouncedSearchQuery = useDebounce(searchQuery, SEARCH_DEBOUNCE_MS)
   /** Raw URL value drives the input; matching/highlighting always sees it trimmed. */
@@ -1332,7 +1334,7 @@ export function KnowledgeBase({
                 filterCount={filterTags.length}
                 onClear={() => {
                   setTagFilterEntries([])
-                  void setDocumentFilters({ q: '', enabled: 'all', page: 1 })
+                  void setDocumentFilters({ search: '', enabled: 'all', page: 1 })
                 }}
               />
             ) : undefined

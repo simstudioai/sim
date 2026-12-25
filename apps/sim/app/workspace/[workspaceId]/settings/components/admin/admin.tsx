@@ -13,7 +13,6 @@ import {
   toast,
 } from '@sim/emcn'
 import { ArrowDown, ArrowUp, Ban, Circle, Key, LogIn, ShieldCheck, Upload } from '@sim/emcn/icons'
-import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
@@ -29,12 +28,9 @@ import { countLabel } from '@/lib/core/utils/count-label'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { AddUserModal } from '@/app/workspace/[workspaceId]/settings/components/admin/add-user-modal'
-import {
-  adminParsers,
-  adminUrlKeys,
-} from '@/app/workspace/[workspaceId]/settings/components/admin/search-params'
 import { useRecentImpersonations } from '@/app/workspace/[workspaceId]/settings/components/admin/use-recent-impersonations'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
+import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   type AdminUser,
   useAdminUsers,
@@ -48,7 +44,7 @@ import {
 } from '@/hooks/queries/admin-users'
 import { useGeneralSettings, useUpdateGeneralSetting } from '@/hooks/queries/general-settings'
 import { useImportWorkflow } from '@/hooks/queries/workflows'
-import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
+import { useLegacySearchParam } from '@/hooks/use-legacy-search-param'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { clearUserData } from '@/stores'
 
@@ -106,10 +102,8 @@ export function Admin() {
    * The input is controlled by the instant URL value; only the URL write is debounced. Users are
    * searched on the server, so the query reads a debounced copy.
    */
-  const [{ q: searchTerm }, setAdminParams] = useQueryStates(adminParsers, adminUrlKeys)
-  const setSearchTerm = useDebouncedSearchSetter((value, options) =>
-    setAdminParams({ q: value }, options)
-  )
+  useLegacySearchParam()
+  const [searchTerm, setSearchTerm] = useSettingsSearch()
   const searchQuery = useSearchFilterValue(searchTerm, SEARCH_DEBOUNCE_MS).trim()
 
   const [pendingAction, setPendingAction] = useState<PendingUserAction | null>(null)
@@ -533,7 +527,7 @@ export function Admin() {
         onCreated={(user, resetEmailError) => {
           // Search for the new user either way: when the reset email failed,
           // the recovery action named below lives on that user's row.
-          void setAdminParams({ q: user.email })
+          setSearchTerm(user.email)
           if (resetEmailError) {
             toast.error(`Couldn't send ${user.email} a password reset email`, {
               description:

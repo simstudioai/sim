@@ -856,7 +856,7 @@ it.each(['request', 'cleanup', 'reopened-request', 'reopened-cleanup', 'failed',
           : firstTransition.promise
       }
     )
-    await render(<Admin />, '?q=example')
+    await render(<Admin />, '?search=example')
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10)
       await flushMicrotasks()
@@ -888,7 +888,7 @@ it.each(['request', 'cleanup', 'reopened-request', 'reopened-cleanup', 'failed',
       )
       if (left) {
         await render(null)
-        await render(<Admin />, '?q=example')
+        await render(<Admin />, '?search=example')
         await act(async () => {
           await vi.advanceTimersByTimeAsync(10)
           await flushMicrotasks()
