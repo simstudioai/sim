@@ -345,7 +345,7 @@ export function useTableEventStream({
         void queryClient.invalidateQueries({ queryKey: tableKeys.exportJobs(workspaceId) })
         if (status === 'ready' && jobId && consumeInitiatedExport(jobId)) {
           void downloadExportResult(workspaceId, jobId)
-            .then(() => toast.success('Downloading export'))
+            .then(() => toast.success('Export downloaded'))
             .catch((err) => {
               logger.error('Export download failed', { tableId, jobId, err })
               toast.error("Couldn't download export", {
