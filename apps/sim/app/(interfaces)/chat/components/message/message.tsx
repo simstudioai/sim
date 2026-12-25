@@ -1,7 +1,7 @@
 'use client'
 
 import { memo } from 'react'
-import { cn, CopyButton } from '@sim/emcn'
+import { cn, CopyButton, FieldError } from '@sim/emcn'
 import {
   AgentStreamThinkingChrome,
   AgentStreamToolCallsChrome,
@@ -13,6 +13,7 @@ import {
   ChatFileDownload,
   ChatFileDownloadAll,
 } from '@/app/(interfaces)/chat/components/message/components/file-download'
+import { CHAT_STOPPED_NOTICE } from '@/app/(interfaces)/chat/constants'
 import { ChatMessageAttachments } from '@/app/workspace/[workspaceId]/home/components/chat-message-attachments'
 import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
 
@@ -177,13 +178,15 @@ export const ClientChatMessage = memo(function ClientChatMessage({
               )}
             </div>
           )}
-          {message.notice && (
+          {message.notice === CHAT_STOPPED_NOTICE ? (
             <p
               role='status'
               className={cn('text-sm text-[var(--text-muted)]', hasContent && 'mt-3')}
             >
               {message.notice}
             </p>
+          ) : (
+            <FieldError className={cn(hasContent && 'mt-3')}>{message.notice}</FieldError>
           )}
         </div>
         {message.files && message.files.length > 0 && (

@@ -48,6 +48,7 @@ type SelectableRow = {
   readOnly?: never
   /** A trailing ⋯ (`RowActionsMenu`) beside the row's target, for actions opening it does not cover. */
   actions?: ReactNode
+  keepActionsInline?: never
 }
 
 type ActivityTarget =
@@ -67,6 +68,11 @@ type ActivityTarget =
       render?: never
       readOnly: true
       actions?: ReactNode
+      /**
+       * Keeps the actions on the title's line at any width, the title fading to make room: for a
+       * row in a fixed-width surface such as a menu. Otherwise a narrow row wraps its actions below.
+       */
+      keepActionsInline?: boolean
     }
 
 type ActivityRowProps = ActivityRowBaseProps & ActivityTarget
@@ -104,6 +110,7 @@ export function ActivityRow({
   render,
   readOnly,
   actions,
+  keepActionsInline = false,
 }: ActivityRowProps) {
   const interactive = !readOnly && !disabled
   const detailId = useId()
@@ -121,7 +128,7 @@ export function ActivityRow({
           'flex min-w-0 flex-1 gap-2',
           detail == null ? 'items-center' : 'items-start',
           (textMetadata != null || actions != null) && 'pr-2',
-          readOnly && 'basis-40'
+          readOnly && !keepActionsInline && 'basis-40'
         )}
       >
         {leading != null && (
@@ -177,7 +184,12 @@ export function ActivityRow({
         </span>
       )}
       {readOnly && actions != null && (
-        <span className='ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2'>
+        <span
+          className={cn(
+            'ml-auto flex shrink-0 items-center justify-end gap-2',
+            !keepActionsInline && 'flex-wrap'
+          )}
+        >
           {actions}
         </span>
       )}
@@ -188,7 +200,8 @@ export function ActivityRow({
     !flush && 'p-2',
     density === 'comfortable' && 'min-h-14',
     density === 'compact' && 'min-h-10 py-0 max-md:pointer-coarse:min-h-11',
-    readOnly && 'cursor-default flex-wrap'
+    readOnly && 'cursor-default',
+    readOnly && !keepActionsInline && 'flex-wrap'
   )
 
   const Item = flush ? 'div' : 'li'

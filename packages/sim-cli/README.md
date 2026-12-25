@@ -367,9 +367,10 @@ export SIM_WORKSPACE="<workspaceId>"
 sim workflows run <workflowId> --input @input.json --output json
 ```
 
-Create and revoke API keys in Sim under **Settings → Sim API keys**, and store them
-in your CI provider's secret store. `sim logout` only removes a stored key from
-the current machine; it does not revoke the key.
+Create and revoke API keys in Sim under **Settings → Personal API keys** (or a
+workspace's **Settings → API keys**), and store them in your CI provider's secret
+store. `sim logout` only removes a stored key from the current machine; it does
+not revoke the key.
 
 The main environment variables are:
 

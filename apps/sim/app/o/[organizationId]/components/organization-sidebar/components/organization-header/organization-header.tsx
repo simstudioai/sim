@@ -11,12 +11,14 @@ import {
   DropdownMenuTrigger,
 } from '@sim/emcn'
 import { Settings, UserPlus } from '@sim/emcn/icons'
+import { useQueryClient } from '@tanstack/react-query'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { getOrganizationSettingsHref } from '@/components/settings/navigation'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { getOrganizationInitial } from '@/lib/organizations/initials'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
+import { warmOrganizationSettingsSectionQuery } from '@/app/o/[organizationId]/settings/settings-query-warmers'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
 import { SidebarExpandChip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-expand-chip'
 
@@ -32,10 +34,10 @@ interface OrganizationHeaderProps {
 /**
  * The top-left organization chip. Expanded, it names the organization and opens
  * its card: the organization as a read-only row (mark, name, how many people
- * belong) with an outlined Invite, then Settings, where admins rename it and
- * change its logo. Collapsed, it becomes the rail's expand control, swapping
- * the mark for a panel glyph on hover exactly as the workspace header does. The
- * mark is the organization's uploaded logo or its initial on the neutral tile.
+ * belong) with an outlined Invite, then Settings, which opens on its members.
+ * Collapsed, it becomes the rail's expand control, swapping the mark for a panel
+ * glyph on hover exactly as the workspace header does. The mark is the
+ * organization's uploaded logo or its initial on the neutral tile.
  */
 export function OrganizationHeader({
   organization,
@@ -44,9 +46,17 @@ export function OrganizationHeader({
   isCollapsed,
   onExpandSidebar,
 }: OrganizationHeaderProps) {
+  const queryClient = useQueryClient()
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
   const initial = getOrganizationInitial(organization.name)
   const mark = <IdentityTile initial={initial} logoUrl={organization.logo} />
+
+  const warmMembers = () =>
+    warmOrganizationSettingsSectionQuery(
+      queryClient,
+      { organizationId: organization.id, isAdmin: isOrganizationAdmin },
+      'members'
+    )
 
   if (isCollapsed) {
     return (
@@ -77,6 +87,7 @@ export function OrganizationHeader({
           <ul className='m-0 list-none p-0'>
             <ActivityRow
               readOnly
+              keepActionsInline
               leading={mark}
               title={organization.name}
               detail={countLabel(organization.memberCount, 'person', 'people')}
@@ -94,7 +105,11 @@ export function OrganizationHeader({
             />
           </ul>
           <DropdownMenuItem asChild>
-            <SettingsGuardedLink href={getOrganizationSettingsHref(organization.id, 'identity')}>
+            <SettingsGuardedLink
+              href={getOrganizationSettingsHref(organization.id, 'members')}
+              onPointerEnter={warmMembers}
+              onFocus={warmMembers}
+            >
               <Settings />
               Settings
             </SettingsGuardedLink>

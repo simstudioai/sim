@@ -29,7 +29,7 @@ curl -X POST 'https://www.sim.ai/api/v2/workflows/{workflow-id}/execute' \
 
 Send a valid Sim API key in `X-API-Key`, or use a supported OAuth access token. Deployed workflow execution requires access to the workflow's workspace; OAuth callers also need the operation's `api:write` scope. See [API authentication](/api-reference/authentication).
 
-Generate keys in **Settings → Sim API keys** or **Deploy → API → Generate API Key**. The examples read it from `SIM_API_KEY`.
+Generate keys in **Settings → Personal API keys**, the workspace's **Settings → API keys**, or **Deploy → API → Generate API Key**. The examples read it from `SIM_API_KEY`.
 
 ### API info and public access
 
@@ -322,7 +322,7 @@ Plan and deployment policy govern rate and concurrent execution limits. `X-RateL
 
 ### API key management
 
-Revoke a compromised key in **Settings → Sim API keys**, create a replacement, and update callers. See [authentication](/api-reference/authentication) for key lifecycle and access.
+Revoke a compromised key in **Settings → Personal API keys** or the workspace's **Settings → API keys**, create a replacement, and update callers. See [authentication](/api-reference/authentication) for key lifecycle and access.
 
 ## Related docs
 
