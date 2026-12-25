@@ -63,7 +63,10 @@ const checkboxIconVariants = cva('stroke-[3]', {
 interface CheckboxProps
   extends
     React.ComponentPropsWithoutRef<typeof CheckboxPrimitive.Root>,
-    VariantProps<typeof checkboxVariants> {}
+    VariantProps<typeof checkboxVariants> {
+  /** Shows the state without taking input, at full ink: a document's checklist, not an unavailable box. */
+  readOnly?: boolean
+}
 
 /**
  * A checkbox component with size variants.
@@ -85,10 +88,15 @@ interface CheckboxProps
  */
 const Checkbox = React.memo(
   React.forwardRef<React.ElementRef<typeof CheckboxPrimitive.Root>, CheckboxProps>(
-    ({ className, size, ...props }, ref) => (
+    ({ className, size, readOnly, disabled, ...props }, ref) => (
       <CheckboxPrimitive.Root
         ref={ref}
-        className={cn(checkboxVariants({ size }), className)}
+        className={cn(
+          checkboxVariants({ size }),
+          readOnly && 'data-[disabled]:cursor-default data-[disabled]:opacity-100',
+          className
+        )}
+        disabled={disabled || readOnly}
         {...props}
       >
         <CheckboxPrimitive.Indicator className='flex items-center justify-center text-[var(--text-inverse)] forced-colors:text-[HighlightText] forced-colors:data-[disabled]:text-[Canvas]'>

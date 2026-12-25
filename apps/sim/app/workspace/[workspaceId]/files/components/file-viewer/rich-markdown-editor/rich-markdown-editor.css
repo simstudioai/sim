@@ -97,8 +97,9 @@
 
 /* One line tall with the box centered, so it aligns with the item's first line. The height has to
    match whatever line-height the host set: the prose stylesheet sets the variable for each density,
-   and a host on its own scale (the canvas Note) sets it too. */
-.rich-markdown-nodes ul[data-type="taskList"] li > label {
+   and a host on its own scale (the canvas Note) sets it too. The box's wrapper is TipTap's `label`
+   in the editor and a `span` in a meeting summary. */
+.rich-markdown-nodes ul[data-type="taskList"] li > :first-child {
   display: flex;
   align-items: center;
   height: var(--rich-markdown-line-height, 1.5em);
@@ -116,8 +117,9 @@
   margin: 0;
 }
 
-/* The design-system Checkbox (emcn, `size='sm'`) that a chat reply's checklist renders, rather than
-   the platform-native control: one box on every surface that shows a checklist. */
+/* TipTap draws a native checkbox, so this draws it as the design-system Checkbox (emcn,
+   `size='sm'`) that a chat reply's checklist and a meeting summary render: one box on every surface
+   that shows a checklist. */
 .rich-markdown-nodes ul[data-type="taskList"] input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
@@ -126,7 +128,7 @@
   width: 14px;
   height: 14px;
   margin: 0;
-  border: var(--border-width) solid var(--border-control);
+  border: var(--border-width) solid var(--switch-unchecked);
   border-radius: 4px;
   background: transparent;
   cursor: pointer;

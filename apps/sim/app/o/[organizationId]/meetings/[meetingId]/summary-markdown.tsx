@@ -8,7 +8,7 @@ import {
   useId,
   useMemo,
 } from 'react'
-import { focusRingOutsetClass } from '@sim/emcn'
+import { Checkbox, focusRingOutsetClass } from '@sim/emcn'
 import Link from 'next/link'
 import { defaultRehypePlugins, Streamdown } from 'streamdown'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -35,14 +35,18 @@ interface TaskItemProps {
   children: ReactNode
 }
 
-/** A checklist item, laid out as the editor lays out its own so the stylesheet treats both alike. */
+/**
+ * A checklist item, laid out as the editor lays out its own so the stylesheet treats both alike.
+ * The box is emcn's, as a chat reply's checklist draws it; the editor's stylesheet draws its own
+ * native box to match.
+ */
 function TaskItem({ checked, children }: TaskItemProps) {
   const textId = useId()
   return (
     <li>
-      <label aria-labelledby={textId}>
-        <input type='checkbox' checked={checked} disabled aria-labelledby={textId} />
-      </label>
+      <span>
+        <Checkbox size='sm' checked={checked} readOnly aria-labelledby={textId} />
+      </span>
       <div id={textId}>{children}</div>
     </li>
   )
