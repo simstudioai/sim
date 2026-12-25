@@ -1,4 +1,4 @@
-import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import type {
   BlockCatalog,
@@ -13,7 +13,7 @@ import {
   resolveCatalogGate,
   withCatalogBlockScope,
 } from '@/lib/catalog/application/context'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { requireCallerSubject } from '@/lib/permission-groups/governed-subject'
 import type { ActiveWorkflowApplicationContext } from '@/lib/workflows/application/context'
 import { loadStoredSource } from '@/lib/workflows/application/read-workflow-source'
 import type {
@@ -120,13 +120,12 @@ export function sourceScope(principal: Principal, target: CommitTarget): SourceS
       ? target.context
       : { ...target.workspace, workflowId: target.workflowId }
   // actorless-unsupported: workflows.source.apply, .plan and .create admit only session, personal-key, OAuth or Copilot principals, never an executor or workspace key.
-  const subjectUserId = requirePrincipalSubjectUserId(principal)
+  const subject = requireCallerSubject(principal)
   return {
     workflowId: context.workflowId,
     workspaceId: context.workspaceId,
     workspaceOrganizationId: context.workspaceOrganizationId,
-    subjectUserId,
-    subjectHoldsGrants: principalHoldsGrants(principal, subjectUserId),
+    subject,
     folderId: target.kind === 'existing' ? target.context.workflow.folderId : target.folderId,
   }
 }
@@ -156,10 +155,10 @@ export async function loadSourceTarget(
     prefetchStoredResources({
       workflowId: scope.workflowId,
       workspaceId: scope.workspaceId,
-      createdBy: scope.subjectUserId,
+      createdBy: scope.subject.userId,
       allocate: options.allocate,
     }),
-    (loads.envNames ??= loadEnvNames(scope.workspaceId, scope.subjectUserId)),
+    (loads.envNames ??= loadEnvNames(scope.workspaceId, scope.subject.userId)),
   ])
   return withCatalogBlockScope(gate, async () => {
     const catalog = buildSourceCatalog({

@@ -5,6 +5,7 @@ import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/core/config/env-flags', () => ({
@@ -259,7 +260,7 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
           .where(eq(schema.oauthClient.clientId, clientId))
       else await grantConsent()
       expect(
-        await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })
+        await runtime.isCapabilityWithheldForUser(authenticatedPerson(userId), 'oauth_apps.use')
       ).toBe(false)
       const family = await issueFamily()
 
@@ -268,7 +269,7 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
         .set({ config: { disableOAuthAppAccess: true } })
         .where(eq(schema.permissionGroup.id, groupId))
       expect(
-        await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })
+        await runtime.isCapabilityWithheldForUser(authenticatedPerson(userId), 'oauth_apps.use')
       ).toBe(true)
       await expect(issueFamily()).rejects.toMatchObject({ body: { error: 'invalid_grant' } })
       await expect(
@@ -313,7 +314,10 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
     request: boolean
   }> {
     if (!organizationId) throw new Error('The organization fixture was not created')
-    const authorize = !(await runtime.isOAuthClientWithheldForUser(userId, clientId))
+    const authorize = !(await runtime.isOAuthClientWithheldForUser(
+      authenticatedPerson(userId),
+      clientId
+    ))
     const issue = await issueFamily().then(
       () => true,
       (error: unknown) => {
@@ -322,14 +326,20 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
       }
     )
     const request = await runtime
-      .requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', true, {
-        kind: 'oauth_access_token',
-        userId,
-        clientId,
-        tokenId: generateId(),
-        scopes,
-        expiresAt: new Date(Date.now() + 3_600_000),
-      })
+      .requireOrganizationSubjectMembership(
+        authenticatedPerson(userId),
+        organizationId,
+        'member',
+        'none',
+        {
+          kind: 'oauth_access_token',
+          userId,
+          clientId,
+          tokenId: generateId(),
+          scopes,
+          expiresAt: new Date(Date.now() + 3_600_000),
+        }
+      )
       .then(
         () => true,
         (error: unknown) => {
@@ -572,12 +582,18 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
     expect(await attemptAsClient()).toEqual({ authorize: true, issue: true, request: true })
     if (!organizationId) throw new Error('The organization fixture was not created')
     await expect(
-      runtime.requireOrganizationSubjectMembership(userId, organizationId, 'member', 'none', true, {
-        kind: 'personal_api_key',
-        userId,
-        keyId: generateId(),
-        access: 'read',
-      })
+      runtime.requireOrganizationSubjectMembership(
+        authenticatedPerson(userId),
+        organizationId,
+        'member',
+        'none',
+        {
+          kind: 'personal_api_key',
+          userId,
+          keyId: generateId(),
+          access: 'read',
+        }
+      )
     ).rejects.toMatchObject({ capability: 'personal_api_key.use' })
   })
 
@@ -607,12 +623,16 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
       .set({ config: { allowedOAuthApps: [] } })
       .where(eq(schema.permissionGroup.id, groupId))
 
-    expect(await runtime.isOAuthClientWithheldForUser(userId, clientId)).toBe(true)
+    expect(await runtime.isOAuthClientWithheldForUser(authenticatedPerson(userId), clientId)).toBe(
+      true
+    )
     await db
       .update(schema.permissionGroup)
       .set({ config: { allowedOAuthApps: ['command-line'] } })
       .where(eq(schema.permissionGroup.id, groupId))
-    expect(await runtime.isOAuthClientWithheldForUser(userId, clientId)).toBe(false)
+    expect(await runtime.isOAuthClientWithheldForUser(authenticatedPerson(userId), clientId)).toBe(
+      false
+    )
   })
 
   it('allows the Sim CLI by its seeded client, never a client that only takes its name', async () => {
@@ -626,7 +646,9 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
       .update(schema.oauthClient)
       .set({ name: 'Sim CLI', redirectUris: ['http://127.0.0.1/callback'] })
       .where(eq(schema.oauthClient.clientId, clientId))
-    expect(await runtime.isOAuthClientWithheldForUser(userId, clientId)).toBe(true)
+    expect(await runtime.isOAuthClientWithheldForUser(authenticatedPerson(userId), clientId)).toBe(
+      true
+    )
 
     const [simCli] = await db
       .select({ id: schema.oauthClient.id })
@@ -645,7 +667,9 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
         scopes,
       })
     }
-    expect(await runtime.isOAuthClientWithheldForUser(userId, 'sim-cli')).toBe(false)
+    expect(await runtime.isOAuthClientWithheldForUser(authenticatedPerson(userId), 'sim-cli')).toBe(
+      false
+    )
   })
 
   it.each(['policy restriction', 'enterprise activation'] as const)(
@@ -677,7 +701,7 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
           .where(eq(schema.permissionGroup.id, groupId))
       }
       expect(
-        await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })
+        await runtime.isCapabilityWithheldForUser(authenticatedPerson(userId), 'oauth_apps.use')
       ).toBe(false)
       const credentials = { clientId, method: 'none' as const }
       const writerReady = createDeferred<number>()
@@ -755,7 +779,7 @@ describe('OAuth lifecycle on the provisioned PostgreSQL schema', () => {
         releaseWriter.resolve()
         await writer
         expect(
-          await runtime.isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })
+          await runtime.isCapabilityWithheldForUser(authenticatedPerson(userId), 'oauth_apps.use')
         ).toBe(true)
         await expect(refresh).resolves.toMatchObject({ success: false, error: 'invalid_grant' })
         expect(

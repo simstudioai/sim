@@ -26,6 +26,7 @@ import {
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const mocks = vi.hoisted(() => ({
   listExecutions: vi.fn(),
@@ -105,10 +106,9 @@ describe('listWorkflowRuns cost projection', () => {
 
     expect(result.data[0].costTotal).toBeNull()
     expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
-      null,
+      NO_PERSON,
       WORKSPACE_ID,
-      'organization-1',
-      { grants: false }
+      'organization-1'
     )
   })
 

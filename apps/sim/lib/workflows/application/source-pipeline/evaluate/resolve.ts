@@ -196,10 +196,12 @@ export async function resolveSubmission(
   // permission-group-enforced: files.use — a path the stored workflow does not hold names a file only for a caller the file list serves; for any other it names no file
   const isFilesWithheld = () =>
     (filesWithheld ??= isWorkspaceCapabilityWithheld(
-      scope.subjectUserId,
+      scope.subject,
       scope.workspaceId,
       'files.use',
-      { grants: scope.subjectHoldsGrants, organizationId: scope.workspaceOrganizationId }
+      {
+        organizationId: scope.workspaceOrganizationId,
+      }
     ))
   let newKeys = compiledKeys.filter(({ kind, key }) => storedResources.toId(kind, key) === null)
   if (newKeys.some(({ kind }) => kind === 'file') && (await isFilesWithheld())) {
@@ -307,12 +309,7 @@ export async function resolveSubmission(
   )
   const [claimedIds, permissionConfig] = await Promise.all([
     findBlockIdsClaimedElsewhere(scope.workflowId, lockSuppliedIds),
-    resolvePermissionGroupConfig(
-      scope.subjectUserId,
-      scope.workspaceId,
-      scope.workspaceOrganizationId,
-      { grants: scope.subjectHoldsGrants }
-    ),
+    resolvePermissionGroupConfig(scope.subject, scope.workspaceId, scope.workspaceOrganizationId),
   ])
   const claimed = new Set(claimedIds)
   if (claimed.size > 0) {

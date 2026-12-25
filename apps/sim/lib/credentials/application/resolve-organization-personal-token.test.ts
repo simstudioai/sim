@@ -24,6 +24,7 @@ import {
 } from '@sim/testing/mocks/organization-authorization.mock'
 import { permissionGroupsResolveMock } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   inventory: vi.fn(),
@@ -113,7 +114,12 @@ describe('organization personal token authorization', () => {
     resetEnvFlagsMock()
     blockVisibilityMockFns.mockGetBlockVisibility.mockResolvedValue(null)
     mocks.policies.mockResolvedValue({})
-    mocks.authorize.mockResolvedValue({ organizationId: 'org', userId: 'person', role: 'member' })
+    mocks.authorize.mockResolvedValue({
+      organizationId: 'org',
+      userId: 'person',
+      role: 'member',
+      subject: authenticatedPerson('person'),
+    })
     mocks.binding.mockResolvedValue(liveBinding)
     mocks.projection.mockReturnValue({ tools: [{ toolId: 'drive_list' }] })
     mocks.inventory.mockResolvedValue({
@@ -168,7 +174,12 @@ describe('organization personal token authorization', () => {
   })
 
   it('rejects another member account even when the org role is admin', async () => {
-    mocks.authorize.mockResolvedValue({ organizationId: 'org', userId: 'person', role: 'admin' })
+    mocks.authorize.mockResolvedValue({
+      organizationId: 'org',
+      userId: 'person',
+      role: 'admin',
+      subject: authenticatedPerson('person'),
+    })
     mocks.inventory.mockResolvedValue({ connections: [], nextCursor: null })
     await expect(resolveOrganizationPersonalToken.execute({ principal, input })).rejects.toThrow(
       'own connected account'

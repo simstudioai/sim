@@ -15,7 +15,7 @@ import {
 import { resolveMcpToolBinding } from '@/lib/mcp/tool-binding'
 import { buildIntegrationToolSchemas } from '@/lib/mothership/chat/payload'
 import { projectIntegrationCatalog } from '@/lib/mothership/integrations/application/catalog'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { type PersonSubject, principalSubject } from '@/lib/permission-groups/governed-subject'
 import { OPERATION_SUBBLOCK_ID } from '@/lib/permission-groups/operation-access'
 import {
   assertPermissionsAllowed,
@@ -24,7 +24,6 @@ import {
   McpToolsNotAllowedError,
   SkillsNotAllowedError,
   ToolNotAllowedError,
-  validateBlockType,
 } from '@/lib/permission-groups/permission-check'
 import { getSkillUseCase } from '@/lib/skills/application/use-cases'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
@@ -56,9 +55,7 @@ interface InspectionContext {
   principal: InspectionPrincipal
   workspaceId: string
   /** The principal's person. */
-  userId: string
-  /** Whether that person's access grants count: only when they are the one acting. */
-  grants: boolean
+  subject: PersonSubject
   signal?: AbortSignal
 }
 
@@ -226,9 +223,13 @@ async function inspectBinding(
       },
     ]
   }
-  if (typeof tool.type !== 'string')
+  if (typeof tool.type !== 'string' || !tool.type)
     return [{ ...entry, status: 'unavailable', reason: 'Tool type is missing.' }]
-  await validateBlockType(context.userId, context.workspaceId, tool.type, undefined, context.grants)
+  await assertPermissionsAllowed({
+    subject: context.subject,
+    workspaceId: context.workspaceId,
+    blockType: tool.type,
+  })
   if (isCustomBlockType(tool.type))
     return [
       {
@@ -428,8 +429,7 @@ export const inspectWorkflowTools = defineAuthorizedWorkflowUseCase({
     const inspectionContext: InspectionContext = {
       principal,
       workspaceId: context.workspaceId,
-      userId,
-      grants: principalHoldsGrants(principal, userId),
+      subject: principalSubject(principal, userId),
       signal: input.signal,
     }
     const selected = await inspectSelections(
@@ -461,8 +461,8 @@ export const inspectWorkflowTools = defineAuthorizedWorkflowUseCase({
         block.enabled === false
           ? []
           : await buildIntegrationToolSchemas(
-              inspectionContext.userId,
-              { schemaSurface: 'copilot', grants: inspectionContext.grants },
+              inspectionContext.subject,
+              { schemaSurface: 'copilot' },
               context.workspaceId
             )
       const catalog = projectIntegrationCatalog(schemas, {

@@ -1,6 +1,6 @@
-import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { callerSubject } from '@/lib/permission-groups/governed-subject'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { workspaceOperations } from '@/lib/workspaces/application/operations'
 import { canViewInheritedAdmins } from '@/lib/workspaces/permissions/viewer'
@@ -33,7 +33,7 @@ export const listPublicWorkspaceMembers = defineAuthorizedWorkspaceUseCase({
       afterEmail: input.afterEmail,
       includeInheritedAdmins: await canViewInheritedAdmins(
         context.workspaceOrganizationId,
-        resolvePrincipalSubjectUserId(principal)
+        callerSubject(principal)
       ),
     })
     if (!page) throw new OrchestrationError('not_found', 'Workspace not found')

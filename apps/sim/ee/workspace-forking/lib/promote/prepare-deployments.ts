@@ -5,6 +5,7 @@ import type { DbOrTx } from '@/lib/db/types'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { isFolderPathEffectivelyLocked } from '@/lib/folders/paths'
 import { loadActiveFolderPathIndex } from '@/lib/folders/queries'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { webhookTriggerAdmissionForUser } from '@/lib/workflows/application/deployments'
 import type { DeploymentAuditActor } from '@/lib/workflows/deployment-outbox'
 import { prepareWorkflowSnapshotDeployment } from '@/lib/workflows/orchestration/deploy'
@@ -17,8 +18,7 @@ export interface PrepareForkDeploymentsParams {
   items: readonly { sourceWorkflowId: string; targetWorkflowId: string }[]
   sourceVersions: ReadonlyMap<string, { id: string }>
   needsConfigurationIds: ReadonlySet<string>
-  userId: string
-  userHoldsGrants: boolean
+  subject: PersonSubject
   auditActor: DeploymentAuditActor
   requestId: string
   workspaceOperationId?: string
@@ -49,11 +49,7 @@ export async function prepareForkSyncDeployments(
       )
     )
   const byId = new Map(targets.map((target) => [target.id, target]))
-  const admitDraft = webhookTriggerAdmissionForUser(
-    params.userId,
-    params.targetWorkspaceId,
-    params.userHoldsGrants
-  )
+  const admitDraft = webhookTriggerAdmissionForUser(params.subject, params.targetWorkspaceId)
   for (const item of [...items].sort((a, b) =>
     compareStrings(a.targetWorkflowId, b.targetWorkflowId)
   )) {
@@ -78,12 +74,12 @@ export async function prepareForkSyncDeployments(
     const prepared = await prepareWorkflowSnapshotDeployment({
       params: {
         workflowId,
-        userId: params.userId,
+        userId: params.subject.userId,
         auditActor: params.auditActor,
         requestId: params.requestId,
         admitDraft: admitDraft(workflowId),
       },
-      actorId: params.userId,
+      actorId: params.subject.userId,
       requestId: params.requestId,
       idempotencyKey: `${params.promoteRunId}:${workflowId}`,
       workflowState,

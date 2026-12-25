@@ -1,14 +1,12 @@
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import type { ActingSubject } from '@/lib/permission-groups/governed-subject'
 import type { ModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 
-interface ModelVendorSubject {
-  /** The person acting, or `null` for a caller with no person, such as an API key: the group alone. */
-  userId: string | null
+interface ModelVendorScope {
+  subject: ActingSubject
   workspaceId?: string | null
   organizationId?: string | null
-  /** Whether the person's access grants count; false for a run no person started. */
-  grants: boolean
 }
 
 /**
@@ -17,13 +15,13 @@ interface ModelVendorSubject {
  */
 export async function isModelVendorAllowed(
   vendor: ModelVendorId,
-  subject: ModelVendorSubject
+  scope: ModelVendorScope
 ): Promise<boolean> {
-  const { userId, workspaceId, organizationId, grants } = subject
+  const { subject, workspaceId, organizationId } = scope
   const config = workspaceId
-    ? await resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants })
+    ? await resolvePermissionGroupConfig(subject, workspaceId, undefined)
     : organizationId
-      ? await getUserPermissionConfigForOrganization(organizationId, grants ? userId : null)
+      ? await getUserPermissionConfigForOrganization(organizationId, subject)
       : null
   return !config?.deniedModelVendors.includes(vendor)
 }

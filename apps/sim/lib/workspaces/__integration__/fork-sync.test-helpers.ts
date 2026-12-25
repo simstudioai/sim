@@ -11,6 +11,7 @@ import { insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { admitWorkflowState, saveAdmittedWorkflowState } from '@/lib/workflows/persistence/utils'
 import {
   forkWorkspace,
@@ -123,8 +124,7 @@ export function useForkSyncFixture() {
       updatedAt: now,
     })
     const admitted = await admitWorkflowState(graph, {
-      subjectUserId: userId,
-      subjectHoldsGrants: true,
+      subject: authenticatedPerson(userId),
       workspaceId: sourceWorkspaceId,
     })
     await db.transaction((tx) => saveAdmittedWorkflowState(tx, sourceWorkflowId, admitted))

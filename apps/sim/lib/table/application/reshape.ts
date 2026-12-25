@@ -3,9 +3,10 @@ import { resolvePrincipalAttribution } from '@sim/auth/principal'
 import { userTableDefinitions } from '@sim/db/schema'
 import { omit } from '@sim/utils/object'
 import { and, eq } from 'drizzle-orm'
-import { capabilityGovernedPrincipalSubject } from '@/lib/core/application'
+import { startedWorkSubject } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
+import { subjectRecord } from '@/lib/permission-groups/governed-subject'
 import { defineAuthorizedTableUseCase } from '@/lib/table/application/authorized-table-use-case'
 import {
   type AddTableColumnInput,
@@ -285,7 +286,7 @@ export const reshapeTableUseCase = defineAuthorizedTableUseCase({
         : await getMaxRowsPerTable(workspaceId)
     const actor = {
       userId: attributedUserId,
-      ...capabilityGovernedPrincipalSubject(principal),
+      ...subjectRecord(startedWorkSubject(principal)),
     }
 
     /** Writes `rows` in the reshape's transaction; their triggers fire once it commits. */

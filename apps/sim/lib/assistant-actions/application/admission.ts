@@ -34,7 +34,11 @@ export const prepareOrganizationAssistantAction = defineAuthorizedOrganizationUs
   async execute({ principal, input, context }: OrganizationUseCaseContext<ProposalInput>) {
     await requireAssistantRun(principal, input, context.userId)
     const binding = resolveAssistantActionBinding(input.toolId, input.args)
-    return resolveAssistantActionPolicy({ ...context, credentialId: binding.credentialId }, input)
+    return resolveAssistantActionPolicy(
+      { ...context, credentialId: binding.credentialId },
+      context.subject,
+      input
+    )
   },
 })
 
@@ -57,6 +61,7 @@ export const authorizeOrganizationAssistantRead = defineAuthorizedOrganizationUs
       )
     const proposal = await resolveAssistantActionPolicy(
       { ...context, credentialId: binding.credentialId },
+      context.subject,
       input
     )
     if (proposal.policy !== 'allow')
@@ -98,6 +103,7 @@ export const claimOrganizationAssistantAction = defineAuthorizedOrganizationUseC
       await requireAssistantRun(principal, input, context.userId, tx)
       const proposal = await resolveAssistantActionPolicy(
         scope,
+        context.subject,
         { toolId, args: toRecord(record.args) },
         tx
       )

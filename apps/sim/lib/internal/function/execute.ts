@@ -8,8 +8,8 @@ import { executeChatFunction } from '@/lib/function-execution/application/execut
 import { executeFunction } from '@/lib/function-execution/application/execute-function'
 import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
 import {
-  internalToolHoldsGrants,
   type InternalToolOperationContext,
+  internalToolSubject,
 } from '@/lib/internal/tool-operations/types'
 import { createTrustedOrganizationCopilotPrincipal } from '@/lib/mothership/auth/application-delegation'
 import type { CodeNetwork } from '@/tools/side-effects'
@@ -62,7 +62,7 @@ export async function executeFunctionTool(input: ExecuteFunctionToolInput): Prom
     const principal = createTrustedOrganizationCopilotPrincipal(
       {
         userId: context.userId,
-        userIsActing: internalToolHoldsGrants(context, context.userId),
+        userIsActing: internalToolSubject(context, context.userId).isActing,
         organizationId: context.organizationId,
         chatId: context.chatId,
         delegationId: `function-execute:${requestId}`,
@@ -92,7 +92,7 @@ export async function executeFunctionTool(input: ExecuteFunctionToolInput): Prom
       kind: 'delegated',
       serviceId: 'copilot',
       subjectUserId: context.userId,
-      userIsActing: internalToolHoldsGrants(context, context.userId),
+      userIsActing: internalToolSubject(context, context.userId).isActing,
       workspaceId: context.workspaceId,
       delegationId: `function-execute:${requestId}`,
       audience: FUNCTION_EXECUTION_DELEGATION_AUDIENCE,

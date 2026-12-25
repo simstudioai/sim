@@ -27,6 +27,7 @@ import {
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   getConnector: vi.fn(),
@@ -258,7 +259,7 @@ describe('knowledge application contexts', () => {
         ).resolves.toBe('authorized')
         expect(
           permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
-        ).toHaveBeenLastCalledWith(organizationId, principal.userId, undefined)
+        ).toHaveBeenLastCalledWith(organizationId, authenticatedPerson(principal.userId), undefined)
       }
       expect(execute).toHaveBeenCalledTimes(2)
       vi.clearAllMocks()

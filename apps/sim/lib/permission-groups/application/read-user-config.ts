@@ -8,7 +8,7 @@ import { managesOwnPersonalKeys } from '@/lib/api-key/application/own-keys'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
 import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
 import { permissionGroupWorkspaceOperations } from '@/lib/permission-groups/application/operations'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
 import {
   isOrganizationPermissionRegimeActive,
@@ -24,6 +24,7 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
   authorizationOptions: { delegation: { audience: 'sim:settings', isWithinScope: () => true } },
   execute: async ({ principal, context }) => {
     const userId = requirePrincipalSubjectUserId(principal)
+    const viewer = principalSubject(principal, userId)
     const organizationId = context.workspaceOrganizationId
     const [isOrgAdmin, entitled] = organizationId
       ? await Promise.all([
@@ -33,14 +34,14 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
       : [false, false]
     const [resolved, grantItems] = !(organizationId && entitled)
       ? [null, []]
-      : principalHoldsGrants(principal, userId)
+      : viewer.isActing
         ? await loadGroupAndGrants(userId, organizationId, context.workspaceId)
         : [await resolveWorkspaceGroup(organizationId, context.workspaceId), []]
     const config = applyAccessGrants(resolved?.config ?? null, grantItems).config
 
     const [managesPersonalApiKeys, invitationApproval] = await Promise.all([
       organizationId && config?.hideApiKeysTab
-        ? managesOwnPersonalKeys(userId, organizationId)
+        ? managesOwnPersonalKeys(viewer, organizationId)
         : true,
       readViewerInvitationApproval(
         userId,

@@ -48,6 +48,7 @@ import { getToolEntry } from '@/lib/mothership/tool-executor/router'
 import { getCopilotToolDescription } from '@/lib/mothership/tools/descriptions'
 import { listOrganizationSecretNames } from '@/lib/organization-secrets/application/use-cases'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import { trackChatUpload } from '@/lib/uploads/contexts/workspace/file-manager'
 import { isHiddenFromDisplay } from '@/blocks/types'
@@ -146,12 +147,10 @@ interface BuildIntegrationToolSchemasOptions {
   schemaSurface?: 'default' | 'copilot'
   personalAccountsOnly?: boolean
   organizationId?: string
-  /** Whether the viewer's access grants count: only when they are the one acting. */
-  grants: boolean
 }
 
 type IntegrationToolSchemaVariantOptions = Required<
-  Omit<BuildIntegrationToolSchemasOptions, 'organizationId' | 'grants'>
+  Omit<BuildIntegrationToolSchemasOptions, 'organizationId'>
 >
 
 /**
@@ -219,10 +218,11 @@ function deepFreeze<T>(value: T): T {
  * requests and frozen: copy one before changing it.
  */
 export async function buildIntegrationToolSchemas(
-  userId: string,
+  viewer: PersonSubject,
   options: BuildIntegrationToolSchemasOptions,
   workspaceId?: string
 ): Promise<ToolSchema[]> {
+  const { userId } = viewer
   const schemaSurface = options.schemaSurface ?? 'copilot'
   const personalAccountsOnly = options.personalAccountsOnly ?? false
   const vis = await getBlockVisibilityForCopilot(userId, workspaceId, options.organizationId)
@@ -230,13 +230,11 @@ export async function buildIntegrationToolSchemas(
   if (workspaceId) {
     const { resolvePermissionGroupConfig } =
       await import('@/lib/permission-groups/config-scope.server')
-    permissionConfig = await resolvePermissionGroupConfig(userId, workspaceId, undefined, {
-      grants: options.grants,
-    })
+    permissionConfig = await resolvePermissionGroupConfig(viewer, workspaceId, undefined)
   } else if (options.organizationId) {
     const organizationConfig = await getUserPermissionConfigForOrganization(
       options.organizationId,
-      options.grants ? userId : null
+      viewer
     )
     if (personalAccountsOnly && capabilityDeniedBy('integrations.manage', organizationConfig))
       return []

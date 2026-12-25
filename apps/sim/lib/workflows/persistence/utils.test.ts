@@ -23,6 +23,7 @@ import {
 import { generateLoopBlocks } from '@sim/workflow-persistence/subflow-helpers'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { workflowStateSchema } from '@/lib/api/contracts/workflows'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import type {
   BlockState as AppBlockState,
   WorkflowState as AppWorkflowState,
@@ -295,7 +296,7 @@ const mockWorkflowState = createWorkflowState({
  * table mechanics, not the permission-group gate, and a `null` subject is how a
  * caller declares the write is not a member's authoring action.
  */
-const UNGOVERNED = { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false }
+const UNGOVERNED = { workspaceId: null, subject: NO_PERSON }
 
 describe('Database Helpers', () => {
   beforeEach(() => {

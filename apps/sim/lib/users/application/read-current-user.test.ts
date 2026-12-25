@@ -1,6 +1,7 @@
 import type { PersonalApiKeyPrincipal, SessionPrincipal } from '@sim/auth/principal'
 import { usersQueriesMock, usersQueriesMockFns } from '@sim/testing/mocks/users-queries.mock'
 import { describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const { isWithheld } = vi.hoisted(() => ({ isWithheld: vi.fn() }))
 vi.mock('@/lib/users/queries', () => usersQueriesMock)
@@ -58,7 +59,7 @@ describe('current-user reads', () => {
       })
       expect(settings.telemetryEnabled).toBe(telemetryEnabled)
       expect(settings.telemetryManagedByOrganization).toBe(withheld)
-      expect(isWithheld).toHaveBeenCalledWith('user-1', 'telemetry.browser', { grants: true })
+      expect(isWithheld).toHaveBeenCalledWith(authenticatedPerson('user-1'), 'telemetry.browser')
     }
   )
 

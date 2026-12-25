@@ -65,6 +65,7 @@ import { FileOperationOwner } from '@/lib/mothership/generated/file-owner'
 import type { ResourceAddress } from '@/lib/mothership/generated/resources'
 import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import { turnSubject } from '@/lib/permission-groups/governed-subject'
 import {
   intersectIntegrationAllowlists,
   resolveAccessControlBlockType,
@@ -793,7 +794,11 @@ async function processBlockMetadata(
   try {
     const [permissionConfig, visibility] = await Promise.all([
       userId && workspaceId
-        ? resolvePermissionGroupConfig(userId, workspaceId, undefined, { grants: userIsActing })
+        ? resolvePermissionGroupConfig(
+            turnSubject({ userId, userIsActing }),
+            workspaceId,
+            undefined
+          )
         : null,
       userId ? getBlockVisibilityForCopilot(userId, workspaceId) : null,
     ])
@@ -942,7 +947,7 @@ async function processExecutionLogFromDb(
      * permission-group-enforced: logs.cost
      */
     const projection = await resolveViewerLogFieldProjection(
-      userId ? { userId, grants: userIsActing } : null,
+      userId ? turnSubject({ userId, userIsActing }) : null,
       log.workspaceId
     )
 

@@ -12,7 +12,6 @@ import {
   type PermissionType,
   resolveEffectiveWorkspaceAccess,
 } from '@sim/platform-authz/workspace'
-import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
 import {
@@ -27,15 +26,19 @@ import type {
 } from '@/lib/core/application/workspace-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import {
   assertWorkspaceCapability,
   capabilityDeniedBy,
 } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
-import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
+import {
+  type ActingSubject,
+  NO_PERSON,
+  type PersonSubject,
+  principalSubject,
+} from '@/lib/permission-groups/governed-subject'
+import { requireOAuthAppAllowed } from '@/lib/permission-groups/oauth-client-access'
 import {
   getEntitledOrganizationPermissionConfig,
   isOrganizationPermissionRegimeActive,
@@ -82,51 +85,34 @@ export function capabilityGovernedPrincipalUserId(principal: Principal): string 
 /**
  * Who the workspace's group gates `principal` as, for a check that needs the resource in hand, or
  * `null` when no group applies. A workspace or organization API key acts as no person, so the
- * group gates it alone (`userId: null`); otherwise {@link capabilityGovernedPrincipalUserId} with
- * {@link principalHoldsGrants}, as {@link authorizeWorkspaceOperation} decides.
+ * group gates it alone ({@link NO_PERSON}); otherwise {@link capabilityGovernedPrincipalUserId} as
+ * {@link principalSubject} reads them, as {@link authorizeWorkspaceOperation} decides.
  */
-export function workspaceCapabilitySubject(
-  principal: Principal
-): { userId: string | null; grants: boolean } | null {
+export function workspaceCapabilitySubject(principal: Principal): ActingSubject | null {
   if (principal.kind === 'workspace_api_key' || principal.kind === 'organization_api_key')
-    return { userId: null, grants: false }
+    return NO_PERSON
   const userId = capabilityGovernedPrincipalUserId(principal)
-  return userId === null ? null : { userId, grants: principalHoldsGrants(principal, userId) }
+  return userId === null ? null : principalSubject(principal, userId)
 }
 
 /**
- * The person whose group gates what `principal` sets in motion, and whether their access grants
- * count: the pair a table write stamps on the cell runs it can start, and the subject a use case
- * rechecks a run's call against. {@link capabilityGovernedPrincipalUserId} with
- * {@link principalHoldsGrants}, except that a workflow run answers with its own gate subject
- * (`ExecutorGovernedSubject` in `@sim/auth/principal`), since what it starts has no gate of its own.
- * A run bound without one is decided about its actor, and refused when it has none.
+ * Who the group gates what `principal` sets in motion as: the subject a table write records for the
+ * cell runs it can start, and the one a use case rechecks a run's call against.
+ * {@link capabilityGovernedPrincipalUserId} as {@link principalSubject} reads them, except that a
+ * workflow run answers with its own gate subject (`ExecutorGovernedSubject` in
+ * `@sim/auth/principal`), since what it starts has no gate of its own. A run bound without one is
+ * decided about its actor, and refused when it has none.
  */
-export function capabilityGovernedPrincipalSubject(principal: Principal): {
-  capabilityGovernedUserId: string | null
-  capabilityGovernedHoldsGrants: boolean
-} {
+export function startedWorkSubject(principal: Principal): ActingSubject {
   if (principal.kind === 'delegated' && principal.serviceId === 'executor') {
     const governed = principal.delegationContext?.governedSubject
-    if (governed)
-      return {
-        capabilityGovernedUserId: governed.userId,
-        capabilityGovernedHoldsGrants: governed.holdsGrants,
-      }
+    if (governed) return governed.userId ? principalSubject(principal, governed.userId) : NO_PERSON
     const actorUserId = resolvePrincipalExecutionActorUserId(principal)
     if (!actorUserId) throw new ExecutorGateSubjectUnknownError()
-    return {
-      capabilityGovernedUserId: actorUserId,
-      capabilityGovernedHoldsGrants: principalHoldsGrants(principal, actorUserId),
-    }
+    return principalSubject(principal, actorUserId)
   }
-  const capabilityGovernedUserId = capabilityGovernedPrincipalUserId(principal)
-  return {
-    capabilityGovernedUserId,
-    capabilityGovernedHoldsGrants:
-      capabilityGovernedUserId !== null &&
-      principalHoldsGrants(principal, capabilityGovernedUserId),
-  }
+  const userId = capabilityGovernedPrincipalUserId(principal)
+  return userId ? principalSubject(principal, userId) : NO_PERSON
 }
 
 /**
@@ -296,13 +282,11 @@ function requirePermission(
 }
 
 /**
- * Refuses an operation whose capability the workspace's permission group withholds. `userId` is
- * the person acting, whose grants count when `grants` says so; `null` is a caller with no person,
- * such as a workspace or organization API key, held to the group alone.
+ * Refuses an operation whose capability the workspace's permission group withholds from
+ * `subject`. A workspace or organization API key is {@link NO_PERSON}, held to the group alone.
  */
 async function requireCapability(
-  userId: string | null,
-  grants: boolean,
+  subject: ActingSubject,
   context: WorkspaceAuthorizationContext,
   operation: WorkspaceOperation,
   executor?: DbOrTx
@@ -312,83 +296,52 @@ async function requireCapability(
   if (context.workspaceOrganizationId === null) return
 
   await assertWorkspaceCapability(
-    userId,
+    subject,
     context.workspaceId,
     capability,
-    { grants, organizationId: context.workspaceOrganizationId },
-    executor
-  )
-}
-
-/**
- * Refuses a token the Sim CLI holds when the caller's group withholds CLI use.
- *
- * permission-group-enforced: cli.use — the consent page enforces it when the
- * grant is first made, but a consent already on file lets every later
- * authorization skip the consent endpoint, and a refresh token keeps minting
- * access tokens for a month. Withdrawing the capability has to stop the
- * credential in use, not only the next fresh grant, so it is asked again here,
- * on the request. Without an explicit executor, the `oauth_apps.use` check that runs
- * just before this one has already cached the group config, so it costs no extra query.
- *
- * Three surfaces authorize themselves instead of entering through the funnel.
- * Billing and audit-log reads repeat this check at their own call sites, since
- * both return data a withdrawn capability is meant to cut off. `/api/v2/meta`
- * does not, and should not: it answers only with facts about the credential
- * the caller already holds, so there is nothing there to withhold.
- */
-async function requireCliAccessAllowed(
-  clientId: string,
-  userId: string,
-  context: WorkspaceAuthorizationContext,
-  executor?: DbOrTx
-): Promise<void> {
-  if (clientId !== SIM_CLI_CLIENT_ID) return
-  if (context.workspaceOrganizationId === null) return
-
-  await assertWorkspaceCapability(
-    userId,
-    context.workspaceId,
-    'cli.use',
-    { grants: true, organizationId: context.workspaceOrganizationId },
+    { organizationId: context.workspaceOrganizationId },
     executor
   )
 }
 
 /**
  * Enforces credential-wide restrictions after current workspace membership is established.
- * Shared by the authorization funnel and workspace billing/chat reads.
+ * Shared by the authorization funnel and workspace billing/chat reads. A read that names no
+ * workspace uses `requireAccountCredentialAllowed` instead. `/api/v2/meta` runs neither: it answers
+ * only with facts about the credential the caller already holds.
  */
 export async function requireUserCredentialCapabilities(
   principal: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
   context: WorkspaceAuthorizationContext,
   executor?: DbOrTx
 ): Promise<void> {
+  const { workspaceId, workspaceOrganizationId } = context
+  if (workspaceOrganizationId === null) return
+  /** Started now, so it reads while the workspace check below runs; awaited after it. */
+  const owningOrganizationConfig =
+    principal.kind === 'oauth_access_token'
+      ? loadOwningOrganizationConfig(principal, workspaceOrganizationId, executor)
+      : undefined
+  owningOrganizationConfig?.catch(() => {})
+  const config = await resolvePermissionGroupConfig(
+    principalSubject(principal, principal.userId),
+    workspaceId,
+    workspaceOrganizationId,
+    executor
+  )
   if (principal.kind === 'personal_api_key') {
-    await requirePersonalApiKeysAllowed(principal.userId, context, executor)
+    if (capabilityDeniedBy('personal_api_key.use', config)) throw new PersonalApiKeysDisabledError()
     return
   }
-  /** Started now, so it reads while the workspace checks below run; awaited after them. */
-  const accountConfig =
-    context.workspaceOrganizationId === null
-      ? null
-      : loadOwningOrganizationConfig(principal, context.workspaceOrganizationId, executor)
-  accountConfig?.catch(() => {})
-  /** permission-group-enforced: oauth_apps.use — applies to every OAuth principal after the role check. */
-  if (context.workspaceOrganizationId !== null) {
-    await assertWorkspaceCapability(
-      principal.userId,
-      context.workspaceId,
-      'oauth_apps.use',
-      { grants: true, organizationId: context.workspaceOrganizationId },
-      executor
-    )
-  }
-  await requireCliAccessAllowed(principal.clientId, principal.userId, context, executor)
-  await requireOAuthClientAllowed(principal, context, executor)
-  const owningConfig = await accountConfig
-  if (owningConfig !== undefined && owningConfig !== null)
-    await requireOwningOrganizationAllowsApp(principal, owningConfig, executor)
+  await requireOAuthAppAllowed(config, principal.clientId, executor)
+  /**
+   * The owning organization's account-level config on top of the workspace's own group: its default
+   * group plus the member's grants that apply everywhere. That is what their sign-in and refresh
+   * already decide, so an app that may not sign in may not call either. Both checks must pass, so
+   * nobody gains access here.
+   */
+  const accountConfig = await owningOrganizationConfig
+  if (accountConfig) await requireOAuthAppAllowed(accountConfig, principal.clientId, executor)
 }
 
 /**
@@ -418,8 +371,9 @@ export async function userCredentialRefusalError(
 
 /**
  * The account-level config of the organization that owns the workspace, for a caller who is its
- * member; `undefined` for anyone else, who keeps only the workspace group's check, and when
- * permission groups don't govern the organization, whose ungoverned config allows every app.
+ * member. `undefined` for anyone else, who signed in under their own organization's config and keeps
+ * only the workspace group's check, and when permission groups don't govern the organization, whose
+ * ungoverned config allows every app.
  * The regime is checked first, so an ungoverned organization costs one read per request.
  */
 async function loadOwningOrganizationConfig(
@@ -430,62 +384,11 @@ async function loadOwningOrganizationConfig(
   if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) return undefined
   if (!(await readOrganizationRole(principal.userId, organizationId, { executor })))
     return undefined
-  return getEntitledOrganizationPermissionConfig(organizationId, principal.userId, executor ?? db)
-}
-
-/**
- * Holds a member's OAuth token to the account-level config of the organization that owns the
- * workspace, on top of the workspace's own group above: the organization's default group plus the
- * member's grants that apply everywhere. That is what their sign-in and refresh already decide,
- * so an app that may not sign in may not call either. An external member or a person in another
- * organization signed in under their own organization's config and keeps only the workspace
- * group's check, as before. Both checks must pass, so nobody gains access here.
- *
- * permission-group-enforced: oauth_apps.use, cli.use, oauth_apps.client — the owning organization's account-level config, rechecked on every request.
- */
-async function requireOwningOrganizationAllowsApp(
-  principal: OAuthAccessTokenPrincipal,
-  config: PermissionGroupConfig | null,
-  executor?: DbOrTx
-): Promise<void> {
-  if (capabilityDeniedBy('oauth_apps.use', config)) refuseCapability('oauth_apps.use')
-  if (principal.clientId === SIM_CLI_CLIENT_ID && capabilityDeniedBy('cli.use', config))
-    refuseCapability('cli.use')
-  await assertOAuthClientAllowed(config, principal.clientId, executor)
-}
-
-/** permission-group-enforced: oauth_apps.client — every request rechecks the app, so removing it ends existing grants. */
-async function requireOAuthClientAllowed(
-  principal: OAuthAccessTokenPrincipal,
-  context: WorkspaceAuthorizationContext,
-  executor?: DbOrTx
-): Promise<void> {
-  if (context.workspaceOrganizationId === null) return
-  const config = await resolvePermissionGroupConfig(
-    principal.userId,
-    context.workspaceId,
-    context.workspaceOrganizationId,
-    { grants: true },
-    executor
+  return getEntitledOrganizationPermissionConfig(
+    organizationId,
+    principalSubject(principal, principal.userId),
+    executor ?? db
   )
-  await assertOAuthClientAllowed(config, principal.clientId, executor)
-}
-
-async function requirePersonalApiKeysAllowed(
-  userId: string,
-  context: WorkspaceAuthorizationContext,
-  executor?: DbOrTx
-): Promise<void> {
-  if (context.workspaceOrganizationId === null) return
-
-  const config = await resolvePermissionGroupConfig(
-    userId,
-    context.workspaceId,
-    context.workspaceOrganizationId,
-    { grants: true },
-    executor
-  )
-  if (capabilityDeniedBy('personal_api_key.use', config)) throw new PersonalApiKeysDisabledError()
 }
 
 /**
@@ -553,20 +456,19 @@ async function refuseRetiredWorkspaceWrite(
  * not — so the operation keeps its role and the variant asserts its own.
  */
 async function requireCurrentHumanAccess<C extends WorkspaceAuthorizationContext>(
-  userId: string,
-  grants: boolean,
+  subject: PersonSubject,
   context: C,
   operation: WorkspaceOperation,
   options?: WorkspaceAuthorizationOptions<C>
 ): Promise<void> {
   await requireCurrentHumanRole(
-    userId,
+    subject.userId,
     context,
     operation.minimumRole,
     options,
     operationMutates(operation)
   )
-  await requireCapability(userId, grants, context, operation, options?.executor)
+  await requireCapability(subject, context, operation, options?.executor)
 }
 
 export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizationContext>(
@@ -580,7 +482,12 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
 
   switch (principal.kind) {
     case 'session':
-      await requireCurrentHumanAccess(principal.userId, true, context, operation, options)
+      await requireCurrentHumanAccess(
+        principalSubject(principal, principal.userId),
+        context,
+        operation,
+        options
+      )
       return
     case 'personal_api_key':
       /**
@@ -616,8 +523,13 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
       if (!context.allowPersonalApiKeys) {
         throw new PersonalApiKeysDisabledError()
       }
-      await requirePersonalApiKeysAllowed(principal.userId, context, options?.executor)
-      await requireCapability(principal.userId, true, context, operation, options?.executor)
+      await requireUserCredentialCapabilities(principal, context, options?.executor)
+      await requireCapability(
+        principalSubject(principal, principal.userId),
+        context,
+        operation,
+        options?.executor
+      )
       return
     /** OAuth scopes and expiry were checked before loading protected context. */
     case 'oauth_access_token': {
@@ -632,7 +544,12 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
         throw new PersonalApiKeysDisabledError()
       }
       await requireUserCredentialCapabilities(principal, context, options?.executor)
-      await requireCapability(principal.userId, true, context, operation, options?.executor)
+      await requireCapability(
+        principalSubject(principal, principal.userId),
+        context,
+        operation,
+        options?.executor
+      )
       return
     }
     /**
@@ -651,7 +568,7 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
       ) {
         throw new WorkspaceApiKeyAuthorizationError()
       }
-      await requireCapability(null, false, context, operation, options?.executor)
+      await requireCapability(NO_PERSON, context, operation, options?.executor)
       await refuseRetiredWorkspaceWrite(context.workspaceId, operation, options)
       return
     /** The organization's own authority, in its own workspaces only, held to each one's group. */
@@ -659,7 +576,7 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
       if (context.workspaceOrganizationId !== principal.organizationId) {
         throw new NoWorkspaceAccessError()
       }
-      await requireCapability(null, false, context, operation, options?.executor)
+      await requireCapability(NO_PERSON, context, operation, options?.executor)
       await refuseRetiredWorkspaceWrite(context.workspaceId, operation, options)
       return
     case 'resource_delegated':
@@ -707,8 +624,7 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
           return
         }
         await requireCurrentHumanAccess(
-          subject.userId,
-          principalHoldsGrants(principal, subject.userId),
+          principalSubject(principal, subject.userId),
           context,
           operation,
           options

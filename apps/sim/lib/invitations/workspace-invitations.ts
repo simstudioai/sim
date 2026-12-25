@@ -42,6 +42,7 @@ import {
   assertRoleFitsSeatClass,
   assertSeatClassAllowsWorkspaces,
 } from '@/lib/organizations/members/seat-class'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { validateInvitationsAllowed } from '@/lib/permission-groups/permission-check'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { isScimDeploymentEnabled } from '@/lib/scim/entitlement'
@@ -255,17 +256,14 @@ async function ensureExistingMemberOrganizationRole({
  */
 export async function prepareWorkspaceInvitationContext({
   workspaceIds,
-  inviterId,
-  inviterHoldsGrants,
+  inviter,
   inviterName,
   inviterEmail,
   auditActor,
   sendCheckedOnWrite = [],
 }: {
   workspaceIds: string[]
-  inviterId: string
-  /** The inviter is the person acting, so their access grants count. */
-  inviterHoldsGrants: boolean
+  inviter: PersonSubject
   inviterName: string
   inviterEmail?: string | null
   auditActor?: WorkspaceInvitationContext['auditActor']
@@ -276,6 +274,7 @@ export async function prepareWorkspaceInvitationContext({
    */
   sendCheckedOnWrite?: readonly string[]
 }): Promise<WorkspaceInvitationContext> {
+  const inviterId = inviter.userId
   const uniqueWorkspaceIds = [...new Set(workspaceIds)]
   if (uniqueWorkspaceIds.length === 0) {
     throw new WorkspaceInvitationError({ message: 'Select at least one workspace', status: 400 })
@@ -300,7 +299,7 @@ export async function prepareWorkspaceInvitationContext({
      * can actually act on.
      */
     if (!sendCheckedOnWrite.includes(workspaceId))
-      await validateInvitationsAllowed(inviterId, inviterHoldsGrants, workspaceId)
+      await validateInvitationsAllowed(inviter, workspaceId)
 
     const workspaceDetails = await getWorkspaceWithOwner(workspaceId)
     if (!workspaceDetails) {

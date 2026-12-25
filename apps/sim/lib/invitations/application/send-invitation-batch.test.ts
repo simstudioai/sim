@@ -27,6 +27,7 @@ import {
 } from '@sim/testing/mocks/workspaces-policy.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { batchWorkspaceInvitationBodySchema } from '@/lib/api/contracts/invitations'
+import { authenticatedPerson, turnSubject } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   orgContext: vi.fn(),
@@ -169,7 +170,7 @@ describe('invitation batch application boundary', () => {
     })
     expect(mocks.workspaceContext).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        inviterId: 'admin-user',
+        inviter: turnSubject({ userId: 'admin-user', userIsActing }),
         auditActor: expect.objectContaining(auditActor),
       })
     )
@@ -271,10 +272,9 @@ describe('invitation batch application boundary', () => {
       })
       expect(mocks.workspaceSend).toHaveBeenCalledTimes(1)
       expect(mocks.config).toHaveBeenLastCalledWith(
-        'admin-user',
+        authenticatedPerson('admin-user'),
         'workspace',
         'org-target',
-        { grants: true },
         db
       )
     })
@@ -293,7 +293,7 @@ describe('invitation batch application boundary', () => {
         mocks.workspaceSend.mockImplementationOnce(
           async (input: Parameters<typeof createWorkspaceInvitation>[0]) => {
             mocks.config.mockImplementation(
-              async (_user, _workspace, _organization, _options, executor) =>
+              async (_subject, _workspace, _organization, executor) =>
                 executor === tx ? { ...DEFAULT_PERMISSION_GROUP_CONFIG, ...restriction } : null
             )
             expect(input.validateLockedWorkspace).toBeTypeOf('function')
@@ -322,10 +322,9 @@ describe('invitation batch application boundary', () => {
           { forUpdate: true }
         )
         expect(mocks.config).toHaveBeenLastCalledWith(
-          'admin-user',
+          authenticatedPerson('admin-user'),
           'workspace',
           'org-target',
-          { grants: true },
           tx
         )
       }

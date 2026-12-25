@@ -27,6 +27,7 @@ import { readOrganizationMemberWorkspacePresence } from '@/lib/organizations/que
 import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import {
   getUserPermissionConfigForOrganization,
   isOrganizationPermissionRegimeActive,
@@ -149,7 +150,7 @@ async function resolveOrganizationSurfaceContext(
     governanceActive,
     memberWorkspacePresence,
   ] = await Promise.all([
-    getUserPermissionConfigForOrganization(organizationId, userId),
+    getUserPermissionConfigForOrganization(organizationId, authenticatedPerson(userId)),
     db
       .select({ memberCount: count() })
       .from(member)

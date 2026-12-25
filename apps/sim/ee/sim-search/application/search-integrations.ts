@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { requirePrincipalSubjectUserId, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
+import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   credential,
@@ -45,6 +45,7 @@ import { supportsLiveSearchMode } from '@/lib/knowledge/search/live-provider-cat
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { callerSubject } from '@/lib/permission-groups/governed-subject'
 import { getConnectorMeta } from '@/connectors/registry'
 import {
   addOrganizationSearchMcpProvider,
@@ -222,7 +223,7 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
       if (
         await isOrganizationCapabilityWithheld(
           context.organizationId,
-          resolvePrincipalSubjectUserId(principal) ?? null,
+          callerSubject(principal),
           'integrations.manage'
         )
       )

@@ -7,6 +7,7 @@ import {
   permissionGroupsResolveMockFns,
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   read: vi.fn(),
@@ -75,7 +76,7 @@ describe('Generic Secrets authorization', () => {
       queueTableRows(member, [{ role }])
       await saveOrganizationSecrets.execute({ principal, input: { ...input, remove: [] } })
       expect(mocks.save).toHaveBeenCalledWith(
-        { organizationId: 'org', userId: 'actor', role, grants: true },
+        { organizationId: 'org', userId: 'actor', role, subject: authenticatedPerson('actor') },
         { id: 'source', mode: 'organization' },
         { upsert: { TOKEN: 'new-secret' }, remove: [] }
       )
@@ -196,7 +197,12 @@ describe('Generic Secrets authorization', () => {
       input: { organizationId: 'org', names: ['TOKEN', 'TOKEN'] },
     })
     expect(mocks.mount).toHaveBeenCalledWith(
-      { organizationId: 'org', userId: 'actor', role: 'member', grants: true },
+      {
+        organizationId: 'org',
+        userId: 'actor',
+        role: 'member',
+        subject: authenticatedPerson('actor'),
+      },
       ['TOKEN']
     )
     queueTableRows(member, [])

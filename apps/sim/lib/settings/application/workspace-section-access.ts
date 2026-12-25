@@ -18,6 +18,7 @@ import {
   type BooleanPermissionGroupConfigKey,
   pageAccessConfig,
 } from '@/lib/permission-groups/features'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { resolveVerifiedUserAccessControlContext } from '@/lib/permission-groups/permission-check'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
 import { isPlatformAdmin } from '@/lib/permissions/super-user'
@@ -48,14 +49,10 @@ async function authorizeWorkspaceSection(
   if (section === 'requests' && !workspace.organizationId) {
     return { allowed: false, disposition: 'redirect-general' }
   }
+  const person = authenticatedPerson(input.userId)
   const [accessControl, forksAvailable, customBlocksAvailable] = await Promise.all([
     workspaceSectionUsesPermissionConfig(section)
-      ? resolveVerifiedUserAccessControlContext(
-          input.userId,
-          input.workspaceId,
-          workspace.organizationId,
-          { grants: true }
-        )
+      ? resolveVerifiedUserAccessControlContext(person, input.workspaceId, workspace.organizationId)
       : null,
     section === 'forks' ? isForkingAvailableForWorkspace(workspace.organizationId) : false,
     section === 'custom-blocks' && workspace.organizationId
@@ -68,7 +65,7 @@ async function authorizeWorkspaceSection(
     section === 'api-keys' &&
     accessControl?.config?.hideApiKeysTab === true &&
     workspace.organizationId !== null &&
-    (await managesOwnPersonalKeys(input.userId, workspace.organizationId))
+    (await managesOwnPersonalKeys(person, workspace.organizationId))
   const navigationOptions = {
     permission,
     permissionConfig: pageAccessConfig(accessControl?.config, managesPersonalApiKeys) ?? {},

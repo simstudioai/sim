@@ -18,7 +18,7 @@ import type {
 } from '@/lib/mothership/generated/memory-notes-access'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
 import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capability-error'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject, standInPerson } from '@/lib/permission-groups/governed-subject'
 import { loadProjectAccess } from '@/lib/projects/application/authorization'
 import {
   requireCurrentCopilotProjectInvocation,
@@ -76,13 +76,10 @@ async function workspaceAccess(tx: DbTransaction, principal: MemoryPrincipal, wo
   if (!target) throw new OrchestrationError('not_found', 'Workspace not found')
   const permission = await requireCurrentHumanRole(userId, target, 'read', { executor: tx })
   await assertWorkspaceCapability(
-    userId,
+    principalSubject(principal, userId),
     workspaceId,
     'copilot.use',
-    {
-      grants: principalHoldsGrants(principal, userId),
-      organizationId: target.workspaceOrganizationId,
-    },
+    { organizationId: target.workspaceOrganizationId },
     tx
   )
   return { target, sharedMutation: permissionSatisfies(permission, 'write') }
@@ -111,7 +108,7 @@ async function projectAccess(
     tx,
     {
       subjectUserId: principal.subjectUserId,
-      userIsActing: principalHoldsGrants(principal, principal.subjectUserId),
+      userIsActing: principalSubject(principal, principal.subjectUserId).isActing,
       invocation: { kind: 'chat', chatId },
     },
     access,
@@ -126,7 +123,13 @@ async function projectAccess(
        * The worker reports no turn identity, so a shared write counts no grants: a stand-in turn
        * must not borrow its user's Files grant.
        */
-      await requireProjectFileOwnerCapabilities(tx, principal, access, 'files.use', false)
+      await requireProjectFileOwnerCapabilities(
+        tx,
+        principal,
+        access,
+        'files.use',
+        standInPerson(principal.subjectUserId)
+      )
     } catch (error) {
       if (!(error instanceof PermissionGroupCapabilityError)) throw error
       sharedMutation = false

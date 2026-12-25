@@ -20,6 +20,7 @@ import {
   workspaceUploadsMockFns,
 } from '@sim/testing/mocks/workspace-uploads.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { standInPerson } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   loadWorkflow: vi.fn(),
@@ -241,7 +242,7 @@ describe('executeMcpToolUseCase', () => {
     })
 
     expect(mocks.assertPermissionsAllowed).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'execution-actor' })
+      expect.objectContaining({ subject: standInPerson('execution-actor') })
     )
     expect(mocks.discoverServerTools.mock.calls[0][0]).toBe('execution-actor')
   })
@@ -267,7 +268,7 @@ describe('executeMcpToolUseCase', () => {
     })
 
     expect(mocks.assertPermissionsAllowed).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user-1' })
+      expect.objectContaining({ subject: standInPerson('user-1') })
     )
   })
 

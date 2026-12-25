@@ -36,6 +36,7 @@ import {
   WORKFLOW_RUN_WAIT_TIMEOUT_CAPABILITY,
   WORKFLOW_TOOL_WAIT_TIMEOUT_CAPABILITY,
 } from '@/lib/mothership/generated/protocol'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { searchUsersV2Tool } from '@/tools/github/search_users'
 import { gmailListLabelsV2Tool } from '@/tools/gmail/list_labels'
 import { getToolMetadata } from '@/tools/metadata'
@@ -214,7 +215,7 @@ describe('buildIntegrationToolSchemas', () => {
   it('emits executeLocally for dynamic client tools only', async () => {
     mockGetHighestPrioritySubscription.mockResolvedValue({ plan: 'pro', status: 'active' })
 
-    const toolSchemas = await buildIntegrationToolSchemas('user-client', { grants: true })
+    const toolSchemas = await buildIntegrationToolSchemas(authenticatedPerson('user-client'), {})
     const gmailTool = toolSchemas.find((tool) => tool.name === 'gmail_send')
     const runTool = toolSchemas.find((tool) => tool.name === 'run_workflow')
 
@@ -228,9 +229,10 @@ describe('buildIntegrationToolSchemas', () => {
       return blockType !== 'gmail'
     })
 
-    const toolSchemas = await buildIntegrationToolSchemas('user-deployment-filter', {
-      grants: true,
-    })
+    const toolSchemas = await buildIntegrationToolSchemas(
+      authenticatedPerson('user-deployment-filter'),
+      {}
+    )
 
     expect(toolSchemas.some((tool) => tool.name === 'gmail_send')).toBe(false)
     expect(toolSchemas.some((tool) => tool.name === 'brandfetch_search')).toBe(true)
@@ -244,8 +246,8 @@ describe('buildIntegrationToolSchemas', () => {
     envFlagsMockFns.getAllowedIntegrationsFromEnv.mockReturnValue(['brandfetch'])
 
     const toolSchemas = await buildIntegrationToolSchemas(
-      'user-intersection',
-      { schemaSurface: 'copilot', grants: true },
+      authenticatedPerson('user-intersection'),
+      { schemaSurface: 'copilot' },
       'workspace-1'
     )
 
@@ -259,9 +261,10 @@ describe('buildIntegrationToolSchemas', () => {
       (providerId: string) => providerId !== 'google-email'
     )
 
-    const toolSchemas = await buildIntegrationToolSchemas('user-limited-integration', {
-      grants: true,
-    })
+    const toolSchemas = await buildIntegrationToolSchemas(
+      authenticatedPerson('user-limited-integration'),
+      {}
+    )
     const gmailTool = toolSchemas.find((tool) => tool.name === 'gmail_send')
 
     expect(gmailTool).toBeDefined()
@@ -273,8 +276,8 @@ describe('buildIntegrationToolSchemas', () => {
 
     await expect(
       buildIntegrationToolSchemas(
-        'user-permission-error',
-        { schemaSurface: 'copilot', grants: true },
+        authenticatedPerson('user-permission-error'),
+        { schemaSurface: 'copilot' },
         'workspace-1'
       )
     ).rejects.toThrow('permission backend unavailable')
@@ -286,18 +289,18 @@ describe('buildIntegrationToolSchemas', () => {
     mockGetUserPermissionConfig.mockResolvedValueOnce({ allowedIntegrations: ['gmail'] })
 
     await buildIntegrationToolSchemas(
-      'user-a',
-      { schemaSurface: 'copilot', grants: true },
+      authenticatedPerson('user-a'),
+      { schemaSurface: 'copilot' },
       'workspace-a'
     )
     await buildIntegrationToolSchemas(
-      'user-b',
-      { schemaSurface: 'copilot', grants: true },
+      authenticatedPerson('user-b'),
+      { schemaSurface: 'copilot' },
       'workspace-b'
     )
     await buildIntegrationToolSchemas(
-      'user-b',
-      { schemaSurface: 'copilot', grants: true },
+      authenticatedPerson('user-b'),
+      { schemaSurface: 'copilot' },
       'workspace-b'
     )
 
@@ -311,7 +314,7 @@ describe('buildIntegrationToolSchemas', () => {
       properties: { recipients: { type: 'array', items: { type: 'string' } } },
       required: ['recipients'],
     })
-    const first = await buildIntegrationToolSchemas('user-mutating', { grants: true })
+    const first = await buildIntegrationToolSchemas(authenticatedPerson('user-mutating'), {})
     first.push({ name: 'mcp-private-tool', description: '', input_schema: {} })
     expect(() => {
       ;(first[0].input_schema.properties as Record<string, unknown>).recipients = { type: 'number' }
@@ -321,7 +324,7 @@ describe('buildIntegrationToolSchemas', () => {
       first[0].description = 'forged'
     }).toThrow(TypeError)
 
-    const second = await buildIntegrationToolSchemas('user-reading', { grants: true })
+    const second = await buildIntegrationToolSchemas(authenticatedPerson('user-reading'), {})
     expect(second.map((tool) => tool.name)).toEqual([
       'gmail_send',
       'brandfetch_search',
@@ -342,9 +345,9 @@ describe('buildIntegrationToolSchemas', () => {
     const describeGmail = (tools: Array<{ name: string; description: string }>) =>
       tools.find((tool) => tool.name === 'gmail_send')?.description ?? ''
 
-    const free = await buildIntegrationToolSchemas('free-user', { grants: true })
-    const paid = await buildIntegrationToolSchemas('paid-user', { grants: true })
-    const freeAgain = await buildIntegrationToolSchemas('free-user', { grants: true })
+    const free = await buildIntegrationToolSchemas(authenticatedPerson('free-user'), {})
+    const paid = await buildIntegrationToolSchemas(authenticatedPerson('paid-user'), {})
+    const freeAgain = await buildIntegrationToolSchemas(authenticatedPerson('free-user'), {})
 
     expect(describeGmail(free)).toContain(tagline)
     expect(describeGmail(paid)).not.toContain(tagline)
@@ -358,13 +361,13 @@ describe('buildIntegrationToolSchemas', () => {
       .mockResolvedValueOnce(null)
 
     const restricted = await buildIntegrationToolSchemas(
-      'restricted-user',
-      { schemaSurface: 'copilot', grants: true },
+      authenticatedPerson('restricted-user'),
+      { schemaSurface: 'copilot' },
       'workspace-shared'
     )
     const unrestricted = await buildIntegrationToolSchemas(
-      'open-user',
-      { schemaSurface: 'copilot', grants: true },
+      authenticatedPerson('open-user'),
+      { schemaSurface: 'copilot' },
       'workspace-shared'
     )
 
@@ -375,7 +378,7 @@ describe('buildIntegrationToolSchemas', () => {
   it('coalesces simultaneous catalog builds', async () => {
     const catalogs = await Promise.all(
       Array.from({ length: 20 }, () =>
-        buildIntegrationToolSchemas('concurrent-user', { grants: true })
+        buildIntegrationToolSchemas(authenticatedPerson('concurrent-user'), {})
       )
     )
     expect(mockGetHighestPrioritySubscription).toHaveBeenCalledTimes(1)
@@ -387,21 +390,21 @@ describe('buildIntegrationToolSchemas', () => {
     mockCreateUserToolSchema.mockImplementationOnce(() => {
       throw new Error('invalid tool schema')
     })
-    await expect(buildIntegrationToolSchemas('schema-failure', { grants: true })).rejects.toThrow(
-      'invalid tool schema'
-    )
-    const recovered = await buildIntegrationToolSchemas('schema-failure', { grants: true })
+    await expect(
+      buildIntegrationToolSchemas(authenticatedPerson('schema-failure'), {})
+    ).rejects.toThrow('invalid tool schema')
+    const recovered = await buildIntegrationToolSchemas(authenticatedPerson('schema-failure'), {})
     expect(recovered).toHaveLength(3)
   })
 
   it('propagates subscription failures without caching a guessed catalog', async () => {
     mockGetHighestPrioritySubscription.mockRejectedValueOnce(new Error('billing unavailable'))
     await expect(
-      buildIntegrationToolSchemas('subscription-failure', { grants: true })
+      buildIntegrationToolSchemas(authenticatedPerson('subscription-failure'), {})
     ).rejects.toThrow('billing unavailable')
     expect(mockCreateUserToolSchema).not.toHaveBeenCalled()
     expect(
-      await buildIntegrationToolSchemas('subscription-failure', { grants: true })
+      await buildIntegrationToolSchemas(authenticatedPerson('subscription-failure'), {})
     ).toHaveLength(3)
   })
 
@@ -410,8 +413,8 @@ describe('buildIntegrationToolSchemas', () => {
     mockGetUserPermissionConfig.mockResolvedValue({ allowedIntegrations: null, deniedTools: [] })
 
     const before = await buildIntegrationToolSchemas(
-      'user-policy',
-      { schemaSurface: 'copilot', grants: true },
+      authenticatedPerson('user-policy'),
+      { schemaSurface: 'copilot' },
       'workspace-policy'
     )
     expect(before.map((tool) => tool.name)).toContain('gmail_send')
@@ -424,8 +427,8 @@ describe('buildIntegrationToolSchemas', () => {
     })
 
     const after = await buildIntegrationToolSchemas(
-      'user-policy',
-      { schemaSurface: 'copilot', grants: true },
+      authenticatedPerson('user-policy'),
+      { schemaSurface: 'copilot' },
       'workspace-policy'
     )
     expect(after.map((tool) => tool.name)).not.toContain('gmail_send')
@@ -772,11 +775,10 @@ describe('Assistant payload', () => {
     ])
     const actualParams = await vi.importActual<typeof import('@/tools/params')>('@/tools/params')
     mockCreateUserToolSchema.mockImplementationOnce(actualParams.createUserToolSchema)
-    const tools = await buildIntegrationToolSchemas('github-live-person', {
+    const tools = await buildIntegrationToolSchemas(authenticatedPerson('github-live-person'), {
       schemaSurface: 'copilot',
       personalAccountsOnly: true,
       organizationId: 'org',
-      grants: true,
     })
     expect(tools).toHaveLength(1)
     expect(tools[0]).toMatchObject({
@@ -787,11 +789,10 @@ describe('Assistant payload', () => {
     expect(tools[0].input_schema.properties).not.toHaveProperty('apiKey')
     mockSearchApprovals.mockResolvedValue(new Map([['github', false]]))
     expect(
-      await buildIntegrationToolSchemas('github-live-person', {
+      await buildIntegrationToolSchemas(authenticatedPerson('github-live-person'), {
         schemaSurface: 'copilot',
         personalAccountsOnly: true,
         organizationId: 'org',
-        grants: true,
       })
     ).toEqual([])
   })
@@ -812,15 +813,14 @@ describe('Assistant payload', () => {
       schemaSurface: 'copilot' as const,
       personalAccountsOnly: true,
       organizationId: 'org',
-      grants: true,
     }
-    const approved = await buildIntegrationToolSchemas('person', options)
+    const approved = await buildIntegrationToolSchemas(authenticatedPerson('person'), options)
     expect(approved.map((tool) => tool.name)).toEqual(['gmail_list_labels_v2'])
     mockSearchApprovals.mockResolvedValue(new Map([['gmail', false]]))
-    expect(await buildIntegrationToolSchemas('person', options)).toEqual([])
+    expect(await buildIntegrationToolSchemas(authenticatedPerson('person'), options)).toEqual([])
     mockSearchApprovals.mockResolvedValue(new Map([['gmail', true]]))
     mockGetUserPermissionConfig.mockResolvedValue({ hideIntegrationsTab: true })
-    expect(await buildIntegrationToolSchemas('person', options)).toEqual([])
+    expect(await buildIntegrationToolSchemas(authenticatedPerson('person'), options)).toEqual([])
   })
   it('sends prepared organization images as model-readable attachments without workspace tracking', async () => {
     mockTrackChatUpload.mockClear()

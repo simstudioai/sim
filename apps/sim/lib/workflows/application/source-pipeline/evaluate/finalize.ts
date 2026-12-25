@@ -244,7 +244,7 @@ export async function finalizePlan(
     {
       workflowId: scope.workflowId,
       workspaceId: scope.workspaceId,
-      subjectUserId: scope.subjectUserId,
+      subjectUserId: scope.subject.userId,
     },
     { declaredTables: declaredTableSchemas(pending), iterationScope: false }
   )

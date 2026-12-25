@@ -24,6 +24,7 @@ import {
 import { asyncJobsMock, asyncJobsMockFns } from '@sim/testing/mocks/async-jobs.mock'
 import { traceStoreMock, traceStoreMockFns } from '@sim/testing/mocks/trace-store.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson, NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
 
@@ -80,7 +81,7 @@ function readRun(viewerUserId: string | null | undefined) {
     selectedOutputs: [BLOCK_ID],
     workspaceId: 'workspace-1',
     workspaceOrganizationId: 'organization-1',
-    viewer: viewerUserId == null ? viewerUserId : { userId: viewerUserId, grants: true },
+    viewer: viewerUserId == null ? viewerUserId : authenticatedPerson(viewerUserId),
   })
 }
 
@@ -137,7 +138,7 @@ function readProjectedRun(viewerUserId: string | null | undefined, selectedOutpu
     selectedOutputs,
     workspaceId: 'workspace-1',
     workspaceOrganizationId: 'organization-1',
-    viewer: viewerUserId == null ? viewerUserId : { userId: viewerUserId, grants: true },
+    viewer: viewerUserId == null ? viewerUserId : authenticatedPerson(viewerUserId),
   })
 }
 
@@ -195,15 +196,14 @@ describe('run-detail field projection', () => {
       selectedOutputs: [BLOCK_ID],
       workspaceId: 'workspace-1',
       workspaceOrganizationId: 'organization-1',
-      viewer: { userId: null, grants: false },
+      viewer: NO_PERSON,
     })
 
     expect(status?.cost).toBeNull()
     expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
-      null,
+      NO_PERSON,
       'workspace-1',
-      'organization-1',
-      { grants: false }
+      'organization-1'
     )
   })
 

@@ -21,6 +21,7 @@ import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { createWebhookExecutionPrincipal } from '@/lib/webhooks/execution-principal'
 import { getWorkflowExecutionStatus } from '@/lib/workflows/executor/execution-status'
 import { executeScheduleJob } from '@/background/schedule-execution'
@@ -144,7 +145,7 @@ async function settledOutput(workflowId: string, executionId: string) {
         includeOutput: true,
         selectedOutputs: [],
         workspaceId,
-        viewer: { userId: ownerId, grants: true },
+        viewer: authenticatedPerson(ownerId),
       })
       if (status?.status !== 'completed') {
         throw new Error(`Run ${executionId} has not completed: ${status?.status} ${status?.error}`)

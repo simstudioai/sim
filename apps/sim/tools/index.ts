@@ -96,8 +96,8 @@ import { getInternalToolOperationHandler } from '@/lib/internal/tool-operations/
 import { MAX_TOOL_RESPONSE_BODY_BYTES } from '@/lib/internal/tool-operations/response-limits'
 import {
   type AuthorizedServiceAccountCredential,
-  internalToolHoldsGrants,
   type InternalToolOperationContext,
+  internalToolSubject,
 } from '@/lib/internal/tool-operations/types'
 import { DEFAULT_VISION_MODEL } from '@/lib/internal/vision/schema'
 import { hostedKeyMetrics } from '@/lib/monitoring/metrics'
@@ -116,10 +116,7 @@ import {
 } from '@/lib/mothership/secret-mount-policy'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
-import {
-  governedSubjectHoldsGrants,
-  governedSubjectUserId,
-} from '@/lib/permission-groups/governed-subject'
+import { NO_PERSON, runSubject } from '@/lib/permission-groups/governed-subject'
 import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { assertPermissionsAllowed } from '@/lib/permission-groups/permission-check'
 import type { SentToolWrite } from '@/lib/tool-execution/audit'
@@ -259,16 +256,12 @@ function resolveToolScope(
 function createInternalToolOperationContext(
   context: ExecutionContext
 ): InternalToolOperationContext {
-  const governed = governedSubjectUserId(context.userId, context)
   return {
     workflowId: context.workflowId,
     workspaceId: context.workspaceId,
     executionId: context.executionId,
     userId: context.userId,
-    governedUserId: governed ?? null,
-    governedSubjectHoldsGrants: governed
-      ? governedSubjectHoldsGrants(governed, context, false)
-      : false,
+    governedSubject: runSubject(context.userId, context),
     executorDelegationOrigin: context.executorDelegationOrigin,
     mcpBlockId: context.mcpBlockId,
     copilotToolExecution: context.copilotToolExecution,
@@ -2047,15 +2040,13 @@ async function executeToolImplementation(
       callerWithoutBlock && !scope.workspaceId ? operationContext?.organizationId : undefined
     const toolOwnerBlockTypes =
       callerWithoutBlock && !toolKind ? getBlockTypesByToolName(normalizedToolId) : undefined
-    /** A run decides whose grants count; a call outside one counts its acting person's own. */
-    const grantAuthority = executionContext
-      ? { ctx: executionContext }
+    /** A run decides who its gates are about; a call outside one is about its own user. */
+    const gateSubject = executionContext
+      ? { ctx: executionContext, userId: scope.userId }
       : {
-          grants: Boolean(
-            operationContext &&
-            scope.userId &&
-            internalToolHoldsGrants(operationContext, scope.userId)
-          ),
+          subject: scope.userId
+            ? internalToolSubject(operationContext ?? {}, scope.userId)
+            : NO_PERSON,
         }
 
     // Runs for ALL tools (not just kinded ones) so the per-tool `deniedTools`
@@ -2067,13 +2058,12 @@ async function executeToolImplementation(
       effectiveSignal?.throwIfAborted()
       await assertToolCallPermitted(
         {
-          userId: scope.userId,
+          ...gateSubject,
           workspaceId: scope.workspaceId,
           organizationId: governingOrganizationId,
           toolId: normalizedToolId,
           toolKind,
           toolOwnerBlockTypes,
-          ...grantAuthority,
           signal: effectiveSignal,
         },
         normalizedToolId,
@@ -2178,11 +2168,10 @@ async function executeToolImplementation(
       effectiveSignal?.throwIfAborted()
       await assertToolCallPermitted(
         {
-          userId: scope.userId,
+          ...gateSubject,
           workspaceId: scope.workspaceId,
           model: directModel,
           modelVendor,
-          ...grantAuthority,
           signal: effectiveSignal,
         },
         normalizedToolId,

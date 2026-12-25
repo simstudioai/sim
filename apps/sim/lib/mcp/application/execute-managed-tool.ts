@@ -1,9 +1,9 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { resolvePrincipalSubject } from '@sim/auth/principal'
 import {
-  capabilityGovernedPrincipalSubject,
   defineAuthorizedWorkspaceUseCase,
   recordProjectedUseCaseAuditEntries,
+  startedWorkSubject,
 } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { requireCredentialGroupCredentialAccess } from '@/lib/credential-groups/application/authorization'
@@ -73,18 +73,11 @@ export const executeManagedMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
   async authorizeResource({ principal, context, resourcePolicy }) {
     /** Only a run a person stands behind is held to it; unattended runs never were. */
     if (resolvePrincipalSubject(principal)?.kind === 'sim_user') {
-      const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
-        capabilityGovernedPrincipalSubject(principal)
-      if (capabilityGovernedUserId)
-        await assertWorkspaceCapability(
-          capabilityGovernedUserId,
-          context.workspaceId,
-          'integrations.manage',
-          {
-            grants: capabilityGovernedHoldsGrants,
-            organizationId: context.workspaceOrganizationId,
-          }
-        )
+      const subject = startedWorkSubject(principal)
+      if (subject.userId)
+        await assertWorkspaceCapability(subject, context.workspaceId, 'integrations.manage', {
+          organizationId: context.workspaceOrganizationId,
+        })
     }
     await requireCredentialGroupCredentialAccess(principal, context, resourcePolicy)
   },

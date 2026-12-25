@@ -10,6 +10,7 @@ import { preserveProtectedWorkflowBlocks } from '@sim/workflow-types/workflow'
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
+import type { ActingSubject } from '@/lib/permission-groups/governed-subject'
 import {
   assertNoWithheldBlockType,
   type WorkflowPersistGovernance,
@@ -200,19 +201,17 @@ export interface ReplaceWorkflowNormalizedStateInput {
   /** Owner recorded on any custom tool this graph defines. */
   attributedUserId: string
   /**
-   * The human this replace is performed as, or `null` when it is performed as no
+   * Who this replace is performed as, or `NO_PERSON` when it is performed as no
    * human.
    *
    * Deliberately separate from `attributedUserId`, which answers a workspace API
    * key with the workspace's billing owner: attribution is a billing question
    * and fails open here, where this one decides whether a member's own
-   * permission group may store a block type. Required, and `null` spelled out,
+   * permission group may store a block type. Required, and no person spelled out,
    * so an actorless write is a claim the caller made rather than an argument it
    * forgot.
    */
-  subjectUserId: string | null
-  /** Whether `subjectUserId` is the person acting, so their access grants count. */
-  subjectHoldsGrants: boolean
+  subject: ActingSubject
   /**
    * The graph to write, or a reader that produces it.
    *
@@ -289,15 +288,7 @@ export interface ReplaceWorkflowNormalizedStateResult {
 export async function replaceWorkflowNormalizedState(
   input: ReplaceWorkflowNormalizedStateInput
 ): Promise<ReplaceWorkflowNormalizedStateResult> {
-  const {
-    workflowId,
-    workspaceId,
-    attributedUserId,
-    subjectUserId,
-    subjectHoldsGrants,
-    state,
-    requestId,
-  } = input
+  const { workflowId, workspaceId, attributedUserId, subject, state, requestId } = input
 
   /**
    * Hoisted ahead of the transaction even though the shared write checks it
@@ -310,10 +301,7 @@ export async function replaceWorkflowNormalizedState(
    * only by the inner pass.
    */
   if (typeof state !== 'function') {
-    await assertNoWithheldBlockType(
-      { workspaceId, subjectUserId, subjectHoldsGrants },
-      Object.values(state.blocks)
-    )
+    await assertNoWithheldBlockType({ workspaceId, subject }, Object.values(state.blocks))
   }
 
   let preparedState!: PreparedWorkflowState
@@ -371,7 +359,7 @@ export async function replaceWorkflowNormalizedState(
       result = await saveWorkflowToNormalizedTables(
         workflowId,
         workflowState,
-        { workspaceId, subjectUserId, subjectHoldsGrants },
+        { workspaceId, subject },
         tx
       )
     } catch (error) {
@@ -410,7 +398,7 @@ export async function replaceWorkflowNormalizedState(
     warnings.push(
       ...(await persistCustomToolsAfterCommit(
         workflowState,
-        { workspaceId, subjectUserId, subjectHoldsGrants },
+        { workspaceId, subject },
         attributedUserId,
         { requestId, workflowId }
       ))

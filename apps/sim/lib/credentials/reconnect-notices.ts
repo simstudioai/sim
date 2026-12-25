@@ -29,6 +29,7 @@ import {
   isOrganizationCapabilityWithheld,
   isWorkspaceCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
+import { hypotheticalPerson } from '@/lib/permission-groups/governed-subject'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('ConnectionReconnectNotices')
@@ -80,7 +81,13 @@ async function managedReconnectLink(
   if (row.organizationId) {
     const { organizationId } = row
     if (!row.ownerMembership) return null
-    if (await isOrganizationCapabilityWithheld(organizationId, row.ownerId, 'integrations.manage'))
+    if (
+      await isOrganizationCapabilityWithheld(
+        organizationId,
+        hypotheticalPerson(row.ownerId),
+        'integrations.manage'
+      )
+    )
       return null
     if (await isKnowledgeMemberAccessAvailable({ organizationId })) {
       return { url: `${baseUrl}${organizationRoutes(organizationId).integrations}`, providerName }
@@ -201,11 +208,11 @@ async function firstReconnectableCredentialPath(
     if (!access.hasAccess) continue
     if (
       await isWorkspaceCapabilityWithheld(
-        ownerId,
+        /** Notifies the owner when they could reconnect, counting what their grants let them do. */
+        hypotheticalPerson(ownerId),
         candidate.workspaceId,
         'integrations.manage',
-        /** Notifies the owner when they could reconnect, counting what their grants let them do. */
-        { grants: true, organizationId: access.workspace?.organizationId }
+        { organizationId: access.workspace?.organizationId }
       )
     )
       continue

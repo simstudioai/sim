@@ -29,6 +29,7 @@ import {
 } from '@sim/testing/mocks/workflow-deployment-status.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const { mocks } = vi.hoisted(() => {
   return {
@@ -300,9 +301,8 @@ describe('PATCH /api/v2/workflows/[workflowId]/deployment', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ data: { id: 'workflow-1', isPublicApi: true } })
     expect(permissionCheckMockFns.mockValidatePublicApiAllowed).toHaveBeenCalledWith(
-      'user-1',
-      'workspace-1',
-      { grants: true }
+      authenticatedPerson('user-1'),
+      'workspace-1'
     )
     expect(auditMockFns.mockRecordAudit).toHaveBeenCalledTimes(1)
     expect(realtimeNotifyMockFns.mockNotifyWorkflowUpdated).toHaveBeenCalledWith('workflow-1')

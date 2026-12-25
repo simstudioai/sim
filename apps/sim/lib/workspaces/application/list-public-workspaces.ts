@@ -10,7 +10,7 @@ import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { type PersonSubject, principalSubject } from '@/lib/permission-groups/governed-subject'
 import {
   loadOAuthClientRegistration,
   oauthClientDeniedBy,
@@ -71,9 +71,8 @@ async function requirePublicWorkspaceDetail(workspaceId: string): Promise<Public
  * fixed number of reads, as {@link resolvePermissionGroupConfig} resolves one workspace's.
  */
 async function resolveCandidateConfigs(
-  userId: string,
-  candidates: readonly WorkspaceRow[],
-  grants: boolean
+  subject: PersonSubject,
+  candidates: readonly WorkspaceRow[]
 ): Promise<Map<string, PermissionGroupConfig | null>> {
   const byOrganization = new Map<string, string[]>()
   const configs = new Map<string, PermissionGroupConfig | null>()
@@ -88,7 +87,7 @@ async function resolveCandidateConfigs(
   }
   const resolved = await Promise.all(
     [...byOrganization].map(([organizationId, workspaceIds]) =>
-      resolveUserPermissionConfigsForWorkspaces(userId, organizationId, workspaceIds, { grants })
+      resolveUserPermissionConfigsForWorkspaces(subject, organizationId, workspaceIds)
     )
   )
   for (const organizationConfigs of resolved) {
@@ -103,7 +102,7 @@ async function resolveCandidateConfigs(
  * omits what it refuses. Organizations the caller is not a member of are left out.
  */
 async function resolveOwningOrganizationConfigs(
-  userId: string,
+  subject: PersonSubject,
   candidates: readonly WorkspaceRow[]
 ): Promise<Map<string, PermissionGroupConfig | null>> {
   const organizationIds = [
@@ -115,11 +114,11 @@ async function resolveOwningOrganizationConfigs(
     organizationIds.map(async (organizationId) =>
       /** An ungoverned organization allows every app, so it needs no membership or config read. */
       (await isOrganizationPermissionRegimeActive(organizationId)) &&
-      (await readOrganizationRole(userId, organizationId))
+      (await readOrganizationRole(subject.userId, organizationId))
         ? ([
             [
               organizationId,
-              await getEntitledOrganizationPermissionConfig(organizationId, userId, db),
+              await getEntitledOrganizationPermissionConfig(organizationId, subject, db),
             ],
           ] as const)
         : []
@@ -150,15 +149,12 @@ export const listPublicWorkspaces: OperationUseCase<
       }
     }
 
+    const subject = principalSubject(principal, principal.userId)
     const candidates = await listPersonalKeyWorkspaceCandidates(principal.userId)
     const [configs, accountConfigs] = await Promise.all([
-      resolveCandidateConfigs(
-        principal.userId,
-        candidates,
-        principalHoldsGrants(principal, principal.userId)
-      ),
+      resolveCandidateConfigs(subject, candidates),
       principal.kind === 'oauth_access_token'
-        ? resolveOwningOrganizationConfigs(principal.userId, candidates)
+        ? resolveOwningOrganizationConfigs(subject, candidates)
         : new Map<string, PermissionGroupConfig | null>(),
     ])
     /** Read once, and only when some workspace's group or owning organization restricts OAuth apps. */

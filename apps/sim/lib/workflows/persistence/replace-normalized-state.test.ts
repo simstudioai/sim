@@ -6,6 +6,7 @@ import {
 import { and, inArray, ne } from 'drizzle-orm'
 import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const mocks = vi.hoisted(() => ({
   prepare: vi.fn(),
@@ -55,8 +56,7 @@ function input(overrides: Record<string, unknown> = {}) {
     workflowId: 'workflow-1',
     workspaceId: 'workspace-1',
     attributedUserId: 'user-1',
-    subjectUserId: 'user-1',
-    subjectHoldsGrants: true,
+    subject: authenticatedPerson('user-1'),
     state: { blocks: { 'block-1': BLOCK }, edges: [] },
     ...overrides,
   } as Parameters<typeof replaceWorkflowNormalizedState>[0]
@@ -115,7 +115,7 @@ describe('replaceWorkflowNormalizedState', () => {
     expect(mockSave).toHaveBeenCalledWith(
       'workflow-1',
       expect.objectContaining({ blocks: PREPARED.blocks, edges: PREPARED.edges }),
-      { workspaceId: 'workspace-1', subjectUserId: 'user-1', subjectHoldsGrants: true },
+      { workspaceId: 'workspace-1', subject: authenticatedPerson('user-1') },
       expect.anything()
     )
     expect(mocks.prepare).toHaveBeenCalledBefore(mockSave)

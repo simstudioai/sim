@@ -133,10 +133,10 @@ export const shareWidget = defineWorkspaceOperation({
 
 | Helper | Use when |
 |---|---|
-| `assertWorkspaceCapability(userId, workspaceId, cap, organizationId?)` | inside a use case — the thrown `PermissionGroupCapabilityError` is projected to a 403 for you |
-| `isWorkspaceCapabilityWithheld(userId, workspaceId, cap, organizationId?)` | a raw handler rendering its own body — pair with `capabilityRefusal(cap)` |
+| `assertWorkspaceCapability(subject, workspaceId, cap, { organizationId }?)` | inside a use case — the thrown `PermissionGroupCapabilityError` is projected to a 403 for you |
+| `isWorkspaceCapabilityWithheld(subject, workspaceId, cap, { organizationId }?)` | a raw handler rendering its own body — pair with `capabilityRefusal(cap)` |
 | `isOrganizationCapabilityWithheld(organizationId, cap)` | an action naming an organization rather than a workspace |
-| `isCapabilityWithheldForUser(userId, cap, workspaceId?)` (`lib/permission-groups/user-scope.server.ts`) | a user-level act that *may or may not* name a workspace — a personal API key, a CLI device-auth handoff. Resolves the workspace's group when given one, else falls back to the organization's default group rather than going ungoverned. Deliberately outside `capability-assertions.ts`: it reads org membership through the billing graph, and that module is a guarded root of `check:application-graph` |
+| `isCapabilityWithheldForUser(subject, cap, { workspaceId }?)` (`lib/permission-groups/user-scope.server.ts`) | a user-level act that *may or may not* name a workspace — a personal API key, a CLI device-auth handoff. Resolves the workspace's group when given one, else falls back to the organization's default group rather than going ungoverned. Deliberately outside `capability-assertions.ts`: it reads org membership through the billing graph, and that module is a guarded root of `check:application-graph` |
 | `capabilityDeniedBy(cap, config)` | you already hold a resolved config |
 
 Annotate the call site either way:
@@ -156,30 +156,31 @@ Annotate the call site either way:
 
 ```ts
 const RULE = CAPABILITY_RULES['knowledge.connectors']
-if (!userId) return
-const config = await resolvePermissionGroupConfig(userId, workspaceId, undefined)
+const config = await resolvePermissionGroupConfig(subject, workspaceId, organizationId)
 if (config && RULE.deniedBy(config, connectorType)) refuseCapability('knowledge.connectors')
 ```
 
-Always route through `CAPABILITY_RULES` and raise with `refuseCapability` — a config key spelled out inline silently stops denying when renamed, and a hand-written message drifts from the funnel's. `validatePublicFileSharing` and `validateChatDeployAuth` in `lib/permission-groups/permission-check.ts` are the other two examples. Return early on a missing `userId`: a permission group is a membership of users, so an actorless caller resolves none, and throwing there turns a scheduled sync into a 500 instead of a refusal anyone can act on.
+Always route through `CAPABILITY_RULES` and raise with `refuseCapability` — a config key spelled out inline silently stops denying when renamed, and a hand-written message drifts from the funnel's. `validatePublicFileSharing` and `validateChatDeployAuth` in `lib/permission-groups/permission-check.ts` are the other two examples. Pass `NO_PERSON` for an actorless caller rather than returning early: the workspace's group governs it too. `assertConnectorTypeAllowed` returns early only because its operations also run for syncs with no person.
 
 **Genuinely ungoverned** — write `capability: 'none'` with a `// permission-group-exempt: <reason>` comment directly above it (`'none'` is spelled out because an absent field cannot be told apart from an unreviewed one). A good reason names why no key applies *and* why a gate would be wrong: *"the executor's own per-run store; no group key names it, and refusing would fail runs the group allows"*.
 
 ### Surfaces that do not go through the funnel
 
-**Whose group applies — never `userId` off whatever identity is nearest.** Each helper below returns `null` for a caller no group governs (workspace key, internal JWT, executor delegation), and `null` is a *pass*, not a denial.
+**Whose group applies: never a `userId` off whatever identity is nearest.** Every gate takes one `ActingSubject` (`lib/permission-groups/governed-subject.ts`): who the check is about, and whether they are the one acting. A person's access grants count only while they act. `NO_PERSON` is not a pass: the workspace's group still applies, with no one's grants. Only that module's constructors make a subject, so a bare id does not compile.
 
 | You hold | Helper |
 |---|---|
-| `Principal` | `capabilityGovernedPrincipalUserId` (`lib/core/application`) — mirrors the funnel exactly, executor exemption included |
-| v1 `RateLimitResult` | `capabilityGovernedUserId(rateLimit)` (`app/api/v1/middleware.ts`) — branches on `keyType`, never on the presence of `userId` |
-| `TableAccessPrincipal` | `capabilityGovernedUserId(principal)` (`app/api/table/utils.ts`) |
-| `AuthResult` from `checkSessionOrInternalAuth` | `capabilityGovernedAuthUserId` (same file) — an internal JWT's `userId` is the run's actor, a bystander |
+| `Principal` | `callerSubject(principal)`, or `principalSubject(principal, userId)` when the person is already resolved |
+| v1 `RateLimitResult` | `capabilityGovernedSubject(rateLimit)` (`app/api/v1/middleware.ts`): branches on `keyType`, never on the presence of `userId` |
+| `TableAccessPrincipal` | nothing to build: `checkAccess` (`app/api/table/utils.ts`) derives it |
+| `AuthResult` from `checkSessionOrInternalAuth` | `hybridAuthSubject(auth, userId)` (`lib/auth/hybrid.ts`): an internal JWT's `userId` is the run's actor, a bystander |
+| A run's `ExecutionContext` | `runSubject(actorUserId, ctx)` |
+| Fields a job saved | `recordedSubject(record)` |
 
 When the subject is **persisted and read back later** — the table dispatch pipeline stamps it on `table_run_dispatches` / `table_row_executions` so auto-fired cells run under the person the write was gated for — declare it `capabilityGovernedUserId: string | null`, required with an explicit `null` and never optional. An optional field with a fallback lets producers silently use `triggeredByUserId` (an *attribution* naming the billed account) as the subject; making omission a compile error is the whole enforcement. A persisted subject also has a lifecycle: `lib/users/account-deletion.ts` cancels the dispatches stamped with a deleted user.
 
-- **`/api/v1`** authorizes in `app/api/v1/middleware.ts`. Every route threads a `V1RouteCapability` (`StaticPermissionGroupCapability | 'none'`, required and spelled out) whose value must match what its v2 or internal counterpart declares — v1 gets no mapping of its own. `check-capability-subject.ts` audits v1 subjects only; other surfaces rely on the `capabilityGoverned*` helpers.
-- **Raw internal table routes** (`/api/table/**`) share one gate in `checkAccess` (`app/api/table/utils.ts`), whose signature takes a `TableAccessPrincipal` union — `{ kind: 'user'; userId }` or `{ kind: 'workspace_api_key'; keyCreatorUserId }` — so a bare id does not type-check and only the kind that says so skips the gate. `tableAccessPrincipal(rateLimit)` builds it for v1.
+- **`/api/v1`** authorizes in `app/api/v1/middleware.ts`. Every route threads a `V1RouteCapability` (`StaticPermissionGroupCapability | 'none'`, required and spelled out) whose value must match what its v2 or internal counterpart declares — v1 gets no mapping of its own. `check-capability-subject.ts` audits v1 subjects only; other surfaces rely on the helpers above.
+- **Raw internal table routes** (`/api/table/**`) share one gate in `checkAccess` (`app/api/table/utils.ts`), whose signature takes a `TableAccessPrincipal` union — `{ kind: 'user'; subject }` or `{ kind: 'workspace_api_key'; keyCreatorUserId }` — so a bare id does not type-check and only the kind that says so drops the person's grants. `tableAccessPrincipal(rateLimit)` builds it for v1.
 - **The route-wrapper graph.** `withRouteHandler` imports `request-scope.server.ts` and nothing heavier. Import a resolver at the *call site*, never from the wrapper or `lib/core/application` — see Step 6.
 
 ### Leave the action out of every page
@@ -228,7 +229,7 @@ Read the success lines, not the exit codes — compare the counts against the pr
 ```
 ✓ permission-group enforcement: <N> operations declare a capability, <M> capabilities all enforced
 ✅ Application graph clean: <N> roots reach none of <M> forbidden module trees
-check:capability-subject — <N> v1 files, <M> capability subjects resolved through capabilityGovernedUserId.
+check:capability-subject — <N> v1 files, <M> capability subjects resolved through capabilityGovernedSubject.
 ```
 
 The enforcement audit is all-or-nothing — one success line or findings, no migration mode that exits 0 with work outstanding. Because it reads source text it also refuses success when its own parsers come up empty or disagree with each other; if a self-check fires, teach the parsers the new form rather than working around it.

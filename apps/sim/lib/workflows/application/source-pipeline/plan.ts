@@ -276,7 +276,7 @@ export async function planSource(
       storedSourceMeta: loaded.storedSourceMeta,
       catalog,
       envNames: new Set(loaded.envNames),
-      createdBy: loaded.scope.subjectUserId,
+      createdBy: loaded.scope.subject.userId,
       files: submission.files,
       lock: submission.lock,
       ...(submission.pendingResources ? { pendingResources: submission.pendingResources } : {}),

@@ -165,7 +165,7 @@ export async function printWritten(
   const byId = await loadResourceKeyResolver(
     loaded.scope.workspaceId,
     { ids: unresolved },
-    { actorUserId: loaded.scope.subjectUserId, allocate }
+    { actorUserId: loaded.scope.subject.userId, allocate }
   )
   return printPlanned(planned, state, plan.sourceMeta, {
     resources: withFallback(plan.resources, byId),

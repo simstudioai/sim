@@ -7,7 +7,7 @@ import {
   organizationTaskOperations,
   taskOperations,
 } from '@/lib/mothership/tasks/application/operations'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { resolveActiveWorkflowRunApplicationContext } from '@/lib/workflows/application/context'
 import { getWorkflowExecutionStatus } from '@/lib/workflows/executor/execution-status'
 
@@ -27,7 +27,7 @@ export const readWatchedWorkflowStatus = defineAuthorizedChatUseCase({
       throw new OrchestrationError('not_found', 'Run not found')
     const target = context.organizationId
       ? await resolveInvocationWorkspace(
-          { ...context, userIsActing: principalHoldsGrants(principal, context.userId) },
+          { ...context, userIsActing: principalSubject(principal, context.userId).isActing },
           input.workspaceId
         )
       : { workspaceId: context.workspaceId! }
@@ -38,7 +38,7 @@ export const readWatchedWorkflowStatus = defineAuthorizedChatUseCase({
     const result = await getWorkflowExecutionStatus({
       workflowId: run.workflowId,
       workspaceId: target.workspaceId,
-      viewer: { userId: context.userId, grants: principalHoldsGrants(principal, context.userId) },
+      viewer: principalSubject(principal, context.userId),
       executionId: run.runId,
       includeOutput: false,
       selectedOutputs: [],

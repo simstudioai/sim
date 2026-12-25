@@ -3,6 +3,7 @@ import {
   permissionGroupsResolveMockFns,
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson, NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 
@@ -13,7 +14,7 @@ import {
 
 const mockGetUserPermissionConfig = permissionGroupsResolveMockFns.mockGetUserPermissionConfig
 
-const PARAMS = { userId: 'user-1', workspaceId: 'workspace-1' }
+const PARAMS = { subject: authenticatedPerson('user-1'), workspaceId: 'workspace-1' }
 
 describe('findWithheldBlockType', () => {
   beforeEach(() => {
@@ -23,7 +24,6 @@ describe('findWithheldBlockType', () => {
   it('permits every block type when no permission group governs the workspace', async () => {
     await expect(
       findWithheldBlockType({
-        grants: true,
         ...PARAMS,
         blocks: [{ type: 'gmail' }, { type: 'slack' }],
       })
@@ -35,7 +35,6 @@ describe('findWithheldBlockType', () => {
 
     await expect(
       findWithheldBlockType({
-        grants: true,
         ...PARAMS,
         blocks: [{ type: 'slack' }, { type: 'gmail' }, { type: 'notion' }],
       })
@@ -52,7 +51,6 @@ describe('findWithheldBlockType', () => {
 
     await expect(
       findWithheldBlockType({
-        grants: true,
         ...PARAMS,
         blocks: [{ type: 'loop' }, { type: 'parallel' }, { type: 'slack' }],
       })
@@ -67,22 +65,16 @@ describe('assertNoWithheldBlockType', () => {
 
   it("refuses a keyless writer the workspace's group withholds, with no one's grants", async () => {
     await expect(
-      assertNoWithheldBlockType(
-        { workspaceId: 'workspace-1', subjectUserId: null, subjectHoldsGrants: false },
-        [{ type: 'gmail' }]
-      )
+      assertNoWithheldBlockType({ workspaceId: 'workspace-1', subject: NO_PERSON }, [
+        { type: 'gmail' },
+      ])
     ).rejects.toMatchObject({ code: 'forbidden' })
-    expect(mockGetUserPermissionConfig).toHaveBeenCalledWith(null, 'workspace-1', {
-      grants: false,
-    })
+    expect(mockGetUserPermissionConfig).toHaveBeenCalledWith(NO_PERSON, 'workspace-1', undefined)
   })
 
   it('does not judge a platform write, which names no workspace', async () => {
     await expect(
-      assertNoWithheldBlockType(
-        { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false },
-        [{ type: 'gmail' }]
-      )
+      assertNoWithheldBlockType({ workspaceId: null, subject: NO_PERSON }, [{ type: 'gmail' }])
     ).resolves.toBeUndefined()
     expect(mockGetUserPermissionConfig).not.toHaveBeenCalled()
   })

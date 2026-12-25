@@ -4,7 +4,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { CAPABILITY_RULES, refuseCapability } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { requireCallerSubject } from '@/lib/permission-groups/governed-subject'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import type {
   ProjectFileAuthorizationContext,
@@ -34,27 +34,15 @@ async function resolveProjectFileSharePolicy(
   context: ProjectFileAuthorizationContext,
   tx: DbTransaction
 ): Promise<ProjectFileSharePolicy> {
-  const userId = requirePrincipalSubjectUserId(principal)
+  const subject = requireCallerSubject(principal)
   const configs: Awaited<ReturnType<typeof resolvePermissionGroupConfig>>[] = []
   for (const workspaceId of context.visibleWorkspaceIds) {
     configs.push(
-      await resolvePermissionGroupConfig(
-        userId,
-        workspaceId,
-        context.organizationId,
-        { grants: principalHoldsGrants(principal, userId) },
-        tx
-      )
+      await resolvePermissionGroupConfig(subject, workspaceId, context.organizationId, tx)
     )
   }
   if (configs.length === 0 && context.organizationId)
-    configs.push(
-      await getUserPermissionConfigForOrganization(
-        context.organizationId,
-        principalHoldsGrants(principal, userId) ? userId : null,
-        tx
-      )
-    )
+    configs.push(await getUserPermissionConfigForOrganization(context.organizationId, subject, tx))
   const modes = ['public', 'password', 'email', 'sso'] as const
   return {
     canPublish: configs.every(

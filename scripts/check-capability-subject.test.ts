@@ -6,10 +6,8 @@ const MIDDLEWARE = 'apps/sim/app/api/v1/middleware.ts'
 
 describe('assertion B — a v1 route may not decide a capability for itself', () => {
   /**
-   * The user-global resolver takes a bare `userId` and falls back to the
-   * organization's default group, so a route reaching for it is one property
-   * access away from `rateLimit.userId` — the key's creator. It was absent from
-   * the module list, which is exactly the shape of gap that passes in silence.
+   * The user-global resolver falls back to the organization's default group, so a
+   * route reaching for it can ask about `rateLimit.userId`, the key's creator.
    */
   it('reports a route that imports the user-global resolver directly', () => {
     const { findings } = auditSource(
@@ -31,11 +29,11 @@ describe('assertion B — a v1 route may not decide a capability for itself', ()
   })
 })
 
-describe('assertion C — the subject came from capabilityGovernedUserId', () => {
+describe('assertion C — the subject came from capabilityGovernedSubject', () => {
   it('reports the key creator read straight off the rate-limit result', () => {
     const { findings, sinks } = auditSource(
       MIDDLEWARE,
-      "await isWorkspaceCapabilityWithheld(rateLimit.userId, workspaceId, 'personal_api_key.use')\n"
+      "await isWorkspaceCapabilityWithheld(authenticatedPerson(rateLimit.userId), workspaceId, 'personal_api_key.use')\n"
     )
 
     expect(sinks).toBe(0)
@@ -54,7 +52,7 @@ describe('assertion C — the two renames that made it a no-op', () => {
       MIDDLEWARE,
       [
         "import { assertWorkspaceCapability as assertCap } from '@/lib/permission-groups/capability-assertions'",
-        "await assertCap(rateLimit.userId, workspaceId, 'tables.use')",
+        "await assertCap(authenticatedPerson(rateLimit.userId), workspaceId, 'tables.use')",
       ].join('\n')
     )
 
@@ -67,8 +65,8 @@ describe('assertion C — the two renames that made it a no-op', () => {
     const { findings } = auditSource(
       'apps/sim/app/api/v1/logs/route.ts',
       [
-        'function capabilityGovernedUserId(rateLimit) { return rateLimit.userId }',
-        "await isWorkspaceCapabilityWithheld(capabilityGovernedUserId(rateLimit), ws, 'tables.use')",
+        'function capabilityGovernedSubject(rateLimit) { return authenticatedPerson(rateLimit.userId) }',
+        "await isWorkspaceCapabilityWithheld(capabilityGovernedSubject(rateLimit), ws, 'tables.use')",
       ].join('\n')
     )
 
@@ -83,38 +81,55 @@ describe('assertion A — the name the audit is written in terms of', () => {
   })
 })
 
-describe('assertion C — a fallback welded to the governed subject', () => {
-  /**
-   * The verified evasion. `capabilityGovernedUserId(rateLimit) ?? …` is what a
-   * reviewer writes when the governed subject's `null` reads as a gap rather
-   * than an answer: it satisfies the prefix match, it reintroduces the
-   * key-creator substitution verbatim, and before this assertion it INCREMENTED
-   * the liveness counter — the audit reported itself more alive for the evasion.
-   */
-  it('reports a nullish fallback on an inline governed call, and does not count it', () => {
-    const { findings, sinks } = auditSource(
-      ROUTE,
-      'const withheld = await isWorkspaceCapabilityWithheld(\n' +
-        '  capabilityGovernedUserId(rateLimit) ?? requireRateLimitUserId(rateLimit),\n' +
-        "  workspaceId,\n  'tables.use'\n)\n"
-    )
+describe('assertion C — nothing is applied to the governed subject', () => {
+  const FILLED =
+    'capabilityGovernedSubject(rateLimit).userId ? person : authenticatedPerson(rateLimit.userId)'
+
+  it.each([
+    ['inline', `await isWorkspaceCapabilityWithheld(${FILLED}, workspaceId, 'tables.use')`, 1],
+    [
+      'through a local',
+      `const subject = ${FILLED}\nawait isWorkspaceCapabilityWithheld(subject, ws, 'tables.use')`,
+      2,
+    ],
+    [
+      'with a nullish fallback',
+      "await isWorkspaceCapabilityWithheld(capabilityGovernedSubject(rateLimit) ?? creator, ws, 'tables.use')",
+      1,
+    ],
+    [
+      'after a parenthesis inside a string',
+      "await isWorkspaceCapabilityWithheld(capabilityGovernedSubject({ ...r, error: '(' }).isActing && governed || authenticatedPerson(r.userId.replace(')', '')), ws, 'tables.use')",
+      1,
+    ],
+    [
+      'through a local, after a parenthesis inside a string',
+      "const subject = capabilityGovernedSubject({ ...r, error: '(' }).isActing && governed || authenticatedPerson(r.userId.replace(')', ''))\nawait isWorkspaceCapabilityWithheld(subject, ws, 'tables.use')",
+      1,
+    ],
+  ])('reports the key creator filled in %s, and does not count it', (_form, source, expected) => {
+    const { findings, sinks } = auditSource(ROUTE, source)
 
     expect(sinks).toBe(0)
-    expect(findings).toHaveLength(1)
-    expect(findings[0].message).toContain('falls back when')
+    expect(findings).toHaveLength(expected)
   })
 
-  /**
-   * A `??` inside a nested argument list is not a fallback applied to the
-   * subject, so the depth tracking has to survive one.
-   */
-  it('does not mistake a nested ?? inside the governed call for a fallback', () => {
+  it('counts the governed call, whatever its own arguments hold', () => {
     const { findings, sinks } = auditSource(
       ROUTE,
-      "await isWorkspaceCapabilityWithheld(capabilityGovernedUserId(rateLimit ?? auth), workspaceId, 'tables.use')\n"
+      "await isWorkspaceCapabilityWithheld(capabilityGovernedSubject(rateLimit ?? auth), workspaceId, 'tables.use')\n"
     )
 
     expect(findings).toEqual([])
     expect(sinks).toBe(1)
   })
+})
+
+it('reads the subject of an organization lookup, not its organization id', () => {
+  const { sinks } = auditSource(
+    MIDDLEWARE,
+    'await getUserPermissionConfigForOrganization(organizationId, capabilityGovernedSubject(rateLimit))'
+  )
+
+  expect(sinks).toBe(1)
 })

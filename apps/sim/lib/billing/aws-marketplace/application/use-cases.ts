@@ -265,11 +265,10 @@ export const linkAwsMarketplaceLicense = defineAuthorizedOrganizationUseCase({
       requireNotOverruled(locked, verification.verifiedAt)
       // Holds the admin's membership until commit, so a concurrent demotion waits for the link.
       await requireOrganizationSubjectMembership(
-        context.userId,
+        context.subject,
         input.organizationId,
         'admin',
         'none',
-        true,
         undefined,
         { executor: tx, forShare: true }
       )

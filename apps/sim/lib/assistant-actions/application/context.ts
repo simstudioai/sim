@@ -26,16 +26,18 @@ import { SIM_TOOL_EXECUTION_VERSION } from '@/lib/mothership/async-runs/lifecycl
 import { TERMINAL_RUN_STATUSES } from '@/lib/mothership/async-runs/repository'
 import { providerIdsForService } from '@/lib/oauth/utils'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { acquirePermissionGroupOrgReadLock } from '@/lib/permission-groups/locks'
 
 /** The same visible operation catalog governs settings and execution admission. */
 export async function loadAssistantAccountPolicyContext(
   scope: AssistantToolPermissionScope,
+  subject: PersonSubject,
   executor: DbOrTx = db
 ) {
   const account = await loadAssistantAccount(scope, executor)
   if (!account) throw new OrchestrationError('not_found', 'Connected account not found')
-  const catalog = await loadAssistantIntegrationTools(scope, executor)
+  const catalog = await loadAssistantIntegrationTools(scope.organizationId, subject, executor)
   const tools = catalog.tools.filter(
     ({ config: tool }) =>
       tool.oauth && providerIdsForService(tool.oauth.provider).includes(account.providerId)
@@ -102,12 +104,14 @@ export async function requireAssistantRun(
 
 export async function resolveAssistantActionPolicy(
   scope: AssistantToolPermissionScope,
+  subject: PersonSubject,
   input: { toolId: string; args: Record<string, unknown> },
   executor: DbOrTx = db
 ) {
   const binding = resolveAssistantActionBinding(input.toolId, input.args)
   const { account, tools, canAutoApprove } = await loadAssistantAccountPolicyContext(
     scope,
+    subject,
     executor
   )
   const tool = tools.find((entry) => entry.toolId === input.toolId)?.config

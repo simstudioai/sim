@@ -215,7 +215,9 @@ export const getOrganizationAccountsSettings = defineOrganizationAccountsUseCase
           })
         : [],
       availableProviders: listConfiguredCredentialGroupProviders(),
-      assistantProviders: (await loadAssistantIntegrationTools(context)).providers,
+      assistantProviders: (
+        await loadAssistantIntegrationTools(context.organizationId, context.subject)
+      ).providers,
       availableMcpConnectors: await listConfiguredManagedMcpConnectors(credentialGroup?.id, {
         kind: 'organization',
         organizationId: context.organizationId,

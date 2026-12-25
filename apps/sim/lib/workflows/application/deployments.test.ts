@@ -32,6 +32,7 @@ import {
 } from '@sim/testing/mocks/workflows-persistence-utils.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const mocks = vi.hoisted(() => ({
   listMcpTools: vi.fn(),
@@ -529,10 +530,9 @@ describe('workflow deployment application use cases', () => {
           message: REFUSAL,
         })
         expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
-          actorUserId,
+          authenticatedPerson(actorUserId),
           'workspace-1',
-          null,
-          { grants: true }
+          null
         )
         expect(
           permissionGroupScopeMockFns.mockResolvePermissionGroupConfig

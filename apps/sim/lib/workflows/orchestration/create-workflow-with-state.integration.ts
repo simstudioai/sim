@@ -9,6 +9,7 @@ import { generateId } from '@sim/utils/id'
 import type { WorkflowState } from '@sim/workflow-types/workflow'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import {
   createWorkflowWithState,
   performCreateWorkflow,
@@ -17,7 +18,7 @@ import {
 const userId = generateId()
 const workspaceId = generateId()
 const archivedWorkspaceId = generateId()
-const governance = { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false }
+const governance = { workspaceId: null, subject: NO_PERSON }
 const emptyState: WorkflowState = { blocks: {}, edges: [], loops: {}, parallels: {} }
 const checks: { name: string; status: 'passed' | 'failed'; durationMs: number; error?: string }[] =
   []

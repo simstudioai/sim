@@ -10,7 +10,7 @@ export type ToolCallAuditContext = Pick<
   InternalToolOperationContext,
   | 'executorDelegationOrigin'
   | 'copilotToolExecution'
-  | 'governedSubjectHoldsGrants'
+  | 'governedSubject'
   | 'userId'
   | 'chatId'
   | 'toolCallId'
@@ -39,7 +39,7 @@ export function resolveToolCallAuditAttribution(
     delegationId: `copilot-tool:${context.toolCallId}`,
     ...(context.chatId ? { chatId: context.chatId } : {}),
   }
-  return context.governedSubjectHoldsGrants
+  return context.governedSubject?.isActing
     ? { actor, actorId: context.userId }
     : { actor, actorId: null, actorName: UNATTRIBUTED_TURN_ACTOR_NAME }
 }

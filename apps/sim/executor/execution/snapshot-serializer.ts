@@ -276,7 +276,7 @@ function buildExecutionSnapshot(
      * The gate's subject, tri-state and carried verbatim. `userId` above is the
      * billing/rate actor, and for a trigger with no acting person it names the
      * workspace's billing owner — so a rebuild that dropped this would resume a
-     * paused run gating on that bystander (`governedSubjectUserId` reads an
+     * paused run gating on that bystander (`runSubject` reads an
      * absent field as "not declared" and falls back to the actor). A declared
      * `null` is the actorless run and must survive as `null`, not as absence.
      */

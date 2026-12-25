@@ -61,6 +61,7 @@ import { gleanImportWiring } from '@/lib/glean/import/wiring'
 import type { GleanCapabilities, GleanItemKind, GleanSession } from '@/lib/glean/types'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { notifyFileListChanged } from '@/lib/realtime/notify'
 import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
 
@@ -388,10 +389,13 @@ class Slice {
     }
     const isWithoutFiles = async () =>
       workspaceId !== null &&
-      (await isWorkspaceCapabilityWithheld(this.held.person.userId, workspaceId, 'files.use', {
-        grants: true,
-        organizationId,
-      }))
+      (await isWorkspaceCapabilityWithheld(
+        /** The person's own import, continuing their request. */
+        authenticatedPerson(this.held.person.userId),
+        workspaceId,
+        'files.use',
+        { organizationId }
+      ))
     let waitsInARow = 0
     for (let afterId = '', unfinished = 0; ;) {
       this.checkTime()

@@ -9,6 +9,7 @@ import {
 } from '@sim/testing/mocks/workflow-context.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson, NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const mocks = vi.hoisted(() => ({
   getStatus: vi.fn(),
@@ -79,7 +80,7 @@ describe('readWorkflowRun projection subject', () => {
       expect.objectContaining({
         workspaceId: 'workspace-1',
         workspaceOrganizationId: null,
-        viewer: { userId: 'user-1', grants: true },
+        viewer: authenticatedPerson('user-1'),
       })
     )
   })
@@ -89,9 +90,7 @@ describe('readWorkflowRun projection subject', () => {
 
     await readWorkflowRun.execute({ principal: workspaceKey, input: input([]) })
 
-    expect(mocks.getStatus).toHaveBeenCalledWith(
-      expect.objectContaining({ viewer: { userId: null, grants: false } })
-    )
+    expect(mocks.getStatus).toHaveBeenCalledWith(expect.objectContaining({ viewer: NO_PERSON }))
   })
 })
 

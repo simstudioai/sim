@@ -18,8 +18,8 @@ import {
   internalToolIdentityFaultStatus,
 } from '@/lib/internal/tool-operations/identity-faults'
 import {
-  internalToolHoldsGrants,
   type InternalToolOperationHandler,
+  internalToolSubject,
 } from '@/lib/internal/tool-operations/types'
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'
 import { executeManagedMcpToolUseCase } from '@/lib/mcp/application/execute-managed-tool'
@@ -147,7 +147,7 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
               ...request.context,
               userIsActing: Boolean(
                 request.context.userId &&
-                internalToolHoldsGrants(request.context, request.context.userId)
+                internalToolSubject(request.context, request.context.userId).isActing
               ),
             }),
             {

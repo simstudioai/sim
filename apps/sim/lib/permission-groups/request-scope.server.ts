@@ -1,13 +1,14 @@
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 
 /**
- * A resolution key, `userId:workspaceId:grants|group`. `organizationId` is deliberately not
- * part of it — see `resolvePermissionGroupConfig` for why.
+ * A resolution key, `userId:workspaceId`, whose user is the one whose access grants apply, empty
+ * when nobody's do. `organizationId` is deliberately not part of it: see
+ * `resolvePermissionGroupConfig` for why.
  *
  * Named for the scope rather than the config, so it cannot be mistaken for
  * `PermissionGroupConfigKey` in `fields.ts`, which is a config *field* name.
  */
-export type PermissionGroupScopeKey = `${string}:${string}:${'grants' | 'group'}`
+export type PermissionGroupScopeKey = `${string}:${string}`
 
 /**
  * The per-scope memo: a resolution key to the in-flight resolution for it.

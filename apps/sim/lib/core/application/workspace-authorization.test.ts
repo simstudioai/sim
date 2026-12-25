@@ -11,6 +11,7 @@ import {
 } from '@sim/testing/mocks/permission-group-scope.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
@@ -393,10 +394,9 @@ describe('authorizeWorkspaceOperation permission-group capability', () => {
       authorizeWorkspaceOperation(scopedWorkspaceKeyPrincipal, capabilityOperation, context)
     ).rejects.toBeInstanceOf(PermissionGroupCapabilityError)
     expect(resolveGroupConfigMock).toHaveBeenCalledWith(
-      null,
+      NO_PERSON,
       'workspace-1',
       'organization-1',
-      { grants: false },
       undefined
     )
   })
@@ -424,10 +424,9 @@ describe('authorizeWorkspaceOperation permission-group capability', () => {
       )
     ).rejects.toBeInstanceOf(PermissionGroupCapabilityError)
     expect(resolveGroupConfigMock).toHaveBeenCalledWith(
-      null,
+      NO_PERSON,
       'workspace-1',
       'organization-1',
-      { grants: false },
       undefined
     )
   })
@@ -570,10 +569,7 @@ describe('capabilityGovernedPrincipalUserId', () => {
 
   it("names nobody for a workspace key, which its workspace's group gates alone", () => {
     expect(capabilityGovernedPrincipalUserId(workspaceKeyPrincipal)).toBeNull()
-    expect(workspaceCapabilitySubject(workspaceKeyPrincipal)).toEqual({
-      userId: null,
-      grants: false,
-    })
+    expect(workspaceCapabilitySubject(workspaceKeyPrincipal)).toEqual(NO_PERSON)
   })
 
   it('names nobody for an executor run, subject or not', () => {

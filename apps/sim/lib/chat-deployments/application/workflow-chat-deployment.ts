@@ -1,7 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import {
   type Principal,
-  requirePrincipalSubjectUserId,
   resolvePrincipalAttribution,
   resolvePrincipalAuditAttribution,
 } from '@sim/auth/principal'
@@ -29,7 +28,7 @@ import { buildChatDeploymentUrl } from '@/lib/chat-deployments/urls'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { resolveCopilotSecretReference } from '@/lib/core/application/environment-reference'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { requireCallerSubject } from '@/lib/permission-groups/governed-subject'
 import { validateChatDeployAuth } from '@/lib/permission-groups/permission-check'
 import { withDeployAdmission } from '@/lib/workflows/application/deployments'
 import { performChatDeploy, performChatUndeploy } from '@/lib/workflows/orchestration'
@@ -167,13 +166,7 @@ async function assertAuthModePermitted(
   authType: ChatAuthType
 ): Promise<void> {
   if (authType === existing?.authType) return
-  const userId = requirePrincipalSubjectUserId(principal)
-  await validateChatDeployAuth(
-    userId,
-    workspaceId,
-    principalHoldsGrants(principal, userId),
-    authType
-  )
+  await validateChatDeployAuth(requireCallerSubject(principal), workspaceId, authType)
 }
 
 /** Whether a live chat other than `chatId` (any live chat, when there is none) holds `identifier`. */

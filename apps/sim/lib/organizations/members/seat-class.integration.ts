@@ -53,6 +53,7 @@ import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/core/config/env-flags', () => ({
@@ -908,13 +909,16 @@ describe('Search-only members in PostgreSQL', () => {
 
     expect(
       await getWorkspaceCreationPolicy({
-        userId: memberId,
+        subject: authenticatedPerson(memberId),
         activeOrganizationId: organizationId,
         pinOrganization: true,
       })
     ).toMatchObject({ canCreate: false })
     expect(
-      await getWorkspaceCreationPolicy({ userId: memberId, activeOrganizationId: organizationId })
+      await getWorkspaceCreationPolicy({
+        subject: authenticatedPerson(memberId),
+        activeOrganizationId: organizationId,
+      })
     ).toMatchObject({ canCreate: true, organizationId: null })
   })
 

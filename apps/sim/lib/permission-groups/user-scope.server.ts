@@ -11,12 +11,13 @@ import {
   isOrganizationCapabilityWithheld,
   isWorkspaceCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { acquirePermissionGroupOrgReadLock } from '@/lib/permission-groups/locks'
 import { isOAuthClientDenied } from '@/lib/permission-groups/oauth-client-access'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 
 /**
- * Whether the group governing `userId` withholds `capability`, for an action
+ * Whether the group governing `subject` withholds `capability`, for an action
  * that may or may not name a workspace.
  *
  * A workspace-scoped action is governed by the group targeting that workspace.
@@ -35,22 +36,16 @@ import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/
  * funnel never loads it.
  */
 export async function isCapabilityWithheldForUser(
-  userId: string,
+  subject: PersonSubject,
   capability: StaticPermissionGroupCapability,
-  options: { grants: boolean; workspaceId?: string }
+  options: { workspaceId?: string } = {}
 ): Promise<boolean> {
   if (options.workspaceId)
-    return isWorkspaceCapabilityWithheld(userId, options.workspaceId, capability, {
-      grants: options.grants,
-    })
+    return isWorkspaceCapabilityWithheld(subject, options.workspaceId, capability)
 
-  const membership = await getUserOrganization(userId)
+  const membership = await getUserOrganization(subject.userId)
   if (!membership?.organizationId) return false
-  return isOrganizationCapabilityWithheld(
-    membership.organizationId,
-    options.grants ? userId : null,
-    capability
-  )
+  return isOrganizationCapabilityWithheld(membership.organizationId, subject, capability)
 }
 
 /**
@@ -67,10 +62,10 @@ export async function isCapabilityWithheldForUser(
  */
 export async function isCapabilityWithheldForUserInTx(
   tx: DbTransaction,
-  userId: string,
-  capability: StaticPermissionGroupCapability,
-  options: { grants: boolean }
+  subject: PersonSubject,
+  capability: StaticPermissionGroupCapability
 ): Promise<boolean> {
+  const { userId } = subject
   const organizationId = (await getUserOrganization(userId, tx))?.organizationId
   if (!organizationId) return false
   await acquireOrganizationMutationLock(tx, organizationId, 'shared')
@@ -78,24 +73,24 @@ export async function isCapabilityWithheldForUserInTx(
   await acquirePermissionGroupOrgReadLock(tx, organizationId)
   return capabilityDeniedBy(
     capability,
-    await getUserPermissionConfigForOrganization(organizationId, options.grants ? userId : null, tx)
+    await getUserPermissionConfigForOrganization(organizationId, subject, tx)
   )
 }
 
 /**
- * Whether `userId`'s account-level config (the organization's default group plus
+ * Whether the subject's account-level config (the organization's default group plus
  * their grants that apply everywhere) refuses the OAuth app `clientId`, for an
  * authorization or a token that names no workspace. Each
  * request is rechecked against the group that governs what it reaches.
  */
 export async function isOAuthClientWithheldForUser(
-  userId: string,
+  subject: PersonSubject,
   clientId: string
 ): Promise<boolean> {
-  const membership = await getUserOrganization(userId)
+  const membership = await getUserOrganization(subject.userId)
   if (!membership?.organizationId) return false
   return isOAuthClientDenied(
-    await getUserPermissionConfigForOrganization(membership.organizationId, userId),
+    await getUserPermissionConfigForOrganization(membership.organizationId, subject),
     clientId
   )
 }

@@ -2,6 +2,7 @@ import { generateId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import type { DeploymentAuditActor } from '@/lib/workflows/deployment-outbox'
 import type { PromoteForkResult } from '@/lib/workspace-forking/results'
 import {
@@ -31,8 +32,7 @@ export async function admitForkSync(
     admission: ForkMutationAdmission
     targetWorkspaceId: string
     direction: 'push' | 'pull'
-    userId: string
-    userHoldsGrants: boolean
+    subject: PersonSubject
     auditActor: DeploymentAuditActor
     result: Omit<PromoteForkResult, 'operation' | 'replayed'>
     targetIds: string[]
@@ -91,8 +91,7 @@ export async function admitForkSync(
     targetWorkspaceId: params.targetWorkspaceId,
     promoteRunId: result.promoteRunId,
     needsConfigurationIds: params.needsConfigurationIds,
-    userId: params.userId,
-    userHoldsGrants: params.userHoldsGrants,
+    subject: params.subject,
     auditActor: params.auditActor,
     requestId: admission.requestId,
     workspaceOperationId: report.operationId,

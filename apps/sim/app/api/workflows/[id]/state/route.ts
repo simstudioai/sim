@@ -2,7 +2,7 @@ import { createLogger } from '@sim/logger'
 import { type NextRequest, NextResponse } from 'next/server'
 import { putWorkflowNormalizedStateContract } from '@/lib/api/contracts/workflows'
 import { parseRequest } from '@/lib/api/server'
-import { capabilityGovernedAuthUserId, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { checkSessionOrInternalAuth, hybridAuthSubject } from '@/lib/auth/hybrid'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { saveWorkflowNormalizedState } from '@/lib/workflows/persistence/save-normalized-state'
@@ -33,8 +33,7 @@ export const PUT = withRouteHandler(
       const result = await saveWorkflowNormalizedState({
         requestId,
         workflowId,
-        userId,
-        userHoldsGrants: capabilityGovernedAuthUserId(auth) === userId,
+        subject: hybridAuthSubject(auth, userId),
         state: parsed.data.body,
       })
 

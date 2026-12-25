@@ -56,6 +56,17 @@ export const hybridAuthMockFns = {
   mockCheckInternalAuth: vi.fn(),
 }
 
+/** Mirrors the derivation in `@/lib/auth/hybrid`: only a session or a personal key names anyone. */
+function capabilityGovernedAuthUserId(auth?: {
+  userId?: string
+  authType?: string
+  apiKeyType?: string
+}): string | null {
+  if (!auth?.userId) return null
+  if (auth.authType === 'session') return auth.userId
+  return auth.authType === 'api_key' && auth.apiKeyType === 'personal' ? auth.userId : null
+}
+
 /**
  * Static mock module for `@/lib/auth/hybrid`.
  *
@@ -69,19 +80,16 @@ export const hybridAuthMock = {
   /**
    * The real derivation, not a vi.fn(): it is a pure branch on fields the test
    * already controls through the auth result, and a stub returning undefined
-   * would silently un-gate every consumer. Mirrors `capabilityGovernedAuthUserId`
-   * in `@/lib/auth/hybrid` — only a session or a personal API key names a
-   * governed subject.
+   * would silently un-gate every consumer.
    */
-  capabilityGovernedAuthUserId: (auth?: {
-    userId?: string
-    authType?: string
-    apiKeyType?: string
-  }): string | null => {
-    if (!auth?.userId) return null
-    if (auth.authType === 'session') return auth.userId
-    return auth.authType === 'api_key' && auth.apiKeyType === 'personal' ? auth.userId : null
-  },
+  capabilityGovernedAuthUserId,
+  hybridAuthSubject: (
+    auth: Parameters<typeof capabilityGovernedAuthUserId>[0],
+    userId: string
+  ) => ({
+    userId,
+    isActing: capabilityGovernedAuthUserId(auth) === userId,
+  }),
   checkHybridAuth: hybridAuthMockFns.mockCheckHybridAuth,
   checkSessionOrInternalAuth: hybridAuthMockFns.mockCheckSessionOrInternalAuth,
   checkInternalAuth: hybridAuthMockFns.mockCheckInternalAuth,

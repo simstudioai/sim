@@ -15,7 +15,7 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { loadProjectAccess } from '@/lib/projects/application/authorization'
 import { resolveCopilotProjectScope } from '@/lib/projects/application/discovery'
@@ -86,7 +86,7 @@ const COPY_OWNER_POLICIES: FileOwnerAdapters<CopyOwnerPolicy> = {
       principal,
       access,
       fileCopyOperation.capability,
-      principalHoldsGrants(principal, userId)
+      principalSubject(principal, userId)
     )
     return context
   },
@@ -103,10 +103,10 @@ const COPY_OWNER_POLICIES: FileOwnerAdapters<CopyOwnerPolicy> = {
       await requireCurrentHumanRole(userId, context, mode, { executor: tx })
       // permission-group-enforced: files.use — copy delegation retains the subject's workspace file policy.
       await assertWorkspaceCapability(
-        userId,
+        principalSubject(principal, userId),
         row.id,
         fileCopyOperation.capability,
-        { grants: principalHoldsGrants(principal, userId), organizationId: row.organizationId },
+        { organizationId: row.organizationId },
         tx
       )
     } else {

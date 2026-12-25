@@ -21,6 +21,7 @@ import type { DbTransaction } from '@/lib/db/types'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { transcriptCutoff } from '@/lib/meetings/retention'
 import { parseMeetingSettings } from '@/lib/meetings/settings'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 /** An organization's rules for reading its meetings, as they stand now. */
 interface MeetingPolicy {
@@ -48,11 +49,10 @@ export async function holdMembership(
   { userId, organizationId }: MeetingActor
 ): Promise<void> {
   await requireOrganizationSubjectMembership(
-    userId,
+    authenticatedPerson(userId),
     organizationId,
     'member',
     'none',
-    true,
     undefined,
     {
       executor: tx,

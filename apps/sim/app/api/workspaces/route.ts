@@ -15,6 +15,7 @@ import { getUserOrganization } from '@/lib/billing/organizations/membership'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { resolveRolledOutOrganizationId } from '@/lib/navigation/resolve-app-entry'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
+import { authenticatedPerson, type PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { createWorkspace, defaultWorkspaceName } from '@/lib/workspaces/create'
 import { listWorkspacesForViewer } from '@/lib/workspaces/list'
@@ -61,9 +62,10 @@ export const GET = withRouteHandler(async (request: Request) => {
   }
   const { scope } = scopeResult.data
 
+  const viewer = authenticatedPerson(session.user.id)
   const activeOrganizationId = getActiveOrganizationId(session)
   const payload = await listWorkspacesForViewer({
-    userId: session.user.id,
+    viewer,
     activeOrganizationId,
     scope,
   })
@@ -72,7 +74,7 @@ export const GET = withRouteHandler(async (request: Request) => {
   if (scope === 'active' && payload.workspaces.length === 0) {
     if (await createViewerMemberWorkspace(session.user.id)) {
       const refreshed = await listWorkspacesForViewer({
-        userId: session.user.id,
+        viewer,
         activeOrganizationId,
         scope,
       })
@@ -102,11 +104,7 @@ export const GET = withRouteHandler(async (request: Request) => {
 
     let defaultWorkspace: Awaited<ReturnType<typeof createDefaultWorkspace>>
     try {
-      defaultWorkspace = await createDefaultWorkspace(
-        session.user.id,
-        session.user.name,
-        creationPolicy
-      )
+      defaultWorkspace = await createDefaultWorkspace(viewer, session.user.name, creationPolicy)
     } catch (error) {
       /**
        * The user joined an organization between the empty list read and the
@@ -121,7 +119,7 @@ export const GET = withRouteHandler(async (request: Request) => {
           }
         )
         const refreshedPayload = await listWorkspacesForViewer({
-          userId: session.user.id,
+          viewer,
           activeOrganizationId,
           scope,
         })
@@ -137,9 +135,7 @@ export const GET = withRouteHandler(async (request: Request) => {
     await migrateExistingWorkflows(session.user.id, defaultWorkspace.id)
 
     /** Re-listed so the new workspace reaches the client as the same summary every list row is. */
-    return NextResponse.json(
-      await listWorkspacesForViewer({ userId: session.user.id, activeOrganizationId, scope })
-    )
+    return NextResponse.json(await listWorkspacesForViewer({ viewer, activeOrganizationId, scope }))
   }
 
   if (scope === 'active') {
@@ -162,8 +158,9 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     if (!parsed.success) return parsed.response
     const { name, skipDefaultWorkflow } = parsed.data.body
     const activeOrganizationId = getActiveOrganizationId(session)
+    const subject = authenticatedPerson(session.user.id)
     const creationPolicy = await getWorkspaceCreationPolicy({
-      userId: session.user.id,
+      subject,
       activeOrganizationId,
     })
 
@@ -187,7 +184,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     }
 
     const newWorkspace = await createWorkspace({
-      userId: session.user.id,
+      subject,
       name,
       skipDefaultWorkflow,
       organizationId: creationPolicy.organizationId,
@@ -268,7 +265,7 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
 })
 
 async function createDefaultWorkspace(
-  userId: string,
+  subject: PersonSubject,
   userName: string | null | undefined,
   creationPolicy: {
     organizationId: string | null
@@ -279,7 +276,7 @@ async function createDefaultWorkspace(
   }
 ) {
   return createWorkspace({
-    userId,
+    subject,
     name: defaultWorkspaceName(userName),
     organizationId: creationPolicy.organizationId,
     workspaceMode: creationPolicy.workspaceMode,

@@ -12,13 +12,13 @@ import {
   sendInvitationEmail,
 } from '@/lib/invitations/send'
 import { WorkspaceInvitationError } from '@/lib/invitations/workspace-invitations'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 
 const logger = createLogger('InvitationMutationManager')
 
 export async function resendInvitationRecord(input: {
   invitation: InvitationWithGrants
-  actorUserId: string
-  actorHoldsGrants: boolean
+  actor: PersonSubject
   assertedOrganizationId?: string
 }) {
   const inv = input.invitation
@@ -27,7 +27,7 @@ export async function resendInvitationRecord(input: {
   const [actor] = await db
     .select({ name: user.name, email: user.email })
     .from(user)
-    .where(eq(user.id, input.actorUserId))
+    .where(eq(user.id, input.actor.userId))
     .limit(1)
   if (!actor) throw new OrchestrationError('not_found', 'Authenticated user not found')
   const resend = await prepareInvitationResend({
@@ -35,8 +35,7 @@ export async function resendInvitationRecord(input: {
     currentToken: inv.token,
     expectedOrganizationId: input.assertedOrganizationId,
     expectedUpdatedAt: inv.updatedAt,
-    actorUserId: input.actorUserId,
-    actorHoldsGrants: input.actorHoldsGrants,
+    actor: input.actor,
   })
   const delivered = await sendInvitationEmail({
     invitationId: inv.id,

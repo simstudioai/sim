@@ -20,6 +20,7 @@ import {
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const { mockList, mockLeave } = vi.hoisted(() => ({
   mockList: vi.fn(),
@@ -121,12 +122,16 @@ describe('credential membership listing under a workspace group', () => {
   it('resolves the group as the caller themself, in each credential’s workspace', async () => {
     await callList()
 
-    expect(mockResolveConfig).toHaveBeenCalledWith(USER_ID, GOVERNED_WORKSPACE, undefined, {
-      grants: true,
-    })
-    expect(mockResolveConfig).toHaveBeenCalledWith(USER_ID, OPEN_WORKSPACE, undefined, {
-      grants: true,
-    })
+    expect(mockResolveConfig).toHaveBeenCalledWith(
+      authenticatedPerson(USER_ID),
+      GOVERNED_WORKSPACE,
+      undefined
+    )
+    expect(mockResolveConfig).toHaveBeenCalledWith(
+      authenticatedPerson(USER_ID),
+      OPEN_WORKSPACE,
+      undefined
+    )
   })
 
   /**

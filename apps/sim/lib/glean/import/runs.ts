@@ -44,6 +44,7 @@ import { type GleanImportSettingsRow, holdSettings, turnOff } from '@/lib/glean/
 import { GleanRunStoppedError } from '@/lib/glean/import/source'
 import { type GleanItemTick, tickItems } from '@/lib/glean/import/ticking'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { runUnfinished } from '@/lib/source-import/unfinished'
 
 /** A run whose worker has not been heard from for this long is taken over. */
@@ -106,11 +107,10 @@ export async function holdRole(
   role: 'member' | 'admin'
 ): Promise<void> {
   await requireOrganizationSubjectMembership(
-    userId,
+    authenticatedPerson(userId),
     organizationId,
     role,
     'none',
-    true,
     undefined,
     {
       executor: tx,

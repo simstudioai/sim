@@ -20,6 +20,7 @@ import { withToolBindingHints } from '@/lib/mothership/agent-cli/tool-binding-hi
 import { agentCliFail } from '@/lib/mothership/agent-cli/types'
 import type { AgentCliRawResult } from '@/lib/mothership/generated/agent-cli'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { turnSubject } from '@/lib/permission-groups/governed-subject'
 import { createModelAccessGate } from '@/lib/permission-groups/model-access'
 import { resolveAvailableAgentDefaultModel } from '@/lib/permission-groups/model-access.server'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
@@ -186,9 +187,7 @@ export async function curateBlockDetail(
   result: AgentCliRawResult,
   viewer: CurationViewer
 ): Promise<AgentCliRawResult> {
-  const config = await getUserPermissionConfig(viewer.userId, viewer.workspaceId, {
-    grants: viewer.userIsActing === true,
-  })
+  const config = await getUserPermissionConfig(turnSubject(viewer), viewer.workspaceId)
   const permitted = await curatePermittedBlockDetail(result, config)
   if (permitted.exitCode !== 0) return permitted
   const parsed = parseBlockDetail(permitted.stdout)

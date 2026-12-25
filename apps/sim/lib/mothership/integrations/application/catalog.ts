@@ -38,7 +38,7 @@ import type {
   IntegrationCatalogResponse,
 } from '@/lib/mothership/generated/integration-catalog'
 import { buildMcpToolSchemas } from '@/lib/mothership/mcp-tools'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { hypotheticalPerson, principalSubject } from '@/lib/permission-groups/governed-subject'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
@@ -329,11 +329,12 @@ const catalogUseCase = defineAuthorizedChatUseCase({
   async execute({ principal, input, context }) {
     if (input.mcpExecution && context.organizationId)
       throw new OrchestrationError('forbidden', 'Executor catalogs require workspace agent scope')
+    const subject = principalSubject(principal, context.userId)
     let workspaceId = context.workspaceId
     if (context.organizationId && input.workspaceId) {
       workspaceId = (
         await resolveInvocationWorkspace(
-          { ...context, userIsActing: principalHoldsGrants(principal, context.userId) },
+          { ...context, userIsActing: subject.isActing },
           input.workspaceId
         )
       ).workspaceId
@@ -343,11 +344,10 @@ const catalogUseCase = defineAuthorizedChatUseCase({
       mcpOnly
         ? []
         : buildIntegrationToolSchemas(
-            context.userId,
+            subject,
             {
               schemaSurface: 'copilot',
               organizationId: context.organizationId,
-              grants: principalHoldsGrants(principal, context.userId),
               ...(context.mode === 'assistant' ? { personalAccountsOnly: true } : {}),
             },
             workspaceId
@@ -376,10 +376,9 @@ const catalogUseCase = defineAuthorizedChatUseCase({
     }
     try {
       await assertPermissionsAllowed({
-        userId: context.userId,
+        subject,
         workspaceId,
         toolKind: 'mcp',
-        grants: principalHoldsGrants(principal, context.userId),
       })
     } catch (error) {
       if (selectionScoped || targeted || !(error instanceof McpToolsNotAllowedError)) throw error
@@ -548,8 +547,7 @@ function catalogExecutorContext(
     executionId: origin.executionId,
     mcpBlockId,
     executorDelegationOrigin,
-    governedUserId: userId,
-    governedSubjectHoldsGrants: true,
+    governedSubject: hypotheticalPerson(userId),
   }
 }
 

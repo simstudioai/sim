@@ -6,6 +6,7 @@ import {
 } from '@sim/testing/mocks/organization-authorization.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
@@ -64,7 +65,7 @@ describe('defineAuthorizedKnowledgeUseCase', () => {
       userId: session.userId,
       role: 'member',
       seatClass: 'platform',
-      grants: true,
+      subject: authenticatedPerson(session.userId),
     })
   })
 

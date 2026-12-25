@@ -28,6 +28,11 @@ function capabilityGovernedUserId(rateLimit: MockV1RateLimit): string | null {
   return rateLimit.keyType === 'personal' ? (rateLimit.userId ?? null) : null
 }
 
+function capabilityGovernedSubject(rateLimit: MockV1RateLimit) {
+  const userId = capabilityGovernedUserId(rateLimit)
+  return { userId, isActing: userId !== null }
+}
+
 function workspaceAccessErrorResponse(failure: MockWorkspaceAccessError): Response {
   return Response.json(
     failure.details
@@ -64,7 +69,8 @@ const mockResolveWorkspaceRequestActor = vi.fn()
  * `mockResolveWorkspaceRequestActor`, `mockValidateWorkspaceAccess` (`undefined` = access granted).
  *
  * Non-bare defaults (ports of the real helpers, rendered with `Response.json`):
- * - `mockRequireRateLimitUserId`, `mockCapabilityGovernedUserId` (`keyType === 'personal'`),
+ * - `mockRequireRateLimitUserId`, `mockCapabilityGovernedUserId` and
+ *   `mockCapabilityGovernedSubject` (`keyType === 'personal'`),
  *   `mockTableAccessPrincipal`, `mockRequireRateLimitPrincipal` — exact ports.
  * - `mockCreateRateLimitResponse` — `401 { error }` for an auth failure, else `429` with the real
  *   body, `X-RateLimit-*` and `Retry-After` headers (exact port).
@@ -89,10 +95,11 @@ const mockResolveWorkspaceRequestActor = vi.fn()
 export const v1MiddlewareMockFns = {
   mockRequireRateLimitUserId: vi.fn(requireRateLimitUserId),
   mockCapabilityGovernedUserId: vi.fn(capabilityGovernedUserId),
+  mockCapabilityGovernedSubject: vi.fn(capabilityGovernedSubject),
   mockTableAccessPrincipal: vi.fn((rateLimit: MockV1RateLimit) => {
     const userId = requireRateLimitUserId(rateLimit)
     return capabilityGovernedUserId(rateLimit)
-      ? { kind: 'user' as const, userId }
+      ? { kind: 'user' as const, subject: capabilityGovernedSubject(rateLimit) }
       : { kind: 'workspace_api_key' as const, keyCreatorUserId: userId }
   }),
   mockRequireRateLimitPrincipal: vi.fn((rateLimit: MockV1RateLimit): unknown => {
@@ -170,6 +177,7 @@ export const v1MiddlewareMockFns = {
 export const v1MiddlewareMock = {
   requireRateLimitUserId: v1MiddlewareMockFns.mockRequireRateLimitUserId,
   capabilityGovernedUserId: v1MiddlewareMockFns.mockCapabilityGovernedUserId,
+  capabilityGovernedSubject: v1MiddlewareMockFns.mockCapabilityGovernedSubject,
   tableAccessPrincipal: v1MiddlewareMockFns.mockTableAccessPrincipal,
   requireRateLimitPrincipal: v1MiddlewareMockFns.mockRequireRateLimitPrincipal,
   checkRateLimit: v1MiddlewareMockFns.mockCheckRateLimit,

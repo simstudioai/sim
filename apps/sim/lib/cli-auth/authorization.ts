@@ -2,6 +2,7 @@ import type { ApiKeyAccess } from '@sim/auth/principal'
 import { generalPersonalKeyRefusal } from '@/lib/api-key/application/personal-key-scopes'
 import type { CliAuthScope } from '@/lib/api/contracts/cli-auth'
 import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 
@@ -57,12 +58,10 @@ export async function cliHandoffRefusal(handoff: CliHandoff): Promise<CliHandoff
     }
   }
 
+  const person = authenticatedPerson(userId)
   /** A personal-scope login names no workspace, so the organization's default group decides. */
   if (
-    await isCapabilityWithheldForUser(userId, 'cli.use', {
-      grants: true,
-      workspaceId: workspaceId ?? undefined,
-    })
+    await isCapabilityWithheldForUser(person, 'cli.use', { workspaceId: workspaceId ?? undefined })
   ) {
     return { status: 403, error: capabilityRefusal('cli.use') }
   }
@@ -74,7 +73,7 @@ export async function cliHandoffRefusal(handoff: CliHandoff): Promise<CliHandoff
   if (handoff.scope !== 'platform') return null
   const mintWithheld =
     workspaceBound && workspaceId
-      ? await isCapabilityWithheldForUser(userId, 'api_keys.manage', { grants: true, workspaceId })
-      : (await generalPersonalKeyRefusal(userId, handoff.access)) !== null
+      ? await isCapabilityWithheldForUser(person, 'api_keys.manage', { workspaceId })
+      : (await generalPersonalKeyRefusal(person, handoff.access)) !== null
   return mintWithheld ? { status: 403, error: capabilityRefusal('api_keys.manage') } : null
 }

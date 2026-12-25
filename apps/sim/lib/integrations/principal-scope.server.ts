@@ -1,11 +1,11 @@
-import {
-  isUserCredentialPrincipal,
-  type Principal,
-  resolvePrincipalSubjectUserId,
-} from '@sim/auth/principal'
+import { isUserCredentialPrincipal, type Principal } from '@sim/auth/principal'
 import { getAllowedIntegrationsFromEnv } from '@/lib/core/config/env-flags'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import {
+  callerSubject,
+  NO_PERSON,
+  principalSubject,
+} from '@/lib/permission-groups/governed-subject'
 import { intersectAccessControlAllowlists } from '@/lib/permission-groups/integration-allowlist'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 
@@ -54,9 +54,11 @@ export async function allowedIntegrationTypes(
     principal.kind === 'workspace_api_key' || principal.kind === 'organization_api_key'
   const permissionConfig =
     userId || isApiKey
-      ? await resolvePermissionGroupConfig(userId ?? null, workspaceId, undefined, {
-          grants: userId !== undefined && principalHoldsGrants(principal, userId),
-        })
+      ? await resolvePermissionGroupConfig(
+          userId ? principalSubject(principal, userId) : NO_PERSON,
+          workspaceId,
+          undefined
+        )
       : null
   return intersectAccessControlAllowlists(
     permissionConfig?.allowedIntegrations ?? null,
@@ -73,10 +75,9 @@ export async function allowedOrganizationIntegrationTypes(
   principal: Principal,
   organizationId: string
 ): Promise<ReadonlySet<string> | null> {
-  const userId = resolvePrincipalSubjectUserId(principal)
   const config = await getUserPermissionConfigForOrganization(
     organizationId,
-    userId && principalHoldsGrants(principal, userId) ? userId : null
+    callerSubject(principal)
   )
   return intersectAccessControlAllowlists(
     config?.allowedIntegrations ?? null,

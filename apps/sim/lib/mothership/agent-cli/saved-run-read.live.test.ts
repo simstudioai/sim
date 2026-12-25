@@ -158,6 +158,7 @@ import {
 } from '@/lib/mothership/tools/handlers/function-execute'
 import { chatSandboxSessionKey } from '@/lib/mothership/tools/sandbox-session-key'
 import { writeCopilotWorkspaceFileByPath } from '@/lib/mothership/vfs/resource-writer'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { replaceWorkflowNormalizedState } from '@/lib/workflows/persistence/replace-normalized-state'
 import { calculateNextRunTime, getScheduleTimeValues } from '@/lib/workflows/schedules/utils'
 import { fileOperations } from '@/lib/workspace-files/application/operations'
@@ -4175,8 +4176,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId,
           workspaceId,
           attributedUserId: 'run-reader',
-          subjectUserId: 'run-reader',
-          subjectHoldsGrants: true,
+          subject: authenticatedPerson('run-reader'),
           state,
         })
         await runCompanionOracle({
@@ -4247,8 +4247,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
             workflowId: id,
             workspaceId,
             attributedUserId: 'run-reader',
-            subjectUserId: 'run-reader',
-            subjectHoldsGrants: true,
+            subject: authenticatedPerson('run-reader'),
             state,
           })
         }
@@ -4309,8 +4308,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId,
           workspaceId,
           attributedUserId: 'run-reader',
-          subjectUserId: 'run-reader',
-          subjectHoldsGrants: true,
+          subject: authenticatedPerson('run-reader'),
           state,
         })
         await runCompanionOracle({
@@ -4479,8 +4477,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId: id,
           workspaceId,
           attributedUserId: 'run-reader',
-          subjectUserId: 'run-reader',
-          subjectHoldsGrants: true,
+          subject: authenticatedPerson('run-reader'),
           state: initial,
         })
         const itemId = generateId()
@@ -4598,8 +4595,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId: id,
           workspaceId,
           attributedUserId: 'run-reader',
-          subjectUserId: 'run-reader',
-          subjectHoldsGrants: true,
+          subject: authenticatedPerson('run-reader'),
           state: initial,
         })
         const operations = [
@@ -4695,8 +4691,7 @@ describe.skipIf(!process.env.MSHIP_TEST_DATABASE_URL)(
           workflowId: id,
           workspaceId,
           attributedUserId: 'run-reader',
-          subjectUserId: 'run-reader',
-          subjectHoldsGrants: true,
+          subject: authenticatedPerson('run-reader'),
           state: { blocks: {}, edges: [] },
         })
         const operations = [

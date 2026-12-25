@@ -1,12 +1,11 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { resolvePrincipalAttribution } from '@sim/auth/principal'
-import { capabilityGovernedPrincipalUserId } from '@/lib/core/application'
+import { startedWorkSubject } from '@/lib/core/application'
 import type { OrchestrationErrorCode } from '@/lib/core/orchestration/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { loadActiveFolderPathIndex } from '@/lib/folders/queries'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { notifyWorkspaceWorkflowsChanged } from '@/lib/realtime/notify'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { withWorkflowBlockScope } from '@/lib/workflows/application/block-scope'
@@ -98,7 +97,6 @@ export const importWorkflow = defineAuthorizedWorkflowUseCase({
     const attribution = resolvePrincipalAttribution(principal, {
       workspaceBillingOwnerUserId: context.billedAccountUserId,
     })
-    const capabilityUserId = capabilityGovernedPrincipalUserId(principal)
     const result = await importWorkflowIntoWorkspaceTransition({
       workspaceId: context.workspaceId,
       folderId: resolution.folderId ?? undefined,
@@ -106,9 +104,7 @@ export const importWorkflow = defineAuthorizedWorkflowUseCase({
       description: input.description,
       workflow: input.workflow,
       userId: attribution.attributedUserId,
-      capabilityUserId,
-      capabilityHoldsGrants:
-        capabilityUserId !== null && principalHoldsGrants(principal, capabilityUserId),
+      subject: startedWorkSubject(principal),
       requestId: generateRequestId(),
     })
     if (!result.success) {

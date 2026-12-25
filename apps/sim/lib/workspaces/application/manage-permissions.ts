@@ -5,6 +5,7 @@ import { findCause } from '@sim/utils/errors'
 import { defineAuthorizedWorkspaceUseCase, ForbiddenOperationError } from '@/lib/core/application'
 import { OrchestrationError, type OrchestrationErrorCode } from '@/lib/core/orchestration/types'
 import { HttpError } from '@/lib/core/utils/http-error'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { workspacePermissionOperations } from '@/lib/workspaces/application/operations'
 import {
@@ -48,7 +49,7 @@ export const readWorkspacePermissions = defineAuthorizedWorkspaceUseCase({
   async execute({ principal, context }) {
     const result = await getWorkspacePermissionsForViewer(
       context.workspaceId,
-      actorUserId(principal)
+      principalSubject(principal, actorUserId(principal))
     )
     if (!result) throw new OrchestrationError('not_found', 'Workspace not found or access denied')
     return result

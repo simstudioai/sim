@@ -8,6 +8,7 @@
  */
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson, NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const { mockValidateWorkflowAccess, mockGetStatus } = vi.hoisted(() => ({
   mockValidateWorkflowAccess: vi.fn(),
@@ -68,7 +69,7 @@ describe('internal execution status route projection subject', () => {
     await GET(request(), context())
 
     expect(mockGetStatus).toHaveBeenCalledWith(
-      expect.objectContaining({ viewer: { userId: 'user-1', grants: true } })
+      expect.objectContaining({ viewer: authenticatedPerson('user-1') })
     )
   })
 
@@ -82,9 +83,7 @@ describe('internal execution status route projection subject', () => {
 
     await GET(request(), context())
 
-    expect(mockGetStatus).toHaveBeenCalledWith(
-      expect.objectContaining({ viewer: { userId: null, grants: false } })
-    )
+    expect(mockGetStatus).toHaveBeenCalledWith(expect.objectContaining({ viewer: NO_PERSON }))
   })
 
   it('names no subject for an executor delegation', async () => {

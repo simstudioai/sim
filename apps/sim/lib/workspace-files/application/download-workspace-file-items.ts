@@ -101,8 +101,7 @@ async function requireDownloadCapability({
   if (context.fileId === undefined) {
     const subject = workspaceCapabilitySubject(principal)
     if (subject) {
-      await assertWorkspaceCapability(subject.userId, context.workspaceId, 'files.bulk_download', {
-        grants: subject.grants,
+      await assertWorkspaceCapability(subject, context.workspaceId, 'files.bulk_download', {
         organizationId: context.workspaceOrganizationId,
       })
     }
@@ -206,8 +205,7 @@ async function executeDownloadWorkspaceFileItems({
     const subject = workspaceCapabilitySubject(principal)
     if (subject) {
       // permission-group-enforced: files.bulk_download — publication must use the current archive capability.
-      await assertWorkspaceCapability(subject.userId, context.workspaceId, 'files.bulk_download', {
-        grants: subject.grants,
+      await assertWorkspaceCapability(subject, context.workspaceId, 'files.bulk_download', {
         organizationId: context.workspaceOrganizationId,
       })
     }

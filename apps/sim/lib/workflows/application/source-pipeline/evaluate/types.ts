@@ -15,6 +15,7 @@ import type {
   WorkflowSourceMetaV1,
 } from '@sim/workflow-code'
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import type { SourceDiffSummary } from '@/lib/workflows/application/source-diff'
 import type { WorkflowSourceDiagnostic } from '@/lib/workflows/application/source-error'
 import type { normalizeWorkflowVariables } from '@/lib/workflows/application/workflow-variables'
@@ -27,10 +28,8 @@ export interface SourceScope {
   workflowId: string
   workspaceId: string
   workspaceOrganizationId: string | null
-  /** The human the write is performed as, for gates, permission groups and lint. */
-  subjectUserId: string
-  /** Whether that human is the person acting, so their access grants count. */
-  subjectHoldsGrants: boolean
+  /** Who the write is performed as, for gates, permission groups and lint. */
+  subject: PersonSubject
   /** The folder the workflow sits in (`null` at the root), for a rename's name check. */
   folderId: string | null
 }

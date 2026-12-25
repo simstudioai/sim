@@ -13,6 +13,7 @@ import {
   permissionGroupsResolveMockFns,
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   createVisibility: vi.fn(),
@@ -182,9 +183,9 @@ describe('listCredentialProviderCatalog', () => {
     )
 
     expect(permissionGroupsResolveMockFns.mockGetUserPermissionConfig).toHaveBeenCalledWith(
-      null,
+      NO_PERSON,
       context.workspaceId,
-      { grants: false }
+      undefined
     )
     expect(mocks.createVisibility).toHaveBeenCalledWith(
       expect.objectContaining({ allowedIntegrationTypes: new Set(['salesforce']) })

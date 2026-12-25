@@ -9,7 +9,6 @@ import {
 import type { MemberSeatClass } from '@sim/db/schema'
 import { isOrgAdminRole, isSearchOnlySeat } from '@sim/platform-authz/workspace'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
-import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import {
   ForbiddenOperationError,
   ORGANIZATION_NOT_FOUND_FOR_ACCOUNT,
@@ -33,8 +32,8 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
-import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
+import { type PersonSubject, principalSubject } from '@/lib/permission-groups/governed-subject'
+import { requireOAuthAppAllowed } from '@/lib/permission-groups/oauth-client-access'
 import {
   getUserPermissionConfigForOrganization,
   resolvePersonalKeyAccess,
@@ -84,8 +83,8 @@ export interface OrganizationMembershipContext extends OrganizationAuthorization
   userId: string
   role: OrganizationRole
   seatClass: MemberSeatClass
-  /** Whether `userId` is the person acting, so their access grants count. */
-  grants: boolean
+  /** `userId` as permission checks take them. */
+  subject: PersonSubject
 }
 
 /**
@@ -125,29 +124,25 @@ export async function requireOrganizationMembership(
     throw new PrincipalKindAuthorizationError(principal.kind, 'organization.membership')
   }
   return requireOrganizationSubjectMembership(
-    principal.userId,
+    principalSubject(principal, principal.userId),
     organizationId,
     minimumRole,
     capability,
-    true,
     isUserCredentialPrincipal(principal) ? principal : undefined,
     options
   )
 }
 
-/**
- * Rechecks membership for a subject whose principal and delegation were already validated.
- * `grants` says whether the subject is the person acting, so their access grants count.
- */
+/** Rechecks membership for a subject whose principal and delegation were already validated. */
 export async function requireOrganizationSubjectMembership(
-  userId: string,
+  subject: PersonSubject,
   organizationId: string,
   minimumRole: 'member' | 'admin',
   capability: OperationDeclarableCapability | 'none',
-  grants: boolean,
   userCredential?: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
   options: OrganizationAuthorizationOptions = {}
 ): Promise<OrganizationMembershipContext> {
+  const { userId } = subject
   const standing = await readOrganizationStanding(userId, organizationId, {
     executor: options.executor,
     lock: options.forUpdate ? 'update' : options.forShare ? 'share' : undefined,
@@ -158,17 +153,13 @@ export async function requireOrganizationSubjectMembership(
   if (options.requiresSeat && isSearchOnlySeat(seatClass)) throw new PlatformSeatRequiredError()
   const searchApi =
     options.searchApi && userCredential?.kind === 'personal_api_key'
-      ? await resolvePersonalKeyAccess(userId, organizationId, options.executor)
+      ? await resolvePersonalKeyAccess(subject, organizationId, options.executor)
       : null
   const config = searchApi
     ? searchApi.config
     : capability === 'none' && !userCredential
       ? null
-      : await getUserPermissionConfigForOrganization(
-          organizationId,
-          grants ? userId : null,
-          options.executor
-        )
+      : await getUserPermissionConfigForOrganization(organizationId, subject, options.executor)
   if (userCredential?.kind === 'personal_api_key') {
     if (searchApi) {
       if (!searchApi.searchApiGranted) throw new SearchApiNotGrantedError()
@@ -176,16 +167,10 @@ export async function requireOrganizationSubjectMembership(
       refuseCapability('personal_api_key.use')
     }
   }
-  if (userCredential?.kind === 'oauth_access_token') {
-    /** permission-group-enforced: oauth_apps.use — organization reads recheck existing grants after membership. */
-    if (capabilityDeniedBy('oauth_apps.use', config)) refuseCapability('oauth_apps.use')
-    if (userCredential.clientId === SIM_CLI_CLIENT_ID && capabilityDeniedBy('cli.use', config))
-      refuseCapability('cli.use')
-    /** permission-group-enforced: oauth_apps.client — every request rechecks the app, so removing it ends existing grants. */
-    await assertOAuthClientAllowed(config, userCredential.clientId, options.executor)
-  }
+  if (userCredential?.kind === 'oauth_access_token')
+    await requireOAuthAppAllowed(config, userCredential.clientId, options.executor)
   if (capability !== 'none' && capabilityDeniedBy(capability, config)) refuseCapability(capability)
-  return { organizationId, userId, role, seatClass, grants }
+  return { organizationId, userId, role, seatClass, subject }
 }
 
 /** Refuses a principal kind or OAuth grant the operation does not admit, before any lookup. */
@@ -288,11 +273,10 @@ async function authorizeOrganizationMember(
       throw new OrganizationDelegationAuthorizationError()
     }
     return requireOrganizationSubjectMembership(
-      principal.subjectUserId,
+      principalSubject(principal, principal.subjectUserId),
       context.organizationId,
       operation.minimumRole,
       operation.capability,
-      principalHoldsGrants(principal, principal.subjectUserId),
       undefined,
       { ...options, requiresSeat }
     )

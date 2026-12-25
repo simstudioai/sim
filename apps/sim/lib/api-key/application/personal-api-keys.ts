@@ -10,6 +10,7 @@ import { readPersonalKeyScopes } from '@/lib/api-key/principal'
 import { memberOrganizationMetadata } from '@/lib/auth/member-organization-metadata'
 import { assertOperationCapability, type OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { captureServerEvent } from '@/lib/posthog/server'
 import type { UserAccountOperation } from '@/lib/users/application/operations'
 import { authorizeAccountPreferences } from '@/lib/users/application/preferences-authorization'
@@ -53,7 +54,7 @@ export const listPersonalApiKeys: OperationUseCase<
   async execute({ principal }) {
     const userId = await authorizeAccountPreferences(principal, personalApiKeyOperations.list)
     const [availableScopes, keys] = await Promise.all([
-      listAvailablePersonalKeyScopes(userId),
+      listAvailablePersonalKeyScopes(principalSubject(principal, userId)),
       db
         .select({
           id: apiKey.id,

@@ -12,7 +12,7 @@ import {
 import { getPublicWorkflowLog } from '@/lib/logs/public-queries'
 import { createApiResponse, getUserLimits, projectUserLimits } from '@/app/api/v1/logs/meta'
 import {
-  capabilityGovernedUserId,
+  capabilityGovernedSubject,
   checkRateLimit,
   concealedWorkspaceAccessResponse,
   createRateLimitResponse,
@@ -50,15 +50,15 @@ export const GET = withRouteHandler(
         return concealedWorkspaceAccessResponse(accessError, 'Log not found')
       }
 
-      const governedUserId = capabilityGovernedUserId(rateLimit)
       /**
        * `logs.trace_spans` and `logs.cost` are projections, not gates — this
        * route declares `'none'` above and withholds the fields here instead,
        * through the same helper the internal/v2 detail path uses.
        */
-      const projection = await resolveLogFieldProjection(governedUserId, log.workspaceId, {
-        grants: governedUserId !== null,
-      })
+      const projection = await resolveLogFieldProjection(
+        capabilityGovernedSubject(rateLimit),
+        log.workspaceId
+      )
 
       const workflowSummary = {
         id: log.workflowId,

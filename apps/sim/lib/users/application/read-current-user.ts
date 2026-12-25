@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import type { CurrentUserSettingsApi, UserProfileApiUser } from '@/lib/api/contracts/user'
 import type { OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { type PersonSubject, principalSubject } from '@/lib/permission-groups/governed-subject'
 import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { userAccountOperations } from '@/lib/users/application/operations'
 import { authorizeAccountPreferences } from '@/lib/users/application/preferences-authorization'
@@ -13,13 +14,13 @@ const logger = createLogger('CurrentUserSettings')
  * Whether the person's organization turned browser telemetry off, or `null` when that cannot be
  * read. A failed lookup must not take the rest of the person's settings down with it.
  */
-async function readTelemetryWithheld(userId: string): Promise<boolean | null> {
+async function readTelemetryWithheld(subject: PersonSubject): Promise<boolean | null> {
   try {
     // permission-group-enforced: telemetry.browser — the browser collects only when the settings read reports it on
-    return await isCapabilityWithheldForUser(userId, 'telemetry.browser', { grants: true })
+    return await isCapabilityWithheldForUser(subject, 'telemetry.browser')
   } catch (error) {
     logger.warn('Could not read the browser telemetry policy; reporting telemetry off', {
-      userId,
+      userId: subject.userId,
       error,
     })
     return null
@@ -50,7 +51,7 @@ export const getCurrentUserSettingsUseCase: OperationUseCase<
     const userId = await authorizeAccountPreferences(principal, userAccountOperations.readSettings)
     const [settings, telemetryWithheld] = await Promise.all([
       getUserSettings(userId),
-      readTelemetryWithheld(userId),
+      readTelemetryWithheld(principalSubject(principal, userId)),
     ])
     return {
       ...settings,

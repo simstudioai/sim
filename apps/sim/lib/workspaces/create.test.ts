@@ -11,6 +11,7 @@ import {
   workspacesPolicyMockFns,
 } from '@sim/testing/mocks/workspaces-policy.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson, standInPerson } from '@/lib/permission-groups/governed-subject'
 
 const { mockCreateWorkspaceAccountsGroup } = vi.hoisted(() => ({
   mockCreateWorkspaceAccountsGroup: vi.fn(),
@@ -43,7 +44,7 @@ const {
 } = workspacesPolicyMockFns
 
 const params = {
-  userId: 'creator-1',
+  subject: authenticatedPerson('creator-1'),
   observedOrganizationId: 'org-1',
   name: 'Test Workspace',
   organizationId: 'org-1',
@@ -136,7 +137,7 @@ describe('createDefaultPersonalWorkspaceInTransaction', () => {
 
     expect(mockResolveGoverningPermissionGroupOrganization).not.toHaveBeenCalled()
     expect(mockLockWorkspaceCreationContext).toHaveBeenCalledWith(tx, {
-      userId: 'user-1',
+      subject: standInPerson('user-1'),
       organizationId: null,
       observedOrganizationId: null,
       governingPermissionGroupOrganizationId: null,

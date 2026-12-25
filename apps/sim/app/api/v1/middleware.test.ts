@@ -24,6 +24,7 @@ import {
 } from '@sim/testing/mocks/workspaces-utils.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getRateLimitHeaders } from '@/lib/api/server/rate-limit-context'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const { mockAuthenticateV1Request, mockIsCapabilityWithheldForUser } = vi.hoisted(() => ({
   mockAuthenticateV1Request: vi.fn(),
@@ -303,9 +304,10 @@ describe('checkOrganizationPersonalKeyRefusal', () => {
 
     const response = await checkOrganizationPersonalKeyRefusal({ ...BASE, keyType: 'personal' })
 
-    expect(mockIsCapabilityWithheldForUser).toHaveBeenCalledWith(USER_ID, 'personal_api_key.use', {
-      grants: true,
-    })
+    expect(mockIsCapabilityWithheldForUser).toHaveBeenCalledWith(
+      authenticatedPerson(USER_ID),
+      'personal_api_key.use'
+    )
     expect(response?.status).toBe(403)
     await expect(response?.json()).resolves.toMatchObject({
       error: expect.stringMatching(/personal API key/i),

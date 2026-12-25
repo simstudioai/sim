@@ -14,6 +14,7 @@ import { generateRequestId } from '@/lib/core/utils/request'
 import type { DbOrTx } from '@/lib/db/types'
 import { buildFolderPathIndex, ROOT_FOLDER_PATH } from '@/lib/folders/paths'
 import { assertFolderCollectionHasRoom } from '@/lib/folders/queries'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import { remapConditionEdgeHandle } from '@/lib/workflows/condition-ids'
 import { migrateMcpOperationControls } from '@/lib/workflows/migrations/mcp-operation-controls'
 import {
@@ -786,8 +787,7 @@ export async function copyWorkflowStateIntoTarget(
        * dropped part of the source graph.
        */
       workspaceId: null,
-      subjectUserId: null,
-      subjectHoldsGrants: false,
+      subject: NO_PERSON,
     },
     tx
   )

@@ -21,6 +21,7 @@ import {
   capabilityRefusal,
   isWorkspaceCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('McpAuthMiddleware')
@@ -69,7 +70,7 @@ async function capabilityRefusalResponse(
   if (capability === 'none') return null
   const userId = capabilityGovernedAuthUserId(auth)
   if (!userId) return null
-  if (!(await isWorkspaceCapabilityWithheld(userId, workspaceId, capability, { grants: true })))
+  if (!(await isWorkspaceCapabilityWithheld(authenticatedPerson(userId), workspaceId, capability)))
     return null
 
   logger.warn('MCP request blocked by permission group', { workspaceId, userId, capability })

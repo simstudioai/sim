@@ -8,6 +8,7 @@ import {
   FUNCTIONAL_OUTPUTS_UNAVAILABLE_MESSAGE,
   FunctionalOutputsUnavailableError,
 } from '@/lib/logs/execution/functional-outputs'
+import { authenticatedPerson, NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import { getWorkflowExecutionStatus } from '@/lib/workflows/executor/execution-status'
 import { validateWorkflowAccess } from '@/app/api/workflows/middleware'
 
@@ -45,9 +46,9 @@ export const GET = withRouteHandler(
          * held to the workspace's group alone; an internal executor call reads whole.
          */
         viewer: viewerUserId
-          ? { userId: viewerUserId, grants: true }
+          ? authenticatedPerson(viewerUserId)
           : access.auth?.apiKeyType === 'workspace'
-            ? { userId: null, grants: false }
+            ? NO_PERSON
             : null,
       })
     } catch (error) {

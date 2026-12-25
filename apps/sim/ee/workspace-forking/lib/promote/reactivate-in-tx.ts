@@ -2,6 +2,7 @@ import { workflow, workflowDeploymentVersion } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { and, eq } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import {
   DEPLOYMENT_READINESS_COMPONENTS,
   type DeploymentAuditActor,
@@ -113,8 +114,7 @@ export async function reactivateDeployedVersionInTx(
        * supplied.
        */
       workspaceId: null,
-      subjectUserId: null,
-      subjectHoldsGrants: false,
+      subject: NO_PERSON,
     },
     tx
   )

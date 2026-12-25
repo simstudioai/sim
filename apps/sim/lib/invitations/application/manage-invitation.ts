@@ -22,7 +22,7 @@ import {
 } from '@/lib/core/orchestration/types'
 import { getInvitationById } from '@/lib/invitations/core'
 import { resendInvitationRecord, revokeInvitationRecord } from '@/lib/invitations/mutation-manager'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 const invitationManagementOperations = {
@@ -216,8 +216,7 @@ async function resendInvitationWithActor({
     )
   await resendInvitationRecord({
     invitation: inv,
-    actorUserId: actorId,
-    actorHoldsGrants: principalHoldsGrants(principal, actorId),
+    actor: principalSubject(principal, actorId),
     assertedOrganizationId: input.organizationId,
   })
   const attribution = resolvePrincipalAuditAttribution(principal)

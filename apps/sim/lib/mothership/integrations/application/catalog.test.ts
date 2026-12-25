@@ -39,6 +39,7 @@ import {
   projectIntegrationCatalog,
   readIntegrationCatalog,
 } from '@/lib/mothership/integrations/application/catalog'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const mocks = {
   discover: mcpUseCasesMockFns.mockDiscoverMcpServerToolsUseCase,
@@ -635,8 +636,8 @@ describe('catalog authorization', () => {
       })
       expect(result.operations.map((operation) => operation.toolId)).toEqual(['gmail_send'])
       expect(mocks.build).toHaveBeenCalledWith(
-        'actor',
-        { schemaSurface: 'copilot', organizationId: 'org-1', grants: true },
+        authenticatedPerson('actor'),
+        { schemaSurface: 'copilot', organizationId: 'org-1' },
         undefined
       )
     }

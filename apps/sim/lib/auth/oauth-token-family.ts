@@ -35,6 +35,7 @@ import {
 import { env } from '@/lib/core/config/env'
 import { capabilityRefusal } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { isOAuthClientDenied } from '@/lib/permission-groups/oauth-client-access'
 import {
@@ -575,7 +576,7 @@ export async function rotateOAuthRefreshToken(
       await acquirePermissionGroupOrgLock(tx, organizationId, { lockTimeoutAlreadyBounded: true })
       const config = await getEntitledOrganizationPermissionConfig(
         organizationId,
-        provisionalToken.userId,
+        authenticatedPerson(provisionalToken.userId),
         tx
       )
       if (capabilityDeniedBy('oauth_apps.use', config)) {

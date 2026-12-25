@@ -17,7 +17,7 @@ import type { WorkspaceOperation } from '@/lib/core/application/workspace-operat
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { assertForkingEnabled } from '@/lib/workspace-forking/authz'
 import type { ForkEdge } from '@/lib/workspace-forking/edge'
 import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
@@ -131,10 +131,12 @@ async function authorizeOtherForkWorkspace(
   )
   if (principal.kind === 'delegated' && other.organizationId) {
     /** permission-group-enforced: copilot.use — explicit secondary targets retain their own agent access. */
-    await assertWorkspaceCapability(context.userId, other.id, 'copilot.use', {
-      grants: principalHoldsGrants(principal, context.userId),
-      organizationId: other.organizationId,
-    })
+    await assertWorkspaceCapability(
+      principalSubject(principal, context.userId),
+      other.id,
+      'copilot.use',
+      { organizationId: other.organizationId }
+    )
   }
   return otherPrincipal
 }

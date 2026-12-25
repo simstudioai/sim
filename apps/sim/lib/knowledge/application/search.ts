@@ -52,7 +52,7 @@ import {
 import { getDocumentTagDefinitionsByKnowledgeBaseIds } from '@/lib/knowledge/tags/service'
 import type { DocumentTagDefinition } from '@/lib/knowledge/tags/types'
 import type { StructuredFilter } from '@/lib/knowledge/types'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { type ActingSubject, callerSubject } from '@/lib/permission-groups/governed-subject'
 import { isModelVendorAllowed } from '@/lib/permission-groups/model-vendors.server'
 import { estimateTokenCount } from '@/lib/tokenization/estimators'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -98,13 +98,11 @@ export interface SearchKnowledgeInput {
   rerankerInputCount?: number
   rerankerApiKey?: string
   /**
-   * The person a workflow run's group gates decide about, `null` for none. Set only by the
+   * The person a workflow run's group gates decide about, `NO_PERSON` for none. Set only by the
    * executor, whose principal can be a schedule or table with no subject; absent elsewhere, where
    * the principal's own subject decides.
    */
-  governedUserId?: string | null
-  /** Whether `governedUserId`'s access grants count; false for a run no person started. */
-  governedSubjectHoldsGrants?: boolean
+  governedSubject?: ActingSubject
   /** Honored only for an authenticated executor delegation. */
   skipUsageBilling?: boolean
   resolveBillingAttribution?(workspaceId: string): Promise<BillingAttributionSnapshot>
@@ -297,29 +295,15 @@ interface KnowledgeSearchExecution {
 /** Whether this search may spend a rerank: a Cohere key exists and the searcher's group allows Cohere. */
 async function canRerank(
   principal: Principal,
-  input: Pick<
-    SearchKnowledgeInput,
-    'rerankerApiKey' | 'governedUserId' | 'governedSubjectHoldsGrants'
-  >,
+  input: Pick<SearchKnowledgeInput, 'rerankerApiKey' | 'governedSubject'>,
   context: { workspaceId?: string; organizationId?: string }
 ): Promise<boolean> {
-  const userId =
-    input.governedUserId === undefined
-      ? (resolvePrincipalSubjectUserId(principal) ?? null)
-      : input.governedUserId
-  /** With no person (an API key, a run no one started), the group applies alone. */
-  const grants =
-    userId !== null &&
-    (input.governedUserId === undefined
-      ? principalHoldsGrants(principal, userId)
-      : input.governedSubjectHoldsGrants === true)
   const [hasCredential, isAllowed] = await Promise.all([
     hasRerankerCredential(context.workspaceId, input.rerankerApiKey),
     isModelVendorAllowed('cohere', {
-      userId,
+      subject: input.governedSubject ?? callerSubject(principal),
       workspaceId: context.workspaceId,
       organizationId: context.organizationId,
-      grants,
     }),
   ])
   return hasCredential && isAllowed

@@ -1370,7 +1370,9 @@ describe('executeTool Function', () => {
       expect.objectContaining({
         toolId: 'sts_get_caller_identity',
         /** The run's declared person, whom group checks inside the operation judge. */
-        context: expect.objectContaining({ governedUserId: 'cell-author' }),
+        context: expect.objectContaining({
+          governedSubject: expect.objectContaining({ userId: 'cell-author' }),
+        }),
         input: {
           region: 'us-east-1',
           accessKeyId: 'access-key',

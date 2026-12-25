@@ -41,7 +41,7 @@ vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControl
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 
 import { createAccessGrant } from '@/lib/access-grants/application/use-cases'
-import { capabilityGovernedPrincipalSubject } from '@/lib/core/application/workspace-authorization'
+import { startedWorkSubject } from '@/lib/core/application/workspace-authorization'
 import { MANAGED_MCP_DELEGATION_AUDIENCE } from '@/lib/credentials/application/authorization'
 import { encryptManagedMcpTokens } from '@/lib/credentials/managed-mcp'
 import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
@@ -55,10 +55,7 @@ import {
 } from '@/lib/mothership/integrations/application/catalog'
 import { countPeople } from '@/lib/people/application/use-cases'
 import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capability-error'
-import {
-  governedSubjectHoldsGrants,
-  governedSubjectUserId,
-} from '@/lib/permission-groups/governed-subject'
+import { runSubject, subjectRecord } from '@/lib/permission-groups/governed-subject'
 import {
   assertPermissionsAllowed,
   McpToolsNotAllowedError,
@@ -119,13 +116,11 @@ function run(input: {
 
 /** The principal a run's tool binds, from the operation context the run hands its tools. */
 function bindRunTool(ctx: ExecutionContext, audience: string) {
-  const governed = governedSubjectUserId(ctx.userId, ctx)
   const context: InternalToolOperationContext = {
     workflowId,
     workspaceId,
     userId: ctx.userId,
-    governedUserId: governed ?? null,
-    governedSubjectHoldsGrants: governed ? governedSubjectHoldsGrants(governed, ctx, false) : false,
+    governedSubject: runSubject(ctx.userId, ctx),
     executorDelegationOrigin: ctx.executorDelegationOrigin,
   }
   return createExecutorPrincipalFromExecutionContext({ context, audience })
@@ -133,8 +128,8 @@ function bindRunTool(ctx: ExecutionContext, audience: string) {
 
 /** The cell run a run's table write starts: the table's principal, billed to the workspace. */
 async function cellRunAfterWriteBy(writer: ExecutionContext) {
-  const stamp = capabilityGovernedPrincipalSubject(
-    await bindRunTool(writer, TABLE_DELEGATION_AUDIENCE)
+  const stamp = subjectRecord(
+    startedWorkSubject(await bindRunTool(writer, TABLE_DELEGATION_AUDIENCE))
   )
   return run({
     userId: billedId,

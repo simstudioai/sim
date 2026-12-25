@@ -12,6 +12,7 @@ import {
   workflowsPersistenceUtilsMockFns,
 } from '@sim/testing/mocks/workflows-persistence-utils.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson, NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   extractAndPersistCustomTools: vi.fn(),
@@ -62,8 +63,7 @@ function params(workflowPayload: Record<string, unknown>) {
   return {
     workspaceId: 'workspace-1',
     userId: 'user-1',
-    capabilityUserId: 'user-1',
-    capabilityHoldsGrants: true,
+    subject: authenticatedPerson('user-1'),
     requestId: 'request-1',
     workflow: workflowPayload,
   }
@@ -127,21 +127,17 @@ describe('importWorkflowIntoWorkspace block access', () => {
 
     const result = await importWorkflowIntoWorkspace({
       ...params(payload(block('b1', 'gmail'))),
-      capabilityUserId: null,
-      capabilityHoldsGrants: false,
+      subject: NO_PERSON,
     })
 
     expect(result).toMatchObject({ success: false, status: 403 })
-    expect(mockGetUserPermissionConfig).toHaveBeenCalledWith(null, 'workspace-1', {
-      grants: false,
-    })
+    expect(mockGetUserPermissionConfig).toHaveBeenCalledWith(NO_PERSON, 'workspace-1', undefined)
   })
 
   it('admits a keyless import when no group withholds its blocks', async () => {
     const result = await importWorkflowIntoWorkspace({
       ...params(payload(block('b1', 'gmail'))),
-      capabilityUserId: null,
-      capabilityHoldsGrants: false,
+      subject: NO_PERSON,
     })
 
     expect(result.success).toBe(true)

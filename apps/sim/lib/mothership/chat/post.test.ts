@@ -43,6 +43,7 @@ import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const flags = vi.hoisted(() => ({ plan: vi.fn() }))
@@ -1813,9 +1814,11 @@ describe('handleUnifiedChatPost copilot.use capability gate', () => {
 
     expect(response.status).toBe(403)
     await expect(response.json()).resolves.toEqual(REFUSAL_BODY)
-    expect(resolvePermissionGroupConfig).toHaveBeenCalledWith('user-1', 'ws-1', undefined, {
-      grants: true,
-    })
+    expect(resolvePermissionGroupConfig).toHaveBeenCalledWith(
+      authenticatedPerson('user-1'),
+      'ws-1',
+      undefined
+    )
     expect(createSSEStream).not.toHaveBeenCalled()
   })
 

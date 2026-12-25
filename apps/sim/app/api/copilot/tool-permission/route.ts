@@ -34,6 +34,7 @@ import {
 } from '@/lib/mothership/request/http'
 import { withIncomingWorkerSpan } from '@/lib/mothership/request/otel'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { turnSubject } from '@/lib/permission-groups/governed-subject'
 
 const logger = createLogger('CopilotToolPermissionAPI')
 
@@ -98,10 +99,12 @@ async function applyDecision(
   const mayRemember = workspaceId
     ? !(await isStandInChat(run.chatId)
         .then((standIn) =>
-          isWorkspaceCapabilityWithheld(userId, workspaceId, 'copilot.tool_auto_approval', {
+          isWorkspaceCapabilityWithheld(
             /** An always-allow in a chat a stand-in turn ran in counts no grants, as its turns do. */
-            grants: !standIn,
-          })
+            turnSubject({ userId, userIsActing: !standIn }),
+            workspaceId,
+            'copilot.tool_auto_approval'
+          )
         )
         .catch((err) => {
           logger.warn('Could not resolve the tool auto-approval capability; not remembering', {

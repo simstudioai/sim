@@ -9,16 +9,18 @@ import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/knowledge/live/poli
 import { requireOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
 import { isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 
 /** Settings and execution expose the same administrator-authorized, personal-account operations. */
 export async function loadAssistantIntegrationTools(
-  scope: { organizationId: string; userId: string },
+  organizationId: string,
+  subject: PersonSubject,
   executor?: DbOrTx
 ) {
   const [visibility, config] = await Promise.all([
-    getBlockVisibility({ userId: scope.userId, orgId: scope.organizationId }, executor),
-    getUserPermissionConfigForOrganization(scope.organizationId, scope.userId, executor),
+    getBlockVisibility({ userId: subject.userId, orgId: organizationId }, executor),
+    getUserPermissionConfigForOrganization(organizationId, subject, executor),
   ])
   const tools = projectIntegrationToolsForViewer(visibility, config)
     .tools.map((entry) => ({
@@ -53,14 +55,15 @@ async function requireAssistantProviderAccess(organizationId: string, providerId
 
 /** Whether a person may use one tool through their own account: its provider, then the tool itself. */
 export async function requireAssistantToolAccess(
-  { organizationId, userId, grants }: { organizationId: string; userId: string; grants: boolean },
+  organizationId: string,
+  subject: PersonSubject,
   providerId: string,
   toolId: string
 ) {
   await requireAssistantProviderAccess(organizationId, providerId)
   const [visibility, config] = await Promise.all([
-    getBlockVisibility({ userId, orgId: organizationId }),
-    getUserPermissionConfigForOrganization(organizationId, grants ? userId : null),
+    getBlockVisibility({ userId: subject.userId, orgId: organizationId }),
+    getUserPermissionConfigForOrganization(organizationId, subject),
   ])
   const { tools } = projectIntegrationToolsForViewer(visibility, config)
   if (!tools.some((tool) => tool.toolId === toolId))

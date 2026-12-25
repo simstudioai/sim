@@ -7,6 +7,7 @@ import {
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/lib/db/types'
+import { authenticatedPerson, NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 
@@ -24,7 +25,7 @@ const { mockIsOrganizationGovernanceActive } = billingSubscriptionMockFns
 const { mockGetWorkspaceWithOwner } = permissionsMockFns
 
 const ORGANIZATION_ID = 'org-1'
-const USER_ID = 'user-1'
+const PERSON = authenticatedPerson('user-1')
 const WORKSPACE_ID = 'workspace-1'
 
 /**
@@ -55,9 +56,7 @@ describe('permission-group resolution under a failed entitlement read', () => {
     entitlementReadFails()
 
     await expect(
-      resolveVerifiedUserAccessControlContext(USER_ID, WORKSPACE_ID, ORGANIZATION_ID, {
-        grants: true,
-      })
+      resolveVerifiedUserAccessControlContext(PERSON, WORKSPACE_ID, ORGANIZATION_ID)
     ).rejects.toThrow('billing database unavailable')
     expect(mockIsOrganizationGovernanceActive).toHaveBeenCalledWith(ORGANIZATION_ID)
   })
@@ -65,7 +64,7 @@ describe('permission-group resolution under a failed entitlement read', () => {
   it('rejects rather than resolving a null config from the workspace-lookup path', async () => {
     entitlementReadFails()
 
-    await expect(getUserPermissionConfig(USER_ID, WORKSPACE_ID, { grants: true })).rejects.toThrow(
+    await expect(getUserPermissionConfig(PERSON, WORKSPACE_ID)).rejects.toThrow(
       'billing database unavailable'
     )
   })
@@ -73,9 +72,9 @@ describe('permission-group resolution under a failed entitlement read', () => {
   it('rejects rather than resolving a null config for the organization-addressed path', async () => {
     entitlementReadFails()
 
-    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID, null)).rejects.toThrow(
-      'billing database unavailable'
-    )
+    await expect(
+      getUserPermissionConfigForOrganization(ORGANIZATION_ID, NO_PERSON)
+    ).rejects.toThrow('billing database unavailable')
     expect(mockIsOrganizationGovernanceActive).toHaveBeenCalledWith(ORGANIZATION_ID)
   })
 
@@ -88,16 +87,16 @@ describe('permission-group resolution under a failed entitlement read', () => {
     mockIsOrganizationGovernanceActive.mockResolvedValue(false)
 
     await expect(
-      resolveVerifiedUserAccessControlContext(USER_ID, WORKSPACE_ID, ORGANIZATION_ID, {
-        grants: true,
-      })
+      resolveVerifiedUserAccessControlContext(PERSON, WORKSPACE_ID, ORGANIZATION_ID)
     ).resolves.toEqual({
       organizationId: ORGANIZATION_ID,
       entitled: false,
       permissionGroup: null,
       config: null,
     })
-    await expect(getUserPermissionConfigForOrganization(ORGANIZATION_ID, null)).resolves.toBeNull()
+    await expect(
+      getUserPermissionConfigForOrganization(ORGANIZATION_ID, NO_PERSON)
+    ).resolves.toBeNull()
   })
 
   it('rechecks entitlement on the caller transaction after an unentitled preflight', async () => {
@@ -123,19 +122,19 @@ describe('permission-group resolution under a failed entitlement read', () => {
 
   it('allows the Search API where permission groups are not in force, and never from a failed read', async () => {
     mockIsOrganizationGovernanceActive.mockResolvedValue(false)
-    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+    await expect(resolvePersonalKeyAccess(PERSON, ORGANIZATION_ID)).resolves.toMatchObject({
       searchApiGranted: true,
     })
 
     mockIsOrganizationGovernanceActive.mockResolvedValue(true)
     setEnvFlags({ isHosted: false, isAccessControlEnabled: false })
-    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+    await expect(resolvePersonalKeyAccess(PERSON, ORGANIZATION_ID)).resolves.toMatchObject({
       searchApiGranted: true,
     })
 
     setEnvFlags({ isHosted: true, isAccessControlEnabled: true })
     entitlementReadFails()
-    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).rejects.toThrow(
+    await expect(resolvePersonalKeyAccess(PERSON, ORGANIZATION_ID)).rejects.toThrow(
       'billing database unavailable'
     )
   })
@@ -158,7 +157,7 @@ describe('who may create a personal key for the General API', () => {
 
   it('allows them when the organization has no default group', async () => {
     queueTableRows(permissionGroup, [])
-    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+    await expect(resolvePersonalKeyAccess(PERSON, ORGANIZATION_ID)).resolves.toMatchObject({
       generalScopesGranted: true,
       searchApiGranted: false,
     })
@@ -168,7 +167,7 @@ describe('who may create a personal key for the General API', () => {
     queueTableRows(permissionGroup, [
       { id: 'default', name: 'Default', config: { ...withheld, hideCopilot: true } },
     ])
-    const access = await resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)
+    const access = await resolvePersonalKeyAccess(PERSON, ORGANIZATION_ID)
     expect(access.generalScopesGranted).toBe(false)
     expect(access.config).toMatchObject({ hideApiKeysTab: true, hideCopilot: true })
     expect(access.searchApiGranted).toBe(false)
@@ -178,7 +177,7 @@ describe('who may create a personal key for the General API', () => {
     queueTableRows(permissionGroup, [
       { id: 'default', name: 'Default', config: { ...withheld, allowSearchApi: true } },
     ])
-    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+    await expect(resolvePersonalKeyAccess(PERSON, ORGANIZATION_ID)).resolves.toMatchObject({
       generalScopesGranted: false,
       searchApiGranted: true,
     })
@@ -186,7 +185,7 @@ describe('who may create a personal key for the General API', () => {
 
   it('allows them where permission groups govern nothing', async () => {
     mockIsOrganizationGovernanceActive.mockResolvedValue(false)
-    await expect(resolvePersonalKeyAccess(USER_ID, ORGANIZATION_ID)).resolves.toMatchObject({
+    await expect(resolvePersonalKeyAccess(PERSON, ORGANIZATION_ID)).resolves.toMatchObject({
       generalScopesGranted: true,
     })
   })

@@ -12,6 +12,7 @@ import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { loadCopilotChatMessages } from '@/lib/mothership/chat/lifecycle'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import { verifyEffectiveSuperUser } from '@/lib/permissions/super-user'
 import { parseWorkflowJson } from '@/lib/workflows/operations/import-export'
 import { createWorkflowWithState } from '@/lib/workflows/orchestration/workflow-lifecycle'
@@ -145,8 +146,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
          * workspace permission group governs it.
          */
         workspaceId: null,
-        subjectUserId: null,
-        subjectHoldsGrants: false,
+        subject: NO_PERSON,
       },
     })
 

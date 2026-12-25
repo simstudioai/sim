@@ -11,6 +11,7 @@ import {
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   readLogs: vi.fn(),
@@ -95,7 +96,7 @@ describe('listLogsUseCase', () => {
       input: INPUT,
     })
 
-    expect(resolveGroupConfigMock).toHaveBeenCalledWith(null, WORKSPACE_ID, null, { grants: false })
+    expect(resolveGroupConfigMock).toHaveBeenCalledWith(NO_PERSON, WORKSPACE_ID, null)
     expect(mocks.readLogs).toHaveBeenCalledWith(expect.objectContaining({ hideCostInfo: true }))
   })
 

@@ -176,8 +176,7 @@ async function visibleSections(principal: Principal, context: WorkspaceAuthoriza
   const withheld = async (capability: StaticPermissionGroupCapability) =>
     subject !== null &&
     context.workspaceOrganizationId !== null &&
-    isWorkspaceCapabilityWithheld(subject.userId, context.workspaceId, capability, {
-      grants: subject.grants,
+    isWorkspaceCapabilityWithheld(subject, context.workspaceId, capability, {
       organizationId: context.workspaceOrganizationId,
     })
   // permission-group-enforced: secrets.manage — omits the env names section, as the env-var autocomplete's workspace environment read refuses

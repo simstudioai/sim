@@ -13,6 +13,7 @@ import type { DbOrTx } from '@/lib/db/types'
 import { listLiveWorkflowMcpToolsForWorkflow } from '@/lib/mcp/queries'
 import { capabilityDeniedBy, capabilityRefusalError } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { notifyWorkflowReverted } from '@/lib/realtime/notify'
 import { listDeployedWebhookUrls } from '@/lib/webhooks/deployed-urls'
 import { requireWorkflowExecutionUserId } from '@/lib/workflows/application/authorization'
@@ -228,26 +229,21 @@ async function webhookTriggerGate(
  * {@link webhookTriggerGate} for publishes by an acting person already
  * established, inside the caller's transaction: a fork sync deploys every copied
  * graph in the destination exactly as a deploy there would. Forking admits only
- * a person as its subject, so `userId` is the governed principal. The group is
+ * a person as its subject, so `subject` is the governed principal. The group is
  * read on the caller's transaction, once per sync, and only when a graph has a
  * trigger.
  */
 export function webhookTriggerAdmissionForUser(
-  userId: string,
-  workspaceId: string,
-  grants: boolean
+  subject: PersonSubject,
+  workspaceId: string
 ): (workflowId: string) => GraphAdmission {
   let withheld: Promise<boolean> | undefined
   return (workflowId) => async (graph, executor) => {
     const blockIds = genericWebhookTriggerBlockIds(graph.blocks)
     if (blockIds.length === 0) return null
-    withheld ??= resolvePermissionGroupConfig(
-      userId,
-      workspaceId,
-      undefined,
-      { grants },
-      executor
-    ).then((config) => capabilityDeniedBy('triggers.webhook', config))
+    withheld ??= resolvePermissionGroupConfig(subject, workspaceId, undefined, executor).then(
+      (config) => capabilityDeniedBy('triggers.webhook', config)
+    )
     if (!(await withheld)) return null
     const refuse = refuseNewWebhookTriggers(workflowId, blockIds)
     return async (tx) => {

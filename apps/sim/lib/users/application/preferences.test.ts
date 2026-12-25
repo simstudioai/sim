@@ -2,6 +2,7 @@ import type { SubjectDelegatedPrincipal } from '@sim/auth/principal'
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
 import { mothershipAgentUrlMock } from '@sim/testing/mocks/mothership-agent-url.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const mocks = vi.hoisted(() => ({ authorize: vi.fn(), isWithheld: vi.fn() }))
 vi.mock('@/lib/users/application/preferences-authorization', () => ({
@@ -70,7 +71,7 @@ describe('account preference mutations', () => {
         input: { telemetryEnabled: true },
       })
     ).rejects.toMatchObject({ capability: 'telemetry.browser' })
-    expect(mocks.isWithheld).toHaveBeenCalledWith('actor', 'telemetry.browser', { grants: true })
+    expect(mocks.isWithheld).toHaveBeenCalledWith(authenticatedPerson('actor'), 'telemetry.browser')
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
   })
   it('lets a member turn browser telemetry off when the organization turned it off', async () => {

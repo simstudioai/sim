@@ -22,7 +22,6 @@ import {
   liveSearchSavedMemberProvider,
 } from '@/lib/knowledge/live/source-catalog'
 import { providerIdsForService } from '@/lib/oauth/utils'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 
 /** Search's organization delegation can use only the member's currently available personal grant. */
 const organizationPersonalCredentialOperation = defineOrganizationOperation({
@@ -72,7 +71,8 @@ export const resolveOrganizationPersonalToken = {
       )
     }
     await requireAssistantToolAccess(
-      { ...context, grants: principalHoldsGrants(principal, context.userId) },
+      context.organizationId,
+      context.subject,
       binding.providerId,
       input.toolId
     )

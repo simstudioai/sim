@@ -36,6 +36,7 @@ import {
   isEntitledOrganizationCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
 import {
@@ -277,13 +278,14 @@ export async function resolveGoverningPermissionGroupOrganization(params: {
 export async function lockWorkspaceCreationContext(
   tx: DbTransaction,
   {
-    userId,
+    subject,
     organizationId,
     observedOrganizationId,
     governingPermissionGroupOrganizationId,
     grant,
   }: {
-    userId: string
+    /** Who the workspace is created for. */
+    subject: PersonSubject
     organizationId: string | null
     observedOrganizationId: string | null
     governingPermissionGroupOrganizationId: string | null
@@ -295,6 +297,7 @@ export async function lockWorkspaceCreationContext(
     grant?: 'member' | 'managed'
   }
 ): Promise<{ billedAccountUserId: string }> {
+  const { userId } = subject
   await acquireOrganizationUserMutationLocks(tx, {
     userId,
     organizationIds: organizationId ? [organizationId] : [],
@@ -359,7 +362,7 @@ export async function lockWorkspaceCreationContext(
     if (
       await isEntitledOrganizationCapabilityWithheld(
         governingPermissionGroupOrganizationId,
-        userId,
+        subject,
         'workspace.create',
         tx
       )
@@ -372,7 +375,7 @@ export async function lockWorkspaceCreationContext(
 }
 
 interface GetWorkspaceCreationPolicyParams {
-  userId: string
+  subject: PersonSubject
   activeOrganizationId?: string | null
   /**
    * When true, `activeOrganizationId` is authoritative: it is used exactly as given
@@ -586,10 +589,11 @@ export async function getInvitePlanCategories(input: {
 }
 
 export async function getWorkspaceCreationPolicy({
-  userId,
+  subject,
   activeOrganizationId,
   pinOrganization = false,
 }: GetWorkspaceCreationPolicyParams): Promise<WorkspaceCreationPolicy> {
+  const { userId } = subject
   const membership = await getUserOrganization(userId)
   const requestedOrganizationId = pinOrganization
     ? (activeOrganizationId ?? null)
@@ -641,7 +645,7 @@ export async function getWorkspaceCreationPolicy({
     if (
       await isEntitledOrganizationCapabilityWithheld(
         governingPermissionGroupOrganizationId,
-        userId,
+        subject,
         'workspace.create',
         db
       )

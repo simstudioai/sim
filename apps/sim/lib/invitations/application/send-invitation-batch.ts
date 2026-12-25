@@ -61,7 +61,7 @@ import {
 } from '@/lib/invitations/workspace-invitations'
 import { createOrganizationInvitation } from '@/lib/organizations/application/invitations'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { InvitationsNotAllowedError } from '@/lib/permission-groups/permission-check'
 import {
   type ActiveWorkspaceApplicationContext,
@@ -169,7 +169,7 @@ async function executeInvitationBatch(
   request?: OrchestrationRequestContext
 ): Promise<SendInvitationBatchResult> {
   const actorId = requirePrincipalSubjectUserId(principal)
-  const actorHoldsGrants = principalHoldsGrants(principal, actorId)
+  const inviterSubject = principalSubject(principal, actorId)
   if (
     input.emails.length === 0 ||
     input.emails.length > MAX_INVITE_EMAILS ||
@@ -222,10 +222,10 @@ async function executeInvitationBatch(
           { executor: db }
         )
         await assertWorkspaceCapability(
-          actorId,
+          inviterSubject,
           workspaceId,
           'invitations.workspace',
-          { grants: actorHoldsGrants, organizationId: context.workspaceOrganizationId },
+          { organizationId: context.workspaceOrganizationId },
           db
         )
       })
@@ -253,8 +253,7 @@ async function executeInvitationBatch(
   const inviterName = inviter.name || inviter.email || 'A user'
   const attribution = resolvePrincipalAuditAttribution(principal)
   const identity = {
-    inviterId: actorId,
-    inviterHoldsGrants: actorHoldsGrants,
+    inviter: inviterSubject,
     inviterName,
     inviterEmail: inviter.email,
     ...(principal.kind !== 'session'
@@ -355,10 +354,10 @@ async function executeInvitationBatch(
       if (needsInvitationApproval(approval)) throw new InvitationApprovalChangedError()
       if (admission === 'invite' || !approval.groupRequires)
         await assertWorkspaceCapability(
-          actorId,
+          inviterSubject,
           workspace.id,
           'invitations.send',
-          { grants: actorHoldsGrants, organizationId: workspace.organizationId },
+          { organizationId: workspace.organizationId },
           tx
         )
       const policy = await getWorkspaceInvitePolicy(workspace, tx)

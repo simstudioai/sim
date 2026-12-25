@@ -13,7 +13,7 @@ import { getBlockVisibility } from '@/lib/core/config/block-visibility'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { MAX_PLAN_REQUIRED } from '@/lib/execution/remote-sandbox/entitlement'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { notifyWorkflowUpdated } from '@/lib/realtime/notify'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { withWorkflowBlockScope } from '@/lib/workflows/application/block-scope'
@@ -226,7 +226,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
         workspaceBillingOwnerUserId: context.billedAccountUserId,
       })
       const subjectUserId = attribution.attributedUserId
-      const subjectHoldsGrants = principalHoldsGrants(principal, subjectUserId)
+      const subject = principalSubject(principal, subjectUserId)
 
       input.checkAborted?.()
       const baseGraph = await loadStoredGraph(context.workflowId)
@@ -234,12 +234,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
       const storedFingerprint = storedGraphFingerprint(baseGraph)
 
       const [permissionConfig, blockVisibility] = await Promise.all([
-        resolvePermissionGroupConfig(
-          subjectUserId,
-          context.workspaceId,
-          context.workspaceOrganizationId,
-          { grants: subjectHoldsGrants }
-        ),
+        resolvePermissionGroupConfig(subject, context.workspaceId, context.workspaceOrganizationId),
         getBlockVisibility({ userId: subjectUserId, orgId: context.workspaceOrganizationId }),
       ])
 
@@ -413,7 +408,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
       const nextState = { blocks: graph.blocks, edges: graph.edges }
       // The write below passes a reader, which the primitive checks only under the lock.
       await assertNoWithheldBlockType(
-        { workspaceId: context.workspaceId, subjectUserId, subjectHoldsGrants },
+        { workspaceId: context.workspaceId, subject },
         Object.values(nextState.blocks)
       )
       const persisted = await replaceWorkflowNormalizedState({
@@ -421,12 +416,11 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
         workspaceId: context.workspaceId,
         attributedUserId: subjectUserId,
         /**
-         * The same id line 287 already resolves the permission config against.
+         * The same subject the permission config was resolved for above.
          * This operation denies workspace API keys, so the attribution and the
          * governed subject are the same human and cannot diverge here.
          */
-        subjectUserId,
-        subjectHoldsGrants,
+        subject,
         /**
          * Applying the batch reaches credential lookups, MCP server discovery,
          * and lint queries, so it ran outside the lock; only the staleness check

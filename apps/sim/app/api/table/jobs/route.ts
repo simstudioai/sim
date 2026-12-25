@@ -5,6 +5,7 @@ import { parseRequest } from '@/lib/api/server'
 import { capabilityGovernedAuthUserId, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { listWorkspaceExportJobs } from '@/lib/table/jobs/service'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
@@ -49,9 +50,11 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   const governedUserId = capabilityGovernedAuthUserId(authResult)
   if (
     governedUserId &&
-    (await isWorkspaceCapabilityWithheld(governedUserId, workspaceId, 'tables.export', {
-      grants: true,
-    }))
+    (await isWorkspaceCapabilityWithheld(
+      authenticatedPerson(governedUserId),
+      workspaceId,
+      'tables.export'
+    ))
   ) {
     return NextResponse.json({ success: true, data: { jobs: [] } })
   }

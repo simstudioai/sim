@@ -3,10 +3,11 @@ import { resolvePrincipalAttribution } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import type { V2AddWorkflowGroupBody } from '@/lib/api/contracts/v2/tables'
-import { capabilityGovernedPrincipalSubject } from '@/lib/core/application'
+import { startedWorkSubject } from '@/lib/core/application'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { runDetached } from '@/lib/core/utils/background'
 import { generateRequestId } from '@/lib/core/utils/request'
+import { subjectRecord } from '@/lib/permission-groups/governed-subject'
 import {
   columnMatchesRef,
   type DeleteWorkflowGroupData,
@@ -282,8 +283,9 @@ export const createTableGroupUseCase = defineAuthorizedTableUseCase({
     }
 
     const actorUserId = attributedUserId(principal, context.billedAccountUserId)
-    const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
-      capabilityGovernedPrincipalSubject(principal)
+    const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } = subjectRecord(
+      startedWorkSubject(principal)
+    )
     const groupId = input.group.id ?? generateId()
     /**
      * The public surface lets an `enrichment` group omit `workflowId`, so the
@@ -498,8 +500,9 @@ export const updateTableGroupUseCase = defineAuthorizedTableUseCase({
       }
     }
     const actorUserId = attributedUserId(principal, context.billedAccountUserId)
-    const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
-      capabilityGovernedPrincipalSubject(principal)
+    const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } = subjectRecord(
+      startedWorkSubject(principal)
+    )
     const hasMappingUpdates = Boolean(input.mappingUpdates && input.mappingUpdates.length > 0)
     if (hasMappingUpdates && !resolvedWorkflow) {
       throw new Error('Workflow metadata is required for workflow group mapping updates')

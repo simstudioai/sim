@@ -15,6 +15,7 @@ import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { isFolderPathEffectivelyLocked } from '@/lib/folders/paths'
 import { loadActiveFolderPathIndex } from '@/lib/folders/queries'
 import { notifyMcpToolServers } from '@/lib/mcp/workflow-mcp-sync'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import {
   type DeploymentAuditActor,
   enqueueWorkflowUndeploySideEffects,
@@ -144,9 +145,8 @@ export interface PromoteForkParams {
   sourceWorkspaceId: string
   targetWorkspaceId: string
   direction: 'push' | 'pull'
-  userId: string
-  /** Whether the initiator is the person acting, so their access grants count. */
-  userHoldsGrants: boolean
+  /** Who started the sync. */
+  subject: PersonSubject
   auditActor: DeploymentAuditActor
   /** Initiator's display name, stamped on the sync's Activity row. */
   actorName?: string
@@ -459,7 +459,8 @@ function groupDependentOverrides(
  * gate - every reference must be mapped, selected for copy, or carried by the sync).
  */
 export async function promoteFork(params: PromoteForkParams): Promise<PromoteForkResult> {
-  const { edge, sourceWorkspaceId, targetWorkspaceId, direction, userId } = params
+  const { edge, sourceWorkspaceId, targetWorkspaceId, direction, subject } = params
+  const { userId } = subject
   const requestId = params.requestId ?? generateRequestId()
   const admission = params.admission
   const revisionScope = { sourceWorkspaceId, targetWorkspaceId, edge }
@@ -1245,8 +1246,7 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
           admission,
           targetWorkspaceId,
           direction,
-          userId,
-          userHoldsGrants: params.userHoldsGrants,
+          subject,
           auditActor: params.auditActor,
           result,
           targetIds: applied.deployTargetIds,
@@ -1278,8 +1278,7 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
           items: writtenItems,
           sourceVersions: sourceVersionIds,
           needsConfigurationIds: needsConfigurationTargetIds,
-          userId,
-          userHoldsGrants: params.userHoldsGrants,
+          subject,
           auditActor: params.auditActor,
           requestId,
         })

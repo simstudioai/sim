@@ -21,7 +21,7 @@ import {
   projectCostTotal,
   resolveViewerLogFieldProjection,
 } from '@/lib/logs/projection'
-import type { LogProjectionViewer } from '@/lib/logs/projection'
+import type { ActingSubject } from '@/lib/permission-groups/governed-subject'
 import {
   RESUME_EXECUTION_JOB_ID_PREFIX,
   WORKFLOW_EXECUTION_JOB_ID_PREFIX,
@@ -221,7 +221,7 @@ export interface GetWorkflowExecutionStatusInput {
    * name its subject to compile, instead of silently inheriting an unprojected
    * response.
    */
-  viewer: LogProjectionViewer | null | undefined
+  viewer: ActingSubject | null | undefined
   /** The workspace's organization, when the caller already loaded it. */
   workspaceOrganizationId?: string | null
 }

@@ -19,7 +19,7 @@ export async function openableConversationModes(
         throw error
       }
     ),
-    isPlanModeEnabled(context.userId),
+    isPlanModeEnabled(context.subject.userId),
   ])
   const workspace: ConversationMode[] = planEnabled ? ['agent', 'plan'] : ['agent']
   return { organization: canBuild ? ['assistant', ...workspace] : ['assistant'], workspace }

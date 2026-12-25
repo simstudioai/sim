@@ -1,8 +1,9 @@
 import { resolvePrincipalAttribution } from '@sim/auth/principal'
 import { getRequestContext } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { capabilityGovernedPrincipalSubject } from '@/lib/core/application'
+import { startedWorkSubject } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { subjectRecord } from '@/lib/permission-groups/governed-subject'
 import {
   DEFAULT_TABLE_PLAN_LIMITS,
   getRowById,
@@ -105,8 +106,9 @@ export const startTableRun = defineAuthorizedTableUseCase({
      * cells' tool denylist. Null here means no acting person and no per-tool
      * gate — the same answer an executor delegation gets from the funnel.
      */
-    const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
-      capabilityGovernedPrincipalSubject(principal)
+    const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } = subjectRecord(
+      startedWorkSubject(principal)
+    )
     if (input.kind === 'row_enrichment') {
       requireCanonicalGroups(context.table, [input.groupId])
       const row = await getRowById(context.tableId, input.rowId, context.workspaceId)

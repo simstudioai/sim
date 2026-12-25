@@ -23,6 +23,7 @@ import {
   validateCopilotWorkspaceFileWriteTarget,
   writeCopilotWorkspaceFileByPath,
 } from '@/lib/mothership/vfs/resource-writer'
+import { turnSubject } from '@/lib/permission-groups/governed-subject'
 import { isModelVendorAllowed } from '@/lib/permission-groups/model-vendors.server'
 import {
   MOTHERSHIP_FAL_AT_COST_MULTIPLIER,
@@ -85,9 +86,8 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
     }
     if (
       !(await isModelVendorAllowed('falai', {
-        userId: context.userId,
+        subject: turnSubject(context),
         workspaceId,
-        grants: context.userIsActing === true,
       }))
     ) {
       return {

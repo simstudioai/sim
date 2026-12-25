@@ -47,11 +47,12 @@ import { getMockPlatformEvent, telemetryMock } from '@sim/testing/mocks/telemetr
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { authenticatedPerson, NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   hasRerankerCredential: vi.fn(async () => true),
   isModelVendorAllowed: vi.fn(
-    async (_vendor: string, _subject: { userId: string | null } | null) => true
+    async (_vendor: string, _scope: { subject: { userId: string | null } }) => true
   ),
   getKnowledgeBase: vi.fn(),
   executeSearch: vi.fn(),
@@ -628,11 +629,11 @@ describe('knowledge search application use case', () => {
     })
 
     it.each([
-      { governedUserId: 'cell-author', reranks: false },
-      { governedUserId: null, reranks: true },
+      { governedSubject: authenticatedPerson('cell-author'), reranks: false },
+      { governedSubject: NO_PERSON, reranks: true },
     ])(
-      'decides a run by its governed person $governedUserId, not its principal',
-      async ({ governedUserId, reranks }) => {
+      'decides a run by its governed person $governedSubject.userId, not its principal',
+      async ({ governedSubject, reranks }) => {
         executorPrincipalMockFns.mockCreateExecutorPrincipalFromExecutionContext.mockResolvedValue(
           createExecutorPrincipal({
             subjectUserId: 'run-actor',
@@ -641,7 +642,7 @@ describe('knowledge search application use case', () => {
           })
         )
         hoisted.isModelVendorAllowed.mockImplementation(
-          async (_vendor, subject) => subject?.userId !== 'cell-author'
+          async (_vendor, scope) => scope.subject.userId !== 'cell-author'
         )
         mocks.rerank.mockResolvedValue({
           results: [{ item: { id: 'embedding-1', text: 'answer' }, relevanceScore: 0.9 }],
@@ -658,7 +659,7 @@ describe('knowledge search application use case', () => {
             rerankerModel: 'rerank-v4.0-pro',
           },
           headers: new Headers(),
-          context: { workflowId: 'workflow-1', workspaceId: 'workspace-1', governedUserId },
+          context: { workflowId: 'workflow-1', workspaceId: 'workspace-1', governedSubject },
           requestId: 'request-1',
         })
 

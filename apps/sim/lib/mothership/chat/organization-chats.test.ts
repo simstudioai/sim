@@ -33,6 +33,7 @@ import {
   authorizeOrganizationChatEvents,
   createOrganizationChat,
 } from '@/lib/mothership/chat/organization-chats'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const authorize = organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation
 const permissionConfig = permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
@@ -213,7 +214,12 @@ describe('organization Build admission', () => {
   ])(
     'enforces the same permission on sends and creation: $role/$billing/$denied',
     async ({ role, billing, denied, allowed }) => {
-      authorize.mockResolvedValue({ userId: 'member-1', organizationId: 'org-1', role })
+      authorize.mockResolvedValue({
+        userId: 'member-1',
+        organizationId: 'org-1',
+        role,
+        subject: authenticatedPerson('member-1'),
+      })
       permissionConfig.mockResolvedValue({ disableWorkspaceCreation: denied })
       setEnvFlags({ isBillingEnabled: billing, isMothershipPlanEnabled: true })
       dbChainMockFns.returning.mockResolvedValue([{ id: 'new-chat' }])
@@ -230,7 +236,7 @@ describe('organization Build admission', () => {
         }
       }
       if (!allowed) expect(dbChainMockFns.insert).not.toHaveBeenCalled()
-      expect(permissionConfig).toHaveBeenCalledWith('org-1', 'member-1')
+      expect(permissionConfig).toHaveBeenCalledWith('org-1', authenticatedPerson('member-1'))
     }
   )
   it('keeps Search and saved-history reads available without Build permission', async () => {

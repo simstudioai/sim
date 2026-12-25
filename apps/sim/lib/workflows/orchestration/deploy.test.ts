@@ -14,6 +14,7 @@ import {
   workflowsPersistenceUtilsMockFns,
 } from '@sim/testing/mocks/workflows-persistence-utils.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const {
   mockValidateWorkflowSchedules,
@@ -152,7 +153,7 @@ describe('performRevertToVersion', () => {
         },
       }),
       /** A revert restores a graph the workspace already deployed, so it writes as nobody. */
-      { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false },
+      { workspaceId: null, subject: NO_PERSON },
       dbChainMock.db
     )
     expect(dbChainMockFns.set).toHaveBeenCalledWith(

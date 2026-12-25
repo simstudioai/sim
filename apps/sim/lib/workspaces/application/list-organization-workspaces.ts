@@ -8,7 +8,7 @@ import {
 } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { organizationWorkspaceOperations } from '@/lib/workspaces/application/organization-operations'
 import { listOrganizationWorkspacePageForUser } from '@/lib/workspaces/utils'
 
@@ -46,10 +46,9 @@ export const listOrganizationWorkspaces = {
     const page = rows.slice(0, input.limit)
     const workspaces = await mapWithConcurrency(page, 8, async ({ workspace, permissionType }) => {
       const config = await resolvePermissionGroupConfig(
-        context.userId,
+        principalSubject(principal, context.userId),
         workspace.id,
-        context.organizationId,
-        { grants: principalHoldsGrants(principal, context.userId) }
+        context.organizationId
       )
       const capabilities: Record<string, boolean> = {}
       for (const [id, rule] of Object.entries(CAPABILITY_RULES)) {

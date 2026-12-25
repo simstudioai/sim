@@ -557,7 +557,7 @@ export function parseOperationRegistryMembers(source: string): OperationRegistry
  *    nowhere else because naming them twice is how one copy stops redacting.
  *  - "a capability sink is called within N lines below" misses 7 at any N,
  *    including `core/application/workspace-authorization.ts` (delegates to
- *    `requirePersonalApiKeysAllowed`), `invitations/workspace-invitations.ts`
+ *    `requireUserCredentialCapabilities`), `invitations/workspace-invitations.ts`
  *    (`validateInvitationsAllowed`) and the three `integrations.manage` sites in
  *    `auth/oauth/credentials/route.ts` (`checkOAuthCredentialAccess`).
  *

@@ -37,6 +37,7 @@ import { requestExplicitStreamAbort } from '@/lib/mothership/request/session/exp
 import type { StreamEvent } from '@/lib/mothership/request/types'
 import { normalizeSecretMountPolicy } from '@/lib/mothership/secret-mount-policy'
 import { getSimConnection } from '@/lib/mothership/transport/connection'
+import { recordedSubject } from '@/lib/permission-groups/governed-subject'
 import {
   assertActiveWorkspaceAccess,
   isWorkspaceAccessDeniedError,
@@ -186,8 +187,10 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
       /** A token from before the claim binds without it, deciding about the run's actor. */
       ...(governedSubject
         ? {
-            governedUserId: governedSubject.userId,
-            governedSubjectHoldsGrants: governedSubject.holdsGrants,
+            governedSubject: recordedSubject({
+              capabilityGovernedUserId: governedSubject.userId,
+              capabilityGovernedHoldsGrants: governedSubject.holdsGrants,
+            }),
           }
         : {}),
     }

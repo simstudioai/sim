@@ -9,6 +9,7 @@ import { generateId } from '@sim/utils/id'
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import { createWorkflowWithState } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { replaceWorkflowNormalizedState } from '@/lib/workflows/persistence/replace-normalized-state'
 
@@ -102,7 +103,7 @@ describe('replaceWorkflowNormalizedState block locks against PostgreSQL', () => 
         folderId: null,
         name: 'Locked blocks',
         state: seeded,
-        governance: { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false },
+        governance: { workspaceId: null, subject: NO_PERSON },
       })
       expect(created).toMatchObject({ success: true })
 
@@ -110,8 +111,7 @@ describe('replaceWorkflowNormalizedState block locks against PostgreSQL', () => 
         workflowId,
         workspaceId: null,
         attributedUserId: userId,
-        subjectUserId: null,
-        subjectHoldsGrants: false,
+        subject: NO_PERSON,
         state: {
           blocks: {
             // A record key that differs from the block's id must not slip past the lock.

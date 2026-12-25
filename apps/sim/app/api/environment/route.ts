@@ -17,6 +17,7 @@ import { syncPersonalEnvCredentialsForUser } from '@/lib/credentials/environment
 import type { DbTransaction } from '@/lib/db/types'
 import type { EnvironmentVariable } from '@/lib/environment/api'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { isCapabilityWithheldForUserInTx } from '@/lib/permission-groups/user-scope.server'
 import { captureServerEvent } from '@/lib/posthog/server'
 
@@ -32,7 +33,7 @@ const logger = createLogger('EnvironmentAPI')
  * permission-group-enforced: secrets.manage — the personal secrets route never enters the workspace funnel.
  */
 function secretsManagementWithheld(tx: DbTransaction, userId: string): Promise<boolean> {
-  return isCapabilityWithheldForUserInTx(tx, userId, 'secrets.manage', { grants: true })
+  return isCapabilityWithheldForUserInTx(tx, authenticatedPerson(userId), 'secrets.manage')
 }
 
 export const POST = withRouteHandler(async (req: NextRequest) => {

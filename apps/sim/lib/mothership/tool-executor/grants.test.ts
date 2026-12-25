@@ -6,6 +6,7 @@ import {
   workspaceUploadsMockFns,
 } from '@sim/testing/mocks/workspace-uploads.mock'
 import { describe, expect, it, vi } from 'vitest'
+import type { ActingSubject } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@/tools', () => toolsMock)
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
@@ -29,9 +30,9 @@ describe('an app tool a Chat turn calls', () => {
     })
     workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('write')
     permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockImplementation(
-      async (_userId, _workspaceId, _organizationId, { grants }) => ({
+      async (subject: ActingSubject) => ({
         ...DEFAULT_PERMISSION_GROUP_CONFIG,
-        disableCustomTools: !grants,
+        disableCustomTools: !subject.isActing,
       })
     )
     toolsMockFns.mockExecuteTool.mockResolvedValue({ success: true, output: {} })

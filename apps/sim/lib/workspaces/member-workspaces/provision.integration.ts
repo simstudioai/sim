@@ -3,6 +3,7 @@ import { auditMock } from '@sim/testing/mocks/audit.mock'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@sim/audit', () => auditMock)
 /** Billing on: plain members of a paid organization may not create organization workspaces. */
@@ -28,7 +29,7 @@ vi.mock('@/lib/workspaces/create', async (importOriginal) => {
     createWorkspaceInTransaction: (
       ...args: Parameters<typeof actual.createWorkspaceInTransaction>
     ) =>
-      failingUserIds.has(args[1].userId)
+      failingUserIds.has(args[1].subject.userId)
         ? Promise.reject(new Error('Injected creation failure'))
         : actual.createWorkspaceInTransaction(...args),
   }
@@ -346,7 +347,7 @@ describe('member workspaces in PostgreSQL', () => {
     const [ownerWorkspace] = await memberWorkspaces(ownerId)
 
     const ownerList = await runtime.listWorkspacesForViewer({
-      userId: ownerId,
+      viewer: authenticatedPerson(ownerId),
       activeOrganizationId: organizationId,
     })
     const ownerIds = ownerList.workspaces.map((ws) => ws.id)
@@ -354,7 +355,7 @@ describe('member workspaces in PostgreSQL', () => {
     expect(ownerIds).not.toContain(memberWorkspace.id)
 
     const memberList = await runtime.listWorkspacesForViewer({
-      userId,
+      viewer: authenticatedPerson(userId),
       activeOrganizationId: organizationId,
     })
     expect(memberList.workspaces.map((ws) => ws.id)).toEqual([memberWorkspace.id])
@@ -364,7 +365,7 @@ describe('member workspaces in PostgreSQL', () => {
       .insert(runtime.schema.workspaceVisit)
       .values({ userId: ownerId, workspaceId: memberWorkspace.id })
     const afterVisit = await runtime.listWorkspacesForViewer({
-      userId: ownerId,
+      viewer: authenticatedPerson(ownerId),
       activeOrganizationId: organizationId,
     })
     expect(afterVisit.workspaces.map((ws) => ws.id)).toContain(memberWorkspace.id)
@@ -427,7 +428,7 @@ describe('member workspaces in PostgreSQL', () => {
     expect(newOwnerGrants).toHaveLength(0)
 
     const list = await runtime.listWorkspacesForViewer({
-      userId: adminId,
+      viewer: authenticatedPerson(adminId),
       activeOrganizationId: organizationId,
     })
     expect(list.workspaces.map((ws) => ws.id)).toEqual([newOwnerWorkspace.id])

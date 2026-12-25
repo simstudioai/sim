@@ -12,6 +12,7 @@ import {
 import { adminWorkflowOperations } from '@/lib/admin/workflows/operations'
 import { requireAdminWorkspace } from '@/lib/admin/workspaces/records'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import {
   parseWorkflowJson,
   unwrapWorkflowExportEnvelope,
@@ -69,7 +70,7 @@ export async function createImportedWorkflow({
     description,
     variables: normalizeImportedVariables(workflowData.variables),
     state: { ...workflowData, ...preparedState },
-    governance: { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false },
+    governance: { workspaceId: null, subject: NO_PERSON },
   })
   if (created.success) {
     audit({

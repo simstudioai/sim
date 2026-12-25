@@ -5,6 +5,14 @@ import {
   createWorkspaceApiKeyPrincipal,
 } from '@sim/testing/factories/principal.factory'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
+import {
+  organizationMembershipMock,
+  organizationMembershipMockFns,
+} from '@sim/testing/mocks/organization-membership.mock'
+import {
+  permissionGroupsResolveMock,
+  permissionGroupsResolveMockFns,
+} from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { createMockRequest } from '@sim/testing/mocks/request.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
@@ -18,6 +26,7 @@ import {
   markCopilotRequest,
 } from '@/lib/api/server/routes/copilot-request'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { auditLogOperations } from '@/ee/audit-logs/application/operations'
 
 vi.unmock('@sim/db/schema')
@@ -28,17 +37,13 @@ const hoisted = vi.hoisted(() => ({
   resolveDefaultOrganization: vi.fn(),
   decodeAuditLogCursor: vi.fn(),
   queryAuditLogs: vi.fn(),
-  isCapabilityWithheldForUser: vi.fn(),
-  isOAuthClientWithheldForUser: vi.fn(),
 }))
 
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 
-vi.mock('@/lib/permission-groups/user-scope.server', () => ({
-  isCapabilityWithheldForUser: hoisted.isCapabilityWithheldForUser,
-  isOAuthClientWithheldForUser: hoisted.isOAuthClientWithheldForUser,
-}))
+vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 
 vi.mock('@/ee/audit-logs/lib/authorization', () => ({
   resolveEnterpriseAuditAccess: hoisted.resolveAccess,
@@ -53,11 +58,13 @@ vi.mock('@/lib/audit-logs/query', () => ({
 vi.mock('@sim/audit', () => auditMock)
 
 import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
+import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { getAuditLog } from '@/ee/audit-logs/application/get-audit-log'
 import { listAuditLogs } from '@/ee/audit-logs/application/list-audit-logs'
 
 const mocks = {
   ...hoisted,
+  organizationConfig: permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization,
   loadWorkspace: workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext,
   resolvePermission: workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission,
   recordAudit: auditMockFns.mockRecordAudit,
@@ -75,8 +82,12 @@ const listInput = {
 describe('audit-log application use cases', () => {
   beforeEach(() => {
     resetDbChainMock()
-    mocks.isCapabilityWithheldForUser.mockResolvedValue(false)
-    mocks.isOAuthClientWithheldForUser.mockResolvedValue(false)
+    mocks.organizationConfig.mockResolvedValue(null)
+    organizationMembershipMockFns.mockGetUserOrganization.mockResolvedValue({
+      organizationId: 'organization-1',
+      role: 'member',
+      memberId: 'member-1',
+    })
     mocks.resolveDefaultOrganization.mockResolvedValue({
       kind: 'resolved',
       organizationId: 'organization-1',
@@ -216,21 +227,26 @@ describe('audit-log application use cases', () => {
         nextCursor: undefined,
       })
       mocks.queryAuditLogs.mockClear()
-      mocks.isCapabilityWithheldForUser.mockImplementation(
-        async (_userId: string, capability: string) => capability === 'oauth_apps.use'
-      )
+      mocks.organizationConfig.mockResolvedValue({
+        ...DEFAULT_PERMISSION_GROUP_CONFIG,
+        disableOAuthAppAccess: true,
+      })
       await expect(
         listAuditLogs.execute({ principal, input: { ...listInput, organizationId: undefined } })
       ).rejects.toMatchObject({ capability: 'oauth_apps.use' })
-      expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith('admin-1', 'oauth_apps.use', {
-        grants: true,
-      })
+      expect(mocks.organizationConfig).toHaveBeenCalledWith(
+        'organization-1',
+        authenticatedPerson('admin-1')
+      )
       expect(mocks.queryAuditLogs).not.toHaveBeenCalled()
     }
   )
 
   it('refuses an audit token from an OAuth app the group no longer allows', async () => {
-    mocks.isOAuthClientWithheldForUser.mockResolvedValue(true)
+    mocks.organizationConfig.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      allowedOAuthApps: [],
+    })
     const principal = {
       kind: 'oauth_access_token',
       userId: 'admin-1',
@@ -242,14 +258,18 @@ describe('audit-log application use cases', () => {
     await expect(
       listAuditLogs.execute({ principal, input: { ...listInput, organizationId: undefined } })
     ).rejects.toMatchObject({ capability: 'oauth_apps.client' })
-    expect(mocks.isOAuthClientWithheldForUser).toHaveBeenCalledWith('admin-1', 'partner-app')
+    expect(mocks.organizationConfig).toHaveBeenCalledWith(
+      'organization-1',
+      authenticatedPerson('admin-1')
+    )
     expect(mocks.queryAuditLogs).not.toHaveBeenCalled()
   })
 
   it('keeps audit sessions and personal API keys independent of the OAuth app restriction', async () => {
-    mocks.isCapabilityWithheldForUser.mockImplementation(
-      async (_userId: string, capability: string) => capability === 'oauth_apps.use'
-    )
+    mocks.organizationConfig.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      disableOAuthAppAccess: true,
+    })
     await expect(
       listAuditLogs.execute({ principal: sessionPrincipal, input: listInput })
     ).resolves.toBeDefined()

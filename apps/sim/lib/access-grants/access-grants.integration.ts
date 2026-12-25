@@ -58,15 +58,21 @@ import {
 } from '@/lib/access-requests/application/review'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import {
-  capabilityGovernedPrincipalSubject,
   requireUserCredentialCapabilities,
+  startedWorkSubject,
 } from '@/lib/core/application/workspace-authorization'
 import {
   createCopilotApplicationPrincipal,
   createCopilotChatPrincipal,
   requireTrustedCopilotExecutionContext,
 } from '@/lib/mothership/auth/application-delegation'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import {
+  authenticatedPerson,
+  NO_PERSON,
+  principalSubject,
+  standInPerson,
+  subjectRecord,
+} from '@/lib/permission-groups/governed-subject'
 import {
   assertPermissionsAllowed,
   validatePublicApiAllowed,
@@ -144,9 +150,12 @@ async function grant(input: {
 }
 
 const workspaceConfig = (userId: string, id = workspaceId) =>
-  getUserPermissionConfig(userId, id, { grants: true })
+  getUserPermissionConfig(authenticatedPerson(userId), id)
 const accountConfig = (userId: string | null) =>
-  getUserPermissionConfigForOrganization(organizationId, userId)
+  getUserPermissionConfigForOrganization(
+    organizationId,
+    userId ? authenticatedPerson(userId) : NO_PERSON
+  )
 
 async function fileTablesRequest(userId: string) {
   const { request } = await createAccessRequest.execute({
@@ -396,27 +405,32 @@ describe('access grants', () => {
     await expect(gate(runContext(undefined))).rejects.toThrow('MCP tools are not allowed')
 
     const foreign = await resolveVerifiedUserAccessControlContext(
-      granteeId,
+      authenticatedPerson(granteeId),
       foreignWorkspaceId,
-      otherOrganizationId,
-      { grants: true }
+      otherOrganizationId
     )
     expect(foreign.config?.hideTablesTab).toBe(true)
   })
 
   it('gives personal key creation and Search API through a grant', async () => {
-    expect(await resolvePersonalKeyAccess(granteeId, organizationId)).toMatchObject({
+    expect(
+      await resolvePersonalKeyAccess(authenticatedPerson(granteeId), organizationId)
+    ).toMatchObject({
       generalScopesGranted: false,
       searchApiGranted: false,
     })
 
     await grant({ items: ['feature:hideApiKeysTab', 'api:search'] })
 
-    expect(await resolvePersonalKeyAccess(granteeId, organizationId)).toMatchObject({
+    expect(
+      await resolvePersonalKeyAccess(authenticatedPerson(granteeId), organizationId)
+    ).toMatchObject({
       generalScopesGranted: true,
       searchApiGranted: true,
     })
-    expect(await resolvePersonalKeyAccess(bystanderId, organizationId)).toMatchObject({
+    expect(
+      await resolvePersonalKeyAccess(authenticatedPerson(bystanderId), organizationId)
+    ).toMatchObject({
       generalScopesGranted: false,
       searchApiGranted: false,
     })
@@ -731,11 +745,11 @@ describe('access grants', () => {
   it('never counts the billed account’s grants for an anonymous public call', async () => {
     await grant({ items: ['feature:disablePublicApi'], members: [{ userId: adminId }] })
 
-    await expect(validatePublicApiAllowed(adminId, workspaceId, { grants: false })).rejects.toThrow(
+    await expect(validatePublicApiAllowed(NO_PERSON, workspaceId)).rejects.toThrow(
       'Public API access is not allowed'
     )
     await expect(
-      validatePublicApiAllowed(adminId, workspaceId, { grants: true })
+      validatePublicApiAllowed(authenticatedPerson(adminId), workspaceId)
     ).resolves.toBeUndefined()
   })
 
@@ -743,10 +757,18 @@ describe('access grants', () => {
     await grant({ items: ['feature:disableMcpTools'] })
 
     await expect(
-      assertPermissionsAllowed({ userId: granteeId, workspaceId, toolKind: 'mcp', grants: false })
+      assertPermissionsAllowed({
+        subject: standInPerson(granteeId),
+        workspaceId,
+        toolKind: 'mcp',
+      })
     ).rejects.toThrow('MCP tools are not allowed')
     await expect(
-      assertPermissionsAllowed({ userId: granteeId, workspaceId, toolKind: 'mcp', grants: true })
+      assertPermissionsAllowed({
+        subject: authenticatedPerson(granteeId),
+        workspaceId,
+        toolKind: 'mcp',
+      })
     ).resolves.toBeUndefined()
   })
 
@@ -757,7 +779,7 @@ describe('access grants', () => {
       .where(eq(permissionGroup.id, defaultGroupId))
     try {
       await grant({ items: ['tool:slack_message'] })
-      const call = (governedSubjectHoldsGrants: boolean) =>
+      const call = (isActing: boolean) =>
         executeTool(
           'slack_message',
           { channel: 'C0', text: 'hi', _context: { userId: granteeId, workspaceId } },
@@ -766,8 +788,7 @@ describe('access grants', () => {
               workflowId: '',
               userId: granteeId,
               workspaceId,
-              governedUserId: granteeId,
-              governedSubjectHoldsGrants,
+              governedSubject: isActing ? authenticatedPerson(granteeId) : standInPerson(granteeId),
             },
           }
         )
@@ -787,10 +808,9 @@ describe('access grants', () => {
     await grant({ items: ['feature:disableMcpTools'] })
     const assertMcp = (userIsActing: boolean) =>
       assertPermissionsAllowed({
-        userId: granteeId,
         workspaceId,
         toolKind: 'mcp',
-        grants: principalHoldsGrants(
+        subject: principalSubject(
           createCopilotChatPrincipal(
             { userIsActing, userId: granteeId, workspaceId, chatId: generateId() },
             'sim:test'
@@ -854,10 +874,9 @@ describe('access grants', () => {
         delegationContext: { kind: 'workflow_execution', workflowId: generateId(), principal: run },
       })
       await assertPermissionsAllowed({
-        userId: granteeId,
         workspaceId,
         toolKind: 'mcp',
-        grants: principalHoldsGrants(executor, granteeId),
+        subject: principalSubject(executor, granteeId),
       })
     }
 
@@ -876,7 +895,7 @@ describe('access grants', () => {
     const assertMcpInCellRun = (userIsActing: boolean) => {
       const context: Partial<ExecutionContext> = {
         principal: { kind: 'system', serviceId: 'table', workspaceId, workflowId: generateId() },
-        metadata: { duration: 0, ...capabilityGovernedPrincipalSubject(writer(userIsActing)) },
+        metadata: { duration: 0, ...subjectRecord(startedWorkSubject(writer(userIsActing))) },
       }
       return assertPermissionsAllowed({
         userId: adminId,

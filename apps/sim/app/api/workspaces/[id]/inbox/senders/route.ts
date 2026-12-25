@@ -10,6 +10,7 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { addInboxSender, removeInboxSender } from '@/lib/mothership/inbox/senders'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('InboxSendersAPI')
@@ -35,9 +36,11 @@ export const GET = withRouteHandler(
 
     // permission-group-enforced: inbox.use — raw handler with inline queries, which the authorization funnel never sees
     if (
-      await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use', {
-        grants: true,
-      })
+      await isWorkspaceCapabilityWithheld(
+        authenticatedPerson(session.user.id),
+        workspaceId,
+        'inbox.use'
+      )
     ) {
       return capabilityRefusalResponse('inbox.use')
     }
@@ -100,9 +103,11 @@ export const POST = withRouteHandler(
 
     // permission-group-enforced: inbox.use — raw handler with inline queries, which the authorization funnel never sees
     if (
-      await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use', {
-        grants: true,
-      })
+      await isWorkspaceCapabilityWithheld(
+        authenticatedPerson(session.user.id),
+        workspaceId,
+        'inbox.use'
+      )
     ) {
       return capabilityRefusalResponse('inbox.use')
     }
@@ -150,9 +155,11 @@ export const DELETE = withRouteHandler(
 
     // permission-group-enforced: inbox.use — raw handler with inline queries, which the authorization funnel never sees
     if (
-      await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use', {
-        grants: true,
-      })
+      await isWorkspaceCapabilityWithheld(
+        authenticatedPerson(session.user.id),
+        workspaceId,
+        'inbox.use'
+      )
     ) {
       return capabilityRefusalResponse('inbox.use')
     }

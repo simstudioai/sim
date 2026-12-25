@@ -35,6 +35,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import type { DbOrTx } from '@/lib/db/types'
 import type { CreatePendingInvitationInput } from '@/lib/invitations/send'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const {
   MockDirectGrantContextChangedError,
@@ -700,12 +701,11 @@ describe('prepareWorkspaceInvitationContext refusal ordering', () => {
 
     await expect(
       prepareWorkspaceInvitationContext({
-        inviterHoldsGrants: true,
         workspaceIds: ['ws-1'],
-        inviterId: 'user-1',
+        inviter: authenticatedPerson('user-1'),
         inviterName: 'Owner',
       })
     ).rejects.toThrow('Sending invitations is not available under your permission group')
-    expect(validateInvitationsAllowed).toHaveBeenCalledWith('user-1', true, 'ws-1')
+    expect(validateInvitationsAllowed).toHaveBeenCalledWith(authenticatedPerson('user-1'), 'ws-1')
   })
 })

@@ -9,7 +9,7 @@ interface MockOrchestrationFailure {
 type MockAccessDenial = { ok: false; status: number; capability?: string }
 
 type MockTableAccessPrincipal =
-  | { kind: 'user'; userId: string; grants?: boolean }
+  | { kind: 'user'; subject: { userId: string; isActing: boolean } }
   | { kind: 'workspace_api_key'; keyCreatorUserId: string }
 
 const ORCHESTRATION_ERROR_CODES = new Set([
@@ -72,8 +72,8 @@ function errorResponse(message: string, status: number, details?: unknown): Resp
  * `orchestrationErrorResponse` / `orchestrationOutcomeErrorResponse` (real status map and message
  * rule; an error is "classified" when it or its `cause` chain carries a known orchestration `code`),
  * `csvProxyBodyCapResponse`, `multipartErrorResponse`,
- * `capabilityGovernedUserId`, `userTableAccessPrincipal` (a person acting for themselves), `accessError`, `errorResponse`, `badRequestResponse`,
- * `unauthorizedResponse`, `forbiddenResponse`, `notFoundResponse`.
+ * `userTableAccessPrincipal` (a person acting for themselves), `accessError`, `errorResponse`,
+ * `badRequestResponse`, `unauthorizedResponse`, `forbiddenResponse`, `notFoundResponse`.
  * `tableFilterError` returns `null` (the filter is valid). `checkAccess` is a bare `vi.fn()`.
  *
  * @example
@@ -127,14 +127,10 @@ export const tableRouteUtilsMockFns = {
       error.code === 'NO_FILE' ? 'CSV file is required' : `Invalid CSV upload: ${error.message}`
     return Response.json({ error: message }, { status: 400 })
   }),
-  mockCapabilityGovernedUserId: vi.fn((principal: MockTableAccessPrincipal): string | null =>
-    principal.kind === 'user' ? principal.userId : null
-  ),
   mockUserTableAccessPrincipal: vi.fn(
     (_auth: unknown, userId: string): MockTableAccessPrincipal => ({
       kind: 'user',
-      userId,
-      grants: true,
+      subject: { userId, isActing: true },
     })
   ),
   mockCheckAccess: vi.fn(),
@@ -186,7 +182,6 @@ export const tableRouteUtilsMock = {
   orchestrationOutcomeErrorResponse: tableRouteUtilsMockFns.mockOrchestrationOutcomeErrorResponse,
   csvProxyBodyCapResponse: tableRouteUtilsMockFns.mockCsvProxyBodyCapResponse,
   multipartErrorResponse: tableRouteUtilsMockFns.mockMultipartErrorResponse,
-  capabilityGovernedUserId: tableRouteUtilsMockFns.mockCapabilityGovernedUserId,
   userTableAccessPrincipal: tableRouteUtilsMockFns.mockUserTableAccessPrincipal,
   checkAccess: tableRouteUtilsMockFns.mockCheckAccess,
   accessError: tableRouteUtilsMockFns.mockAccessError,

@@ -19,6 +19,7 @@ import {
 } from '@sim/testing/mocks/credentials-access.mock'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@/lib/credentials/oauth', () => ({
   syncWorkspaceOAuthCredentialsForUser: vi.fn(),
@@ -319,10 +320,9 @@ describe('OAuth Credentials API Route', () => {
 
       expect(response.status).toBe(403)
       expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
-        'user-123',
+        authenticatedPerson('user-123'),
         'workspace-1',
-        undefined,
-        { grants: true }
+        undefined
       )
     })
 

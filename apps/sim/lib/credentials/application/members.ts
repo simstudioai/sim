@@ -1,9 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import {
-  requirePrincipalSubjectUserId,
-  resolvePrincipalSubjectUserId,
-  type SessionPrincipal,
-} from '@sim/auth/principal'
+import { requirePrincipalSubjectUserId, type SessionPrincipal } from '@sim/auth/principal'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { requireOrdinaryCredentialType } from '@/lib/credentials/access'
@@ -28,7 +24,7 @@ import {
   upsertCredentialMember,
 } from '@/lib/credentials/members'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { callerSubject, principalSubject } from '@/lib/permission-groups/governed-subject'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { canViewInheritedAdmins } from '@/lib/workspaces/permissions/viewer'
 
@@ -54,7 +50,7 @@ export const listCredentialMembersUseCase = defineAuthorizedWorkspaceUseCase({
     }
     const includeInheritedAdmins = await canViewInheritedAdmins(
       context.workspaceOrganizationId,
-      resolvePrincipalSubjectUserId(principal)
+      callerSubject(principal)
     )
     if (input.limit !== undefined) {
       return listCredentialMembersPage(context, {
@@ -178,9 +174,11 @@ export const listCredentialMembershipsUseCase = defineAuthorizedCredentialUserUs
     await Promise.all(
       workspaceIds.map(async (workspaceId) => {
         if (
-          await isWorkspaceCapabilityWithheld(principal.userId, workspaceId, capability, {
-            grants: principalHoldsGrants(principal, principal.userId),
-          })
+          await isWorkspaceCapabilityWithheld(
+            principalSubject(principal, principal.userId),
+            workspaceId,
+            capability
+          )
         ) {
           withheld.add(workspaceId)
         }

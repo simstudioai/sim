@@ -13,6 +13,7 @@ import * as tokenStore from '@/lib/auth/oauth-access-token'
 import * as provider from '@/lib/auth/oauth-provider'
 import { getRedisClient } from '@/lib/core/config/redis'
 import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { POST as revokeRoute } from '@/app/api/auth/oauth2/revoke/route'
 import { POST as tokenRoute } from '@/app/api/auth/oauth2/token/route'
@@ -540,7 +541,7 @@ describe('OAuth token route in PostgreSQL', () => {
         isDefault: true,
         config: {},
       })
-      expect(await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })).toBe(
+      expect(await isCapabilityWithheldForUser(authenticatedPerson(userId), 'oauth_apps.use')).toBe(
         false
       )
       const firstVerifier = `${testId}-first-verifier-with-more-than-forty-three-characters`
@@ -771,7 +772,7 @@ describe('OAuth token route in PostgreSQL', () => {
         .update(schema.permissionGroup)
         .set({ config: { disableOAuthAppAccess: true } })
         .where(eq(schema.permissionGroup.id, groupId))
-      expect(await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })).toBe(
+      expect(await isCapabilityWithheldForUser(authenticatedPerson(userId), 'oauth_apps.use')).toBe(
         true
       )
       const blockedCachedConsent = await auth.handler(

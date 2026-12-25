@@ -46,7 +46,7 @@ import {
   unregisterActiveStream,
 } from '@/lib/mothership/request/session/abort'
 import { requestExplicitStreamAbort } from '@/lib/mothership/request/session/explicit-abort'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import {
   createSearchChatAnswerStream,
   type SearchChatAnswerUpdate,
@@ -194,7 +194,7 @@ async function answerSearchChat(
 ): Promise<OrganizationSearchChatResult> {
   const { userId, organizationId } = await authorize(principal, input.organizationId)
   /** Search admits only the person's own session, key or OAuth token. */
-  const userIsActing = principalHoldsGrants(principal, userId)
+  const userIsActing = principalSubject(principal, userId).isActing
   input.signal?.throwIfAborted()
   const query = input.query.trim()
   if (!query || query.length > 8192) {

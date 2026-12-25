@@ -23,6 +23,11 @@ import {
   capabilityRefusal,
   isWorkspaceCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
+import {
+  authenticatedPerson,
+  NO_PERSON,
+  type PersonSubject,
+} from '@/lib/permission-groups/governed-subject'
 import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 import {
@@ -130,14 +135,25 @@ function requireRateLimitUserId(rateLimit: RateLimitResult): string {
  * `@/lib/core/application`: `rateLimit.userId` is present for BOTH key kinds,
  * and for a workspace key it is the key's creator, never the subject. `keyType`
  * is the authoritative signal, and this is the one place v1 reads it for that
- * purpose, so {@link resolveCapabilityRefusal}, {@link tableAccessPrincipal} and
- * the log field projection cannot drift.
+ * purpose, so {@link capabilityGovernedSubject}, {@link tableAccessPrincipal} and
+ * the subject a table write stores cannot drift.
+ */
+export function capabilityGovernedUserId(rateLimit: RateLimitResult): string | null {
+  return rateLimit.keyType === 'personal' ? (rateLimit.userId ?? null) : null
+}
+
+/**
+ * {@link capabilityGovernedUserId} as a permission subject: a personal key acts as its person, and a
+ * workspace key names nobody, so the workspace's group applies alone.
  *
  * `scripts/check-capability-subject.ts` is written in terms of this name and
  * asserts every v1 capability subject came from it; rename them together.
  */
-export function capabilityGovernedUserId(rateLimit: RateLimitResult): string | null {
-  return rateLimit.keyType === 'personal' ? (rateLimit.userId ?? null) : null
+export function capabilityGovernedSubject(
+  rateLimit: RateLimitResult
+): PersonSubject | typeof NO_PERSON {
+  const userId = capabilityGovernedUserId(rateLimit)
+  return userId ? authenticatedPerson(userId) : NO_PERSON
 }
 
 /**
@@ -147,10 +163,10 @@ export function capabilityGovernedUserId(rateLimit: RateLimitResult): string | n
  * every other `keyType` policy.
  */
 export function tableAccessPrincipal(rateLimit: RateLimitResult): TableAccessPrincipal {
-  const userId = requireRateLimitUserId(rateLimit)
-  return capabilityGovernedUserId(rateLimit)
-    ? { kind: 'user', userId, grants: true }
-    : { kind: 'workspace_api_key', keyCreatorUserId: userId }
+  const subject = capabilityGovernedSubject(rateLimit)
+  return subject.userId
+    ? { kind: 'user', subject }
+    : { kind: 'workspace_api_key', keyCreatorUserId: requireRateLimitUserId(rateLimit) }
 }
 
 export function requireRateLimitPrincipal(
@@ -351,7 +367,7 @@ export type V1RouteCapability = StaticPermissionGroupCapability | 'none'
  * the organization withholds; the role failure conceals both.
  *
  * Takes no caller-supplied user id on purpose: the subject is the guard's own
- * return value from {@link capabilityGovernedUserId}, so there is only one id —
+ * return value from {@link capabilityGovernedSubject}, so there is only one id —
  * a caller cannot assert the withhold against a different one (the key
  * creator's) than the one the guard said was personal.
  */
@@ -361,15 +377,14 @@ async function resolveCapabilityRefusal(
   capability: V1RouteCapability
 ): Promise<WorkspaceAccessError | null> {
   if (capability === 'none') return null
-  const userId = capabilityGovernedUserId(rateLimit)
-  if (
-    !(await isWorkspaceCapabilityWithheld(userId, workspaceId, capability, {
-      grants: userId !== null,
-    }))
-  )
-    return null
+  const subject = capabilityGovernedSubject(rateLimit)
+  if (!(await isWorkspaceCapabilityWithheld(subject, workspaceId, capability))) return null
 
-  logger.warn('v1 request blocked by permission group', { workspaceId, userId, capability })
+  logger.warn('v1 request blocked by permission group', {
+    workspaceId,
+    userId: subject.userId,
+    capability,
+  })
   return {
     status: 403,
     code: 'FORBIDDEN',
@@ -459,20 +474,16 @@ async function resolvePersonalKeyGroupRefusal(
   roleVerifiedFor: string | null,
   requiredLevel: PermissionType = 'read'
 ): Promise<WorkspaceAccessError | null> {
-  const governedUserId = capabilityGovernedUserId(rateLimit)
-  if (!governedUserId) return null
+  const subject = capabilityGovernedSubject(rateLimit)
+  if (!subject.userId) return null
 
-  if (roleVerifiedFor !== governedUserId) {
-    const permission = await getUserEntityPermissions(governedUserId, 'workspace', workspaceId)
+  if (roleVerifiedFor !== subject.userId) {
+    const permission = await getUserEntityPermissions(subject.userId, 'workspace', workspaceId)
     if (!permissionSatisfies(permission, requiredLevel)) return null
   }
 
   // permission-group-enforced: personal_api_key.use — v1 authorizes in this middleware, not through the funnel
-  if (
-    !(await isWorkspaceCapabilityWithheld(governedUserId, workspaceId, 'personal_api_key.use', {
-      grants: true,
-    }))
-  ) {
+  if (!(await isWorkspaceCapabilityWithheld(subject, workspaceId, 'personal_api_key.use'))) {
     return null
   }
 
@@ -565,14 +576,11 @@ export async function checkWorkspaceScope(
 export async function checkOrganizationPersonalKeyRefusal(
   rateLimit: RateLimitResult
 ): Promise<NextResponse | null> {
-  const governedUserId = capabilityGovernedUserId(rateLimit)
-  if (!governedUserId) return null
+  const subject = capabilityGovernedSubject(rateLimit)
+  if (!subject.userId) return null
 
   // permission-group-enforced: personal_api_key.use — organization-scoped v1 surfaces have no workspace for the funnel to key on
-  if (
-    !(await isCapabilityWithheldForUser(governedUserId, 'personal_api_key.use', { grants: true }))
-  )
-    return null
+  if (!(await isCapabilityWithheldForUser(subject, 'personal_api_key.use'))) return null
 
   return workspaceAccessErrorResponse({
     status: 403,

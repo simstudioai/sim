@@ -1,6 +1,7 @@
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
 import { resetUrlsMock, urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const { isCapabilityWithheldForUser } = vi.hoisted(() => ({
   isCapabilityWithheldForUser: vi.fn(),
@@ -158,9 +159,8 @@ describe('guardOAuthProviderWrites', () => {
         guarded.create({ model, data: { userId: 'token-owner', clientId: 'partner-app' } })
       ).rejects.toMatchObject({ body: { error: 'invalid_grant' } })
       expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith(
-        'token-owner',
-        'oauth_apps.use',
-        { grants: true }
+        authenticatedPerson('token-owner'),
+        'oauth_apps.use'
       )
       expect(base.create).not.toHaveBeenCalled()
     }

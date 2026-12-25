@@ -8,7 +8,7 @@ import { requireCurrentHumanRole } from '@/lib/core/application/workspace-author
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 
 /** Project access stays inside the current, server-resolved conversation owner. */
 export async function resolveCopilotProjectScope(
@@ -18,6 +18,7 @@ export async function resolveCopilotProjectScope(
   if (principal.serviceId !== 'copilot')
     throw new OrchestrationError('forbidden', 'Project access requires Copilot delegation')
   const userId = principal.subjectUserId
+  const subject = principalSubject(principal, userId)
   let workspaceId: string
   if (principal.invocation.kind === 'chat') {
     const chat = await resolveOwnedChatContext(principal, principal.invocation.chatId)
@@ -27,11 +28,10 @@ export async function resolveCopilotProjectScope(
       if (assertedOrganizationId && assertedOrganizationId !== chat.organizationId)
         throw new OrchestrationError('not_found', 'Organization not found in this conversation')
       await requireOrganizationSubjectMembership(
-        userId,
+        subject,
         chat.organizationId,
         'member',
         'copilot.use',
-        principalHoldsGrants(principal, userId),
         undefined,
         { executor: db }
       )
@@ -60,13 +60,10 @@ export async function resolveCopilotProjectScope(
     throw new OrchestrationError('not_found', 'Workspace not found in this conversation')
   await requireCurrentHumanRole(userId, context, 'read')
   await assertWorkspaceCapability(
-    userId,
+    subject,
     workspaceId,
     'copilot.use',
-    {
-      grants: principalHoldsGrants(principal, userId),
-      organizationId: context.workspaceOrganizationId,
-    },
+    { organizationId: context.workspaceOrganizationId },
     db
   )
   return { organizationId: context.workspaceOrganizationId, workspaceId }

@@ -12,6 +12,7 @@ import {
   resetPermissionGroupScopeMock,
 } from '@sim/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson, NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const mocks = vi.hoisted(() => ({
   saveRaw: vi.fn(),
@@ -46,7 +47,7 @@ function stateWith(type: string): WorkflowState {
   } as unknown as WorkflowState
 }
 
-const GOVERNED = { workspaceId: 'workspace-1', subjectUserId: 'user-1', subjectHoldsGrants: true }
+const GOVERNED = { workspaceId: 'workspace-1', subject: authenticatedPerson('user-1') }
 
 describe('saveWorkflowToNormalizedTables permission-group gate', () => {
   beforeEach(() => {
@@ -88,7 +89,7 @@ describe('saveWorkflowToNormalizedTables permission-group gate', () => {
       const saved = saveWorkflowToNormalizedTables(
         'workflow-1',
         stateWith('gmail'),
-        { subjectHoldsGrants: false, workspaceId, subjectUserId: null },
+        { workspaceId, subject: NO_PERSON },
         dbChainMock.db
       )
 
@@ -100,10 +101,9 @@ describe('saveWorkflowToNormalizedTables permission-group gate', () => {
         await expect(saved).rejects.toMatchObject({ code: 'forbidden' })
         expect(mocks.saveRaw).not.toHaveBeenCalled()
         expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
-          null,
+          NO_PERSON,
           'workspace-1',
-          undefined,
-          { grants: false }
+          undefined
         )
       }
     }

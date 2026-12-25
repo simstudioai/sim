@@ -30,6 +30,7 @@ import {
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   getLogScope: vi.fn(),
@@ -232,10 +233,9 @@ describe('listPublicLogs field projection', () => {
     })
 
     expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
-      null,
+      NO_PERSON,
       'workspace-1',
-      'organization-1',
-      { grants: false }
+      'organization-1'
     )
     expect((result.items[0].log as { costTotal: string | null }).costTotal).toBeNull()
     expect(result.includeTraceSpans).toBe(false)

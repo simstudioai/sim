@@ -6,6 +6,7 @@
  */
 import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@/lib/auth', () => authMock)
 
@@ -146,7 +147,7 @@ describe('workspace list in PostgreSQL', () => {
       let listed = 0
       const statements = await captureStatements(db, async () => {
         const payload = await listWorkspacesForViewer({
-          userId: viewerId,
+          viewer: authenticatedPerson(viewerId),
           activeOrganizationId: null,
         })
         listed = payload.workspaces.length

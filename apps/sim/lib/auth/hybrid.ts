@@ -7,6 +7,11 @@ import { authenticateApiKeyFromHeader, updateApiKeyLastUsed } from '@/lib/api-ke
 import { API_KEY_HEADER, BEARER_PREFIX } from '@/lib/api/server/credential-headers'
 import { getSession } from '@/lib/auth'
 import { type InternalSandboxProfile, verifyInternalToken } from '@/lib/auth/internal'
+import {
+  authenticatedPerson,
+  type PersonSubject,
+  standInPerson,
+} from '@/lib/permission-groups/governed-subject'
 
 const logger = createLogger('HybridAuth')
 
@@ -46,6 +51,16 @@ export function capabilityGovernedAuthUserId(auth: AuthResult | undefined): stri
   if (!auth?.userId) return null
   if (auth.authType === AuthType.SESSION) return auth.userId
   return auth.authType === AuthType.API_KEY && auth.apiKeyType === 'personal' ? auth.userId : null
+}
+
+/**
+ * `userId`, a request's authenticated user, as its permission subject: acting on a session or their
+ * own key, standing in when an internal JWT names them as a run's actor.
+ */
+export function hybridAuthSubject(auth: AuthResult, userId: string): PersonSubject {
+  return capabilityGovernedAuthUserId(auth) === userId
+    ? authenticatedPerson(userId)
+    : standInPerson(userId)
 }
 
 /**

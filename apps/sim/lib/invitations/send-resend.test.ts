@@ -5,6 +5,7 @@ import {
   invitationsCoreMockFns,
 } from '@sim/testing/mocks/invitations-core.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({ policy: vi.fn() }))
 vi.mock('@/lib/invitations/core', () => invitationsCoreMock)
@@ -19,8 +20,7 @@ const mocks = { ...hoisted, lock: invitationsCoreMockFns.mockLockInvitationForMu
 const revision = new Date('2026-01-01')
 const input = {
   invitationId: 'inv',
-  actorUserId: 'actor',
-  actorHoldsGrants: true,
+  actor: authenticatedPerson('actor'),
   expectedOrganizationId: 'org',
   expectedUpdatedAt: revision,
   currentToken: 'original-token',
@@ -58,8 +58,7 @@ describe('resend preparation and compensation', () => {
     expect(mocks.policy).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ id: 'inv' }),
-      'actor',
-      true,
+      authenticatedPerson('actor'),
       'org'
     )
     expect(mocks.policy.mock.invocationCallOrder[0]).toBeLessThan(

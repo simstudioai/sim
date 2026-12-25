@@ -2,6 +2,7 @@ import { GleanFilesOffError } from '@/lib/glean/import/errors'
 import type { RenderedFile } from '@/lib/glean/import/files/render'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import {
   discardStagedFileContent,
   type StagedFileContent,
@@ -29,8 +30,7 @@ export async function stageFiles<Name extends string>(
   const { userId, organizationId } = person
   /** The person's own import, continuing their request. */
   if (
-    await isWorkspaceCapabilityWithheld(userId, workspaceId, 'files.use', {
-      grants: true,
+    await isWorkspaceCapabilityWithheld(authenticatedPerson(userId), workspaceId, 'files.use', {
       organizationId,
     })
   ) {

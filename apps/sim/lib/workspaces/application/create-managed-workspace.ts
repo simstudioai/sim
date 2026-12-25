@@ -27,6 +27,7 @@ import {
 import type { DbOrTx } from '@/lib/db/types'
 import { organizationOperations } from '@/lib/organizations/application/operations'
 import { assertSeatClassAllowsWorkspaces } from '@/lib/organizations/members/seat-class'
+import { standInPerson } from '@/lib/permission-groups/governed-subject'
 import { linkNewWorkspaceToPermissionGroup } from '@/lib/permission-groups/group-manager'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
@@ -184,7 +185,7 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
     try {
       created = await db.transaction(async (tx) => {
         const { workspace: createdWorkspace } = await createWorkspaceWithProjectInTransaction(tx, {
-          userId: ownerUserId,
+          subject: standInPerson(ownerUserId),
           observedOrganizationId: organizationId,
           organizationId,
           name,

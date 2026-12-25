@@ -31,7 +31,7 @@ export const createOrganizationWorkspace: OperationUseCase<
     const parsed = createWorkspaceInputSchema.safeParse(input)
     if (!parsed.success) throw new OrchestrationError('validation', 'A workspace name is required')
     const policy = await getWorkspaceCreationPolicy({
-      userId: context.userId,
+      subject: context.subject,
       activeOrganizationId: context.organizationId,
       pinOrganization: true,
     })
@@ -52,7 +52,7 @@ export const createOrganizationWorkspace: OperationUseCase<
     try {
       workspace = await createWorkspace({
         ...parsed.data,
-        userId: context.userId,
+        subject: context.subject,
         organizationId: policy.organizationId,
         workspaceMode: policy.workspaceMode,
         billedAccountUserId: policy.billedAccountUserId,

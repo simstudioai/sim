@@ -21,6 +21,7 @@ import { isMemoryEraseOutstanding } from '@/lib/mothership/memories/outstanding-
 import { mothershipRequestHeaders } from '@/lib/mothership/request/headers'
 import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const logger = createLogger('GleanMemoryStore')
 
@@ -138,12 +139,11 @@ async function refusalFor(
   const { organizationId, userId } = person
   try {
     await requireOrganizationSubjectMembership(
-      userId,
+      /** The person's own import, continuing their request. */
+      authenticatedPerson(userId),
       organizationId,
       'member',
       'copilot.use',
-      /** The person's own import, continuing their request. */
-      true,
       undefined,
       { executor: tx, forShare: true }
     )

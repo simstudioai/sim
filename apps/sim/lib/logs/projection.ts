@@ -4,6 +4,7 @@ import { withheldExecutionData, withheldSpendData } from '@/lib/logs/fetch-log-d
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import type { ActingSubject } from '@/lib/permission-groups/governed-subject'
 
 /**
  * What a viewer's permission group withholds from a log response.
@@ -32,24 +33,14 @@ const NO_LOG_FIELD_PROJECTION: LogFieldProjection = {
  * grants — `workspaceCapabilitySubject` in `@/lib/core/application`, the rule the funnel applies.
  * Every log surface holding a `Principal` derives its subject here.
  */
-export function logProjectionViewer(principal: Principal): LogProjectionViewer | null {
+export function logProjectionViewer(principal: Principal): ActingSubject | null {
   return workspaceCapabilitySubject(principal)
 }
 
 /**
- * The person a log projection is decided about, `null` for an API key (the workspace's group
- * alone), and whether their access grants count.
- */
-export interface LogProjectionViewer {
-  userId: string | null
-  grants: boolean
-}
-
-/**
- * The projection the workspace's permission group imposes on its logs. `viewerUserId` is the
- * person viewing, whose grants count when `options.grants` says so, or `null` for a caller with no
- * person, such as an API key, held to the group alone. A caller no group governs does not call
- * this; see {@link resolveViewerLogFieldProjection}.
+ * The projection the workspace's permission group imposes on its logs. A caller with no person,
+ * such as an API key, is held to the group alone. One no group governs does not call this; see
+ * {@link resolveViewerLogFieldProjection}.
  *
  * The one place the two capabilities are read, so the internal/v2 detail path
  * and the v1 public API cannot drift: two copies of a redaction rule is how one
@@ -59,16 +50,11 @@ export interface LogProjectionViewer {
  * permission-group-enforced: logs.cost
  */
 export async function resolveLogFieldProjection(
-  viewerUserId: string | null,
+  viewer: ActingSubject,
   workspaceId: string,
-  options: { grants: boolean; organizationId?: string | null }
+  organizationId?: string | null
 ): Promise<LogFieldProjection> {
-  const config = await resolvePermissionGroupConfig(
-    viewerUserId,
-    workspaceId,
-    options.organizationId,
-    { grants: options.grants }
-  )
+  const config = await resolvePermissionGroupConfig(viewer, workspaceId, organizationId)
   return {
     hideTraceSpans: capabilityDeniedBy('logs.trace_spans', config),
     hideCostInfo: capabilityDeniedBy('logs.cost', config),
@@ -80,15 +66,12 @@ export async function resolveLogFieldProjection(
  * (`null`): an actorless run reading its own workspace's logs, or an executor delegation.
  */
 export async function resolveViewerLogFieldProjection(
-  viewer: LogProjectionViewer | null | undefined,
+  viewer: ActingSubject | null | undefined,
   workspaceId: string,
   organizationId?: string | null
 ): Promise<LogFieldProjection> {
   if (!viewer) return NO_LOG_FIELD_PROJECTION
-  return resolveLogFieldProjection(viewer.userId, workspaceId, {
-    grants: viewer.grants,
-    organizationId,
-  })
+  return resolveLogFieldProjection(viewer, workspaceId, organizationId)
 }
 
 /** {@link resolveViewerLogFieldProjection} for the {@link logProjectionViewer} of a principal. */

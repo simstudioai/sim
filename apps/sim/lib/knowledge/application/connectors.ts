@@ -126,7 +126,7 @@ import { credentialProviderMatchesService, type ServiceProviderIdentity } from '
 import { ServiceAccountTokenError } from '@/lib/oauth/credential-service'
 import { CAPABILITY_RULES, refuseCapability } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { callerSubject } from '@/lib/permission-groups/governed-subject'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import {
   connectorAuthModeLabel,
@@ -252,13 +252,12 @@ export async function assertConnectorTypeAllowed(
   scope: ResourceScope,
   connectorType: string
 ): Promise<void> {
-  const userId = resolvePrincipalSubjectUserId(principal)
-  if (!userId) return
-  const grants = principalHoldsGrants(principal, userId)
+  const subject = callerSubject(principal)
+  if (!subject.userId) return
   const config =
     scope.kind === 'organization'
-      ? await getUserPermissionConfigForOrganization(scope.organizationId, grants ? userId : null)
-      : await resolvePermissionGroupConfig(userId, scope.workspaceId, undefined, { grants })
+      ? await getUserPermissionConfigForOrganization(scope.organizationId, subject)
+      : await resolvePermissionGroupConfig(subject, scope.workspaceId, undefined)
   if (!config || !CONNECTOR_ALLOWLIST_RULE.deniedBy(config, connectorType)) return
 
   refuseCapability('knowledge.connectors')

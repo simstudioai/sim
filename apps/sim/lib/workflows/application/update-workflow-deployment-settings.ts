@@ -5,6 +5,7 @@ import { assertWorkflowMutable, WorkflowLockedError } from '@sim/platform-authz/
 import { eq } from 'drizzle-orm'
 import { ForbiddenOperationError } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import {
   PublicApiNotAllowedError,
   validatePublicApiAllowed,
@@ -28,7 +29,10 @@ export const updateWorkflowPublicApi = defineAuthorizedWorkflowUseCase({
     try {
       await assertWorkflowMutable(context.workflowId)
       if (input.isPublicApi) {
-        await validatePublicApiAllowed(actingUserId, context.workspaceId, { grants: true })
+        await validatePublicApiAllowed(
+          principalSubject(principal, actingUserId),
+          context.workspaceId
+        )
       }
     } catch (error) {
       if (error instanceof WorkflowLockedError) {

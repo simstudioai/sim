@@ -1,5 +1,6 @@
 import { createExecutionContext } from '@sim/testing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { standInPerson } from '@/lib/permission-groups/governed-subject'
 
 const executeOperation = vi.hoisted(() => vi.fn())
 
@@ -50,7 +51,7 @@ describe('executeLlmTool', () => {
         stream: false,
       }),
       expect.objectContaining({
-        actorUserId: 'user-1',
+        subject: standInPerson('user-1'),
         headers: executionRequest.headers,
         signal: controller.signal,
       })

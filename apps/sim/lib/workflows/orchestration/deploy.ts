@@ -12,6 +12,7 @@ import { storedDigest } from '@/lib/core/security/keyed-digest'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { getSocketServerUrl } from '@/lib/core/utils/urls'
 import type { DbOrTx } from '@/lib/db/types'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { validateTriggerWebhookConfigForDeploy } from '@/lib/webhooks/deploy'
 import { normalizedStringify } from '@/lib/workflows/comparison/normalize'
@@ -1092,8 +1093,7 @@ export async function performRevertToVersion(
            * uses — the deployment was authorized when it was created.
            */
           workspaceId: null,
-          subjectUserId: null,
-          subjectHoldsGrants: false,
+          subject: NO_PERSON,
         },
         tx
       )

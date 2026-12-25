@@ -812,10 +812,10 @@ export function buildWorkflowDeploymentSnapshot(
  *
  * `governance` is required rather than optional: a whole-graph write hands over
  * finished blocks naming whatever types it likes, so every caller has to state
- * whose grants judge them. Passing `{ subjectUserId: null }` is how a caller
- * declares itself actorless — the executor persisting a run's own graph, a fork
- * copying rows, workspace creation seeding a starter workflow — and that is a
- * claim a reader can check, where an omitted argument was not.
+ * whose grants judge them. `workspaceId: null` is how a caller declares that the
+ * platform is writing (the executor persisting a run's own graph, a fork copying
+ * rows, workspace creation seeding a starter workflow), a claim a reader can
+ * check, where an omitted argument was not.
  *
  * The check runs before any transaction is opened so a refusal never holds the
  * workflow's row lock, and it throws rather than folding into the `{ success }`

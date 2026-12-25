@@ -16,6 +16,7 @@ import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mo
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 import { EGRESS_UNAVAILABLE_MESSAGE } from '@/lib/core/orchestration/types'
+import { standInPerson } from '@/lib/permission-groups/governed-subject'
 
 const mocks = vi.hoisted(() => ({
   authorizeCredential: vi.fn(),
@@ -94,10 +95,9 @@ describe('executeLlmProviderOperation', () => {
       executeLlmProviderOperation(
         { provider: 'openai', model: 'gpt-4o', workspaceId: 'workspace-1' },
         {
-          actorUserId: 'user-1',
+          subject: standInPerson('user-1'),
           headers: new Headers(),
           requestId: 'request-1',
-          grants: false,
         }
       )
     ).rejects.toMatchObject<LlmOperationError>({ status: 403, body: { error: 'Forbidden' } })
@@ -114,10 +114,9 @@ describe('executeLlmProviderOperation', () => {
         workflowId: 'workflow-1',
       },
       {
-        actorUserId: 'user-1',
+        subject: standInPerson('user-1'),
         headers: new Headers(),
         requestId: 'request-1',
-        grants: false,
       }
     )
 
@@ -150,7 +149,7 @@ describe('executeLlmProviderOperation', () => {
           vertexCredential: 'credential-1',
           workspaceId: 'workspace-1',
         },
-        { actorUserId: 'user-1', headers: new Headers(), requestId: 'request-1', grants: false }
+        { subject: standInPerson('user-1'), headers: new Headers(), requestId: 'request-1' }
       )
     ).rejects.toMatchObject({ status: 503, body: { error: EGRESS_UNAVAILABLE_MESSAGE } })
     expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
@@ -167,10 +166,9 @@ describe('executeLlmProviderOperation', () => {
     await executeLlmProviderOperation(
       { ...BEDROCK_CREDENTIAL_INPUT, bedrockRegion: 'eu-west-1', workflowId: 'workflow-1' },
       {
-        actorUserId: 'user-1',
+        subject: standInPerson('user-1'),
         headers: new Headers(),
         requestId: 'request-1',
-        grants: false,
         executionId: 'execution-1',
       }
     )
@@ -214,10 +212,9 @@ describe('executeLlmProviderOperation', () => {
     ]) {
       await expect(
         executeLlmProviderOperation(input, {
-          actorUserId: 'user-1',
+          subject: standInPerson('user-1'),
           headers: new Headers(),
           requestId: 'request-1',
-          grants: false,
         })
       ).rejects.toMatchObject({ status: 401, body: { error: 'Credential access denied' } })
     }
@@ -231,10 +228,9 @@ describe('executeLlmProviderOperation', () => {
 
     await expect(
       executeLlmProviderOperation(BEDROCK_CREDENTIAL_INPUT, {
-        actorUserId: 'user-1',
+        subject: standInPerson('user-1'),
         headers: new Headers(),
         requestId: 'request-1',
-        grants: false,
       })
     ).rejects.toMatchObject({
       status: 400,
@@ -255,10 +251,9 @@ describe('executeLlmProviderOperation', () => {
 
     await expect(
       executeLlmProviderOperation(BEDROCK_CREDENTIAL_INPUT, {
-        actorUserId: 'user-1',
+        subject: standInPerson('user-1'),
         headers: new Headers(),
         requestId: 'request-1',
-        grants: false,
       })
     ).rejects.toMatchObject({
       status: 503,

@@ -12,10 +12,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { MANAGED_MCP_DELEGATION_AUDIENCE } from '@/lib/credentials/application/authorization'
 import { requireSlackAskerUserId } from '@/lib/internal/principals/slack-asker'
 import { ExecutorDelegationOriginRequiredError } from '@/lib/internal/tool-operations/identity-faults'
-import {
-  internalToolHoldsGrants,
-  type InternalToolOperationContext,
-} from '@/lib/internal/tool-operations/types'
+import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { MCP_SERVER_DELEGATION_AUDIENCE } from '@/lib/mcp/application/authorization'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
@@ -111,13 +108,11 @@ export async function createExecutorPrincipalFromExecutionContext({
     expiresAt,
     compatibilityActorUserId: context.userId,
     /** Present only inside a run's tool loop, which resolved it from the run's own metadata. */
-    ...(context.governedUserId !== undefined
+    ...(context.governedSubject
       ? {
           governedSubject: {
-            userId: context.governedUserId,
-            holdsGrants:
-              context.governedUserId !== null &&
-              internalToolHoldsGrants(context, context.governedUserId),
+            userId: context.governedSubject.userId,
+            holdsGrants: context.governedSubject.isActing,
           },
         }
       : {}),

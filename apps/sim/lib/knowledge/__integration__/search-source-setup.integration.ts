@@ -14,6 +14,7 @@ import {
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn() }))
 vi.mock('@/lib/credential-groups/provider-registry', () => ({
@@ -135,7 +136,7 @@ describe('Search source identity and concurrent creation', () => {
   it('creates a workspace and owner permission without an eager accounts container', async () => {
     const created = await db.transaction((tx) =>
       createWorkspaceInTransaction(tx, {
-        userId: ids.aliceId,
+        subject: authenticatedPerson(ids.aliceId),
         observedOrganizationId: null,
         governingPermissionGroupOrganizationId: null,
         name: 'Workspace atomic fixture',
@@ -199,7 +200,7 @@ describe('Search source identity and concurrent creation', () => {
     await expect(
       db.transaction(async (tx) => {
         const created = await createWorkspaceInTransaction(tx, {
-          userId: ids.aliceId,
+          subject: authenticatedPerson(ids.aliceId),
           observedOrganizationId: null,
           governingPermissionGroupOrganizationId: null,
           name: 'Workspace rollback fixture',

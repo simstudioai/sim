@@ -1,11 +1,10 @@
-import type { Principal } from '@sim/auth/principal'
-import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
+import { isUserCredentialPrincipal, type Principal } from '@sim/auth/principal'
 import {
   authorizeWorkspaceOperation,
   ForbiddenOperationError,
   type OperationUseCase,
-  PersonalApiKeysDisabledError,
 } from '@/lib/core/application'
+import { requireAccountCredentialAllowed } from '@/lib/core/application/account-credential-authorization'
 import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import {
   recordProjectedUseCaseAuditEntries,
@@ -17,11 +16,6 @@ import {
   OrchestrationError,
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
-import { refuseCapability } from '@/lib/permission-groups/capabilities'
-import {
-  isCapabilityWithheldForUser,
-  isOAuthClientWithheldForUser,
-} from '@/lib/permission-groups/user-scope.server'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import type { AuditLogOperation, AuditLogPrincipal } from '@/ee/audit-logs/application/operations'
 import { copilotAuditLogOperations } from '@/ee/audit-logs/application/operations'
@@ -131,37 +125,7 @@ async function authorizeAuditLogRead(
     workspaceId = workspace.workspaceId
     targetOrganizationId = workspace.workspaceOrganizationId
   }
-  if (
-    principal.kind === 'personal_api_key' &&
-    (await isCapabilityWithheldForUser(actorUserId, 'personal_api_key.use', { grants: true }))
-  ) {
-    throw new PersonalApiKeysDisabledError()
-  }
-  /**
-   * permission-group-enforced: personal_api_key.use, cli.use, oauth_apps.use, oauth_apps.client — this path
-   * authorizes against an organization rather than a workspace, so the
-   * workspace-keyed funnel never runs. The user-global form is the policy
-   * that applies when there is no workspace key.
-   */
-  if (
-    principal.kind === 'oauth_access_token' &&
-    (await isCapabilityWithheldForUser(actorUserId, 'oauth_apps.use', { grants: true }))
-  ) {
-    refuseCapability('oauth_apps.use')
-  }
-  if (
-    principal.kind === 'oauth_access_token' &&
-    principal.clientId === SIM_CLI_CLIENT_ID &&
-    (await isCapabilityWithheldForUser(actorUserId, 'cli.use', { grants: true }))
-  ) {
-    refuseCapability('cli.use')
-  }
-  if (
-    principal.kind === 'oauth_access_token' &&
-    (await isOAuthClientWithheldForUser(actorUserId, principal.clientId))
-  ) {
-    refuseCapability('oauth_apps.client')
-  }
+  if (isUserCredentialPrincipal(principal)) await requireAccountCredentialAllowed(principal)
   const organizationId = await resolveOperationOrganizationId(
     actorUserId,
     targetOrganizationId ?? requestedOrganizationId

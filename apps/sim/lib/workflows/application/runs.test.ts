@@ -10,6 +10,7 @@ import {
 } from '@sim/testing/mocks/workflow-context.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const mocks = vi.hoisted(() => ({
   getStatus: vi.fn(),
@@ -129,7 +130,7 @@ describe('workflow run application use cases', () => {
       selectedOutputs: ['4f1c2b3a-0000-4000-8000-000000000001.value'],
       workspaceId: 'workspace-1',
       workspaceOrganizationId: null,
-      viewer: { userId: null, grants: false },
+      viewer: NO_PERSON,
     })
   })
 

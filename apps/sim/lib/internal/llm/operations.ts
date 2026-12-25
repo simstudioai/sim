@@ -25,6 +25,7 @@ import { resolveVertexAccessToken } from '@/lib/internal/llm/credentials'
 import { LlmOperationError } from '@/lib/internal/llm/errors'
 import type { LlmProviderOperationInput } from '@/lib/internal/llm/input'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import {
   assertPermissionsAllowed,
   IntegrationNotAllowedError,
@@ -43,14 +44,13 @@ const logger = createLogger('LlmOperation')
 export type LlmProviderOperationResult = ProviderResponse | ReadableStream | StreamingExecution
 
 export interface LlmProviderOperationContext {
-  actorUserId: string
-  /** Whether `actorUserId`'s access grants count: they are the run's acting person. */
-  grants: boolean
+  /** The run's actor, acting only when the run is theirs. */
+  subject: PersonSubject
   headers: Headers
   requestId: string
   /** The trusted workflow run this call belongs to, when it comes from one. */
   executionId?: string
-  /** The run or chat turn this call belongs to, which the audit trail names over `actorUserId`. */
+  /** The run or chat turn this call belongs to, which the audit trail names over `subject`. */
   auditContext?: ToolCallAuditContext
   signal?: AbortSignal
 }
@@ -62,7 +62,7 @@ function fail(status: number, error: string): never {
 function authenticatedCaller(context: LlmProviderOperationContext) {
   return {
     success: true,
-    userId: context.actorUserId,
+    userId: context.subject.userId,
     authType: AuthType.INTERNAL_JWT,
   } as const
 }
@@ -76,7 +76,7 @@ async function authorizeVertexCredential(
   const access = await authorizeCredentialUseForAuth(authenticatedCaller(context), {
     credentialId: input.vertexCredential,
     workflowId: input.workflowId || undefined,
-    callerUserId: context.actorUserId,
+    callerUserId: context.subject.userId,
     direct: context.auditContext?.copilotToolExecution === true,
   })
   if (!access.ok) {
@@ -99,7 +99,7 @@ function resolveBillingAttribution(
   }
   try {
     return requireBillingAttributionHeader(context.headers, {
-      actorUserId: context.actorUserId,
+      actorUserId: context.subject.userId,
       workspaceId: input.workspaceId,
     })
   } catch (error) {
@@ -112,15 +112,14 @@ async function authorizeWorkspace(
   context: LlmProviderOperationContext
 ): Promise<void> {
   if (!input.workspaceId) return
-  const workspaceAccess = await checkWorkspaceAccess(input.workspaceId, context.actorUserId)
+  const workspaceAccess = await checkWorkspaceAccess(input.workspaceId, context.subject.userId)
   if (!workspaceAccess.hasAccess) fail(403, 'Forbidden')
 
   try {
     await assertPermissionsAllowed({
-      userId: context.actorUserId,
+      subject: context.subject,
       workspaceId: input.workspaceId,
       model: input.model,
-      grants: context.grants,
     })
   } catch (error) {
     if (
@@ -151,7 +150,7 @@ async function prepareProviderRequest(
     if (input.provider === 'bedrock' && input.bedrockCredential) {
       bedrockSession = await resolveBedrockCredentialSession({
         credentialId: input.bedrockCredential,
-        actingUserId: context.actorUserId,
+        actingUserId: context.subject.userId,
         workflowId: input.workflowId || undefined,
         workspaceId: input.workspaceId,
         executionId: context.executionId,
@@ -209,7 +208,7 @@ async function prepareProviderRequest(
     responseFormat: input.responseFormat,
     workflowId: input.workflowId,
     workspaceId: input.workspaceId,
-    userId: context.actorUserId,
+    userId: context.subject.userId,
     stream: input.stream,
     messages: input.messages,
     environmentVariables: input.environmentVariables,
@@ -233,7 +232,7 @@ async function prepareProviderRequest(
   }
 
   const runtimeContext = await prepareCopilotEnvironmentContext(
-    context.actorUserId,
+    context.subject.userId,
     input.workspaceId
   )
   if (provenanceInspection.status === 'verified') {

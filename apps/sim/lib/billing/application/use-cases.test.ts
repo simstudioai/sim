@@ -21,10 +21,18 @@ import {
   billingUsageMonitorMockFns,
 } from '@sim/testing/mocks/billing-usage-monitor.mock'
 import {
+  organizationMembershipMock,
+  organizationMembershipMockFns,
+} from '@sim/testing/mocks/organization-membership.mock'
+import {
   permissionGroupScopeMock,
   permissionGroupScopeMockFns,
   resetPermissionGroupScopeMock,
 } from '@sim/testing/mocks/permission-group-scope.mock'
+import {
+  permissionGroupsResolveMock,
+  permissionGroupsResolveMockFns,
+} from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
   workspaceContextMock,
@@ -37,20 +45,17 @@ import {
 } from '@/lib/api/server/routes/copilot-request'
 import { billingOperations } from '@/lib/billing/application/operations'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
 
 const hoisted = vi.hoisted(() => ({
   canUserManageWorkspaceBilling: vi.fn(),
   canUserManageBillingEntity: vi.fn(),
-  isCapabilityWithheldForUser: vi.fn(),
-  isOAuthClientWithheldForUser: vi.fn(),
 }))
 
-vi.mock('@/lib/permission-groups/user-scope.server', () => ({
-  isCapabilityWithheldForUser: hoisted.isCapabilityWithheldForUser,
-  isOAuthClientWithheldForUser: hoisted.isOAuthClientWithheldForUser,
-}))
+vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 
 vi.mock('@/lib/billing/core/workspace-billing-authority', () => ({
   canUserManageWorkspaceBilling: hoisted.canUserManageWorkspaceBilling,
@@ -81,6 +86,7 @@ import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 
 const mocks = {
   ...hoisted,
+  organizationConfig: permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization,
   checkUsageStatus: billingUsageMonitorMockFns.mockCheckUsageStatus,
   checkBillingBlocked: billingUsageMonitorMockFns.mockCheckBillingBlocked,
   checkBillingEntityBlocked: billingUsageMonitorMockFns.mockCheckBillingEntityBlocked,
@@ -143,8 +149,12 @@ describe('billing application use cases', () => {
     mocks.resolvePermission.mockResolvedValue('read')
     mocks.canUserManageWorkspaceBilling.mockResolvedValue(false)
     mocks.canUserManageBillingEntity.mockResolvedValue(false)
-    mocks.isCapabilityWithheldForUser.mockResolvedValue(false)
-    mocks.isOAuthClientWithheldForUser.mockResolvedValue(false)
+    mocks.organizationConfig.mockResolvedValue(null)
+    organizationMembershipMockFns.mockGetUserOrganization.mockResolvedValue({
+      organizationId: 'organization-1',
+      role: 'member',
+      memberId: 'member-1',
+    })
     mocks.checkUsageStatus.mockResolvedValue({ currentUsage: 1, limit: 10, isExceeded: false })
     mocks.checkAttributedBlocks.mockResolvedValue({ blocked: false })
     mocks.toUsageLimitSubscription.mockReturnValue(null)
@@ -271,42 +281,52 @@ describe('billing application use cases', () => {
    * reads the account's plan, balance and usage by dropping the parameter.
    */
   it('refuses an account-scoped personal key through the organization default group', async () => {
-    mocks.isCapabilityWithheldForUser.mockResolvedValue(true)
+    mocks.organizationConfig.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      disablePersonalApiKeys: true,
+    })
 
     await expect(
       getBillingStatus.execute({ principal: personalPrincipal, input: {} })
     ).rejects.toBeInstanceOf(PersonalApiKeysDisabledError)
 
-    expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith(
-      'user-1',
-      'personal_api_key.use',
-      { grants: true }
+    expect(mocks.organizationConfig).toHaveBeenCalledWith(
+      'organization-1',
+      authenticatedPerson('user-1')
     )
   })
 
   it.each(['sim-cli', 'partner-app'])(
     'withholds account billing from the %s OAuth token through the default group',
     async (clientId) => {
-      mocks.isCapabilityWithheldForUser.mockImplementation(
-        async (_userId: string, capability: string) => capability === 'oauth_apps.use'
-      )
+      mocks.organizationConfig.mockResolvedValue({
+        ...DEFAULT_PERMISSION_GROUP_CONFIG,
+        disableOAuthAppAccess: true,
+      })
       await expect(
         getBillingStatus.execute({ principal: { ...oauthPrincipal, clientId }, input: {} })
       ).rejects.toMatchObject({ capability: 'oauth_apps.use' })
-      expect(mocks.isCapabilityWithheldForUser).toHaveBeenCalledWith('user-1', 'oauth_apps.use', {
-        grants: true,
-      })
+      expect(mocks.organizationConfig).toHaveBeenCalledWith(
+        'organization-1',
+        authenticatedPerson('user-1')
+      )
       expect(mocks.getSubscription).not.toHaveBeenCalled()
       expect(mocks.getUsageLogs).not.toHaveBeenCalled()
     }
   )
 
   it('withholds account billing from an OAuth app the group no longer allows', async () => {
-    mocks.isOAuthClientWithheldForUser.mockResolvedValue(true)
+    mocks.organizationConfig.mockResolvedValue({
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      allowedOAuthApps: [],
+    })
     await expect(
       getBillingStatus.execute({ principal: oauthPrincipal, input: {} })
     ).rejects.toMatchObject({ capability: 'oauth_apps.client' })
-    expect(mocks.isOAuthClientWithheldForUser).toHaveBeenCalledWith('user-1', 'partner-app')
+    expect(mocks.organizationConfig).toHaveBeenCalledWith(
+      'organization-1',
+      authenticatedPerson('user-1')
+    )
     expect(mocks.getSubscription).not.toHaveBeenCalled()
   })
 

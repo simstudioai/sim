@@ -9,6 +9,7 @@ import { getAuthPool } from '@/lib/auth/database-context'
 import { logOAuthLoginsEnded } from '@/lib/auth/oauth-login-end'
 import { getOAuthIssuedResource } from '@/lib/auth/oauth-resource'
 import { capabilityRefusal } from '@/lib/permission-groups/capabilities'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import {
   isCapabilityWithheldForUser,
   isOAuthClientWithheldForUser,
@@ -113,7 +114,8 @@ export function guardOAuthProviderWrites(
             error_description: 'OAuth tokens require a user.',
           })
         }
-        if (await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })) {
+        const person = authenticatedPerson(userId)
+        if (await isCapabilityWithheldForUser(person, 'oauth_apps.use')) {
           throw new APIError('BAD_REQUEST', {
             error: 'invalid_grant',
             error_description: capabilityRefusal('oauth_apps.use'),
@@ -122,7 +124,7 @@ export function guardOAuthProviderWrites(
         const clientId = input.data.clientId
         if (
           typeof clientId === 'string' &&
-          (await isOAuthClientWithheldForUser(userId, clientId))
+          (await isOAuthClientWithheldForUser(person, clientId))
         ) {
           throw new APIError('BAD_REQUEST', {
             error: 'invalid_grant',

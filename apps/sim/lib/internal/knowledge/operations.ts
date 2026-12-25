@@ -51,14 +51,14 @@ import { searchKnowledge } from '@/lib/knowledge/application/search'
 import { listKnowledgeTags } from '@/lib/knowledge/application/tags'
 import { prepareKnowledgeModelInputProvenance } from '@/lib/knowledge/model-input-provenance'
 import { createKnowledgeDocumentSourceValue } from '@/lib/knowledge/secret-provenance'
+import type { ActingSubject } from '@/lib/permission-groups/governed-subject'
 
 export interface KnowledgeOperationContext {
   principal: WorkflowExecutionDelegatedPrincipal
   headers: Headers
   signal?: AbortSignal
-  /** See `InternalToolOperationContext.governedUserId`. Required, so no caller drops it unseen. */
-  governedUserId: string | null | undefined
-  governedSubjectHoldsGrants?: boolean
+  /** See `InternalToolOperationContext.governedSubject`. Required, so no caller drops it unseen. */
+  governedSubject: ActingSubject | undefined
 }
 
 export interface KnowledgeOperationResponse {
@@ -607,8 +607,7 @@ export async function searchOperation(
       rerankerModel: bodyInput.rerankerModel,
       rerankerInputCount: bodyInput.rerankerInputCount,
       rerankerApiKey: bodyInput.rerankerApiKey,
-      governedUserId: context.governedUserId,
-      governedSubjectHoldsGrants: context.governedSubjectHoldsGrants,
+      governedSubject: context.governedSubject,
       skipUsageBilling: bodyInput.skipUsageBilling,
       resolveBillingAttribution: (workspaceId: string) =>
         Promise.resolve(billingAttribution(context, workspaceId)),

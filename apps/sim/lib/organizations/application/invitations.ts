@@ -13,7 +13,6 @@ import {
   prepareOrganizationInvitationContext,
 } from '@/lib/invitations/organization-invitations'
 import { organizationOperations } from '@/lib/organizations/application/operations'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 
 export interface CreateOrganizationInvitationInput {
   organizationId: string
@@ -26,7 +25,6 @@ export interface CreateOrganizationInvitationInput {
 async function creationContext({
   input,
   context,
-  principal,
 }: OrganizationUseCaseContext<CreateOrganizationInvitationInput>) {
   const [inviter] = await db
     .select({ name: user.name, email: user.email })
@@ -36,8 +34,7 @@ async function creationContext({
   if (!inviter) throw new OrchestrationError('not_found', 'Authenticated user not found')
   return prepareOrganizationInvitationContext({
     organizationId: input.organizationId,
-    inviterId: context.userId,
-    inviterHoldsGrants: principalHoldsGrants(principal, context.userId),
+    inviter: context.subject,
     inviterName: inviter.name || inviter.email || 'A user',
     inviterEmail: inviter.email,
   })

@@ -29,6 +29,7 @@ import { getAccessibleOAuthCredentials } from '@/lib/credentials/environment'
 import { executeLlmProviderOperation } from '@/lib/internal/llm/operations'
 import { requireConnectorCredential } from '@/lib/knowledge/application/connector-credential'
 import { resolveCredentialAccessToken } from '@/lib/oauth/token-resolution'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { authorizeSelectorCredential } from '@/lib/selectors/server/credentials'
 import { SelectorConnectionUnavailableError } from '@/lib/selectors/server/errors'
 import { createSelectorProtectedValues } from '@/lib/selectors/server/protected-values'
@@ -231,8 +232,7 @@ describe('direct credential use', () => {
       executeLlmProviderOperation(
         { provider: 'vertex', model: 'vertex/gemini-2.5-pro', vertexCredential: oauthCredentialId },
         {
-          actorUserId: adminId,
-          grants: true,
+          subject: authenticatedPerson(adminId),
           headers: new Headers(),
           requestId: 'direct-use',
           auditContext: { userId: adminId, copilotToolExecution: true },

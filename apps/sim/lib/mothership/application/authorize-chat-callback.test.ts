@@ -21,6 +21,7 @@ import {
   authorizeCopilotChatCallback,
   checkCopilotContinuationBilling,
 } from '@/lib/mothership/application/authorize-chat-callback'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   capability: vi.fn(),
@@ -91,10 +92,10 @@ describe('fresh chat callback authorization', () => {
       { forUpdate: undefined }
     )
     expect(mocks.capability).toHaveBeenCalledWith(
-      'actor',
+      authenticatedPerson('actor'),
       'workspace',
       'copilot.use',
-      { grants: true, organizationId: 'current-organization' },
+      { organizationId: 'current-organization' },
       undefined
     )
     expect(mocks.permission.mock.invocationCallOrder[0]).toBeLessThan(

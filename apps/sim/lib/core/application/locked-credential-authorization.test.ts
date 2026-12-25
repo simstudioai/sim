@@ -20,6 +20,7 @@ import {
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
@@ -141,12 +142,12 @@ describe('locked credential reauthorization', () => {
           projectAudit,
         })
         await withPermissionGroupScope(async () => {
-          await resolvePermissionGroupConfig('person', 'workspace', 'org', { grants: true })
+          await resolvePermissionGroupConfig(authenticatedPerson('person'), 'workspace', 'org')
           await expect(useCase.execute({ principal, input: {} })).rejects.toMatchObject({
             detailCode,
           })
           expect(
-            await resolvePermissionGroupConfig('person', 'workspace', 'org', { grants: true })
+            await resolvePermissionGroupConfig(authenticatedPerson('person'), 'workspace', 'org')
           ).toEqual(DEFAULT_PERMISSION_GROUP_CONFIG)
         })
         expect(mocks.lock).toHaveBeenCalledExactlyOnceWith(db, 'org')
@@ -155,10 +156,9 @@ describe('locked credential reauthorization', () => {
         expect(mocks.audit).not.toHaveBeenCalled()
         if (scope.kind === 'workspace') {
           expect(mocks.workspaceConfig).toHaveBeenLastCalledWith(
-            'person',
+            authenticatedPerson('person'),
             'workspace',
             'org',
-            { grants: true },
             db
           )
         }
@@ -188,10 +188,9 @@ describe('locked credential reauthorization', () => {
       ).rejects.toMatchObject({ detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED' })
     })
     expect(mocks.workspaceConfig).toHaveBeenLastCalledWith(
-      'person',
+      authenticatedPerson('person'),
       'workspace',
       'org',
-      { grants: true },
       db
     )
   })
@@ -230,7 +229,7 @@ describe('locked credential reauthorization', () => {
       await expect(authorizeWorkspaceOperation(token, operation, context)).rejects.toMatchObject({
         detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
       })
-      expect(entitled).toHaveBeenCalledWith('org', 'person', db)
+      expect(entitled).toHaveBeenCalledWith('org', authenticatedPerson('person'), db)
     })
   })
 
@@ -257,6 +256,10 @@ describe('locked credential reauthorization', () => {
         { executor: db, forUpdate: true }
       )
     ).rejects.toMatchObject({ detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED' })
-    expect(mocks.organizationConfig).toHaveBeenLastCalledWith('org', 'person', db)
+    expect(mocks.organizationConfig).toHaveBeenLastCalledWith(
+      'org',
+      authenticatedPerson('person'),
+      db
+    )
   })
 })

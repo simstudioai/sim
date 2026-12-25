@@ -49,6 +49,7 @@ import { hasEmailService, sendEmail } from '@/lib/messaging/email/mailer'
 import { wasEmailDelivered } from '@/lib/messaging/email/results'
 import { type EmailPreferences, isUnsubscribedFrom } from '@/lib/messaging/email/unsubscribe'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { hypotheticalPerson } from '@/lib/permission-groups/governed-subject'
 import { findWorkspaceMembers } from '@/lib/workspaces/permissions/utils'
 import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 
@@ -268,7 +269,7 @@ interface RecipientDigest {
 async function knowledgeWithheldUserIds(workspaceId: string, userIds: string[]) {
   const withheld = await Promise.all(
     userIds.map((userId) =>
-      isWorkspaceCapabilityWithheld(userId, workspaceId, 'knowledge.use', { grants: true })
+      isWorkspaceCapabilityWithheld(hypotheticalPerson(userId), workspaceId, 'knowledge.use')
     )
   )
   return userIds.filter((_, index) => withheld[index])

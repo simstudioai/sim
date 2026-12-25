@@ -19,6 +19,7 @@ import {
 } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import { buildDefaultWorkflowArtifacts } from '@/lib/workflows/defaults'
 import { archiveWorkflow, restoreWorkflow } from '@/lib/workflows/lifecycle'
 import type { WorkflowPersistGovernance } from '@/lib/workflows/persistence/block-access-guard'
@@ -367,8 +368,7 @@ export async function performCreateWorkflowTransition(
              * platform's, not a member's choice of blocks.
              */
             workspaceId: null,
-            subjectUserId: null,
-            subjectHoldsGrants: false,
+            subject: NO_PERSON,
           },
           tx
         )

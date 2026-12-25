@@ -19,6 +19,7 @@ import { createSessionPrincipal } from '@sim/testing/factories/principal.factory
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import {
   executeWorkflowOperation,
   executeWorkflowVersionOperation,
@@ -103,7 +104,7 @@ async function settledRun(executionId: string) {
         includeOutput: true,
         selectedOutputs: [],
         workspaceId,
-        viewer: { userId: ownerId, grants: true },
+        viewer: authenticatedPerson(ownerId),
       })
       if (status?.status !== 'completed' && status?.status !== 'failed') {
         throw new Error(`Run ${executionId} has not settled: ${status?.status}`)

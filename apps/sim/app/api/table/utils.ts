@@ -2,7 +2,7 @@ import { createLogger } from '@sim/logger'
 import { permissionSatisfies } from '@sim/platform-authz/workspace'
 import { NextResponse } from 'next/server'
 import { orchestrationFailureResponse } from '@/lib/api/server/orchestration-response'
-import { type AuthResult, capabilityGovernedAuthUserId } from '@/lib/auth/hybrid'
+import { type AuthResult, hybridAuthSubject } from '@/lib/auth/hybrid'
 import {
   messageForOrchestrationError,
   type OrchestrationErrorCode,
@@ -16,6 +16,11 @@ import {
   isWorkspaceCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
+import {
+  type ActingSubject,
+  NO_PERSON,
+  type PersonSubject,
+} from '@/lib/permission-groups/governed-subject'
 import type { ColumnDefinition, Filter, TableDefinition, TablePredicate } from '@/lib/table'
 import { buildFilterClause, getTableById, TableQueryValidationError } from '@/lib/table'
 import { USER_TABLE_ROWS_SQL_NAME } from '@/lib/table/constants'
@@ -184,7 +189,7 @@ export type AccessResult =
  * - `user` — a session, a personal API key, or an internal JWT carrying the
  *   run's actor. The id is answerable for the request, so the workspace role
  *   check runs against it and this surface's `tables.use` gate applies. See
- *   {@link capabilityGovernedUserId} for why the JWT case belongs here and
+ *   {@link capabilityGovernedSubject} for why the JWT case belongs here and
  *   nonetheless must not be reused to attribute dispatched work.
  * - `workspace_api_key` — a shared credential that authorizes as the workspace
  *   itself, so the workspace's group gates it with no one's grants.
@@ -197,23 +202,22 @@ export type AccessResult =
  * apart from an unreviewed one.
  */
 export type TableAccessPrincipal =
-  /** `grants`: the user is the person acting (a session or their own key), not a run's actor. */
-  | { kind: 'user'; userId: string; grants: boolean }
-  | { kind: 'workspace_api_key'; keyCreatorUserId: string }
+  /** `subject` is acting on a session or their own key, never as a run's actor. */
+  { kind: 'user'; subject: PersonSubject } | { kind: 'workspace_api_key'; keyCreatorUserId: string }
 
 /** The `user` principal for a session or internal-JWT caller; only a session holds grants. */
 export function userTableAccessPrincipal(auth: AuthResult, userId: string): TableAccessPrincipal {
-  return { kind: 'user', userId, grants: capabilityGovernedAuthUserId(auth) === userId }
+  return { kind: 'user', subject: hybridAuthSubject(auth, userId) }
 }
 
 /** The id the workspace ROLE check runs against, for either principal kind. */
 function roleSubjectUserId(principal: TableAccessPrincipal): string {
-  return principal.kind === 'user' ? principal.userId : principal.keyCreatorUserId
+  return principal.kind === 'user' ? principal.subject.userId : principal.keyCreatorUserId
 }
 
 /**
- * The person whose grants may count toward THIS REQUEST's gate, or `null` for a
- * workspace key, which the workspace's group gates alone — see {@link TableAccessPrincipal}.
+ * The subject of THIS REQUEST's gate, naming no person for a workspace key, which the workspace's
+ * group gates alone: see {@link TableAccessPrincipal}.
  *
  * ## Two questions, two subjects
  *
@@ -236,13 +240,10 @@ function roleSubjectUserId(principal: TableAccessPrincipal): string {
  *     the executor's own withholding in `tableOperations` is what governs that
  *     path instead.
  *
- * So: gate with this, dispatch with `capabilityGovernedAuthUserId`. Exported
- * because both the gate and the callers that hand a subject to a batch write
- * need question 1 answered the same way — a route must not gate one subject and
- * check another.
+ * So: gate with this, dispatch with `capabilityGovernedAuthUserId`.
  */
-function capabilityGovernedUserId(principal: TableAccessPrincipal): string | null {
-  return principal.kind === 'user' ? principal.userId : null
+function capabilityGovernedSubject(principal: TableAccessPrincipal): ActingSubject {
+  return principal.kind === 'user' ? principal.subject : NO_PERSON
 }
 
 /**
@@ -264,7 +265,7 @@ function capabilityGovernedUserId(principal: TableAccessPrincipal): string | nul
  * workspace's group alone; see {@link TableAccessPrincipal}.
  *
  * Nothing here exempts the executor, and that is question 1 of the two in
- * {@link capabilityGovernedUserId}: an internal JWT presents the run's actor, so
+ * {@link capabilityGovernedSubject}: an internal JWT presents the run's actor, so
  * this gate runs against the actor's group and can only refuse more. A workflow
  * run that reaches tables through `tableOperations` instead is governed by that
  * funnel's delegated-principal branch, which withholds capabilities from an
@@ -304,13 +305,10 @@ export async function checkAccess(
      * resolves to a null permission, which the gate above already refused.
      */
     (await isWorkspaceCapabilityWithheld(
-      capabilityGovernedUserId(principal),
+      capabilityGovernedSubject(principal),
       table.workspaceId,
       'tables.use',
-      {
-        grants: principal.kind === 'user' && principal.grants,
-        organizationId: access.workspace?.organizationId ?? null,
-      }
+      { organizationId: access.workspace?.organizationId ?? null }
     ))
   ) {
     return { ok: false, status: 403, capability: 'tables.use' }

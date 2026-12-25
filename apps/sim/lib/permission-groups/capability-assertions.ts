@@ -5,10 +5,10 @@ import {
   type StaticPermissionGroupCapability,
 } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import type { ActingSubject } from '@/lib/permission-groups/governed-subject'
 import {
   getEntitledOrganizationPermissionConfig,
   getUserPermissionConfigForOrganization,
-  type PermissionResolutionOptions,
 } from '@/lib/permission-groups/resolve.server'
 
 /**
@@ -17,32 +17,29 @@ import {
  */
 export { capabilityDeniedBy, capabilityRefusal } from '@/lib/permission-groups/capabilities'
 
-/** Whose grants count, and the workspace's organization when the caller already loaded it. */
-interface WorkspaceCapabilityOptions extends PermissionResolutionOptions {
+interface WorkspaceCapabilityOptions {
+  /** The workspace's organization, when the caller already loaded it. */
   organizationId?: string | null
 }
 
 /**
- * Throws when the group governing `workspaceId` withholds `capability`, counting `userId`'s
- * grants when `grants` says they are the person acting. `null` for `userId` is a caller with no
- * person, such as a workspace API key: the group applies alone.
+ * Throws when the group governing `workspaceId` withholds `capability` from `subject`.
  *
  * A no-op when no group governs the user, so a personal workspace or a
  * non-enterprise organization is unaffected. An explicit executor reads current
  * policy directly; otherwise both forms share the per-request memo.
  */
 export async function assertWorkspaceCapability(
-  userId: string | null,
+  subject: ActingSubject,
   workspaceId: string,
   capability: StaticPermissionGroupCapability,
-  options: WorkspaceCapabilityOptions,
+  options: WorkspaceCapabilityOptions = {},
   executor?: DbOrTx
 ): Promise<void> {
   const config = await resolvePermissionGroupConfig(
-    userId,
+    subject,
     workspaceId,
     options.organizationId,
-    { grants: options.grants },
     executor
   )
   if (capabilityDeniedBy(capability, config)) refuseCapability(capability)
@@ -55,23 +52,20 @@ export async function assertWorkspaceCapability(
  * own response shape, or a policy that reports a structured decision.
  */
 export async function isWorkspaceCapabilityWithheld(
-  userId: string | null,
+  subject: ActingSubject,
   workspaceId: string,
   capability: StaticPermissionGroupCapability,
-  options: WorkspaceCapabilityOptions
+  options: WorkspaceCapabilityOptions = {}
 ): Promise<boolean> {
   return capabilityDeniedBy(
     capability,
-    await resolvePermissionGroupConfig(userId, workspaceId, options.organizationId, {
-      grants: options.grants,
-    })
+    await resolvePermissionGroupConfig(subject, workspaceId, options.organizationId)
   )
 }
 
 /**
  * The organization-scoped counterpart of {@link isWorkspaceCapabilityWithheld}, decided by
- * `userId`'s account-level config: the default group plus their grants that apply everywhere.
- * `null` asks about the organization with no person behind the act: the default group alone.
+ * the subject's account-level config: the default group plus their grants that apply everywhere.
  *
  * Outside the per-request memo on purpose. That memo is keyed by user and
  * workspace, and this decision is keyed by organization alone, so sharing it
@@ -82,12 +76,12 @@ export async function isWorkspaceCapabilityWithheld(
  */
 export async function isOrganizationCapabilityWithheld(
   organizationId: string,
-  userId: string | null,
+  subject: ActingSubject,
   capability: StaticPermissionGroupCapability
 ): Promise<boolean> {
   return capabilityDeniedBy(
     capability,
-    await getUserPermissionConfigForOrganization(organizationId, userId)
+    await getUserPermissionConfigForOrganization(organizationId, subject)
   )
 }
 
@@ -99,12 +93,12 @@ export async function isOrganizationCapabilityWithheld(
  */
 export async function isEntitledOrganizationCapabilityWithheld(
   organizationId: string,
-  userId: string | null,
+  subject: ActingSubject,
   capability: StaticPermissionGroupCapability,
   executor: DbOrTx
 ): Promise<boolean> {
   return capabilityDeniedBy(
     capability,
-    await getEntitledOrganizationPermissionConfig(organizationId, userId, executor)
+    await getEntitledOrganizationPermissionConfig(organizationId, subject, executor)
   )
 }

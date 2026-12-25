@@ -98,6 +98,7 @@ import {
 import { withWorkflowMcpAuthChallenge } from '@/lib/mcp/oauth-metadata'
 import { buildWorkflowMcpServerUrl } from '@/lib/mcp/urls'
 import { getMeaningfulWorkflowDescription } from '@/lib/mcp/workflow-tool-schema'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import {
   PublicApiNotAllowedError,
   validatePublicApiAllowed,
@@ -621,9 +622,7 @@ async function authorizeMcpServeRequest(
   if (server.isPublic) {
     // The public-API gate, checked per request so a revocation reaches servers already public.
     try {
-      await validatePublicApiAllowed(server.workspaceBilledAccountUserId, server.workspaceId, {
-        grants: false,
-      })
+      await validatePublicApiAllowed(NO_PERSON, server.workspaceId)
     } catch (error) {
       if (!(error instanceof PublicApiNotAllowedError)) throw error
       recordPublicServeRefusal(server)

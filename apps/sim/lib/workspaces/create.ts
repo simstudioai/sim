@@ -5,6 +5,11 @@ import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/erro
 import { generateId } from '@sim/utils/id'
 import { PlatformEvents } from '@/lib/core/telemetry'
 import type { DbTransaction } from '@/lib/db/types'
+import {
+  NO_PERSON,
+  type PersonSubject,
+  standInPerson,
+} from '@/lib/permission-groups/governed-subject'
 import { createProjectRecord } from '@/lib/projects/membership'
 import { buildDefaultWorkflowArtifacts } from '@/lib/workflows/defaults'
 import { insertNewWorkflowRow } from '@/lib/workflows/persistence/new-workflow-row'
@@ -29,7 +34,8 @@ export const WORKSPACE_USER_FK_CONSTRAINTS = new Set([
 const logger = createLogger('WorkspaceCreate')
 
 export interface CreateWorkspaceParams {
-  userId: string
+  /** Who the workspace is created for, and becomes its owner. */
+  subject: PersonSubject
   /** Membership observed by the creation-policy read. */
   observedOrganizationId: string | null
   name: string
@@ -82,7 +88,7 @@ export interface TransactionalCreateWorkspaceParams extends CreateWorkspaceParam
    * Not read with an {@link organizationGrant}, which the capability does not govern.
    */
   governingPermissionGroupOrganizationId: string | null
-  /** The organization authorizes this creation for `userId`, in place of their role. */
+  /** The organization authorizes this creation for `subject`, in place of their role. */
   organizationGrant?: OrganizationWorkspaceGrant
 }
 
@@ -118,7 +124,7 @@ export async function createWorkspaceWithProjectInTransaction(
   tx: DbTransaction,
   {
     projectName,
-    userId,
+    subject,
     observedOrganizationId,
     name,
     skipDefaultWorkflow = false,
@@ -129,6 +135,7 @@ export async function createWorkspaceWithProjectInTransaction(
     organizationGrant,
   }: TransactionalCreateWorkspaceParams & { projectName?: string }
 ): Promise<{ projectId: string; workspace: CreatedWorkspace }> {
+  const { userId } = subject
   const memberWorkspace = organizationGrant?.kind === 'member'
   const managed = organizationGrant?.kind === 'managed' ? organizationGrant : null
   const workspaceId = generateId()
@@ -137,7 +144,7 @@ export async function createWorkspaceWithProjectInTransaction(
   /** Built before the locks: it takes no arguments, so nothing makes it wait for them. */
   const defaultWorkflowArtifacts = skipDefaultWorkflow ? null : buildDefaultWorkflowArtifacts()
   const lockedCreationContext = await lockWorkspaceCreationContext(tx, {
-    userId,
+    subject,
     organizationId,
     observedOrganizationId,
     governingPermissionGroupOrganizationId: organizationGrant
@@ -218,8 +225,7 @@ export async function createWorkspaceWithProjectInTransaction(
       {
         /** Actorless: workspace creation seeds a platform-authored starter workflow. */
         workspaceId: null,
-        subjectUserId: null,
-        subjectHoldsGrants: false,
+        subject: NO_PERSON,
       },
       tx
     )
@@ -250,6 +256,7 @@ export async function createWorkspaceInTransaction(
 
 /** Creates a workspace through the canonical lock-and-insert transaction. */
 export async function createWorkspace(params: CreateWorkspaceParams) {
+  const { userId } = params.subject
   /**
    * Resolved before the transaction opens because the entitlement read it
    * performs cannot run on a transaction executor — see
@@ -276,22 +283,22 @@ export async function createWorkspace(params: CreateWorkspaceParams) {
       getPostgresErrorCode(error) === '23503' &&
       WORKSPACE_USER_FK_CONSTRAINTS.has(getPostgresConstraintName(error) ?? '')
     ) {
-      logger.warn('Workspace creation raced account deletion', { userId: params.userId })
-      throw new WorkspaceOwnerMissingError(params.userId)
+      logger.warn('Workspace creation raced account deletion', { userId })
+      throw new WorkspaceOwnerMissingError(userId)
     }
-    logger.error('Failed to create workspace', { userId: params.userId, error })
+    logger.error('Failed to create workspace', { userId, error })
     throw error
   }
 
   logger.info(
     params.skipDefaultWorkflow
-      ? `Created ${params.workspaceMode} workspace ${created.id} for user ${params.userId}`
-      : `Created ${params.workspaceMode} workspace ${created.id} with initial workflow for user ${params.userId}`
+      ? `Created ${params.workspaceMode} workspace ${created.id} for user ${userId}`
+      : `Created ${params.workspaceMode} workspace ${created.id} with initial workflow for user ${userId}`
   )
 
   emitWorkspaceCreatedPlatformEvent({
     workspaceId: created.id,
-    userId: params.userId,
+    userId,
     name: params.name,
   })
 
@@ -329,7 +336,7 @@ export async function createDefaultPersonalWorkspaceInTransaction(
   params: { userId: string; userName: string | null | undefined }
 ): Promise<CreatedWorkspace> {
   return createWorkspaceInTransaction(tx, {
-    userId: params.userId,
+    subject: standInPerson(params.userId),
     observedOrganizationId: null,
     name: defaultWorkspaceName(params.userName),
     organizationId: null,

@@ -62,10 +62,9 @@ export const searchOrganizationMentionsUseCase = defineAuthorizedOrganizationUse
     )
     const workspaceNames = new Map(workspaces.map(({ id, name }) => [id, name]))
     const configs = await resolveUserPermissionConfigsForWorkspaces(
-      userId,
+      context.subject,
       context.organizationId,
-      [...workspaceNames.keys()],
-      { grants: context.grants }
+      [...workspaceNames.keys()]
     )
     /** The caller's workspaces whose group allows `capability`, as each one's own list checks. */
     const allowing = (capability: StaticPermissionGroupCapability) =>

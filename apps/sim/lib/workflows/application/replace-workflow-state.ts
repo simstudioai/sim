@@ -13,7 +13,7 @@ import { principalAuditSource } from '@/lib/core/application'
 import { getBlockVisibility } from '@/lib/core/config/block-visibility'
 import { getAllowedModelProvidersFromEnv } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { callerSubject } from '@/lib/permission-groups/governed-subject'
 import { notifyWorkflowUpdated } from '@/lib/realtime/notify'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { withWorkflowBlockScope } from '@/lib/workflows/application/block-scope'
@@ -292,12 +292,10 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
          * `attribution.attributedUserId`: that answers a workspace API key with
          * the billing owner, so reusing it would judge a caller-supplied graph
          * against a bystander's grants. This operation admits only principals
-         * that name a human, so the `null` branch is a fail-safe rather than a
+         * that name a human, so the no-person branch is a fail-safe rather than a
          * reachable state.
          */
-        subjectUserId,
-        subjectHoldsGrants:
-          subjectUserId !== null && principalHoldsGrants(principal, subjectUserId),
+        subject: callerSubject(principal),
         state: {
           blocks: graph.blocks,
           edges: graph.edges,

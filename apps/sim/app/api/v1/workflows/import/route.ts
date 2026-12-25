@@ -15,7 +15,7 @@ import {
 } from '@/lib/workflows/operations/import-workflow'
 import { createApiResponse, getUserLimits } from '@/app/api/v1/logs/meta'
 import {
-  capabilityGovernedUserId,
+  capabilityGovernedSubject,
   checkRateLimit,
   createRateLimitResponse,
   v1ValidationErrorResponse,
@@ -80,9 +80,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
       description,
       workflow: parsed.data.body.workflow,
       userId,
-      capabilityUserId: capabilityGovernedUserId(rateLimit),
-      /** A personal key acts as its person; a workspace key is held to the group alone. */
-      capabilityHoldsGrants: capabilityGovernedUserId(rateLimit) !== null,
+      subject: capabilityGovernedSubject(rateLimit),
       requestId,
     })
 

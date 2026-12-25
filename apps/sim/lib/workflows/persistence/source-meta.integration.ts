@@ -28,6 +28,7 @@ import {
 } from '@sim/workflow-persistence/source-meta'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import { buildLockFromState } from '@/lib/workflows/code/source-lock'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
 import { duplicateWorkflow } from '@/lib/workflows/persistence/duplicate'
@@ -50,7 +51,7 @@ const fetchId = generateId()
 const sendId = generateId()
 const cleanupId = generateId()
 const variableId = generateId()
-const governance = { workspaceId: null, subjectUserId: null, subjectHoldsGrants: false }
+const governance = { workspaceId: null, subject: NO_PERSON }
 
 /** Identity does not depend on block types, so an empty catalog is enough to canonicalize. */
 const EMPTY_CATALOG: BlockCatalog = {

@@ -1,8 +1,7 @@
-import {
-  type OrganizationDelegatedPrincipal,
-  type Principal,
-  requirePrincipalSubjectUserId,
-  type SubjectDelegatedPrincipal,
+import type {
+  OrganizationDelegatedPrincipal,
+  Principal,
+  SubjectDelegatedPrincipal,
 } from '@sim/auth/principal'
 import {
   copilotChats,
@@ -25,7 +24,11 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import {
+  type PersonSubject,
+  requireCallerSubject,
+  turnSubject,
+} from '@/lib/permission-groups/governed-subject'
 import { acquirePermissionGroupOrgReadLock } from '@/lib/permission-groups/locks'
 import { loadProjectAccess } from '@/lib/projects/application/authorization'
 import { resolveCopilotProjectScope } from '@/lib/projects/application/discovery'
@@ -112,6 +115,10 @@ export async function requireCurrentCopilotProjectInvocation(
   if (scope.organizationId !== access.record.organizationId) {
     throw new OrchestrationError('not_found', 'Project not found in this conversation')
   }
+  const subject = turnSubject({
+    userId: principal.subjectUserId,
+    userIsActing: principal.userIsActing,
+  })
   let workspaceId: string | null
   if (principal.invocation.kind === 'chat') {
     const chatQuery = tx
@@ -143,11 +150,10 @@ export async function requireCurrentCopilotProjectInvocation(
         throw new OrchestrationError('not_found', 'Project not found in this conversation')
       }
       await requireOrganizationSubjectMembership(
-        principal.subjectUserId,
+        subject,
         chat.organizationId,
         'member',
         'copilot.use',
-        principal.userIsActing,
         undefined,
         { executor: tx }
       )
@@ -188,10 +194,10 @@ export async function requireCurrentCopilotProjectInvocation(
   }
   await requireCurrentHumanRole(principal.subjectUserId, origin, 'read', { executor: tx })
   await assertWorkspaceCapability(
-    principal.subjectUserId,
+    subject,
     workspaceId,
     'copilot.use',
-    { grants: principal.userIsActing, organizationId: origin.workspaceOrganizationId },
+    { organizationId: origin.workspaceOrganizationId },
     tx
   )
 }
@@ -233,10 +239,9 @@ export async function requireProjectFileOwnerCapabilities(
   principal: ProjectFilePrincipal | SubjectDelegatedPrincipal | OrganizationDelegatedPrincipal,
   access: Awaited<ReturnType<typeof loadProjectAccess>>,
   capability: ProjectFileOperation['capability'],
-  /** Whether the subject's access grants count. */
-  grants: boolean
+  /** The principal's person. */
+  subject: PersonSubject
 ): Promise<void> {
-  const userId = requirePrincipalSubjectUserId(principal)
   for (const environment of access.visible) {
     const context = {
       workspaceId: environment.id,
@@ -249,13 +254,10 @@ export async function requireProjectFileOwnerCapabilities(
     }
     // permission-group-enforced: files.use — every accessible active environment applies, independent of Issues.
     await assertWorkspaceCapability(
-      userId,
+      subject,
       environment.id,
       capability,
-      {
-        grants,
-        organizationId: access.record.organizationId,
-      },
+      { organizationId: access.record.organizationId },
       tx
     )
   }
@@ -316,7 +318,7 @@ export async function createProjectFileAuthorizer(
       principal,
       access,
       operation.capability,
-      principalHoldsGrants(principal, requirePrincipalSubjectUserId(principal))
+      requireCallerSubject(principal)
     )
     return {
       ...context,

@@ -8,7 +8,6 @@ import {
   permissionSatisfies,
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
-import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import type {
   BillingReadOperation,
   BillingReadPrincipal,
@@ -19,6 +18,7 @@ import {
   type OperationUseCase,
   requireUserCredentialCapabilities,
 } from '@/lib/core/application'
+import { requireAccountCredentialAllowed } from '@/lib/core/application/account-credential-authorization'
 import { withRefusalAudit } from '@/lib/core/application/attempt-authorization'
 import { isCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
@@ -30,11 +30,6 @@ import {
   WorkspaceApiKeyScopeAuthorizationError,
 } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { refuseCapability } from '@/lib/permission-groups/capabilities'
-import {
-  isCapabilityWithheldForUser,
-  isOAuthClientWithheldForUser,
-} from '@/lib/permission-groups/user-scope.server'
 import {
   type ActiveWorkspaceApplicationContext,
   loadActiveWorkspaceApplicationContext,
@@ -102,57 +97,7 @@ async function resolveBillingReadScope(
       throw new WorkspaceApiKeyScopeAuthorizationError()
     }
   } else if (!requestedWorkspaceId) {
-    /**
-     * permission-group-enforced: personal_api_key.use — the account-scoped read
-     * names no workspace, so nothing above resolved a group for it and the
-     * workspace branch's check below never runs.
-     *
-     * `personal_api_key.use` refuses a *principal kind* rather than a capability
-     * of the resource, so it applies to every operation a personal key can
-     * reach — including the one that happens to carry no workspace. Left out,
-     * the narrower scope would be the guarded one: the same key an organization
-     * withholds from `GET /billing?workspaceId=…` would still read the account's
-     * plan, balance and usage by omitting the parameter.
-     *
-     * Resolved from the organization's default group, the fallback
-     * {@link isCapabilityWithheldForUser} defines for a user-global action —
-     * the same one the personal-API-key and CLI mint paths use. A no-op when the
-     * caller is in no organization or no group governs them.
-     */
-    if (isUserCredentialPrincipal(principal)) {
-      if (
-        principal.kind === 'personal_api_key' &&
-        (await isCapabilityWithheldForUser(principal.userId, 'personal_api_key.use', {
-          grants: true,
-        }))
-      ) {
-        throw new PersonalApiKeysDisabledError()
-      }
-      /**
-       * permission-group-enforced: cli.use, oauth_apps.use, oauth_apps.client — an OAuth token reads the account's
-       * plan, balance and usage here without naming a workspace, so the
-       * workspace-scoped check in the funnel never sees it.
-       */
-      if (
-        principal.kind === 'oauth_access_token' &&
-        (await isCapabilityWithheldForUser(principal.userId, 'oauth_apps.use', { grants: true }))
-      ) {
-        refuseCapability('oauth_apps.use')
-      }
-      if (
-        principal.kind === 'oauth_access_token' &&
-        principal.clientId === SIM_CLI_CLIENT_ID &&
-        (await isCapabilityWithheldForUser(principal.userId, 'cli.use', { grants: true }))
-      ) {
-        refuseCapability('cli.use')
-      }
-      if (
-        principal.kind === 'oauth_access_token' &&
-        (await isOAuthClientWithheldForUser(principal.userId, principal.clientId))
-      ) {
-        refuseCapability('oauth_apps.client')
-      }
-    }
+    if (isUserCredentialPrincipal(principal)) await requireAccountCredentialAllowed(principal)
     return { kind: 'account', userId: principal.userId }
   }
 

@@ -14,6 +14,7 @@ import type { OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { invalidateSuperUserGate } from '@/lib/mothership/server/agent-url'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { userAccountOperations } from '@/lib/users/application/operations'
 import { authorizeAccountPreferences } from '@/lib/users/application/preferences-authorization'
@@ -56,7 +57,7 @@ export const updateCurrentUserPreferences: OperationUseCase<
     if (
       changes.telemetryEnabled === true &&
       // permission-group-enforced: telemetry.browser — a member cannot turn back on what their organization turned off
-      (await isCapabilityWithheldForUser(userId, 'telemetry.browser', { grants: true }))
+      (await isCapabilityWithheldForUser(principalSubject(principal, userId), 'telemetry.browser'))
     ) {
       refuseCapability('telemetry.browser')
     }

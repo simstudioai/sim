@@ -2,6 +2,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import type { ActingSubject } from '@/lib/permission-groups/governed-subject'
 import {
   resolveAccessControlBlockType,
   toAccessControlAllowlist,
@@ -19,8 +20,8 @@ const CONTAINER_BLOCK_TYPES: ReadonlySet<string> = new Set([BlockType.LOOP, Bloc
 
 /**
  * The first block type in `blocks` that the workspace's permission group withholds,
- * or `null` when every one of them is permitted. `userId` is the person writing, whose grants
- * count when `grants` says so, or `null` for a writer with no person, such as an API key.
+ * or `null` when every one of them is permitted. `subject` is who is writing, or `NO_PERSON` for a
+ * writer with no person, such as an API key.
  *
  * `allowedIntegrations` is checked when a block is added through the editing
  * operations, but a whole-graph write does not go through that path: the caller
@@ -38,16 +39,14 @@ const CONTAINER_BLOCK_TYPES: ReadonlySet<string> = new Set([BlockType.LOOP, Bloc
  * save fail for a reason no permission group set.
  */
 export async function findWithheldBlockType(params: {
-  userId: string | null
-  grants: boolean
+  subject: ActingSubject
   workspaceId: string
   blocks: Iterable<{ type?: string }>
 }): Promise<string | null> {
   const permissionConfig = await resolvePermissionGroupConfig(
-    params.userId,
+    params.subject,
     params.workspaceId,
-    undefined,
-    { grants: params.grants }
+    undefined
   )
   const allowed = toAccessControlAllowlist(permissionConfig?.allowedIntegrations ?? null)
 
@@ -76,8 +75,8 @@ export function withheldBlockTypeMessage(blockType: string): string {
 /**
  * Who a normalized-state write is performed *as*, for permission-group purposes.
  *
- * Both fields are required at every call site, and `null` is spelled out rather
- * than omitted, for the reason `capability` is required on
+ * Both fields are required at every call site, and no workspace or person is spelled out
+ * rather than omitted, for the reason `capability` is required on
  * `defineWorkspaceOperation`: an absent declaration cannot be told apart from an
  * unreviewed one. The guard used to sit at individual doors, and the two that
  * never grew one — `PUT /api/v2/workflows/{id}/state` and the Copilot
@@ -86,17 +85,15 @@ export function withheldBlockTypeMessage(blockType: string): string {
  * `workspaceId` is `null` when the write is not an authoring action: an
  * executor run persisting its own graph, a workspace fork copying rows, or
  * workspace creation seeding a starter workflow. No group governs those, because
- * the writer is the platform. `subjectUserId` is `null` for an authoring writer
+ * the writer is the platform. `subject` is `NO_PERSON` for an authoring writer
  * with no person, such as a workspace API key, held to the workspace's group
  * alone.
  */
 export interface WorkflowPersistGovernance {
   /** Canonical workspace whose permission group governs the write, or `null` when none does. */
   workspaceId: string | null
-  /** The human this write is performed as, or `null` when no human acts. */
-  subjectUserId: string | null
-  /** Whether that human is the person acting, so their access grants count. */
-  subjectHoldsGrants: boolean
+  /** Who this write is performed as. */
+  subject: ActingSubject
 }
 
 /**
@@ -117,12 +114,11 @@ export async function assertNoWithheldBlockType(
   governance: WorkflowPersistGovernance,
   blocks: Iterable<{ type?: string }>
 ): Promise<void> {
-  const { workspaceId, subjectUserId } = governance
+  const { workspaceId, subject } = governance
   if (!workspaceId) return
 
   const withheldBlockType = await findWithheldBlockType({
-    userId: subjectUserId,
-    grants: governance.subjectHoldsGrants,
+    subject,
     workspaceId,
     blocks,
   })
@@ -141,9 +137,7 @@ export async function assertNoWithheldBlockType(
 export async function isCustomToolLibraryWithheld(
   governance: WorkflowPersistGovernance
 ): Promise<boolean> {
-  const { workspaceId, subjectUserId } = governance
+  const { workspaceId, subject } = governance
   if (!workspaceId) return false
-  return isWorkspaceCapabilityWithheld(subjectUserId, workspaceId, 'custom_tools.use', {
-    grants: governance.subjectHoldsGrants,
-  })
+  return isWorkspaceCapabilityWithheld(subject, workspaceId, 'custom_tools.use')
 }

@@ -33,6 +33,7 @@ import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { lockInvitationResendPolicy } from '@/lib/invitations/resend-policy'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress } from '@/lib/messaging/email/utils'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 
 interface WorkspaceGrantInput {
   workspaceId: string
@@ -758,8 +759,7 @@ export async function prepareInvitationResend(params: {
   currentToken: string
   expectedOrganizationId?: string
   expectedUpdatedAt: Date
-  actorUserId: string
-  actorHoldsGrants: boolean
+  actor: PersonSubject
 }): Promise<PreparedInvitationResend> {
   return db.transaction(async (tx) => {
     const current = await lockInvitationForMutation(tx, params.invitationId, {
@@ -780,13 +780,7 @@ export async function prepareInvitationResend(params: {
         'conflict',
         'The invitation changed before it could be resent. Refresh before resending.'
       )
-    await lockInvitationResendPolicy(
-      tx,
-      current,
-      params.actorUserId,
-      params.actorHoldsGrants,
-      params.expectedOrganizationId
-    )
+    await lockInvitationResendPolicy(tx, current, params.actor, params.expectedOrganizationId)
     if (current.status !== 'pending' || current.expiresAt.getTime() <= Date.now())
       throw new InvitationNotPendingError('resend')
 

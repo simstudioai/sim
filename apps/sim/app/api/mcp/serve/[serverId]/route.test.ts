@@ -38,6 +38,7 @@ import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissi
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const {
   mockExecuteWorkflowService,
@@ -709,9 +710,8 @@ describe('MCP Serve Route', () => {
 
     expect(response.status).toBe(403)
     expect(permissionCheckMockFns.mockValidatePublicApiAllowed).toHaveBeenCalledWith(
-      'payer-1',
-      'ws-1',
-      { grants: false }
+      NO_PERSON,
+      'ws-1'
     )
     expect(mockExecuteWorkflowService).not.toHaveBeenCalled()
   })

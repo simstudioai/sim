@@ -16,6 +16,7 @@ import {
   messageForOrchestrationError,
   statusForOrchestrationError,
 } from '@/lib/core/orchestration/types'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { notifyWorkflowUpdated } from '@/lib/realtime/notify'
 import {
   replaceWorkflowNormalizedState,
@@ -59,13 +60,13 @@ export function parseWorkflowStateForPersistence(
 export async function saveWorkflowNormalizedState(params: {
   requestId: string
   workflowId: string
-  userId: string
-  /** Whether `userId` is the person acting (a session), so their access grants count. */
-  userHoldsGrants: boolean
+  /** Who is saving; their role is checked and the write is attributed to them. */
+  subject: PersonSubject
   state: WorkflowStateContractOutput
   authorization?: WorkflowWorkspaceAuthorizationResult
 }): Promise<SaveWorkflowNormalizedStateResult> {
-  const { requestId, workflowId, userId, state } = params
+  const { requestId, workflowId, subject, state } = params
+  const { userId } = subject
 
   const authorization =
     params.authorization ??
@@ -112,8 +113,7 @@ export async function saveWorkflowNormalizedState(params: {
        * by the same `asOrchestrationError` branch that classifies the rest, and
        * rendered as the identical 403 and message.
        */
-      subjectUserId: userId,
-      subjectHoldsGrants: params.userHoldsGrants,
+      subject,
       state: {
         blocks: state.blocks as Record<string, BlockState>,
         edges: state.edges as WorkflowState['edges'],

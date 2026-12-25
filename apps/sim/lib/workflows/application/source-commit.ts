@@ -22,6 +22,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { isEqual } from 'es-toolkit'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { requireMutableFolder } from '@/lib/workflows/application/mutability'
 import {
   WorkflowSourceNameTakenError,
@@ -66,8 +67,7 @@ interface CommittedGraph {
 interface CommitScope {
   workflowId: string
   workspaceId: string
-  subjectUserId: string
-  subjectHoldsGrants: boolean
+  subject: PersonSubject
 }
 
 /**
@@ -167,7 +167,7 @@ async function writePlannedMeta(
     tx,
     workflowId: scope.workflowId,
     workspaceId: scope.workspaceId,
-    userId: scope.subjectUserId,
+    userId: scope.subject.userId,
     currentName: current.meta.name,
     currentFolderId: folderId,
     ...(plan.metaChanged.includes('name') ? { name: plan.meta.name } : {}),
@@ -308,17 +308,15 @@ export async function commitSourceReplace(args: ExistingDraftCommit): Promise<Co
   await assertNoWithheldBlockType(
     {
       workspaceId: scope.workspaceId,
-      subjectUserId: scope.subjectUserId,
-      subjectHoldsGrants: scope.subjectHoldsGrants,
+      subject: scope.subject,
     },
     Object.values(plan.blocks)
   )
   return replaceWorkflowNormalizedState({
     workflowId: scope.workflowId,
     workspaceId: scope.workspaceId,
-    attributedUserId: scope.subjectUserId,
-    subjectUserId: scope.subjectUserId,
-    subjectHoldsGrants: scope.subjectHoldsGrants,
+    attributedUserId: scope.subject.userId,
+    subject: scope.subject,
     state: async (tx, raw) => {
       const current = await recheckAndWriteSourceMeta(tx, args, { layoutOnly: true, raw })
       const next = {
@@ -378,13 +376,13 @@ export async function commitSourceCreate(args: {
   withinCreate?: (tx: DbTransaction, workflowId: string) => Promise<void>
 }): Promise<CommittedGraph & { name: string }> {
   const { scope, plan } = args
-  const { workspaceId, subjectUserId, subjectHoldsGrants } = scope
-  const governance = { workspaceId, subjectUserId, subjectHoldsGrants }
+  const { workspaceId, subject } = scope
+  const governance = { workspaceId, subject }
   await assertNoWithheldBlockType(governance, Object.values(plan.blocks))
   const prepared = prepareWorkflowStateForPersistence({ blocks: plan.blocks, edges: plan.edges })
   const transition = await performCreateWorkflowTransition({
     id: scope.workflowId,
-    userId: subjectUserId,
+    userId: subject.userId,
     workspaceId,
     name: plan.meta.name,
     description: plan.meta.description,
@@ -419,7 +417,7 @@ export async function commitSourceCreate(args: {
   const toolWarnings = await persistCustomToolsAfterCommit(
     prepared.state,
     governance,
-    subjectUserId,
+    subject.userId,
     { workflowId: scope.workflowId }
   )
   return {

@@ -92,6 +92,7 @@ import { prepareExecutionContext } from '@/lib/mothership/tools/handlers/context
 import { chatTurnSurface, recordMemberActivity } from '@/lib/organizations/member-activity/record'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { resolveWorkflowIdForUser } from '@/lib/workflows/utils'
 import {
@@ -908,10 +909,9 @@ export async function handleUnifiedChatPost(req: NextRequest) {
         branch.workspaceId &&
         chatCapability !== 'none' &&
         (await isWorkspaceCapabilityWithheld(
-          authenticatedUserId,
+          authenticatedPerson(authenticatedUserId),
           branch.workspaceId,
-          chatCapability,
-          { grants: true }
+          chatCapability
         ))
       ) {
         activeOtelRoot.span.setAttribute(TraceAttr.HttpStatusCode, 403)

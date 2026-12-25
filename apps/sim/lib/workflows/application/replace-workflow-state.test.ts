@@ -20,6 +20,7 @@ import {
 } from '@sim/testing/mocks/workflows-persistence-utils.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -214,8 +215,7 @@ describe('replaceWorkflowState', () => {
     })
 
     expect(mocks.replace).toHaveBeenCalledWith({
-      subjectUserId: 'user-1',
-      subjectHoldsGrants: true,
+      subject: authenticatedPerson('user-1'),
       workflowId: 'workflow-1',
       workspaceId: 'workspace-1',
       attributedUserId: 'user-1',

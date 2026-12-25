@@ -5,6 +5,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 export function isPeopleEnabled(organizationId: string): Promise<boolean> {
   return isFeatureEnabled('people', { orgId: organizationId })
@@ -35,7 +36,7 @@ export const canBrowsePeople = cache(async function canBrowsePeople(
       isOrgAdminRole(role) ||
       !(await isOrganizationCapabilityWithheld(
         organizationId,
-        userId,
+        authenticatedPerson(userId),
         'organization.member_directory'
       ))
     )

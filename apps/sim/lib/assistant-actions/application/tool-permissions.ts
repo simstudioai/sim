@@ -16,6 +16,7 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { acquirePermissionGroupOrgReadLock } from '@/lib/permission-groups/locks'
 import { getToolMetadata } from '@/tools/metadata'
 
@@ -31,14 +32,17 @@ export const readOrganizationToolPermissions = defineAuthorizedOrganizationUseCa
     context,
   }: {
     input: AccountInput
-    context: { organizationId: string; userId: string }
+    context: { organizationId: string; userId: string; subject: PersonSubject }
   }) {
     const scope = {
       organizationId: context.organizationId,
       userId: context.userId,
       credentialId: input.credentialId,
     }
-    const { account, tools, canAutoApprove } = await loadAssistantAccountPolicyContext(scope)
+    const { account, tools, canAutoApprove } = await loadAssistantAccountPolicyContext(
+      scope,
+      context.subject
+    )
     const permissions = await loadAssistantToolPermissions(scope)
     return {
       account,
@@ -97,7 +101,11 @@ export const updateOrganizationToolPermissions = defineAuthorizedOrganizationUse
         input,
         { executor: tx, forUpdate: true }
       )
-      const { account, tools, canAutoApprove } = await loadAssistantAccountPolicyContext(scope, tx)
+      const { account, tools, canAutoApprove } = await loadAssistantAccountPolicyContext(
+        scope,
+        context.subject,
+        tx
+      )
       const permissions = await loadAssistantToolPermissions(scope, tx)
       if (permissions.revision !== input.revision)
         throw new OrchestrationError('conflict', 'Tool permissions changed. Refresh and try again.')

@@ -26,6 +26,7 @@ import {
 } from '@/lib/billing/core/attribution'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import type { WorkflowState } from '@/lib/logs/types'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { readPausedWorkflowExecution } from '@/lib/workflows/application/read-paused-workflow-execution'
 import {
   getWorkflowExecutionStatus,
@@ -468,7 +469,7 @@ describe('readPausedRunPoints', () => {
         includeOutput: false,
         selectedOutputs: [],
         workspaceId: ids.workspace,
-        viewer: { userId: ids.owner, grants: true },
+        viewer: authenticatedPerson(ids.owner),
       })
       expect(status).toMatchObject({ status: 'queued', deploymentVersion: 2 })
     }

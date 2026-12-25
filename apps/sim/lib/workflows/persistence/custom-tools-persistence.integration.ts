@@ -13,6 +13,7 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { generateId } from '@sim/utils/id'
 import { asc, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { authenticatedPerson, NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import { upsertCustomTools } from '@/lib/workflows/custom-tools/operations'
 import { extractAndPersistCustomTools } from '@/lib/workflows/persistence/custom-tools-persistence'
 
@@ -130,7 +131,7 @@ describe('extractAndPersistCustomTools', () => {
   it('re-saves a graph whose inline tool has no id and still persists the new tools beside it', async () => {
     const first = await extractAndPersistCustomTools(
       workflowStateWithInlineTools([{ title: 'Lookup order', code: 'return 1' }]),
-      { workspaceId, subjectUserId: owner, subjectHoldsGrants: true },
+      { workspaceId, subject: authenticatedPerson(owner) },
       owner
     )
     expect(first.errors).toEqual([])
@@ -140,7 +141,7 @@ describe('extractAndPersistCustomTools', () => {
         { title: 'Lookup order', code: 'return 1' },
         { title: 'Refund order', code: 'return 2' },
       ]),
-      { workspaceId, subjectUserId: owner, subjectHoldsGrants: true },
+      { workspaceId, subject: authenticatedPerson(owner) },
       owner
     )
 
@@ -160,7 +161,7 @@ describe('extractAndPersistCustomTools', () => {
 
     const result = await extractAndPersistCustomTools(
       workflowStateWithInlineTools([{ title: 'Lookup order', code: 'return "inline"' }]),
-      { workspaceId, subjectUserId: owner, subjectHoldsGrants: true },
+      { workspaceId, subject: authenticatedPerson(owner) },
       owner
     )
 
@@ -174,12 +175,12 @@ describe('extractAndPersistCustomTools', () => {
     const results = await Promise.all([
       extractAndPersistCustomTools(
         state,
-        { workspaceId, subjectUserId: owner, subjectHoldsGrants: true },
+        { workspaceId, subject: authenticatedPerson(owner) },
         owner
       ),
       extractAndPersistCustomTools(
         state,
-        { workspaceId, subjectUserId: owner, subjectHoldsGrants: true },
+        { workspaceId, subject: authenticatedPerson(owner) },
         owner
       ),
     ])
@@ -209,8 +210,7 @@ describe('extractAndPersistCustomTools', () => {
         await overwriteAndCreateState(),
         {
           workspaceId: governedWorkspaceId,
-          subjectUserId: withheldMember,
-          subjectHoldsGrants: true,
+          subject: authenticatedPerson(withheldMember),
         },
         withheldMember
       )
@@ -224,7 +224,7 @@ describe('extractAndPersistCustomTools', () => {
     it("holds a write performed as no human to the workspace's group alone", async () => {
       const result = await extractAndPersistCustomTools(
         await overwriteAndCreateState(),
-        { workspaceId: governedWorkspaceId, subjectUserId: null, subjectHoldsGrants: false },
+        { workspaceId: governedWorkspaceId, subject: NO_PERSON },
         withheldMember
       )
 

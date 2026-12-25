@@ -16,6 +16,7 @@ import {
   MEMORY_SCOPE_AUDIENCE,
   readMemoryScope,
 } from '@/lib/mothership/memory/application/read-scope'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const mocks = vi.hoisted(() => ({
   capability: vi.fn(),
@@ -153,10 +154,10 @@ describe('private memory scope', () => {
       workspaceId: 'workspace',
     })
     expect(mocks.capability).toHaveBeenCalledWith(
-      'actor',
+      authenticatedPerson('actor'),
       'workspace',
       'copilot.use',
-      { grants: true, organizationId: 'canonical-org' },
+      { organizationId: 'canonical-org' },
       undefined
     )
     resetDbChainMock()

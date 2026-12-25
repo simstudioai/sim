@@ -52,6 +52,7 @@ import { forgetKnowledgeAccessAvailability } from '@/lib/knowledge/access/availa
 import { loadCopilotSearchIntegrations } from '@/lib/mothership/application/load-search-integrations'
 import { claimAssistantToolExecution } from '@/lib/mothership/async-runs/repository'
 import { buildIntegrationToolSchemas } from '@/lib/mothership/chat/payload'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 vi.hoisted(() => {
   Object.assign(process.env, {
@@ -69,11 +70,10 @@ registerToolPermissionsFixture()
 describe('Assistant discovery for legacy account setup', () => {
   it('returns an empty personal-accounts catalog before any account setup', async () => {
     expect(
-      await buildIntegrationToolSchemas(ownerId, {
+      await buildIntegrationToolSchemas(authenticatedPerson(ownerId), {
         schemaSurface: 'copilot',
         organizationId,
         personalAccountsOnly: true,
-        grants: true,
       })
     ).toEqual([])
   })
@@ -106,20 +106,23 @@ describe('Assistant account and tool discovery', () => {
             }
       )
     try {
-      const [viewer] = await db.select({ role: user.role }).from(user).where(eq(user.id, ownerId))
-      if (!viewer) throw new Error('Assistant fixture user is missing')
-      const scope = { organizationId, userId: ownerId }
-      const before = await loadAssistantIntegrationTools(scope)
+      const [fixtureUser] = await db
+        .select({ role: user.role })
+        .from(user)
+        .where(eq(user.id, ownerId))
+      if (!fixtureUser) throw new Error('Assistant fixture user is missing')
+      const viewer = authenticatedPerson(ownerId)
+      const before = await loadAssistantIntegrationTools(organizationId, viewer)
       expect(before.tools.some(({ toolId }) => toolId === 'gmail_list_labels_v2')).toBe(false)
 
       await db.transaction(async (tx) => {
         await tx.update(user).set({ role: 'admin' }).where(eq(user.id, ownerId))
-        const during = await loadAssistantIntegrationTools(scope, tx)
+        const during = await loadAssistantIntegrationTools(organizationId, viewer, tx)
         expect(during.tools.some(({ toolId }) => toolId === 'gmail_list_labels_v2')).toBe(true)
-        await tx.update(user).set({ role: viewer.role }).where(eq(user.id, ownerId))
+        await tx.update(user).set({ role: fixtureUser.role }).where(eq(user.id, ownerId))
       })
 
-      const after = await loadAssistantIntegrationTools(scope)
+      const after = await loadAssistantIntegrationTools(organizationId, viewer)
       expect(after.tools.some(({ toolId }) => toolId === 'gmail_list_labels_v2')).toBe(false)
     } finally {
       transport.mockRestore()

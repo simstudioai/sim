@@ -17,7 +17,7 @@ import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capabili
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
 import { createApiResponse, getUserLimits, projectUserLimits } from '@/app/api/v1/logs/meta'
 import {
-  capabilityGovernedUserId,
+  capabilityGovernedSubject,
   checkRateLimit,
   createRateLimitResponse,
   v1ValidationErrorResponse,
@@ -58,11 +58,11 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     )
     if (accessError) return accessError
 
-    const governedUserId = capabilityGovernedUserId(rateLimit)
     /** `logs.trace_spans` and `logs.cost` are projections, not gates — see {@link resolveLogFieldProjection}. */
-    const projection = await resolveLogFieldProjection(governedUserId, params.workspaceId, {
-      grants: governedUserId !== null,
-    })
+    const projection = await resolveLogFieldProjection(
+      capabilityGovernedSubject(rateLimit),
+      params.workspaceId
+    )
 
     /**
      * Project the value, then refuse the query that selects on it. `minCost` and

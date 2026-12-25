@@ -11,6 +11,7 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/lib/db/types'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const { select, transaction, catalogReads } = vi.hoisted(() => ({
   select: vi.fn(),
@@ -502,10 +503,9 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
       detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     })
     const effective = await resolveVerifiedUserAccessControlContext(
-      'member',
+      authenticatedPerson('member'),
       'primary',
       'org',
-      { grants: true },
       database
     )
     expect(effective).toMatchObject({

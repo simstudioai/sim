@@ -10,7 +10,7 @@ import { admitContent, ContentRefusedError, isCopilotPrincipal } from '@/lib/cor
 import { resolveCopilotSecretReference } from '@/lib/core/application/environment-reference'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { parseExactEnvironmentReference } from '@/lib/environment/reference'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { validatePublicFileSharing } from '@/lib/permission-groups/permission-check'
 import {
   getShareForResource,
@@ -226,9 +226,8 @@ export const updateWorkspaceFileShare = defineAuthorizedWorkspaceFileUseCase({
     const effectiveAuthType = input.authType ?? existingShare?.authType ?? 'public'
     if (input.isActive) {
       await validatePublicFileSharing(
-        userId,
+        principalSubject(principal, userId),
         context.workspaceId,
-        principalHoldsGrants(principal, userId),
         effectiveAuthType
       )
       const [shareable] = await admitSharedFiles(principal, context.workspaceId, [context.fileId])

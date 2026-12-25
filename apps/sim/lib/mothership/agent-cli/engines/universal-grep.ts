@@ -17,7 +17,7 @@ import {
   type AgentCliRuntime,
 } from '@/lib/mothership/agent-cli/types'
 import { buildIntegrationToolSchemas } from '@/lib/mothership/chat/payload'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject, turnSubject } from '@/lib/permission-groups/governed-subject'
 import { workspaceFileTextFormat } from '@/lib/workspace-files/text-format'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { OPAQUE_RESOLVED_SECRET_REPLACEMENT } from '@/executor/utils/resolved-secret-matcher'
@@ -297,13 +297,13 @@ const INDEXERS: Record<Scope, (runtime: GrepRuntime) => Promise<IndexEntry[]>> =
     // The viewer's callable connected-service operations — the same projection the
     // chat request carries, so `integrations list` and this world never disagree.
     const tools = await buildIntegrationToolSchemas(
-      runtime.userId,
-      {
-        schemaSurface: 'copilot',
-        grants: runtime.invocation
-          ? runtime.invocation.secretAuthority.userIsActing
-          : principalHoldsGrants(runtime.principal, runtime.userId),
-      },
+      runtime.invocation
+        ? turnSubject({
+            userId: runtime.userId,
+            userIsActing: runtime.invocation.secretAuthority.userIsActing,
+          })
+        : principalSubject(runtime.principal, runtime.userId),
+      { schemaSurface: 'copilot' },
       runtime.workspaceId
     )
     return tools.map((tool) => entry(tool.name, tool.name, tool))

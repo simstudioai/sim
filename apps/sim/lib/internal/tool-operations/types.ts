@@ -1,6 +1,12 @@
 import type { Principal } from '@sim/auth/principal'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import type { InternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
+import {
+  type ActingSubject,
+  authenticatedPerson,
+  type PersonSubject,
+  standInPerson,
+} from '@/lib/permission-groups/governed-subject'
 import type { FalAICostMetadata } from '@/lib/tools/falai-pricing'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -26,10 +32,8 @@ export interface InternalToolOperationContext {
   organizationId?: string
   executionId?: string
   userId?: string
-  /** The person the run's group gates decide about, `null` for none; absent outside a run. */
-  governedUserId?: string | null
-  /** Whether that person's access grants count: only when they are the one acting. */
-  governedSubjectHoldsGrants?: boolean
+  /** Who the call's group gates decide about; absent when what made the context did not say. */
+  governedSubject?: ActingSubject
   executorDelegationOrigin?: ExecutorDelegationOrigin
   /**
    * The saved service-account credential the executor authorized for this call,
@@ -88,10 +92,13 @@ export type InternalToolOperationHandler<Result = Response> = (
   request: InternalToolOperationCall
 ) => Promise<Result>
 
-/** Whether `userId`'s access grants count for this call: they are the run's acting person. */
-export function internalToolHoldsGrants(
-  context: Pick<InternalToolOperationContext, 'governedUserId' | 'governedSubjectHoldsGrants'>,
+/** The call's user as a permission subject: acting only when they are its acting person. */
+export function internalToolSubject(
+  context: Pick<InternalToolOperationContext, 'governedSubject'>,
   userId: string
-): boolean {
-  return context.governedSubjectHoldsGrants === true && context.governedUserId === userId
+): PersonSubject {
+  const { governedSubject } = context
+  return governedSubject?.isActing && governedSubject.userId === userId
+    ? authenticatedPerson(userId)
+    : standInPerson(userId)
 }

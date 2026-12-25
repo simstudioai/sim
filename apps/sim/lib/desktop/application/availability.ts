@@ -5,7 +5,7 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { type PersonSubject, principalSubject } from '@/lib/permission-groups/governed-subject'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
@@ -57,10 +57,9 @@ export const workspaceDesktopAvailability = defineAuthorizedWorkspaceUseCase({
   execute: async ({ principal, input, context }) =>
     availabilityUnder(
       await resolvePermissionGroupConfig(
-        principal.userId,
+        principalSubject(principal, principal.userId),
         input.workspaceId,
-        context.workspaceOrganizationId,
-        { grants: principalHoldsGrants(principal, principal.userId) }
+        context.workspaceOrganizationId
       )
     ),
 })
@@ -76,10 +75,10 @@ export const organizationDesktopAvailability = defineAuthorizedOrganizationUseCa
     context,
   }: {
     input: { organizationId: string }
-    context: { userId: string }
+    context: { subject: PersonSubject }
   }) =>
     availabilityUnder(
-      await getUserPermissionConfigForOrganization(input.organizationId, context.userId)
+      await getUserPermissionConfigForOrganization(input.organizationId, context.subject)
     ),
 })
 

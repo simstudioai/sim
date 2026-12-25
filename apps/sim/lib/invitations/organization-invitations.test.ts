@@ -30,6 +30,7 @@ import {
 } from '@sim/testing/mocks/permission-check.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CreatePendingInvitationInput } from '@/lib/invitations/send'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   seats: vi.fn(),
@@ -65,10 +66,9 @@ const mocks = {
 
 const context = {
   organizationId: 'org-target',
-  inviterId: 'admin-user',
+  inviter: authenticatedPerson('admin-user'),
   inviterName: 'Admin',
   inviterEmail: 'admin@example.com',
-  inviterHoldsGrants: true,
 }
 const revision = new Date('2026-09-07T12:00:00Z')
 const create = () =>

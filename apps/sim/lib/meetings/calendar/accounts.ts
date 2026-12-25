@@ -20,6 +20,7 @@ import type {
   CalendarSource,
   CalendarWindow,
 } from '@/lib/meetings/calendar/source'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const logger = createLogger('MeetingCalendar')
 
@@ -73,7 +74,12 @@ async function isAllowed(actor: MeetingActor, provider: CalendarProvider): Promi
   const { providerId, toolId } = CALENDARS[provider]
   try {
     /** The person reading their own calendar. */
-    await requireAssistantToolAccess({ ...actor, grants: true }, providerId, toolId)
+    await requireAssistantToolAccess(
+      actor.organizationId,
+      authenticatedPerson(actor.userId),
+      providerId,
+      toolId
+    )
     return true
   } catch (error) {
     if (error instanceof OrchestrationError && error.code === 'forbidden') return false

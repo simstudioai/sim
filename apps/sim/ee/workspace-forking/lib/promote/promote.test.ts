@@ -10,6 +10,7 @@ import { workspaceForkingMappingStoreMock } from '@sim/testing/mocks/workspace-f
 import { workspaceForkingRevisionMock } from '@sim/testing/mocks/workspace-forking-revision.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ForkSyncBlocker } from '@/lib/api/contracts/workspace-fork'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const {
   mockComputePlan,
@@ -223,7 +224,7 @@ function promoteParams() {
     targetWorkspaceId: 'tgt-ws',
     direction: 'push' as const,
     userId: 'user-1',
-    userHoldsGrants: true,
+    subject: authenticatedPerson('user-1'),
     auditActor: { actorId: 'user-1' },
     otherWorkspaceName: 'Parent',
   }

@@ -6,8 +6,8 @@ import { LlmOperationError } from '@/lib/internal/llm/errors'
 import { llmProviderOperationInputSchema } from '@/lib/internal/llm/input'
 import { executeLlmProviderOperation } from '@/lib/internal/llm/operations'
 import {
-  internalToolHoldsGrants,
   type InternalToolOperationHandler,
+  internalToolSubject,
 } from '@/lib/internal/tool-operations/types'
 
 const logger = createLogger('LlmToolExecution')
@@ -54,8 +54,7 @@ export const executeLlmTool: InternalToolOperationHandler = async (request) => {
 
   try {
     const result = await executeLlmProviderOperation(parsed.data, {
-      actorUserId: request.context.userId,
-      grants: internalToolHoldsGrants(request.context, request.context.userId),
+      subject: internalToolSubject(request.context, request.context.userId),
       headers: request.headers,
       requestId: request.requestId,
       executionId: request.context.executionId,

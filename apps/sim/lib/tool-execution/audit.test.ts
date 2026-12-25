@@ -9,6 +9,7 @@ import {
   permissionCheckMockFns,
 } from '@sim/testing/mocks/permission-check.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { turnSubject } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/permission-groups/permission-check', () => permissionCheckMock)
@@ -142,7 +143,6 @@ describe('the audit trail of an integration write', () => {
       workflowId: '',
       workspaceId: 'ws-1',
       userId: 'user-1',
-      governedUserId: 'user-1',
       copilotToolExecution: true,
       chatId: 'chat-1',
       runId: 'run-1',
@@ -151,12 +151,22 @@ describe('the audit trail of an integration write', () => {
     await executeTool(
       'crm_create',
       {},
-      { operationContext: { ...chatCall, governedSubjectHoldsGrants: true } }
+      {
+        operationContext: {
+          ...chatCall,
+          governedSubject: turnSubject({ userId: chatCall.userId, userIsActing: true }),
+        },
+      }
     )
     await executeTool(
       'crm_create',
       {},
-      { operationContext: { ...chatCall, governedSubjectHoldsGrants: false } }
+      {
+        operationContext: {
+          ...chatCall,
+          governedSubject: turnSubject({ userId: chatCall.userId, userIsActing: false }),
+        },
+      }
     )
 
     const [person, standIn] = auditMockFns.mockRecordAudit.mock.calls.map(([entry]) => entry)

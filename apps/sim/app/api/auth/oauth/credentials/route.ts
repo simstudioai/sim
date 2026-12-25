@@ -19,6 +19,7 @@ import {
   capabilityRefusal,
   isWorkspaceCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { checkWorkspaceAccess, type WorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 export const dynamic = 'force-dynamic'
@@ -75,7 +76,11 @@ async function integrationsWithheldFromSession(
 ): Promise<boolean> {
   if (authType !== AuthType.SESSION) return false
   if (!workspaceId) return false
-  return isWorkspaceCapabilityWithheld(userId, workspaceId, 'integrations.manage', { grants: true })
+  return isWorkspaceCapabilityWithheld(
+    authenticatedPerson(userId),
+    workspaceId,
+    'integrations.manage'
+  )
 }
 
 /**

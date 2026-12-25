@@ -1,9 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import {
-  requirePrincipalSubjectUserId,
-  resolvePrincipalAttribution,
-  resolvePrincipalSubjectUserId,
-} from '@sim/auth/principal'
+import { requirePrincipalSubjectUserId, resolvePrincipalAttribution } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { skill, skillMember } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
@@ -18,6 +14,7 @@ import {
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
+import { callerSubject } from '@/lib/permission-groups/governed-subject'
 import { resolveUserPermissionConfigsForWorkspaces } from '@/lib/permission-groups/resolve.server'
 import { getSkillActorContext, listSkillEditors, type SkillEditor } from '@/lib/skills/access'
 import { skillDelegationPolicy } from '@/lib/skills/application/authorization'
@@ -284,9 +281,11 @@ export const listOrganizationSkillsUseCase = defineAuthorizedOrganizationUseCase
     )
     const workspaceIds = workspaces.map(({ id }) => id)
     const [configs, skills] = await Promise.all([
-      resolveUserPermissionConfigsForWorkspaces(userId, context.organizationId, workspaceIds, {
-        grants: context.grants,
-      }),
+      resolveUserPermissionConfigsForWorkspaces(
+        context.subject,
+        context.organizationId,
+        workspaceIds
+      ),
       listSkillNamesInWorkspaces(workspaceIds),
     ])
     // permission-group-enforced: skills.use — per workspace, as the workspace skill list applies it
@@ -489,7 +488,7 @@ export const listSkillEditorsUseCase = defineAuthorizedWorkspaceUseCase({
       {
         includeInheritedAdmins: await canViewInheritedAdmins(
           context.workspaceOrganizationId,
-          resolvePrincipalSubjectUserId(principal)
+          callerSubject(principal)
         ),
       }
     )

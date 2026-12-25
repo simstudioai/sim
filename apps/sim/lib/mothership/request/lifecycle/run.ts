@@ -99,6 +99,7 @@ import { prepareExecutionContext } from '@/lib/mothership/tools/handlers/context
 import { getSimConnection } from '@/lib/mothership/transport/connection'
 import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { turnSubject } from '@/lib/permission-groups/governed-subject'
 import { filterModelSafeWorkspaceFileAttachments } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { appendUnavailableAttachmentNotice } from '@/lib/uploads/utils/model-input'
 import type { ExecutorDelegationOrigin } from '@/executor/types'
@@ -386,10 +387,9 @@ async function resolveToolPermissions(
   const withheld =
     options.userId && options.workspaceId
       ? await isWorkspaceCapabilityWithheld(
-          options.userId,
+          turnSubject({ userId: options.userId, userIsActing: options.userIsActing }),
           options.workspaceId,
-          'copilot.tool_auto_approval',
-          { grants: options.userIsActing === true }
+          'copilot.tool_auto_approval'
         ).catch((error) => {
           logger.warn('Could not resolve the tool auto-approval capability; prompting every time', {
             workspaceId: options.workspaceId,

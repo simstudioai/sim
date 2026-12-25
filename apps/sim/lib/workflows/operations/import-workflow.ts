@@ -16,6 +16,7 @@ import {
 } from '@/lib/api/contracts/v1/workflows'
 import { workflowStateSchema } from '@/lib/api/contracts/workflows'
 import { serializeZodIssues } from '@/lib/api/server'
+import type { ActingSubject } from '@/lib/permission-groups/governed-subject'
 import { collectStrippedWorkspaceBindings } from '@/lib/workflows/credentials/extractor'
 import { parseWorkflowJson } from '@/lib/workflows/operations/import-export'
 import {
@@ -67,18 +68,15 @@ export interface ImportWorkflowParams {
   /** Legacy attribution field: who the created workflow is recorded against. */
   userId: string
   /**
-   * The person importing, whose grants count toward the workspace's group when
-   * `capabilityHoldsGrants` says so, or `null` when no person acts — a workspace
-   * API key, held to the group alone.
+   * Who is importing, for the workspace's group, or `NO_PERSON` when no person
+   * acts — a workspace API key, held to the group alone.
    *
    * Deliberately not {@link ImportWorkflowParams.userId}. That one is an
    * attribution field: for a workspace key it holds the billing owner (the
    * application path) or the key's creator (v1), a bystander whose grants must
    * not reach a shared key's import.
    */
-  capabilityUserId: string | null
-  /** Whether `capabilityUserId` is the person acting, so their access grants count. */
-  capabilityHoldsGrants: boolean
+  subject: ActingSubject
   requestId: string
 }
 
@@ -225,8 +223,7 @@ async function executeImportWorkflowIntoWorkspace(
   params: ImportWorkflowParams,
   createWorkflow: (params: PerformCreateWorkflowParams) => Promise<PerformCreateWorkflowResult>
 ): Promise<ImportWorkflowResult> {
-  const { workspaceId, folderId, userId, capabilityUserId, capabilityHoldsGrants, requestId } =
-    params
+  const { workspaceId, folderId, userId, subject, requestId } = params
 
   const [workspaceData] = await db
     .select({ id: workspace.id })
@@ -313,8 +310,7 @@ async function executeImportWorkflowIntoWorkspace(
    * before the graph becomes a stored workflow.
    */
   const withheldBlockType = await findWithheldBlockType({
-    userId: capabilityUserId,
-    grants: capabilityHoldsGrants,
+    subject,
     workspaceId,
     blocks: Object.values(workflowState.blocks),
   })
@@ -374,12 +370,11 @@ async function executeImportWorkflowIntoWorkspace(
          * The same subject the pre-check above used. The pre-check stays because
          * it renders this door's own 403 before the shell workflow row is
          * created — a refusal after that point would have to roll the row back —
-         * and the two agree by construction: both read `capabilityUserId`.
+         * and the two agree by construction: both read `subject`.
          */
         {
           workspaceId,
-          subjectUserId: capabilityUserId,
-          subjectHoldsGrants: capabilityHoldsGrants,
+          subject,
         },
         tx
       )
@@ -431,7 +426,7 @@ async function executeImportWorkflowIntoWorkspace(
   try {
     const { saved, errors: toolErrors } = await extractAndPersistCustomTools(
       workflowState,
-      { workspaceId, subjectUserId: capabilityUserId, subjectHoldsGrants: capabilityHoldsGrants },
+      { workspaceId, subject },
       userId
     )
     if (saved > 0 || toolErrors.length > 0) {

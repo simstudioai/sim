@@ -28,6 +28,7 @@ import {
 } from '@/lib/knowledge/live/source-catalog'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 
 export interface ListPersonalSearchIntegrationsInput {
   organizationId: string
@@ -54,7 +55,7 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
     const [group, approvals, assistant, providerCatalog] = await Promise.all([
       getOrganizationAccountsGroup(context.organizationId),
       listOrganizationSearchApprovals(context.organizationId),
-      loadAssistantIntegrationTools({ organizationId: context.organizationId, userId }),
+      loadAssistantIntegrationTools(context.organizationId, principalSubject(principal, userId)),
       listCredentialProviderCatalog(principal, context),
     ])
     const accounts = group

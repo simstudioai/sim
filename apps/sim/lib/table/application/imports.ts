@@ -223,9 +223,7 @@ export const createTableImportUseCase = defineAuthorizedTableUseCase({
     if (input.body.target.type === 'new') {
       const subject = workspaceCapabilitySubject(principal)
       if (subject) {
-        await assertWorkspaceCapability(subject.userId, context.workspaceId, 'tables.create', {
-          grants: subject.grants,
-        })
+        await assertWorkspaceCapability(subject, context.workspaceId, 'tables.create')
       }
     }
     const attribution = resolvePrincipalAttribution(principal, {
@@ -347,9 +345,7 @@ export const completeTableImportUseCase = defineAuthorizedTableUseCase({
         if (tableImportBodyFromUpload(claimed).target.type === 'new') {
           const subject = workspaceCapabilitySubject(principal)
           if (subject) {
-            await assertWorkspaceCapability(subject.userId, context.workspaceId, 'tables.create', {
-              grants: subject.grants,
-            })
+            await assertWorkspaceCapability(subject, context.workspaceId, 'tables.create')
           }
         }
         return { value: null }

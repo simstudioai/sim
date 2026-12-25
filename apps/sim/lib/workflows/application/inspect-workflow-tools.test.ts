@@ -21,6 +21,7 @@ import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/wo
 import type { BlockState } from '@sim/workflow-types/workflow'
 import type { Mock } from 'vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { getBlock } from '@/blocks/registry'
 
 const hoisted = vi.hoisted(() => ({
@@ -265,8 +266,8 @@ describe('configured workflow tool inspection', () => {
       },
     })
     expect(mocks.ambient).toHaveBeenCalledExactlyOnceWith(
-      'reader',
-      { schemaSurface: 'copilot', grants: true },
+      authenticatedPerson('reader'),
+      { schemaSurface: 'copilot' },
       'workspace'
     )
     expect(JSON.stringify(result)).not.toContain('privateMarker')

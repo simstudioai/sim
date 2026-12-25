@@ -292,7 +292,7 @@ describe('serializePauseSnapshot', () => {
    * A table cell dispatched by a workspace API key bills the workspace's
    * billing owner and is gated on the member who asked. Losing the gate's
    * subject on the way into the snapshot would resume the run against that
-   * bystander's group — `governedSubjectUserId` reads an absent field as "not
+   * bystander's group — `runSubject` reads an absent field as "not
    * declared" and falls back to the actor.
    */
   it('preserves a gate subject that differs from the billing actor', () => {

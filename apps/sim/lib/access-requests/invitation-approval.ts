@@ -7,6 +7,7 @@ import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import {
   isOrganizationPermissionRegimeActive,
@@ -54,11 +55,10 @@ export async function readInvitationApproval(
   )
   if (row?.memberUserId) return { organizationId, groupRequires: false, isApprover }
   const { config } = await resolveVerifiedUserAccessControlContext(
-    userId,
+    /** `invitationApproval` is a preference, which no grant lifts. */
+    NO_PERSON,
     workspaceId,
     organizationId,
-    /** `invitationApproval` is a preference, which no grant lifts. */
-    { grants: false },
     executor
   )
   return { organizationId, groupRequires: config?.invitationApproval === 'required', isApprover }

@@ -4,6 +4,7 @@ import {
   capabilityRefusal,
   isWorkspaceCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 /**
  * Whether `userId` may occupy a workspace file's collaborative document room.
@@ -25,9 +26,11 @@ export async function authorizeFileDocAccess(
 
   // permission-group-enforced: files.use — the document room carries the file's content both ways.
   if (
-    await isWorkspaceCapabilityWithheld(userId, authorization.workspaceId, 'files.use', {
-      grants: true,
-    })
+    await isWorkspaceCapabilityWithheld(
+      authenticatedPerson(userId),
+      authorization.workspaceId,
+      'files.use'
+    )
   ) {
     return {
       allowed: false,

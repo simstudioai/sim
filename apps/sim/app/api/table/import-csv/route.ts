@@ -11,6 +11,7 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { findActiveFolder } from '@/lib/folders/queries'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { CSV_SYNC_MAX_FILE_SIZE_BYTES } from '@/lib/table'
 import { performCreateTableFromCsv } from '@/lib/table/orchestration'
 import { getUserSettings } from '@/lib/users/queries'
@@ -92,9 +93,11 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
      */
     if (
       governedUserId &&
-      (await isWorkspaceCapabilityWithheld(governedUserId, workspaceId, 'tables.create', {
-        grants: true,
-      }))
+      (await isWorkspaceCapabilityWithheld(
+        authenticatedPerson(governedUserId),
+        workspaceId,
+        'tables.create'
+      ))
     ) {
       return capabilityRefusalResponse('tables.create')
     }

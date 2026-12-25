@@ -162,10 +162,7 @@ async function assertImportedDocumentsAllowed(
   workspaceId: string
 ): Promise<void> {
   const subject = workspaceCapabilitySubject(principal)
-  if (subject)
-    await assertWorkspaceCapability(subject.userId, workspaceId, 'knowledge.upload', {
-      grants: subject.grants,
-    })
+  if (subject) await assertWorkspaceCapability(subject, workspaceId, 'knowledge.upload')
 }
 
 async function resolveUploadContext(

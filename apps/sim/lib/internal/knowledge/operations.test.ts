@@ -5,6 +5,7 @@ import {
 } from '@sim/testing/mocks/billing-attribution.mock'
 import { knowledgeSearchUseCaseMock } from '@sim/testing/mocks/knowledge-search-use-case.mock'
 import { describe, expect, it, vi } from 'vitest'
+import { standInPerson } from '@/lib/permission-groups/governed-subject'
 
 const mocks = vi.hoisted(() => ({
   listKnowledgeTags: { execute: vi.fn() },
@@ -91,7 +92,7 @@ function createContext(): KnowledgeOperationContext {
   return {
     principal,
     headers: new Headers({ 'x-billing': 'snapshot' }),
-    governedUserId: 'trusted-user',
+    governedSubject: standInPerson('trusted-user'),
   }
 }
 

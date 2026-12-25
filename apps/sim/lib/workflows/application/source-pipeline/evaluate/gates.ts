@@ -56,7 +56,7 @@ export async function gateSourceGraph(
       catalog,
       keyOf,
       permissionConfig,
-      subjectUserId: scope.subjectUserId,
+      subjectUserId: scope.subject.userId,
       workspaceId: scope.workspaceId,
       isCopilot: principal.kind === 'delegated' && principal.serviceId === 'copilot',
     }),

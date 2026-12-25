@@ -15,7 +15,6 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
 import type { DbTransaction } from '@/lib/db/types'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { simLinkOperations } from '@/lib/sim-links/application/operations'
 import { resolveSimLinkOrganization } from '@/lib/sim-links/application/organization'
 import { savedSimLinkMetadata, simLinkAudit } from '@/lib/sim-links/audit'
@@ -176,21 +175,16 @@ export const getSimLinkView = defineAuthorizedOrganizationUseCase({
 export const createSimLink = defineAuthorizedOrganizationUseCase({
   operation: simLinkOperations.create,
   ...rollout,
-  async execute({
-    input,
-    context,
-    principal,
-  }: OrganizationUseCaseContext<OrganizationInput & SimLinkFields>) {
+  async execute({ input, context }: OrganizationUseCaseContext<OrganizationInput & SimLinkFields>) {
     const { organizationId, ...fields } = input
     return withUniqueName(organizationId, fields.name, () =>
       db.transaction(async (tx) => {
         /** A removal deletes this row before handing off the member's links, so it waits for this insert. */
         await requireOrganizationSubjectMembership(
-          context.userId,
+          context.subject,
           organizationId,
           'member',
           'none',
-          principalHoldsGrants(principal, context.userId),
           undefined,
           {
             executor: tx,

@@ -7,6 +7,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { CredentialUserOperation } from '@/lib/credentials/application/operations'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { type PersonSubject, principalSubject } from '@/lib/permission-groups/governed-subject'
 
 export interface CredentialUserAuditEntry {
   workspaceId: string | null
@@ -90,14 +91,14 @@ function recordCredentialUserAudit(
  * configuration.
  */
 async function assertCurrentUserCapability(
-  userId: string,
+  subject: PersonSubject,
   operation: CredentialUserOperation
 ): Promise<void> {
   if (operation.capability === 'none') return
-  const membership = await getUserOrganization(userId)
+  const membership = await getUserOrganization(subject.userId)
   if (!membership?.organizationId) return
   if (
-    await isOrganizationCapabilityWithheld(membership.organizationId, userId, operation.capability)
+    await isOrganizationCapabilityWithheld(membership.organizationId, subject, operation.capability)
   ) {
     refuseCapability(operation.capability)
   }
@@ -115,7 +116,10 @@ export function defineAuthorizedCredentialUserUseCase<
       if (principal.kind !== 'session') {
         throw new OrchestrationError('forbidden', 'Session authentication required')
       }
-      await assertCurrentUserCapability(principal.userId, definition.operation)
+      await assertCurrentUserCapability(
+        principalSubject(principal, principal.userId),
+        definition.operation
+      )
       try {
         const result = await definition.execute({ principal, input, request })
         recordCredentialUserAudit(

@@ -12,6 +12,7 @@ import { readConnectorPermissionMetadata } from '@/lib/knowledge/connectors/perm
 import { retryWithExponentialBackoff } from '@/lib/knowledge/documents/utils'
 import { getKnowledgeConnector } from '@/lib/knowledge/orchestration/connectors'
 import { requireOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import type { GitLabGroupScope } from '@/connectors/gitlab/group'
 import {
   discoveryKey,
@@ -174,12 +175,11 @@ export async function runGroupDiscovery(payload: unknown, signal?: AbortSignal):
     const request = requestSchema.parse(await decryptSecretJson(encrypted))
     const { mode, config } = request
     const { organizationId } = await requireOrganizationSubjectMembership(
-      state.userId,
+      /** The admin who started discovery, continuing their own request. */
+      authenticatedPerson(state.userId),
       state.organizationId,
       'admin',
-      'knowledge.use',
-      /** The admin who started discovery, continuing their own request. */
-      true
+      'knowledge.use'
     )
     await requireOrganizationSearchApproval(organizationId, 'gitlab')
     const token = await resolveToken(request, state)

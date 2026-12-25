@@ -3,9 +3,9 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { ErrorObject } from 'ajv'
 import {
-  capabilityGovernedPrincipalSubject,
   defineAuthorizedWorkspaceUseCase,
   recordProjectedUseCaseAuditEntries,
+  startedWorkSubject,
   type WorkspaceUseCaseAuditEntry,
 } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -220,14 +220,12 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
      * Gated on whom the run's own gate decided about, or on the workspace's group alone for a run
      * no person started; the credentials stay the actor's.
      */
-    const { capabilityGovernedUserId, capabilityGovernedHoldsGrants } =
-      capabilityGovernedPrincipalSubject(principal)
+    const subject = startedWorkSubject(principal)
     try {
       await assertPermissionsAllowed({
-        userId: capabilityGovernedUserId ?? undefined,
+        subject,
         workspaceId: context.workspaceId,
         toolKind: 'mcp',
-        grants: capabilityGovernedHoldsGrants,
       })
     } catch (error) {
       recordPermissionGroupRefusal(error, {

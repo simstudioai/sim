@@ -38,6 +38,11 @@ import {
   parsePermissionGroupConfig,
   type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
+import {
+  type ActingSubject,
+  grantHolderId,
+  type PersonSubject,
+} from '@/lib/permission-groups/governed-subject'
 import { intersectIntegrationAllowlists } from '@/lib/permission-groups/integration-allowlist'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 
@@ -80,16 +85,6 @@ function effectiveConfig(
   grantItems: readonly ApplicableAccessGrantItem[]
 ): PermissionGroupConfig | null {
   return mergeEnvAllowlist(applyAccessGrants(groupConfig, grantItems).config)
-}
-
-/**
- * Whether a resolution counts the person's access grants. Only a person acting for themselves
- * has grants: a run whose actor stands in for nobody in particular (a schedule billed to the
- * workspace's account, a public chat running as its deployer) resolves the group alone. Every
- * caller states it, from its principal ({@link principalHoldsGrants}) or its run.
- */
-export interface PermissionResolutionOptions {
-  grants: boolean
 }
 
 /**
@@ -236,16 +231,26 @@ async function loadListingGroups(
   return new Map(rows.map((row) => [row.workspaceId, row]))
 }
 
+/** The access grants that count for `subject`: none unless they are the person acting. */
+async function loadSubjectGrantItems(
+  subject: ActingSubject,
+  organizationId: string,
+  scope: Parameters<typeof loadHeldAccessGrantItems>[2],
+  executor: DbOrTx = db
+) {
+  const holderId = grantHolderId(subject)
+  return holderId ? loadHeldAccessGrantItems(holderId, organizationId, scope, executor) : []
+}
+
 /**
- * The config governing `userId` in each of `workspaceIds`, all in `organizationId`, as
+ * The config governing `subject` in each of `workspaceIds`, all in `organizationId`, as
  * {@link resolveVerifiedUserAccessControlContext} resolves one workspace's, in a fixed number of
  * reads however many workspaces there are. Callers establish access to the workspaces first.
  */
 export async function resolveUserPermissionConfigsForWorkspaces(
-  userId: string,
+  subject: ActingSubject,
   organizationId: string,
-  workspaceIds: readonly string[],
-  options: PermissionResolutionOptions
+  workspaceIds: readonly string[]
 ): Promise<Map<string, PermissionGroupConfig | null>> {
   const ungoverned = () =>
     new Map(workspaceIds.map((workspaceId) => [workspaceId, mergeEnvAllowlist(null)]))
@@ -255,12 +260,10 @@ export async function resolveUserPermissionConfigsForWorkspaces(
   const [listing, defaultGroup, grantItems] = await Promise.all([
     loadListingGroups(organizationId, workspaceIds, db),
     resolveDefaultGroup(organizationId, db),
-    options.grants
-      ? loadHeldAccessGrantItems(userId, organizationId, {
-          kind: 'workspaces',
-          workspaceIds: [...workspaceIds],
-        })
-      : [],
+    loadSubjectGrantItems(subject, organizationId, {
+      kind: 'workspaces',
+      workspaceIds: [...workspaceIds],
+    }),
   ])
   const defaultConfig = defaultGroup?.config ?? null
 
@@ -281,7 +284,7 @@ export async function resolveUserPermissionConfigsForWorkspaces(
 /**
  * Resolve the effective permission-group config for a user in the context of a
  * specific workspace: the group governing the workspace ({@link resolveWorkspaceGroup}), then the
- * person's grants for the workspace unless `options.grants` is false.
+ * subject's grants for the workspace while they are acting.
  *
  * Returns `null` (after env merge) when the workspace has no organization, the
  * organization isn't on an enterprise plan, or no group governs the workspace.
@@ -290,10 +293,9 @@ export async function resolveUserPermissionConfigsForWorkspaces(
  * deployments can constrain integrations without touching the DB.
  */
 async function resolveUserAccessControlContextForOrganization(
-  userId: string | null,
+  subject: ActingSubject,
   workspaceId: string,
   organizationId: string | null,
-  options: PermissionResolutionOptions,
   executor?: DbOrTx
 ): Promise<UserAccessControlContext> {
   if (!organizationId) return inactiveUserAccessControlContext(null)
@@ -314,14 +316,12 @@ async function resolveUserAccessControlContextForOrganization(
 
   const [resolved, grantItems] = await Promise.all([
     resolveWorkspaceGroup(organizationId, workspaceId, executor ?? db),
-    !options.grants || userId === null
-      ? []
-      : loadHeldAccessGrantItems(
-          userId,
-          organizationId,
-          { kind: 'workspaces', workspaceIds: [workspaceId] },
-          executor ?? db
-        ),
+    loadSubjectGrantItems(
+      subject,
+      organizationId,
+      { kind: 'workspaces', workspaceIds: [workspaceId] },
+      executor ?? db
+    ),
   ])
 
   return {
@@ -342,26 +342,20 @@ async function resolveUserAccessControlContextForOrganization(
  * Resolves Access Control from an organization ID obtained from an already
  * access-checked workspace. This function does not independently authorize the
  * user for the workspace; callers must establish that boundary first.
- *
- * `userId` is the person acting, whose grants count when `options.grants` says so. Pass `null`
- * when no person acts, as for a workspace or organization API key: the workspace's group applies
- * alone.
  */
 export async function resolveVerifiedUserAccessControlContext(
-  userId: string | null,
+  subject: ActingSubject,
   workspaceId: string,
   organizationId: string | null,
-  options: PermissionResolutionOptions,
   executor?: DbOrTx
 ): Promise<UserAccessControlContext> {
   if (!isHosted && !isAccessControlEnabled) {
     return inactiveUserAccessControlContext(null)
   }
   return resolveUserAccessControlContextForOrganization(
-    userId,
+    subject,
     workspaceId,
     organizationId,
-    options,
     executor
   )
 }
@@ -375,9 +369,8 @@ export async function resolveVerifiedUserAccessControlContext(
  * should pass it, rather than paying for a second lookup of a value it has.
  */
 export async function getUserPermissionConfig(
-  userId: string | null,
+  subject: ActingSubject,
   workspaceId: string,
-  options: PermissionResolutionOptions,
   executor?: DbOrTx
 ): Promise<PermissionGroupConfig | null> {
   if (!isHosted && !isAccessControlEnabled) {
@@ -389,10 +382,9 @@ export async function getUserPermissionConfig(
     ...(executor ? { executor } : {}),
   })
   const context = await resolveUserAccessControlContextForOrganization(
-    userId,
+    subject,
     workspaceId,
     workspace?.organizationId ?? null,
-    options,
     executor
   )
   return context.config
@@ -403,20 +395,17 @@ export async function getUserPermissionConfig(
  * an act outside any workspace (organization-level invitations, CLI and OAuth sign-in, an
  * organization chat). Non-default groups target specific workspaces and never gate
  * organization-level actions, so this resolves the organization's default group, which governs
- * everyone not covered by a workspace group, plus `userId`'s grants that apply everywhere.
- *
- * `userId` is the person acting. Pass `null` when the act has no person behind it, or names the
- * organization rather than anyone in it: the default group then applies alone.
+ * everyone not covered by a workspace group, plus the subject's grants that apply everywhere.
  */
 export async function getUserPermissionConfigForOrganization(
   organizationId: string,
-  userId: string | null,
+  subject: ActingSubject,
   executor?: DbOrTx
 ): Promise<PermissionGroupConfig | null> {
   if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) {
     return mergeEnvAllowlist(null)
   }
-  return getEntitledOrganizationPermissionConfig(organizationId, userId, executor ?? db)
+  return getEntitledOrganizationPermissionConfig(organizationId, subject, executor ?? db)
 }
 
 /**
@@ -464,7 +453,7 @@ const SEARCH_API_ITEM_KEY = accessItemKey({ kind: 'api', id: 'search' })
  * request.
  */
 export async function resolvePersonalKeyAccess(
-  userId: string,
+  subject: PersonSubject,
   organizationId: string,
   executor?: DbOrTx
 ): Promise<{
@@ -477,7 +466,7 @@ export async function resolvePersonalKeyAccess(
   }
   const [defaultGroup, grantItems] = await Promise.all([
     resolveDefaultGroup(organizationId, executor ?? db),
-    loadHeldAccessGrantItems(userId, organizationId, { kind: 'account' }, executor ?? db),
+    loadSubjectGrantItems(subject, organizationId, { kind: 'account' }, executor ?? db),
   ])
   const accountConfig = applyAccessGrants(defaultGroup?.config ?? null, grantItems).config
   return {
@@ -500,12 +489,12 @@ export async function resolvePersonalKeyAccess(
  */
 export async function getEntitledOrganizationPermissionConfig(
   organizationId: string,
-  userId: string | null,
+  subject: ActingSubject,
   executor: DbOrTx
 ): Promise<PermissionGroupConfig | null> {
   const [resolved, grantItems] = await Promise.all([
     resolveDefaultGroup(organizationId, executor),
-    userId ? loadHeldAccessGrantItems(userId, organizationId, { kind: 'account' }, executor) : [],
+    loadSubjectGrantItems(subject, organizationId, { kind: 'account' }, executor),
   ])
   return effectiveConfig(resolved?.config ?? null, grantItems)
 }

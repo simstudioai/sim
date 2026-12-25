@@ -2,6 +2,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { QueryClient } from '@tanstack/react-query'
 import { listWorkspacesContract } from '@/lib/api/contracts/workspaces'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { listWorkspacesForViewer } from '@/lib/workspaces/list'
 import { normalizeWorkspacesResponse } from '@/hooks/queries/utils/workspace-list-query'
 import { workspaceKeys } from '@/hooks/queries/workspace'
@@ -19,7 +20,7 @@ export async function seedWorkspaceList(
 ): Promise<void> {
   try {
     const payload = await listWorkspacesForViewer({
-      userId,
+      viewer: authenticatedPerson(userId),
       activeOrganizationId,
       scope: 'active',
     })

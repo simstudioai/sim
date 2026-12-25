@@ -8,7 +8,7 @@ import { getPublicWorkflowLog } from '@/lib/logs/public-queries'
 import { sanitizeExecutionSnapshotState } from '@/lib/logs/snapshot-sanitizer'
 import { createApiResponse, getUserLimits, projectUserLimits } from '@/app/api/v1/logs/meta'
 import {
-  capabilityGovernedUserId,
+  capabilityGovernedSubject,
   checkRateLimit,
   concealedWorkspaceAccessResponse,
   createRateLimitResponse,
@@ -59,11 +59,11 @@ export const GET = withRouteHandler(
         return concealedWorkspaceAccessResponse(accessError, 'Workflow execution not found')
       }
 
-      const governedUserId = capabilityGovernedUserId(rateLimit)
       /** `logs.cost` is a projection, not a gate — see `resolveLogFieldProjection`. */
-      const projection = await resolveLogFieldProjection(governedUserId, workflowLog.workspaceId, {
-        grants: governedUserId !== null,
-      })
+      const projection = await resolveLogFieldProjection(
+        capabilityGovernedSubject(rateLimit),
+        workflowLog.workspaceId
+      )
 
       /**
        * The stored snapshot carries `password: true` sub-block values and `oauth-input`

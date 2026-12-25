@@ -42,6 +42,7 @@ import {
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   allowedIntegrationTypes: vi.fn(),
@@ -347,8 +348,7 @@ describe('executeToolForCaller', () => {
       const [, params, options] = mocks.executeRegistryTool.mock.calls[0]
       expect(options.operationContext.callerPrincipal).toBe(caller)
       expect(options.operationContext).toMatchObject({
-        governedUserId: caller.userId,
-        governedSubjectHoldsGrants: true,
+        governedSubject: authenticatedPerson(caller.userId),
       })
       expect(options.operationContext.workflowId).toBe('')
       expect(options.operationContext.executorDelegationOrigin).toBeUndefined()

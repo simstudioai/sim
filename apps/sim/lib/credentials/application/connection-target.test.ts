@@ -4,6 +4,7 @@ import {
 } from '@sim/testing/mocks/credentials-access.mock'
 import { oauthUtilsMock } from '@sim/testing/mocks/oauth-utils.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const hoisted = vi.hoisted(() => ({
   listCatalog: vi.fn(),
@@ -99,10 +100,10 @@ describe('resolveCredentialConnectionTarget', () => {
     await resolveCredentialConnectionTarget({ principal, context, providerId: 'salesforce' })
 
     expect(mocks.assertWorkspaceCapability).toHaveBeenCalledWith(
-      'user-1',
+      authenticatedPerson('user-1'),
       'workspace-1',
       'credentials.personal',
-      { grants: true, organizationId: null }
+      { organizationId: null }
     )
 
     mocks.assertWorkspaceCapability.mockClear()

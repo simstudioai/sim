@@ -25,15 +25,14 @@ import {
 } from '@/lib/invitations/workspace-invitations'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
 import { assertRoleFitsSeatClass } from '@/lib/organizations/members/seat-class'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import { validateInvitationsAllowed } from '@/lib/permission-groups/permission-check'
 
 const logger = createLogger('OrganizationInvitations')
 
 export interface OrganizationInvitationContext {
   organizationId: string
-  inviterId: string
-  /** The inviter is the person acting, so their access grants count. */
-  inviterHoldsGrants: boolean
+  inviter: PersonSubject
   inviterName: string
   inviterEmail: string | null
 }
@@ -42,13 +41,13 @@ export interface OrganizationInvitationContext {
 export async function prepareOrganizationInvitationContext(
   context: OrganizationInvitationContext
 ): Promise<OrganizationInvitationContext> {
-  if (!(await isOrganizationOwnerOrAdmin(context.inviterId, context.organizationId))) {
+  if (!(await isOrganizationOwnerOrAdmin(context.inviter.userId, context.organizationId))) {
     throw new WorkspaceInvitationError({
       message: 'Only organization owners and admins can invite members.',
       status: 403,
     })
   }
-  await validateInvitationsAllowed(context.inviterId, context.inviterHoldsGrants, {
+  await validateInvitationsAllowed(context.inviter, {
     organizationId: context.organizationId,
   })
   if (
@@ -116,7 +115,7 @@ export async function createOrganizationInvitation({
   const pending = await createPendingInvitation({
     kind: 'organization',
     organizationId,
-    inviterId: context.inviterId,
+    inviterId: context.inviter.userId,
     email: normalizedEmail,
     membershipIntent: 'internal',
     role,
@@ -140,7 +139,9 @@ export async function createOrganizationInvitation({
       const [authority] = await tx
         .select({ role: member.role })
         .from(member)
-        .where(and(eq(member.organizationId, organizationId), eq(member.userId, context.inviterId)))
+        .where(
+          and(eq(member.organizationId, organizationId), eq(member.userId, context.inviter.userId))
+        )
         .for('update')
         .limit(1)
       if (!isOrgAdminRole(authority?.role)) {

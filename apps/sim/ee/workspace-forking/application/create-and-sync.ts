@@ -5,7 +5,7 @@ import { user } from '@sim/db/schema'
 import { generateShortId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { type PersonSubject, principalSubject } from '@/lib/permission-groups/governed-subject'
 import {
   defineForkUseCase,
   type ForkApplicationContext,
@@ -90,9 +90,12 @@ function syncContext(input: SyncInput, context: ForkApplicationContext) {
   }
 }
 
-async function creationPolicy(workspace: ForkApplicationContext['workspace'], userId: string) {
+async function creationPolicy(
+  workspace: ForkApplicationContext['workspace'],
+  subject: PersonSubject
+) {
   const policy = await getWorkspaceCreationPolicy({
-    userId,
+    subject,
     activeOrganizationId: workspace.organizationId,
     pinOrganization: true,
   })
@@ -106,8 +109,16 @@ async function creationPolicy(workspace: ForkApplicationContext['workspace'], us
 
 export const previewWorkspaceFork = defineForkUseCase({
   operation: forkOperations.preview,
-  async execute({ input, context }: { input: ForkInput; context: ForkApplicationContext }) {
-    await creationPolicy(context.workspace, context.userId)
+  async execute({
+    principal,
+    input,
+    context,
+  }: {
+    principal: Principal
+    input: ForkInput
+    context: ForkApplicationContext
+  }) {
+    await creationPolicy(context.workspace, principalSubject(principal, context.userId))
     const revision = await loadForkPreviewRevision(
       db,
       { sourceWorkspaceId: context.workspaceId },
@@ -156,7 +167,10 @@ export const forkWorkspace = defineForkUseCase<
         'requestId and previewFingerprint are required together'
       )
     const apply = async () => {
-      const policy = await creationPolicy(context.workspace, context.userId)
+      const policy = await creationPolicy(
+        context.workspace,
+        principalSubject(principal, context.userId)
+      )
       return createFork({
         source: context.workspace,
         policy,
@@ -261,8 +275,7 @@ export const syncWorkspace = defineForkUseCase<
         ...choices,
         dependentValues: input.dependentValues,
         expectedSourceVersions: input.expectedSourceVersions,
-        userId: context.userId,
-        userHoldsGrants: principalHoldsGrants(principal, context.userId),
+        subject: principalSubject(principal, context.userId),
         auditActor: resolvePrincipalAuditAttribution(principal),
         actorName: await loadActorName(principal, context.userId),
         otherWorkspaceName: context.other!.name,

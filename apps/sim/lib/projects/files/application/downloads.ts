@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import type { Principal } from '@sim/auth/principal'
 import { type WorkspaceFileRow, workspaceFiles } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { PASTE_LIMITS, utf8ByteLength } from '@sim/utils/paste'
@@ -13,7 +13,7 @@ import { assertKnownSizeWithinLimit } from '@/lib/core/utils/stream-limits'
 import type { DbTransaction } from '@/lib/db/types'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { requireCallerSubject } from '@/lib/permission-groups/governed-subject'
 import { readProjectFileArtifactForArchive } from '@/lib/projects/files/application/artifacts'
 import type {
   ProjectFileAuthorizationContext,
@@ -103,13 +103,10 @@ async function requireDownloadCapability(
   for (const workspaceId of context.visibleWorkspaceIds) {
     // permission-group-enforced: files.bulk_download — all accessible active environments govern an archive.
     await assertWorkspaceCapability(
-      requirePrincipalSubjectUserId(principal),
+      requireCallerSubject(principal),
       workspaceId,
       'files.bulk_download',
-      {
-        grants: principalHoldsGrants(principal, requirePrincipalSubjectUserId(principal)),
-        organizationId: context.organizationId,
-      },
+      { organizationId: context.organizationId },
       tx
     )
   }

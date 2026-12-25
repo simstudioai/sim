@@ -36,6 +36,7 @@ import {
   SIM_VIA_HEADER,
   validateCallChain,
 } from '@/lib/execution/call-chain'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import {
   PublicApiNotAllowedError,
   validatePublicApiAllowed,
@@ -409,7 +410,7 @@ export const POST = withRouteHandler(
         return v2Error('UNAUTHORIZED', 'Unauthorized')
       }
       try {
-        await validatePublicApiAllowed(billedAccountUserId, wf.workspaceId, { grants: false })
+        await validatePublicApiAllowed(NO_PERSON, wf.workspaceId)
       } catch (err) {
         if (err instanceof PublicApiNotAllowedError) {
           return v2Error('UNAUTHORIZED', 'Unauthorized')

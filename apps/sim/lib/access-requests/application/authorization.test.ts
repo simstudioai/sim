@@ -16,6 +16,7 @@ import {
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
@@ -298,7 +299,7 @@ describe('access request credential policy', () => {
           organizationScope
         )
       ).rejects.toMatchObject({ code: 'forbidden' })
-      expect(mocks.config).toHaveBeenCalledWith('org', 'person', db)
+      expect(mocks.config).toHaveBeenCalledWith('org', authenticatedPerson('person'), db)
     }
   )
 })

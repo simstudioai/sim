@@ -16,6 +16,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { updateChatDeployment } from '@/lib/chat-deployments/application/update-chat-deployment'
 import { readWorkflowChatDeploymentStatus } from '@/lib/chat-deployments/application/workflow-chat-deployment'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { archiveWorkflow, restoreWorkflow } from '@/lib/workflows/lifecycle'
 import { performChatDeploy } from '@/lib/workflows/orchestration/chat-deploy'
 import { admitAnyGraph } from '@/lib/workflows/orchestration/deploy'
@@ -88,8 +89,7 @@ async function workflowWithLiveChat() {
     updatedAt: now,
   })
   const admitted = await admitWorkflowState(graph(), {
-    subjectUserId: userId,
-    subjectHoldsGrants: true,
+    subject: authenticatedPerson(userId),
     workspaceId,
   })
   await db.transaction((tx) => saveAdmittedWorkflowState(tx, workflowId, admitted))

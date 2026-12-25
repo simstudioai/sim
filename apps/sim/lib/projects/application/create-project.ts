@@ -5,6 +5,7 @@ import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/autho
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { requireProjectPrincipal } from '@/lib/projects/application/authorization'
 import { projectOperations } from '@/lib/projects/application/operations'
 import type { CreateProjectInput } from '@/lib/projects/create-input'
@@ -35,8 +36,9 @@ export const createProject: OperationUseCase<
     requireProjectPrincipal(principal, projectOperations.create)
     await requireProjectApiEnabled()
     const { organizationId, name, initialEnvironment } = input
+    const subject = principalSubject(principal, principal.userId)
     const policy = await getWorkspaceCreationPolicy({
-      userId: principal.userId,
+      subject,
       activeOrganizationId: organizationId,
       pinOrganization: true,
     })
@@ -55,7 +57,7 @@ export const createProject: OperationUseCase<
     try {
       created = await db.transaction((tx) =>
         createWorkspaceWithProjectInTransaction(tx, {
-          userId: principal.userId,
+          subject,
           name: initialEnvironment.name,
           projectName: name,
           organizationId,

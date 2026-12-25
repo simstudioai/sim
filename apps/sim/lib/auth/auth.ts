@@ -210,6 +210,7 @@ import { getCanonicalScopesForProvider } from '@/lib/oauth/utils'
 import { joinInstanceOrganization } from '@/lib/organizations/instance-org'
 import { revokeAllUserSessions } from '@/lib/organizations/members/revocation'
 import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import {
   isCapabilityWithheldForUser,
   isOAuthClientWithheldForUser,
@@ -1152,7 +1153,8 @@ export const auth = betterAuth({
           const session = await getSessionFromCtx(ctx)
           const userId = session?.user?.id
           if (userId) {
-            if (await isCapabilityWithheldForUser(userId, 'oauth_apps.use', { grants: true })) {
+            const person = authenticatedPerson(userId)
+            if (await isCapabilityWithheldForUser(person, 'oauth_apps.use')) {
               throw new APIError('FORBIDDEN', {
                 message: capabilityRefusal('oauth_apps.use'),
                 error: 'access_denied',
@@ -1163,7 +1165,7 @@ export const auth = betterAuth({
               ctx.path === '/oauth2/authorize'
                 ? ctx.query?.client_id === SIM_CLI_CLIENT_ID
                 : consentRequestNamesClient(ctx.body?.oauth_query, SIM_CLI_CLIENT_ID)
-            if (isCli && (await isCapabilityWithheldForUser(userId, 'cli.use', { grants: true }))) {
+            if (isCli && (await isCapabilityWithheldForUser(person, 'cli.use'))) {
               throw new APIError('FORBIDDEN', {
                 message: capabilityRefusal('cli.use'),
                 error: 'access_denied',
@@ -1175,7 +1177,7 @@ export const auth = betterAuth({
                 ? [ctx.query?.client_id].filter((id): id is string => typeof id === 'string')
                 : consentRequestClientIds(ctx.body?.oauth_query)
             for (const clientId of clientIds) {
-              if (await isOAuthClientWithheldForUser(userId, clientId)) {
+              if (await isOAuthClientWithheldForUser(person, clientId)) {
                 throw new APIError('FORBIDDEN', {
                   message: capabilityRefusal('oauth_apps.client'),
                   error: 'access_denied',

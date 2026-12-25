@@ -217,6 +217,7 @@ export const decideOrganizationAssistantAction = defineAuthorizedOrganizationUse
       if (input.decision === 'allow') {
         const current = await resolveAssistantActionPolicy(
           scope,
+          context.subject,
           { toolId: record.executableName, args: approvedArgs },
           tx
         )

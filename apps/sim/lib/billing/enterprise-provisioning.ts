@@ -129,6 +129,7 @@ import {
   createWorkspaceInvitation,
   prepareWorkspaceInvitationContext,
 } from '@/lib/invitations/workspace-invitations'
+import { standInPerson } from '@/lib/permission-groups/governed-subject'
 import { moveWorkspaceToOrganization } from '@/lib/workspaces/admin-move'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import { ownedAttachableWorkspacesWhere } from '@/lib/workspaces/organization-workspaces'
@@ -2631,9 +2632,8 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
 
   const contextForInvitation = await prepareWorkspaceInvitationContext({
     workspaceIds,
-    inviterId: owner.id,
     /** Provisioning invites for the owner; the owner is not acting. */
-    inviterHoldsGrants: false,
+    inviter: standInPerson(owner.id),
     inviterName: owner.name || owner.email,
     inviterEmail: owner.email,
     auditActor,

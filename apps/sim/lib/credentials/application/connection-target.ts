@@ -57,8 +57,7 @@ export async function resolveCredentialConnectionTarget(params: {
      */
     const subject = workspaceCapabilitySubject(principal)
     if (subject) {
-      await assertWorkspaceCapability(subject.userId, context.workspaceId, 'credentials.personal', {
-        grants: subject.grants,
+      await assertWorkspaceCapability(subject, context.workspaceId, 'credentials.personal', {
         organizationId: context.workspaceOrganizationId,
       })
     }

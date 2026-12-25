@@ -64,11 +64,11 @@ interface OrganizationChatInput {
 }
 
 export async function requireOrganizationBuildPermission(
-  context: Pick<OrganizationMembershipContext, 'organizationId' | 'userId' | 'role' | 'seatClass'>
+  context: Pick<OrganizationMembershipContext, 'organizationId' | 'subject' | 'role' | 'seatClass'>
 ) {
   const config = await getUserPermissionConfigForOrganization(
     context.organizationId,
-    context.userId
+    context.subject
   )
   if (!canCreateOrganizationWorkspace(context.role, context.seatClass, config))
     throw new OrchestrationError(

@@ -21,7 +21,7 @@
  * It asserts, over `apps/sim/app/api/v1/**` (excluding `admin/`, the
  * platform-admin surface, and test files):
  *
- *   A  `capabilityGovernedUserId` is still exported from the v1 middleware.
+ *   A  `capabilityGovernedSubject` is still exported from the v1 middleware.
  *      Every other assertion is written in terms of it, so a rename that went
  *      unnoticed would turn this whole audit into a no-op that still passes.
  *   B  no v1 file outside the middleware imports the permission-group modules
@@ -29,24 +29,18 @@
  *      is in scope; routing every one through the middleware is what puts it
  *      under assertion C.
  *   C  every call to a capability sink passes a subject that came from
- *      `capabilityGovernedUserId` — the call expression inline, or a local bound
- *      to it — and passes it WITHOUT a fallback. An id read off
- *      `rateLimit`/`auth` is the failure this exists for. Import aliases
- *      (`sink as local`) are folded in, and a local of the audit's own name is
- *      refused outright: either one turns a source-text match into a no-op that
- *      still passes.
+ *      `capabilityGovernedSubject` — the call inline, or a local bound to it —
+ *      with nothing applied to its result. Sinks take an `ActingSubject`, so a
+ *      bare id does not compile; what remains is building one around the wrong
+ *      person, as `authenticatedPerson(rateLimit.userId)` does.
  *   D  at least one governed sink call was actually found. The assertions are
  *      source-text matches, so a refactor into a form the parser cannot follow
  *      would otherwise be indistinguishable from a clean tree.
  *
- * The fallback half of C is the one evasion that survived the first version of
- * this audit. `capabilityGovernedUserId(rateLimit) ?? rateLimit.userId` is what
- * a reviewer writes when the governed subject's `null` reads as a gap to be
- * filled — it satisfies the prefix match, it reintroduces the key-creator
- * substitution verbatim, and it used to increment the liveness counter, so the
- * audit reported itself MORE alive for the evasion. Both the inline form and the
- * bound-local form (`const id = capabilityGovernedUserId(x) ?? x.userId`) are
- * findings.
+ * "Nothing applied to its result" is what stops the evasion that reads as a fix.
+ * A subject that names nobody looks like a gap to fill, and
+ * `capabilityGovernedSubject(x).userId ? … : authenticatedPerson(x.userId)`
+ * fills it with the key's creator while still starting with the governed call.
  *
  * Scope is v1 on purpose. It is the one surface that authorizes in a middleware
  * of its own rather than through `authorizeWorkspaceOperation`, which decides
@@ -62,7 +56,7 @@
  *   only whether a module was imported, C asks what subject its sink was given.
  *   A capability decider added under `lib/permission-groups/` belongs on B; one
  *   whose call site is legitimately a route belongs on C.
- * - The sink list is enumerated, not derived. A new helper that takes a user id
+ * - The sink list is enumerated, not derived. A new helper that takes a subject
  *   and resolves a capability is invisible until it is added to
  *   `CAPABILITY_SINKS` — assertion D catches only the case where EVERY governed
  *   call disappears, not the case where one new ungoverned sink appears beside
@@ -87,7 +81,7 @@ const V1_ROOT = 'apps/sim/app/api/v1'
 const MIDDLEWARE = `${V1_ROOT}/middleware.ts`
 /** Out of scope: the platform-admin surface authenticates platform admins, not workspace keys. */
 const EXCLUDED_DIRECTORIES = ['admin']
-const GOVERNED = 'capabilityGovernedUserId'
+const GOVERNED = 'capabilityGovernedSubject'
 
 /**
  * Modules that decide a permission-group capability. A v1 route importing one of
@@ -100,10 +94,8 @@ const CAPABILITY_MODULES = [
   '@/lib/permission-groups/config-scope.server',
   /**
    * The user-global resolver, which answers a capability for a caller who names
-   * no workspace by falling back to the organization's default group. It takes
-   * a bare `userId` like every other sink, so a v1 route that imported it would
-   * be one property access away from the key creator with nothing in between —
-   * and being absent from this list is precisely how it would stay green.
+   * no workspace by falling back to the organization's default group. Absent from
+   * this list, a v1 route that asked it about the key creator would stay green.
    */
   '@/lib/permission-groups/user-scope.server',
 ]
@@ -111,16 +103,22 @@ const CAPABILITY_MODULES = [
 /**
  * Functions whose named argument IS the person a group governs, by argument
  * index. Add a sink here when one is introduced; a helper that resolves a
- * config or asserts a capability from a user id belongs on this list.
+ * config or asserts a capability for a subject belongs on this list.
  */
 const CAPABILITY_SINKS: Record<string, number> = {
   isCapabilityWithheldForUser: 0,
+  isOAuthClientWithheldForUser: 0,
   isWorkspaceCapabilityWithheld: 0,
   assertWorkspaceCapability: 0,
   resolvePermissionGroupConfig: 0,
-  getUserPermissionConfigForOrganization: 0,
+  getUserPermissionConfigForOrganization: 1,
   resolveLogFieldProjection: 0,
 }
+
+const NOBODY_IS_THE_ANSWER =
+  'A workspace API key names nobody and reports its creator as the user id, so any other subject ' +
+  "applies a bystander's permission group to every caller of a shared credential. Pass the " +
+  'governed subject through as it is.'
 
 interface Finding {
   file: string
@@ -185,40 +183,12 @@ function callArguments(source: string, openIndex: number): string | null {
 }
 
 /**
- * Whether an expression contains a top-level `??` or `||`.
- *
- * `capabilityGovernedUserId(rateLimit) ?? rateLimit.userId` is the natural fix
- * for the null the governed subject returns on a workspace key, and it is the
- * exact substitution this audit exists to stop: the prefix match sees the
- * governed call, the fallback supplies the key creator, and the sink is asked
- * about the creator on every workspace-key request. Nested groups and string
- * bodies are skipped so a `??` inside an argument list is not mistaken for one
- * applied to the subject.
+ * Whether `expression` is one call to {@link GOVERNED} and nothing applied to its result. Its
+ * arguments may hold no parentheses, not even in a string, so no text after the call can pass for
+ * part of it; a call that needs them is reported.
  */
-export function hasTopLevelFallback(expression: string): boolean {
-  let depth = 0
-  let quote: string | null = null
-  for (let index = 0; index < expression.length; index++) {
-    const char = expression[index]
-    if (quote) {
-      if (char === quote && expression[index - 1] !== '\\') quote = null
-      continue
-    }
-    if (char === "'" || char === '"' || char === '`') {
-      quote = char
-      continue
-    }
-    if (char === '(' || char === '[' || char === '{') depth++
-    else if (char === ')' || char === ']' || char === '}') depth--
-    else if (
-      depth === 0 &&
-      ((char === '?' && expression[index + 1] === '?') ||
-        (char === '|' && expression[index + 1] === '|'))
-    ) {
-      return true
-    }
-  }
-  return false
+function isGovernedCall(expression: string): boolean {
+  return new RegExp(`^(?:await\\s+)?${GOVERNED}\\([^()]*\\)$`).test(expression)
 }
 
 function lineOf(source: string, index: number): number {
@@ -246,13 +216,10 @@ export function auditSource(file: string, source: string): { findings: Finding[]
   }
 
   /**
-   * Locals bound to the governed id, so a call may pass the variable rather than
-   * the call.
-   *
-   * A binding that falls back — `const id = capabilityGovernedUserId(x) ?? x.userId`
-   * — is refused rather than registered: the local then holds the key creator on
-   * exactly the requests the governed subject was written to exclude, and every
-   * sink taking it would be counted as governed.
+   * Locals bound to the governed subject, so a call may pass the variable rather
+   * than the call. A binding that applies anything to the result is not registered:
+   * the local can then hold the key creator on exactly the requests the governed
+   * subject was written to exclude.
    */
   const governedLocals = new Set<string>()
   for (const match of source.matchAll(
@@ -262,25 +229,14 @@ export function auditSource(file: string, source: string): { findings: Finding[]
     )
   )) {
     const openIndex = match.index + match[0].length - 1
-    const argumentText = callArguments(source, openIndex)
-    const closeIndex = argumentText === null ? -1 : openIndex + 1 + argumentText.length
-    const statementEnd = source.slice(closeIndex + 1).search(/[;\n]/)
-    const trailing =
-      closeIndex === -1
-        ? ''
-        : source.slice(
-            closeIndex + 1,
-            statementEnd === -1 ? undefined : closeIndex + 1 + statementEnd
-          )
-    if (/^\s*(\?\?|\|\|)/.test(trailing)) {
+    const callText = /^\([^()]*\)/.exec(source.slice(openIndex))?.[0]
+    if (callText === undefined) continue
+    const rest = source.slice(openIndex + callText.length)
+    if (/^\s*(\?|\|\||&&|\.)/.test(rest)) {
       findings.push({
         file,
         line: lineOf(source, match.index),
-        message:
-          `\`${match[1]}\` falls back when \`${GOVERNED}\` names nobody. That null is the ` +
-          'answer, not a gap: a workspace API key authorizes as the workspace and its reported ' +
-          "user id is the key's creator, so the fallback hands a bystander's permission group to " +
-          'every caller of a shared credential — the substitution this audit exists to stop.',
+        message: `\`${match[1]}\` applies something to \`${GOVERNED}(...)\`. ${NOBODY_IS_THE_ANSWER}`,
       })
       continue
     }
@@ -302,7 +258,7 @@ export function auditSource(file: string, source: string): { findings: Finding[]
 
   /**
    * A local of the audit's own name defeats every assertion below at once: the
-   * governed-locals scan matches `= capabilityGovernedUserId(` whatever that
+   * governed-locals scan matches `= capabilityGovernedSubject(` whatever that
    * name now resolves to. Refused outright rather than resolved, because the
    * name has exactly one legitimate meaning here — the middleware's export.
    */
@@ -333,29 +289,7 @@ export function auditSource(file: string, source: string): { findings: Finding[]
       const subject = splitArguments(argumentText)[subjectIndex]
       if (subject === undefined) continue
 
-      const governed =
-        subject.startsWith(`${GOVERNED}(`) ||
-        subject.startsWith(`await ${GOVERNED}(`) ||
-        governedLocals.has(subject)
-      if (governed) {
-        /**
-         * A governed call with a fallback welded to it is worse than an ungoverned
-         * one: it reads as the fix, it passes the prefix match, and it used to
-         * INCREMENT the liveness counter below — so the evasion made the audit
-         * look more alive, not less.
-         */
-        if (hasTopLevelFallback(subject)) {
-          findings.push({
-            file,
-            line: lineOf(source, match.index),
-            message:
-              `${sink}(...) is asked about \`${subject}\`, which falls back when ` +
-              `\`${GOVERNED}\` names nobody. The null is the answer: a workspace API key has no ` +
-              "governed person, and the fallback substitutes the key's creator. Refuse, project, " +
-              'or pass the null through — do not replace it.',
-          })
-          continue
-        }
+      if (isGovernedCall(subject) || governedLocals.has(subject)) {
         sinks++
         continue
       }
@@ -364,9 +298,8 @@ export function auditSource(file: string, source: string): { findings: Finding[]
         file,
         line: lineOf(source, match.index),
         message:
-          `${sink}(...) is asked about \`${subject}\`, which did not come from ` +
-          `\`${GOVERNED}\`. A workspace API key reports its creator's user id, so this ` +
-          "applies a bystander's permission group to every caller of a shared credential.",
+          `${sink}(...) is asked about \`${subject}\`, which is not \`${GOVERNED}(...)\` or a ` +
+          `local bound to it. ${NOBODY_IS_THE_ANSWER}`,
       })
     }
   }

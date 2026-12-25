@@ -8,7 +8,7 @@ import {
 } from '@/lib/invitations/application/authorize-mutation'
 import { invitationOperations } from '@/lib/invitations/application/operations'
 import { resendInvitationRecord, revokeInvitationRecord } from '@/lib/invitations/mutation-manager'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 
 export const resendInvitation: OperationUseCase<
   typeof invitationOperations.resend,
@@ -25,8 +25,7 @@ export const resendInvitation: OperationUseCase<
     return runWithOutboundOrganization(invitation.organizationId, async () => {
       const result = await resendInvitationRecord({
         invitation,
-        actorUserId,
-        actorHoldsGrants: principalHoldsGrants(principal, actorUserId),
+        actor: principalSubject(principal, actorUserId),
         assertedOrganizationId: input.assertedOrganizationId,
       })
       recordProjectedUseCaseAuditEntries(

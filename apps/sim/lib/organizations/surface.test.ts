@@ -14,6 +14,7 @@ import {
   permissionGroupsResolveMockFns,
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@/lib/credential-groups/scoped-availability', () => credentialGroupsAvailabilityMock)
 
@@ -115,7 +116,7 @@ describe('getOrganizationSurfaceContext', () => {
       await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
         viewer: { canInviteMembers: allowed },
       })
-      expect(mockPermissionConfig).toHaveBeenCalledWith('org-1', 'viewer')
+      expect(mockPermissionConfig).toHaveBeenCalledWith('org-1', authenticatedPerson('viewer'))
     }
   )
 
@@ -137,7 +138,7 @@ describe('getOrganizationSurfaceContext', () => {
     await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
       viewer: { canUseSearchMcp: allowed },
     })
-    expect(mockPermissionConfig).toHaveBeenCalledWith('org-1', 'viewer')
+    expect(mockPermissionConfig).toHaveBeenCalledWith('org-1', authenticatedPerson('viewer'))
   })
 
   it('permits Search MCP when only managing API keys is disabled', async () => {

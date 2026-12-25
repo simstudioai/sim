@@ -458,7 +458,7 @@ async function authorizeRosterRead(
     !isOrgAdminRole(callerMembership.role) &&
     (await isOrganizationCapabilityWithheld(
       callerMembership.organizationId,
-      callerMembership.grants ? callerMembership.userId : null,
+      callerMembership.subject,
       'organization.member_directory'
     ))
   )

@@ -8,6 +8,11 @@ import { providersUtilsMock } from '@sim/testing/mocks/providers-utils.mock'
 import { utilsHelpersMock } from '@sim/testing/mocks/utils-helpers.mock'
 import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  authenticatedPerson,
+  NO_PERSON,
+  standInPerson,
+} from '@/lib/permission-groups/governed-subject'
 
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
@@ -58,9 +63,10 @@ describe('the subject a run’s permission gate is decided about', () => {
       })
     ).rejects.toBeInstanceOf(ToolNotAllowedError)
 
-    expect(mocks.getUserPermissionConfig).toHaveBeenCalledWith('requesting-member', 'workspace-1', {
-      grants: true,
-    })
+    expect(mocks.getUserPermissionConfig).toHaveBeenCalledWith(
+      authenticatedPerson('requesting-member'),
+      'workspace-1'
+    )
     expect(mocks.getUserPermissionConfig).not.toHaveBeenCalledWith(
       'workspace-billing-owner',
       'workspace-1',
@@ -79,9 +85,7 @@ describe('the subject a run’s permission gate is decided about', () => {
       })
     ).rejects.toBeInstanceOf(ToolNotAllowedError)
 
-    expect(mocks.getUserPermissionConfig).toHaveBeenCalledWith(null, 'workspace-1', {
-      grants: false,
-    })
+    expect(mocks.getUserPermissionConfig).toHaveBeenCalledWith(NO_PERSON, 'workspace-1')
   })
 
   /** Every surface with exactly one person declares nothing and is unchanged. */
@@ -95,9 +99,10 @@ describe('the subject a run’s permission gate is decided about', () => {
       })
     ).rejects.toBeInstanceOf(ToolNotAllowedError)
 
-    expect(mocks.getUserPermissionConfig).toHaveBeenCalledWith('user-123', 'workspace-1', {
-      grants: false,
-    })
+    expect(mocks.getUserPermissionConfig).toHaveBeenCalledWith(
+      standInPerson('user-123'),
+      'workspace-1'
+    )
   })
 })
 
@@ -124,9 +129,8 @@ describe('the group a run’s later gates read from its cache', () => {
     await validateModelProvider('workspace-billing-owner', 'workspace-1', 'gpt-4', ctx)
 
     expect(mocks.getUserPermissionConfig).toHaveBeenCalledExactlyOnceWith(
-      'requesting-member',
-      'workspace-1',
-      { grants: true }
+      authenticatedPerson('requesting-member'),
+      'workspace-1'
     )
 
     await expect(
@@ -139,9 +143,8 @@ describe('the group a run’s later gates read from its cache', () => {
     ).rejects.toBeInstanceOf(ToolNotAllowedError)
 
     expect(mocks.getUserPermissionConfig).toHaveBeenCalledExactlyOnceWith(
-      'requesting-member',
-      'workspace-1',
-      { grants: true }
+      authenticatedPerson('requesting-member'),
+      'workspace-1'
     )
   })
 })
@@ -183,9 +186,10 @@ describe('the run-scoped permission config cache', () => {
     await gate({ ...run })
     await gate({ ...run })
 
-    expect(mocks.getUserPermissionConfig).toHaveBeenCalledExactlyOnceWith('user-1', 'workspace-1', {
-      grants: false,
-    })
+    expect(mocks.getUserPermissionConfig).toHaveBeenCalledExactlyOnceWith(
+      standInPerson('user-1'),
+      'workspace-1'
+    )
   })
 
   it('shares one in-flight load between concurrent parallel branches', async () => {

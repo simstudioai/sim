@@ -2,7 +2,7 @@ import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { type NextRequest, NextResponse } from 'next/server'
 import { tableExportFormatSchema, tableIdParamsSchema } from '@/lib/api/contracts/tables'
 import { getValidationErrorMessage } from '@/lib/api/server'
-import { capabilityGovernedAuthUserId, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
+import { checkSessionOrInternalAuth, hybridAuthSubject } from '@/lib/auth/hybrid'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
@@ -46,9 +46,11 @@ export const GET = withRouteHandler(async (request: NextRequest, { params }: Rou
   // permission-group-enforced: tables.export — raw route that queries directly and predates the operation boundary
   if (
     table.workspaceId &&
-    (await isWorkspaceCapabilityWithheld(userId, table.workspaceId, 'tables.export', {
-      grants: capabilityGovernedAuthUserId(auth) === userId,
-    }))
+    (await isWorkspaceCapabilityWithheld(
+      hybridAuthSubject(auth, userId),
+      table.workspaceId,
+      'tables.export'
+    ))
   ) {
     return capabilityRefusalResponse('tables.export')
   }

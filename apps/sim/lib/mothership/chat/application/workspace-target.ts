@@ -6,7 +6,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
+import { principalSubject } from '@/lib/permission-groups/governed-subject'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 export const WORKSPACE_TARGET_AUDIENCE = 'sim:workspaces'
@@ -57,7 +57,7 @@ export const authorizeChatWorkspaceTarget = defineAuthorizedChatUseCase({
     const principal = createCopilotChatPrincipal(
       {
         userId: context.userId,
-        userIsActing: principalHoldsGrants(caller, context.userId),
+        userIsActing: principalSubject(caller, context.userId).isActing,
         workspaceId: target.workspaceId,
         chatId: context.chatId,
       },

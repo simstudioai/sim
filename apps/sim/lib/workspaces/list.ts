@@ -4,6 +4,7 @@ import type { PermissionType } from '@sim/platform-authz/workspace'
 import { and, eq } from 'drizzle-orm'
 import type { WorkspaceSummary } from '@/lib/api/contracts/workspaces'
 import type { PlanCategory } from '@/lib/billing/plan-helpers'
+import type { PersonSubject } from '@/lib/permission-groups/governed-subject'
 import {
   evaluateWorkspaceInvitePolicy,
   getInvitePlanCategories,
@@ -112,15 +113,16 @@ async function buildWorkspacesWithInviteFlags(
  * the client can still reach the route's default-workspace creation path.
  */
 export async function listWorkspacesForViewer(params: {
-  userId: string
+  viewer: PersonSubject
   activeOrganizationId: string | null
   scope?: WorkspaceScope
 }): Promise<WorkspaceListPayload> {
-  const { userId, activeOrganizationId, scope = 'active' } = params
+  const { viewer, activeOrganizationId, scope = 'active' } = params
+  const { userId } = viewer
 
   /** Workspace pins ride along here; see `pinnedResourceTypeSchema` for why. */
   const [creationPolicy, workspaces, userSettings, workspacePins, recentIds] = await Promise.all([
-    getWorkspaceCreationPolicy({ userId, activeOrganizationId }),
+    getWorkspaceCreationPolicy({ subject: viewer, activeOrganizationId }),
     listAccessibleWorkspaceRowsForUser(userId, scope, undefined, {
       omitDerivedMemberWorkspaces: true,
     }).then((rows) => buildWorkspacesWithInviteFlags(rows, userId)),

@@ -32,10 +32,7 @@ import { resolveMothershipConversation } from '@/lib/mothership/conversation-id'
 import { ChatPayloadSchema, ModelSelectionSchema } from '@/lib/mothership/generated/protocol'
 import { DEFAULT_MOTHERSHIP_EFFORT } from '@/lib/mothership/model-options'
 import { normalizeSecretMountPolicy } from '@/lib/mothership/secret-mount-policy'
-import {
-  governedSubjectHoldsGrants,
-  governedSubjectUserId,
-} from '@/lib/permission-groups/governed-subject'
+import { grantHolderId, runSubject } from '@/lib/permission-groups/governed-subject'
 import {
   areModelSafeWorkspaceFileKeys,
   isOpaqueWorkspaceFileEgressSafe,
@@ -970,15 +967,13 @@ export class MothershipBlockHandler implements BlockHandler {
     if (!ctx.executorDelegationOrigin)
       throw new Error('Mothership requires workflow delegation provenance')
     /** A table cell run's stamped subject decides as it does for the run's other blocks. */
-    const governedUserId = governedSubjectUserId(ctx.userId, ctx) ?? null
-    const holdsGrants =
-      governedUserId !== null && governedSubjectHoldsGrants(governedUserId, ctx, false)
+    const subject = runSubject(ctx.userId, ctx)
     headers['X-Sim-Mcp-Delegation'] = await generateInternalDelegationToken({
       ...ctx.executorDelegationOrigin,
       mcpBlockId: block.id,
       /** Always this run's own decision, never a claim the delegation it came from carried. */
-      actingUserId: holdsGrants && governedUserId ? governedUserId : undefined,
-      governedSubject: { userId: governedUserId, holdsGrants },
+      actingUserId: grantHolderId(subject) ?? undefined,
+      governedSubject: { userId: subject.userId, holdsGrants: subject.isActing },
     })
     headers.Accept = 'application/x-ndjson'
     headers[MOTHERSHIP_EXECUTE_STREAM_HEADER] = MOTHERSHIP_EXECUTE_STREAM_VALUE

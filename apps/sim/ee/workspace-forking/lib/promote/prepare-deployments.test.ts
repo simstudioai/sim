@@ -13,6 +13,7 @@ import {
 } from '@sim/testing/mocks/workflows-persistence-utils.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import type { GraphAdmission } from '@/lib/workflows/orchestration'
 import type { BlockState, WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -51,7 +52,7 @@ const hook = {
 
 function sync() {
   return prepareForkSyncDeployments(db, {
-    userHoldsGrants: true,
+    subject: authenticatedPerson('promoter-1'),
     childWorkspaceId: 'child-ws',
     targetWorkspaceId: 'target-ws',
     promoteRunId: 'run-1',
@@ -65,7 +66,6 @@ function sync() {
     ]),
     needsConfigurationIds: new Set(),
     auditActor: { actorId: 'promoter-1' },
-    userId: 'promoter-1',
     requestId: 'request-1',
   })
 }
@@ -118,10 +118,9 @@ describe('prepareForkSyncDeployments webhook-trigger gate', () => {
     expect(results.get(NEW)).toEqual({ success: false, error: REFUSAL, errorCode: 'forbidden' })
     expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledTimes(1)
     expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
-      'promoter-1',
+      authenticatedPerson('promoter-1'),
       'target-ws',
       undefined,
-      { grants: true },
       db
     )
   })

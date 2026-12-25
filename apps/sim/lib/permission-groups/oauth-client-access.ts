@@ -1,9 +1,14 @@
 import { db } from '@sim/db'
 import { oauthClient } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
+import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import type { DbOrTx } from '@/lib/db/types'
 import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
-import { CAPABILITY_RULES, refuseCapability } from '@/lib/permission-groups/capabilities'
+import {
+  CAPABILITY_RULES,
+  capabilityDeniedBy,
+  refuseCapability,
+} from '@/lib/permission-groups/capabilities'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 
 const RULE = CAPABILITY_RULES['oauth_apps.client']
@@ -73,11 +78,22 @@ export function oauthClientDeniedBy(
   )
 }
 
-/** Throws the `oauth_apps.client` refusal when {@link isOAuthClientDenied}. */
-export async function assertOAuthClientAllowed(
+/**
+ * Refuses an OAuth token of the app `clientId` under `config`: when the group withholds connected
+ * apps, then CLI use for a token the Sim CLI holds, then this app. Every surface that admits OAuth
+ * tokens asks on each request, because a consent already on file skips the consent page and a
+ * refresh token keeps minting access tokens for a month: withdrawing any of the three has to stop
+ * the credential in use, not only the next grant.
+ *
+ * permission-group-enforced: oauth_apps.use, cli.use, oauth_apps.client — one rule for every request made with an OAuth token.
+ */
+export async function requireOAuthAppAllowed(
   config: PermissionGroupConfig | null,
   clientId: string,
   executor?: DbOrTx
 ): Promise<void> {
+  if (capabilityDeniedBy('oauth_apps.use', config)) refuseCapability('oauth_apps.use')
+  if (clientId === SIM_CLI_CLIENT_ID && capabilityDeniedBy('cli.use', config))
+    refuseCapability('cli.use')
   if (await isOAuthClientDenied(config, clientId, executor)) refuseCapability('oauth_apps.client')
 }

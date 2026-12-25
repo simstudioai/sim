@@ -160,8 +160,7 @@ export async function isWebhookTriggerWithheld(
 ): Promise<boolean> {
   const subject = workspaceCapabilitySubject(principal)
   if (!subject) return false
-  return isWorkspaceCapabilityWithheld(subject.userId, workspace.workspaceId, 'triggers.webhook', {
-    grants: subject.grants,
+  return isWorkspaceCapabilityWithheld(subject, workspace.workspaceId, 'triggers.webhook', {
     organizationId: workspace.workspaceOrganizationId,
   })
 }

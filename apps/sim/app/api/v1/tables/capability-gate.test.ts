@@ -32,6 +32,7 @@ import {
   workspacesUtilsMockFns,
 } from '@sim/testing/mocks/workspaces-utils.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 
 const { mockAuthenticateV1Request } = vi.hoisted(() => ({
   mockAuthenticateV1Request: vi.fn(),
@@ -130,10 +131,9 @@ describe('tables.use gate on /api/v1/tables/[tableId]', () => {
     expect(response.status).toBe(403)
     expect(body.error).toMatch(REFUSAL)
     expect(permissionGroupScopeMockFns.mockResolvePermissionGroupConfig).toHaveBeenCalledWith(
-      null,
+      NO_PERSON,
       WORKSPACE_ID,
-      expect.anything(),
-      { grants: false }
+      expect.anything()
     )
   })
 

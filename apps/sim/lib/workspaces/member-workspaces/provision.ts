@@ -5,6 +5,7 @@ import { getErrorMessage, getPostgresConstraintName, getPostgresErrorCode } from
 import { and, eq, gt, isNull, notExists, type SQL } from 'drizzle-orm'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { memberUsesSeat } from '@/lib/billing/organizations/seat-usage'
+import { standInPerson } from '@/lib/permission-groups/governed-subject'
 import {
   createWorkspaceInTransaction,
   defaultWorkspaceName,
@@ -107,7 +108,7 @@ export async function createMemberWorkspace({
   try {
     workspaceId = await db.transaction(async (tx) => {
       const created = await createWorkspaceInTransaction(tx, {
-        userId,
+        subject: standInPerson(userId),
         observedOrganizationId: organizationId,
         organizationId,
         name,

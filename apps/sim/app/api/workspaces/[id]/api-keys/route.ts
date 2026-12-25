@@ -32,6 +32,7 @@ import {
   capabilityRefusal,
   isWorkspaceCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
 
@@ -88,9 +89,11 @@ export const POST = withRouteHandler(
 
       // permission-group-enforced: api_keys.manage — raw handler with inline queries, which the authorization funnel never sees
       if (
-        await isWorkspaceCapabilityWithheld(userId, workspaceId, 'api_keys.manage', {
-          grants: true,
-        })
+        await isWorkspaceCapabilityWithheld(
+          authenticatedPerson(userId),
+          workspaceId,
+          'api_keys.manage'
+        )
       ) {
         return NextResponse.json({ error: capabilityRefusal('api_keys.manage') }, { status: 403 })
       }

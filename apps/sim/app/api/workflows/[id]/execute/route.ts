@@ -107,6 +107,7 @@ import {
   classifyWorkflowToolBinding,
   type CopilotWorkflowToolBindingResult,
 } from '@/lib/mothership/tools/workflow-tools'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import {
   PublicApiNotAllowedError,
   validatePublicApiAllowed,
@@ -654,7 +655,7 @@ async function handleExecutePost(
       }
 
       try {
-        await validatePublicApiAllowed(billedAccountUserId, wf.workspaceId, { grants: false })
+        await validatePublicApiAllowed(NO_PERSON, wf.workspaceId)
       } catch (err) {
         if (err instanceof PublicApiNotAllowedError) {
           return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: 401 })

@@ -7,6 +7,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { generateRequestId } from '@/lib/core/utils/request'
+import { NO_PERSON } from '@/lib/permission-groups/governed-subject'
 import { requireForkProject } from '@/lib/projects/membership'
 import { buildDefaultWorkflowArtifacts } from '@/lib/workflows/defaults'
 import { insertNewWorkflowRow } from '@/lib/workflows/persistence/new-workflow-row'
@@ -518,8 +519,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
         {
           /** Actorless: a fork's starter graph is seeded by the platform, not authored. */
           workspaceId: null,
-          subjectUserId: null,
-          subjectHoldsGrants: false,
+          subject: NO_PERSON,
         },
         tx
       )

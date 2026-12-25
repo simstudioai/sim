@@ -122,10 +122,7 @@ export const getOrganization = defineAuthorizedOrganizationUseCase({
     let chatAccess: OrganizationChatAccess | undefined
     if (input.includeChatAccess) {
       const [config, searchAccess] = await Promise.all([
-        getUserPermissionConfigForOrganization(
-          context.organizationId,
-          context.grants ? context.userId : null
-        ),
+        getUserPermissionConfigForOrganization(context.organizationId, context.subject),
         resolveKnowledgeAccessAvailability({ organizationId: context.organizationId }),
       ])
       chatAccess = projectOrganizationChatAccess({
@@ -148,13 +145,13 @@ export const getOrganization = defineAuthorizedOrganizationUseCase({
 
 /** permission-group-enforced: organization.member_directory — administrators retain their member-management surface. */
 export async function requireOrganizationMemberDirectory(
-  membership: Pick<OrganizationMembershipContext, 'organizationId' | 'userId' | 'role' | 'grants'>
+  membership: Pick<OrganizationMembershipContext, 'organizationId' | 'subject' | 'role'>
 ) {
   if (
     !isOrgAdminRole(membership.role) &&
     (await isOrganizationCapabilityWithheld(
       membership.organizationId,
-      membership.grants ? membership.userId : null,
+      membership.subject,
       'organization.member_directory'
     ))
   )

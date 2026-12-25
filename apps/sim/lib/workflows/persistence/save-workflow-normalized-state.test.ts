@@ -11,6 +11,7 @@ import {
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { realtimeNotifyMock, realtimeNotifyMockFns } from '@sim/testing/mocks/realtime-notify.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 
 const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -58,8 +59,7 @@ function params(overrides: Record<string, unknown> = {}) {
   return {
     requestId: 'request-1',
     workflowId: 'workflow-1',
-    userId: 'user-1',
-    userHoldsGrants: true,
+    subject: authenticatedPerson('user-1'),
     state: STATE,
     ...overrides,
   } as Parameters<typeof saveWorkflowNormalizedState>[0]
@@ -91,7 +91,10 @@ describe('saveWorkflowNormalizedState', () => {
     await saveWorkflowNormalizedState(params())
 
     expect(mocks.replace).toHaveBeenCalledWith(
-      expect.objectContaining({ subjectUserId: 'user-1', workspaceId: 'workspace-1' })
+      expect.objectContaining({
+        subject: authenticatedPerson('user-1'),
+        workspaceId: 'workspace-1',
+      })
     )
   })
 

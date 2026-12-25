@@ -18,6 +18,7 @@ import {
 } from '@/lib/api/server/routes'
 import { getSession } from '@/lib/auth'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { captureServerEvent } from '@/lib/posthog/server'
 
 const logger = createLogger('ApiKeysAPI')
@@ -62,7 +63,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     const { name, access, expiresAt } = parsed.data.body
     const scopes = parsed.data.body.scopes ?? [access === 'read' ? 'api:read' : 'api:write']
 
-    const refusal = await personalKeyScopesRefusal(userId, scopes)
+    const refusal = await personalKeyScopesRefusal(authenticatedPerson(userId), scopes)
     if (refusal) return NextResponse.json({ error: refusal }, { status: 403 })
 
     const result = await performCreatePersonalApiKey({

@@ -4,14 +4,13 @@ import { workflow, workspace } from '@sim/db/schema'
 import { assertFolderMutable } from '@sim/platform-authz/workflow'
 import { generateId } from '@sim/utils/id'
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import { capabilityGovernedPrincipalUserId } from '@/lib/core/application'
+import { startedWorkSubject } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { acquireFolderMutationLock } from '@/lib/folders/locks'
 import { loadActiveFolderPathIndex, resolveFolderPathFromIndex } from '@/lib/folders/queries'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
-import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import {
   resolveWorkflowFolderPath,
@@ -98,11 +97,9 @@ async function prepareMappedImport(principal: Principal, input: ImportWorkflowIn
   const targets = await validateWorkflowBindingTargets(db, input.workspaceId, plan)
   const finalTargets = await validateFinalWorkflowBindingTargets(db, input.workspaceId, plan)
   await validateImportSelectorValues(principal, input.workspaceId, configuration, input)
-  const subjectUserId = capabilityGovernedPrincipalUserId(principal)
   const governance = {
     workspaceId: input.workspaceId,
-    subjectUserId,
-    subjectHoldsGrants: subjectUserId !== null && principalHoldsGrants(principal, subjectUserId),
+    subject: startedWorkSubject(principal),
   }
   await admitWorkflowState(plan.state, governance)
   const inlineTools = prepareImportedInlineTools(structuredClone(plan.state))
@@ -233,14 +230,11 @@ export async function applyMappedWorkflowImport(
         )
       )
       const normalized = prepareWorkflowStateForPersistence(regenerated).state
-      const subjectUserId = capabilityGovernedPrincipalUserId(principal)
       const admitted = await admitWorkflowState(
         { ...regenerated, ...normalized },
         {
           workspaceId: context.workspaceId,
-          subjectUserId,
-          subjectHoldsGrants:
-            subjectUserId !== null && principalHoldsGrants(principal, subjectUserId),
+          subject: startedWorkSubject(principal),
         }
       )
       const metadata = resolveImportedMetadata(

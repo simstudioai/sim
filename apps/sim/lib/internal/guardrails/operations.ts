@@ -28,8 +28,8 @@ import {
   resolveBedrockCredentialSession,
 } from '@/lib/internal/llm/bedrock-credential'
 import {
-  internalToolHoldsGrants,
   type InternalToolOperationContext,
+  internalToolSubject,
 } from '@/lib/internal/tool-operations/types'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
 import {
@@ -222,10 +222,9 @@ async function prepareHallucinationContext(
   if (!input.model) throw new Error('Model missing')
   try {
     await assertPermissionsAllowed({
-      userId: context.actorUserId,
+      subject: internalToolSubject(context.executionContext, context.actorUserId),
       workspaceId,
       model: input.model,
-      grants: internalToolHoldsGrants(context.executionContext, context.actorUserId),
     })
   } catch (error) {
     if (error instanceof ProviderNotAllowedError || error instanceof ModelNotAllowedError) {
