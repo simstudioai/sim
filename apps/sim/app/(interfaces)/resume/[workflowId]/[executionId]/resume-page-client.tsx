@@ -840,10 +840,8 @@ export default function ResumeExecutionPage({
 
                 {selectedStatus === 'resumed' || selectedStatus === 'failed' ? (
                   <SettingsSection label='Resume form'>
-                    {selectedStatus === 'failed' && latestResumeEntry?.failureReason && (
-                      <p role='alert' className='text-sm text-[var(--text-error)]'>
-                        {latestResumeEntry.failureReason}
-                      </p>
+                    {selectedStatus === 'failed' && (
+                      <FieldError>{latestResumeEntry?.failureReason}</FieldError>
                     )}
                     {inputFormatFields.length > 0 && submittedInput ? (
                       inputFormatFields.map((field) => (
@@ -940,11 +938,7 @@ export default function ResumeExecutionPage({
                       </SettingsSection>
                     )}
 
-                    {error && (
-                      <p role='alert' className='text-sm text-[var(--text-error)]'>
-                        {error}
-                      </p>
-                    )}
+                    <FieldError>{error}</FieldError>
                     {message && (
                       <p role='status' className='text-sm text-[var(--text-muted)]'>
                         {message}

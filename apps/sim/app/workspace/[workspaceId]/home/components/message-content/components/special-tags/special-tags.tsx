@@ -15,6 +15,7 @@ import {
   cn,
   Expandable,
   ExpandableContent,
+  FieldError,
   focusRingOutsetClass,
   SecretReveal,
   toast,
@@ -2685,11 +2686,7 @@ function PersonalCredentialLinkDisplay({
           <ArrowRight className='size-4 shrink-0 text-[var(--text-icon)]' />
         )}
       </button>
-      {connection.error && (
-        <p role='alert' className='text-sm text-[var(--text-error)]'>
-          {connection.error}
-        </p>
-      )}
+      <FieldError>{connection.error}</FieldError>
       {tokenModalOpen && (
         <Suspense fallback={null}>
           <ConnectPersonalTokenModal
