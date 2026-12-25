@@ -7,8 +7,8 @@
  * standalone labeled input that would otherwise hand-roll the chip chrome with
  * custom classNames. A search box is `SearchField`, built on this.
  *
- * The chrome lives on the wrapper so a leading `icon` and a trailing
- * `endAdornment` (reveal / copy buttons) sit flush next to a transparent inner
+ * The chrome lives on the wrapper so a leading `icon` or `startAdornment` and a
+ * trailing `endAdornment` (reveal / copy buttons) sit flush next to a transparent inner
  * `<input>`. Matching negative margin and text indent give leading glyphs paint
  * clearance without moving their visual alignment. The leading icon uses the
  * same 1.5 gap as `Chip`. It shares the chip-field chrome with
@@ -35,6 +35,8 @@ type ChipInputIcon = React.ComponentType<{ className?: string }>
 export interface ChipInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
   /** Leading icon component (e.g. `Search` from `@sim/emcn/icons`). Rendered at 14px in `--text-icon`, with the chip's 1.5 gap. */
   icon?: ChipInputIcon
+  /** Leading content that is not an icon, such as a fixed URL prefix. Takes precedence over `icon`. */
+  startAdornment?: React.ReactNode
   /** Trailing content rendered after the input (e.g. reveal / copy buttons). */
   endAdornment?: React.ReactNode
   /**
@@ -67,6 +69,7 @@ export const ChipInput = React.forwardRef<HTMLInputElement, ChipInputProps>(
       className,
       inputClassName,
       icon: Icon,
+      startAdornment,
       endAdornment,
       displayValue,
       error,
@@ -107,7 +110,8 @@ export const ChipInput = React.forwardRef<HTMLInputElement, ChipInputProps>(
           className
         )}
       >
-        {Icon ? <Icon className='size-4 shrink-0 text-[var(--text-icon)]' /> : null}
+        {startAdornment ??
+          (Icon ? <Icon className='size-4 shrink-0 text-[var(--text-icon)]' /> : null)}
         {displayValue === undefined ? (
           input
         ) : (

@@ -8,9 +8,7 @@ import {
   ChipModalError,
   ChipSwitch,
   ChipTextarea,
-  cn,
   FieldError,
-  Input,
   Label,
   Spinner,
   Switch,
@@ -510,50 +508,40 @@ function IdentifierInput({
       <Label htmlFor='chat-url' className='mb-2 block pl-0.5 text-control font-medium'>
         URL
       </Label>
-      <div
-        className={cn(
-          'relative flex items-stretch overflow-hidden rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)]',
-          error && 'border-[var(--text-error)]'
-        )}
-      >
-        <div className='flex items-center pr-1.5 pl-2 text-sm whitespace-nowrap text-[var(--text-muted)]'>
-          {getDomainPrefix()}
-        </div>
-        <div className='relative flex-1'>
-          <Input
-            id='chat-url'
-            placeholder='my-chat'
-            value={value}
-            onChange={(e) => handleChange(e.target.value)}
-            required
-            disabled={disabled}
-            className={cn(
-              'rounded-none border-0 bg-transparent pl-0 shadow-none disabled:bg-transparent disabled:opacity-100',
-              (isChecking || (isValid && value)) && 'pr-8'
-            )}
-          />
-          {isChecking ? (
-            <div className='absolute top-1/2 right-2 -translate-y-1/2'>
-              <Spinner />
-            </div>
+      <ChipInput
+        id='chat-url'
+        placeholder='my-chat'
+        value={value}
+        onChange={(e) => handleChange(e.target.value)}
+        required
+        disabled={disabled}
+        error={Boolean(error)}
+        startAdornment={
+          <span className='shrink-0 whitespace-nowrap text-[var(--text-muted)]'>
+            {getDomainPrefix()}
+          </span>
+        }
+        endAdornment={
+          isChecking ? (
+            <Spinner />
           ) : (
             isValid &&
             value &&
             value !== originalIdentifier && (
               <Tooltip.Root>
                 <Tooltip.Trigger asChild>
-                  <div className='absolute top-1/2 right-2 -translate-y-1/2'>
+                  <span className='flex shrink-0'>
                     <Check className='size-4 text-[var(--brand-blue)]' />
-                  </div>
+                  </span>
                 </Tooltip.Trigger>
                 <Tooltip.Content>
                   <span>URL is available</span>
                 </Tooltip.Content>
               </Tooltip.Root>
             )
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
       <FieldError className='mt-2'>{error}</FieldError>
       {isEditingExisting && value && (
         <p className='mt-2 truncate text-caption text-[var(--text-muted)]'>
