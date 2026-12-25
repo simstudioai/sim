@@ -2,6 +2,7 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
@@ -10,6 +11,7 @@ import { setRecordValue } from '@/lib/core/utils/records'
 import {
   getPersonalEnvCredentialMetadata,
   getPersonalEnvKeyRawAccess,
+  getUnsetWorkspaceEnvKeys,
   getWorkspaceEnvKeyAdminAccess,
   hasWorkspaceEnvValue,
 } from '@/lib/credentials/environment'
@@ -673,7 +675,8 @@ export interface WorkspaceEnvironmentInput {
  * A workspace value shows to a workspace admin, that secret's credential admin, or a caller
  * allowed to use a secret explicitly marked visible (the snapshot already limits
  * `workspaceUnredactedKeys` to secrets the caller may use). A personal value shows to its owner
- * or a credential admin of it.
+ * or a credential admin of it. `unsetWorkspace` lists the workspace secret names the caller can
+ * see that have a record but no value yet.
  */
 export const readWorkspaceEnvironmentUseCase = defineAuthorizedWorkspaceUseCase({
   operation: secretOperations.list,
@@ -683,9 +686,22 @@ export const readWorkspaceEnvironmentUseCase = defineAuthorizedWorkspaceUseCase(
   async execute({ principal, context }) {
     const userId = principalUserId(principal)
     const { workspaceId } = context
-    const [env, workspaceAccess] = await Promise.all([
+    const accessRead = checkWorkspaceAccess(workspaceId, userId)
+    const [env, workspaceAccess, unsetKeys] = await Promise.all([
       getPersonalAndWorkspaceEnv(userId, workspaceId),
-      checkWorkspaceAccess(workspaceId, userId),
+      accessRead,
+      // Only the Secrets page reads these names, so a failure must not fail every env read.
+      accessRead
+        .then(({ canAdmin }) =>
+          getUnsetWorkspaceEnvKeys(workspaceId, userId, { isWorkspaceAdmin: canAdmin })
+        )
+        .catch((error: unknown): string[] => {
+          logger.warn('Failed to list workspace secret names without a value', {
+            workspaceId,
+            error: getErrorMessage(error),
+          })
+          return []
+        }),
     ])
     const { workspaceDecrypted, personalDecrypted, personalOwners, conflicts } = env
 
@@ -713,7 +729,12 @@ export const readWorkspaceEnvironmentUseCase = defineAuthorizedWorkspaceUseCase(
         personalKeyAccess.ownedKeys.has(key) || personalKeyAccess.adminKeys.has(key) ? value : '',
       ])
     )
-    return { workspace, personal, conflicts }
+    return {
+      workspace,
+      personal,
+      conflicts,
+      unsetWorkspace: unsetKeys.filter((key) => !Object.hasOwn(workspace, key)),
+    }
   },
 })
 

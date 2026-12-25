@@ -28,8 +28,11 @@ vi.mock('@/lib/credentials/environment', () => credentialsEnvironmentMock)
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { GET } from '@/app/api/workspaces/[id]/environment/route'
 
-const { mockGetWorkspaceEnvKeyAdminAccess, mockGetPersonalEnvKeyRawAccess } =
-  credentialsEnvironmentMockFns
+const {
+  mockGetWorkspaceEnvKeyAdminAccess,
+  mockGetPersonalEnvKeyRawAccess,
+  mockGetUnsetWorkspaceEnvKeys,
+} = credentialsEnvironmentMockFns
 
 const mockGetSession = authMockFns.mockGetSession
 /** Makes the caller a member of the workspace with `permission`. */
@@ -185,5 +188,33 @@ describe('GET /api/workspaces/[id]/environment', () => {
       error: "Managing secrets is not available under your organization's permission group",
     })
     expect(mockGetPersonalAndWorkspaceEnv).not.toHaveBeenCalled()
+  })
+
+  it('never lists a name with a value as having none, even if it was saved between the reads', async () => {
+    asMember('write')
+    mockGetWorkspaceEnvKeyAdminAccess.mockResolvedValue({
+      adminKeys: new Set<string>(),
+      knownKeys: new Set(['OPENAI_API_KEY', 'DATABASE_URL']),
+    })
+    mockGetUnsetWorkspaceEnvKeys.mockResolvedValueOnce(['OPENAI_API_KEY', 'RESERVED_KEY'])
+
+    const { body } = await callGet()
+
+    expect(body.data.unsetWorkspace).toEqual(['RESERVED_KEY'])
+  })
+
+  it('still returns the values when listing names with no value fails', async () => {
+    asMember('admin')
+    mockGetWorkspaceEnvKeyAdminAccess.mockResolvedValue({
+      adminKeys: new Set<string>(),
+      knownKeys: new Set(['OPENAI_API_KEY', 'DATABASE_URL']),
+    })
+    mockGetUnsetWorkspaceEnvKeys.mockRejectedValueOnce(new Error('connection reset'))
+
+    const { status, body } = await callGet()
+
+    expect(status).toBe(200)
+    expect(body.data.workspace.OPENAI_API_KEY).toBe('sk-secret')
+    expect(body.data.unsetWorkspace).toEqual([])
   })
 })

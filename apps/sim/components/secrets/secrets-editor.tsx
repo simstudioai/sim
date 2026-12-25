@@ -206,8 +206,9 @@ interface WorkspaceVariableRowProps {
   onPendingKeyChange: (value: string) => void
   onRenameEnd: (key: string, value: string) => void
   onValueChange: (key: string, value: string) => void
-  onDelete: (key: string) => void
+  onDelete?: (key: string) => void
   onViewDetails?: (envKey: string) => void
+  placeholder?: string
 }
 
 function WorkspaceVariableRow({
@@ -225,6 +226,7 @@ function WorkspaceVariableRow({
   onValueChange,
   onDelete,
   onViewDetails,
+  placeholder,
 }: WorkspaceVariableRowProps) {
   /**
    * Salts the generated `name` attributes so password managers can't match them
@@ -241,6 +243,7 @@ function WorkspaceVariableRow({
         className={cn(!canRename && 'cursor-text')}
         value={renamingKey === envKey ? pendingKeyValue : envKey}
         onChange={(e) => {
+          if (!canRename) return
           if (renamingKey !== envKey) onRenameStart(envKey)
           onPendingKeyChange(e.target.value)
         }}
@@ -260,12 +263,13 @@ function WorkspaceVariableRow({
         onChange={(next) => onValueChange(envKey, next)}
         canEdit={canEdit}
         canReveal={canReveal}
+        placeholder={placeholder}
         name={`workspace_env_value_${envKey}_${autofillSalt}`}
       />
       <SecretRowMenu
         onCopyName={() => copyName(envKey)}
         onViewDetails={hasCredential && onViewDetails ? () => onViewDetails(envKey) : undefined}
-        onDelete={canEdit ? () => onDelete(envKey) : undefined}
+        onDelete={canEdit && onDelete ? () => onDelete(envKey) : undefined}
       />
     </div>
   )
@@ -360,6 +364,13 @@ interface SecretsEditorProps {
   variables?: Record<string, string>
   canCreate: boolean
   rowAccess?: ReadonlyMap<string, SecretRowAccess>
+  /**
+   * Names that have a secret record but no value yet, from the same read as `variables`. Each gets
+   * a row its admins can fill, and leaving the row empty saves nothing for it. A name that is in
+   * `variables` is ignored. Keep the array stable between renders: a new one re-seeds an unedited
+   * draft.
+   */
+  unsetNames?: readonly string[]
   personal?: {
     variables?: Record<string, { key: string; value: string }>
     save: (variables: Record<string, string>) => Promise<unknown>
@@ -374,7 +385,8 @@ interface SecretsEditorProps {
 export function SecretsEditor({
   back,
   sectionLabel,
-  variables,
+  variables: loadedVariables,
+  unsetNames,
   canCreate: canCreateWorkspaceSecret,
   rowAccess,
   personal,
@@ -391,9 +403,16 @@ export function SecretsEditor({
   const [workspaceDraft, setWorkspaceDraft] = useState<{
     variables: Record<string, string>
     rows: UIEnvironmentVariable[]
-  }>(() => ({ variables: {}, rows: [createEmptyEnvVar()] }))
+    /**
+     * Names whose empty value in `variables` means "no value yet". Kept with the draft, so a
+     * refresh that shows one filled while the draft has edits can't turn its empty value into a
+     * row that can be renamed or deleted.
+     */
+    unset: ReadonlySet<string>
+  }>(() => ({ variables: {}, rows: [createEmptyEnvVar()], unset: new Set() }))
   const workspaceVars = workspaceDraft.variables
   const newWorkspaceRows = workspaceDraft.rows
+  const unsetKeys = workspaceDraft.unset
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const [renamingKey, setRenamingKey] = useState<string | null>(null)
   const [pendingKeyValue, setPendingKeyValue] = useState<string>('')
@@ -404,7 +423,26 @@ export function SecretsEditor({
     data: typeof personalEnvData
     hasPersonal: boolean
   } | null>(null)
-  const acknowledgedWorkspaceRef = useRef<typeof variables>(undefined)
+  const acknowledgedWorkspaceRef = useRef<Record<string, string> | undefined>(undefined)
+
+  /**
+   * The saved values plus an empty one for each name with no value yet, so those names go through
+   * the same draft, diff and save as every other row. Memoized: a new object re-seeds the draft.
+   */
+  const { variables, loadedUnset } = useMemo(() => {
+    const names = new Set(
+      loadedVariables
+        ? (unsetNames ?? []).filter((name) => !Object.hasOwn(loadedVariables, name))
+        : []
+    )
+    return {
+      loadedUnset: names,
+      variables:
+        names.size > 0
+          ? { ...loadedVariables, ...Object.fromEntries([...names].map((name) => [name, ''])) }
+          : loadedVariables,
+    }
+  }, [loadedVariables, unsetNames])
 
   const filteredEnvVars = useMemo(() => {
     const mapped = envVars.map((envVar, index) => ({ envVar, originalIndex: index }))
@@ -436,13 +474,16 @@ export function SecretsEditor({
     return mapped.filter(({ row }) => row.key.toLowerCase().includes(term))
   }, [newWorkspaceRows, searchTerm])
 
+  /** A name with no value yet overrides no personal secret until a value is typed for it. */
   const allWorkspaceKeys = useMemo(() => {
-    const keys = new Set(Object.keys(workspaceVars))
+    const keys = new Set(
+      Object.keys(workspaceVars).filter((key) => workspaceVars[key] || !unsetKeys.has(key))
+    )
     for (const row of newWorkspaceRows) {
       if (row.key) keys.add(row.key)
     }
     return keys
-  }, [workspaceVars, newWorkspaceRows])
+  }, [workspaceVars, newWorkspaceRows, unsetKeys])
 
   const hasChanges = useMemo(() => {
     const initialVars = initialVarsRef.current.filter((v) => v.key || v.value)
@@ -526,9 +567,9 @@ export function SecretsEditor({
     if (!variables || hasChanges || isListSaving || acknowledgedWorkspaceRef.current === variables)
       return
     acknowledgedWorkspaceRef.current = variables
-    setWorkspaceDraft((current) => ({ ...current, variables }))
+    setWorkspaceDraft((current) => ({ ...current, variables, unset: loadedUnset }))
     initialWorkspaceVarsRef.current = variables
-  }, [variables, hasChanges, isListSaving])
+  }, [variables, loadedUnset, hasChanges, isListSaving])
 
   const scrollToBottom = useCallback(() => {
     requestAnimationFrame(() => {
@@ -747,10 +788,11 @@ export function SecretsEditor({
   const resetToSaved = () => {
     if (isListSaving) return
     setEnvVars(structuredClone(initialVarsRef.current))
-    setWorkspaceDraft({
+    setWorkspaceDraft((current) => ({
+      ...current,
       variables: { ...initialWorkspaceVarsRef.current },
       rows: [createEmptyEnvVar()],
-    })
+    }))
     setRenamingKey(null)
     setPendingKeyValue('')
   }
@@ -878,6 +920,7 @@ export function SecretsEditor({
         return {
           variables: applyVariableEdits(workspaceVars, current.variables, variables),
           rows: rows.length > 0 ? rows : [createEmptyEnvVar()],
+          unset: new Set([...loadedUnset].filter((name) => savedWorkspaceVars[name] === '')),
         }
       })
       if (mutations.length > 0) {
@@ -1028,8 +1071,9 @@ export function SecretsEditor({
                     : Object.entries(workspaceVars)
                   ).map(([key, value]) => {
                     const access = rowAccess?.get(key)
+                    const isUnset = unsetKeys.has(key)
                     const canEditRow = canCreateWorkspaceSecret && (access?.canEdit ?? true)
-                    const canRevealRow = access?.canReveal ?? true
+                    const canRevealRow = isUnset || (access?.canReveal ?? true)
                     return (
                       <WorkspaceVariableRow
                         key={key}
@@ -1040,13 +1084,14 @@ export function SecretsEditor({
                         hasCredential={Boolean(access?.detailsHref)}
                         canEdit={canEditRow}
                         canReveal={canRevealRow}
-                        canRename={canCreateWorkspaceSecret && canEditRow}
+                        canRename={!isUnset && canCreateWorkspaceSecret && canEditRow}
                         onRenameStart={setRenamingKey}
                         onPendingKeyChange={setPendingKeyValue}
                         onRenameEnd={handleWorkspaceKeyRename}
                         onValueChange={handleWorkspaceValueChange}
-                        onDelete={handleDeleteWorkspaceVar}
+                        onDelete={isUnset ? undefined : handleDeleteWorkspaceVar}
                         onViewDetails={access?.detailsHref ? handleViewDetails : undefined}
+                        placeholder={isUnset ? 'No value yet' : undefined}
                       />
                     )
                   })}
