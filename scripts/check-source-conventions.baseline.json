@@ -699,7 +699,6 @@
     "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-actions.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-history.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/restorable-connectors.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/logs/components/log-details/components/trace-view/trace-view.tsx": 3,
     "apps/sim/app/workspace/[workspaceId]/settings/components/billing/components/sponsorship/sponsorship.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/schedule-info/schedule-info.tsx": 1,
     "apps/sim/components/dashboards/dashboard-panel.tsx": 1,
@@ -715,9 +714,7 @@
     "apps/sim/app/o/[organizationId]/meetings/[meetingId]/summary-markdown.tsx": 1
   },
   "hover-open": {},
-  "action-icon": {
-    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/panel.tsx": 1
-  },
+  "action-icon": {},
   "destructive-item": {},
   "subview-key-literal": {},
   "blob-download": {},

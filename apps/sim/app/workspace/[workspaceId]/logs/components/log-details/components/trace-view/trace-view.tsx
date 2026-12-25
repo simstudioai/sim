@@ -13,6 +13,7 @@ import {
 } from '@sim/emcn'
 import { ChevronsDownUp, ChevronsUpDown } from '@sim/emcn/icons'
 import { formatDuration } from '@sim/utils/formatting'
+import { formatPreciseTime } from '@/lib/core/utils/date-display'
 import type { TraceSpan } from '@/lib/logs/types'
 import { SearchableCodeViewer } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/searchable-code-viewer'
 import {
@@ -558,7 +559,7 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
                 <span>·</span>
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
-                    <span suppressHydrationWarning>{new Date(startedAt).toLocaleTimeString()}</span>
+                    <span suppressHydrationWarning>{formatPreciseTime(startedAt)}</span>
                   </Tooltip.Trigger>
                   <Tooltip.Content>{new Date(startedAt).toISOString()}</Tooltip.Content>
                 </Tooltip.Root>
@@ -608,15 +609,13 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
         <div className='flex items-center justify-between text-caption text-[var(--text-muted)]'>
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
-              <span suppressHydrationWarning>
-                Started {new Date(startedAt).toLocaleTimeString()}
-              </span>
+              <span suppressHydrationWarning>Started {formatPreciseTime(startedAt)}</span>
             </Tooltip.Trigger>
             <Tooltip.Content>{new Date(startedAt).toISOString()}</Tooltip.Content>
           </Tooltip.Root>
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
-              <span suppressHydrationWarning>Ended {new Date(endedAt).toLocaleTimeString()}</span>
+              <span suppressHydrationWarning>Ended {formatPreciseTime(endedAt)}</span>
             </Tooltip.Trigger>
             <Tooltip.Content>{new Date(endedAt).toISOString()}</Tooltip.Content>
           </Tooltip.Root>

@@ -20,32 +20,21 @@ export function getTimezoneAbbreviation(timezone: string, date: Date = new Date(
   }
 
   if (timezone in timezoneMap) {
-    const januaryDate = new Date(date.getFullYear(), 0, 1)
-    const julyDate = new Date(date.getFullYear(), 6, 1)
-
-    const januaryFormatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-      timeZoneName: 'short',
-    })
-
-    const julyFormatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-      timeZoneName: 'short',
-    })
-
-    const isDSTObserved = januaryFormatter.format(januaryDate) !== julyFormatter.format(julyDate)
-
-    if (isDSTObserved) {
-      const currentFormatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: timezone,
-        timeZoneName: 'short',
-      })
-
-      const isDST = currentFormatter.format(date) !== januaryFormatter.format(januaryDate)
-      return isDST ? timezoneMap[timezone].daylight : timezoneMap[timezone].standard
+    const offset = (at: Date) =>
+      new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'longOffset' })
+        .formatToParts(at)
+        .find((part) => part.type === 'timeZoneName')?.value ?? ''
+    const minutes = (at: Date) => {
+      const match = /([+-])(\d{2}):?(\d{2})?/.exec(offset(at))
+      if (!match) return 0
+      const sign = match[1] === '-' ? -1 : 1
+      return sign * (Number(match[2]) * 60 + Number(match[3] ?? 0))
     }
-
-    return timezoneMap[timezone].standard
+    const january = minutes(new Date(Date.UTC(date.getUTCFullYear(), 0, 1)))
+    const july = minutes(new Date(Date.UTC(date.getUTCFullYear(), 6, 1)))
+    // Daylight time is the larger of the year's two offsets, in either hemisphere.
+    const isDST = january !== july && minutes(date) === Math.max(january, july)
+    return isDST ? timezoneMap[timezone].daylight : timezoneMap[timezone].standard
   }
 
   try {
