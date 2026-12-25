@@ -17,6 +17,7 @@ import {
 import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
+import { useQueryState } from 'nuqs'
 import { CustomPatternsEditor } from '@/components/pii/custom-patterns-editor'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
@@ -48,6 +49,7 @@ import {
 import {
   retentionPolicyCreateParam,
   retentionPolicyIdParam,
+  retentionStageParam,
 } from '@/app/o/[organizationId]/settings/components/search-params'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
@@ -479,11 +481,16 @@ function PolicyDetail({
 }: PolicyDetailProps) {
   const isOrg = draft.isOrgDefault
   const showPiiGrid = isOrg || draft.piiOverride
-  const [activeStage, setActiveStage] = useState<PiiStageKey>(
+  const [defaultStage] = useState<PiiStageKey>(
     () =>
       PII_STAGE_META.find((s) => stageHasContent(draft.piiStages[s.key]))?.key ??
       PII_STAGE_META[0].key
   )
+  const [stageParam, setStageParam] = useQueryState(
+    retentionStageParam.key,
+    retentionStageParam.parser
+  )
+  const activeStage = stageParam ?? defaultStage
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false)
   const activeStageMeta = PII_STAGE_META.find((s) => s.key === activeStage) ?? PII_STAGE_META[0]
   const title = isOrg
@@ -676,7 +683,7 @@ function PolicyDetail({
               <div className='flex flex-col gap-3'>
                 <ChipTabs
                   value={activeStage}
-                  onChange={setActiveStage}
+                  onChange={(stage) => void setStageParam(stage)}
                   aria-label='Redaction stage'
                   options={PII_STAGE_META.map((stage) => ({
                     value: stage.key,
@@ -788,6 +795,8 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
     createParam: retentionPolicyCreateParam.key,
   })
   const [draftEdit, setDraftEdit] = useState<EditingPolicy | null>(null)
+  /** The stage tab is scoped to one policy, so opening or closing a policy resets it. */
+  const [, setRetentionStage] = useQueryState(retentionStageParam.key, retentionStageParam.parser)
 
   const overrideWorkspaceIds = Array.from(
     new Set([...overrides.map((o) => o.workspaceId), ...piiOverrides.map((p) => p.workspaceId)])
@@ -934,6 +943,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
   function closeEditing() {
     setDraftEdit(null)
     policyView.close()
+    void setRetentionStage(null)
   }
 
   function handleDiscard() {
@@ -1025,6 +1035,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       variant: 'primary' as const,
       onSelect: () => {
         setDraftEdit(null)
+        void setRetentionStage(null)
         policyView.create()
       },
       disabled: freeWorkspaces.length === 0,
@@ -1066,6 +1077,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
               textMetadata={<Badge>Default</Badge>}
               onOpen={() => {
                 setDraftEdit(null)
+                void setRetentionStage(null)
                 policyView.open(ORGANIZATION_POLICY_ID)
               }}
             />
@@ -1076,6 +1088,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
                 detail={overrideRowSummary(workspaceId)}
                 onOpen={() => {
                   setDraftEdit(null)
+                  void setRetentionStage(null)
                   policyView.open(workspaceId)
                 }}
               />
