@@ -5,7 +5,6 @@ import {
   ActivityRow,
   Chip,
   chipVariants,
-  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
