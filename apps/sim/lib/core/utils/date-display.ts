@@ -44,13 +44,41 @@ export function formatDateShort(dateStr: string): string {
 
 const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
 
-/** `6:00 PM`. */
-function formatTime(iso: string): string {
-  return timeFormat.format(new Date(iso))
+/** `6:00 PM`, in the viewer's zone or the given IANA `timeZone` (a calendar's own). */
+export function formatTime(value: Date | string | number, timeZone?: string): string {
+  const format = timeZone
+    ? new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' })
+    : timeFormat
+  return format.format(new Date(value))
+}
+
+/** `6 AM`: an hour mark on a schedule rail, in the viewer's zone or the given `timeZone`. */
+export function formatHour(value: Date | string | number, timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric' }).format(new Date(value))
+}
+
+/** `10:00 AM – 10:30 AM`: a span within one day, in the viewer's zone or the given `timeZone`. */
+export function formatTimeRange(startIso: string, endIso: string, timeZone?: string): string {
+  return `${formatTime(startIso, timeZone)} – ${formatTime(endIso, timeZone)}`
+}
+
+const weekdayFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+})
+
+/**
+ * `Mon, Dec 8` for a `YYYY-MM-DD` calendar date. The date names a day, not an
+ * instant, so it is read at noon UTC and shown in UTC: no zone can shift it.
+ */
+export function formatWeekday(date: string): string {
+  return weekdayFormat.format(new Date(`${date}T12:00:00Z`))
 }
 
 /** `Dec 31 6:00 PM`: {@link formatDay} and the time, for rows that need the minute (runs). */
-export function formatDayTime(iso: string): string {
+export function formatDayTime(iso: Date | string | number): string {
   return `${formatDay(iso)} ${formatTime(iso)}`
 }
 

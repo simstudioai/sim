@@ -16,6 +16,7 @@ import { ChevronLeft, ChevronRight } from '@sim/emcn/icons'
 import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
 import { isRefusedReadError, readableData } from '@/lib/api/client/errors'
 import type { HomeWidgetAccount } from '@/lib/api/contracts/organization-home'
+import { formatWeekday } from '@/lib/core/utils/date-display'
 import {
   type AccountWidgetConnection,
   AccountWidgetFrame,
@@ -40,12 +41,7 @@ function dayLabel(date: string, today: string) {
   if (date === today) return 'Today'
   if (date === addDays(today, 1)) return 'Tomorrow'
   if (date === addDays(today, -1)) return 'Yesterday'
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, {
-    timeZone: 'UTC',
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  })
+  return formatWeekday(date)
 }
 
 interface ChangeCalendarItemsProps {

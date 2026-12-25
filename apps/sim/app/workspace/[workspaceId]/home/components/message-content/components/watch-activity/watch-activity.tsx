@@ -1,6 +1,7 @@
 import { Tooltip } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { ActivityStatus } from '@/components/ui/activity-status'
+import { formatTime } from '@/lib/core/utils/date-display'
 import type { TaskBlockInfo } from '@/lib/mothership/request/types'
 import { resolveResourceDisplayName } from '@/lib/mothership/tools/client/resource-display'
 import { useMothershipTaskStatus } from '@/hooks/queries/mothership-tasks'
@@ -26,10 +27,7 @@ export function watchLabel(task: TaskBlockInfo, routedWorkspaceId?: string): str
     }[status]
   }
   const at = typeof task.target.firesAt === 'string' ? new Date(task.target.firesAt) : undefined
-  const time =
-    at && Number.isFinite(at.getTime())
-      ? at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      : undefined
+  const time = at && Number.isFinite(at.getTime()) ? formatTime(at) : undefined
   if (status === 'pending') return time ? `Waiting until ${time}` : 'Waiting for timer'
   const label = {
     completed: 'Timer finished',

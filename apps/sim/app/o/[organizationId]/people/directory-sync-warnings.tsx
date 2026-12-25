@@ -11,6 +11,7 @@ import {
   EmptyLine,
 } from '@sim/emcn'
 import { ArrowUpRight } from '@sim/emcn/icons'
+import { formatDate } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
@@ -24,7 +25,6 @@ import {
 } from '@/lib/people/sync/issue-text'
 import { useExportPeopleSyncIssues, usePeopleSyncIssues } from '@/hooks/queries/people-sync'
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 const listFormat = new Intl.ListFormat(undefined, { type: 'conjunction' })
 const ROW_CLASS = 'flex flex-col gap-0.5 px-3 py-2'
 
@@ -147,8 +147,7 @@ export function DirectorySyncWarnings({
                 sync={sync}
                 note={(issue) => (
                   <>
-                    . Since{' '}
-                    <time dateTime={issue.since}>{dateFormat.format(new Date(issue.since))}</time>
+                    . Since <time dateTime={issue.since}>{formatDate(new Date(issue.since))}</time>
                   </>
                 )}
               />

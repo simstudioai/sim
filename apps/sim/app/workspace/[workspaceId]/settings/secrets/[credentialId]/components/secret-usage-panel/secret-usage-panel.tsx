@@ -78,8 +78,6 @@ export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsage
          * and MCP resolutions have none). A row whose run has since been pruned — usage
          * outlives logs on purpose — keeps the chip but disables it, so the reader learns the
          * log expired instead of clicking into an empty Logs view.
-         * The negative margin lets the 32px chip overhang the row's text line instead of
-         * growing it, so a row with a link is the same height as one without.
          */
         trailing: entry.lastExecutionId ? (
           entry.lastExecutionAvailable ? (
@@ -87,14 +85,11 @@ export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsage
               variant='border-shadow'
               prefetch={false}
               href={`/workspace/${workspaceId}/logs?executionId=${entry.lastExecutionId}`}
-              className='-my-1'
             >
               View log
             </ChipLink>
           ) : (
-            <span className='-my-1 inline-flex'>
-              <SettingsActionChip action={EXPIRED_LOG_ACTION} />
-            </span>
+            <SettingsActionChip action={EXPIRED_LOG_ACTION} />
           )
         ) : undefined,
       })),

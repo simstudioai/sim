@@ -275,7 +275,9 @@ export const CreateBaseModal = memo(function CreateBaseModal({
     const firstMessage = Object.values(formErrors).find(
       (fieldError) => typeof fieldError?.message === 'string'
     )?.message
-    toast.error(typeof firstMessage === 'string' ? firstMessage : 'Fix the highlighted fields')
+    toast.error("Couldn't create knowledge base", {
+      description: typeof firstMessage === 'string' ? firstMessage : undefined,
+    })
   }
 
   const onSubmit = async (data: FormValues) => {

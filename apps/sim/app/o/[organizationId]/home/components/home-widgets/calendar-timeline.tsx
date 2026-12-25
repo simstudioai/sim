@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cn, OverflowText } from '@sim/emcn'
 import type { OrganizationHomeCalendar } from '@/lib/api/contracts/organization-home'
+import { formatHour, formatTime, formatTimeRange } from '@/lib/core/utils/date-display'
 
 type CalendarEvent = OrganizationHomeCalendar['events'][number]
 
@@ -158,17 +159,6 @@ export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) 
     root.scrollTop = Math.max(0, rail.offsetTop + Math.floor(centered / 60) * 60)
   }, [centeredOn])
 
-  const { formatTime, formatHour } = useMemo(
-    () => ({
-      formatTime: new Intl.DateTimeFormat(undefined, {
-        timeZone,
-        hour: 'numeric',
-        minute: '2-digit',
-      }),
-      formatHour: new Intl.DateTimeFormat(undefined, { timeZone, hour: 'numeric' }),
-    }),
-    [timeZone]
-  )
   return (
     <div
       ref={viewport}
@@ -205,7 +195,7 @@ export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) 
             }}
           >
             <span className='w-12 shrink-0 tabular-nums'>
-              {formatHour.format(windowStart + hour * 60 * MINUTE_MS)}
+              {formatHour(windowStart + hour * 60 * MINUTE_MS, timeZone)}
             </span>
           </span>
         ))}
@@ -230,10 +220,7 @@ export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) 
             >
               <EventName
                 event={meeting.event}
-                time={formatTime.formatRange(
-                  new Date(meeting.event.startAt),
-                  new Date(meeting.event.endAt)
-                )}
+                time={formatTimeRange(meeting.event.startAt, meeting.event.endAt, timeZone)}
               />
             </article>
           )
@@ -246,7 +233,7 @@ export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) 
             style={{ gridRow: gridRow(nowMinute) }}
           >
             <span className='w-12 shrink-0 tabular-nums'>
-              {formatTime.format(windowStart + nowMinute * MINUTE_MS)}
+              {formatTime(windowStart + nowMinute * MINUTE_MS, timeZone)}
             </span>
             <span className='size-1.5 shrink-0 rounded-full bg-[var(--text-muted)]' />
           </span>

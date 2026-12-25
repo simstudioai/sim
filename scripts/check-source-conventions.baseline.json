@@ -679,48 +679,29 @@
     "apps/sim/lib/workspace-files/search/dispatcher.test-helpers.ts": 1
   },
   "ascii-ellipsis": {},
-  "raw-colour": {
-    "apps/extension/src/site-access.tsx": 1
-  },
+  "raw-colour": {},
   "size-shorthand": {},
   "overlay-z-index": {},
   "native-title": {
-    "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/image.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/menus/link-hover-card.tsx": 1
+    "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/image.tsx": 1
   },
   "icon-only-label": {},
   "toast-error-helper": {},
-  "ui-copy": {
-    "apps/sim/app/workspace/[workspaceId]/knowledge/components/create-base-modal/create-base-modal.tsx": 1
-  },
-  "clipboard-direct": {
-    "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/table-grid.tsx": 1
-  },
+  "ui-copy": {},
+  "clipboard-direct": {},
   "hover-reveal": {},
   "hover-scale": {},
-  "arbitrary-radius-shadow": {
-    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/command-list/command-list.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/connection-block-selector/command-chrome.tsx": 1
-  },
+  "arbitrary-radius-shadow": {},
   "checkbox-row": {},
   "menu-width": {},
   "info-hint": {},
   "locale-format": {
-    "apps/sim/app/o/[organizationId]/home/components/home-widgets/calendar-timeline.tsx": 2,
-    "apps/sim/app/o/[organizationId]/home/components/home-widgets/calendar-widget.tsx": 1,
-    "apps/sim/app/o/[organizationId]/people/directory-sync-modal.tsx": 1,
-    "apps/sim/app/o/[organizationId]/people/directory-sync-warnings.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/changelog/components/release-entry/release-entry.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/page-context.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/watch-activity/watch-activity.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-actions.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-history.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/restorable-connectors.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/logs/components/log-details/components/trace-view/trace-view.tsx": 3,
     "apps/sim/app/workspace/[workspaceId]/settings/components/billing/components/sponsorship/sponsorship.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/schedule-info/schedule-info.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/sidebar.tsx": 1,
-    "apps/sim/components/dashboards/dashboard-controls.tsx": 1,
     "apps/sim/components/dashboards/dashboard-panel.tsx": 1,
     "apps/sim/components/emails/notifications/subprocessor-change-email.tsx": 1,
     "apps/sim/ee/organization-usage/components/usage-heatmap.tsx": 2
@@ -728,19 +709,13 @@
   "native-dialog": {},
   "loading-state": {},
   "modal-error": {},
-  "chip-chrome": {
-    "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/special-tags.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components/document-tags-modal/document-tags-modal.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/settings/secrets/[credentialId]/components/secret-usage-panel/secret-usage-panel.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/upgrade/components/comparison-table/comparison-table.tsx": 1
-  },
+  "chip-chrome": {},
   "native-control": {
     "apps/sim/app/(auth)/two-factor/two-factor-form.tsx": 1,
     "apps/sim/app/o/[organizationId]/meetings/[meetingId]/summary-markdown.tsx": 1
   },
   "hover-open": {},
   "action-icon": {
-    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/base.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/panel.tsx": 1
   },
   "destructive-item": {},

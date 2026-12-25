@@ -4470,7 +4470,7 @@ function buildStressQueues(
       path: `${ws}/knowledge/${taggedKnowledgeBaseId}`,
       ready: shows('refund-policy.md'),
       act: async (page) => {
-        await page.getByRole('button', { name: 'Edit description', exact: true }).click()
+        await page.getByRole('button', { name: 'Description', exact: true }).click()
         await expect(page.getByRole('dialog', { name: 'Edit description' })).toBeVisible()
       },
     },

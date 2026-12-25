@@ -111,10 +111,12 @@ export function ComparisonTable({ proPrice, maxPrice, ctas }: ComparisonTablePro
           return (
             <div
               key={col.name}
-              className='flex flex-col items-center gap-1 bg-[var(--surface-2)] px-3 py-4 text-center'
+              className='flex flex-col items-center gap-3 bg-[var(--surface-2)] px-3 py-4 text-center'
             >
-              <span className='text-sm text-[var(--text-primary)]'>{col.name}</span>
-              <span className='text-sm text-[var(--text-primary)] tabular-nums'>{price}</span>
+              <div className='flex flex-col items-center gap-1'>
+                <span className='text-sm text-[var(--text-primary)]'>{col.name}</span>
+                <span className='text-sm text-[var(--text-primary)] tabular-nums'>{price}</span>
+              </div>
               {cta && (
                 <Chip
                   variant={cta.variant}
@@ -122,7 +124,7 @@ export function ComparisonTable({ proPrice, maxPrice, ctas }: ComparisonTablePro
                   onClick={cta.onClick}
                   disabled={cta.disabled}
                   aria-label={`${cta.label}, ${col.name}`}
-                  className='mt-2 justify-center'
+                  className='justify-center'
                 >
                   {cta.label}
                 </Chip>

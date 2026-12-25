@@ -520,7 +520,7 @@ export function DocumentTagsModal({
         <ChipModalHeader onClose={() => handleClose(false)}>Document tags</ChipModalHeader>
 
         <ChipModalBody>
-          <div className='px-2'>
+          <div className='flex flex-col gap-2 px-2'>
             <ul className={activityListClass}>
               {documentTags.map((tag, index) =>
                 editingTagIndex === index ? (
@@ -564,7 +564,7 @@ export function DocumentTagsModal({
 
             {documentTags.length > 0 && !isTagEditing && (
               <Chip
-                className='mt-2'
+                className='self-start'
                 leftIcon={Plus}
                 onClick={openTagCreator}
                 disabled={!canAddNewTag}

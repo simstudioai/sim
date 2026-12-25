@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { cn, Spinner, toast, useToast } from '@sim/emcn'
+import { cn, Spinner, toast, useToast, writeTextToClipboard } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import type { TableCellSelection } from '@sim/realtime-protocol/table-presence'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -3360,25 +3360,27 @@ export function TableGrid({
       let rowCount = 0
       let truncated = false
       const copiedRows: TableRowType[] = []
-      const blob = (async () => {
-        const { rows: loaded, hasMore } = await opts.loadRows()
-        const lines: string[] = []
-        for (const row of loaded) {
-          if (!opts.selectRow(row)) continue
-          if (lines.length >= TABLE_LIMITS.MAX_COPY_ROWS) {
-            truncated = true
-            break
+      // `.write()` starts synchronously so the copy/cut gesture's transient activation
+      // survives the async row load; the `ClipboardItem` guard above leaves the fallback unused.
+      const writePromise = writeTextToClipboard({
+        fallback: '',
+        prepare: async () => {
+          const { rows: loaded, hasMore } = await opts.loadRows()
+          const lines: string[] = []
+          for (const row of loaded) {
+            if (!opts.selectRow(row)) continue
+            if (lines.length >= TABLE_LIMITS.MAX_COPY_ROWS) {
+              truncated = true
+              break
+            }
+            lines.push(opts.buildCells(row).join('\t'))
+            copiedRows.push(row)
           }
-          lines.push(opts.buildCells(row).join('\t'))
-          copiedRows.push(row)
-        }
-        truncated = truncated || hasMore
-        rowCount = lines.length
-        return new Blob([lines.join('\n')], { type: 'text/plain' })
-      })()
-      // `.write()` is invoked synchronously so the copy/cut gesture's transient
-      // activation survives the async row load inside the blob promise.
-      const writePromise = navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })])
+          truncated = truncated || hasMore
+          rowCount = lines.length
+          return lines.join('\n')
+        },
+      })
       void (async () => {
         try {
           await writePromise

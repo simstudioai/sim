@@ -164,6 +164,7 @@
   --shadow-tooltip: var(--shadow-tooltip);
   --shadow-kbd: var(--shadow-kbd);
   --shadow-kbd-sm: var(--shadow-kbd-sm);
+  --shadow-kbd-rest: var(--shadow-kbd-rest);
   --shadow-ambient: var(--shadow-ambient);
 
   /** A reading column narrower than the chat thread: the ⌘K palette and a meeting's reading view. */
@@ -545,8 +546,11 @@ html[data-sim-desktop-title-bar="inset"]
  * weight on a tinted band or card.
  */
 @layer base {
+  /* `::backdrop` inherits no custom properties before Chrome 122, so the tokens
+     are declared on it too and `backdrop:bg-[var(--scrim)]` resolves there. */
   :root,
-  .light {
+  .light,
+  ::backdrop {
     --bg: #ffffff; /* page */
     --surface-1: #ffffff; /* sidebar, panels: the page itself */
     --surface-2: #ffffff; /* blocks, cards, modals */
@@ -595,6 +599,7 @@ html[data-sim-desktop-title-bar="inset"]
     --shadow-tooltip: 0 2px 6px #00000026; /* tooltips */
     --shadow-kbd: 0 4px 0 0 rgba(48, 48, 48, 1);
     --shadow-kbd-sm: 0 2px 0 0 rgba(48, 48, 48, 1);
+    --shadow-kbd-rest: 0 2px 0 0 var(--border); /* a key at rest */
     /**
      * The raised surface that floats in open space (the chat input): a top
      * highlight plus a short, even drop.
@@ -700,7 +705,8 @@ html[data-sim-desktop-title-bar="inset"]
     --scrollbar-thumb-color: #c0c0c0;
     --scrollbar-thumb-hover-color: #a8a8a8;
   }
-  .dark {
+  .dark,
+  .dark ::backdrop {
     /* Surface */
     --bg: #141414;
     --surface-1: #141414;
@@ -821,6 +827,7 @@ html[data-sim-desktop-title-bar="inset"]
     --shadow-overlay: 0 20px 48px -12px #0006;
     --scrim: #00000080;
     --shadow-tooltip: 0 2px 8px #00000033;
+    --shadow-kbd-rest: 0 2px 0 0 var(--border);
     --shadow-ambient: inset 0 1px 0 #ffffff1a, 0 10px 15px -3px #0006;
   }
 }
