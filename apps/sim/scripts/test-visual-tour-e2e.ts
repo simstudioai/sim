@@ -72,7 +72,7 @@ import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
  * sidebar's menus and collapsed rail, more dialogs, the auth pages past sign-in, and the deployed
  * chat and invite on a phone. Captures are named `<area>-<page>-<state>-<theme>-<width>`.
  *
- * VISUAL_TOUR_E2E_BUDGET_MS (default 9 minutes, 10 for the stress tour) bounds the tour; pages past
+ * VISUAL_TOUR_E2E_BUDGET_MS (default 11 minutes, 10 for the stress tour) bounds the tour; pages past
  * it are skipped, which fails the run for a required page.
  *
  * VISUAL_TOUR_E2E_SUITE=stress runs the stress tour instead: the core pages at 390, 768 and 2560 px,
@@ -115,7 +115,7 @@ const artifactDirectory = `${reportPath}.artifacts`
 const suite = process.env.VISUAL_TOUR_E2E_SUITE ?? 'pages'
 assert(suite === 'pages' || suite === 'stress', 'VISUAL_TOUR_E2E_SUITE must be pages or stress')
 const budgetMs = Number(
-  process.env.VISUAL_TOUR_E2E_BUDGET_MS ?? (suite === 'stress' ? 10 : 9) * 60_000
+  process.env.VISUAL_TOUR_E2E_BUDGET_MS ?? (suite === 'stress' ? 10 : 11) * 60_000
 )
 assert(Number.isFinite(budgetMs) && budgetMs > 0, 'VISUAL_TOUR_E2E_BUDGET_MS must be positive')
 const deadline = Date.now() + budgetMs
@@ -4902,11 +4902,11 @@ function buildStressQueues(
 /** Steps per batch: each batch opens one browser context, so this trades setup cost for balance. */
 const PAGES_BATCH_SIZE = 6
 /** Workers per theme, each pulling the next batch, so no fixed lane decides when the tour ends. */
-const PAGES_WORKERS_PER_THEME = 4
+const PAGES_WORKERS_PER_THEME = 3
 
 /**
  * The page tour: every surface with its data and empty, in light and dark at 1440, plus a phone
- * pass over the core pages. Each theme's lanes are cut into small batches on one queue that four
+ * pass over the core pages. Each theme's lanes are cut into small batches on one queue that three
  * workers drain, so the tour fits its budget however the steps are spread across lanes.
  */
 async function runPagesTour(
