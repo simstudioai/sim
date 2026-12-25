@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Badge,
   ChipInput,
@@ -58,9 +58,12 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
   const [saveError, setSaveError] = useState<string | null>(null)
   const [showUnsavedChangesAlert, setShowUnsavedChangesAlert] = useState(false)
 
-  const initialDescriptionRef = useRef('')
-  const initialParamDescriptionsRef = useRef<Record<string, string>>({})
-  const initialAccessModeRef = useRef<'api_key' | 'public'>('api_key')
+  const [initialDescription, setInitialDescription] = useState('')
+  const [initialParamDescriptions, setInitialParamDescriptions] = useState<Record<string, string>>(
+    {}
+  )
+  const [initialAccessMode, setInitialAccessMode] = useState<'api_key' | 'public'>('api_key')
+  const [accessModeSeeded, setAccessModeSeeded] = useState(false)
 
   const starterBlockId = useMemo(() => {
     for (const [blockId, block] of Object.entries(blocks)) {
@@ -85,15 +88,17 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
     return normalizeInputFormatValue(blockValue) as NormalizedField[]
   }, [starterBlockId, subBlockValues, blocks])
 
-  const accessModeInitializedRef = useRef(false)
-
-  useEffect(() => {
+  // Seed the form each time the modal opens, never on a later refetch or store change,
+  // so in-progress edits survive. Access mode waits for the deployment info.
+  const [prevOpen, setPrevOpen] = useState(false)
+  if (prevOpen !== open) {
+    setPrevOpen(open)
     if (open) {
-      const initialDescription =
+      const seededDescription =
         getMeaningfulWorkflowDescription(workflowMetadata?.description, workflowMetadata?.name) ??
         ''
-      setDescription(initialDescription)
-      initialDescriptionRef.current = initialDescription
+      setDescription(seededDescription)
+      setInitialDescription(seededDescription)
 
       const descriptions: Record<string, string> = {}
       for (const field of inputFormat) {
@@ -102,34 +107,27 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
         }
       }
       setParamDescriptions(descriptions)
-      initialParamDescriptionsRef.current = { ...descriptions }
+      setInitialParamDescriptions(descriptions)
 
       setSaveError(null)
-      accessModeInitializedRef.current = false
+      setAccessModeSeeded(false)
     }
-  }, [open, workflowMetadata, inputFormat])
+  }
+  if (open && deploymentData && !accessModeSeeded) {
+    const seededAccess = deploymentData.isPublicApi ? 'public' : 'api_key'
+    setAccessMode(seededAccess)
+    setInitialAccessMode(seededAccess)
+    setAccessModeSeeded(true)
+  }
 
-  useEffect(() => {
-    if (open && deploymentData && !accessModeInitializedRef.current) {
-      const initialAccess = deploymentData.isPublicApi ? 'public' : 'api_key'
-      setAccessMode(initialAccess)
-      initialAccessModeRef.current = initialAccess
-      accessModeInitializedRef.current = true
-    }
-  }, [open, deploymentData])
-
-  const hasChanges = useMemo(() => {
-    if (description.trim() !== initialDescriptionRef.current.trim()) return true
-    if (accessMode !== initialAccessModeRef.current) return true
-
-    for (const field of inputFormat) {
-      const currentValue = (paramDescriptions[field.name] || '').trim()
-      const initialValue = (initialParamDescriptionsRef.current[field.name] || '').trim()
-      if (currentValue !== initialValue) return true
-    }
-
-    return false
-  }, [description, paramDescriptions, inputFormat, accessMode])
+  const hasChanges =
+    description.trim() !== initialDescription.trim() ||
+    accessMode !== initialAccessMode ||
+    inputFormat.some(
+      (field) =>
+        (paramDescriptions[field.name] || '').trim() !==
+        (initialParamDescriptions[field.name] || '').trim()
+    )
 
   const handleParamDescriptionChange = (fieldName: string, value: string) => {
     setParamDescriptions((prev) => ({
@@ -148,9 +146,9 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
 
   const handleDiscardChanges = () => {
     setShowUnsavedChangesAlert(false)
-    setDescription(initialDescriptionRef.current)
-    setParamDescriptions({ ...initialParamDescriptionsRef.current })
-    setAccessMode(initialAccessModeRef.current)
+    setDescription(initialDescription)
+    setParamDescriptions({ ...initialParamDescriptions })
+    setAccessMode(initialAccessMode)
     onOpenChange(false)
   }
 
@@ -165,7 +163,7 @@ export function ApiInfoModal({ open, onOpenChange, workflowId }: ApiInfoModalPro
     setIsSaving(true)
     setSaveError(null)
     try {
-      if (accessMode !== initialAccessModeRef.current) {
+      if (accessMode !== initialAccessMode) {
         await updatePublicApiMutation.mutateAsync({
           workflowId,
           isPublicApi: accessMode === 'public',
