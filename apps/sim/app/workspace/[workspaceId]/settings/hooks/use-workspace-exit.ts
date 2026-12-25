@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
 import { useSession } from '@/lib/auth/client'
@@ -20,10 +19,6 @@ export function useWorkspaceExit(workspaceId: string) {
   const { data: workspaces = [] } = useOrderedWorkspacesQuery()
   const deleteMutation = useDeleteWorkspace()
   const leaveMutation = useLeaveWorkspace()
-
-  /** Read after the navigation away, when this render's values are stale. */
-  const workspaceIdRef = useRef(workspaceId)
-  workspaceIdRef.current = workspaceId
 
   const nextWorkspaceId = workspaces.find((w) => w.id !== workspaceId)?.id
 
@@ -47,12 +42,18 @@ export function useWorkspaceExit(workspaceId: string) {
     } catch (error) {
       /**
        * A refused leave returns the user to where they were, unless they have moved on since.
-       * It pushes the path itself: the navigation away may still be in flight, and the rollback
-       * makes the left workspace active again.
+       * This page unmounted with the navigation away, so where they are is read from the browser:
+       * still in the left workspace, or on the next one's landing page, means they haven't moved.
+       * It pushes the path itself, since the navigation away may still be in flight, and the
+       * rollback makes the left workspace active again.
        */
       if (nextWorkspaceId) {
-        const currentId = workspaceIdRef.current
-        if (currentId === workspaceId || currentId === nextWorkspaceId) {
+        const here = window.location.pathname
+        const inLeft =
+          here === `/workspace/${workspaceId}` || here.startsWith(`/workspace/${workspaceId}/`)
+        const landed =
+          here === `/workspace/${nextWorkspaceId}` || here === `/workspace/${nextWorkspaceId}/home`
+        if (inLeft || landed) {
           switchToWorkspace(workspaceId)
           router.push(returnHref)
         }
