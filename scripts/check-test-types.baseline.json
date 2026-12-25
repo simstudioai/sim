@@ -2,9 +2,6 @@
   "apps/sim/app/(auth)/oauth/sign-in/route.test.ts": {
     "TS2554": 2
   },
-  "apps/sim/app/(interfaces)/chat/components/message/components/file-download.test.tsx": {
-    "TS2683": 1
-  },
   "apps/sim/app/(site)/credential-groups/enroll/[token]/page.test.tsx": {
     "TS2322": 1
   },

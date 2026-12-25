@@ -42,7 +42,7 @@ export default function ProductRootLayout({ children }: { children: ReactNode })
       </head>
       <body>
         <DesktopUpdateGate />
-        <AppAnalytics consentBanner={<ConsentBanner />}>
+        <AppAnalytics consentBanner={<ConsentBanner theme='system' />}>
           <ProductShell
             telemetry={
               <BrowserTelemetry disabled={isTelemetryDisabled()} consentRequired={isHosted} />

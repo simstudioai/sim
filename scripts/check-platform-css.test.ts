@@ -52,6 +52,7 @@ describe('findRouteReach', () => {
       put('packages/emcn-platform/src/surface.module.css', '.surface { color: red }')
       put('apps/sim/app/(product)/_lib/shell.tsx', 'export const Shell = () => null')
       put('apps/sim/app/(product)/page.tsx', `import '@/app/(product)/_lib/shell'`)
+      put('apps/sim/app/(deployed-chat)/page.tsx', `import '@/app/(product)/_lib/shell'`)
       put('apps/sim/app/(site)/page.tsx', `import '@/components/banner'`)
       put('apps/sim/components/banner.tsx', `import '@/app/(product)/_lib/shell'`)
       put('apps/sim/app/(auth)/layout.tsx', `import './auth.module.css'`)

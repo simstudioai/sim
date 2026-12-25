@@ -7,17 +7,22 @@ import styles from '@/app/(product)/_components/consent-banner/consent-banner.mo
 import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row'
 import { useConsentBanner } from '@/app/(product)/_lib/data/cookie-consent'
 
+interface ConsentBannerProps {
+  /** The page's own: a deployed chat is light whatever its visitor's device prefers. */
+  theme: 'system' | 'light'
+}
+
 /**
  * Hosted cookie consent on the product root: a non-modal card docked opposite the notification tray
  * that never dims or blocks the page. Customize expands the same card into the category switches.
  * Accept and reject carry the same weight, as GDPR requires.
  */
-export function ConsentBanner() {
+export function ConsentBanner({ theme }: ConsentBannerProps) {
   const { visible, expanded, allowedActions, categories, stage, customize, choose, save } =
     useConsentBanner()
   if (!visible) return null
   return (
-    <PlatformSurface theme='system'>
+    <PlatformSurface theme={theme}>
       <section
         aria-label='Cookie preferences'
         className={styles.banner}

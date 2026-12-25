@@ -121,6 +121,25 @@
   overflow-wrap: anywhere;
 }
 
+/* The files a reply returned: its pictures, then every file on a line of its own. */
+.replyFiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-icon);
+}
+.replyFileList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.replyImage {
+  justify-self: start;
+  max-inline-size: 100%;
+  max-block-size: var(--size-dialog);
+  border-radius: var(--radius-control);
+  object-fit: contain;
+}
+
 .options {
   display: flex;
   flex-wrap: wrap;

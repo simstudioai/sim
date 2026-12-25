@@ -3,7 +3,7 @@ import { LogoShell } from '@/app/_shell/logo-shell'
 import { InterfacesSupportFooter } from '@/app/(interfaces)/components/interfaces-shell/interfaces-support-footer'
 
 /**
- * Existing interface chrome for resume and chat availability states.
+ * Existing interface chrome for the resume pages.
  * Resource authentication gates use the independent AuthShell instead.
  */
 interface InterfacesShellProps {

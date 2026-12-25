@@ -12,6 +12,7 @@ on:
       - 'apps/sim/app/(product)/**'
       - '!apps/sim/app/(product)/_docs/**'
       - 'apps/sim/app/(product)/_docs/org-parity.md'
+      - 'apps/sim/app/(deployed-chat)/**'
       - 'apps/sim/scripts/platform-e2e/**'
       - 'apps/sim/proxy.ts'
       - 'apps/sim/next.config.ts'

@@ -6,6 +6,8 @@ import { ChatPanelTrigger } from '@/app/(product)/_components/chat/panel/chat-pa
 interface ChatFrameProps {
   /** Absent where the page around the chat names it already, which leaves out the title row. */
   title?: string
+  /** The page's own header, in place of the title row, as a deployed chat's names its owner. */
+  header?: ReactNode
   /** The thread: a chat's turns, or a search's result rows. */
   children: ReactNode
   /** The composer docked beneath the thread. */
@@ -32,6 +34,7 @@ interface ChatFrameProps {
  */
 export function ChatFrame({
   title,
+  header,
   children,
   composer,
   overlay,
@@ -45,7 +48,8 @@ export function ChatFrame({
 }: ChatFrameProps) {
   return (
     <div className={styles.chat} ref={containerRef} onKeyDown={onKeyDown}>
-      {title !== undefined && (
+      {header}
+      {!header && title !== undefined && (
         <header className={styles.header} data-desktop-drag=''>
           <h1 className={styles.title}>
             <OverflowText text={title}>{title}</OverflowText>

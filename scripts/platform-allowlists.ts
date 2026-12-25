@@ -335,6 +335,14 @@ const platformHostModules: ReasonedAllowlist = {
  * closure before adding it.
  */
 const seamHelpers: ReasonedAllowlist = {
+  ...granted(
+    "What a deployed chat's stream and file drop share with the server and the chat hook",
+    [
+      'components/agent-stream/tool-call-lifecycle',
+      'components/mothership-chat/user-input/hooks/use-file-drop',
+      'lib/core/utils/sse',
+    ]
+  ),
   ...granted('Saved-token expiry captions: pure date math the credential views show', [
     'lib/credentials/expiry-label',
   ]),

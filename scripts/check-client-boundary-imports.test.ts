@@ -6,7 +6,7 @@ describe('isDeploymentShapeSurface', () => {
     'app/(auth)/login/login-form.tsx',
     'app/_shell/providers/query-provider.tsx',
     'app/(site)/extension/_organization-conversation/use-organization-conversation.ts',
-    'app/(interfaces)/chat/page.tsx',
+    'app/(deployed-chat)/chat/page.tsx',
     'app/(product)/page.tsx',
     'app/(product)/_lib/shared/rows.ts',
     'components/settings/settings-guarded-link.tsx',

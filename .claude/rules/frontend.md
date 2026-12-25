@@ -2,6 +2,7 @@
 description: Frontend contract for the Platform, EMCN, the desktop renderer and legacy UI
 paths:
   - "apps/sim/app/(product)/**"
+  - "apps/sim/app/(deployed-chat)/**"
   - "apps/sim/app/(auth)/**"
   - "apps/sim/app/(site)/**"
   - "apps/sim/app/(interfaces)/**"

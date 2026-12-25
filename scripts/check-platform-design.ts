@@ -10,7 +10,11 @@ import {
   type PlatformAllowlists,
   staleAllowlistFindings,
 } from './platform-allowlists'
-import { ORGANIZATION_ROUTES, PRODUCT_ROUTES } from './platform-product-routes'
+import {
+  DEPLOYED_CHAT_ROUTES,
+  ORGANIZATION_ROUTES,
+  PRODUCT_ROUTES,
+} from './platform-product-routes'
 import { ruleDocumentation } from './platform-rule-docs'
 import {
   classifyPage,
@@ -297,6 +301,8 @@ const inRouteTree = (file: string) => file.startsWith(PRODUCT_ROUTES) && !inData
  * desktop and public-environment pieces the site's root layout loads, so it alone may import them.
  */
 const PRODUCT_ROOT_LAYOUT = `${PRODUCT_ROUTES}layout.tsx`
+/** Deployed chats compose the parts every product page shares, from a root of their own. */
+const inDeployedChat = (file: string) => file.startsWith(DEPLOYED_CHAT_ROUTES)
 /** `DirectoryBack`, the page-level way back, whose chip carries the back glyph. */
 const BACK_OWNER = `${PRODUCT_ROUTES}_components/resource-directory/resource-directory.tsx`
 /** The shared settings parts, where `SettingsSaveBar`, `SwitchRow` and `SettingsList` compose their primitives. */
@@ -410,7 +416,8 @@ function checkImport(file: string, specifier: string, dynamic = false, typesOnly
   if (targetOwner) {
     const dataContract =
       typesOnly && (file.startsWith('app/(product)/_fixtures/') || file.startsWith(dataSeam))
-    if (!file.startsWith(targetOwner) && !dataContract)
+    const sharedByDeployedChat = inDeployedChat(file) && targetOwner === PRODUCT_ROUTES
+    if (!file.startsWith(targetOwner) && !dataContract && !sharedByDeployedChat)
       report('private-composition', file, `Promote ${specifier} before using it outside its route`)
   }
   const inSeam = file.startsWith(dataSeam) || file.startsWith('app/(product)/_lib/shared/')
@@ -441,7 +448,7 @@ function checkImport(file: string, specifier: string, dynamic = false, typesOnly
     )
   if (
     (target &&
-      ((inPlatformTree(target) && !inPlatform) ||
+      ((inPlatformTree(target) && !inPlatform && !inDeployedChat(file)) ||
         (inPlatform &&
           !inPlatformTree(target) &&
           !isSystem(target) &&

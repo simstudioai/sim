@@ -7,6 +7,7 @@ import { AssistantReview } from '@/app/(product)/_components/chat/cards/assistan
 import { heldTools, LaneActivity } from '@/app/(product)/_components/chat/message/lane-activity'
 import styles from '@/app/(product)/_components/chat/message/message.module.css'
 import { MessageSegments } from '@/app/(product)/_components/chat/message/message-segments'
+import { ReplyFiles } from '@/app/(product)/_components/chat/message/reply-files'
 import { ResponseActions } from '@/app/(product)/_components/chat/message/response-actions'
 import { RunSummary } from '@/app/(product)/_components/chat/message/run-summary'
 import { ToolCall, ToolInteraction } from '@/app/(product)/_components/chat/message/tool-activity'
@@ -74,6 +75,8 @@ function ResponsePart({ part }: { part: PlatformPart }) {
       return heldTools(part.lane).map((tool) => <ToolInteraction key={tool.id} tool={tool} />)
     case 'task':
       return <p className={styles.status}>{part.title}</p>
+    case 'files':
+      return <ReplyFiles files={part.files} />
     case 'stopped':
       return <p className={styles.status}>Stopped by you</p>
     case 'activity':
@@ -98,18 +101,20 @@ export function ResponseMessage({ turn, startedAt }: ResponseMessageProps) {
       tabIndex={review ? -1 : undefined}
     >
       <div className={styles.lines}>
-        <RunSummary
-          running={state === 'running'}
-          startedAt={startedAt}
-          endedAt={turn.sentAt}
-          initiallyOpen={parts.some(
-            (part) =>
-              (part.kind === 'activity' && part.initiallyOpen) ||
-              (part.kind === 'lane' && part.lane.running)
-          )}
-        >
-          {activity.length > 0 && activity}
-        </RunSummary>
+        {!turn.greeting && (
+          <RunSummary
+            running={state === 'running'}
+            startedAt={startedAt}
+            endedAt={turn.sentAt}
+            initiallyOpen={parts.some(
+              (part) =>
+                (part.kind === 'activity' && part.initiallyOpen) ||
+                (part.kind === 'lane' && part.lane.running)
+            )}
+          >
+            {activity.length > 0 && activity}
+          </RunSummary>
+        )}
         {parts.map((part) => (
           <ResponsePart key={part.id} part={part} />
         ))}
@@ -121,7 +126,11 @@ export function ResponseMessage({ turn, startedAt }: ResponseMessageProps) {
         )}
         {state === 'failed' && (
           <>
-            {failure && <p className={styles.paragraph}>{failure}</p>}
+            {failure && (
+              <p className={styles.paragraph} role='status'>
+                {failure}
+              </p>
+            )}
             {retry && (
               <PageOverflow>
                 <Button size='sm' iconLeft='I065' onClick={() => retry(turn.id)}>

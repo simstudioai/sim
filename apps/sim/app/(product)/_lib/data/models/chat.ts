@@ -92,6 +92,20 @@ export interface PlatformCredentialSubmission {
   skipped: readonly string[]
 }
 
+/** A file a reply returned, with whichever way of reaching it the reply gave. */
+export interface ReplyFile {
+  id: string
+  name: string
+  /** Its size, as its row says it. */
+  detail: string
+  url: string
+  /** Its storage key, when it is stored here. */
+  key: string
+  type: string
+  context?: string
+  base64?: string
+}
+
 export type PlatformPart =
   | {
       kind: 'prose'
@@ -112,6 +126,7 @@ export type PlatformPart =
   | { kind: 'approval'; id: string; tool: PlatformTool }
   | { kind: 'lane'; id: string; lane: PlatformLane }
   | { kind: 'task'; id: string; title: string }
+  | { kind: 'files'; id: string; files: readonly ReplyFile[] }
   | { kind: 'stopped'; id: string }
 
 type PlatformTurnState = 'complete' | 'running' | 'failed' | 'stopped'
@@ -138,6 +153,8 @@ export type PlatformTurn =
       id: string
       state: PlatformTurnState
       parts: readonly PlatformPart[]
+      /** Said before anyone asked, as a deployed chat's welcome is: it ran nothing, so it has no run. */
+      greeting?: boolean
       /** Markdown a reader gets from Copy. */
       copyText: string
       sentAt?: number

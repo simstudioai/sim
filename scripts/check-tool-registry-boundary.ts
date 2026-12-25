@@ -50,7 +50,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PRODUCT_ROUTES } from './platform-product-routes'
+import { DEPLOYED_CHAT_ROUTES, PRODUCT_ROUTES } from './platform-product-routes'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
@@ -163,6 +163,11 @@ const ENTRY_SOURCES: readonly EntrySource[] = [
     root: PRODUCT_ROUTES,
     matches: isWorkspaceEntry,
     reason: 'client-reachable product route convention entries',
+  },
+  {
+    root: DEPLOYED_CHAT_ROUTES,
+    matches: isWorkspaceEntry,
+    reason: 'deployed chats, which anyone with the link loads',
   },
   {
     root: 'app/api/v2/blocks',

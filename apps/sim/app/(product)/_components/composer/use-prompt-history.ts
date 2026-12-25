@@ -1,12 +1,22 @@
 'use client'
 
 import { type KeyboardEvent, type RefObject, useLayoutEffect, useRef } from 'react'
+import type { PlatformTurn } from '@/app/(product)/_lib/data/models/chat'
 import type { ComposerController, ComposerDraft } from '@/app/(product)/_lib/data/models/composer'
 
 /** A message the person sent earlier in this conversation. */
 export interface PromptHistoryEntry {
   id: string
   draft: ComposerDraft
+}
+
+/** The messages a person sent in this conversation, oldest first, for the composer to recall. */
+export function promptHistory(turns: readonly PlatformTurn[]): PromptHistoryEntry[] {
+  return turns.flatMap((turn) =>
+    turn.role === 'user' && (turn.prompt.text || turn.prompt.attachments.length)
+      ? [{ id: turn.id, draft: turn.prompt }]
+      : []
+  )
 }
 
 interface HistoryPosition {
@@ -26,7 +36,7 @@ function draftSignature({ text, attachments }: ComposerDraft): string {
  * Down past the newest message empties the draft again.
  */
 export function usePromptHistory(
-  composer: ComposerController,
+  composer: Pick<ComposerController, 'draft' | 'restore' | 'clear'>,
   entries: readonly PromptHistoryEntry[] | undefined,
   editor: RefObject<HTMLTextAreaElement | null>
 ) {

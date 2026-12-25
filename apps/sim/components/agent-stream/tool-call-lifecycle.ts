@@ -107,11 +107,3 @@ export function snapshotToolCalls<T extends AgentStreamToolCall>(
   if (order.length === 0) return undefined
   return order.map((key) => map.get(key)).filter((tool): tool is T => Boolean(tool))
 }
-
-/** True while any chip is still running. */
-export function anyToolCallRunning<T extends AgentStreamToolCall>(map: Map<string, T>): boolean {
-  for (const tool of map.values()) {
-    if (tool.status === 'running') return true
-  }
-  return false
-}

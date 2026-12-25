@@ -1,14 +1,15 @@
 #!/usr/bin/env bun
 /**
  * Keeps the design system's CSS on the pages built for it. The Platform's product routes
- * (`PRODUCT_ROUTES`) have their own root layout, so their stylesheets never share a document with
- * the site's; within each root, Next keeps route CSS loaded after client navigation, so one global
- * rule from a page keeps applying on every page the viewer opens afterwards. Two rules hold that line:
+ * (`PRODUCT_ROUTES`) and deployed chats (`DEPLOYED_CHAT_ROUTES`) each have their own root layout,
+ * so their stylesheets never share a document with the site's; within each root, Next keeps route
+ * CSS loaded after client navigation, so one global rule from a page keeps applying on every page
+ * the viewer opens afterwards. Two rules hold that line:
  *
  * - `module-escape`: every rule in a product, Platform or shared EMCN CSS Module needs a local
  *   (hashed) class, and nothing may opt out through `:global`. A top-level `@layer components` block
  *   may join the existing layer; layer-order statements and new layers remain forbidden.
- * - `route-reach`: only the product routes may load the design system. No other Next entry (the
+ * - `route-reach`: only those routes may load the design system. No other Next entry (the
  *   site's pages, auth, the extension's panel) may reach the product's code (`PRODUCT_ROUTES`, its
  *   `_lib`, `_components` and `_styles` included) or `packages/emcn-platform` through any import,
  *   static or dynamic. Dynamic counts because Next attaches a dynamically imported module's CSS to
@@ -23,7 +24,7 @@ import path from 'node:path'
 import ts from '@typescript/typescript6'
 import postcss, { type AcceptedPlugin, type AtRule } from 'postcss'
 import { emcnPackages, resolveEmcnImport } from './emcn-packages'
-import { PRODUCT_ROUTES } from './platform-product-routes'
+import { DEPLOYED_CHAT_ROUTES, PRODUCT_ROUTES } from './platform-product-routes'
 import { ruleDocumentation } from './platform-rule-docs'
 import { listRepoFiles } from './repo-files'
 
@@ -121,7 +122,7 @@ function cssImports(css: string): string[] {
 export function findRouteReach(root = ROOT): Finding[] {
   const app = path.join(root, 'apps/sim')
   const packages = emcnPackages(root)
-  const product = path.join(app, PRODUCT_ROUTES)
+  const allowed = [PRODUCT_ROUTES, DEPLOYED_CHAT_ROUTES].map((routes) => path.join(app, routes))
   const insidePlatform = (file: string) =>
     [path.resolve(app, PRODUCT_ROUTES), path.join(root, 'packages/emcn-platform/src')].some(
       (directory) => file.startsWith(`${directory}${path.sep}`)
@@ -181,7 +182,7 @@ export function findRouteReach(root = ROOT): Finding[] {
     const isNextEntry =
       relative.startsWith(`app${path.sep}`) && NEXT_ENTRY.test(path.basename(file))
     if (!isNextEntry && !ROOT_ENTRIES.includes(relative)) continue
-    if (file.startsWith(product) || !nextStep.has(file)) continue
+    if (allowed.some((routes) => file.startsWith(routes)) || !nextStep.has(file)) continue
     const chain = [relative]
     for (let step = nextStep.get(file); step; step = nextStep.get(step)) {
       chain.push(path.relative(app, step))
@@ -229,6 +230,6 @@ if (import.meta.main) {
     process.exit(1)
   }
   process.stdout.write(
-    `check:platform-css ok: ${modules.length} CSS Modules hashed, only product routes reach the design system\n`
+    `check:platform-css ok: ${modules.length} CSS Modules hashed, only product and deployed chat routes reach the design system\n`
   )
 }
