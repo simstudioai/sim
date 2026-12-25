@@ -127,7 +127,7 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
     },
     {
       id: 'search-slack',
-      label: 'Search in Slack',
+      label: 'Sim Search in Slack',
       uiSection: 'search-slack',
       userSetup: 'Slack installation requires its OAuth setup UI.',
     },

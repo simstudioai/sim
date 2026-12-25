@@ -63,12 +63,8 @@ export function WorkspaceGeneral() {
       <ChipConfirmModal
         open={isLeaveOpen}
         onOpenChange={setIsLeaveOpen}
-        title='Leave workspace'
-        text={[
-          'You lose access to every workflow and all data in ',
-          { text: exitName, bold: true },
-          '. This cannot be undone',
-        ]}
+        title={`Leave ${exitName}`}
+        text='You lose access to its workflows and data'
         confirm={{ label: 'Leave workspace', onClick: leaveWorkspace, pendingLabel: 'Leaving…' }}
       />
 
@@ -132,7 +128,43 @@ export function WorkspaceGeneral() {
 
   return (
     <>
-      <SettingsPanel>
+      <SettingsPanel
+        actions={[
+          ...(canLeave
+            ? [
+                {
+                  id: 'leave',
+                  label: 'Leave workspace',
+                  icon: LogOut,
+                  destructive: true,
+                  onSelect: () => {
+                    setExitName(workspace.name)
+                    setIsLeaveOpen(true)
+                  },
+                },
+              ]
+            : []),
+          ...(canDelete
+            ? [
+                {
+                  id: 'delete',
+                  label: 'Delete workspace',
+                  icon: Trash,
+                  destructive: true,
+                  disabled: isOnlyWorkspace,
+                  disabledReason: isOnlyWorkspace
+                    ? "Your only workspace can't be deleted"
+                    : undefined,
+                  onSelect: () => {
+                    setExitName(workspace.name)
+                    setDeleteConfirmation('')
+                    setIsDeleteOpen(true)
+                  },
+                },
+              ]
+            : []),
+        ]}
+      >
         <SettingsSection label='Workspace'>
           <SettingsRow label='Logo'>
             {canManage ? (
@@ -204,43 +236,6 @@ export function WorkspaceGeneral() {
               />
             )}
           </SettingsRow>
-
-          {canLeave && (
-            <SettingsRow label='Leave workspace'>
-              <Chip
-                variant='border-shadow'
-                destructiveHover
-                leftIcon={LogOut}
-                onClick={() => {
-                  setExitName(workspace.name)
-                  setIsLeaveOpen(true)
-                }}
-              >
-                Leave
-              </Chip>
-            </SettingsRow>
-          )}
-
-          {canDelete && (
-            <SettingsRow label='Delete workspace'>
-              <Chip
-                variant='border-shadow'
-                destructiveHover
-                leftIcon={Trash}
-                disabled={isOnlyWorkspace}
-                disabledReason={
-                  isOnlyWorkspace ? "Your only workspace can't be deleted" : undefined
-                }
-                onClick={() => {
-                  setExitName(workspace.name)
-                  setDeleteConfirmation('')
-                  setIsDeleteOpen(true)
-                }}
-              >
-                Delete
-              </Chip>
-            </SettingsRow>
-          )}
         </SettingsSection>
       </SettingsPanel>
 

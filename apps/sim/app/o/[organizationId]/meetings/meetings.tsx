@@ -23,7 +23,11 @@ import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-mee
 import { formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingContextMenu } from '@/app/o/[organizationId]/meetings/meeting-context-menu'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
-import { meetingsParsers, meetingsUrlKeys } from '@/app/o/[organizationId]/meetings/search-params'
+import {
+  meetingsParsers,
+  meetingsUrlKeys,
+  serializeMeetingsView,
+} from '@/app/o/[organizationId]/meetings/search-params'
 import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/share-meeting-modal'
 import { useRecordMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import {
@@ -119,7 +123,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
   const canManageMenuMeeting =
     menuMeeting !== undefined && view === 'mine' && !isRecording(menuMeeting.status)
   const baseRows: ResourceRow[] = useMemo(() => {
-    const { meeting: meetingHref } = organizationRoutes(organizationId)
+    const { meeting: meetingPath } = organizationRoutes(organizationId)
     return (pages ?? []).flatMap((page) =>
       page.meetings.map((meeting) => ({
         id: meeting.id,
@@ -129,7 +133,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
             content:
               view === 'deleted' ? undefined : (
                 <Link
-                  href={meetingHref(meeting.id)}
+                  href={serializeMeetingsView(meetingPath(meeting.id), { view, search: query })}
                   prefetch={false}
                   onClick={(event) => event.stopPropagation()}
                   className={cn(
@@ -166,7 +170,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
         },
       }))
     )
-  }, [pages, organizationId, view])
+  }, [pages, organizationId, view, query])
   /** Layered on {@link baseRows}, so a keystroke in the rename field rebuilds one cell. */
   const rows: ResourceRow[] = useMemo(() => {
     if (!listRename.editingId) return baseRows
@@ -234,7 +238,13 @@ export function Meetings({ organizationId }: MeetingsProps) {
         onRowClick={
           view === 'deleted'
             ? undefined
-            : (meetingId) => router.push(organizationRoutes(organizationId).meeting(meetingId))
+            : (meetingId) =>
+                router.push(
+                  serializeMeetingsView(organizationRoutes(organizationId).meeting(meetingId), {
+                    view,
+                    search: query,
+                  })
+                )
         }
         onRowContextMenu={
           view === 'deleted'

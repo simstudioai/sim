@@ -22,6 +22,7 @@ export const GET = defineInternalJsonRoute({
   errorPolicy: internalOrchestrationErrorPolicy,
   mapInput: ({ params }) => ({ organizationId: params.id }),
   useCase: listSearchHistory,
+  present: (history) => ({ ...history, queries: [] }),
   staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
 })
 export const POST = defineInternalJsonRoute({

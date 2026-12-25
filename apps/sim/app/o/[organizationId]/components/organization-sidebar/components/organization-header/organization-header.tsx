@@ -18,6 +18,7 @@ import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { getOrganizationSettingsHref } from '@/components/settings/navigation'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { toastError } from '@/lib/api/client/error-toast'
+import { countLabel } from '@/lib/core/utils/count-label'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { LOGO_ACCEPT_ATTRIBUTE } from '@/lib/uploads/client/logo-file'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
@@ -229,7 +230,7 @@ export function OrganizationHeader({
                 <OverflowText label={organizationName} />
               )}
               <span className='text-caption leading-4.5 text-[var(--text-muted)]'>
-                {memberCount} {memberCount === 1 ? 'person' : 'people'}
+                {countLabel(memberCount, 'person', 'people')}
               </span>
             </div>
             {canInviteMembers && (
