@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
@@ -84,20 +84,22 @@ export function ForkWorkspaceModal({
   const [defaulted, setDefaulted] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
+  // Each open starts from the source's name and, once resources load, every resource
+  // selected; later refetches leave the user's choices alone.
+  const [prevOpen, setPrevOpen] = useState(false)
+  if (prevOpen !== open) {
+    setPrevOpen(open)
     if (open) {
       setName(`${sourceWorkspaceName} (fork)`)
       setSelected(emptySelection())
       setDefaulted(false)
       setError(null)
     }
-  }, [open, sourceWorkspaceName])
-
-  useEffect(() => {
-    if (!open || !resources.data || defaulted) return
+  }
+  if (open && resources.data && !defaulted) {
     setDefaulted(true)
     setSelected(fullSelection(resources.data))
-  }, [open, resources.data, defaulted])
+  }
 
   const isForking = forkWorkspace.isPending
 

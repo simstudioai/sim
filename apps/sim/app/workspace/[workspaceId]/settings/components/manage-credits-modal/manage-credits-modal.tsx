@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
@@ -58,19 +58,22 @@ export function ManageCreditsModal({
   const [error, setError] = useState<string | null>(null)
   // Seed the draft from server data only until the admin starts typing, so a
   // background refetch (window focus, post-save invalidation) can't clobber an
-  // in-progress edit. Reset when the modal closes.
-  const hasEditedRef = useRef(false)
-
-  useEffect(() => {
+  // in-progress edit. Closing forgets both, so the next open seeds again.
+  const [hasEdited, setHasEdited] = useState(false)
+  const [seededFrom, setSeededFrom] = useState<typeof data>(undefined)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (prevOpen !== open) {
+    setPrevOpen(open)
     if (!open) {
-      hasEditedRef.current = false
-      return
+      setHasEdited(false)
+      setSeededFrom(undefined)
     }
-    if (data && !hasEditedRef.current) {
-      setDraft(typeof data.memberCreditLimit === 'number' ? String(data.memberCreditLimit) : '')
-      setError(null)
-    }
-  }, [open, data])
+  }
+  if (open && data && !hasEdited && seededFrom !== data) {
+    setSeededFrom(data)
+    setDraft(typeof data.memberCreditLimit === 'number' ? String(data.memberCreditLimit) : '')
+    setError(null)
+  }
 
   const trimmed = draft.trim()
   const parsedLimit = trimmed === '' ? null : Number(trimmed)
@@ -146,7 +149,7 @@ export function ManageCreditsModal({
           title='Credit limit'
           value={draft}
           onChange={(value) => {
-            hasEditedRef.current = true
+            setHasEdited(true)
             setDraft(value)
           }}
           placeholder={

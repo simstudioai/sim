@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
@@ -92,14 +92,13 @@ export function useUpgradeState({
 
   const isLegacyPlan = subscription.plan === 'pro' || subscription.plan === 'team'
 
-  /**
-   * Keeps the toggle aligned when the host context refreshes after a plan change.
-   */
-  useEffect(() => {
-    if (subscription.isPaid) {
-      setIsAnnual(ownerBilling.billingInterval === 'year')
-    }
-  }, [ownerBilling.billingInterval, subscription.isPaid])
+  // Keep the toggle aligned when the host context refreshes after a plan change.
+  const billedPeriod = `${ownerBilling.isPaid}:${ownerBilling.billingInterval}`
+  const [prevBilledPeriod, setPrevBilledPeriod] = useState(billedPeriod)
+  if (prevBilledPeriod !== billedPeriod) {
+    setPrevBilledPeriod(billedPeriod)
+    if (ownerBilling.isPaid) setIsAnnual(ownerBilling.billingInterval === 'year')
+  }
 
   /**
    * A non-redirect plan switch settles server-side immediately, so every read that
