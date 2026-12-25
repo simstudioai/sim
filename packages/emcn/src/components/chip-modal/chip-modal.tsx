@@ -432,7 +432,7 @@ const ChipModalBody = React.forwardRef<HTMLDivElement, ChipModalBodyProps>(
         'flex min-h-0 flex-1 flex-col',
         fullBleed
           ? 'mt-6 overflow-hidden'
-          : 'gap-5 overflow-x-hidden overflow-y-auto px-4 pt-6 pb-6',
+          : 'gap-5 overflow-x-hidden overflow-y-auto px-4 pt-6 pb-6 [[data-chip-modal-tabs]+&]:pt-5',
         className
       )}
       {...props}
@@ -441,6 +441,23 @@ const ChipModalBody = React.forwardRef<HTMLDivElement, ChipModalBodyProps>(
 )
 
 ChipModalBody.displayName = 'ChipModalBody'
+
+/**
+ * A tabbed dialog's tab row, between the header and {@link ChipModalBody}. It stays put while
+ * only the active tab's panel scrolls, and sits on the body's text edge.
+ */
+const ChipModalTabs = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div
+      ref={ref}
+      data-chip-modal-tabs=''
+      className={cn('flex min-w-0 shrink-0 items-center gap-2 px-4 pt-6', className)}
+      {...props}
+    />
+  )
+)
+
+ChipModalTabs.displayName = 'ChipModalTabs'
 
 /**
  * Option entry for the `dropdown` branch of {@link ChipModalField}. Aliases the
@@ -1809,6 +1826,7 @@ export {
   ChipConfirmModal,
   ChipModal,
   ChipModalBody,
+  ChipModalTabs,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,

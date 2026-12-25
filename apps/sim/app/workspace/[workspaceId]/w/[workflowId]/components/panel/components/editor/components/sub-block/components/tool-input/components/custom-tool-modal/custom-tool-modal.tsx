@@ -7,6 +7,7 @@ import {
   ChipModalBody,
   ChipModalFooter,
   ChipModalHeader,
+  ChipModalTabs,
   ChipSwitch,
   FieldError,
 } from '@sim/emcn'
@@ -291,18 +292,17 @@ export function CustomToolModal({
           caret-positioned element inside the editor wrapper, so the menus track
           the caret as the body scrolls.
         */}
-        <ChipModalBody className='gap-2 px-4'>
-          <div className='flex min-h-6 min-w-0 items-center gap-2'>
-            <ChipSwitch
-              className='shrink-0'
-              options={TOOL_TABS}
-              aria-label='Tool section'
-              value={activeSection}
-              onChange={setActiveSection}
-            />
-            <FieldError className='min-w-0 truncate'>{activeError}</FieldError>
-          </div>
-
+        <ChipModalTabs className='min-h-6'>
+          <ChipSwitch
+            className='shrink-0'
+            options={TOOL_TABS}
+            aria-label='Tool section'
+            value={activeSection}
+            onChange={setActiveSection}
+          />
+          <FieldError className='min-w-0 truncate'>{activeError}</FieldError>
+        </ChipModalTabs>
+        <ChipModalBody className='gap-2'>
           {activeSection === 'schema' && (
             <CustomToolSchemaField
               value={jsonSchema}

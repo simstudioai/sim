@@ -5,7 +5,6 @@ import {
   buildSubBlockValues,
   isSubBlockFeatureEnabled,
   isSubBlockHidden,
-  isSubBlockShownInEditor,
   isSubBlockVisibleForMode,
   isSubBlockVisibleForTriggerMode,
   isToolInputOnlySubBlock,
@@ -42,6 +41,9 @@ export function useEditorSubblockLayout(
 ) {
   const blockDataFromStore = useWorkflowStore(
     useCallback((state) => state.blocks?.[blockId]?.data, [blockId])
+  )
+  const storedAdvancedMode = useWorkflowStore(
+    useCallback((state) => Boolean(state.blocks?.[blockId]?.advancedMode), [blockId])
   )
   const { isCapabilityAllowed } = usePermissionConfig()
 
@@ -123,19 +125,19 @@ export function useEditorSubblockLayout(
         return false
       }
 
-      // Additional fields only reveals more fields: a basic field outside a basic/advanced pair
-      // stays, since opening the section writes nothing to the block's advanced mode.
-      const shownByMode =
-        block.mode === 'basic'
-          ? isSubBlockShownInEditor(block, canonicalIndex, rawValues, canonicalModeOverrides)
-          : isSubBlockVisibleForMode(
-              block,
-              effectiveAdvanced,
-              canonicalIndex,
-              rawValues,
-              canonicalModeOverrides
-            )
-      if (!shownByMode) return false
+      // Additional fields only reveals advanced fields. A basic field outside a basic/advanced
+      // pair follows the block's stored advanced mode, as the serializer does when it runs.
+      if (
+        !isSubBlockVisibleForMode(
+          block,
+          block.mode === 'basic' ? storedAdvancedMode : effectiveAdvanced,
+          canonicalIndex,
+          rawValues,
+          canonicalModeOverrides
+        )
+      ) {
+        return false
+      }
 
       // If there's no condition, the block should be shown
       if (!block.condition) return true
@@ -150,6 +152,7 @@ export function useEditorSubblockLayout(
     config.category,
     blockId,
     displayAdvancedMode,
+    storedAdvancedMode,
     displayTriggerMode,
     blockSubBlockValues,
     activeWorkflowId,
