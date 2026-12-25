@@ -101,7 +101,6 @@ export function LinkTable({ rows, onTick, endLabel, isReadOnly = false }: LinkTa
               <CheckboxRow
                 id={`glean-link-${id}`}
                 size='sm'
-                alignStart
                 aria-label={`Add ${name}`}
                 checked={isTicked}
                 disabled={isReadOnly}

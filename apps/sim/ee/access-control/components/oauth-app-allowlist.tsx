@@ -173,7 +173,6 @@ function AppCheckbox({
   return (
     <CheckboxRow
       id={id}
-      alignStart
       className={indented ? 'pl-8' : undefined}
       aria-labelledby={`${id}-label`}
       aria-describedby={description ? `${id}-note` : undefined}

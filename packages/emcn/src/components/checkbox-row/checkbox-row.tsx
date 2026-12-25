@@ -22,8 +22,6 @@ interface CheckboxRowProps extends Pick<
   children: ReactNode
   /** Controls after the label that act on their own, such as a disclosure button. */
   trailing?: ReactNode
-  /** Top-align the box with the first line, for a label over a second line. */
-  alignStart?: boolean
   /** Layout only, such as an indent. */
   className?: string
 }
@@ -31,17 +29,12 @@ interface CheckboxRowProps extends Pick<
 /**
  * The one checkbox list row: a 30px row whose label toggles the box, with the row hover tint and
  * 8px between the box, any mark and the label. Controls in `trailing` sit outside the label.
+ * The box sits in a 20px band at the top of the label, so it centres on a one-line label and
+ * stays on the first line when the label runs to two.
  * The label is the hit area, so the box drops its own enlarged one, which would reach into the
  * next row of a gapless stack.
  */
-export function CheckboxRow({
-  id,
-  children,
-  trailing,
-  alignStart = false,
-  className,
-  ...checkbox
-}: CheckboxRowProps) {
+export function CheckboxRow({ id, children, trailing, className, ...checkbox }: CheckboxRowProps) {
   return (
     <div
       className={cn(
@@ -51,12 +44,11 @@ export function CheckboxRow({
     >
       <label
         htmlFor={id}
-        className={cn(
-          'flex min-w-0 flex-1 cursor-pointer gap-2 self-stretch py-1.25',
-          alignStart ? 'items-start' : 'items-center'
-        )}
+        className='flex min-w-0 flex-1 cursor-pointer items-center gap-2 self-stretch py-1.25'
       >
-        <Checkbox id={id} className={cn('before:hidden', alignStart && 'mt-0.5')} {...checkbox} />
+        <span className='flex h-5 shrink-0 items-center self-start'>
+          <Checkbox id={id} className='before:hidden' {...checkbox} />
+        </span>
         {children}
       </label>
       {trailing}

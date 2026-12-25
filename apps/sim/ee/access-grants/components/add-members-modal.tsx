@@ -177,11 +177,12 @@ export function AddMembersModal({
                         <CheckboxRow
                           key={member.userId}
                           id={`add-member-${member.userId}`}
-                          alignStart
                           checked={selected.has(member.userId)}
                           onCheckedChange={() => handleToggleMember(member)}
                         >
-                          <Avatar size='xs' name={name} src={member.user.image} aria-hidden />
+                          <span className='flex h-5 shrink-0 items-center self-start'>
+                            <Avatar size='xs' name={name} src={member.user.image} aria-hidden />
+                          </span>
                           <div className='min-w-0 flex-1'>
                             <OverflowText
                               label={name}
