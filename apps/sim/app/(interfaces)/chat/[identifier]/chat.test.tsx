@@ -14,6 +14,7 @@ vi.mock('@/hooks/queries/chats', () => ({
 vi.mock('@/ee/sso/components/sso-auth', () => ({ default: () => null }))
 
 import ChatClient from '@/app/(interfaces)/chat/[identifier]/chat'
+import { CHAT_ERROR_MESSAGES, CHAT_REFUSAL_MESSAGES } from '@/app/(interfaces)/chat/constants'
 
 let container: HTMLDivElement
 let root: Root
@@ -68,17 +69,19 @@ describe('sending a public chat message', () => {
       name: 'the server refuses it',
       respond: () =>
         Promise.resolve(Response.json({ error: 'Owner plan limit reached' }, { status: 402 })),
+      notice: CHAT_REFUSAL_MESSAGES[402],
     },
     {
       name: 'the connection fails',
       respond: () => Promise.reject(new TypeError('Failed to fetch')),
+      notice: CHAT_ERROR_MESSAGES.CONNECTION_FAILED,
     },
-  ])('explains itself and keeps the message when $name', async ({ respond }) => {
+  ])('explains itself and keeps the message when $name', async ({ respond, notice }) => {
     fetchMock.mockImplementation(respond)
     await type('Where is my order?')
     await pressEnter()
 
-    expect(container.querySelector('[role="status"]')).not.toBeNull()
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(notice)
     expect(input().value).toBe('Where is my order?')
   })
 

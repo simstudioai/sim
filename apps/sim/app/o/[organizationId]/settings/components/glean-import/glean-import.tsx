@@ -259,9 +259,15 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   /** On the report, only another run finds out whether this is the right person now. */
   const canRetryRun = canStart && (run?.error !== 'different_glean_person' || screen === 'report')
   const failedRunId = runError && state.enabled ? run?.id : undefined
-  // A failed run is a notification, raised once per run.
+  /** The run this visit saw going: only its failure is news, not one from before the visit. */
+  const watchedRunIdRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!failedRunId || !runError) return
+    if (isGoing && run) {
+      watchedRunIdRef.current = run.id
+      return
+    }
+    if (!failedRunId || !runError || failedRunId !== watchedRunIdRef.current) return
+    watchedRunIdRef.current = null
     toast.error(runError, {
       id: `glean-import-run:${failedRunId}`,
       action: canRetryRun
@@ -272,7 +278,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
           }
         : undefined,
     })
-  }, [failedRunId])
+  }, [isGoing, run?.id, failedRunId])
   const notices = (
     <>
       {!isReportMissing && <RefreshFailed queries={loads} />}

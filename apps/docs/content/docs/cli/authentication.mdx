@@ -88,7 +88,7 @@ Waiting for approval…
 ```
 
 <Callout type="warn">
-Compare the pairing code in the browser with your terminal before approving. This binds the approval to your terminal. Pairing creates a permanent personal key; revoke it in **Settings → Sim API keys** when you no longer need it.
+Compare the pairing code in the browser with your terminal before approving. This binds the approval to your terminal. Pairing creates a permanent personal key; revoke it in **Settings → Personal API keys** when you no longer need it.
 </Callout>
 
 `--read-only` and `--callback-port` are OAuth-only. Combining either with pairing stops login instead of silently ignoring the option.
@@ -145,7 +145,7 @@ For exit 1, inspect the endpoint and workspace before signing in again. A valid 
 
 ## Authenticating CI
 
-Create a key under **Settings → Sim API keys**, then store it in your CI secret manager. Supply the key and workspace without running login:
+Create a key under **Settings → Personal API keys** (or a workspace key in the workspace's **Settings → API keys**), then store it in your CI secret manager. Supply the key and workspace without running login:
 
 ```bash
 export SIM_API_KEY="sim_…"
@@ -262,7 +262,7 @@ For OAuth, logout revokes that login's complete token family before clearing it 
 A workspace profile cannot remove its shared login. Remove only that local profile with `sim logout --all --profile <name>`, or log out of its authentication profile. Deleting an authentication profile entirely is refused while workspace profiles still reference it.
 
 <Callout type="warn">
-For API-key authentication, `sim logout` removes the local key but does not revoke it. Revoke the personal key under **Settings → Sim API keys**.
+For API-key authentication, `sim logout` removes the local key but does not revoke it. Revoke the personal key under **Settings → Personal API keys**.
 </Callout>
 
 ## Organization audit logs

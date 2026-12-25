@@ -23,8 +23,8 @@ To stop personal keys working in a workspace, restrict **Personal API Keys** in 
 
 ## Create and store a key [#generating-api-keys]
 
-1. Open **Settings → Sim API keys** and select **Create API key**.
-2. Choose the **Key type**, **Personal** or **Workspace**, and enter a name. If **Scopes** is shown, choose [what a personal key can do](#key-scopes). Choose its **Access** and when it **Expires**, then create it. Workspace-key creation requires workspace **Admin** access and the applicable key-management permission; without it, the dialog creates a personal key.
+1. For a personal key, open **Settings → Personal API keys**. For a workspace key, open the workspace's **Settings → API keys**. Select **Create API key**.
+2. Enter a name. If **Scopes** is shown, choose [what a personal key can do](#key-scopes). Choose its **Access** and when it **Expires**, then create it. Workspace-key creation requires workspace **Admin** access and the applicable key-management permission.
 3. Copy the key and store it in a server-side environment variable such as `SIM_API_KEY`.
 
 <Callout type="warn">
