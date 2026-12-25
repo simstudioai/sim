@@ -132,7 +132,6 @@ function BrowserChromeFixture({ useOcclusion }: BrowserChromeFixtureProps) {
           active: selected === `tab-${index}`,
           attention: attention && index === 1,
         }))}
-        variant='floating'
         onSelect={setSelected}
         onClose={() => undefined}
         onNew={() => setTabCount((count) => count + 1)}
