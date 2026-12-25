@@ -39,7 +39,6 @@ export function WorkspaceGeneral() {
   const workspaceId = useWorkspaceHostContext().workspace.id
   const { data: session } = useSession()
   const permissions = useUserPermissionsContext()
-  const { editPausedReason } = permissions
   const workspacesQuery = useOrderedWorkspacesQuery()
   const workspaces = readableData(workspacesQuery)
   const workspace = workspaces?.find((w) => w.id === workspaceId)
@@ -144,20 +143,15 @@ export function WorkspaceGeneral() {
                       type='button'
                       aria-label='Change workspace logo'
                       aria-busy={uploadLogo.isPending}
-                      aria-disabled={editPausedReason ? true : undefined}
                       disabled={uploadLogo.isPending}
-                      className='group relative flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg aria-disabled:cursor-not-allowed'
-                      onClick={() => {
-                        if (!editPausedReason) logoInputRef.current?.click()
-                      }}
+                      className='group relative flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg'
+                      onClick={() => logoInputRef.current?.click()}
                     >
                       {logo}
                       <div
                         className={cn(
                           'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity',
-                          uploadLogo.isPending
-                            ? 'opacity-100'
-                            : 'opacity-0 group-hover:opacity-100 group-aria-disabled:opacity-0'
+                          uploadLogo.isPending ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                         )}
                       >
                         {uploadLogo.isPending ? (
@@ -169,7 +163,7 @@ export function WorkspaceGeneral() {
                     </button>
                   </Tooltip.Trigger>
                   <Tooltip.Content>
-                    {editPausedReason ?? (uploadLogo.isPending ? 'Uploading' : 'Change logo')}
+                    {uploadLogo.isPending ? 'Uploading' : 'Change logo'}
                   </Tooltip.Content>
                 </Tooltip.Root>
                 <input
@@ -199,8 +193,6 @@ export function WorkspaceGeneral() {
                 variant='border-shadow'
                 rightIcon={Pencil}
                 aria-label={`Rename workspace: ${workspace.name}`}
-                disabled={Boolean(editPausedReason)}
-                disabledReason={editPausedReason}
                 onClick={() => setIsRenameOpen(true)}
               >
                 <span className='block max-w-60 truncate'>{workspace.name}</span>
@@ -235,10 +227,9 @@ export function WorkspaceGeneral() {
                 variant='border-shadow'
                 destructiveHover
                 leftIcon={Trash}
-                disabled={isOnlyWorkspace || Boolean(editPausedReason)}
+                disabled={isOnlyWorkspace}
                 disabledReason={
-                  editPausedReason ??
-                  (isOnlyWorkspace ? "Your only workspace can't be deleted" : undefined)
+                  isOnlyWorkspace ? "Your only workspace can't be deleted" : undefined
                 }
                 onClick={() => {
                   setExitName(workspace.name)
