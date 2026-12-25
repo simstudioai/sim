@@ -54,6 +54,8 @@ export interface CanvasMenuProps {
   canRedo?: boolean
   /** Whether the workflow has locked blocks (disables auto-layout) */
   hasLockedBlocks?: boolean
+  /** Whether the workflow is running (disables auto-layout) */
+  isExecuting?: boolean
   /** Whether all blocks in the workflow are locked */
   allBlocksLocked?: boolean
   /** Whether the workflow has any blocks */
@@ -91,6 +93,7 @@ export function CanvasMenu({
   canUndo = false,
   canRedo = false,
   hasLockedBlocks = false,
+  isExecuting = false,
   allBlocksLocked = false,
   hasBlocks = false,
 }: CanvasMenuProps) {
@@ -143,8 +146,10 @@ export function CanvasMenu({
           label: 'Auto layout',
           icon: Layout,
           shortcut: formatShortcut('L', { shift: true, primary: false }),
-          disabled: hasLockedBlocks || Boolean(editPausedReason),
-          disabledReason: editPausedReason ?? 'Unlock blocks to use auto layout',
+          disabled: hasLockedBlocks || isExecuting || Boolean(editPausedReason),
+          disabledReason:
+            editPausedReason ??
+            (hasLockedBlocks ? 'Unlock blocks to use auto layout' : 'Workflow is running'),
           onSelect: run(onAutoLayout),
         },
         canAdmin &&
@@ -155,7 +160,12 @@ export function CanvasMenu({
             disabledReason: editPausedReason,
             onSelect: run(onToggleWorkflowLock),
           },
-        { label: 'Fit to view', icon: Expand, onSelect: run(onFitToView) },
+        {
+          label: 'Fit to view',
+          icon: Expand,
+          shortcut: formatShortcut('F', { shift: true }),
+          onSelect: run(onFitToView),
+        },
         {
           label: 'Search and replace',
           icon: Search,

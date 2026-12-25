@@ -270,7 +270,7 @@ export function GrantItemPicker({
   }
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} size='md' srTitle='Choose items'>
+    <ChipModal open={open} onOpenChange={onOpenChange} size='md' fixedHeight srTitle='Choose items'>
       <ChipModalHeader onClose={() => onOpenChange(false)}>Choose items</ChipModalHeader>
       <ChipModalBody>
         <ChipSwitch

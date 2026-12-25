@@ -495,7 +495,8 @@ interface CollapsedFolderItemsProps {
   onWorkflowOpenInNewTab?: (workflow: WorkflowMetadata) => void
   onWorkflowRename?: (workflow: WorkflowMetadata) => void
   canRenameWorkflow?: boolean
-  renameWorkflowDisabledReason?: string
+  /** Why a workflow's Rename is disabled: the connection is down, or the workflow is locked. */
+  getRenameWorkflowDisabledReason?: (workflow: WorkflowMetadata) => string | undefined
 }
 
 /**
@@ -520,7 +521,7 @@ export function CollapsedFolderItems(props: CollapsedFolderItemsProps) {
     onWorkflowOpenInNewTab,
     onWorkflowRename,
     canRenameWorkflow,
-    renameWorkflowDisabledReason,
+    getRenameWorkflowDisabledReason,
   } = props
 
   return (
@@ -566,7 +567,7 @@ export function CollapsedFolderItems(props: CollapsedFolderItemsProps) {
                     }
                     onRename={onWorkflowRename ? () => onWorkflowRename(child.workflow) : undefined}
                     canRename={canRenameWorkflow}
-                    renameDisabledReason={renameWorkflowDisabledReason}
+                    renameDisabledReason={getRenameWorkflowDisabledReason?.(child.workflow)}
                   />
                 )
               )}

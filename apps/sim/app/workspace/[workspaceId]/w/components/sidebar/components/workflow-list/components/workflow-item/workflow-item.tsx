@@ -519,7 +519,7 @@ export const WorkflowItem = memo(function WorkflowItem({
         showOpenInNewTab={!isMixedSelection && selectedWorkflows.size <= 1}
         showRename={hasEditRole && !isMixedSelection && selectedWorkflows.size <= 1}
         showDuplicate={hasEditRole}
-        duplicateLockReason={
+        duplicateDisabledReason={
           canDuplicateSelection ? undefined : 'Unlock the containing folder to duplicate'
         }
         showExport

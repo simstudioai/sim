@@ -311,6 +311,7 @@ export function CustomToolModal({
         onOpenChange={handleCloseAttempt}
         srTitle={isEditing ? 'Edit agent tool' : 'Create agent tool'}
         size='xl'
+        fixedHeight
       >
         <ChipModalHeader onClose={handleCloseAttempt}>
           {isEditing ? 'Edit agent tool' : 'Create agent tool'}

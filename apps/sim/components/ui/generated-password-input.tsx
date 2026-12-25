@@ -19,7 +19,7 @@ interface GeneratedPasswordInputProps {
   error?: boolean
   /**
    * Resolves the currently saved password when the Show toggle is clicked.
-   * While hidden, an empty field displays a masked placeholder.
+   * While hidden, an empty field displays `placeholder`, or a masked one when none is given.
    */
   fetchCurrentPassword?: () => Promise<string>
 }
@@ -45,7 +45,8 @@ export function GeneratedPasswordInput({
   const [isFetchingCurrent, setIsFetchingCurrent] = useState(false)
 
   const displayValue = currentPassword ?? value
-  const displayPlaceholder = fetchCurrentPassword && !displayValue ? MASKED_PASSWORD : placeholder
+  const displayPlaceholder =
+    fetchCurrentPassword && !displayValue ? (placeholder ?? MASKED_PASSWORD) : placeholder
 
   const handleChange = (nextValue: string) => {
     setCurrentPassword(null)

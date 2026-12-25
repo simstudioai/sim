@@ -46,6 +46,7 @@ export function EditConnectorModal({
       onOpenChange={onOpenChange}
       srTitle={`Edit ${form.displayName}`}
       size='md'
+      fixedHeight
       dismissDisabled={form.saving}
     >
       <ChipModalHeader

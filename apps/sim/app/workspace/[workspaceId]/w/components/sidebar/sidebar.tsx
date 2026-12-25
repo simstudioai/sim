@@ -137,6 +137,7 @@ import {
   useRenameMothershipChat,
   useSetMothershipChatPinned,
 } from '@/hooks/queries/mothership-chats'
+import { isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
 import { useUpdateWorkflow } from '@/hooks/queries/workflows'
 import type { WorkspaceSummary } from '@/hooks/queries/workspace'
 import { useContextMenu } from '@/hooks/use-context-menu'
@@ -152,6 +153,7 @@ import { useFolderStore } from '@/stores/folders/store'
 import type { WorkflowFolder } from '@/stores/folders/types'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
+import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 const logger = createLogger('Sidebar')
 
@@ -997,6 +999,10 @@ export const Sidebar = memo(function Sidebar({
     [workspaceId]
   )
 
+  const getCollapsedWorkflowRenameDisabledReason = (workflow: WorkflowMetadata) =>
+    editPausedReason ??
+    (isWorkflowEffectivelyLocked(workflow, folderMap) ? 'Unlock to rename' : undefined)
+
   const handleCollapsedWorkflowRename = useCallback(
     (workflow: { id: string; name: string }) => {
       workflowsHover.setLocked(true)
@@ -1543,7 +1549,9 @@ export const Sidebar = memo(function Sidebar({
                                       onWorkflowOpenInNewTab={handleCollapsedWorkflowOpenInNewTab}
                                       onWorkflowRename={handleCollapsedWorkflowRename}
                                       canRenameWorkflow={hasEditRole}
-                                      renameWorkflowDisabledReason={editPausedReason}
+                                      getRenameWorkflowDisabledReason={
+                                        getCollapsedWorkflowRenameDisabledReason
+                                      }
                                     />
                                   ) : (
                                     <CollapsedWorkflowFlyoutItem
@@ -1565,7 +1573,9 @@ export const Sidebar = memo(function Sidebar({
                                       }
                                       onRename={() => handleCollapsedWorkflowRename(item.workflow)}
                                       canRename={hasEditRole}
-                                      renameDisabledReason={editPausedReason}
+                                      renameDisabledReason={getCollapsedWorkflowRenameDisabledReason(
+                                        item.workflow
+                                      )}
                                     />
                                   )
                                 )}

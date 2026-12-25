@@ -17,6 +17,8 @@ interface InlineRenameInputProps {
    * `disabled={isRenaming}`. Threaded from `useInlineRename`'s `isSaving`.
    */
   disabled?: boolean
+  /** Layout and type size only, to match the row the field replaces. */
+  className?: string
 }
 
 /**
@@ -44,6 +46,7 @@ export function InlineRenameInput({
   onSubmit,
   onCancel,
   disabled = false,
+  className,
 }: InlineRenameInputProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const unmountingRef = useRef(false)
@@ -82,7 +85,7 @@ export function InlineRenameInput({
         }
       }}
       onClick={(e) => e.stopPropagation()}
-      className={cn(INLINE_RENAME_INPUT_CLASS, 'text-[var(--text-primary)]')}
+      className={cn(INLINE_RENAME_INPUT_CLASS, 'text-[var(--text-primary)]', className)}
       maxLength={100}
       disabled={disabled}
       autoComplete='off'

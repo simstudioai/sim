@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
+  Button,
   ChipConfirmModal,
   ChipEmailsInput,
   ChipInput,
@@ -14,7 +15,7 @@ import {
   Switch,
   Tooltip,
 } from '@sim/emcn'
-import { Check } from '@sim/emcn/icons'
+import { ArrowUpRight, Check } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { GeneratedPasswordInput } from '@/components/ui'
@@ -54,7 +55,6 @@ interface ChatDeployProps {
   onRefetchChat: () => Promise<void>
   chatSubmitting: boolean
   setChatSubmitting: (submitting: boolean) => void
-  canRevealPassword: boolean
   onValidationChange?: (isValid: boolean) => void
   showDeleteConfirmation?: boolean
   setShowDeleteConfirmation?: (show: boolean) => void
@@ -94,7 +94,6 @@ export function ChatDeploy({
   onRefetchChat,
   chatSubmitting,
   setChatSubmitting,
-  canRevealPassword,
   onValidationChange,
   showDeleteConfirmation: externalShowDeleteConfirmation,
   setShowDeleteConfirmation: externalSetShowDeleteConfirmation,
@@ -401,7 +400,6 @@ export function ChatDeploy({
           <AuthSelector
             key={`${existingChat?.id ?? 'new'}-${formInitCounter}`}
             chatId={existingChat?.id ?? null}
-            canRevealPassword={canRevealPassword}
             authType={formData.authType}
             savedAuthType={existingChat?.authType as AuthType | undefined}
             password={formData.password}
@@ -438,10 +436,10 @@ export function ChatDeploy({
       <ChipConfirmModal
         open={showPasswordChangeConfirmation}
         onOpenChange={setShowPasswordChangeConfirmation}
-        title='Change deployment password'
+        title='Change chat password'
         text='The chat is redeployed with the new password'
         confirm={{
-          label: 'Change password and redeploy',
+          label: 'Change password',
           onClick: () => submitChat(true),
           variant: 'primary',
           pendingLabel: 'Updating…',
@@ -452,7 +450,7 @@ export function ChatDeploy({
         open={showDeleteConfirmation}
         onOpenChange={setShowDeleteConfirmation}
         title={`Delete ${existingChat?.title || 'chat'}`}
-        text={`The chat at ${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')} stops working for everyone. This cannot be undone`}
+        text={`The chat at ${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')} stops working for everyone and can't be undone`}
         confirm={{
           label: 'Delete',
           onClick: handleDelete,
@@ -500,8 +498,7 @@ function IdentifierInput({
     onChange(lowercaseValue)
   }
 
-  const fullUrl = buildChatDeploymentUrl(value)
-  const displayUrl = fullUrl.replace(/^https?:\/\//, '')
+  const isLive = isEditingExisting && Boolean(value) && value === originalIdentifier
 
   return (
     <div>
@@ -524,6 +521,18 @@ function IdentifierInput({
         endAdornment={
           isChecking ? (
             <Spinner />
+          ) : isLive ? (
+            <Button
+              type='button'
+              variant='quiet'
+              size='icon-sm'
+              onClick={() =>
+                window.open(buildChatDeploymentUrl(value), '_blank', 'noopener,noreferrer')
+              }
+              aria-label='Open chat'
+            >
+              <ArrowUpRight className='size-3.5' />
+            </Button>
           ) : (
             isValid &&
             value &&
@@ -543,26 +552,12 @@ function IdentifierInput({
         }
       />
       <FieldError className='mt-2'>{error}</FieldError>
-      {isEditingExisting && value && (
-        <p className='mt-2 truncate text-caption text-[var(--text-muted)]'>
-          Live at:{' '}
-          <a
-            href={fullUrl}
-            target='_blank'
-            rel='noopener noreferrer'
-            className='text-[var(--text-primary)] hover-hover:underline'
-          >
-            {displayUrl}
-          </a>
-        </p>
-      )}
     </div>
   )
 }
 
 interface AuthSelectorProps {
   chatId: string | null
-  canRevealPassword: boolean
   authType: AuthType
   /** The persisted mode of an existing chat, kept selectable even if newly disallowed. */
   savedAuthType?: AuthType
@@ -585,7 +580,6 @@ const AUTH_LABELS: Record<AuthType, string> = {
 
 function AuthSelector({
   chatId,
-  canRevealPassword,
   authType,
   savedAuthType,
   password,
@@ -650,23 +644,16 @@ function AuthSelector({
             value={password}
             onChange={handlePasswordChange}
             disabled={disabled}
-            placeholder={hasExistingPassword ? '' : getPasswordPlaceholder(false)}
+            placeholder={getPasswordPlaceholder(hasExistingPassword)}
             required={!hasExistingPassword}
             fetchCurrentPassword={
-              canRevealPassword && chatId && hasExistingPassword
+              chatId && hasExistingPassword
                 ? () => revealPasswordMutation.mutateAsync({ chatId })
                 : undefined
             }
           />
-          {canRevealPassword && revealPasswordMutation.isError && (
-            <p className='mt-2 text-caption text-[var(--text-error)]'>
-              Couldn't load the current password
-            </p>
-          )}
-          {hasExistingPassword && (
-            <p className='mt-2 text-caption text-[var(--text-muted)]'>
-              Leave empty to keep the current password
-            </p>
+          {revealPasswordMutation.isError && (
+            <FieldError className='mt-2'>Couldn't load the current password</FieldError>
           )}
         </div>
       )}
