@@ -62,7 +62,7 @@ export async function createStagehandSession({
   if (!browserbaseApiKey || !projectId) {
     throw new Error('Server configuration error: Missing required environment variables')
   }
-  const modelName = provider === 'anthropic' ? 'anthropic/claude-sonnet-4-6' : 'openai/gpt-5'
+  const modelName = provider === 'anthropic' ? 'anthropic/claude-sonnet-4-6' : 'openai/gpt-6.2-sol'
   const { Stagehand } = await import('@browserbasehq/stagehand')
   signal?.throwIfAborted()
   const stagehand = new Stagehand({
