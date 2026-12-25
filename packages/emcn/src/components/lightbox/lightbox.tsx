@@ -19,7 +19,7 @@ const ZOOM_MIN = 0.25
 const ZOOM_MAX = 4
 const ZOOM_STEP = 0.25
 const ZOOM_WHEEL_SENSITIVITY = 0.005
-const MEDIA_CLASS = 'block h-auto max-h-[calc(100dvh-6rem)] w-auto max-w-[92vw] object-contain'
+const MEDIA_CLASS = 'block size-auto max-h-[calc(100dvh-6rem)] max-w-[92vw] object-contain'
 
 interface ZoomAnchor {
   clientX: number

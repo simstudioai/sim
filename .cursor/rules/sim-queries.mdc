@@ -167,4 +167,4 @@ Keep prefetch imports light. A page prefetch's imports land in that route's serv
 
 ## Enforcement
 
-`bun run check:react-query` enforces the key factory (with its `all` root), `staleTime`, `signal`, key/fetch-arg agreement (`key-fetch-arg-drift`), a terminal bound on an inline status-keyed `refetchInterval` (`unbounded-status-poll`; a named poll function is not inspected), and a reason on `'always'` refetches (`eager-refetch`). For a genuine exception, put `// rq-lint-allow: <reason>` on the line directly above the flagged construct.
+`bun run check:react-query` enforces the key factory (with its `all` root), `staleTime`, `signal`, key/fetch-arg agreement (`key-fetch-arg-drift`), a terminal bound on an inline status-keyed `refetchInterval` (`unbounded-status-poll`; a named poll function is not inspected), a reason on `'always'` refetches (`eager-refetch`), and one request per org rather than per workspace (`workspace-query-fanout`, see `sim-react-performance.md`). For a genuine exception, put `// rq-lint-allow: <reason>` on the line directly above the flagged construct.

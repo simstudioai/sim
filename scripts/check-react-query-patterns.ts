@@ -52,6 +52,14 @@
  *                             showing what the viewer may no longer see; read
  *                             `readableData(query)` or `isBlockingQueryError(query)` from
  *                             `@/lib/api/client/errors` instead.
+ *  10. workspace-query-fanout — `useQueries` or `useSuspenseQueries` with `queries` mapped inline over a
+ *                             workspace roster (`workspaces`, `(workspaceIds ?? [])`,
+ *                             `orgWorkspaces.filter(…)`), so it sends one request per workspace
+ *                             (`.claude/rules/sim-react-performance.md` "One request per org, not per
+ *                             workspace"). Read across workspaces with one org-scoped request, or fetch
+ *                             only the picked workspace on intent. The rule keys on the list's name, so
+ *                             a picked subset named that way counts too; a hoisted array, or a
+ *                             workspace-id list named otherwise, is left to review. Read from the AST.
  *
  * Zero tolerance across apps/sim/**: any violation fails.
  *
@@ -64,6 +72,17 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  boundName,
+  isCallExpression,
+  isMemberExpression,
+  lineOf,
+  type Node,
+  parseSource,
+  propertyKeyName,
+  unwrap,
+  walk,
+} from './source-conventions/core'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP_DIR = path.join(ROOT, 'apps/sim')
@@ -87,6 +106,7 @@ type Category =
   | 'eager-refetch'
   | 'query-hook-location'
   | 'loading-error-flag'
+  | 'workspace-query-fanout'
 
 interface Violation {
   file: string
@@ -124,9 +144,12 @@ const SUGGESTION: Record<Category, string> = {
   'loading-error-flag':
     'read the data through readableData(query), or branch on isBlockingQueryError(query), from ' +
     '@/lib/api/client/errors: isLoadingError misses a refused refetch over cached data',
+  'workspace-query-fanout':
+    'read across workspaces with one org-scoped request, or fetch only the picked workspace on intent ' +
+    '(.claude/rules/sim-react-performance.md "One request per org, not per workspace")',
 }
 
-async function walk(dir: string, out: string[] = []): Promise<string[]> {
+async function listSources(dir: string, out: string[] = []): Promise<string[]> {
   let entries
   try {
     entries = await readdir(dir, { withFileTypes: true })
@@ -136,7 +159,7 @@ async function walk(dir: string, out: string[] = []): Promise<string[]> {
   for (const entry of entries) {
     if (SKIP_DIRS.has(entry.name)) continue
     const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) await walk(full, out)
+    if (entry.isDirectory()) await listSources(full, out)
     else if (/\.(ts|tsx)$/.test(entry.name) && !/\.(test|spec)\.(ts|tsx)$/.test(entry.name))
       out.push(full)
   }
@@ -333,11 +356,11 @@ function pollsInFlightWorkUnbounded(fn: string): boolean {
 /**
  * A cheap superset of every pattern below, so most files skip the scan. It names the package
  * itself, not only the hooks: a file that only invalidates through `useQueryClient` still writes
- * query keys. `useQueries` is listed before `useQuery`: the alternation is ordered, and the
- * trailing `\b` after `useQuery` would reject it on the `s`.
+ * query keys. `useQueries` is listed before `useQuery` (and `useSuspenseQueries` before
+ * `useSuspenseQuery`): the alternation is ordered, and the trailing `\b` would reject the `s`.
  */
 const SCAN_GATE =
-  /\buse(Queries|Query|InfiniteQuery|SuspenseQuery|Mutation)\b|[kK]eys\s*[:=]|\brefetch(Interval|OnMount|OnWindowFocus)\b|\bisLoadingError\b|@tanstack\/react-query/
+  /\buse(Queries|Query|InfiniteQuery|SuspenseQueries|SuspenseQuery|Mutation)\b|[kK]eys\s*[:=]|\brefetch(Interval|OnMount|OnWindowFocus)\b|\bisLoadingError\b|@tanstack\/react-query/
 /** The hooks that own a cache entry or a mutation; only the query-hook layers call them. */
 const QUERY_LAYER_HOOKS = new Set([
   'useQuery',
@@ -353,6 +376,64 @@ const REACT_QUERY_IMPORT =
 /** Where `isLoadingError` may still be read: the helpers that replace it. */
 const QUERY_ERROR_HELPERS = 'apps/sim/lib/api/client/'
 const KEYS_FACTORY = /\b(?:export\s+)?const\s+\w*[kK]eys\s*[:=][^=]*?=?\s*\{/g
+
+const PARALLEL_QUERY_HOOKS = new Set(['useQueries', 'useSuspenseQueries'])
+
+/** The name of a workspace roster: `workspaces`, `orgWorkspaces`, `workspaceIds`, `workspaceList`. */
+const WORKSPACE_LIST_NAME = /workspace(?:s|Ids|List)$/i
+
+/** Every value an expression can take through a default or a condition: `a ?? b`, `on ? a : b`. */
+function outcomes(node: Node | undefined): Node[] {
+  const current = node ? unwrap(node) : undefined
+  if (!current) return []
+  if (
+    current.type === 'LogicalExpression' &&
+    (current.operator === '??' || current.operator === '||')
+  )
+    return [...outcomes(current.left as Node), ...outcomes(current.right as Node)]
+  if (current.type === 'ConditionalExpression')
+    return [...outcomes(current.consequent as Node), ...outcomes(current.alternate as Node)]
+  return [current]
+}
+
+/** The lists a method chain can start from: `orgWorkspaces` for `orgWorkspaces.filter(…).map(…)`. */
+function listNames(node: Node | undefined): string[] {
+  return outcomes(node).flatMap((current) => {
+    if (current.type === 'Identifier') return [current.name as string]
+    if (isMemberExpression(current)) {
+      const name = boundName(current)
+      return name ? [name] : []
+    }
+    if (!isCallExpression(current)) return []
+    const callee = unwrap(current.callee as Node)
+    return callee && isMemberExpression(callee) ? listNames(callee.object as Node) : []
+  })
+}
+
+/** `useQueries({ queries: workspaces.map(…) })`: one request per workspace on every mount. */
+function findWorkspaceQueryFanouts(program: Node): Array<{ line: number; hook: string }> {
+  const fanouts: Array<{ line: number; hook: string }> = []
+  walk(program, (node) => {
+    if (!isCallExpression(node)) return
+    const hook = boundName(unwrap(node.callee as Node) as Node)
+    if (!hook || !PARALLEL_QUERY_HOOKS.has(hook)) return
+    const options = unwrap((node.arguments as Node[])[0])
+    if (options?.type !== 'ObjectExpression') return
+    const queries = (options.properties as Node[]).find(
+      (property) => property.type === 'ObjectProperty' && propertyKeyName(property) === 'queries'
+    )
+    const fanout = outcomes(queries?.value as Node | undefined).some((mapped) => {
+      if (!isCallExpression(mapped)) return false
+      const callee = unwrap(mapped.callee as Node)
+      if (!callee || !isMemberExpression(callee)) return false
+      const method = boundName(callee)
+      if (method !== 'map' && method !== 'flatMap') return false
+      return listNames(callee.object as Node).some((name) => WORKSPACE_LIST_NAME.test(name))
+    })
+    if (fanout) fanouts.push({ line: lineOf(node), hook })
+  })
+  return fanouts
+}
 
 /**
  * Identifiers that are part of the queryFn machinery (not fetch params) and
@@ -624,6 +705,20 @@ export function scanFile(rel: string, content: string): Violation[] {
     }
   }
 
+  // 10: one request per workspace
+  if (/\buse(?:Suspense)?Queries\b/.test(content)) {
+    for (const { line, hook } of findWorkspaceQueryFanouts(parseSource(rel, content))) {
+      if (hasAllow(lines, line)) continue
+      violations.push({
+        file: rel,
+        line,
+        category: 'workspace-query-fanout',
+        message: SUGGESTION['workspace-query-fanout'],
+        snippet: `${hook}({ queries: <workspaces>.map(…) })`,
+      })
+    }
+  }
+
   // 4: key factory must have an `all` root (query-hook layers only)
   if (QUERY_HOOKS_PATH.test(rel)) {
     KEYS_FACTORY.lastIndex = 0
@@ -642,7 +737,7 @@ export function scanFile(rel: string, content: string): Violation[] {
 }
 
 async function main() {
-  const files = await walk(APP_DIR)
+  const files = await listSources(APP_DIR)
   const all: Violation[] = []
   for (const file of files) {
     const rel = path.relative(ROOT, file)
