@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Banner, ChipTabs, EmptyLine, toast } from '@sim/emcn'
+import { Banner, ChipTabs, EmptyLine } from '@sim/emcn'
 import { Plus, RefreshCw, Search, Upload } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
@@ -258,30 +258,21 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const reconnects = isRefused || state.connection === 'needs_reauth'
   /** On the report, only another run finds out whether this is the right person now. */
   const canRetryRun = canStart && (run?.error !== 'different_glean_person' || screen === 'report')
-  const failedRunId = runError && state.enabled ? run?.id : undefined
-  /** The run this visit saw going: only its failure is news, not one from before the visit. */
-  const watchedRunIdRef = useRef<string | null>(null)
-  useEffect(() => {
-    if (isGoing && run) {
-      watchedRunIdRef.current = run.id
-      return
-    }
-    if (!failedRunId || !runError || failedRunId !== watchedRunIdRef.current) return
-    watchedRunIdRef.current = null
-    toast.error(runError, {
-      id: `glean-import-run:${failedRunId}`,
-      action: canRetryRun
-        ? {
-            label: 'Try again',
-            onClick: () =>
-              run?.trigger === 'preview' ? lookThrough() : startRun({ action: 'import' }),
-          }
-        : undefined,
-    })
-  }, [isGoing, run?.id, failedRunId])
   const notices = (
     <>
       {!isReportMissing && <RefreshFailed queries={loads} />}
+      {runError && state.enabled && !isGoing && (
+        <Banner
+          role='status'
+          text={runError}
+          actionLabel={canRetryRun ? 'Try again' : undefined}
+          onAction={
+            canRetryRun
+              ? () => (run?.trigger === 'preview' ? lookThrough() : startRun({ action: 'import' }))
+              : undefined
+          }
+        />
+      )}
       {!state.enabled && screen !== 'off' && (
         <Banner
           role='status'

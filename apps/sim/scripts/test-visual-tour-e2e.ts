@@ -3420,7 +3420,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
         path: `${ws}/settings/workspace`,
         ready: shows('Delete workspace'),
         act: async (page) => {
-          await page.getByRole('button', { name: 'Delete', exact: true }).click()
+          await page.getByRole('button', { name: 'Delete workspace', exact: true }).click()
           await expect(page.getByRole('dialog', { name: `Delete ${WORKSPACE_NAME}` })).toBeVisible()
         },
       },
