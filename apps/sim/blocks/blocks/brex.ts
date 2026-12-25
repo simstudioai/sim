@@ -510,12 +510,6 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'Comma-separated user IDs of the budget/spend limit owners',
       mode: 'advanced',
       condition: { field: 'operation', value: ['create_budget', 'create_spend_limit'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Brex user IDs to set as owners based on the description.\n\nReturn ONLY the comma-separated user IDs - no explanations, no extra text.',
-        placeholder: 'Describe which users should own this budget/spend limit...',
-      },
     },
     {
       id: 'spendLimitPeriodRecurrenceType',
@@ -664,12 +658,6 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'Comma-separated user IDs of the spend limit members',
       mode: 'advanced',
       condition: { field: 'operation', value: 'create_spend_limit' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Brex user IDs to set as spend limit members based on the description.\n\nReturn ONLY the comma-separated user IDs - no explanations, no extra text.',
-        placeholder: 'Describe which users should be members of this spend limit...',
-      },
     },
     {
       id: 'email',
@@ -697,12 +685,6 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'Comma-separated user IDs to filter by',
       mode: 'advanced',
       condition: { field: 'operation', value: ['list_expenses', 'list_card_transactions'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Brex user IDs to filter by based on the description.\n\nReturn ONLY the comma-separated user IDs - no explanations, no extra text.',
-        placeholder: 'Describe which users to include...',
-      },
     },
     {
       id: 'statuses',
@@ -711,12 +693,6 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'e.g., APPROVED, SETTLED (comma-separated)',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_expenses' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Brex expense statuses to filter by.\n\nValid statuses: DRAFT, SUBMITTED, APPROVED, OUT_OF_POLICY, VOID, CANCELED, SPLIT, SETTLED\n\nExamples:\n- "only settled expenses" -> SETTLED\n- "approved or settled" -> APPROVED,SETTLED\n- "expenses awaiting review" -> DRAFT,SUBMITTED\n\nReturn ONLY the comma-separated status values - no explanations, no extra text.',
-        placeholder: 'Describe which expense statuses to include...',
-      },
     },
     {
       id: 'paymentStatuses',
@@ -725,12 +701,6 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'e.g., CLEARED, REFUNDED (comma-separated)',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_expenses' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Brex expense payment statuses to filter by.\n\nValid statuses: NOT_STARTED, PROCESSING, CANCELED, DECLINED, CLEARED, REFUNDING, REFUNDED, CASH_ADVANCE, CREDITED, AWAITING_PAYMENT, SCHEDULED, HELD\n\nExamples:\n- "only cleared payments" -> CLEARED\n- "refunded or refunding" -> REFUNDED,REFUNDING\n\nReturn ONLY the comma-separated status values - no explanations, no extra text.',
-        placeholder: 'Describe which payment statuses to include...',
-      },
     },
     {
       id: 'purchasedAtStart',
@@ -739,12 +709,6 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp (e.g., 2026-01-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_expenses' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        placeholder: 'Describe the start date (e.g., "beginning of last month")...',
-      },
     },
     {
       id: 'purchasedAtEnd',
@@ -753,12 +717,6 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp (e.g., 2026-02-01T00:00:00Z)',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_expenses' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        placeholder: 'Describe the end date (e.g., "end of last month")...',
-      },
     },
     {
       id: 'postedAtStart',
@@ -770,12 +728,6 @@ export const BrexBlock: BlockConfig = {
         field: 'operation',
         value: ['list_card_transactions', 'list_cash_transactions'],
       },
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        placeholder: 'Describe the start date (e.g., "last Monday")...',
-      },
     },
     {
       id: 'memberUserIds',
@@ -784,12 +736,6 @@ export const BrexBlock: BlockConfig = {
       placeholder: 'Comma-separated user IDs to filter spend limits by member',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_spend_limits' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Brex user IDs to filter spend limits by member based on the description.\n\nReturn ONLY the comma-separated user IDs - no explanations, no extra text.',
-        placeholder: 'Describe which spend limit members to include...',
-      },
     },
     {
       id: 'cursor',

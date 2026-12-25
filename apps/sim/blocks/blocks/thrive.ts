@@ -417,11 +417,6 @@ export const ThriveBlock: BlockConfig = {
       placeholder: 'Date the individual started (ISO 8601)',
       condition: { field: 'operation', value: USER_FIELD_OPS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'endDate',
@@ -430,11 +425,6 @@ export const ThriveBlock: BlockConfig = {
       placeholder: 'Date the individual left (ISO 8601)',
       condition: { field: 'operation', value: [...USER_FIELD_OPS, 'suspend_user'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'timeZone',
@@ -474,12 +464,6 @@ export const ThriveBlock: BlockConfig = {
       placeholder: '{"department":"Sales"}',
       condition: { field: 'operation', value: USER_FIELD_OPS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of custom field key-value pairs for a Thrive user. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -582,12 +566,6 @@ export const ThriveBlock: BlockConfig = {
         field: 'operation',
         value: ['add_audience_members', 'replace_audience_members'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of user emails, refs, or ids (1-100 items). Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'userRef',
@@ -610,12 +588,6 @@ export const ThriveBlock: BlockConfig = {
       required: {
         field: 'operation',
         value: ['add_audience_managers', 'replace_audience_managers'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Thrive audience manager objects (1-100). Each has "reference" (email or ref) and "permissions" with audienceManager {manageContent, assignments}, peopleManager {canViewLearnPage, insights, manage}, and optionally administrator {canAddAudienceManagers}. Return ONLY the JSON array.',
-        generationType: 'json-object',
       },
     },
 
@@ -653,12 +625,6 @@ export const ThriveBlock: BlockConfig = {
       placeholder: '["63f57d805d8ecbf46f5b5278"]',
       condition: { field: 'operation', value: ['create_assignment', 'update_assignment'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of content IDs that can also complete the assignment. Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'hideAlternativeContent',
@@ -722,11 +688,6 @@ export const ThriveBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp when the completion occurred',
       condition: { field: 'operation', value: 'create_completion' },
       required: { field: 'operation', value: 'create_completion' },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -861,11 +822,6 @@ export const ThriveBlock: BlockConfig = {
       placeholder: '["leadership", "communication"]',
       condition: { field: 'operation', value: ['add_user_tags', 'remove_user_tags'] },
       required: { field: 'operation', value: ['add_user_tags', 'remove_user_tags'] },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a JSON array of tag names (1-100). Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'skills',
@@ -874,12 +830,6 @@ export const ThriveBlock: BlockConfig = {
       placeholder: '[{"tagName":"leadership","level":1,"targetLevel":3}]',
       condition: { field: 'operation', value: 'update_user_skills' },
       required: { field: 'operation', value: 'update_user_skills' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of skill objects (1-100). Each has "tagName" and optionally "level" and "targetLevel" (numbers, min -1). Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
 
     {

@@ -208,12 +208,6 @@ export const LeadMagicBlock: BlockConfig = {
       required: true,
       placeholder: 'Head of Sales',
       condition: { field: 'operation', value: 'leadmagic_role_finder' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a specific job title to search for at the company. Return ONLY the job title — no explanations or extra text.',
-        placeholder: 'e.g. Head of Sales, CTO, VP Engineering',
-      },
     },
     {
       id: 'rf_company_domain',

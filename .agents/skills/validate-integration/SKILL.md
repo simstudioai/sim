@@ -142,10 +142,8 @@ The most important check. For each tool in `tools.access`:
 - [ ] The `tokenCheckValidator` request uses the tools' host and auth, its normalizers refuse anything that could steer the host or path, and a fake key is rejected without a valid scoped key being refused
 - [ ] Every `short-input`, `long-input`, `code`, and selector subBlock has a `placeholder`, password fields included (add-integration → Step 3)
 
-### Advanced Mode and WandConfig
+### Advanced Mode
 - [ ] Optional, rarely used fields are `mode: 'advanced'` (pagination tokens, time ranges, sort, max results, reply/threading settings, rarely used IDs, exclude filters); required and commonly filled fields are not
-- [ ] Timestamps have `wandConfig` with `generationType: 'timestamp'`; comma-separated lists and complex filters/queries have a `wandConfig` prompt with format examples
-- [ ] Every `wandConfig` prompt ends with an explicit `Return ONLY the <format>` instruction, and `wandConfig.placeholder` describes what to type
 
 ### Tools Config
 - [ ] `tools.access` lists every tool ID the block can use

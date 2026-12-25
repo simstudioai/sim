@@ -315,12 +315,6 @@ export const QuartrBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'ISO 8601 date (e.g., 2024-01-01)',
       condition: { field: 'operation', value: DATE_RANGE_LIST_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date (e.g., 2024-01-01) for the start of the requested range. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endDate',
@@ -328,12 +322,6 @@ export const QuartrBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'ISO 8601 date (e.g., 2024-12-31)',
       condition: { field: 'operation', value: DATE_RANGE_LIST_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date (e.g., 2024-12-31) for the end of the requested range. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'transcriptVersion',
@@ -376,12 +364,6 @@ export const QuartrBlock: BlockConfig = {
       placeholder: 'ISO 8601 date (e.g., 2024-01-01)',
       condition: { field: 'operation', value: UPDATED_RANGE_LIST_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date (e.g., 2024-01-01) for filtering data updated after this date. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'updatedBefore',
@@ -390,12 +372,6 @@ export const QuartrBlock: BlockConfig = {
       placeholder: 'ISO 8601 date (e.g., 2024-12-31)',
       condition: { field: 'operation', value: UPDATED_RANGE_LIST_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date (e.g., 2024-12-31) for filtering data updated before this date. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'limit',

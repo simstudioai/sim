@@ -27,10 +27,6 @@ export interface SubBlockInputControllerProps {
   isPreview?: boolean
   /** Whether the input should be disabled. */
   disabled?: boolean
-  /** When true, user edits are blocked and streaming text may display. */
-  isStreaming?: boolean
-  /** Callback when streaming ends. */
-  onStreamingEnd?: () => void
   /** Optional preview value for read-only preview. */
   previewValue?: string | null
   /** Whether the env-var and tag reference pickers may open. Defaults to `true`. */
@@ -81,8 +77,6 @@ export function SubBlockInputController(props: SubBlockInputControllerProps): Re
     onChange,
     isPreview,
     disabled,
-    isStreaming,
-    onStreamingEnd,
     previewValue,
     allowReferences,
     shouldForceEnvDropdown,
@@ -98,8 +92,6 @@ export function SubBlockInputController(props: SubBlockInputControllerProps): Re
     onChange,
     isPreview,
     disabled,
-    isStreaming,
-    onStreamingEnd,
     previewValue,
     allowReferences,
     shouldForceEnvDropdown,
@@ -123,7 +115,7 @@ export function SubBlockInputController(props: SubBlockInputControllerProps): Re
       })}
 
       <EnvVarDropdown
-        visible={ctrl.showEnvVars && !isStreaming}
+        visible={ctrl.showEnvVars}
         onSelect={(newValue: string) => {
           if (onChange) {
             onChange(newValue)
@@ -142,7 +134,7 @@ export function SubBlockInputController(props: SubBlockInputControllerProps): Re
       />
 
       <TagDropdown
-        visible={ctrl.showTags && !isStreaming}
+        visible={ctrl.showTags}
         onSelect={(newValue: string) => {
           if (onChange) {
             onChange(newValue)

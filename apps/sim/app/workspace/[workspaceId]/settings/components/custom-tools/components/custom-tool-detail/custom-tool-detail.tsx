@@ -15,11 +15,8 @@ import {
   extractSchemaIdentity,
   extractSchemaParameters,
   FUNCTION_NAME_LOCKED,
-  useCodeGeneration,
-  useSchemaGeneration,
   validateCustomToolSchema,
 } from '@/app/workspace/[workspaceId]/components/custom-tool-editor'
-import { GeneratePrompt } from '@/app/workspace/[workspaceId]/components/generate-prompt'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import type { CustomToolDefinition } from '@/hooks/queries/custom-tools'
 import {
@@ -86,52 +83,19 @@ export function CustomToolDetail({
    */
   const identity = useMemo(() => extractSchemaIdentity(jsonSchema), [jsonSchema])
 
-  const schemaGeneration = useSchemaGeneration({
-    workspaceId,
-    jsonSchema,
-    setJsonSchema: (updater) => {
-      setJsonSchema(updater)
-      setSchemaError(null)
-    },
-    replaceJsonSchema: (value) => {
-      setJsonSchema(value)
-      setSchemaError(null)
-    },
-  })
-
-  const codeGeneration = useCodeGeneration({
-    workspaceId,
-    functionCode,
-    schemaParameters,
-    setFunctionCode: (updater) => {
-      setFunctionCode(updater)
-      setCodeError(null)
-    },
-    replaceFunctionCode: (value) => {
-      setFunctionCode(value)
-      setCodeError(null)
-    },
-  })
-
   const dirty = isEditing
     ? jsonSchema !== seededSchema || functionCode !== seededCode
     : jsonSchema.trim().length > 0 || functionCode.trim().length > 0
 
   const guard = useSettingsUnsavedGuard({
     isDirty: dirty,
-    navigationBlocked:
-      createTool.isPending ||
-      updateTool.isPending ||
-      deleteTool.isPending ||
-      schemaGeneration.isStreaming ||
-      codeGeneration.isStreaming,
+    navigationBlocked: createTool.isPending || updateTool.isPending || deleteTool.isPending,
     onDiscard: () => handleDiscard(),
   })
 
   const saving = createTool.isPending || updateTool.isPending
   const controlsDisabled = readOnly || saving || deleteTool.isPending
   const isSchemaValid = useMemo(() => validateCustomToolSchema(jsonSchema).isValid, [jsonSchema])
-  const streaming = schemaGeneration.isStreaming || codeGeneration.isStreaming
 
   const handleDiscard = () => {
     setJsonSchema(seededSchema)
@@ -211,7 +175,7 @@ export function CustomToolDetail({
                 saving,
                 onSave: handleSave,
                 onDiscard: handleDiscard,
-                saveDisabled: !isSchemaValid || streaming,
+                saveDisabled: !isSchemaValid,
                 creating: !isEditing,
               })),
           ...(tool && !readOnly
@@ -231,17 +195,6 @@ export function CustomToolDetail({
               <FieldError className='min-w-0 truncate'>{schemaError}</FieldError>
             ) : undefined
           }
-          actions={
-            controlsDisabled ? undefined : (
-              <GeneratePrompt
-                isLoading={schemaGeneration.isLoading}
-                isStreaming={schemaGeneration.isStreaming}
-                onSubmit={(prompt) => {
-                  if (!controlsDisabled) schemaGeneration.generateStream({ prompt })
-                }}
-              />
-            )
-          }
         >
           <CustomToolSchemaField
             value={jsonSchema}
@@ -251,7 +204,6 @@ export function CustomToolDetail({
               setSchemaError(value.trim() ? validateCustomToolSchema(value).error : null)
             }}
             error={!!schemaError}
-            generation={schemaGeneration}
             disabled={controlsDisabled}
           />
         </SettingsSection>
@@ -263,17 +215,6 @@ export function CustomToolDetail({
               <FieldError className='min-w-0 truncate'>{codeError}</FieldError>
             ) : undefined
           }
-          actions={
-            controlsDisabled ? undefined : (
-              <GeneratePrompt
-                isLoading={codeGeneration.isLoading}
-                isStreaming={codeGeneration.isStreaming}
-                onSubmit={(prompt) => {
-                  if (!controlsDisabled) codeGeneration.generateStream({ prompt })
-                }}
-              />
-            )
-          }
         >
           <CustomToolCodeField
             value={functionCode}
@@ -283,7 +224,6 @@ export function CustomToolDetail({
               if (codeError) setCodeError(null)
             }}
             error={!!codeError}
-            generation={codeGeneration}
             schemaParameters={schemaParameters}
             workspaceId={workspaceId}
             disabled={controlsDisabled}

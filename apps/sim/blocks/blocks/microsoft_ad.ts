@@ -763,12 +763,6 @@ export const MicrosoftAdBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g., createdDateTime ge 2024-01-01T00:00:00Z and status/errorCode ne 0',
       condition: { field: 'operation', value: 'list_sign_ins' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Microsoft Graph OData $filter expression for the auditLogs/signIns endpoint. Filterable fields include userPrincipalName, userId, appId, appDisplayName, ipAddress, createdDateTime, conditionalAccessStatus, riskState and status/errorCode. Return ONLY the filter expression.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'auditFilter',
@@ -776,12 +770,6 @@ export const MicrosoftAdBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'e.g., activityDateTime ge 2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'list_directory_audits' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Microsoft Graph OData $filter expression for the auditLogs/directoryAudits endpoint. Filterable fields include activityDateTime, activityDisplayName, correlationId, loggedByService, initiatedBy and targetResources. Return ONLY the filter expression.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'appRoleFilter',
@@ -1045,12 +1033,6 @@ export const MicrosoftAdBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp; leave empty to start now',
       condition: { field: 'operation', value: 'create_temporary_access_pass' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp with a UTC offset for when a Temporary Access Pass should become usable. Return ONLY the timestamp.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'roleDefinitionFilter',

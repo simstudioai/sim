@@ -262,12 +262,6 @@ export const InstantlyBlock: BlockConfig = {
       type: 'long-input',
       placeholder: '{"past_customer": true, "industry": "SaaS"}',
       condition: { field: 'operation', value: [...LEAD_MUTATION_FIELD_OPERATIONS] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of Instantly custom variables. Values must be strings, numbers, booleans, or null. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
       mode: 'advanced',
     },
     {
@@ -628,12 +622,6 @@ export const InstantlyBlock: BlockConfig = {
         '{"schedules":[{"name":"Weekdays","timing":{"from":"09:00","to":"17:00"},"days":{"1":true,"2":true,"3":true,"4":true,"5":true},"timezone":"America/Los_Angeles"}]}',
       required: { field: 'operation', value: 'create_campaign' },
       condition: { field: 'operation', value: [...CAMPAIGN_MUTATION_OPERATIONS] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an Instantly API V2 campaign_schedule JSON object with schedules containing name, timing.from, timing.to, days, and timezone. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sequences',
@@ -642,12 +630,6 @@ export const InstantlyBlock: BlockConfig = {
       placeholder:
         '[{"steps":[{"type":"email","delay":2,"variants":[{"subject":"Hello {{firstName}}","body":"Hey {{firstName}},\\n\\nI hope you are doing well."}]}]}]',
       condition: { field: 'operation', value: [...CAMPAIGN_MUTATION_OPERATIONS] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an Instantly API V2 sequences JSON array. Use one sequence with steps; each step must have type "email", delay, and variants with subject and body. Return ONLY the JSON array - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
       mode: 'advanced',
     },
     {

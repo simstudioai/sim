@@ -341,13 +341,6 @@ export const MicrosoftDynamics365Block: BlockConfig = {
       placeholder: '{"name":"Contoso","telephone1":"555-0100"}',
       condition: { field: 'operation', value: ['create_record', 'update_record'] },
       required: { field: 'operation', value: ['create_record', 'update_record'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object for a Dynamics 365 Dataverse record. Use logical column names and preserve any custom column names supplied by the user. Return ONLY valid JSON - no explanations, no extra text.',
-        placeholder: 'Describe the CRM fields to create or update...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'listSelect',
@@ -356,13 +349,6 @@ export const MicrosoftDynamics365Block: BlockConfig = {
       placeholder: 'name,telephone1,emailaddress1',
       condition: { field: 'operation', value: ['list_records', 'get_record'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Dynamics 365 Dataverse logical column names, for example name,telephone1,emailaddress1. Return ONLY the comma-separated names - no explanations, no extra text.',
-        placeholder: 'Describe the columns to retrieve...',
-        generationType: 'odata-expression',
-      },
     },
     {
       id: 'listFilter',
@@ -371,13 +357,6 @@ export const MicrosoftDynamics365Block: BlockConfig = {
       placeholder: "statecode eq 0 and contains(name,'Contoso')",
       condition: { field: 'operation', value: 'list_records' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate a Dataverse OData $filter expression using logical column names, for example statecode eq 0 and contains(name,'Contoso'). Return ONLY the expression without the $filter= prefix - no explanations, no extra text.",
-        placeholder: 'Describe which CRM records to include...',
-        generationType: 'odata-expression',
-      },
     },
     {
       id: 'listOrderBy',
@@ -386,13 +365,6 @@ export const MicrosoftDynamics365Block: BlockConfig = {
       placeholder: 'createdon desc',
       condition: { field: 'operation', value: 'list_records' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Dataverse OData $orderby expression using logical column names, for example createdon desc,name asc. Return ONLY the expression without the $orderby= prefix - no explanations, no extra text.',
-        placeholder: 'Describe how to sort the records...',
-        generationType: 'odata-expression',
-      },
     },
     {
       id: 'recordExpand',
@@ -401,13 +373,6 @@ export const MicrosoftDynamics365Block: BlockConfig = {
       placeholder: 'primarycontactid($select=fullname,emailaddress1)',
       condition: { field: 'operation', value: ['list_records', 'get_record'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Dataverse OData $expand expression for the requested relationships, for example primarycontactid($select=fullname,emailaddress1). Return ONLY the expression without the $expand= prefix - no explanations, no extra text.',
-        placeholder: 'Describe which related records to include...',
-        generationType: 'odata-expression',
-      },
     },
     {
       id: 'maxResults',
@@ -477,13 +442,6 @@ export const MicrosoftDynamics365Block: BlockConfig = {
       description: 'Global OData filter applied to the selected record type.',
       condition: { field: 'operation', value: 'search_records' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Dataverse Search OData filter using logical column names, for example statecode eq 0 and createdon ge 2024-01-01. Return ONLY the expression - no explanations, no extra text.',
-        placeholder: 'Describe which search results to include...',
-        generationType: 'odata-expression',
-      },
     },
     {
       id: 'searchFacets',
@@ -493,13 +451,6 @@ export const MicrosoftDynamics365Block: BlockConfig = {
       description: 'JSON array of Dataverse Search facet specifications.',
       condition: { field: 'operation', value: 'search_records' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Dataverse Search facet specifications, for example ["entityname,count:100","ownerid,count:100"]. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe how to group the search results...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'searchOrderBy',
@@ -509,13 +460,6 @@ export const MicrosoftDynamics365Block: BlockConfig = {
       description: 'JSON array of Dataverse Search sort expressions.',
       condition: { field: 'operation', value: 'search_records' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Dataverse Search sort expressions using logical column names, for example ["createdon desc"]. Return ONLY the JSON array - no explanations, no extra text.',
-        placeholder: 'Describe how to sort the search results...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'searchSkip',

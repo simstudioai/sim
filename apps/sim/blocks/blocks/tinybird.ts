@@ -164,13 +164,6 @@ export const TinybirdBlock: BlockConfig = {
       type: 'code',
       placeholder: '{\n  "start_date": "2024-01-01",\n  "limit": 10\n}',
       condition: { field: 'operation', value: 'tinybird_query_pipe' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        placeholder: 'Describe the Pipe parameters to pass',
-        prompt:
-          'Generate a JSON object of dynamic parameters to pass to a Tinybird Pipe API Endpoint. Keys are parameter names and values are their values. Return ONLY the JSON object - no explanations, no extra text.',
-      },
     },
     {
       id: 'pipe_sql',
@@ -209,13 +202,6 @@ export const TinybirdBlock: BlockConfig = {
       placeholder: "country = 'ES'",
       condition: { field: 'operation', value: 'tinybird_delete_datasource_rows' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        generationType: 'sql-query',
-        placeholder: 'Describe which rows to delete',
-        prompt:
-          'Generate a SQL WHERE-clause condition (without the WHERE keyword) selecting rows to delete from a table. Example: "event_date < \'2024-01-01\'". Return ONLY the SQL condition - no explanations, no extra text.',
-      },
     },
     {
       id: 'dry_run',

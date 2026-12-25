@@ -64,20 +64,6 @@ const OPTIONAL_BOOLEAN_OPTIONS = [
   { label: 'No', id: 'false' },
 ]
 
-const DATE_WAND = {
-  enabled: true,
-  prompt:
-    'Generate a date in YYYY-MM-DD format based on the user description. Return ONLY the date, with no explanation.',
-  generationType: 'timestamp',
-} as const
-
-const WORK_LOCATIONS_WAND = {
-  enabled: true,
-  prompt:
-    'Generate a JSON array of Checkr work locations from the user description. Each item is an object with "country" (ISO 3166-1 alpha-2, defaults to US, required outside the US), "state" (two-letter code, required in the US), and optional "city". Return ONLY the JSON array.',
-  generationType: 'json-array',
-} as const
-
 function toOptionalBoolean(value: unknown): boolean | undefined {
   if (value === true || value === 'true') return true
   if (value === false || value === 'false') return false
@@ -651,12 +637,6 @@ export const CheckrBlock: BlockConfig = {
       placeholder: '{\n  "hris_id": "HRIS-27"\n}',
       condition: { field: 'operation', value: CANDIDATE_WRITE_OPS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a flat JSON object of up to 50 string key-value pairs for Checkr candidate metadata from the user description. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'postalAddress',
@@ -667,12 +647,6 @@ export const CheckrBlock: BlockConfig = {
         '{\n  "name": "John Alfred Smith",\n  "street": "123 Main Street",\n  "city": "San Francisco",\n  "state": "CA",\n  "zipcode": "94108"\n}',
       condition: { field: 'operation', value: CANDIDATE_WRITE_OPS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object for a US postal address with keys name, street, street2 (optional), city, state (two-letter code), and zipcode from the user description. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'fullName',
@@ -702,7 +676,6 @@ export const CheckrBlock: BlockConfig = {
       placeholder: '2024-01-01',
       condition: { field: 'operation', value: ['list_candidates', 'list_subscriptions'] },
       mode: 'advanced',
-      wandConfig: DATE_WAND,
     },
     {
       id: 'createdBefore',
@@ -711,7 +684,6 @@ export const CheckrBlock: BlockConfig = {
       placeholder: '2024-12-31',
       condition: { field: 'operation', value: ['list_candidates', 'list_subscriptions'] },
       mode: 'advanced',
-      wandConfig: DATE_WAND,
     },
     {
       id: 'reportAdjudicatedAfter',
@@ -720,7 +692,6 @@ export const CheckrBlock: BlockConfig = {
       placeholder: '2024-01-01',
       condition: { field: 'operation', value: 'list_candidates' },
       mode: 'advanced',
-      wandConfig: DATE_WAND,
     },
     {
       id: 'reportAdjudicatedBefore',
@@ -729,7 +700,6 @@ export const CheckrBlock: BlockConfig = {
       placeholder: '2024-12-31',
       condition: { field: 'operation', value: 'list_candidates' },
       mode: 'advanced',
-      wandConfig: DATE_WAND,
     },
     {
       id: 'reportAdjudicatorEmail',
@@ -746,7 +716,6 @@ export const CheckrBlock: BlockConfig = {
       placeholder: '2024-01-01',
       condition: { field: 'operation', value: 'list_candidates' },
       mode: 'advanced',
-      wandConfig: DATE_WAND,
     },
     {
       id: 'reportRevisedBefore',
@@ -755,7 +724,6 @@ export const CheckrBlock: BlockConfig = {
       placeholder: '2024-12-31',
       condition: { field: 'operation', value: 'list_candidates' },
       mode: 'advanced',
-      wandConfig: DATE_WAND,
     },
     {
       id: 'package',
@@ -824,12 +792,6 @@ export const CheckrBlock: BlockConfig = {
         '[\n  {\n    "description": "Candidate statement",\n    "date": "2019-11-01",\n    "location": { "county": "BOULDER", "state": "CO" }\n  }\n]',
       condition: { field: 'operation', value: 'create_report' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Checkr self-disclosures from the user description. Each item has "description", "date" (YYYY-MM-DD), "location" with "county" (uppercase county name) and two-letter "state", and optional "offense_level", "offense_category", "sentence", and "time_served". Return ONLY the JSON array.',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'node',
@@ -854,7 +816,6 @@ export const CheckrBlock: BlockConfig = {
       placeholder: '[\n  { "country": "US", "state": "CA", "city": "San Francisco" }\n]',
       condition: { field: 'operation', value: [...HIERARCHY_OPS, 'create_candidate'] },
       mode: 'advanced',
-      wandConfig: WORK_LOCATIONS_WAND,
     },
     {
       id: 'continuousCheckWorkLocations',
@@ -863,7 +824,6 @@ export const CheckrBlock: BlockConfig = {
       language: 'json',
       placeholder: '[\n  { "country": "US", "state": "CA", "city": "San Francisco" }\n]',
       condition: { field: 'operation', value: 'update_continuous_check' },
-      wandConfig: WORK_LOCATIONS_WAND,
     },
     {
       id: 'invitationStatus',
@@ -900,12 +860,6 @@ export const CheckrBlock: BlockConfig = {
       placeholder: '2024-10-07T12:34:00Z (defaults to 7 days after creation)',
       condition: { field: 'operation', value: 'create_adverse_action' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp (e.g. 2024-10-07T12:34:00Z) based on the user description. Return ONLY the timestamp.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'context',
@@ -924,12 +878,6 @@ export const CheckrBlock: BlockConfig = {
         '{\n  "email": { "priority": 1, "required": true },\n  "postal": { "priority": 0, "required": false }\n}',
       condition: { field: 'operation', value: 'create_adverse_action' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Checkr adverse action delivery medium JSON object from the user description, with optional "email" and "postal" keys, each { "priority": number, "required": boolean } where priority 1 sends through that medium. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'packageId',
@@ -977,11 +925,6 @@ export const CheckrBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Comma-separated FIPS codes, e.g. 08,06 (empty for all states)',
       condition: { field: 'operation', value: 'list_counties' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Convert the US states in the user description to their two-digit state FIPS codes, comma-separated (e.g. California and Colorado -> 06,08). Return ONLY the comma-separated codes.',
-      },
     },
     {
       id: 'city',
@@ -1067,7 +1010,6 @@ export const CheckrBlock: BlockConfig = {
       placeholder: '2024-06-10',
       condition: { field: 'operation', value: ['create_subscription', 'update_subscription'] },
       required: { field: 'operation', value: 'create_subscription' },
-      wandConfig: DATE_WAND,
     },
     {
       id: 'intervalCount',

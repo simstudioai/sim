@@ -7,7 +7,3 @@ export {
   validateCustomToolSchema,
 } from '@/app/workspace/[workspaceId]/components/custom-tool-editor/custom-tool-schema'
 export { CustomToolSchemaField } from '@/app/workspace/[workspaceId]/components/custom-tool-editor/custom-tool-schema-field'
-export {
-  useCodeGeneration,
-  useSchemaGeneration,
-} from '@/app/workspace/[workspaceId]/components/custom-tool-editor/use-custom-tool-generation'

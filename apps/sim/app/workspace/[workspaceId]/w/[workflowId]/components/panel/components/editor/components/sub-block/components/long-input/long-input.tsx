@@ -1,16 +1,7 @@
 import type React from 'react'
-import {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cn, Textarea } from '@sim/emcn'
 import { ChevronsUpDown } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
-import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import {
   maskSecretText,
@@ -19,14 +10,9 @@ import {
 import { SubBlockInputController } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/sub-block-input-controller'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
-import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
-import type { WandControlHandlers } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/sub-block'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
-import { useWand } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-wand'
 import type { SubBlockConfig } from '@/blocks/types'
-
-const logger = createLogger('LongInput')
 
 /**
  * Default number of rows for the textarea
@@ -69,16 +55,13 @@ interface LongInputProps {
   onChange?: (value: string) => void
   /** Whether the input is disabled */
   disabled?: boolean
-  /** Ref to expose wand control handlers to parent */
-  wandControlRef?: React.MutableRefObject<WandControlHandlers | null>
   workflowSearchValuePath?: Array<string | number>
 }
 
 /**
- * Multi-line text input component with AI generation support and variable reference handling
+ * Multi-line text input component with variable reference handling
  *
  * @remarks
- * - Supports AI-powered content generation via Wand functionality
  * - Handles drag-and-drop for connections and variable references
  * - Provides environment variable and tag autocomplete
  * - Resizable with custom drag handle
@@ -97,47 +80,11 @@ export function LongInput({
   value: propValue,
   onChange,
   disabled,
-  wandControlRef,
   workflowSearchValuePath = [],
 }: LongInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
-  // Local state for immediate UI updates during streaming
-  const [localContent, setLocalContent] = useState<string>('')
   const [isFocused, setIsFocused] = useState(false)
-  const persistSubBlockValueRef = useRef<(value: string) => void>(() => {})
 
-  // Wand functionality - always call the hook unconditionally
-  const { workspaceId } = useWorkflowScope()
-  const wandHook = useWand({
-    workspaceId,
-    wandConfig: config.wandConfig,
-    currentValue: localContent,
-    onStreamStart: () => {
-      // Clear the content when streaming starts
-      setLocalContent('')
-    },
-    onStreamChunk: (chunk) => {
-      // Update local content with each chunk as it arrives
-      setLocalContent((current) => current + chunk)
-    },
-    onGeneratedContent: (content) => {
-      // Final content update (fallback)
-      setLocalContent(content)
-      if (!isPreview && !disabled) {
-        persistSubBlockValueRef.current(content)
-      }
-    },
-  })
-
-  const [, setSubBlockValue] = useSubBlockValue<string>(blockId, subBlockId, false, {
-    isStreaming: wandHook.isStreaming,
-  })
-
-  persistSubBlockValueRef.current = (value: string) => {
-    setSubBlockValue(value)
-  }
-
-  // Check if wand is actually enabled
   // Use the new input controller hook for shared behavior
   const ctrl = useSubBlockInput({
     blockId,
@@ -147,10 +94,6 @@ export function LongInput({
     onChange,
     isPreview,
     disabled,
-    isStreaming: wandHook.isStreaming,
-    onStreamingEnd: () => {
-      logger.debug('Wand streaming ended, value persisted', { blockId, subBlockId })
-    },
     previewValue,
   })
 
@@ -193,8 +136,7 @@ export function LongInput({
     [isPreview, disabled]
   )
 
-  // During streaming, use local content; otherwise use the controller value
-  const value = wandHook.isStreaming ? localContent : ctrl.valueString
+  const value = ctrl.valueString
 
   const shouldMask = shouldMaskSecretValue({ password, isFocused })
   const displayValue = shouldMask ? maskSecretText(value) : value
@@ -202,23 +144,6 @@ export function LongInput({
   const handleBlur = useCallback(() => {
     setIsFocused(false)
   }, [])
-
-  // Base value for syncing (not including streaming)
-  const baseValue = isPreview
-    ? previewValue
-    : propValue !== undefined
-      ? propValue
-      : ctrl.valueString
-
-  // Sync local content with base value when not streaming
-  useEffect(() => {
-    if (!wandHook.isStreaming) {
-      setLocalContent((prev) => {
-        const baseValueString = baseValue?.toString() ?? ''
-        return baseValueString !== prev ? baseValueString : prev
-      })
-    }
-  }, [baseValue, wandHook.isStreaming])
 
   // Update height when rows prop changes
   useLayoutEffect(() => {
@@ -290,18 +215,6 @@ export function LongInput({
     document.addEventListener('mouseup', handleMouseUp)
   }
 
-  // Expose wand control handlers to parent via ref
-  useImperativeHandle(
-    wandControlRef,
-    () => ({
-      onWandTrigger: (prompt: string) => {
-        wandHook.generateStream({ prompt })
-      },
-      isWandStreaming: wandHook.isStreaming,
-    }),
-    [wandHook]
-  )
-
   return (
     <SubBlockInputController
       blockId={blockId}
@@ -311,7 +224,6 @@ export function LongInput({
       onChange={onChange}
       isPreview={isPreview}
       disabled={disabled}
-      isStreaming={wandHook.isStreaming}
       previewValue={previewValue}
       shouldForceTagDropdown={shouldForceTagDropdown}
     >
@@ -324,10 +236,7 @@ export function LongInput({
           <div ref={containerRef} className='relative w-full' style={{ height: `${height}px` }}>
             <Textarea
               ref={setRefs}
-              className={cn(
-                'allow-scroll box-border min-h-full w-full resize-none [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
-                wandHook.isStreaming && 'pointer-events-none cursor-not-allowed opacity-40'
-              )}
+              className='allow-scroll box-border min-h-full w-full resize-none [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]'
               rows={rows ?? DEFAULT_ROWS}
               placeholder={placeholder ?? ''}
               value={displayValue}
@@ -374,19 +283,17 @@ export function LongInput({
             </div>
 
             {/* Custom resize handle */}
-            {!wandHook.isStreaming && (
-              <div
-                role='separator'
-                aria-orientation='horizontal'
-                className='absolute right-1 bottom-1 flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-5)]'
-                onMouseDown={startResize}
-                onDragStart={(e) => {
-                  e.preventDefault()
-                }}
-              >
-                <ChevronsUpDown className='size-3 text-[var(--text-muted)]' />
-              </div>
-            )}
+            <div
+              role='separator'
+              aria-orientation='horizontal'
+              className='absolute right-1 bottom-1 flex size-4 cursor-ns-resize items-center justify-center rounded-sm border border-[var(--border)] bg-[var(--surface-5)]'
+              onMouseDown={startResize}
+              onDragStart={(e) => {
+                e.preventDefault()
+              }}
+            >
+              <ChevronsUpDown className='size-3 text-[var(--text-muted)]' />
+            </div>
           </div>
         )
       }}

@@ -270,13 +270,6 @@ export const DowndetectorBlock: BlockConfig = {
       placeholder: 'ISO 8601, e.g. 2024-01-01T00:00:00+00:00',
       condition: { field: 'operation', value: DATE_RANGE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date-time string (with timezone offset) based on the user description. Return ONLY the timestamp string.',
-        placeholder: 'Describe the start time (e.g. "24 hours ago", "start of today")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'enddate',
@@ -285,13 +278,6 @@ export const DowndetectorBlock: BlockConfig = {
       placeholder: 'ISO 8601, e.g. 2024-01-02T00:00:00+00:00',
       condition: { field: 'operation', value: DATE_RANGE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date-time string (with timezone offset) based on the user description. Return ONLY the timestamp string.',
-        placeholder: 'Describe the end time (e.g. "now", "end of yesterday")...',
-        generationType: 'timestamp',
-      },
     },
     // Paging (shared)
     {

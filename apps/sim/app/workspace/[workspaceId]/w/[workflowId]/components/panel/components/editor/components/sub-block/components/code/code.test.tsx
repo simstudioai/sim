@@ -117,14 +117,6 @@ vi.mock(
   () => ({ useAccessibleReferencePrefixes: () => undefined })
 )
 
-vi.mock('@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-wand', () => ({
-  useWand: () => ({
-    isLoading: false,
-    isStreaming: false,
-    generateStream: () => {},
-  }),
-}))
-
 vi.mock('@/hooks/kb/use-tag-selection', () => ({ useTagSelection: () => () => {} }))
 
 vi.mock('@/hooks/use-available-env-vars', () => ({
@@ -135,7 +127,6 @@ vi.mock('@/hooks/use-available-env-vars', () => ({
 vi.mock('@/hooks/use-code-undo-redo', () => ({
   useCodeUndoRedo: () => ({
     recordChange: () => {},
-    recordReplace: () => {},
     flushPending: () => {},
     startSession: () => {},
     undo: () => {},
@@ -170,12 +161,7 @@ function mount(password: boolean) {
   act(() => {
     root.render(
       <WorkflowScopeProvider workspaceId='workspace-1' workflowId='workflow-1'>
-        <Code
-          blockId='block-1'
-          subBlockId='privateKey'
-          password={password}
-          wandConfig={{ enabled: false, prompt: '' }}
-        />
+        <Code blockId='block-1' subBlockId='privateKey' password={password} />
       </WorkflowScopeProvider>
     )
   })

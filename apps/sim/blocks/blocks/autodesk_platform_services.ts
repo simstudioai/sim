@@ -828,18 +828,6 @@ export const AutodeskPlatformServicesBlock: BlockConfig = {
       placeholder: '{"$prefix": ["name", "Wall"]}',
       condition: { field: 'operation', value: 'query_properties' },
       required: { field: 'operation', value: 'query_properties' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an Autodesk Model Derivative properties query as a JSON object with exactly one operator, based on the user's description.
-Operators (the first array element is the attribute or property path):
-- {"$in": ["objectid", 1, 2]} or {"$in": ["externalId", "id1", "id2"]}: match ids
-- {"$eq": ["name", "Basic Wall"]} or {"$eq": ["properties.Dimensions.Width", 0.6]}: exact match
-- {"$prefix": ["name", "Floor"]}: name starts with
-- {"$contains": ["properties.Materials and Finishes.Structural Material", "Concrete"]}: contains words
-- {"$between": ["properties.Dimensions.Area", 1, 10]}, {"$le": [...]}, {"$ge": [...]}: numeric ranges in metric base units (meters)
-
-Return ONLY the JSON object - no explanations or markdown formatting.`,
-      },
     },
     {
       id: 'fields',
@@ -989,13 +977,6 @@ Return ONLY the JSON object - no explanations or markdown formatting.`,
       placeholder:
         '{\n  "HostDwg": { "url": "https://signed-input-url" },\n  "Result": { "verb": "put", "url": "https://signed-output-url" }\n}',
       condition: { field: 'operation', value: 'run_work_item' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the arguments JSON object for an Autodesk Design Automation WorkItem. Keys are the Activity parameter names. Input files are {"url": "<signed URL>"} (verb defaults to get); output files are {"verb": "put", "url": "<signed upload URL>"}; read parameters are {"value": "..."} or a plain string. Return ONLY the JSON object.',
-        placeholder: 'Describe the inputs and outputs of the Activity...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'waitForWorkItem',

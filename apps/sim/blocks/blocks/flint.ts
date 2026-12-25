@@ -108,17 +108,6 @@ export const FlintBlock: BlockConfig = {
 ]`,
       condition: { field: 'operation', value: 'flint_generate_pages' },
       required: { field: 'operation', value: 'flint_generate_pages' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of pages to create from a Flint template based on the user's description.
-Each page object must have exactly these fields:
-- "targetPageSlug": The slug for the new page (e.g., "/case-studies/acme-corp")
-- "context": Content details the agent should use to fill in the template
-
-The array must contain between 1 and 10 items.
-Return ONLY the raw JSON array starting with [ and ending with ] - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the pages you want to generate...',
-      },
     },
     {
       id: 'taskId',

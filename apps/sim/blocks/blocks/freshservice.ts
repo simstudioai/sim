@@ -578,15 +578,6 @@ export const FreshserviceBlock: BlockConfig = {
       canvasNoun: 'a query',
       condition: { field: 'operation', value: ['search_tickets'] },
       required: { field: 'operation', value: ['search_tickets'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Write a Freshservice ticket filter query of at most 512 characters.
-Fields: status (2 open, 3 pending, 4 resolved, 5 closed), priority (1 low, 2 medium, 3 high, 4 urgent), agent_id, group_id, requester_id, email, tag, due_by, created_at, updated_at.
-Join conditions with AND, OR and parentheses. Text and dates go in single quotes, numbers do not. Use :> for at least and :< for at most, with dates and numbers only.
-Example: "urgent open tickets since January 2026" -> priority:4 AND status:2 AND created_at:>'2026-01-01'
-Return ONLY the query.`,
-        placeholder: 'Describe the tickets to find',
-      },
     },
     {
       id: 'subject',
@@ -920,13 +911,6 @@ Return ONLY the query.`,
         value: ['create_ticket', 'update_ticket', 'create_child_ticket'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'firstResponseDueBy',
@@ -938,13 +922,6 @@ Return ONLY the query.`,
         value: ['create_ticket', 'update_ticket', 'create_child_ticket'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'tags',
@@ -1186,13 +1163,6 @@ Return ONLY the query.`,
       type: 'short-input',
       placeholder: '2026-01-31T17:00:00Z',
       condition: { field: 'operation', value: ['create_task', 'update_task'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'notifyBefore',
@@ -1485,13 +1455,6 @@ Return ONLY the query.`,
       type: 'short-input',
       placeholder: '2026-01-31T00:00:00Z',
       condition: { field: 'operation', value: ['list_tickets', 'list_changes'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
       mode: 'advanced',
     },
     {
@@ -1718,13 +1681,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-31T17:00:00Z',
       condition: { field: 'operation', value: ['create_problem', 'update_problem'] },
       required: { field: 'operation', value: ['create_problem'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'knownError',
@@ -1747,13 +1703,6 @@ Return ONLY the query.`,
       condition: { field: 'operation', value: ['create_problem', 'update_problem'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write Freshservice problem analysis fields as {"problem_cause": {"description": "..."}, "problem_symptom": {"description": "..."}, "problem_impact": {"description": "..."}}. Return ONLY the JSON.',
-        placeholder: 'Describe the values',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'plannedStartDate',
@@ -1763,13 +1712,6 @@ Return ONLY the query.`,
       condition: {
         field: 'operation',
         value: ['create_change', 'update_change', 'create_release', 'update_release'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
       },
     },
     {
@@ -1781,13 +1723,6 @@ Return ONLY the query.`,
         field: 'operation',
         value: ['create_change', 'update_change', 'create_release', 'update_release'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'workStartDate',
@@ -1796,13 +1731,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-31T09:00:00Z',
       condition: { field: 'operation', value: ['create_release', 'update_release'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'workEndDate',
@@ -1811,13 +1739,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-31T09:00:00Z',
       condition: { field: 'operation', value: ['create_release', 'update_release'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'changeQuery',
@@ -1999,13 +1920,6 @@ Return ONLY the query.`,
       placeholder: '2026-01-31T09:00:00Z',
       condition: { field: 'operation', value: ['create_asset', 'update_asset'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write the date and time the user describes as an ISO 8601 timestamp. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'typeFields',
@@ -2015,13 +1929,6 @@ Return ONLY the query.`,
       condition: { field: 'operation', value: ['create_asset', 'update_asset'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON object of Freshservice asset type fields, keyed by field name such as serial_number_25. Return ONLY the JSON.',
-        placeholder: 'Describe the values',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'relationships',
@@ -2419,13 +2326,6 @@ Return ONLY the query.`,
       condition: { field: 'operation', value: ['create_lifecycle_request'] },
       required: { field: 'operation', value: ['create_lifecycle_request'] },
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a JSON object of Freshservice onboarding or offboarding form values keyed by field name, such as {"cf_employee_name": "Ann Lee"}. Return ONLY the JSON.',
-        placeholder: 'Describe the values',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'initiatorId',

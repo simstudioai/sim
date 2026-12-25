@@ -1,7 +1,6 @@
-import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { cn, Input } from '@sim/emcn'
 import { useReactFlow } from '@xyflow/react'
-import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import {
   maskSecretText,
@@ -9,11 +8,8 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/password-mask'
 import { SubBlockInputController } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/sub-block-input-controller'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
-import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
-import type { WandControlHandlers } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/sub-block'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
-import { useWand } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-wand'
 import type { SubBlockConfig } from '@/blocks/types'
 import { useWebhookManagement } from '@/hooks/use-webhook-management'
 
@@ -45,8 +41,6 @@ interface ShortInputProps {
   readOnly?: boolean
   /** Whether to use webhook URL as value */
   useWebhookUrl?: boolean
-  /** Ref to expose wand control handlers to parent */
-  wandControlRef?: React.MutableRefObject<WandControlHandlers | null>
   workflowSearchValuePath?: Array<string | number>
   /** Whether the env-var and tag reference pickers may open. Defaults to `true`. */
   allowReferences?: boolean
@@ -58,7 +52,6 @@ interface ShortInputProps {
  * Single-line text input component with advanced features
  *
  * @remarks
- * - Supports AI-powered content generation via Wand functionality
  * - Auto-detects API key fields and provides environment variable suggestions
  * - Handles drag-and-drop for connections and variable references
  * - Provides environment variable and tag autocomplete
@@ -78,15 +71,12 @@ export const ShortInput = memo(function ShortInput({
   disabled = false,
   readOnly = false,
   useWebhookUrl = false,
-  wandControlRef,
   workflowSearchValuePath = [],
   allowReferences = true,
   onBlur,
 }: ShortInputProps) {
   const activeSearchTarget = useActiveSearchTarget()
-  const [localContent, setLocalContent] = useState<string>('')
   const [isFocused, setIsFocused] = useState(false)
-  const persistSubBlockValueRef = useRef<(value: string) => void>(() => {})
 
   const justPastedRef = useRef(false)
 
@@ -97,33 +87,6 @@ export const ShortInput = memo(function ShortInput({
     useWebhookUrl,
     providerWebhookUrl: config.providerWebhookUrl,
   })
-
-  const { workspaceId } = useWorkflowScope()
-  const wandHook = useWand({
-    workspaceId,
-    wandConfig: config.wandConfig,
-    currentValue: localContent,
-    onStreamStart: () => {
-      setLocalContent('')
-    },
-    onStreamChunk: (chunk) => {
-      setLocalContent((current) => current + chunk)
-    },
-    onGeneratedContent: (content) => {
-      setLocalContent(content)
-      if (!isPreview && !disabled && !readOnly) {
-        persistSubBlockValueRef.current(content)
-      }
-    },
-  })
-
-  const [, setSubBlockValue] = useSubBlockValue<string>(blockId, subBlockId, false, {
-    isStreaming: wandHook.isStreaming,
-  })
-
-  persistSubBlockValueRef.current = (value: string) => {
-    setSubBlockValue(value)
-  }
 
   const overlayRef = useRef<HTMLDivElement>(null)
 
@@ -213,17 +176,6 @@ export const ShortInput = memo(function ShortInput({
     [isPreview, disabled, readOnly, isApiKeyField]
   )
 
-  const baseValue = isPreview ? previewValue : propValue !== undefined ? propValue : undefined
-
-  useEffect(() => {
-    if (!wandHook.isStreaming) {
-      setLocalContent((prev) => {
-        const baseValueString = baseValue?.toString() ?? ''
-        return baseValueString !== prev ? baseValueString : prev
-      })
-    }
-  }, [baseValue, wandHook.isStreaming])
-
   const handleScroll = useCallback((e: React.UIEvent<HTMLInputElement>) => {
     if (overlayRef.current) {
       overlayRef.current.scrollLeft = e.currentTarget.scrollLeft
@@ -281,18 +233,6 @@ export const ShortInput = memo(function ShortInput({
     onBlur?.()
   }, [onBlur])
 
-  // Expose wand control handlers to parent via ref
-  useImperativeHandle(
-    wandControlRef,
-    () => ({
-      onWandTrigger: (prompt: string) => {
-        wandHook.generateStream({ prompt })
-      },
-      isWandStreaming: wandHook.isStreaming,
-    }),
-    [wandHook]
-  )
-
   return (
     <div className='relative w-full'>
       <SubBlockInputController
@@ -303,7 +243,6 @@ export const ShortInput = memo(function ShortInput({
         onChange={onChange}
         isPreview={isPreview}
         disabled={disabled}
-        isStreaming={wandHook.isStreaming}
         previewValue={previewValue}
         allowReferences={allowReferences}
         shouldForceEnvDropdown={shouldForceEnvDropdown}
@@ -318,9 +257,8 @@ export const ShortInput = memo(function ShortInput({
           onDragOver,
           onFocus,
         }) => {
-          const actualValue = wandHook.isStreaming
-            ? localContent
-            : (useWebhookUrl || config.providerWebhookUrl) && webhookManagement.webhookUrl
+          const actualValue =
+            (useWebhookUrl || config.providerWebhookUrl) && webhookManagement.webhookUrl
               ? webhookManagement.webhookUrl
               : ctrlValue
           const actualValueString = actualValue ?? ''

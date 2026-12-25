@@ -220,12 +220,6 @@ export const EmailBisonBlock: BlockConfig = {
       type: 'long-input',
       placeholder: '[{"name":"linkedin_url","value":"https://linkedin.com/in/john"}]',
       condition: { field: 'operation', value: [...LEAD_MUTATION_OPERATIONS] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Email Bison custom variables. Each item must have name and value. Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
       mode: 'advanced',
     },
     {

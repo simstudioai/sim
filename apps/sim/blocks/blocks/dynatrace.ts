@@ -387,25 +387,6 @@ export const DynatraceBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'status("open"),severityLevel("AVAILABILITY")',
       condition: { field: 'operation', value: 'dynatrace_list_problems' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Dynatrace problem selector from the user's description.
-
-Criteria are comma-separated and each takes quoted values in parentheses. Common criteria:
-- status("open") or status("closed")
-- severityLevel("AVAILABILITY"|"CUSTOM_ALERT"|"ERROR"|"INFO"|"MONITORING_UNAVAILABLE"|"PERFORMANCE"|"RESOURCE_CONTENTION")
-- impactLevel("APPLICATION"|"ENVIRONMENT"|"INFRASTRUCTURE"|"SERVICES")
-- managementZones("Production")
-- problemFilterNames("Critical alerts")
-- text("checkout")
-
-Examples:
-- "open availability problems" -> status("open"),severityLevel("AVAILABILITY")
-- "closed service performance problems" -> status("closed"),severityLevel("PERFORMANCE"),impactLevel("SERVICES")
-
-Return ONLY the selector string - no explanations, no surrounding quotes.`,
-        placeholder: 'Describe the problems you want to find...',
-      },
     },
     {
       id: 'problemSort',
@@ -468,22 +449,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
         field: 'operation',
         value: ['dynatrace_query_metrics', 'dynatrace_list_metrics'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Dynatrace metric selector from the user's description.
-
-A metric selector is a metric key, optionally followed by transformation operators separated by colons.
-Common builtin metric keys: builtin:host.cpu.usage, builtin:host.mem.usage, builtin:host.disk.usedPct,
-builtin:service.response.time, builtin:service.errors.total.rate, builtin:apps.web.actionCount.load.
-Common transformations: :avg, :max, :min, :sum, :count, :percentile(90), :names, :splitBy("dt.entity.host"), :sort(value(avg,descending)), :limit(10)
-
-Examples:
-- "average CPU usage per host" -> builtin:host.cpu.usage:splitBy("dt.entity.host"):avg:names
-- "top 10 slowest services" -> builtin:service.response.time:splitBy("dt.entity.service"):avg:sort(value(avg,descending)):limit(10):names
-
-Return ONLY the selector string - no explanations, no surrounding quotes.`,
-        placeholder: 'Describe the metric you want...',
-      },
     },
     {
       id: 'resolution',
@@ -539,13 +504,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       placeholder: 'now-7d',
       mode: 'advanced',
       condition: { field: 'operation', value: 'dynatrace_list_metrics' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Dynatrace timeframe value: UTC milliseconds, an ISO 8601 timestamp, or a relative expression such as now-7d. Return ONLY the value.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the point in time...',
-      },
     },
     {
       id: 'writtenSinceMode',
@@ -574,25 +532,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       placeholder: 'type("HOST"),tag("env:prod")',
       required: { field: 'operation', value: ENTITY_SELECTOR_REQUIRED_OPERATIONS },
       condition: { field: 'operation', value: ENTITY_SELECTOR_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Dynatrace entity selector from the user's description.
-
-Criteria are comma-separated and each takes quoted values in parentheses. Common criteria:
-- type("HOST"|"SERVICE"|"APPLICATION"|"PROCESS_GROUP"|"PROCESS_GROUP_INSTANCE"|"KUBERNETES_CLUSTER"|"CLOUD_APPLICATION")
-- entityId("HOST-06F288EE2A930951")
-- entityName.equals("checkout-service") or entityName.contains("checkout")
-- tag("env:prod") or tag("[AWS]Environment:production")
-- mzName("Production")
-- healthState("UNHEALTHY")
-
-Examples:
-- "production hosts" -> type("HOST"),tag("env:prod")
-- "unhealthy services named checkout" -> type("SERVICE"),entityName.contains("checkout"),healthState("UNHEALTHY")
-
-Return ONLY the selector string - no explanations, no surrounding quotes.`,
-        placeholder: 'Describe the entities you want...',
-      },
     },
     {
       id: 'entityId',
@@ -631,24 +570,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       type: 'short-input',
       placeholder: 'eventType("CUSTOM_DEPLOYMENT"),status("OPEN")',
       condition: { field: 'operation', value: 'dynatrace_list_events' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Dynatrace event selector from the user's description.
-
-Criteria are comma-separated and each takes quoted values in parentheses. Common criteria:
-- eventType("CUSTOM_DEPLOYMENT"|"CUSTOM_ANNOTATION"|"CUSTOM_INFO"|"CUSTOM_ALERT"|"ERROR_EVENT"|"AVAILABILITY_EVENT"|"PERFORMANCE_EVENT"|"RESOURCE_CONTENTION_EVENT"|"MARKED_FOR_TERMINATION")
-- status("OPEN"|"CLOSED")
-- correlationId("build-42")
-- eventId("...")
-- managementZoneIds(...)
-
-Examples:
-- "open deployment events" -> eventType("CUSTOM_DEPLOYMENT"),status("OPEN")
-- "closed error events" -> eventType("ERROR_EVENT"),status("CLOSED")
-
-Return ONLY the selector string - no explanations, no surrounding quotes.`,
-        placeholder: 'Describe the events you want...',
-      },
     },
     {
       id: 'eventId',
@@ -694,13 +615,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       placeholder: 'UTC milliseconds',
       mode: 'advanced',
       condition: { field: 'operation', value: 'dynatrace_ingest_event' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Unix timestamp in UTC milliseconds for the moment described. Return ONLY the number.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the start time...',
-      },
     },
     {
       id: 'endTime',
@@ -709,13 +623,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       placeholder: 'UTC milliseconds',
       mode: 'advanced',
       condition: { field: 'operation', value: 'dynatrace_ingest_event' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Unix timestamp in UTC milliseconds for the moment described. Return ONLY the number.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the end time...',
-      },
     },
     {
       id: 'eventTimeout',
@@ -732,13 +639,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       placeholder: '{ "version": "4.12.2", "ci.pipeline": "deploy-prod" }',
       mode: 'advanced',
       condition: { field: 'operation', value: 'dynatrace_ingest_event' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a flat JSON object of Dynatrace event properties. Keys and values must be strings, max 100 entries. Return ONLY the JSON object.',
-        generationType: 'json-object',
-        placeholder: 'Describe the event properties...',
-      },
     },
 
     {
@@ -747,21 +647,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       type: 'long-input',
       placeholder: 'status="ERROR" AND dt.entity.host="HOST-06F288EE2A930951"',
       condition: { field: 'operation', value: 'dynatrace_search_logs' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Dynatrace log search query from the user's description.
-
-The query language matches log attributes with operators AND, OR, NOT, =, !=, and wildcards with *.
-Common attributes: status ("ERROR", "WARN", "INFO"), content, loglevel, dt.entity.host, dt.entity.process_group,
-k8s.namespace.name, k8s.pod.name, host.name, service.name, log.source.
-
-Examples:
-- "errors from the checkout service" -> status="ERROR" AND service.name="checkout"
-- "timeouts in the payments namespace" -> k8s.namespace.name="payments" AND content="*timeout*"
-
-Return ONLY the query string - no explanations, no surrounding quotes.`,
-        placeholder: 'Describe the logs you want to find...',
-      },
     },
     {
       id: 'logSort',
@@ -797,13 +682,6 @@ Return ONLY the query string - no explanations, no surrounding quotes.`,
       placeholder: '[{ "content": "Deploy finished", "severity": "info", "service": "checkout" }]',
       required: true,
       condition: { field: 'operation', value: 'dynatrace_ingest_logs' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Dynatrace log events. Each object may use content, timestamp, and severity; any other key becomes a custom attribute. Return ONLY the JSON array.',
-        generationType: 'json-object',
-        placeholder: 'Describe the log events to send...',
-      },
     },
 
     {
@@ -812,25 +690,6 @@ Return ONLY the query string - no explanations, no surrounding quotes.`,
       type: 'short-input',
       placeholder: 'healthState("WARNING")',
       condition: { field: 'operation', value: 'dynatrace_list_slos' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Dynatrace SLO selector from the user's description.
-
-Criteria are comma-separated and each takes quoted values in parentheses. Common criteria:
-- healthState("SUCCESS"|"WARNING"|"FAILURE")
-- text("checkout")
-- problems("true"|"false")
-- managementZones("Production")
-- id("...")
-- name("...")
-
-Examples:
-- "failing SLOs" -> healthState("FAILURE")
-- "checkout SLOs with open problems" -> text("checkout"),problems("true")
-
-Return ONLY the selector string - no explanations, no surrounding quotes.`,
-        placeholder: 'Describe the SLOs you want...',
-      },
     },
     {
       id: 'sloId',
@@ -901,26 +760,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       type: 'short-input',
       placeholder: 'status("OPEN"),riskLevel("CRITICAL")',
       condition: { field: 'operation', value: 'dynatrace_list_security_problems' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Dynatrace security problem selector from the user's description.
-
-Criteria are comma-separated and each takes quoted values in parentheses. Common criteria:
-- status("OPEN"|"RESOLVED")
-- riskLevel("CRITICAL"|"HIGH"|"MEDIUM"|"LOW"|"NONE")
-- technology("JAVA"|"DOTNET"|"GO"|"NODE_JS"|"PHP"|"PYTHON"|"KUBERNETES")
-- vulnerabilityType("CODE_LEVEL"|"RUNTIME"|"THIRD_PARTY")
-- cveId("CVE-2021-44228")
-- muted("true"|"false")
-- externalVulnerabilityId("...")
-
-Examples:
-- "open critical Java vulnerabilities" -> status("OPEN"),riskLevel("CRITICAL"),technology("JAVA")
-- "unresolved Log4Shell" -> status("OPEN"),cveId("CVE-2021-44228")
-
-Return ONLY the selector string - no explanations, no surrounding quotes.`,
-        placeholder: 'Describe the vulnerabilities you want...',
-      },
     },
     {
       id: 'securityProblemId',
@@ -1024,24 +863,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       type: 'short-input',
       placeholder: 'state("EXPLOITED"),attackType("SQL_INJECTION")',
       condition: { field: 'operation', value: 'dynatrace_list_attacks' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Dynatrace attack selector from the user's description.
-
-Criteria are comma-separated and each takes quoted values in parentheses. Common criteria:
-- state("EXPLOITED"|"BLOCKED"|"ALLOWLISTED")
-- attackType("SQL_INJECTION"|"COMMAND_INJECTION"|"JNDI_INJECTION"|"SSRF")
-- technology("JAVA"|"DOTNET"|"GO"|"NODE_JS")
-- sourceIps("1.2.3.4")
-- managementZones("Production")
-
-Examples:
-- "successful SQL injections" -> state("EXPLOITED"),attackType("SQL_INJECTION")
-- "blocked attacks on Java services" -> state("BLOCKED"),technology("JAVA")
-
-Return ONLY the selector string - no explanations, no surrounding quotes.`,
-        placeholder: 'Describe the attacks you want...',
-      },
     },
     {
       id: 'attackId',
@@ -1078,13 +899,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       placeholder: '[{ "key": "owner", "value": "platform" }]',
       required: true,
       condition: { field: 'operation', value: 'dynatrace_add_tags' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Dynatrace tags. Each entry is an object with a required "key" and an optional "value". Return ONLY the JSON array.',
-        generationType: 'json-object',
-        placeholder: 'Describe the tags to add...',
-      },
     },
     {
       id: 'tagKey',
@@ -1196,13 +1010,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
         field: 'operation',
         value: ['dynatrace_create_settings_object', 'dynatrace_update_settings_object'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the JSON value of a Dynatrace settings object. The shape is defined by its schema, so mirror the structure of an existing object of the same schema. Return ONLY the JSON object.',
-        generationType: 'json-object',
-        placeholder: 'Describe the configuration...',
-      },
     },
     {
       id: 'schemaVersion',
@@ -1302,13 +1109,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       placeholder: '[{ "monitorId": "SYNTHETIC_TEST-123" }]',
       required: true,
       condition: { field: 'operation', value: 'dynatrace_execute_synthetic_monitors' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Dynatrace synthetic monitors to execute. Each entry has a required "monitorId" and optional "locations" (array) and "executionCount" (max 10). Return ONLY the JSON array.',
-        generationType: 'json-object',
-        placeholder: 'Describe the monitors to run...',
-      },
     },
     {
       id: 'processingMode',
@@ -1350,13 +1150,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       placeholder: '{ "release": "4.12.2" }',
       mode: 'advanced',
       condition: { field: 'operation', value: 'dynatrace_execute_synthetic_monitors' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a flat JSON object of key-value metadata for a Dynatrace synthetic batch. Max 64 pairs. Return ONLY the JSON object.',
-        generationType: 'json-object',
-        placeholder: 'Describe the metadata...',
-      },
     },
     {
       id: 'batchId',
@@ -1467,13 +1260,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       placeholder: 'now-2h',
       mode: 'advanced',
       condition: { field: 'operation', value: FROM_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Dynatrace timeframe start: UTC milliseconds, an ISO 8601 timestamp, or a relative expression such as now-2h or now-1d/d. Return ONLY the value.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the start of the timeframe...',
-      },
     },
     {
       id: 'to',
@@ -1482,13 +1268,6 @@ Return ONLY the selector string - no explanations, no surrounding quotes.`,
       placeholder: 'now',
       mode: 'advanced',
       condition: { field: 'operation', value: TO_OPERATIONS },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Dynatrace timeframe end: UTC milliseconds, an ISO 8601 timestamp, or a relative expression such as now or now-5m. Return ONLY the value.',
-        generationType: 'timestamp',
-        placeholder: 'Describe the end of the timeframe...',
-      },
     },
     {
       id: 'pageSize',

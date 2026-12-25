@@ -306,20 +306,6 @@ export const RabbitmqBlock: BlockConfig = {
       description: 'AMQP basic properties. delivery_mode 2 makes the message persistent',
       mode: 'advanced',
       condition: { field: 'operation', value: 'rabbitmq_publish_message' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate AMQP basic properties as a JSON object for a RabbitMQ publish based on the user's description.
-Common properties:
-- "delivery_mode": 1 for transient, 2 for persistent
-- "content_type": MIME type of the payload, e.g. "application/json"
-- "correlation_id", "reply_to", "message_id": request/reply correlation
-- "expiration": per-message TTL in milliseconds, as a string
-- "priority": integer priority for priority queues
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the message properties you need...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'headers',
@@ -328,15 +314,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '{ "source": "sim", "tenant": "acme" }',
       mode: 'advanced',
       condition: { field: 'operation', value: 'rabbitmq_publish_message' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate RabbitMQ message headers as a flat JSON object based on the user's description.
-Headers are arbitrary key/value pairs used for routing on headers exchanges and for downstream metadata.
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the headers you want to attach...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'payloadEncoding',
@@ -459,21 +436,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       condition: {
         field: 'operation',
         value: ['rabbitmq_create_queue', 'rabbitmq_create_exchange', 'rabbitmq_create_binding'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate RabbitMQ arguments as a JSON object based on the user's description.
-For queue declarations, common arguments are:
-- "x-queue-type": "classic", "quorum", or "stream"
-- "x-message-ttl": per-queue message TTL in milliseconds
-- "x-max-length" / "x-max-length-bytes": queue length limits
-- "x-dead-letter-exchange" / "x-dead-letter-routing-key": dead lettering
-For exchange declarations, use "alternate-exchange" to capture messages that match no binding.
-For binding declarations on a headers exchange, use "x-match" ("all" or "any") plus the header names and values to match.
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the arguments you need...',
-        generationType: 'json-object',
       },
     },
 
@@ -604,22 +566,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '{ "dead-letter-exchange": "dlx", "message-ttl": 86400000 }',
       condition: { field: 'operation', value: 'rabbitmq_create_policy' },
       required: { field: 'operation', value: 'rabbitmq_create_policy' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a RabbitMQ policy definition as a JSON object based on the user's description.
-Common definition keys:
-- "dead-letter-exchange" / "dead-letter-routing-key": where rejected or expired messages go
-- "message-ttl": message lifetime in milliseconds
-- "expires": how long an unused queue survives, in milliseconds
-- "max-length" / "max-length-bytes": queue length limits
-- "overflow": "drop-head", "reject-publish", or "reject-publish-dlx"
-- "delivery-limit": redeliveries allowed before dead-lettering, for quorum queues
-- "queue-mode": "lazy" to keep messages on disk
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the policy settings you need...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'applyTo',

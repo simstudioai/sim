@@ -398,33 +398,6 @@ export const MicrosoftExcelBlock: BlockConfig = {
           ...(values && !optionalString(values.sortTableName) ? ['sort_range'] : []),
         ],
       }),
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a valid Microsoft Excel range based on the user's description.
-
-### FORMAT (REQUIRED)
-SheetName!StartCell:EndCell
-
-Excel ALWAYS requires the full range format with both sheet name and cell range.
-
-### RANGE RULES
-- Sheet names with spaces must be quoted: 'My Sheet'!A1:B10
-- Column letters are uppercase: A, B, C, ... Z, AA, AB, etc.
-- Row numbers start at 1 (not 0)
-- For entire columns: Sheet1!A:Z
-- For entire rows: Sheet1!1:100
-
-### EXAMPLES
-- "the first sheet" -> Sheet1!A1:Z1000
-- "data sheet from A1 to E100" -> 'Data Sheet'!A1:E100
-- "cells A1 through C50 on Sheet2" -> Sheet2!A1:C50
-- "column A of inventory" -> Inventory!A:A
-- "just the headers row on Sheet1" -> Sheet1!1:1
-- "all data on sales sheet" -> 'Sales'!A1:Z1000
-
-Return ONLY the range string - no explanations, no quotes around the entire output, no extra text.`,
-        placeholder: 'Describe the range (e.g., "A1 to D50 on Sheet1")...',
-      },
     },
     {
       id: 'tableName',
@@ -457,18 +430,6 @@ Return ONLY the range string - no explanations, no quotes around the entire outp
           ['write'],
           ['formulas', 'formulasLocal', 'formulasR1C1', 'numberFormat', 'columnHidden', 'rowHidden']
         ),
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate Microsoft Excel data as a two-dimensional JSON array in the column order provided by the user.
-
-Return data rows only. When adding rows to an existing table, never include a header row.
-Only include headers when the user explicitly asks to write headers to a worksheet range.
-Example data rows: [["Widget A", 1500], ["Widget B", 2300]]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the data you want to write...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'applyTo',
@@ -616,12 +577,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       condition: { field: 'operation', value: ['write'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate formulas for Microsoft Excel. Return ONLY the JSON array.',
-        placeholder: 'Describe the formulas...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'formulasLocal',
@@ -631,12 +586,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       condition: { field: 'operation', value: ['write'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate localized formulas for Microsoft Excel. Return ONLY the JSON array.',
-        placeholder: 'Describe the localized formulas...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'formulasR1C1',
@@ -646,12 +595,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       condition: { field: 'operation', value: ['write'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate r1c1 formulas for Microsoft Excel. Return ONLY the JSON array.',
-        placeholder: 'Describe the r1c1 formulas...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'numberFormat',
@@ -661,12 +604,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       condition: { field: 'operation', value: ['write'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate number formats for Microsoft Excel. Return ONLY the JSON array.',
-        placeholder: 'Describe the number formats...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'columnHidden',
@@ -725,13 +662,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       placeholder: '[{"key":0,"ascending":true,"sortOn":"Value"}]',
       condition: { field: 'operation', value: 'sort_range' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Excel sort conditions with key (zero-based offset), ascending, sortOn (Value, CellColor, FontColor, Icon), optional color, dataOption (Normal, TextAsNumber), and icon ({set,index}). Return ONLY the JSON array.',
-        placeholder: 'Describe how to sort the range...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sortMethod',
@@ -1340,32 +1270,6 @@ export const MicrosoftExcelV2Block: BlockConfig = {
             : []),
         ],
       }),
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a valid cell range based on the user's description.
-
-### VALID FORMATS
-- Single cell: A1
-- Range: A1:D10
-- Entire column: A:A
-- Entire row: 1:1
-- Multiple columns: A:D
-- Multiple rows: 1:10
-
-### RANGE RULES
-- Column letters are uppercase: A, B, C, ... Z, AA, AB, etc.
-- Row numbers start at 1 (not 0)
-
-### EXAMPLES
-- "first 100 rows" -> A1:Z100
-- "cells A1 through C50" -> A1:C50
-- "column A" -> A:A
-- "just the headers row" -> 1:1
-- "first cell" -> A1
-
-Return ONLY the range string - no sheet name, no explanations, no quotes.`,
-        placeholder: 'Describe the range (e.g., "first 50 rows" or "column A")...',
-      },
     },
     {
       id: 'values',
@@ -1397,19 +1301,6 @@ Return ONLY the range string - no sheet name, no explanations, no quotes.`,
           ).value,
         ],
       }),
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate Microsoft Excel data as a two-dimensional JSON array in the column order provided by the user.
-
-Return data rows only. For Update Table Row, return exactly one row in table column order, without headers or object keys; use null for cells that should remain unchanged.
-When adding rows to an existing table, never include a header row.
-Only include headers when the user explicitly asks to write headers to a worksheet range.
-Example data rows: [["Widget A", 1500], ["Widget B", 2300]]
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the data you want to write...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'applyTo',
@@ -1548,12 +1439,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       condition: { field: 'operation', value: ['write'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate formulas for Microsoft Excel. Return ONLY the JSON array.',
-        placeholder: 'Describe the formulas...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'formulasLocal',
@@ -1563,12 +1448,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       condition: { field: 'operation', value: ['write'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate localized formulas for Microsoft Excel. Return ONLY the JSON array.',
-        placeholder: 'Describe the localized formulas...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'formulasR1C1',
@@ -1578,12 +1457,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       condition: { field: 'operation', value: ['write'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate r1c1 formulas for Microsoft Excel. Return ONLY the JSON array.',
-        placeholder: 'Describe the r1c1 formulas...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'numberFormat',
@@ -1593,12 +1466,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       condition: { field: 'operation', value: ['write'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate number formats for Microsoft Excel. Return ONLY the JSON array.',
-        placeholder: 'Describe the number formats...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'columnHidden',
@@ -1872,13 +1739,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       placeholder: '[{"key":0,"ascending":true,"sortOn":"Value"}]',
       condition: { field: 'operation', value: 'sort_range' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate Excel sort conditions with key (zero-based offset), ascending, sortOn (Value, CellColor, FontColor, Icon), optional color, dataOption (Normal, TextAsNumber), and icon ({set,index}). Return ONLY the JSON array.',
-        placeholder: 'Describe how to sort the range...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sortMethod',

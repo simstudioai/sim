@@ -303,14 +303,6 @@ export const GoogleDocsBlock: BlockConfig = {
       placeholder: 'Enter title for the new document',
       condition: { field: 'operation', value: 'create' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a clear, descriptive document title based on the user's request.
-The title should be concise but informative about the document's purpose.
-
-Return ONLY the document title - no explanations, no extra text.`,
-        placeholder: 'Describe the document...',
-      },
     },
     {
       id: 'copyTitle',
@@ -361,14 +353,6 @@ Return ONLY the document title - no explanations, no extra text.`,
       placeholder: 'Enter document content',
       condition: { field: 'operation', value: 'write' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate document content based on the user's request.
-The content should be well-structured and appropriate for a Google Doc.
-
-Return ONLY the document content - no explanations, no extra text.`,
-        placeholder: 'Describe the document content you want to write...',
-      },
     },
     // Content Field for create operation
     {
@@ -377,14 +361,6 @@ Return ONLY the document content - no explanations, no extra text.`,
       type: 'long-input',
       placeholder: 'Enter document content',
       condition: { field: 'operation', value: 'create' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate initial document content based on the user's request.
-The content should be well-structured and appropriate for a new Google Doc.
-
-Return ONLY the document content - no explanations, no extra text.`,
-        placeholder: 'Describe the document content you want to create...',
-      },
     },
     // Markdown formatting toggle for create operation
     {
@@ -403,14 +379,6 @@ Return ONLY the document content - no explanations, no extra text.`,
       placeholder: 'Enter text to insert',
       condition: { field: 'operation', value: 'insert_text' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate text to insert into a Google Doc based on the user's request.
-The text should be well-structured and appropriate for the document.
-
-Return ONLY the text to insert - no explanations, no extra text.`,
-        placeholder: 'Describe the text you want to insert...',
-      },
     },
     {
       id: 'namedRangeText',

@@ -1,11 +1,10 @@
-import { type JSX, memo, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
+import { type JSX, memo, type MouseEvent, useCallback, useMemo, useState } from 'react'
 import { Button, CopyButton, Label, Tooltip } from '@sim/emcn'
 import { ArrowUpRight, TriangleAlert } from '@sim/emcn/icons'
 import { isEqual } from 'es-toolkit'
 import type { FilterRule, SortRule } from '@/lib/table/query-builder/constants'
 import type { FallbackModelEntry } from '@/lib/workflows/blocks/fallback-models'
 import { buildSubBlockValues } from '@/lib/workflows/subblocks/visibility'
-import { GeneratePrompt } from '@/app/workspace/[workspaceId]/components/generate-prompt'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import {
   CheckboxList,
@@ -74,14 +73,6 @@ const FOLDER_OVERRIDES: SelectorOverrides = {
     const isCopyDest = subBlock.canonicalParamId === 'copyDestinationId'
     return isGmail && !isCopyDest ? 'INBOX' : null
   },
-}
-
-/**
- * Interface for wand control handlers exposed by sub-block inputs
- */
-export interface WandControlHandlers {
-  onWandTrigger: (prompt: string) => void
-  isWandStreaming: boolean
 }
 
 /**
@@ -216,7 +207,7 @@ const textDefault = (
  * @param config - The sub-block configuration defining the label content
  * @param isValidJson - Whether the JSON content is valid (for code blocks)
  * @param requiredValues - Flat sibling values for evaluating conditional requirements
- * @param wandState - State and handlers for the inline AI generate feature
+ * @param isPreview - Whether the sub-block renders a read-only preview
  * @param canonicalToggle - Metadata and handlers for the basic/advanced mode toggle
  * @param canonicalToggleIsDisabled - Whether the canonical toggle is disabled (includes dependsOn gating)
  * @param copyValue - The webhook URL the copy button copies; omitted to hide the button
@@ -227,13 +218,7 @@ const renderLabel = (
   config: SubBlockConfig,
   isValidJson: boolean,
   requiredValues?: Record<string, any>,
-  wandState?: {
-    isWandEnabled: boolean
-    isPreview: boolean
-    isStreaming: boolean
-    disabled: boolean
-    onSubmit: (prompt: string) => void
-  },
+  isPreview?: boolean,
   canonicalToggle?: {
     mode: 'basic' | 'advanced'
     disabled?: boolean
@@ -253,10 +238,9 @@ const renderLabel = (
 
   const required =
     isFieldRequired(config, requiredValues) || config.missingWhen?.(requiredValues ?? {}) === true
-  const showWand = wandState?.isWandEnabled && !wandState.isPreview && !wandState.disabled
-  const showCanonicalToggle = !!canonicalToggle && !wandState?.isPreview
-  const showCopy = copyValue !== undefined && !wandState?.isPreview
-  const showExternalLink = externalLink?.show && !wandState?.isPreview
+  const showCanonicalToggle = !!canonicalToggle && !isPreview
+  const showCopy = copyValue !== undefined && !isPreview
+  const showExternalLink = externalLink?.show && !isPreview
   const canonicalToggleDisabledResolved = canonicalToggleIsDisabled ?? canonicalToggle?.disabled
 
   return (
@@ -265,21 +249,18 @@ const renderLabel = (
         {config.title}
         {required && <span className='ml-0.5'>*</span>}
         {labelSuffix}
-        {config.type === 'code' &&
-          config.language === 'json' &&
-          !isValidJson &&
-          !wandState?.isStreaming && (
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <span className='inline-flex'>
-                  <TriangleAlert className='size-3.5 shrink-0 cursor-pointer text-[var(--text-error)]' />
-                </span>
-              </Tooltip.Trigger>
-              <Tooltip.Content>
-                <p>Invalid JSON</p>
-              </Tooltip.Content>
-            </Tooltip.Root>
-          )}
+        {config.type === 'code' && config.language === 'json' && !isValidJson && (
+          <Tooltip.Root>
+            <Tooltip.Trigger asChild>
+              <span className='inline-flex'>
+                <TriangleAlert className='size-3.5 shrink-0 cursor-pointer text-[var(--text-error)]' />
+              </span>
+            </Tooltip.Trigger>
+            <Tooltip.Content>
+              <p>Invalid JSON</p>
+            </Tooltip.Content>
+          </Tooltip.Root>
+        )}
       </Label>
       <div className='flex min-w-0 flex-1 items-center justify-end gap-1'>
         {showCopy && (
@@ -287,14 +268,6 @@ const renderLabel = (
             value={copyValue}
             label='Copy webhook URL'
             disabled={!copyValue}
-            className='-my-1'
-          />
-        )}
-        {showWand && wandState && (
-          <GeneratePrompt
-            isLoading={false}
-            isStreaming={wandState.isStreaming}
-            onSubmit={wandState.onSubmit}
             className='-my-1'
           />
         )}
@@ -394,7 +367,6 @@ function SubBlockComponent({
   const { workspaceId } = useWorkflowScope()
 
   const [isValidJson, setIsValidJson] = useState(true)
-  const wandControlRef = useRef<WandControlHandlers | null>(null)
 
   const webhookManagement = useWebhookManagement({
     blockId,
@@ -411,8 +383,6 @@ function SubBlockComponent({
   const handleValidationChange = (isValid: boolean): void => {
     setIsValidJson(isValid)
   }
-
-  const isWandEnabled = config.wandConfig?.enabled ?? false
 
   const tableId =
     config.type === 'table-selector' && subBlockValues
@@ -500,7 +470,6 @@ function SubBlockComponent({
             isPreview={isPreview}
             previewValue={previewValue as string | null | undefined}
             disabled={isDisabled}
-            wandControlRef={wandControlRef}
           />
         )
 
@@ -516,7 +485,6 @@ function SubBlockComponent({
             isPreview={isPreview}
             previewValue={previewValue as any}
             disabled={isDisabled}
-            wandControlRef={wandControlRef}
           />
         )
 
@@ -621,14 +589,6 @@ function SubBlockComponent({
             defaultValue={config.defaultValue}
             showCopyButton={config.showCopyButton}
             onValidationChange={handleValidationChange}
-            wandConfig={
-              config.wandConfig || {
-                enabled: false,
-                prompt: '',
-                placeholder: '',
-              }
-            }
-            wandControlRef={wandControlRef}
           />
         )
 
@@ -1074,7 +1034,6 @@ function SubBlockComponent({
             isPreview={isPreview}
             previewValue={previewValue as any}
             disabled={isDisabled}
-            wandControlRef={wandControlRef}
           />
         )
 
@@ -1095,13 +1054,7 @@ function SubBlockComponent({
         config,
         isValidJson,
         requiredValues,
-        {
-          isWandEnabled,
-          isPreview,
-          isStreaming: wandControlRef.current?.isWandStreaming ?? false,
-          disabled: isDisabled,
-          onSubmit: (prompt) => wandControlRef.current?.onWandTrigger(prompt),
-        },
+        isPreview,
         canonicalToggle,
         Boolean(canonicalToggle?.disabled || disabled || isPreview),
         config.showCopyButton && (config.useWebhookUrl || config.providerWebhookUrl)

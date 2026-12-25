@@ -11,7 +11,7 @@ Create `apps/sim/blocks/blocks/{service}.ts`: configure every subBlock with its 
 Follow `.claude/rules/sim-integrations.md` → Hard rules (unique subblock ids, `canonicalParamId` constraints, one concept per canonical pair, option lists, `integrationType`); read it first if it isn't already loaded. This skill doesn't repeat them.
 
 Reference files, each read only when its trigger below applies:
-- `references/subblock-types.md`: templates for every subBlock type, full `condition` / `dependsOn` / `required` syntax, `wandConfig`, option-list examples
+- `references/subblock-types.md`: templates for every subBlock type, full `condition` / `dependsOn` / `required` syntax
 - `references/credentials.md`: service-account pickers, credential-only successors, OAuth deployment availability
 - `references/file-inputs.md`: file upload pairs and normalization
 - `references/versioned-blocks.md`: V2 blocks and versioned tool selectors
@@ -55,7 +55,7 @@ export const {ServiceName}Block: BlockConfig = {
 
 Every subBlock has a unique `id` (`sim-integrations.md`), a `type`, and a `title` (except `switch`).
 
-Common types: `short-input`, `long-input`, `dropdown` (static `options`, default via `value: () => 'create'`), `combobox`, `code` (`language: 'javascript' | 'json' | 'python' | 'shell'`), `oauth-input`, `channel-selector` / `project-selector` / `file-selector` / `user-selector` (each with `selectorKey`, `serviceId`, `dependsOn: ['credential']`), `switch`, `slider`, `table`, `file-upload`. A `password: true` short-input is only for legacy blocks or a secret with no saved-credential fit (model-provider keys, hosted-key pairs); a service token uses a saved credential. Before writing a type you haven't used, or a compound `condition`, `dependsOn: { all, any }`, or `wandConfig`, read `references/subblock-types.md`.
+Common types: `short-input`, `long-input`, `dropdown` (static `options`, default via `value: () => 'create'`), `combobox`, `code` (`language: 'javascript' | 'json' | 'python' | 'shell'`), `oauth-input`, `channel-selector` / `project-selector` / `file-selector` / `user-selector` (each with `selectorKey`, `serviceId`, `dependsOn: ['credential']`), `switch`, `slider`, `table`, `file-upload`. A `password: true` short-input is only for legacy blocks or a secret with no saved-credential fit (model-provider keys, hosted-key pairs); a service token uses a saved credential. Before writing a type you haven't used, or a compound `condition` or `dependsOn: { all, any }`, read `references/subblock-types.md`.
 
 ### Credentials
 
@@ -107,10 +107,6 @@ Basic mode shows what an operation needs to run. Put optional fields in `mode: '
 ```
 
 The block-wide constraints (group membership, one pair per canonical id, shared `required`) are in `sim-integrations.md`.
-
-### wandConfig
-
-Add `wandConfig` to fields that are hard to fill by hand: timestamps (`generationType: 'timestamp'` injects the current date), comma-separated ID lists, complex query strings. Keep the prompt specific about the return format ('Return ONLY the ISO 8601 timestamp string'). Shape and generation types: `references/subblock-types.md` → WandConfig Pattern.
 
 ### Option lists: `selectorKey` or `options`, never a per-block fetcher
 

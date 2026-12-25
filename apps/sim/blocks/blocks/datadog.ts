@@ -248,19 +248,6 @@ export const DatadogBlock: BlockConfig = {
 ]`,
       condition: { field: 'operation', value: 'datadog_submit_metrics' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Datadog metrics based on the user's description.
-Each metric object should have:
-- "metric": The metric name (e.g., "custom.app.response_time")
-- "type": The metric type ("gauge", "count", or "rate")
-- "points": Array of {timestamp, value} objects
-- "tags": Array of tag strings (e.g., "env:production")
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the metrics you want to submit...',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -270,18 +257,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: 'avg:system.cpu.user{*}',
       condition: { field: 'operation', value: 'datadog_query_timeseries' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Datadog metrics query based on the user's description.
-The query format is: <aggregation>:<metric_name>{<tag_filters>}
-Examples:
-- "avg:system.cpu.user{*}" - Average CPU usage across all hosts
-- "sum:app.requests{env:production} by {service}" - Sum of requests grouped by service
-- "max:system.mem.used{host:webserver-1}" - Max memory on specific host
-
-Return ONLY the query string - no explanations, no quotes around the entire query.`,
-        placeholder: 'Describe what metrics you want to query...',
-      },
     },
     {
       id: 'from',
@@ -290,19 +265,6 @@ Return ONLY the query string - no explanations, no quotes around the entire quer
       placeholder: 'e.g., 1701360000',
       condition: { field: 'operation', value: 'datadog_query_timeseries' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix timestamp (seconds since epoch) based on the user's description.
-The timestamp should be a number representing seconds since January 1, 1970 UTC.
-Examples:
-- "yesterday" -> Calculate yesterday's date at 00:00:00 UTC as Unix timestamp
-- "last week" -> Calculate 7 days ago at 00:00:00 UTC as Unix timestamp
-- "1 hour ago" -> Calculate current time minus 3600 seconds
-
-Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "1 hour ago", "yesterday")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'to',
@@ -311,19 +273,6 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
       placeholder: 'e.g., 1701446400',
       condition: { field: 'operation', value: 'datadog_query_timeseries' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix timestamp (seconds since epoch) based on the user's description.
-The timestamp should be a number representing seconds since January 1, 1970 UTC.
-Examples:
-- "now" -> Calculate current time as Unix timestamp
-- "end of today" -> Calculate today at 23:59:59 UTC as Unix timestamp
-- "tomorrow" -> Calculate tomorrow's date at 00:00:00 UTC as Unix timestamp
-
-Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "now", "end of today")...',
-        generationType: 'timestamp',
-      },
     },
 
     {
@@ -333,15 +282,6 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
       placeholder: 'Deployment completed',
       condition: { field: 'operation', value: 'datadog_create_event' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a concise, descriptive event title for Datadog based on the user's description.
-The title should be short (under 100 characters), clear, and action-oriented.
-Examples: "Deployment completed", "High CPU usage detected", "Service restart initiated"
-
-Return ONLY the title text - no quotes, no extra formatting.`,
-        placeholder: 'Describe the event you want to create...',
-      },
     },
     {
       id: 'text',
@@ -350,15 +290,6 @@ Return ONLY the title text - no quotes, no extra formatting.`,
       placeholder: 'Describe the event...',
       condition: { field: 'operation', value: 'datadog_create_event' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate descriptive event text for a Datadog event based on the user's description.
-Include relevant details like what happened, when, and any important context.
-Can use Markdown formatting for readability.
-
-Return the event description text directly - no extra formatting needed.`,
-        placeholder: 'Describe the event details...',
-      },
     },
     {
       id: 'alertType',
@@ -402,15 +333,6 @@ Return the event description text directly - no extra formatting needed.`,
       placeholder: 'High CPU Usage Alert',
       condition: { field: 'operation', value: 'datadog_create_monitor' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a clear, descriptive monitor name for Datadog based on the user's description.
-The name should be concise but descriptive, indicating what is being monitored.
-Examples: "High CPU Usage Alert", "Database Connection Pool Low", "API Error Rate Spike"
-
-Return ONLY the monitor name - no quotes, no extra formatting.`,
-        placeholder: 'Describe what the monitor should track...',
-      },
     },
     {
       id: 'type',
@@ -436,18 +358,6 @@ Return ONLY the monitor name - no quotes, no extra formatting.`,
       placeholder: 'avg(last_5m):avg:system.cpu.idle{*} < 20',
       condition: { field: 'operation', value: 'datadog_create_monitor' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Datadog monitor query based on the user's description.
-Monitor query format: <aggregation>(<time_window>):<metric_query> <comparator> <threshold>
-Examples:
-- "avg(last_5m):avg:system.cpu.idle{*} < 20" - Alert when average CPU idle is below 20%
-- "sum(last_1h):sum:app.errors{env:production} > 100" - Alert when errors exceed 100 in an hour
-- "max(last_15m):max:system.disk.used{*} by {host} > 90" - Alert when disk usage exceeds 90%
-
-Return ONLY the monitor query string - no explanations.`,
-        placeholder: 'Describe what condition should trigger the alert...',
-      },
     },
     {
       id: 'message',
@@ -456,17 +366,6 @@ Return ONLY the monitor query string - no explanations.`,
       placeholder: 'Alert! CPU usage is high. @slack-alerts',
       condition: { field: 'operation', value: 'datadog_create_monitor' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Datadog monitor notification message based on the user's description.
-The message should include:
-- A clear description of what triggered the alert
-- Relevant template variables like {{host.name}}, {{value}}
-- Optional: notification handles like @slack-channel or @pagerduty
-
-Return the notification message text directly.`,
-        placeholder: 'Describe what the notification should say...',
-      },
     },
     {
       id: 'monitorTags',
@@ -491,20 +390,6 @@ Return the notification message text directly.`,
       placeholder: '{"notify_no_data": true, "thresholds": {"critical": 90}}',
       condition: { field: 'operation', value: 'datadog_create_monitor' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate Datadog monitor options JSON based on the user's description.
-Common options include:
-- "notify_no_data": boolean - Notify when data stops arriving
-- "thresholds": {"critical": number, "warning": number} - Alert thresholds
-- "renotify_interval": number - Minutes between re-notifications
-- "timeout_h": number - Hours before auto-resolving
-- "include_tags": boolean - Include trigger tags in notifications
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the monitor options you need...',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -598,18 +483,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: 'service:web-app status:error',
       condition: { field: 'operation', value: 'datadog_query_logs' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Datadog log search query based on the user's description.
-The query uses facet syntax: facet:value
-Examples:
-- "service:web-app status:error" - Errors from web-app service
-- "source:nginx @http.status_code:>=500" - Nginx 5xx errors
-- "host:prod-* @duration:>1000" - Slow requests on prod hosts
-
-Return ONLY the search query string - no explanations.`,
-        placeholder: 'Describe what logs you want to find...',
-      },
     },
     {
       id: 'logFrom',
@@ -618,20 +491,6 @@ Return ONLY the search query string - no explanations.`,
       placeholder: 'now-1h',
       condition: { field: 'operation', value: 'datadog_query_logs' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Datadog relative time string based on the user's description.
-The format uses relative time syntax like: now-1h, now-15m, now-1d, now-1w
-Examples:
-- "1 hour ago" -> now-1h
-- "15 minutes ago" -> now-15m
-- "yesterday" -> now-1d
-- "last week" -> now-7d
-
-Return ONLY the relative time string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start time (e.g., "1 hour ago", "yesterday")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'logTo',
@@ -640,19 +499,6 @@ Return ONLY the relative time string - no explanations, no quotes, no extra text
       placeholder: 'now',
       condition: { field: 'operation', value: 'datadog_query_logs' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Datadog relative time string based on the user's description.
-The format uses relative time syntax like: now, now-1h, now-15m
-Examples:
-- "now" or "current time" -> now
-- "5 minutes ago" -> now-5m
-- "1 hour ago" -> now-1h
-
-Return ONLY the relative time string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end time (e.g., "now", "5 minutes ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'logLimit',
@@ -685,20 +531,6 @@ Return ONLY the relative time string - no explanations, no quotes, no extra text
 ]`,
       condition: { field: 'operation', value: 'datadog_send_logs' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Datadog log entries based on the user's description.
-Each log object should have:
-- "message": The log message text
-- "service": The service name
-- "ddsource": The log source (e.g., "custom", "nodejs", "python")
-- "ddtags": Comma-separated tags (e.g., "env:production,version:1.0")
-- Optional: "hostname", "status" (info/warn/error)
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the logs you want to send...',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -716,15 +548,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: 'Scheduled maintenance',
       condition: { field: 'operation', value: 'datadog_create_downtime' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a downtime message for Datadog based on the user's description.
-The message should explain why monitoring is being muted.
-Examples: "Scheduled maintenance window", "Deploying new version", "Infrastructure upgrade in progress"
-
-Return the message text directly - no extra formatting.`,
-        placeholder: 'Describe the reason for the downtime...',
-      },
     },
     {
       id: 'downtimeStart',
@@ -733,19 +556,6 @@ Return the message text directly - no extra formatting.`,
       placeholder: 'Leave empty for now',
       condition: { field: 'operation', value: 'datadog_create_downtime' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix timestamp (seconds since epoch) based on the user's description.
-The timestamp should be a number representing seconds since January 1, 1970 UTC.
-Examples:
-- "now" -> Calculate current time as Unix timestamp
-- "in 30 minutes" -> Calculate current time plus 1800 seconds
-- "tonight at 10pm" -> Calculate today at 22:00:00 UTC as Unix timestamp
-
-Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe when downtime should start (e.g., "now", "in 30 minutes")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'downtimeEnd',
@@ -754,19 +564,6 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
       placeholder: 'e.g., 1701450000',
       condition: { field: 'operation', value: 'datadog_create_downtime' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Unix timestamp (seconds since epoch) based on the user's description.
-The timestamp should be a number representing seconds since January 1, 1970 UTC.
-Examples:
-- "in 2 hours" -> Calculate current time plus 7200 seconds
-- "tomorrow morning" -> Calculate tomorrow at 09:00:00 UTC as Unix timestamp
-- "end of maintenance window" -> Interpret based on context
-
-Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe when downtime should end (e.g., "in 2 hours", "tomorrow")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'downtimeMonitorId',
@@ -783,15 +580,6 @@ Return ONLY the numeric timestamp - no explanations, no quotes, no extra text.`,
       placeholder: 'team:backend,priority:high',
       condition: { field: 'operation', value: 'datadog_create_downtime' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Datadog monitor tags based on the user's description.
-Each tag uses the "key:value" form.
-Examples: "team:backend,priority:high", "env:production", "service:checkout"
-
-Return ONLY the comma-separated tag list - no explanations, no extra text.`,
-        placeholder: 'Describe which monitors to target...',
-      },
     },
     {
       id: 'downtimeTimezone',
@@ -931,13 +719,6 @@ Return ONLY the comma-separated tag list - no explanations, no extra text.`,
       placeholder: '2026-01-02T09:42:36Z',
       condition: { field: 'operation', value: 'datadog_update_incident' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp for when customer impact began. Return ONLY the timestamp string.',
-        placeholder: 'Describe when customer impact started...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'incidentCustomerImpactEnd',
@@ -946,13 +727,6 @@ Return ONLY the comma-separated tag list - no explanations, no extra text.`,
       placeholder: '2026-01-02T10:15:00Z',
       condition: { field: 'operation', value: 'datadog_update_incident' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp for when customer impact ended. Return ONLY the timestamp string.',
-        placeholder: 'Describe when customer impact ended...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'incidentDetected',
@@ -961,13 +735,6 @@ Return ONLY the comma-separated tag list - no explanations, no extra text.`,
       placeholder: '2026-01-02T09:40:00Z',
       condition: { field: 'operation', value: 'datadog_update_incident' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp for when the incident was detected. Return ONLY the timestamp string.',
-        placeholder: 'Describe when the incident was detected...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'incidentFields',
@@ -979,19 +746,6 @@ Return ONLY the comma-separated tag list - no explanations, no extra text.`,
         value: ['datadog_create_incident', 'datadog_update_incident'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Datadog incident fields object based on the user's description.
-Each key is a field name and each value is an object with "type" and "value".
-Examples:
-- {"severity": {"type": "dropdown", "value": "SEV-2"}}
-- {"state": {"type": "dropdown", "value": "resolved"}}
-- {"services": {"type": "multiselect", "value": ["checkout", "payments"]}}
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the incident fields to set...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'incidentNotificationHandles',
@@ -1054,13 +808,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '2026-01-10T05:00:00Z',
       condition: { field: 'operation', value: 'datadog_add_incident_todo' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp for when the task is due. Return ONLY the timestamp string.',
-        placeholder: 'Describe when the task is due...',
-        generationType: 'timestamp',
-      },
     },
 
     {
@@ -1125,18 +872,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '[{"timeframe": "30d", "target": 99.9, "warning": 99.95}]',
       condition: { field: 'operation', value: ['datadog_create_slo', 'datadog_update_slo'] },
       required: { field: 'operation', value: ['datadog_create_slo'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Datadog SLO thresholds based on the user's description.
-Each threshold object has:
-- "timeframe": one of "7d", "30d", or "90d"
-- "target": the target percentage (e.g., 99.9)
-- "warning": optional warning percentage, must be greater than the target
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the SLO targets...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sloMetricQuery',
@@ -1145,17 +880,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder:
         '{"numerator": "sum:requests{status:ok}.as_count()", "denominator": "sum:requests{*}.as_count()"}',
       condition: { field: 'operation', value: ['datadog_create_slo', 'datadog_update_slo'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Datadog metric SLO query object based on the user's description.
-The object has:
-- "numerator": the query counting good events
-- "denominator": the query counting all events
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the good events and total events...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sloMonitorIds',
@@ -1290,13 +1014,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: 'e.g., 1701360000',
       condition: { field: 'operation', value: 'datadog_get_slo_history' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Unix timestamp in seconds for the start of the window. Return ONLY the numeric timestamp.',
-        placeholder: 'Describe the start time (e.g., "7 days ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'sloToTs',
@@ -1305,13 +1022,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: 'e.g., 1701446400',
       condition: { field: 'operation', value: 'datadog_get_slo_history' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Unix timestamp in seconds for the end of the window. Return ONLY the numeric timestamp.',
-        placeholder: 'Describe the end time (e.g., "now")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'sloTarget',
@@ -1372,16 +1082,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
         '[{"definition": {"type": "timeseries", "title": "CPU", "requests": [{"q": "avg:system.cpu.user{*}"}]}}]',
       condition: { field: 'operation', value: 'datadog_create_dashboard' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Datadog dashboard widgets based on the user's description.
-Each widget has a "definition" object with at least a "type" (e.g., "timeseries", "query_value", "toplist"),
-a "title", and the widget's "requests" array.
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the widgets you want on the dashboard...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'dashboardDescription',
@@ -1414,15 +1114,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: '[{"name": "env", "prefix": "env", "available_values": ["prod", "staging"]}]',
       condition: { field: 'operation', value: 'datadog_create_dashboard' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Datadog dashboard template variables based on the user's description.
-Each variable has a "name", an optional "prefix" (the tag key), and optional "available_values".
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the template variables...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'dashboardReflowType',
@@ -1520,13 +1211,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
         value: ['datadog_get_synthetics_results', 'datadog_get_browser_synthetics_results'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Unix timestamp in MILLISECONDS for the start of the window. Return ONLY the numeric timestamp.',
-        placeholder: 'Describe the start time (e.g., "1 hour ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'syntheticsToTs',
@@ -1538,13 +1222,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
         value: ['datadog_get_synthetics_results', 'datadog_get_browser_synthetics_results'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Unix timestamp in MILLISECONDS for the end of the window. Return ONLY the numeric timestamp.',
-        placeholder: 'Describe the end time (e.g., "now")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'syntheticsProbeDc',
@@ -1648,18 +1325,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       type: 'long-input',
       placeholder: 'security:attack status:high',
       condition: { field: 'operation', value: 'datadog_list_security_signals' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Datadog security signal search query based on the user's description.
-The query uses facet syntax: facet:value
-Examples:
-- "security:attack status:high" - High severity attack signals
-- "@workflow.rule.name:"Brute Force"" - Signals from a specific rule
-- "source:cloudtrail status:critical" - Critical CloudTrail signals
-
-Return ONLY the search query string - no explanations.`,
-        placeholder: 'Describe the signals you want to find...',
-      },
     },
     {
       id: 'signalFrom',
@@ -1667,13 +1332,6 @@ Return ONLY the search query string - no explanations.`,
       type: 'short-input',
       placeholder: '2026-01-02T09:42:36.320Z',
       condition: { field: 'operation', value: 'datadog_list_security_signals' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Convert the described start time into an absolute ISO-8601 UTC date-time, e.g. 2026-01-02T09:42:36.320Z. Datadog signal search rejects relative expressions such as "now-1h", so always resolve them against the current date. Return ONLY the timestamp.',
-        placeholder: 'Describe the start time (e.g., "1 hour ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'signalTo',
@@ -1681,13 +1339,6 @@ Return ONLY the search query string - no explanations.`,
       type: 'short-input',
       placeholder: '2026-01-03T09:42:36.320Z',
       condition: { field: 'operation', value: 'datadog_list_security_signals' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Convert the described end time into an absolute ISO-8601 UTC date-time, e.g. 2026-01-03T09:42:36.320Z. Datadog signal search rejects relative expressions such as "now", so always resolve them against the current date. Return ONLY the timestamp.',
-        placeholder: 'Describe the end time (e.g., "now")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'signalSort',
@@ -1762,18 +1413,6 @@ Return ONLY the search query string - no explanations.`,
       type: 'long-input',
       placeholder: 'service:checkout AND @http.status_code:[500 TO 599]',
       condition: { field: 'operation', value: 'datadog_search_spans' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Datadog span search query based on the user's description.
-The query uses facet syntax: facet:value
-Examples:
-- "service:checkout AND @http.status_code:[500 TO 599]" - Server errors in checkout
-- "env:prod resource_name:"GET /cart"" - Spans for a specific endpoint
-- "@duration:>1000000000" - Spans slower than one second (duration is in nanoseconds)
-
-Return ONLY the search query string - no explanations.`,
-        placeholder: 'Describe the spans you want to find...',
-      },
     },
     {
       id: 'spanFrom',
@@ -1781,13 +1420,6 @@ Return ONLY the search query string - no explanations.`,
       type: 'short-input',
       placeholder: 'now-15m',
       condition: { field: 'operation', value: 'datadog_search_spans' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Datadog relative time string such as now-15m, now-1h, or now-1d. Return ONLY the string.',
-        placeholder: 'Describe the start time (e.g., "15 minutes ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'spanTo',
@@ -1795,13 +1427,6 @@ Return ONLY the search query string - no explanations.`,
       type: 'short-input',
       placeholder: 'now',
       condition: { field: 'operation', value: 'datadog_search_spans' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Datadog relative time string such as now or now-5m. Return ONLY the string.',
-        placeholder: 'Describe the end time (e.g., "now")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'spanSort',

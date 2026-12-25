@@ -298,12 +298,6 @@ export const OktaBlock: BlockConfig = {
         field: 'operation',
         value: ['okta_list_users', 'okta_list_groups'],
       },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe who or what to search for',
-        prompt:
-          'Generate an Okta search expression. The grammar is SCIM-style: a property, an operator (eq, sw, co, gt, ge, lt, le), and a quoted value, combined with and/or and parentheses. User properties are prefixed with profile (profile.firstName, profile.email, profile.department) plus the top-level id, status, created, activated, statusChanged and lastUpdated. Group properties are type plus profile.name and profile.description. Example: profile.department eq "Engineering" and status eq "ACTIVE". Return ONLY the expression - no explanations, no extra text.',
-      },
     },
     {
       id: 'filter',
@@ -315,12 +309,6 @@ export const OktaBlock: BlockConfig = {
         value: ['okta_list_users', 'okta_list_groups', 'okta_list_apps', 'okta_get_logs'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe how to narrow the results',
-        prompt:
-          'Generate an Okta filter expression. The grammar is SCIM-style: a property, an operator (eq, and for lastUpdated also gt, ge, lt, le), and a quoted value, combined with and/or. Each listing supports a limited property set. Users: status, lastUpdated, id, profile.login, profile.email, profile.firstName, profile.lastName. Groups: id, type, lastUpdated, lastMembershipUpdated. Applications: id, status, name. System Log: any event property, such as eventType, outcome.result, actor.alternateId or client.ipAddress. Example: eventType eq "user.session.start" and outcome.result eq "FAILURE". Return ONLY the expression - no explanations, no extra text.',
-      },
     },
     {
       id: 'q',
@@ -335,7 +323,7 @@ export const OktaBlock: BlockConfig = {
     {
       /**
        * Group rules take a plain keyword on `search`, not the SCIM-style
-       * expression the Search field's wand generates, so they get their own
+       * expression the Search field takes, so they get their own
        * field rather than sharing one that would produce a silently
        * non-matching query.
        */
@@ -666,12 +654,6 @@ export const OktaBlock: BlockConfig = {
       placeholder: 'user.department=="Engineering"',
       condition: { field: 'operation', value: 'okta_create_group_rule' },
       required: { field: 'operation', value: 'okta_create_group_rule' },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe which users the rule should match',
-        prompt:
-          'Generate an Okta Expression Language predicate that evaluates to a boolean over a user profile. Reference profile attributes as user.<attribute>, combine them with && and ||, and compare with == or !=. Example: user.department=="Engineering" && user.countryCode=="US". Return ONLY the expression - no explanations, no extra text.',
-      },
     },
     {
       id: 'assignUserToGroupIds',
@@ -950,13 +932,6 @@ export const OktaBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '2026-08-01T00:00:00.000Z',
       condition: { field: 'operation', value: 'okta_get_logs' },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the start of the time window',
-        prompt:
-          'Generate an ISO 8601 UTC timestamp for the start of a System Log query window, for example 2026-08-01T00:00:00.000Z. Return ONLY the timestamp - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'until',
@@ -964,13 +939,6 @@ export const OktaBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '2026-08-15T00:00:00.000Z',
       condition: { field: 'operation', value: 'okta_get_logs' },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the end of the time window',
-        prompt:
-          'Generate an ISO 8601 UTC timestamp for the end of a System Log query window, for example 2026-08-15T00:00:00.000Z. Return ONLY the timestamp - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'sortOrder',

@@ -52,7 +52,6 @@ const SCAN_DIRS = [
   'apps/sim/lib/organizations/home',
   'apps/sim/lib/provider-models',
   'apps/sim/lib/selectors',
-  'apps/sim/lib/wand',
   'apps/sim/lib/webhooks',
 ]
 

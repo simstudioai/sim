@@ -19,11 +19,8 @@ import {
   CustomToolSchemaField,
   extractSchemaParameters,
   FUNCTION_NAME_LOCKED,
-  useCodeGeneration,
-  useSchemaGeneration,
   validateCustomToolSchema,
 } from '@/app/workspace/[workspaceId]/components/custom-tool-editor'
-import { GeneratePrompt } from '@/app/workspace/[workspaceId]/components/generate-prompt'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import {
   useCreateCustomTool,
@@ -89,33 +86,6 @@ export function CustomToolModal({
 
   const schemaParameters = useMemo(() => extractSchemaParameters(jsonSchema), [jsonSchema])
 
-  const schemaGeneration = useSchemaGeneration({
-    workspaceId,
-    jsonSchema,
-    setJsonSchema: (updater) => {
-      setJsonSchema(updater)
-      setSchemaError(null)
-    },
-    replaceJsonSchema: (value) => {
-      setJsonSchema(value)
-      setSchemaError(null)
-    },
-  })
-
-  const codeGeneration = useCodeGeneration({
-    workspaceId,
-    functionCode,
-    schemaParameters,
-    setFunctionCode: (updater) => {
-      setFunctionCode(updater)
-      setCodeError(null)
-    },
-    replaceFunctionCode: (value) => {
-      setFunctionCode(value)
-      setCodeError(null)
-    },
-  })
-
   const createToolMutation = useCreateCustomTool()
   const updateToolMutation = useUpdateCustomTool()
   const deleteToolMutation = useDeleteCustomTool()
@@ -160,16 +130,12 @@ export function CustomToolModal({
   }
 
   const handleClose = () => {
-    if (schemaGeneration.isStreaming) schemaGeneration.cancelGeneration()
-    if (codeGeneration.isStreaming) codeGeneration.cancelGeneration()
     resetForm()
     onOpenChange(false)
   }
 
-  /** The Generate control and error live in the shared tab row, so both follow the visible editor. */
-  const activeGeneration = activeSection === 'schema' ? schemaGeneration : codeGeneration
-  const activeError =
-    activeSection === 'schema' ? schemaError : codeGeneration.isStreaming ? null : codeError
+  /** The error lives in the shared tab row, so it follows the visible editor. */
+  const activeError = activeSection === 'schema' ? schemaError : codeError
 
   const isSchemaValid = useMemo(() => validateCustomToolSchema(jsonSchema).isValid, [jsonSchema])
 
@@ -180,7 +146,7 @@ export function CustomToolModal({
     : jsonSchema.trim().length > 0 || functionCode.trim().length > 0
 
   const handleCloseAttempt = () => {
-    if (hasUnsavedChanges && !schemaGeneration.isStreaming && !codeGeneration.isStreaming) {
+    if (hasUnsavedChanges) {
       setShowDiscardAlert(true)
     } else {
       handleClose()
@@ -326,28 +292,15 @@ export function CustomToolModal({
           the caret as the body scrolls.
         */}
         <ChipModalBody className='gap-2 px-4'>
-          <div className='flex min-h-6 items-center justify-between gap-2'>
-            <div className='flex min-w-0 items-center gap-2'>
-              <ChipSwitch
-                className='shrink-0'
-                options={TOOL_TABS}
-                aria-label='Tool section'
-                value={activeSection}
-                onChange={setActiveSection}
-              />
-              <FieldError className='min-w-0 truncate'>{activeError}</FieldError>
-            </div>
-            {/*
-              Keyed by section so switching tabs resets the inline prompt — one
-              control drives both wands, and a half-typed Schema prompt must not
-              carry over and generate Code instead.
-            */}
-            <GeneratePrompt
-              key={activeSection}
-              isLoading={activeGeneration.isLoading}
-              isStreaming={activeGeneration.isStreaming}
-              onSubmit={(prompt) => activeGeneration.generateStream({ prompt })}
+          <div className='flex min-h-6 min-w-0 items-center gap-2'>
+            <ChipSwitch
+              className='shrink-0'
+              options={TOOL_TABS}
+              aria-label='Tool section'
+              value={activeSection}
+              onChange={setActiveSection}
             />
+            <FieldError className='min-w-0 truncate'>{activeError}</FieldError>
           </div>
 
           {activeSection === 'schema' && (
@@ -355,7 +308,6 @@ export function CustomToolModal({
               value={jsonSchema}
               onChange={handleJsonSchemaChange}
               error={!!schemaError}
-              generation={schemaGeneration}
             />
           )}
 
@@ -364,7 +316,6 @@ export function CustomToolModal({
               value={functionCode}
               onChange={handleFunctionCodeChange}
               error={!!codeError}
-              generation={codeGeneration}
               schemaParameters={schemaParameters}
               workspaceId={workspaceId}
               blockId={blockId}

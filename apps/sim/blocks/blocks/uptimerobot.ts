@@ -472,12 +472,6 @@ export const UptimeRobotBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_incidents' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp (e.g. 2025-01-01T00:00:00Z). Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'startedBefore',
@@ -486,12 +480,6 @@ export const UptimeRobotBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp',
       mode: 'advanced',
       condition: { field: 'operation', value: 'list_incidents' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 timestamp (e.g. 2025-01-01T00:00:00Z). Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
 
     // Maintenance window identifier + fields

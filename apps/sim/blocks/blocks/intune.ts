@@ -188,12 +188,6 @@ export const IntuneBlock: BlockConfig = {
       placeholder: "complianceState eq 'noncompliant'",
       mode: 'advanced',
       condition: { field: 'operation', value: ['intune_list_devices'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate a Microsoft Graph managedDevices OData filter. Examples: complianceState eq 'noncompliant', operatingSystem eq 'Windows', deviceName eq 'LAPTOP-01'. Use only documented managedDevice filter properties. Return ONLY the OData filter expression.",
-        placeholder: 'Describe which managed devices to find',
-      },
     },
     {
       id: 'top',

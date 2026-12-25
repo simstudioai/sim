@@ -107,12 +107,6 @@ export const TikTokBlock: BlockConfig = {
       description: 'Comma-separated list of user fields to return. Leave empty for all fields.',
       mode: 'advanced',
       condition: { field: 'operation', value: 'tiktok_get_user' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of TikTok user info fields based on the user request, choosing only from: open_id, union_id, avatar_url, avatar_large_url, display_name, bio_description, profile_deep_link, is_verified, username, follower_count, following_count, likes_count, video_count. Return ONLY the comma-separated field names - no explanations, no extra text.',
-        placeholder: 'Describe which profile fields you need',
-      },
     },
 
     {

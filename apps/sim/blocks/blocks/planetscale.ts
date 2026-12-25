@@ -400,13 +400,6 @@ export const PlanetScaleBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_branch'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Convert the described date and time to an ISO 8601 UTC timestamp such as 2023-01-01T00:00:00Z. Preserve existing workflow or environment references unchanged. Return ONLY the timestamp or reference.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'replicas',
@@ -570,13 +563,6 @@ export const PlanetScaleBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_backups'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Convert the described date and time to an ISO 8601 UTC timestamp such as 2023-01-01T00:00:00Z. Preserve existing workflow or environment references unchanged. Return ONLY the timestamp or reference.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'to',
@@ -586,13 +572,6 @@ export const PlanetScaleBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_backups'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Convert the described date and time to an ISO 8601 UTC timestamp such as 2023-01-01T00:00:00Z. Preserve existing workflow or environment references unchanged. Return ONLY the timestamp or reference.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'runningAt',
@@ -602,13 +581,6 @@ export const PlanetScaleBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_backups', 'list_deploy_requests'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Convert the described time interval to two ISO 8601 UTC timestamps separated by .., such as 2023-01-01T00:00:00Z..2023-01-31T23:59:59Z. Preserve existing workflow or environment references unchanged. Return ONLY the start..end interval or reference.',
-        placeholder: 'Describe the time interval',
-      },
     },
     {
       id: 'retentionUnit',
@@ -687,13 +659,6 @@ export const PlanetScaleBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_deploy_requests'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt:
-          'Convert the described time interval to two ISO 8601 UTC timestamps separated by .., such as 2023-01-01T00:00:00Z..2023-01-31T23:59:59Z. Preserve existing workflow or environment references unchanged. Return ONLY the start..end interval or reference.',
-        placeholder: 'Describe the time interval',
-      },
     },
     {
       id: 'notes',

@@ -363,41 +363,6 @@ export const AttioBlock: BlockConfig = {
         field: 'operation',
         value: ['create_record', 'update_record', 'assert_record'],
       },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert Attio CRM developer. Generate Attio record attribute values as JSON based on the user's request.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the JSON object with Attio attribute values. No explanations, no markdown, no extra text.
-
-### ATTIO VALUES STRUCTURE
-Keys are attribute slugs. Most text attributes use array-of-objects format [{"value": "..."}]. Special attributes have their own format.
-
-### COMMON PEOPLE ATTRIBUTES
-- name: [{"first_name": "...", "last_name": "...", "full_name": "..."}] (personal-name type, full_name is required)
-- email_addresses: [{"email_address": "..."}]
-- phone_numbers: [{"original_phone_number": "...", "country_code": "US"}]
-- job_title: [{"value": "..."}]
-- description: [{"value": "..."}]
-- linkedin: [{"value": "https://linkedin.com/in/..."}]
-- twitter: [{"value": "@handle"}]
-
-### COMMON COMPANY ATTRIBUTES
-- name: [{"value": "..."}]
-- domains: [{"domain": "..."}]
-- description: [{"value": "..."}]
-- primary_location: [{"line_1": "...", "locality": "...", "region": "...", "postcode": "...", "country_code": "US"}]
-
-### EXAMPLES
-Person: {"name": [{"first_name": "John", "last_name": "Doe", "full_name": "John Doe"}], "email_addresses": [{"email_address": "john@example.com"}], "job_title": [{"value": "Engineer"}]}
-Company: {"name": [{"value": "Acme Corp"}], "domains": [{"domain": "acme.com"}]}`,
-        placeholder: 'Describe the record values you want to set...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'filter',
@@ -405,30 +370,6 @@ Company: {"name": [{"value": "Acme Corp"}], "domains": [{"domain": "acme.com"}]}
       type: 'code',
       placeholder: '{"name": "John Smith"}',
       condition: { field: 'operation', value: 'list_records' },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert Attio CRM developer. Generate Attio record query filter objects as JSON.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the JSON filter object. No explanations, no markdown, no extra text.
-
-### FILTER STRUCTURE
-Simple: {"attribute_slug": "value"}
-Advanced: {"$and": [{"attr": {"$operator": "value"}}]}
-Operators: $eq, $contains, $starts_with, $ends_with, $lt, $lte, $gt, $gte, $not_empty, $in
-Logical: $and, $or, $not
-
-### EXAMPLES
-Name contains: {"name": {"full_name": {"$contains": "John"}}}
-Domain: {"domains": {"domain": {"$eq": "acme.com"}}}
-Empty (list all): {}`,
-        placeholder: 'Describe the filter you want to apply...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sorts',
@@ -436,25 +377,6 @@ Empty (list all): {}`,
       type: 'code',
       placeholder: '[{"direction":"asc","attribute":"name"}]',
       condition: { field: 'operation', value: 'list_records' },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate an Attio record sort configuration as a JSON array.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the JSON array. No explanations, no markdown, no extra text.
-
-### STRUCTURE
-[{"direction": "asc" | "desc", "attribute": "attribute_slug"}]
-
-### EXAMPLE
-[{"direction": "asc", "attribute": "name"}]`,
-        placeholder: 'Describe how to sort the records...',
-        generationType: 'json-object',
-      },
     },
 
     // Search fields
@@ -526,25 +448,6 @@ Return ONLY the JSON array. No explanations, no markdown, no extra text.
       placeholder: '2024-01-01T15:00:00.000Z (optional, backdate)',
       condition: { field: 'operation', value: 'create_note' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate an ISO 8601 timestamp.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the ISO 8601 timestamp string. No explanations, no markdown, no extra text.
-
-### FORMAT
-YYYY-MM-DDTHH:mm:ss.SSSZ
-
-### EXAMPLE
-2024-01-15T09:30:00.000Z`,
-        placeholder: 'Describe the date...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'noteMeetingId',
@@ -578,25 +481,6 @@ YYYY-MM-DDTHH:mm:ss.SSSZ
       type: 'short-input',
       placeholder: '2024-12-01T15:00:00.000Z',
       condition: { field: 'operation', value: ['create_task', 'update_task'] },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate an ISO 8601 timestamp for a task deadline.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the ISO 8601 timestamp string. No explanations, no markdown, no extra text.
-
-### FORMAT
-YYYY-MM-DDTHH:mm:ss.SSSZ
-
-### EXAMPLE
-2024-12-01T15:00:00.000Z`,
-        placeholder: 'Describe the deadline...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'taskIsCompleted',
@@ -627,25 +511,6 @@ YYYY-MM-DDTHH:mm:ss.SSSZ
       type: 'code',
       placeholder: '[{"target_object":"people","target_record_id":"..."}]',
       condition: { field: 'operation', value: ['create_task', 'update_task'] },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate Attio linked records array as JSON.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the JSON array. No explanations, no markdown, no extra text.
-
-### STRUCTURE
-[{"target_object": "object_slug", "target_record_id": "uuid"}]
-
-### EXAMPLE
-[{"target_object": "people", "target_record_id": "abc-123"}]`,
-        placeholder: 'Describe the records to link...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'taskAssignees',
@@ -653,25 +518,6 @@ Return ONLY the JSON array. No explanations, no markdown, no extra text.
       type: 'code',
       placeholder: '[{"referenced_actor_type":"workspace-member","referenced_actor_id":"..."}]',
       condition: { field: 'operation', value: ['create_task', 'update_task'] },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate Attio task assignees array as JSON.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the JSON array. No explanations, no markdown, no extra text.
-
-### STRUCTURE
-[{"referenced_actor_type": "workspace-member", "referenced_actor_id": "uuid"}]
-
-### EXAMPLE
-[{"referenced_actor_type": "workspace-member", "referenced_actor_id": "abc-123"}]`,
-        placeholder: 'Describe who to assign...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'taskId',
@@ -908,25 +754,6 @@ Return ONLY the JSON array. No explanations, no markdown, no extra text.
         value: ['create_list_entry', 'update_list_entry'],
       },
       required: { field: 'operation', value: 'update_list_entry' },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate Attio list entry attribute values as JSON.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the JSON object. No explanations, no markdown, no extra text.
-
-### STRUCTURE
-Keys are list attribute slugs. Values follow Attio attribute format.
-
-### EXAMPLE
-{"status": [{"status": {"title": "Active"}}], "priority": [{"option": {"title": "High"}}]}`,
-        placeholder: 'Describe the entry values...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'entryFilter',
@@ -934,26 +761,6 @@ Keys are list attribute slugs. Values follow Attio attribute format.
       type: 'code',
       placeholder: '{"attribute": {"$operator": "value"}}',
       condition: { field: 'operation', value: 'query_list_entries' },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate an Attio list entry query filter as JSON.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the JSON filter object. No explanations, no markdown, no extra text.
-
-### FILTER STRUCTURE
-Same as record filters. Operators: $eq, $contains, $lt, $gt, $not_empty, $in, etc.
-Logical: $and, $or, $not
-
-### EXAMPLE
-{"status": {"status": {"title": {"$eq": "Active"}}}}`,
-        placeholder: 'Describe the filter...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'entrySorts',
@@ -961,25 +768,6 @@ Logical: $and, $or, $not
       type: 'code',
       placeholder: '[{"direction":"asc","attribute":"created_at"}]',
       condition: { field: 'operation', value: 'query_list_entries' },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate an Attio list entry sort configuration as a JSON array.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the JSON array. No explanations, no markdown, no extra text.
-
-### STRUCTURE
-[{"direction": "asc" | "desc", "attribute": "attribute_slug"}]
-
-### EXAMPLE
-[{"direction": "asc", "attribute": "created_at"}]`,
-        placeholder: 'Describe how to sort the entries...',
-        generationType: 'json-object',
-      },
     },
 
     // Member fields
@@ -1124,25 +912,6 @@ Return ONLY the JSON array. No explanations, no markdown, no extra text.
       placeholder: '2024-01-01T15:00:00.000Z (optional, backdate)',
       condition: { field: 'operation', value: 'create_comment' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate an ISO 8601 timestamp.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the ISO 8601 timestamp string. No explanations, no markdown, no extra text.
-
-### FORMAT
-YYYY-MM-DDTHH:mm:ss.SSSZ
-
-### EXAMPLE
-2024-01-15T09:30:00.000Z`,
-        placeholder: 'Describe the date...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'commentId',
@@ -1221,36 +990,6 @@ YYYY-MM-DDTHH:mm:ss.SSSZ
       placeholder: '[{"event_type":"record.created","filter":{"object_id":"..."}}]',
       condition: { field: 'operation', value: ['create_webhook', 'update_webhook'] },
       required: { field: 'operation', value: 'create_webhook' },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate Attio webhook subscriptions array as JSON.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the JSON array. No explanations, no markdown, no extra text.
-
-### STRUCTURE
-[{"event_type": "event.type", "filter": {"object_id": "uuid"}}]
-
-### AVAILABLE EVENT TYPES
-record.created, record.updated, record.deleted, record.merged
-note.created, note.updated, note.deleted, note-content.updated
-task.created, task.updated, task.deleted
-list.created, list.updated, list.deleted
-list-entry.created, list-entry.updated, list-entry.deleted
-comment.created, comment.resolved, comment.unresolved, comment.deleted
-object-attribute.created, object-attribute.updated
-list-attribute.created, list-attribute.updated
-workspace-member.created
-
-### EXAMPLE
-[{"event_type": "record.created", "filter": {"object_id": "people"}}]`,
-        placeholder: 'Describe which events to subscribe to...',
-        generationType: 'json-object',
-      },
     },
 
     // Attribute fields
@@ -1424,23 +1163,6 @@ workspace-member.created
       placeholder: '{"default_currency_code": "USD", "display_type": "text"}',
       condition: { field: 'operation', value: ['create_attribute', 'update_attribute'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate Attio attribute type configuration as a JSON object.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the JSON object. No explanations, no markdown, no extra text.
-
-### EXAMPLES
-Currency: {"default_currency_code": "USD", "display_type": "text"}
-Record reference: {"allowed_objects": ["people", "companies"]}`,
-        placeholder: 'Describe the attribute configuration...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'attributeShowArchived',

@@ -262,37 +262,6 @@ export const AirtableBlock: BlockConfig = {
       placeholder: 'Airtable formula to filter records (optional)',
       condition: { field: 'operation', value: 'list' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an Airtable filter formula based on the user's description.
-Airtable formulas use a syntax similar to Excel/spreadsheet formulas.
-
-Common functions:
-- {Field Name} - Reference a field by name (with curly braces)
-- AND(condition1, condition2) - Both conditions must be true
-- OR(condition1, condition2) - Either condition can be true
-- NOT(condition) - Negates the condition
-- IF(condition, value_if_true, value_if_false)
-- FIND("text", {Field}) - Find text in a field (returns position or 0)
-- SEARCH("text", {Field}) - Case-insensitive search
-- LEN({Field}) - Length of text
-- DATETIME_DIFF(date1, date2, 'days') - Difference between dates
-- TODAY() - Current date
-- NOW() - Current date and time
-- BLANK() - Empty value
-- {Field} = "" - Check if field is empty
-- {Field} != "" - Check if field is not empty
-
-Examples:
-- "find all completed tasks" -> {Status} = "Completed"
-- "records from last 7 days" -> DATETIME_DIFF(NOW(), {Created}, 'days') <= 7
-- "name contains John" -> FIND("John", {Name}) > 0
-- "status is active or pending" -> OR({Status} = "Active", {Status} = "Pending")
-- "priority is high and not assigned" -> AND({Priority} = "High", {Assignee} = "")
-
-Return ONLY the formula - no explanations, no quotes around the entire formula.`,
-        placeholder: 'Describe the filter criteria (e.g., "completed tasks from last week")...',
-      },
     },
     {
       id: 'records',
@@ -301,44 +270,6 @@ Return ONLY the formula - no explanations, no quotes around the entire formula.`
       placeholder: 'For Create: `[{ "fields": { ... } }]`\n',
       condition: { field: 'operation', value: ['create', 'updateMultiple', 'upsert'] },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an Airtable records JSON array based on the user's description.
-The array should contain objects with a "fields" property containing the record data.
-
-Current records: {context}
-
-Format:
-[
-  {
-    "fields": {
-      "Field Name": "value",
-      "Another Field": "another value"
-    }
-  }
-]
-
-For updates, include the record ID:
-[
-  {
-    "id": "recXXXXXXXXXXXXXX",
-    "fields": {
-      "Field Name": "updated value"
-    }
-  }
-]
-
-Examples:
-- "add a task called 'Review PR' with status 'Pending'" ->
-[{"fields": {"Name": "Review PR", "Status": "Pending"}}]
-
-- "create 3 contacts: John, Jane, Bob" ->
-[{"fields": {"Name": "John"}}, {"fields": {"Name": "Jane"}}, {"fields": {"Name": "Bob"}}]
-
-Return ONLY the valid JSON array - no explanations, no markdown.`,
-        placeholder: 'Describe the records to create or update...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'fields',
@@ -347,32 +278,6 @@ Return ONLY the valid JSON array - no explanations, no markdown.`,
       placeholder: 'Fields to update: `{ "Field Name": "New Value" }`',
       condition: { field: 'operation', value: 'update' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an Airtable fields JSON object based on the user's description.
-The object should contain field names as keys and their values.
-
-Current fields: {context}
-
-Format:
-{
-  "Field Name": "value",
-  "Another Field": "another value",
-  "Number Field": 123,
-  "Checkbox Field": true
-}
-
-Examples:
-- "set status to completed and priority to low" ->
-{"Status": "Completed", "Priority": "Low"}
-
-- "update the name to 'New Project' and set the due date" ->
-{"Name": "New Project", "Due Date": "2024-12-31"}
-
-Return ONLY the valid JSON object - no explanations, no markdown.`,
-        placeholder: 'Describe the fields to update...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'fieldsToMergeOn',
@@ -381,23 +286,6 @@ Return ONLY the valid JSON object - no explanations, no markdown.`,
       placeholder: 'Field names to match existing records on, e.g., `["Name"]`',
       condition: { field: 'operation', value: 'upsert' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an Airtable fieldsToMergeOn JSON array based on the user's description.
-This is a list of field names (max 3) used to match existing records during an upsert.
-A record is updated when all of these fields match an existing record, otherwise it is created.
-
-Format:
-["Field Name", "Another Field"]
-
-Examples:
-- "match on email" -> ["Email"]
-- "match on name and company" -> ["Name", "Company"]
-
-Return ONLY the valid JSON array of field name strings - no explanations, no markdown.`,
-        placeholder: 'Describe which fields uniquely identify a record...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'typecast',
@@ -413,18 +301,6 @@ Return ONLY the valid JSON array of field name strings - no explanations, no mar
       placeholder: 'IDs of records to delete, e.g., `["recXXXXXXXXXXXXXX"]`',
       condition: { field: 'operation', value: 'delete' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an Airtable record IDs JSON array based on the user's description.
-Each record ID starts with "rec".
-
-Format:
-["recXXXXXXXXXXXXXX", "recYYYYYYYYYYYYYY"]
-
-Return ONLY the valid JSON array of record ID strings - no explanations, no markdown.`,
-        placeholder: 'Describe which records to delete...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'returnFields',
@@ -433,22 +309,6 @@ Return ONLY the valid JSON array of record ID strings - no explanations, no mark
       placeholder: 'Field names or IDs to return, e.g., `["Name", "Status"]` or `Name, Status`',
       condition: { field: 'operation', value: 'list' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Airtable field names (or field IDs) based on the user's description.
-Only these fields will be returned for each record.
-
-Format:
-["Field Name", "Another Field"]
-
-Examples:
-- "just the name and email" -> ["Name", "Email"]
-- "name, status and due date" -> ["Name", "Status", "Due Date"]
-
-Return ONLY the valid JSON array of field name strings - no explanations, no markdown.`,
-        placeholder: 'Describe which fields to return...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'sort',
@@ -457,23 +317,6 @@ Return ONLY the valid JSON array of field name strings - no explanations, no mar
       placeholder: 'e.g., `[{ "field": "Name", "direction": "asc" }]`',
       condition: { field: 'operation', value: 'list' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an Airtable sort JSON array based on the user's description.
-Each entry has a "field" (field name or ID) and an optional "direction" of "asc" (default) or "desc".
-Earlier entries take precedence.
-
-Format:
-[{ "field": "Field Name", "direction": "desc" }]
-
-Examples:
-- "newest first by created date" -> [{"field": "Created", "direction": "desc"}]
-- "by status, then name alphabetically" -> [{"field": "Status"}, {"field": "Name", "direction": "asc"}]
-
-Return ONLY the valid JSON array - no explanations, no markdown.`,
-        placeholder: 'Describe how to sort the records...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'cellFormat',
@@ -571,31 +414,6 @@ Return ONLY the valid JSON array - no explanations, no markdown.`,
       placeholder: 'e.g., `[{ "name": "Name", "type": "singleLineText" }]`',
       condition: { field: 'operation', value: 'createTable' },
       required: { field: 'operation', value: 'createTable' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate the fields JSON array for a new Airtable table based on the user's description.
-Each field has a "name", a "type", and, for most types, an "options" object. The first field becomes the
-primary field, so make it a simple type such as singleLineText.
-
-Common types and their options:
-- singleLineText, multilineText, email, url, phoneNumber: no options
-- number, percent: { "precision": 0 } (0-8 decimal places)
-- currency: { "precision": 2, "symbol": "$" }
-- checkbox: { "color": "greenBright", "icon": "check" }
-- singleSelect, multipleSelects: { "choices": [{ "name": "Option" }] }
-- date: { "dateFormat": { "name": "iso" } }
-- dateTime: { "timeZone": "utc", "dateFormat": { "name": "iso" }, "timeFormat": { "name": "24hour" } }
-
-Format:
-[
-  { "name": "Name", "type": "singleLineText" },
-  { "name": "Status", "type": "singleSelect", "options": { "choices": [{ "name": "Todo" }, { "name": "Done" }] } }
-]
-
-Return ONLY the valid JSON array - no explanations, no markdown.`,
-        placeholder: 'Describe the table columns...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'fieldId',
@@ -654,25 +472,6 @@ Return ONLY the valid JSON array - no explanations, no markdown.`,
       type: 'code',
       placeholder: 'Type-specific options, e.g., `{ "precision": 2 }` for a number',
       condition: { field: 'operation', value: ['createField', 'updateField'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate the options JSON object for an Airtable field based on the user's description.
-
-Options by field type:
-- number, percent: { "precision": 0 } (0-8 decimal places)
-- currency: { "precision": 2, "symbol": "$" }
-- checkbox: { "color": "greenBright", "icon": "check" }
-- singleSelect, multipleSelects: { "choices": [{ "name": "Option" }] }
-- date: { "dateFormat": { "name": "iso" } } (local, friendly, us, european, iso)
-- dateTime: { "timeZone": "utc", "dateFormat": { "name": "iso" }, "timeFormat": { "name": "24hour" } }
-- rating: { "max": 5, "icon": "star", "color": "yellowBright" }
-- multipleRecordLinks: { "linkedTableId": "tblXXXXXXXXXXXXXX" }
-- formula (update only): { "formula": "{Price} * {Quantity}" }
-
-Return ONLY the valid JSON object - no explanations, no markdown.`,
-        placeholder: 'Describe the field options...',
-        generationType: 'json-object',
-      },
     },
     ...getTrigger('airtable_webhook').subBlocks,
   ],

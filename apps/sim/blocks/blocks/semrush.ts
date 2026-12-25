@@ -333,19 +333,6 @@ const FILTERABLE_OPERATIONS = [
   'semrush_referring_domains',
 ]
 
-const DISPLAY_DATE_WAND_CONFIG = {
-  enabled: true,
-  prompt: `Generate a Semrush display_date value in YYYYMM15 format based on the description.
-Examples:
-- "last month" -> the previous month in YYYYMM15 format
-- "January 2026" -> 20260115
-- "a year ago" -> the same month one year back in YYYYMM15 format
-
-Return ONLY the 8-character value - no explanations, no quotes, no extra text.`,
-  placeholder: 'Describe the month (e.g., "last month", "January 2026")...',
-  generationType: 'timestamp' as const,
-}
-
 export const SemrushBlock: BlockConfig = {
   type: 'semrush',
   name: 'Semrush',
@@ -703,7 +690,6 @@ export const SemrushBlock: BlockConfig = {
       placeholder: 'YYYYMM15 (defaults to the latest data)',
       condition: { field: 'operation', value: HISTORICAL_DATE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: DISPLAY_DATE_WAND_CONFIG,
     },
     {
       id: 'displayDaily',
@@ -727,19 +713,6 @@ export const SemrushBlock: BlockConfig = {
       placeholder: '+|Nq|Gt|1000',
       condition: { field: 'operation', value: FILTERABLE_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Semrush display_filter expression from the description.
-The format is <sign>|<column code>|<operator>|<value>, joined by | for several filters.
-Signs: + include, - exclude. Operators: Eq, Gt, Lt for numbers; Co contains, Bw begins with, Ew ends with for text.
-Examples:
-- "search volume above 1000" -> +|Nq|Gt|1000
-- "keywords containing seo" -> +|Ph|Co|seo
-- "top 10 positions only" -> +|Po|Lt|11
-
-Return ONLY the expression - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the filter (e.g., "search volume above 1000")...',
-      },
     },
     {
       id: 'apiKey',
