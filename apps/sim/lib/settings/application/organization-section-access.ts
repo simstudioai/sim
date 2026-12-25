@@ -50,6 +50,7 @@ export async function authorizeOrganizationSettingsSection({
   const deployment = getDeploymentShape()
   const needsEnterprisePlan =
     deployment.hosted &&
+    section !== 'identity' &&
     section !== 'members' &&
     section !== 'workspaces' &&
     section !== 'billing' &&

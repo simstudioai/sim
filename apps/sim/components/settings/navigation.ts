@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import {
+  Building,
   ChartColumn,
   ClipboardList,
   Credit,
@@ -49,6 +50,7 @@ export type AccountSettingsSection =
 export type SelfHostSettingsSection = 'general' | 'billing' | 'chat-keys'
 
 export type OrganizationSettingsSection =
+  | 'identity'
   | 'knowledge-graphs'
   | 'recently-deleted'
   | 'integrations'
@@ -794,6 +796,7 @@ type OrganizationSettingsGroup = (typeof ORGANIZATION_SETTINGS_GROUPS)[number]['
 const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, OrganizationSettingsGroup> =
   {
     'knowledge-graphs': 'account',
+    identity: 'organization',
     members: 'organization',
     workspaces: 'organization',
     'connected-accounts': 'organization',
@@ -823,6 +826,7 @@ const ORGANIZATION_ONLY_SECTION_ITEMS: Partial<
     Omit<SettingsNavigationItem<OrganizationSettingsSection>, 'id' | 'group'>
   >
 > = {
+  identity: { label: 'General', icon: Building },
   'knowledge-graphs': { label: 'Knowledge graphs', icon: Database },
   'recently-deleted': { label: 'Recently deleted', icon: Trash },
   'connected-accounts': { label: 'Credential groups', icon: GridOffset },
@@ -908,7 +912,7 @@ export function resolveOrganizationSectionAccess({
     section === 'glean-import'
   )
     return 'view'
-  if (section === 'members' || section === 'requests')
+  if (section === 'identity' || section === 'members' || section === 'requests')
     return isTargetOrganizationAdmin ? 'manage' : 'view'
   return isTargetOrganizationAdmin ? 'manage' : 'unavailable'
 }
@@ -963,6 +967,7 @@ export function isOrganizationSettingsSectionAvailable(
   features: OrganizationSettingsFeatures
 ): boolean {
   if (
+    section === 'identity' ||
     section === 'members' ||
     section === 'workspaces' ||
     section === 'search-mcp' ||
