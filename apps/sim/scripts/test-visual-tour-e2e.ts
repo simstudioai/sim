@@ -3402,6 +3402,8 @@ function buildSteps(editorWorkflowId: string | undefined) {
         ready: composerReady,
         act: async (page) => {
           await sidebarButton(page, 'Switch workspace').click()
+          // The row reveals its ⋯ on hover, as a pointer user sees it.
+          await page.getByRole('menuitem', { name: WORKSPACE_NAME }).first().hover()
           await page
             .getByRole('button', { name: `Actions for ${WORKSPACE_NAME}`, exact: true })
             .click()
