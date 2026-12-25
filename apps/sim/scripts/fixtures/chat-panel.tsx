@@ -56,13 +56,11 @@ function ChatPanelFixture() {
       <ChatPanelLayout
         collapsed={collapsed}
         expanded={expanded}
-        label='resource view'
         onOpen={() => setCollapsed(false)}
         panel={
           <ChatPanelContent collapsed={collapsed} expanded={expanded}>
             <div className='flex h-12 items-center justify-end px-2'>
               <ChatPanelControls
-                label='resource view'
                 expanded={expanded}
                 onToggleExpanded={() => setExpanded(!expanded)}
                 onClose={close}

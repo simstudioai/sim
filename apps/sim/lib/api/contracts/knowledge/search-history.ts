@@ -26,10 +26,11 @@ const searchHistoryResponseSchema = z.object({
     .array(viewedSearchSourceSchema.extend({ viewedAt: z.iso.datetime() }))
     .max(SEARCH_HISTORY_LIMIT),
   /**
-   * Always empty: search queries are no longer recorded. Kept only because tabs open from before
-   * the change require the field to parse the response. Remove after the next release.
+   * Search queries are no longer recorded, so this server always sends it empty. Kept, loosely
+   * typed, so tabs and servers from before the change still parse each other during a deploy.
+   * Remove after the next release.
    */
-  queries: z.array(z.never()).max(0),
+  queries: z.array(z.unknown()),
 })
 
 export const listSearchHistoryContract = defineRouteContract({

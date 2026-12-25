@@ -270,7 +270,6 @@ export const MothershipView = memo(function MothershipView({
           onAddResourceClose={closeAddResource}
           panelControls={
             <ChatPanelControls
-              label='resource view'
               expanded={isExpanded}
               onToggleExpanded={onToggleExpanded}
               onClose={onClose}

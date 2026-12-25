@@ -830,7 +830,7 @@ async function exerciseViewport(
         await visit(page, `chat/${chatId}`)
         await expect(
           page.getByRole('button', {
-            name: /^(Open resource view(, .*)?|Close resource view|Back)$/,
+            name: /^(Open panel(, .*)?|Close panel|Back)$/,
           })
         ).toBeVisible()
         const backToChat = page.getByRole('button', { name: 'Back', exact: true })
@@ -863,7 +863,7 @@ async function exerciseViewport(
           await composer.press('Enter')
           await expect(composer).toHaveValue('Keep this draft\n')
         }
-        const open = page.getByRole('button', { name: /^Open resource view/ })
+        const open = page.getByRole('button', { name: /^Open panel/ })
         if (await open.isVisible()) await open.click()
         const resource = page.locator('[data-mothership-panel]')
         await expectContained(page, resource)
@@ -899,7 +899,7 @@ async function exerciseViewport(
           await expectNoOverflow(page)
           await page.getByRole('button', { name: 'Restore split panel', exact: true }).click()
           await expectContained(page, composer)
-          await page.getByRole('button', { name: 'Close resource view', exact: true }).click()
+          await page.getByRole('button', { name: 'Close panel', exact: true }).click()
         }
         await expect(composer).toHaveValue(
           viewport.width < 768 ? 'Keep this draft\n' : 'Keep this draft'

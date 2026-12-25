@@ -141,7 +141,6 @@ function Fixture() {
       <ChatPanelLayout
         collapsed={false}
         expanded={false}
-        label='resource view'
         onOpen={() => undefined}
         panel={
           <ChatPanelContent collapsed={false} expanded={false}>

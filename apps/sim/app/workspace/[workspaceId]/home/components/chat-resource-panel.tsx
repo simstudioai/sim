@@ -77,7 +77,6 @@ export function ChatResourcePanel({
       collapsed={isResourceCollapsed}
       expanded={isResourceExpanded}
       empty={resources.length === 0}
-      label='resource view'
       activityCount={resourceActivityIds.size}
       onOpen={expandResource}
       panel={
