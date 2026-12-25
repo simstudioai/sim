@@ -10,7 +10,6 @@ import { LRUCache } from 'lru-cache'
 import { z } from 'zod'
 import { decryptApiKey } from '@/lib/api-key/crypto'
 import type { GitLabSearchKind } from '@/lib/api/contracts/mothership-assistant-tools'
-import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import { type ResourceOwner, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { waitWithAbort } from '@/lib/core/utils/concurrency'
@@ -166,7 +165,7 @@ export async function listAdminGitLabAccounts(
     new Set<string>()
   const listed = rows.filter((source) => !hidden.has(source.id))
   const sets = csv
-    ? await sourceSets(owner, rows, listed, csv, own).catch((error: unknown) => {
+    ? await sourceSets(rows, listed, csv, own).catch((error: unknown) => {
         logger.warn('GitLab group sources could not be combined; listing each alone', {
           error: describeError(error),
         })
@@ -224,21 +223,13 @@ const MIN_COMBINED_GROUPS = 5
  * which only lowers the share and so errs toward searching each group alone.
  */
 async function sourceSets(
-  owner: ResourceOwner,
   rows: Awaited<ReturnType<typeof sources>>,
   listed: Awaited<ReturnType<typeof sources>>,
   csvSources: string[],
   own: string | undefined
 ): Promise<Map<string, string[]>> {
   const sets = new Map<string, string[]>()
-  if (
-    !own ||
-    listed.length < MIN_COMBINED_GROUPS ||
-    !(await isFeatureEnabled('gitlab-combined-group-search', {
-      orgId: owner.organizationId ?? undefined,
-    }))
-  )
-    return sets
+  if (!own || listed.length < MIN_COMBINED_GROUPS) return sets
   const csv = new Set(csvSources)
   const keyed = await Promise.all(
     listed.map(async ({ id, config, encryptedApiKey }) => {

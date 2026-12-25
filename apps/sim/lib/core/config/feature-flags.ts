@@ -101,15 +101,6 @@ const FEATURE_FLAGS = {
       'to SLACK_SEARCH_SHARED_APP.',
     fallback: 'SLACK_SEARCH_SHARED_APP',
   },
-  'gitlab-combined-group-search': {
-    description:
-      'Search an organization’s administrator-managed GitLab group sources with CSV permissions ' +
-      'that share a host, token and settings as one account: one instance-wide request per ' +
-      'collection instead of one per group. Results follow each group’s daily import for project ' +
-      'moves and grants. Supports organization rollout; disabled by default. ' +
-      'Off-AppConfig falls back to GITLAB_COMBINED_GROUP_SEARCH.',
-    fallback: 'GITLAB_COMBINED_GROUP_SEARCH',
-  },
   'trigger-eu-region': {
     description:
       'Route Trigger.dev runs to eu-central-1 instead of the default us-east-1. Global on/off ' +
