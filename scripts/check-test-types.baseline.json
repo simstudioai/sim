@@ -2047,9 +2047,6 @@
     "TS2739": 1,
     "TS2741": 12
   },
-  "apps/sim/lib/workflows/comparison/format-description.test.ts": {
-    "TS2322": 1
-  },
   "apps/sim/lib/workflows/comparison/redact.test.ts": {
     "TS2353": 1
   },
