@@ -115,22 +115,22 @@ describe('asking a question that fails', () => {
 
   it('gives it back once it is gone from the chat', async () => {
     await ask()
-    show({ error: 'Too many requests', messages: [ASKED] })
+    show({ error: { title: 'Too many requests' }, messages: [ASKED] })
     expect(composer()?.value).toBe('')
-    show({ error: 'Too many requests' })
+    show({ error: { title: 'Too many requests' } })
     expect(composer()?.value).toBe(QUESTION)
   })
 
   it('does not write over what they have begun to ask instead', async () => {
     await ask()
     type('Something else')
-    show({ error: 'Too many requests' })
+    show({ error: { title: 'Too many requests' } })
     expect(composer()?.value).toBe('Something else')
   })
 
   it('leaves it to the queue when it will be sent again', async () => {
     await ask()
-    show({ error: 'Retrying.', messageQueue: [{ id: 'q1', content: QUESTION }] })
+    show({ error: { title: 'Retrying.' }, messageQueue: [{ id: 'q1', content: QUESTION }] })
     expect(composer()?.value).toBe('')
   })
 
@@ -147,7 +147,7 @@ describe('asking a question that fails', () => {
 
   it('leaves it in the chat when only the answer was cut short', async () => {
     await ask()
-    show({ error: 'Failed to reconnect', messages: [ASKED] })
+    show({ error: { title: 'Failed to reconnect' }, messages: [ASKED] })
     expect(composer()?.value).toBe('')
   })
 })

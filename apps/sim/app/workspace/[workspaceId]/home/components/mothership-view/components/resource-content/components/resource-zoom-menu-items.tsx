@@ -41,7 +41,7 @@ export function ResourceZoomMenuItems({
       </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={onActualSize}
-        disabled={zoom ? zoom.level === zoom.actualSize : false}
+        disabled={zoom ? Math.round(zoom.level) === Math.round(zoom.actualSize) : false}
       >
         <RefreshCw />
         Actual size

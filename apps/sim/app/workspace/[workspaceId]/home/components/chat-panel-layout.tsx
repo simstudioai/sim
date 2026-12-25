@@ -19,7 +19,6 @@ interface ChatPanelLayoutProps {
   expanded: boolean
   /** The panel holds nothing; on a phone, where the navigation toggle already sits above, its opener hides. */
   empty?: boolean
-  label: string
   activityCount?: number
   onOpen: () => void
 }
@@ -38,11 +37,10 @@ export function ChatPanelLayout({
   collapsed,
   expanded,
   empty = false,
-  label,
   activityCount = 0,
   onOpen,
 }: ChatPanelLayoutProps) {
-  const openLabel = `Open ${label}${
+  const openLabel = `Open panel${
     activityCount > 0 ? `, ${activityCount} resource${activityCount === 1 ? '' : 's'} updated` : ''
   }`
   return (
@@ -97,7 +95,6 @@ export function ChatPanelLayout({
 }
 
 interface ChatPanelControlsProps {
-  label: string
   expanded: boolean
   /** Absent where the chat area has no room for a split, so the panel stays whole. */
   onToggleExpanded?: () => void
@@ -109,12 +106,7 @@ interface ChatPanelControlsProps {
  * back to half) and close. Below `md` the panel already covers the chat, so expand hides and
  * close reads as Back.
  */
-export function ChatPanelControls({
-  label,
-  expanded,
-  onToggleExpanded,
-  onClose,
-}: ChatPanelControlsProps) {
+export function ChatPanelControls({ expanded, onToggleExpanded, onClose }: ChatPanelControlsProps) {
   return (
     <>
       {onToggleExpanded && (
@@ -130,7 +122,7 @@ export function ChatPanelControls({
           )}
         </TabStripAction>
       )}
-      <TabStripAction aria-label={`Close ${label}`} onClick={onClose} className='max-md:hidden'>
+      <TabStripAction aria-label='Close panel' onClick={onClose} className='max-md:hidden'>
         <PanelLeft className={cn(RESOURCE_TAB_ICON_CLASS, '-scale-x-100')} />
       </TabStripAction>
       <TabStripAction aria-label='Back' onClick={onClose} className='md:hidden'>

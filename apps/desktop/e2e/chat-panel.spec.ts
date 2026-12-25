@@ -76,11 +76,11 @@ test('the resource panel opens at half, expands to the whole chat area, and the 
     })
 
     await test.step('expand takes the whole chat area and hides the chat; restore halves it', async () => {
-      await page.getByRole('button', { name: 'Expand resource view', exact: true }).click()
+      await page.getByRole('button', { name: 'Expand panel', exact: true }).click()
       await expect.poll(width).toBeCloseTo(1000, 0)
       await expect(chat).toBeHidden()
       await expect.poll(async () => (await nativeBounds())?.width ?? 0).toBeGreaterThan(900)
-      await page.getByRole('button', { name: 'Restore split view', exact: true }).click()
+      await page.getByRole('button', { name: 'Restore split panel', exact: true }).click()
       await expect.poll(width).toBeCloseTo(500, 0)
       await expect(chat).toBeVisible()
       await expect
@@ -90,11 +90,11 @@ test('the resource panel opens at half, expands to the whole chat area, and the 
     })
 
     await test.step('close hides the panel and its native page; reopening starts at half', async () => {
-      await page.getByRole('button', { name: 'Expand resource view', exact: true }).click()
-      await page.getByRole('button', { name: 'Close resource view', exact: true }).click()
+      await page.getByRole('button', { name: 'Expand panel', exact: true }).click()
+      await page.getByRole('button', { name: 'Close panel', exact: true }).click()
       await expect.poll(width).toBe(0)
       await expect.poll(nativeBounds).toBeNull()
-      await page.getByRole('button', { name: 'Open resource view', exact: true }).click()
+      await page.getByRole('button', { name: 'Open panel', exact: true }).click()
       await expect.poll(width).toBeCloseTo(500, 0)
       await expect.poll(nativeBounds).not.toBeNull()
       await expectPageOnPanelBody()
