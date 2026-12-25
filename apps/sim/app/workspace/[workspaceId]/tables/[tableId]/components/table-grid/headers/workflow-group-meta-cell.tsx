@@ -45,9 +45,9 @@ const LIMITED_RUN_PRESETS = [10, 1000] as const
  *  scoped to matching rows, so the labels say "filtered rows" to make the
  *  narrowed target visible. Shared by both menu surfaces. */
 /**
- * Incomplete before all, matching the action bar and the row context menu, which both
+ * Incomplete before all, matching the selection commands and the row context menu, which both
  * present Play (empty or failed) ahead of Refresh (every row). These two menus read the
- * same four run actions the user already met on the action bar, so they must not invert
+ * same four run actions the user already met in the selection commands, so they must not invert
  * the pair — see `.claude/rules/sim-list-ordering.md`.
  */
 function runMenuLabels(hasActiveFilter: boolean) {

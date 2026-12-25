@@ -25,16 +25,12 @@ import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { getDocumentIcon } from '@/components/icons/document-icons'
-import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { toastError } from '@/lib/api/client/error-toast'
-import {
-  getUserFacingErrorMessage,
-  isBlockingQueryError,
-  readableData,
-} from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { useLimitUpgradeToast } from '@/lib/billing/client'
 import { captureEvent } from '@/lib/posthog/client'
 import {
@@ -2059,11 +2055,7 @@ function FilesContent() {
   })
 
   const fileListLoadError = error && (fileListBlocked || !fileList.isFetchNextPageError) && (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(error, "Couldn't load files")}
-      isRetrying={fileList.isFetching}
-      onRetry={() => void fileList.refetch()}
-    />
+    <QueryLoadError query={fileList} fallback="Couldn't load files" />
   )
 
   const clearSearchAndFilters = () => {

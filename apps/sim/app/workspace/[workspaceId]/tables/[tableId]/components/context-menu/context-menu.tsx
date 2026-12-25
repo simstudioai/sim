@@ -41,10 +41,10 @@ interface ContextMenuProps {
   onFilterByCellValue?: () => void
   selectedRowCount?: number
   /** Fires every workflow group on the row(s), skipping already-completed
-   *  cells. Mirrors the action bar's Play. */
+   *  cells. Mirrors the selection's Play. */
   onRunWorkflows?: () => void
   /** Re-runs every workflow group on the row(s), including already-completed
-   *  cells. Mirrors the action bar's Refresh. */
+   *  cells. Mirrors the selection's Refresh. */
   onRefreshWorkflows?: () => void
   /** Cancels every running/queued execution on the row(s) the context menu is acting on. */
   onStopWorkflows?: () => void
