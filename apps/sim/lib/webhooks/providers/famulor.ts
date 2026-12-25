@@ -33,12 +33,18 @@ const MAX_RESPONSE_BYTES = 1024 * 1024
 const MIN_SECRET_LENGTH = 16
 const MAX_SECRET_LENGTH = 256
 
+/** User-typed signing secret with surrounding whitespace removed. */
+function normalizeFamulorSigningSecret(value: unknown): string {
+  return toStringOrNull(value)?.trim() ?? ''
+}
+
 /** Verifies `X-Famulor-Signature: sha256=<hex>`, an HMAC-SHA256 of the raw request body. */
 export function validateFamulorSignature(secret: string, signature: string, body: string): boolean {
-  if (!secret || !signature || !body) return false
+  const trimmedSecret = secret.trim()
+  if (!trimmedSecret || !signature || !body) return false
   const provided = signature.trim()
   if (!provided.startsWith('sha256=')) return false
-  return safeCompare(hmacSha256Hex(body, secret), provided.slice('sha256='.length))
+  return safeCompare(hmacSha256Hex(body, trimmedSecret), provided.slice('sha256='.length))
 }
 
 interface FamulorCredential {
@@ -157,8 +163,19 @@ export const famulorHandler: WebhookProviderHandler = {
     }
   },
 
-  createsSubscription(config): boolean {
-    return Boolean(toStringOrNull(config.credentialId))
+  /**
+   * Famulor never issues the signing secret: the user types it even when Sim registers the
+   * webhook. Returning false keeps `webhookSecret` in registration identity so a secret-only
+   * redeploy recreates the subscription instead of reusing the old secret.
+   */
+  createsSubscription(): boolean {
+    return false
+  },
+
+  async prepareDeploymentConfig({ providerConfig }) {
+    const secret = normalizeFamulorSigningSecret(providerConfig.webhookSecret)
+    if (!secret || secret === providerConfig.webhookSecret) return {}
+    return { providerConfigUpdates: { webhookSecret: secret } }
   },
 
   async createSubscription({
@@ -168,7 +185,7 @@ export const famulorHandler: WebhookProviderHandler = {
     const config = getProviderConfig(webhook)
     if (!toStringOrNull(config.credentialId)) return undefined
 
-    const secret = toStringOrNull(config.webhookSecret)?.trim() ?? ''
+    const secret = normalizeFamulorSigningSecret(config.webhookSecret)
     if (secret.length < MIN_SECRET_LENGTH || secret.length > MAX_SECRET_LENGTH) {
       throw new WebhookDeploymentConfigurationError(
         'Enter a Famulor signing secret of 16 to 256 characters.'
@@ -205,7 +222,7 @@ export const famulorHandler: WebhookProviderHandler = {
     const externalId = toStringOrNull(toRecord(result.data).id)
     if (!externalId) throw new Error('Famulor created the webhook subscription but returned no ID')
     logger.info('Created Famulor webhook subscription', { requestId, externalId })
-    return { providerConfigUpdates: { externalId } }
+    return { providerConfigUpdates: { externalId, webhookSecret: secret } }
   },
 
   async deleteSubscription({

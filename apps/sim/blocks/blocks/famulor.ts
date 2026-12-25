@@ -451,7 +451,7 @@ export const FamulorBlock: BlockConfig = {
         enabled: true,
         prompt:
           'Generate a JSON array of lead objects, each with a phone in E.164 format and optional name, email, and custom_fields. Return ONLY the JSON array.',
-        generationType: 'json-object',
+        generationType: 'json-array',
       },
     },
     {

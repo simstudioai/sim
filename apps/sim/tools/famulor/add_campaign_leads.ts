@@ -46,10 +46,11 @@ function parseBulkLeads(value: unknown): Record<string, unknown>[] | undefined {
       throw new Error('Leads must be a JSON array of lead objects')
     }
   }
-  if (!Array.isArray(parsed)) throw new Error('Leads must be a JSON array of lead objects')
-  if (parsed.length === 0) return undefined
-  if (parsed.length > 1000) throw new Error('Leads can contain at most 1000 leads')
-  return parsed.map(bulkLead)
+  const leads = Array.isArray(parsed) ? parsed : toRecord(parsed).leads
+  if (!Array.isArray(leads)) throw new Error('Leads must be a JSON array of lead objects')
+  if (leads.length === 0) return undefined
+  if (leads.length > 1000) throw new Error('Leads can contain at most 1000 leads')
+  return leads.map(bulkLead)
 }
 
 export const famulorAddCampaignLeadsTool: ToolConfig<

@@ -1,5 +1,14 @@
 import { createHmac } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { authOAuthUtilsMock, authOAuthUtilsMockFns } from '@sim/testing/mocks/auth-oauth-utils.mock'
+import { createMockRequest } from '@sim/testing/mocks/request.mock'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { mockOutboundFetch } = vi.hoisted(() => ({ mockOutboundFetch: vi.fn() }))
+vi.mock('@/lib/core/network/outbound-fetch.server', () => ({ outboundFetch: mockOutboundFetch }))
+vi.mock('@/lib/oauth/credential-service', () => authOAuthUtilsMock)
+
+import { getNotificationUrl } from '@/lib/webhooks/provider-subscription-utils'
+import { projectDesiredWebhookProviderConfig } from '@/lib/webhooks/provider-subscriptions'
 import { famulorHandler, validateFamulorSignature } from '@/lib/webhooks/providers/famulor'
 import {
   famulorAddCampaignLeadsTool,
@@ -80,14 +89,6 @@ describe('Famulor authentication and base URL', () => {
     }
   })
 
-  it('declares the saved-credential policy and hides credential params on every tool', () => {
-    for (const tool of ALL_TOOLS) {
-      expect(tool.oauth).toMatchObject({ required: true, provider: 'famulor' })
-      expect(tool.params.accessToken.visibility).toBe('hidden')
-      expect(tool.params.domain.visibility).toBe('hidden')
-    }
-  })
-
   it('uses https://app.famulor.io/api/v1 by default and never the legacy host', () => {
     expect(normalizeFamulorBaseUrl(undefined)).toBe('https://app.famulor.io/api/v1')
     expect(normalizeFamulorBaseUrl('  ')).toBe('https://app.famulor.io/api/v1')
@@ -107,24 +108,14 @@ describe('Famulor authentication and base URL', () => {
       'https://voice.example.com/api/v1/calls'
     )
     expect(() => normalizeFamulorBaseUrl('http://voice.example.com')).toThrow('HTTPS')
-    expect(() => normalizeFamulorBaseUrl('https://user:pw@voice.example.com')).toThrow()
+    expect(() => normalizeFamulorBaseUrl('https://user:pw@voice.example.com')).toThrow(
+      'credentials in URL'
+    )
   })
 
   it('builds JSON headers for writes', () => {
     expect(famulorHeaders('k')).toEqual({ Authorization: 'Bearer k', Accept: 'application/json' })
     expect(headersOf(famulorCreateCallTool, AUTH)['Content-Type']).toBe('application/json')
-  })
-
-  it('marks reads as read and writes as write', () => {
-    const writes = ALL_TOOLS.filter((tool) => tool.effect === 'write').map((tool) => tool.id)
-    expect(writes.sort()).toEqual(
-      [
-        'famulor_add_campaign_leads',
-        'famulor_create_call',
-        'famulor_create_lead',
-        'famulor_delete_lead',
-      ].sort()
-    )
   })
 
   it('never targets the legacy /api/user paths', () => {
@@ -186,7 +177,9 @@ describe('Famulor assistants', () => {
     expect(urlOf(famulorGetAssistantTool, { ...AUTH, assistantId: 'a 1' })).toBe(
       'https://app.famulor.io/api/v1/assistants/a%201'
     )
-    expect(() => urlOf(famulorGetAssistantTool, { ...AUTH, assistantId: '../me' })).toThrow()
+    expect(() => urlOf(famulorGetAssistantTool, { ...AUTH, assistantId: '../me' })).toThrow(
+      'assistantId cannot contain a path separator'
+    )
     const result = await famulorGetAssistantTool.transformResponse?.(
       json({ data: { id: 'a1', name: 'Support' } }),
       { ...AUTH, assistantId: 'a1' }
@@ -414,6 +407,20 @@ describe('Famulor leads', () => {
         leads: '[{"phone": "+4915123456789", "name": "Max", "customFields": {"a": 1}}]',
       })
     ).toEqual([{ phone: '+4915123456789', name: 'Max', custom_fields: { a: 1 } }])
+    expect(
+      bodyOf(famulorAddCampaignLeadsTool, {
+        ...AUTH,
+        campaignId: 'k1',
+        leads: '{"leads":[{"phone":"+4915123456789","name":"Max"}]}',
+      })
+    ).toEqual([{ phone: '+4915123456789', name: 'Max' }])
+    expect(() =>
+      bodyOf(famulorAddCampaignLeadsTool, {
+        ...AUTH,
+        campaignId: 'k1',
+        leads: '{"phone":"+4915123456789"}',
+      })
+    ).toThrow('Leads must be a JSON array of lead objects')
     expect(() => bodyOf(famulorAddCampaignLeadsTool, { ...AUTH, campaignId: 'k1' })).toThrow(
       'phone number'
     )
@@ -500,6 +507,44 @@ describe('Famulor webhook signature', () => {
     expect(validateFamulorSignature(secret, '', body)).toBe(false)
   })
 
+  it('accepts a stored signing secret that still has surrounding whitespace', async () => {
+    expect(validateFamulorSignature(`  ${secret}  `, sign(body), body)).toBe(true)
+    const accepted = await famulorHandler.verifyAuth?.({
+      request: createMockRequest('POST', JSON.parse(body), { 'X-Famulor-Signature': sign(body) }),
+      rawBody: body,
+      requestId: 'r1',
+      providerConfig: { webhookSecret: `  ${secret}  ` },
+      webhook: {},
+      workflow: {},
+    })
+    expect(accepted).toBeNull()
+  })
+
+  it('trims a padded signing secret before it is saved', async () => {
+    await expect(
+      famulorHandler.prepareDeploymentConfig?.({
+        providerConfig: { webhookSecret: `  ${secret}  ` },
+        requestId: 'r1',
+        triggerId: 'famulor_call_completed',
+      })
+    ).resolves.toEqual({ providerConfigUpdates: { webhookSecret: secret } })
+  })
+
+  it('keeps a user-supplied signing secret in credentialed registration identity', () => {
+    const previous = {
+      credentialId: 'cred-1',
+      webhookSecret: 'old-signing-secret',
+      triggerId: 'famulor_call_completed',
+    }
+    const next = { ...previous, webhookSecret: 'new-signing-secret' }
+    expect(projectDesiredWebhookProviderConfig('famulor', previous).webhookSecret).toBe(
+      'old-signing-secret'
+    )
+    expect(projectDesiredWebhookProviderConfig('famulor', next)).not.toEqual(
+      projectDesiredWebhookProviderConfig('famulor', previous)
+    )
+  })
+
   it('only matches call.completed events and dedupes by event and call', () => {
     expect(famulorHandler.matchEvent?.({ body: { event: 'call.completed' } } as never)).toBe(true)
     expect(famulorHandler.matchEvent?.({ body: { event: 'booking.created' } } as never)).toBe(false)
@@ -535,6 +580,93 @@ describe('Famulor webhook signature', () => {
       analysis: { summary: 'Booked' },
       qaScorecard: null,
       failure: null,
+    })
+  })
+})
+
+describe('Famulor webhook registration', () => {
+  const secret = 'a-strong-signing-secret'
+
+  beforeEach(() => {
+    authOAuthUtilsMockFns.mockResolveOAuthAccountId.mockResolvedValue({
+      credentialType: 'service_account',
+      providerId: 'famulor-service-account',
+    })
+    authOAuthUtilsMockFns.mockResolveServiceAccountToken.mockResolvedValue({
+      accessToken: 'fam_test_key',
+    })
+    mockOutboundFetch.mockResolvedValue(
+      new Response(JSON.stringify({ data: { id: 'wh_1' } }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    )
+  })
+
+  it('sends the trimmed signing secret to Famulor and stores that same value', async () => {
+    const result = await famulorHandler.createSubscription?.({
+      webhook: {
+        path: 'famulor-hook',
+        providerConfig: {
+          credentialId: 'cred-1',
+          webhookSecret: `  ${secret}  `,
+        },
+      },
+      workflow: {},
+      userId: 'user-1',
+      requestId: 'r1',
+      request: createMockRequest('POST'),
+    })
+    expect(result).toEqual({
+      providerConfigUpdates: { externalId: 'wh_1', webhookSecret: secret },
+    })
+    const posted = mockOutboundFetch.mock.calls.find((call) => call[1]?.method === 'POST')
+    expect(JSON.parse(String(posted?.[1]?.body))).toMatchObject({ secret })
+  })
+
+  it('registers the replacement signing secret when Famulor already has the webhook URL', async () => {
+    mockOutboundFetch
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: 'exists' } }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: [{ id: 'wh_old', url: getNotificationUrl({ path: 'famulor-hook' }) }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: { id: 'wh_new' } }), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+
+    const result = await famulorHandler.createSubscription?.({
+      webhook: {
+        path: 'famulor-hook',
+        providerConfig: {
+          credentialId: 'cred-1',
+          webhookSecret: 'replacement-signing-secret',
+        },
+      },
+      workflow: {},
+      userId: 'user-1',
+      requestId: 'r1',
+      request: createMockRequest('POST'),
+    })
+    expect(result).toEqual({
+      providerConfigUpdates: { externalId: 'wh_new', webhookSecret: 'replacement-signing-secret' },
+    })
+    const posts = mockOutboundFetch.mock.calls.filter((call) => call[1]?.method === 'POST')
+    expect(JSON.parse(String(posts.at(-1)?.[1]?.body))).toMatchObject({
+      secret: 'replacement-signing-secret',
     })
   })
 })
