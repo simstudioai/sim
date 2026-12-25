@@ -15,6 +15,7 @@ import {
   toast,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
+import { formatDollars } from '@sim/utils/formatting'
 import { useQueryState } from 'nuqs'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -37,10 +38,6 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /** From this many days before the end, the choice of how the sponsorship ends is prominent. */
 const ENDING_SOON_DAYS = 14
 const ACCOUNT_TEAM_HREF = 'mailto:sales@sim.ai?subject=Sponsorship'
-
-function formatDollars(dollars: number): string {
-  return `$${dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
 
 function daysLeft(endsAt: string): number {
   return Math.max(0, Math.ceil((new Date(endsAt).getTime() - Date.now()) / DAY_MS))

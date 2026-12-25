@@ -692,16 +692,7 @@
   "checkbox-row": {},
   "menu-width": {},
   "info-hint": {},
-  "locale-format": {
-    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-actions.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-history.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/restorable-connectors.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/settings/components/billing/components/sponsorship/sponsorship.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/schedule-info/schedule-info.tsx": 1,
-    "apps/sim/components/dashboards/dashboard-panel.tsx": 1,
-    "apps/sim/components/emails/notifications/subprocessor-change-email.tsx": 1,
-    "apps/sim/ee/organization-usage/components/usage-heatmap.tsx": 2
-  },
+  "locale-format": {},
   "native-dialog": {},
   "loading-state": {},
   "modal-error": {},

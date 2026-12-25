@@ -1,4 +1,5 @@
 import { Badge } from '@sim/emcn'
+import { formatDayTime } from '@/lib/core/utils/date-display'
 import { describeScheduleDisable } from '@/lib/workflows/schedules/disable-reasons'
 import { parseCronToHumanReadable } from '@/lib/workflows/schedules/utils'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -81,17 +82,7 @@ export function ScheduleInfo({ blockId, isPreview = false }: ScheduleInfoProps) 
           {nextRunAt && (
             <>
               {schedule?.cronExpression && <span className='mx-1'>·</span>}
-              <span>
-                Next:{' '}
-                {nextRunAt.toLocaleString('en-US', {
-                  timeZone: timezone,
-                  month: 'short',
-                  day: 'numeric',
-                  hour: 'numeric',
-                  minute: '2-digit',
-                  hour12: true,
-                })}
-              </span>
+              <span>Next: {formatDayTime(nextRunAt, timezone)}</span>
             </>
           )}
         </div>

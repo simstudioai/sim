@@ -2,7 +2,6 @@
 
 import { ActivityRow, cn, EmptyLine } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
-import { format } from 'date-fns'
 import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type {
@@ -13,6 +12,7 @@ import type {
   SyncLogData,
 } from '@/lib/api/contracts/knowledge/connectors'
 import { countLabel } from '@/lib/core/utils/count-label'
+import { formatDayTime } from '@/lib/core/utils/date-display'
 import {
   CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
   MEMBER_SYNC_STALE_LOCK_TTL_MS,
@@ -97,7 +97,7 @@ function SyncHistoryRow({ startedAt, state, description, notice }: SyncHistoryRo
       flush
       title={
         <time dateTime={startedAt}>
-          {format(new Date(startedAt), 'MMM d, h:mm a')}
+          {formatDayTime(startedAt)}
           {state === 'completed' && <span className='sr-only'> · {SYNC_LOG_LABELS[state]}</span>}
         </time>
       }

@@ -13,7 +13,7 @@ import {
   RowActionsTrigger,
 } from '@sim/emcn'
 import { Clock } from '@sim/emcn/icons'
-import { addHours, format } from 'date-fns'
+import { formatDate } from '@sim/utils/formatting'
 import type { ConnectorActionState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
 
 interface ConnectorActionsProps {
@@ -69,7 +69,7 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
           removal.requiresDocumentDeletion || removal.deleteDocuments
             ? 'Syncing stops and its synced documents are deleted from Sim'
             : removal.keptDocumentRetentionHours !== null
-              ? `Syncing stops and its documents are hidden. You can restore them until ${format(addHours(new Date(), removal.keptDocumentRetentionHours), 'MMM d, yyyy')}`
+              ? `Syncing stops and its documents are hidden. You can restore them until ${formatDate(new Date(Date.now() + removal.keptDocumentRetentionHours * 60 * 60 * 1000))}`
               : 'Syncing stops. Synced documents remain unless you delete them below'
         }
         confirm={{

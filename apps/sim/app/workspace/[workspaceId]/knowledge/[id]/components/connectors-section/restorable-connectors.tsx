@@ -1,7 +1,7 @@
 'use client'
 
 import { ActivityRow, Chip } from '@sim/emcn'
-import { format } from 'date-fns'
+import { formatDate } from '@sim/utils/formatting'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
@@ -89,7 +89,7 @@ function RestorableConnectorRow({
       />
       {connector.restorableUntil && (
         <p className='text-caption text-[var(--text-muted)]'>
-          {`Documents hidden until ${format(new Date(connector.restorableUntil), 'MMM d, yyyy')}, then deleted. Restore brings them back and resumes syncing.`}
+          {`Documents hidden until ${formatDate(new Date(connector.restorableUntil))}, then deleted. Restore brings them back and resumes syncing.`}
         </p>
       )}
     </div>
