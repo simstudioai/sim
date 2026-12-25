@@ -120,10 +120,10 @@ const COLUMN_DRAG_SCROLL_MAX_VELOCITY_PX = 14
  * Fired from a `useEffect` so the callback identity doesn't drive re-renders.
  */
 export interface SelectionSnapshot {
-  /** Row ids in the action-bar selection (checkbox-row union with multi-row range). */
-  actionBarRowIds: string[]
-  /** Total running/queued workflow runs across `actionBarRowIds`. */
-  runningInActionBarSelection: number
+  /** Row ids in the selection (checkbox-row union with multi-row range). */
+  selectionRowIds: string[]
+  /** Total running/queued workflow runs across `selectionRowIds`. */
+  runningInSelection: number
   /** Total running/queued workflow runs across ALL rows. Drives the page-header
    *  RunStatusControl ("N running, Stop all"). */
   totalRunning: number
@@ -140,7 +140,7 @@ export interface SelectionSnapshot {
   hasWorkflowColumns: boolean
   /** Cells the Play / Refresh / Stop buttons act on. Null when the selection
    *  contains no workflow output cells. `rowCount` is the true selected-row total for the
-   *  action-bar label — equal to `rowIds.length` except under select-all, where `rowIds` holds
+   *  selection label — equal to `rowIds.length` except under select-all, where `rowIds` holds
    *  only the loaded (virtualized) window but `rowCount` is the table's full row count. */
   selectedRunScope: {
     groupIds: string[]
@@ -153,12 +153,12 @@ export interface SelectionSnapshot {
     excludeRowIds?: string[]
   } | null
   /** Drives Play (`hasIncompleteOrFailed`) / Refresh (`hasCompleted`) /
-   *  Stop (`hasInFlight`) visibility on the action bar. */
+   *  Stop (`hasInFlight`) visibility in the selection commands. */
   selectionStats: ExecStatusMix
   /**
    * When the highlight resolves to exactly one workflow-group execution —
    * same row, every highlighted column in the same workflow group — describe
-   * it so the action bar can offer "View execution". Covers both the 1×1
+   * it so the selection commands can offer "View execution". Covers both the 1×1
    * single-cell case and 1 row × N cols highlights within one group. `null`
    * for multi-row, cross-group, or plain-column selections.
    */
@@ -253,7 +253,7 @@ interface TableGridProps {
   /** Single-row stop for the per-row gutter button. */
   onStopRow: (rowId: string) => void
   /**
-   * Fired whenever the action-bar selection or running-count derivations
+   * Fired whenever the selection or running-count derivations
    * change. Wrapper uses this to render <TableSelectionActions>.
    */
   onSelectionChange: (state: SelectionSnapshot) => void
@@ -649,7 +649,7 @@ export function TableGrid({
   const hasRunningCell = hasRunningLoaded || (tableRunState?.hasRunning ?? false)
 
   // True "select all" total: the filter-scoped COUNT(*) when a filter is active, else the whole
-  // table. Drives the delete-confirm count and the action-bar cell count.
+  // table. Drives the delete-confirm count and the selection cell count.
   const selectAllTotalRef = useRef(0)
   selectAllTotalRef.current = rowTotal ?? tableData?.rowCount ?? 0
 
@@ -4426,13 +4426,13 @@ export function TableGrid({
   // run-click.
 
   // Context-menu wrappers: act on `contextMenuRowIds`, then close the menu.
-  // Mirror the action bar's Play / Refresh split: Play fills empty/failed,
+  // Mirror the selection's Play / Refresh split: Play fills empty/failed,
   // Refresh re-runs everything (including completed cells). When the menu was
   // opened on a workflow-output cell, scope to just that cell's group — the
   // server cascade re-runs dependent groups whose deps it fills. Right-clicking
   // a plain cell has no group, so fall back to every group on the row(s).
   /** Select-all runs dispatch by filter scope (whole table when unfiltered),
-   *  mirroring the action bar's Play/Refresh; deselected rows are excluded. */
+   *  mirroring the selection's Play/Refresh; deselected rows are excluded. */
   const runSelection = (runMode: RunMode) => {
     if (contextMenuIsSelectAll) {
       const filter = effectiveFilter ?? undefined
@@ -4472,12 +4472,12 @@ export function TableGrid({
     0
   )
 
-  // Action-bar selection covers both gutter row-selection AND multi-row
+  // The selection covers both gutter row-selection AND multi-row
   // range selection (clicking + dragging across rows), matching how the
-  // right-click context menu treats them. Single-row range doesn't trigger
-  // the bar — only multi-row, since the per-row gutter button already covers
+  // right-click context menu treats them. Single-row range doesn't count —
+  // only multi-row, since the per-row gutter button already covers
   // that case. Gutter selection wins when both exist.
-  const actionBarRowIds = useMemo<string[]>(() => {
+  const selectionRowIds = useMemo<string[]>(() => {
     if (!rowSelectionIsEmpty(rowSelection)) {
       const ids: string[] = []
       for (const row of rows) {
@@ -4498,7 +4498,7 @@ export function TableGrid({
     }
     return []
   }, [rowSelection, normalizedSelection, rows])
-  const runningInActionBarSelection = actionBarRowIds.reduce(
+  const runningInSelection = selectionRowIds.reduce(
     (total, rowId) => total + (runningByRowId[rowId] ?? 0),
     0
   )
@@ -4506,7 +4506,7 @@ export function TableGrid({
   /**
    * Selection that resolves to exactly one workflow-group execution — same
    * row, every highlighted column belonging to the same workflow group. Drives
-   * the action bar's per-execution mode (View execution / Run cell / Stop
+   * the selection commands' per-execution mode (View execution / Run cell / Stop
    * cell). Includes the single-cell case (1×1) and the "highlight a row's
    * workflow outputs" case (1 row × N cols, all in one group). Null for
    * multi-row selections, plain columns, or no selection.
@@ -4556,7 +4556,7 @@ export function TableGrid({
   )
 
   // Drives Run vs Refresh visibility on the context menu — same classifier
-  // the action bar uses, so both surfaces stay in sync. Scoped to the clicked
+  // the selection commands use, so both surfaces stay in sync. Scoped to the clicked
   // cell's group when the menu opened on a workflow-output cell so visibility
   // tracks that group's state, not the whole row's.
   const contextMenuStats = useMemo(
@@ -4666,19 +4666,19 @@ export function TableGrid({
       sameSingleCell &&
       sameRunScope &&
       sameStats &&
-      prev.runningInActionBarSelection === runningInActionBarSelection &&
+      prev.runningInSelection === runningInSelection &&
       prev.totalRunning === totalRunning &&
       prev.hasRunningCell === hasRunningCell &&
       prev.hasActiveDispatch === hasActiveDispatch &&
       prev.hasWorkflowColumns === hasWorkflowColumns &&
-      prev.actionBarRowIds.length === actionBarRowIds.length &&
-      prev.actionBarRowIds.every((id, i) => id === actionBarRowIds[i])
+      prev.selectionRowIds.length === selectionRowIds.length &&
+      prev.selectionRowIds.every((id, i) => id === selectionRowIds[i])
     ) {
       return
     }
     const next: SelectionSnapshot = {
-      actionBarRowIds,
-      runningInActionBarSelection,
+      selectionRowIds,
+      runningInSelection,
       totalRunning,
       hasRunningCell,
       hasActiveDispatch,
@@ -4690,8 +4690,8 @@ export function TableGrid({
     lastSelectionSnapshotRef.current = next
     onSelectionChangeRef.current(next)
   }, [
-    actionBarRowIds,
-    runningInActionBarSelection,
+    selectionRowIds,
+    runningInSelection,
     totalRunning,
     hasRunningCell,
     hasActiveDispatch,

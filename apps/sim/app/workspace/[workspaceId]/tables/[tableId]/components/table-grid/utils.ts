@@ -310,7 +310,7 @@ export interface ExecStatusMix {
  * Walks `(rowIdSet × groupIds)` exec statuses on `rows` and reports which
  * status buckets are present. Short-circuits once all three buckets are
  * observed and once every selected row has been visited. Drives Play /
- * Refresh / Stop visibility on the action bar and the context menu — both
+ * Refresh / Stop visibility on the selection commands and the context menu — both
  * surfaces use the same shape so they stay in sync.
  */
 export function classifyExecStatusMix(

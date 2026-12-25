@@ -573,8 +573,8 @@ function SearchModalContent({
         {
           id: 'knowledge-new-base',
           allowed: isCapabilityAllowed('knowledge.create'),
-          name: 'New base',
-          keywords: 'create add knowledge kb',
+          name: 'New knowledge base',
+          keywords: 'create add kb',
           icon: Plus,
           context: 'knowledge',
           run: edit('knowledge-new-base'),
@@ -606,8 +606,8 @@ function SearchModalContent({
         {
           id: 'knowledge-base-new-connector',
           allowed: canAddConnector,
-          name: 'New connector',
-          keywords: 'add sync source connect',
+          name: 'Add source',
+          keywords: 'new sync connector connect',
           icon: Integration,
           context: 'knowledgeBase',
           run: edit('knowledge-base-new-connector'),

@@ -14,11 +14,11 @@ import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/provide
 
 /**
  * The static visual shape of a control-bar action chip. The loading fallback only
- * needs the chrome (label/icon/variant) — handlers are no-ops during a
- * route transition — so the dynamic `onSelect`/`disabled` are intentionally
- * omitted. The chrome fields of a {@link SettingsAction}.
+ * needs the chrome (label/icon/variant, and `disabled` for a chip the page draws
+ * disabled while its record loads) — handlers are no-ops during a route transition.
+ * The chrome fields of a {@link SettingsAction}.
  */
-export type ChromeActionSpec = Pick<SettingsAction, 'label' | 'variant'> & {
+export type ChromeActionSpec = Pick<SettingsAction, 'label' | 'variant' | 'disabled'> & {
   icon: MenuIcon
 }
 
@@ -43,6 +43,8 @@ interface ResourceChromeFallbackProps {
   searchPlaceholder?: string
   /** The page's controls beside the search (`Resource.Options` `aside`), with no-op handlers. */
   aside?: ReactNode
+  /** The page's controls after Filter and Sort (`Resource.Options` `asideEnd`), with no-op handlers. */
+  asideEnd?: ReactNode
   /** Paint the Sort chip (its menu never opens during the fallback, so the option list is irrelevant). */
   hasSort?: boolean
   /** Paint the Filter chip. */
@@ -68,6 +70,7 @@ export function ResourceChromeFallback({
   tabs,
   searchPlaceholder,
   aside,
+  asideEnd,
   hasSort = false,
   hasFilter = false,
   optionsTrailing,
@@ -83,6 +86,7 @@ export function ResourceChromeFallback({
             : undefined
         }
         aside={aside}
+        asideEnd={asideEnd}
         sort={hasSort ? { options: [], active: null, onSort: noop } : undefined}
         filter={hasFilter ? { content: null } : undefined}
         trailing={optionsTrailing}
@@ -90,6 +94,7 @@ export function ResourceChromeFallback({
           label: action.label,
           icon: action.icon,
           variant: action.variant,
+          disabled: action.disabled,
           onSelect: noop,
         }))}
         inert={optionsTrailing !== undefined}

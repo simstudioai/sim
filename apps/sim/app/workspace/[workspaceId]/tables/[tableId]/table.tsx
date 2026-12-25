@@ -2,16 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ChipConfirmModal, toast } from '@sim/emcn'
-import { Download, Lock, Pencil, Trash, Upload } from '@sim/emcn/icons'
+import { Download, Pencil, ShieldCheck, Trash, Upload } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
 import { isEqual } from 'es-toolkit'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { toastError } from '@/lib/api/client/error-toast'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import type { RunLimit, RunMode, TableViewWire } from '@/lib/api/contracts/tables'
 import { captureEvent } from '@/lib/posthog/client'
@@ -192,7 +191,7 @@ interface ViewConfigKeep {
 /**
  * Page-level wrapper for the table detail view. Mirrors the shape of
  * `logs/logs.tsx`: a thin orchestrator that composes the data grid (`<TableGrid>`)
- * and the page-level surface (sidebars, modals, action bar, breadcrumbs).
+ * and the page-level surface (sidebars, modals, selection commands, breadcrumbs).
  *
  * Owns the at-most-one-open invariant for the three slideout panels (column
  * config, workflow config, execution details) via a single reducer. The grid
@@ -248,8 +247,8 @@ export function Table({
   } | null>(null)
   const [deletingColumns, setDeletingColumns] = useState<string[] | null>(null)
   const [selection, setSelection] = useState<SelectionSnapshot>({
-    actionBarRowIds: [],
-    runningInActionBarSelection: 0,
+    selectionRowIds: [],
+    runningInSelection: 0,
     totalRunning: 0,
     hasRunningCell: false,
     hasActiveDispatch: false,
@@ -368,16 +367,8 @@ export function Table({
     ((previousName: string, newName: string) => void) | null
   >(null)
 
-  const {
-    data: viewsData,
-    isError: viewsErrored,
-    isFetching: viewsFetching,
-    error: viewsError,
-    refetch: refetchViews,
-  } = useTableViews({
-    workspaceId,
-    tableId,
-  })
+  const viewsQuery = useTableViews({ workspaceId, tableId })
+  const { data: viewsData, isError: viewsErrored, isFetching: viewsFetching } = viewsQuery
   const views = viewsData ?? NO_VIEWS
   /** A views list exists — fresh or cached. A failed background refetch flips
    *  `isError` while the cached list stays perfectly usable (and every view
@@ -993,7 +984,7 @@ export function Table({
   const cancelRunsMutate = cancelRunsMutation.mutate
 
   // Canonical run dispatcher. Every UI gesture (column-header menu, per-row
-  // gutter, action-bar Play/Refresh, right-click context menu) reduces to a
+  // gutter, selection Play/Refresh, right-click context menu) reduces to a
   // (groupIds, rowIds?, runMode) triple. Empty groupIds = no-op.
   const runScope = useCallback(
     (args: {
@@ -1220,14 +1211,23 @@ export function Table({
     {
       id: 'table-export-csv',
       handler: () => {
-        if (!tableDataRef.current?.rowCount) return
+        const data = tableDataRef.current
+        if (!data) return
+        if (data.rowCount === 0) {
+          toast.error("Couldn't export table", { description: 'No rows to export' })
+          return
+        }
         void handleExportCsv()
       },
     },
     {
       id: 'table-import-csv',
       handler: () => {
-        if (!userPermissions.canEdit || tableDataRef.current?.locks.insertLocked) return
+        if (!userPermissions.canEdit) return
+        if (tableDataRef.current?.locks.insertLocked) {
+          showBlockedToast('add-row')
+          return
+        }
         onRequestImportCsv()
       },
     },
@@ -1375,7 +1375,7 @@ export function Table({
         ? [
             {
               label: 'Security',
-              icon: Lock,
+              icon: ShieldCheck,
               onSelect: () => setShowLockSettings(true),
               ...paused,
             },
@@ -1613,12 +1613,8 @@ export function Table({
   return (
     <Resource>
       {!embedded && <Resource.Header breadcrumbs={breadcrumbs} trailActions={trailActions} />}
-      {viewsError && tableAvailable && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(viewsError, "Couldn't load views")}
-          isRetrying={viewsFetching}
-          onRetry={() => void refetchViews()}
-        />
+      {viewsQuery.error && tableAvailable && (
+        <QueryLoadError query={viewsQuery} fallback="Couldn't load views" />
       )}
       {/* The control bar renders in both modes; the embedded (mothership) panel has no header
           and leaves out presence, import progress and Import CSV, as before. */}
@@ -1665,7 +1661,7 @@ export function Table({
                   ? selection.selectedRunScope.groupIds.length * selection.selectedRunScope.rowCount
                   : 0
               }
-              runningCount={selection.runningInActionBarSelection}
+              runningCount={selection.runningInSelection}
               hasWorkflowColumns={selection.hasWorkflowColumns}
               showPlay={selection.selectionStats.hasIncompleteOrFailed}
               showRefresh={selection.selectionStats.hasCompleted}

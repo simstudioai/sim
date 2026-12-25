@@ -18,6 +18,7 @@ import {
   FloatingTooltip,
   isTextClipped,
   Spinner,
+  toast,
   Tooltip,
   useFloatingTooltip,
 } from '@sim/emcn'
@@ -685,7 +686,19 @@ export function KnowledgeBase({
     { id: 'knowledge-base-new-connector', handler: () => setShowAddConnectorModal(true) },
     { id: 'knowledge-base-rename', handler: () => kbRename.startRename(id, knowledgeBaseName) },
     { id: 'knowledge-base-tags', handler: () => setShowTagsModal(true) },
-    { id: 'knowledge-base-delete', handler: () => setShowDeleteDialog(true) },
+    {
+      id: 'knowledge-base-delete',
+      handler: () => {
+        if (!knowledgeBase) return
+        if (!showDeleteBase) {
+          toast.error("Couldn't delete knowledge base", {
+            description: 'Only an admin can delete this knowledge base',
+          })
+          return
+        }
+        setShowDeleteDialog(true)
+      },
+    },
   ])
 
   /**

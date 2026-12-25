@@ -17,10 +17,10 @@ import { formatCount } from '@sim/utils/formatting'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
-import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { toastError } from '@/lib/api/client/error-toast'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { TableDefinition } from '@/lib/table'
 import { generateUniqueTableName, MAX_TABLE_BATCH_ITEMS } from '@/lib/table/constants'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -162,7 +162,7 @@ function TablesContent() {
   useWorkspaceTablesRoom(workspaceId)
 
   const tablesQuery = useTablesList(workspaceId)
-  const { isLoading, isPlaceholderData, isFetching, error, refetch } = tablesQuery
+  const { isLoading, isPlaceholderData, error } = tablesQuery
   const tablesBlocked = isBlockingQueryError(tablesQuery)
   const tables = (tablesBlocked ? undefined : tablesQuery.data) ?? EMPTY_TABLES
   const { data: members, isError: membersFailed } = useWorkspaceMembersQuery(workspaceId)
@@ -908,7 +908,7 @@ function TablesContent() {
   )
 
   /**
-   * Destinations for the action bar's move menu. Every selected folder — and everything beneath
+   * Destinations for the selection's move menu. Every selected folder — and everything beneath
    * it — is excluded, since a folder cannot be filed into itself or its own subtree.
    */
   const bulkMoveOptions: MoveOptionNode[] = useMemo(
@@ -972,7 +972,7 @@ function TablesContent() {
 
   /**
    * The one move path for every multi-row gesture — dropping a selection onto a folder row and
-   * the action bar's "Move to" menu both land here, so a mixed selection of tables and folders
+   * the selection's "Move to" menu both land here, so a mixed selection of tables and folders
    * commits as a single operation instead of one request per row.
    */
   const moveRowsTo = useCallback(
@@ -1009,7 +1009,7 @@ function TablesContent() {
   )
 
   /**
-   * Enforced here rather than only on the action bar: the row context menu and the Delete key
+   * Enforced here rather than only on the selection commands: the row context menu and the Delete key
    * reach the same operation, and the server rejects an over-cap request outright — so without
    * this the user confirms a delete that cannot succeed.
    */
@@ -1390,16 +1390,7 @@ function TablesContent() {
           selection={selectionActions}
           actions={pageActions}
         />
-        {error && (
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(
-              error,
-              tablesBlocked ? "Couldn't load tables" : "Couldn't load the latest tables"
-            )}
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
-          />
-        )}
+        {error && <QueryLoadError query={tablesQuery} fallback="Couldn't load tables" />}
         {foldersRead.error ? (
           <QueryLoadError query={foldersRead} fallback="Couldn't load folders" />
         ) : null}

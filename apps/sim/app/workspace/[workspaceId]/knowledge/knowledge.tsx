@@ -1069,7 +1069,7 @@ function KnowledgeContent() {
 
   /**
    * The one move path for every multi-row gesture — dropping a selection onto a folder row and
-   * the action bar's "Move to" menu both land here, so a mixed selection of knowledge bases and
+   * the selection's "Move to" menu both land here, so a mixed selection of knowledge bases and
    * folders commits as a single operation instead of one request per row.
    */
   const moveRowsTo = useCallback(
@@ -1106,7 +1106,7 @@ function KnowledgeContent() {
   )
 
   /**
-   * Enforced here rather than only on the action bar: the row context menu and the Delete key
+   * Enforced here rather than only on the selection commands: the row context menu and the Delete key
    * reach the same operation, and the server rejects an over-cap request outright — so without
    * this the user confirms a delete that cannot succeed.
    */
@@ -1137,7 +1137,7 @@ function KnowledgeContent() {
   }, [selectedKnowledgeBaseIds, selectedFolderIds, clearSelection, canEdit, canDeleteSelection])
 
   /**
-   * Destinations for the action bar's move menu. Every selected folder — and everything beneath
+   * Destinations for the selection's move menu. Every selected folder — and everything beneath
    * it — is excluded, since a folder cannot be filed into itself or its own subtree.
    */
   const bulkMoveOptions: MoveOptionNode[] = useMemo(
