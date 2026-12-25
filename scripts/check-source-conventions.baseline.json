@@ -697,10 +697,7 @@
   "loading-state": {},
   "modal-error": {},
   "chip-chrome": {},
-  "native-control": {
-    "apps/sim/app/(auth)/two-factor/two-factor-form.tsx": 1,
-    "apps/sim/app/o/[organizationId]/meetings/[meetingId]/summary-markdown.tsx": 1
-  },
+  "native-control": {},
   "hover-open": {},
   "action-icon": {},
   "destructive-item": {},

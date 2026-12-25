@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Checkbox, OverflowText } from '@sim/emcn'
+import { AuthCheckbox } from '@sim/auth-ui'
+import { OverflowText } from '@sim/emcn'
 import { formatCount, formatDollars } from '@sim/utils/formatting'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { useQueryClient } from '@tanstack/react-query'
@@ -128,10 +129,10 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
           </span>
           {workspaces.map((workspace) => (
             <span key={workspace.id} className='au:flex au:items-center au:gap-2 au:py-1'>
-              <Checkbox
+              <AuthCheckbox
                 id={`offer-workspace-${workspace.id}`}
                 checked={selected.has(workspace.id)}
-                onCheckedChange={(checked) => onToggle(workspace.id, checked === true)}
+                onChange={(event) => onToggle(workspace.id, event.target.checked)}
               />
               <label
                 htmlFor={`offer-workspace-${workspace.id}`}

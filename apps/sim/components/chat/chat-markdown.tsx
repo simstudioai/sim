@@ -173,10 +173,9 @@ export const CHAT_MARKDOWN_COMPONENTS = {
       return (
         <Checkbox
           checked={checked || false}
-          disabled
+          readOnly
           size='sm'
-          // Read-only, not unavailable: the box reads at full ink, as a document's checklist does.
-          className='-ms-6 mr-2 inline-flex align-middle data-[disabled]:cursor-default data-[disabled]:opacity-100'
+          className='-ms-6 mr-2 inline-flex align-middle'
         />
       )
     }

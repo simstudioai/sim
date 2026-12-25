@@ -19,6 +19,7 @@ export {
 export type { AuthSelectOption } from './controls'
 export {
   AuthAccountMenu,
+  AuthCheckbox,
   AuthEmailInput,
   AuthInput,
   AuthNotification,

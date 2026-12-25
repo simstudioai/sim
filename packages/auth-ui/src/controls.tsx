@@ -136,6 +136,24 @@ export const AuthInput = forwardRef<HTMLInputElement, AuthInputProps>(function A
   )
 })
 
+type AuthCheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'className'>
+
+/**
+ * The auth checkbox: a native checkbox (so forms, refs, `checked` and a tick made before hydration
+ * all work as usual) drawn as a 16px box that fills with the strong ink and shows the check when
+ * set. Label it with `id` + a `<label htmlFor>`.
+ */
+export const AuthCheckbox = forwardRef<HTMLInputElement, AuthCheckboxProps>(
+  function AuthCheckbox(props, ref) {
+    return (
+      <span className={styles.checkbox}>
+        <input {...props} ref={ref} type='checkbox' className={styles.checkboxInput} />
+        <AuthIcon name='check' className={styles.checkboxMark} />
+      </span>
+    )
+  }
+)
+
 /** Adds overridable email entry defaults while leaving input type and validation to the caller. */
 export const AuthEmailInput = forwardRef<HTMLInputElement, AuthInputProps>(
   function AuthEmailInput(props, ref) {

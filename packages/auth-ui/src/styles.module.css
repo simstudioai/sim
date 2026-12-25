@@ -380,6 +380,59 @@
 .root .fullWidth {
   width: 100%;
 }
+.root .checkbox {
+  @apply relative inline-flex shrink-0;
+  width: 16px;
+  height: 16px;
+}
+.root .checkboxInput {
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 1px solid var(--auth-border);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+.root .checkboxInput:hover:not(:checked, :disabled) {
+  border-color: var(--auth-border-hover);
+}
+.root .checkboxInput:checked {
+  border-color: var(--auth-strong);
+  background: var(--auth-strong);
+}
+.root .checkboxInput:disabled {
+  cursor: not-allowed;
+}
+.root .checkboxMark {
+  position: absolute;
+  inset: 2px;
+  width: 12px;
+  height: 12px;
+  color: var(--auth-on-strong);
+  stroke-width: 2.5;
+  pointer-events: none;
+  visibility: hidden;
+}
+.root .checkboxInput:checked + .checkboxMark {
+  visibility: visible;
+}
+@media (forced-colors: active) {
+  .root .checkboxInput {
+    border-color: ButtonText;
+  }
+  .root .checkboxInput:checked {
+    border-color: Highlight;
+    background: Highlight;
+  }
+  .root .checkboxMark {
+    color: HighlightText;
+  }
+}
 .root .icon,
 .root .buttonSurface svg {
   width: var(--auth-icon-size);
