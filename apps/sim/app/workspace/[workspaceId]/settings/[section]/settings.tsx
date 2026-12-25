@@ -38,6 +38,7 @@ const AccessRequestsSettings = dynamic(() =>
 const CustomBlocks = dynamic(() => SECTION_MODULES['custom-blocks']().then((m) => m.CustomBlocks))
 const Desktop = dynamic(() => SECTION_MODULES.desktop().then((m) => m.Desktop))
 const Browser = dynamic(() => SECTION_MODULES.browser().then((m) => m.Browser))
+const WorkspaceGeneral = dynamic(() => SECTION_MODULES.workspace().then((m) => m.WorkspaceGeneral))
 
 interface SettingsPageProps {
   section: SettingsSection
@@ -106,6 +107,8 @@ function SettingsSectionBody({
   switch (section) {
     case 'general':
       return <General />
+    case 'workspace':
+      return <WorkspaceGeneral />
     case 'desktop':
       return <Desktop />
     case 'browser':

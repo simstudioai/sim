@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { createLogger } from '@sim/logger'
 import { usePathname, useRouter } from 'next/navigation'
-import { useLeaveWorkspace } from '@/hooks/queries/invitations'
 import {
   EMPTY_PINNED_WORKSPACE_IDS,
   useCreateWorkspace,
-  useDeleteWorkspace,
   useOrderedWorkspacesQuery,
   usePinnedWorkspaceIds,
   useRecordWorkspaceVisit,
   useToggleWorkspacePin,
-  useUpdateWorkspace,
   useWorkspaceCreationPolicy,
   type WorkspaceSummary,
 } from '@/hooks/queries/workspace'
@@ -51,7 +48,7 @@ export function resolveWorkspaceSwitchHref({
 }
 
 /**
- * Manages workspace operations including fetching, switching, creating, deleting, and leaving workspaces.
+ * The switcher's workspace operations: fetching, pinning, switching and creating workspaces.
  * Handles URL synchronization and recency-based ordering. Route access is
  * validated by the workspace layout so a denied deep link is never replaced by
  * an unrelated fallback workspace.
@@ -80,17 +77,12 @@ export function useWorkspaceManagement({
   const { mutate: toggleWorkspacePinMutate } = useToggleWorkspacePin()
   const { mutate: recordWorkspaceVisit } = useRecordWorkspaceVisit()
 
-  const leaveWorkspaceMutation = useLeaveWorkspace()
   const createWorkspaceMutation = useCreateWorkspace()
-  const deleteWorkspaceMutation = useDeleteWorkspace()
-  const updateWorkspaceMutation = useUpdateWorkspace()
 
   const workspaceIdRef = useRef<string>(workspaceId)
-  const workspacesRef = useRef<WorkspaceSummary[]>(workspaces)
   const routerRef = useRef<ReturnType<typeof useRouter>>(router)
 
   workspaceIdRef.current = workspaceId
-  workspacesRef.current = workspaces
   routerRef.current = router
 
   const toggleWorkspacePin = useCallback(
@@ -111,23 +103,6 @@ export function useWorkspaceManagement({
 
   const activeWorkspaceRef = useRef<WorkspaceSummary | null>(activeWorkspace)
   activeWorkspaceRef.current = activeWorkspace
-
-  const updateWorkspace = useCallback(
-    async (
-      workspaceId: string,
-      updates: { name?: string; logoUrl?: string | null }
-    ): Promise<boolean> => {
-      try {
-        await updateWorkspaceMutation.mutateAsync({ workspaceId, ...updates })
-        logger.info('Successfully updated workspace:', updates)
-        return true
-      } catch (error) {
-        logger.error('Error updating workspace:', error)
-        return false
-      }
-    },
-    []
-  )
 
   const switchWorkspace = useCallback(
     async (workspace: WorkspaceSummary) => {
@@ -169,79 +144,6 @@ export function useWorkspaceManagement({
     [switchWorkspace]
   )
 
-  const confirmDeleteWorkspace = useCallback(
-    async (workspaceToDelete: WorkspaceSummary) => {
-      try {
-        logger.info('Deleting workspace:', workspaceToDelete.id)
-
-        await deleteWorkspaceMutation.mutateAsync({
-          workspaceId: workspaceToDelete.id,
-        })
-
-        logger.info('Workspace deleted successfully:', workspaceToDelete.id)
-
-        const isDeletingCurrentWorkspace =
-          workspaceIdRef.current === workspaceToDelete.id ||
-          activeWorkspaceRef.current?.id === workspaceToDelete.id
-
-        if (isDeletingCurrentWorkspace) {
-          const nextWorkspace = workspacesRef.current.find((w) => w.id !== workspaceToDelete.id)
-          if (nextWorkspace) await switchWorkspace(nextWorkspace)
-        }
-      } catch (error) {
-        logger.error('Error deleting workspace:', error)
-      }
-    },
-    [switchWorkspace]
-  )
-
-  const handleLeaveWorkspace = useCallback(
-    async (workspaceToLeave: WorkspaceSummary) => {
-      if (!sessionUserId) {
-        logger.error('Cannot leave workspace: no session user ID')
-        return
-      }
-
-      logger.info('Leaving workspace:', workspaceToLeave.id)
-
-      const isLeavingCurrentWorkspace =
-        workspaceIdRef.current === workspaceToLeave.id ||
-        activeWorkspaceRef.current?.id === workspaceToLeave.id
-      const nextWorkspace = isLeavingCurrentWorkspace
-        ? workspacesRef.current.find((w) => w.id !== workspaceToLeave.id)
-        : undefined
-      const returnHref = pathname
-
-      try {
-        const leave = leaveWorkspaceMutation.mutateAsync({
-          userId: sessionUserId,
-          workspaceId: workspaceToLeave.id,
-        })
-        if (nextWorkspace) await switchWorkspace(nextWorkspace)
-        await leave
-
-        logger.info('Left workspace successfully:', workspaceToLeave.id)
-      } catch (error) {
-        logger.error('Error leaving workspace:', error)
-        /**
-         * A refused leave returns the user to where they were, unless they have moved on
-         * since. It pushes the path itself: the navigation away may still be in flight, and
-         * the rollback makes the left workspace active again, so `switchWorkspace` would no-op.
-         */
-        const currentId = workspaceIdRef.current
-        if (
-          nextWorkspace &&
-          (currentId === workspaceToLeave.id || currentId === nextWorkspace.id)
-        ) {
-          switchToWorkspace(workspaceToLeave.id)
-          routerRef.current.push(returnHref)
-        }
-        throw error
-      }
-    },
-    [switchWorkspace, switchToWorkspace, sessionUserId, pathname]
-  )
-
   return {
     workspaces,
     pinnedWorkspaceIds,
@@ -250,11 +152,7 @@ export function useWorkspaceManagement({
     activeWorkspace,
     isWorkspacesLoading,
     isCreatingWorkspace: createWorkspaceMutation.isPending,
-    isDeletingWorkspace: deleteWorkspaceMutation.isPending,
-    updateWorkspace,
     switchWorkspace,
     handleCreateWorkspace,
-    confirmDeleteWorkspace,
-    handleLeaveWorkspace,
   }
 }

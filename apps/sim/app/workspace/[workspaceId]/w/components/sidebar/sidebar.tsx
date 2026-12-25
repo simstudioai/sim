@@ -56,7 +56,6 @@ import { isIntegrationUsable } from '@/lib/integrations/access'
 import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { captureEvent } from '@/lib/posthog/client'
-import { LOGO_ACCEPT_ATTRIBUTE } from '@/lib/uploads/client/logo-file'
 import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
 import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
@@ -112,7 +111,6 @@ import {
   useFolderOperations,
   useHoverMenu,
   useWorkflowOperations,
-  useWorkspaceLogoUpload,
   useWorkspaceManagement,
   useWorkspaceWorkflowsRoom,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
@@ -475,31 +473,9 @@ export const Sidebar = memo(function Sidebar({
     switchWorkspace,
     handleCreateWorkspace,
     isCreatingWorkspace,
-    isDeletingWorkspace,
-    updateWorkspace,
-    confirmDeleteWorkspace,
-    handleLeaveWorkspace,
   } = useWorkspaceManagement({
     workspaceId,
     sessionUserId: sessionData?.user?.id,
-  })
-
-  const activeWorkspaceFull = workspaces.find((w) => w.id === workspaceId)
-  const logoTargetWorkspaceIdRef = useRef<string>(workspaceId)
-
-  const {
-    fileInputRef: logoFileInputRef,
-    handleFileChange: handleLogoFileChange,
-    setTargetWorkspaceId: setLogoTargetWorkspaceId,
-  } = useWorkspaceLogoUpload({
-    workspaceId,
-    currentLogoUrl: activeWorkspaceFull?.logoUrl,
-    onUpload: (url) => {
-      updateWorkspace(logoTargetWorkspaceIdRef.current, { logoUrl: url })
-    },
-    onError: (error) => {
-      logger.error('Workspace logo upload error:', error)
-    },
   })
 
   const {
@@ -1189,42 +1165,6 @@ export const Sidebar = memo(function Sidebar({
     workflowId ? selectOnly(workflowId) : clearAllSelection()
   }
 
-  const handleRenameWorkspace = useCallback(
-    async (workspaceIdToRename: string, newName: string) => {
-      await updateWorkspace(workspaceIdToRename, { name: newName })
-    },
-    [updateWorkspace]
-  )
-
-  const handleUploadLogo = useCallback(
-    (workspaceIdToUpdate: string) => {
-      logoTargetWorkspaceIdRef.current = workspaceIdToUpdate
-      setLogoTargetWorkspaceId(workspaceIdToUpdate)
-      logoFileInputRef.current?.click()
-    },
-    [logoFileInputRef, setLogoTargetWorkspaceId]
-  )
-
-  const handleDeleteWorkspace = useCallback(
-    async (workspaceIdToDelete: string) => {
-      const workspaceToDelete = workspaces.find((w) => w.id === workspaceIdToDelete)
-      if (workspaceToDelete) {
-        await confirmDeleteWorkspace(workspaceToDelete)
-      }
-    },
-    [workspaces, confirmDeleteWorkspace]
-  )
-
-  const handleLeaveWorkspaceWrapper = useCallback(
-    async (workspaceIdToLeave: string) => {
-      const workspaceToLeave = workspaces.find((w) => w.id === workspaceIdToLeave)
-      if (workspaceToLeave) {
-        await handleLeaveWorkspace(workspaceToLeave)
-      }
-    },
-    [workspaces, handleLeaveWorkspace]
-  )
-
   const chatsCollapsedIcon = <Task className='size-4 shrink-0 text-[var(--text-icon)]' />
 
   const workflowsCollapsedIcon = <Workflow className='size-4 shrink-0 text-[var(--text-icon)]' />
@@ -1329,13 +1269,6 @@ export const Sidebar = memo(function Sidebar({
   return (
     <>
       <input
-        ref={logoFileInputRef}
-        type='file'
-        accept={LOGO_ACCEPT_ATTRIBUTE}
-        className='hidden'
-        onChange={handleLogoFileChange}
-      />
-      <input
         ref={fileInputRef}
         type='file'
         accept='.json,.zip'
@@ -1380,12 +1313,6 @@ export const Sidebar = memo(function Sidebar({
                 setIsWorkspaceMenuOpen={setIsWorkspaceMenuOpen}
                 onWorkspaceSwitch={handleWorkspaceSwitch}
                 onCreateWorkspace={handleCreateWorkspace}
-                onRenameWorkspace={handleRenameWorkspace}
-                onDeleteWorkspace={handleDeleteWorkspace}
-                isDeletingWorkspace={isDeletingWorkspace}
-                onUploadLogo={handleUploadLogo}
-                onLeaveWorkspace={handleLeaveWorkspaceWrapper}
-                sessionUserId={sessionData?.user?.id}
                 isCollapsed={isCollapsed}
                 onExpandSidebar={toggleCollapsed}
               />

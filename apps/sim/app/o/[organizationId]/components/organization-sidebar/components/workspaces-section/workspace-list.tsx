@@ -18,12 +18,10 @@ import { toastError } from '@/lib/api/client/error-toast'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 import { useOrganizationWorkspaces } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-workspaces'
 import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
-import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import type { useHoverMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-hover-menu'
-import { useToggleWorkspacePin, useUpdateWorkspace } from '@/hooks/queries/workspace'
+import { useToggleWorkspacePin } from '@/hooks/queries/workspace'
 import { useContextMenu } from '@/hooks/use-context-menu'
-import { useInlineRename } from '@/hooks/use-inline-rename'
 
 interface WorkspaceListProps {
   organizationId: string
@@ -36,28 +34,16 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
   const { workspaces, pinnedWorkspaceIds, isLoading, isFailed, refetch } =
     useOrganizationWorkspaces(organizationId)
   const { mutate: togglePin } = useToggleWorkspacePin()
-  const { mutateAsync: updateWorkspace } = useUpdateWorkspace()
   const menu = useContextMenu()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selectedWorkspace = workspaces.find((workspace) => workspace.id === selectedId)
-  const rename = useInlineRename({
-    onSave: async (workspaceId, name) => {
-      try {
-        await updateWorkspace({ workspaceId, name })
-      } catch (error) {
-        toastError("Couldn't rename workspace", error)
-        throw error
-      }
-    },
-  })
   const lockFlyout = flyout?.setLocked
-  const isInteracting = menu.isOpen || rename.editingId !== null
 
   useEffect(() => {
-    if (!lockFlyout || !isInteracting) return
+    if (!lockFlyout || !menu.isOpen) return
     lockFlyout(true)
     return () => lockFlyout(false)
-  }, [lockFlyout, isInteracting])
+  }, [lockFlyout, menu.isOpen])
 
   const openMenu = (event: React.MouseEvent, workspaceId: string) => {
     setSelectedId(workspaceId)
@@ -110,29 +96,6 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
           menu.openMenuAt({ x: rect.right, y: rect.top })
         }
 
-        if (rename.editingId === workspace.id) {
-          return (
-            <SidebarRenameRow
-              key={workspace.id}
-              ref={rename.inputRef}
-              leadingAdornment={
-                flyout ? (
-                  <IdentityTile
-                    initial={getWorkspaceInitial(workspace.name)}
-                    logoUrl={workspace.logoUrl}
-                  />
-                ) : undefined
-              }
-              aria-label={`Rename workspace ${workspace.name}`}
-              value={rename.editValue}
-              onChange={(event) => rename.setEditValue(event.target.value)}
-              onKeyDown={rename.handleKeyDown}
-              onBlur={() => void rename.submitRename()}
-              disabled={rename.isSaving}
-            />
-          )
-        }
-
         if (flyout) {
           return (
             <DropdownMenuItem
@@ -141,7 +104,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
               active={isActive || isMenuOpen}
               actionOpen={isMenuOpen}
               onPointerMove={(event) => {
-                if (menu.isOpen || rename.editingId) event.preventDefault()
+                if (menu.isOpen) event.preventDefault()
               }}
               actionIndicator={
                 isPinned ? (
@@ -212,23 +175,10 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
       })}
       <WorkspaceContextMenu
         workspace={selectedWorkspace}
-        workspaceCount={workspaces.length}
         isOpen={menu.isOpen}
         position={menu.position}
         menuRef={menu.menuRef}
         onClose={menu.closeMenu}
-        renameInputRef={rename.inputRef}
-        showDelete={false}
-        showDuplicate={false}
-        showOpenInNewTab
-        onOpenInNewTab={() => {
-          if (selectedWorkspace)
-            window.open(`/workspace/${selectedWorkspace.id}`, '_blank', 'noopener,noreferrer')
-        }}
-        onRename={() => {
-          if (selectedWorkspace?.permissions === 'admin')
-            rename.startRename(selectedWorkspace.id, selectedWorkspace.name)
-        }}
         isPinned={Boolean(selectedId && pinnedWorkspaceIds.has(selectedId))}
         onTogglePin={() => {
           if (selectedWorkspace) {

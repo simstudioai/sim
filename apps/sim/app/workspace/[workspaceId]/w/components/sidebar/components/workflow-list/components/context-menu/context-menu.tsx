@@ -2,7 +2,7 @@
 
 import { useRef } from 'react'
 import { PositionedMenu } from '@sim/emcn'
-import { CircleCheck, FolderPlus, ImageUp, LogOut, Mail, Plus } from '@sim/emcn/icons'
+import { CircleCheck, FolderPlus, Mail, Plus } from '@sim/emcn/icons'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders/move-options'
 import {
   copyIdAction,
@@ -72,17 +72,11 @@ interface ContextMenuProps {
   editPausedReason?: string
   disableCreate?: boolean
   disableCreateFolder?: boolean
-  onLeave?: () => void
-  showLeave?: boolean
-  disableLeave?: boolean
   onToggleLock?: () => void
   showLock?: boolean
   disableLock?: boolean
   isLocked?: boolean
   showDelete?: boolean
-  onUploadLogo?: () => void
-  showUploadLogo?: boolean
-  disableUploadLogo?: boolean
   selectedCount?: number
 }
 
@@ -140,17 +134,11 @@ export function ContextMenu({
   editPausedReason,
   disableCreate = false,
   disableCreateFolder = false,
-  onLeave,
-  showLeave = false,
-  disableLeave = false,
   onToggleLock,
   showLock = false,
   disableLock = false,
   isLocked = false,
   showDelete = true,
-  onUploadLogo,
-  showUploadLogo = false,
-  disableUploadLogo = false,
   selectedCount = 1,
 }: ContextMenuProps) {
   /**
@@ -225,13 +213,6 @@ export function ContextMenu({
               disabledReason: editPausedReason ?? (isLocked ? 'Unlock to rename' : undefined),
             }
           ),
-        showUploadLogo &&
-          onUploadLogo && {
-            label: 'Upload logo',
-            icon: ImageUp,
-            disabled: disableUploadLogo,
-            onSelect: onUploadLogo,
-          },
         moveToAction(moveOptions, onMove, {
           count: selectedCount,
           disabled: paused || disableMove,
@@ -261,14 +242,6 @@ export function ContextMenu({
             disabled: paused || disableCreateFolder,
             disabledReason: editPausedReason,
             onSelect: onCreateFolder,
-          },
-        showLeave &&
-          onLeave && {
-            label: 'Leave',
-            icon: LogOut,
-            destructive: true,
-            disabled: disableLeave,
-            onSelect: onLeave,
           },
         showDelete &&
           onDelete &&
