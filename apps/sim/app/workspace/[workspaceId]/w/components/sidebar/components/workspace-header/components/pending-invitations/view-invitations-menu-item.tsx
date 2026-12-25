@@ -1,7 +1,7 @@
 'use client'
 
 import { DropdownMenuItem } from '@sim/emcn'
-import { Mail } from '@sim/emcn/icons'
+import { Eye } from '@sim/emcn/icons'
 import { useMyPendingInvitations } from '@/hooks/queries/invitations'
 
 interface ViewInvitationsMenuItemProps {
@@ -23,7 +23,7 @@ export function ViewInvitationsMenuItem({ onOpen }: ViewInvitationsMenuItemProps
 
   return (
     <DropdownMenuItem size='lg' onSelect={onOpen}>
-      <Mail />
+      <Eye />
       View invitations
     </DropdownMenuItem>
   )

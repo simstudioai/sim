@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Badge, Chip, cn, ComposerSubmitButton } from '@sim/emcn'
+import { Chip, cn, ComposerSubmitButton, FieldError } from '@sim/emcn'
 import { Paperclip } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
@@ -150,11 +150,9 @@ export const ChatInput: React.FC<{
     <div className='relative flex w-full shrink-0 items-center justify-center bg-linear-to-t from-[var(--bg)] to-transparent px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:fixed md:right-0 md:bottom-0 md:left-0 md:px-6 md:pb-4'>
       <div className='w-full max-w-thread'>
         {uploadErrors.length > 0 && (
-          <div role='alert' className='mb-3 flex flex-col gap-2'>
+          <div className='mb-3 flex flex-col gap-1'>
             {uploadErrors.map((error, idx) => (
-              <Badge key={`${error}-${idx}`} variant='red' dot className='max-w-full'>
-                {error}
-              </Badge>
+              <FieldError key={`${error}-${idx}`}>{error}</FieldError>
             ))}
           </div>
         )}

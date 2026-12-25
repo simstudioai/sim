@@ -224,10 +224,10 @@ describe('loading-state', () => {
   })
 })
 
-describe('modal-error', () => {
+describe('alert-owner', () => {
   const COMPONENT = 'apps/sim/components/ui/remove-dialog.tsx'
 
-  it('flags a hand-built error alert inside a dialog, however deep', () => {
+  it('flags a hand-built alert in a dialog, on a page and on a component, however deep', () => {
     const source = [
       'const a = <ChipConfirmModal open>',
       "  <p role='alert' className='px-2 text-caption text-[var(--text-error)]'>{error}</p>",
@@ -235,18 +235,31 @@ describe('modal-error', () => {
       'const b = <ChipModal open><ChipModalBody><div><span role="alert"',
       '  className={cn("text-[var(--text-error)]", wide && "px-4")}>{error}</span></div>',
       '</ChipModalBody></ChipModal>',
+      "const c = <pre role={'alert'}>{error}</pre>",
+      "const d = <section role='alert' aria-live='polite'><h2>Page failed</h2></section>",
     ].join('\n')
-    expect(lines(COMPONENT, source, 'modal-error')).toEqual([2, 4])
+    expect(lines(COMPONENT, source, 'alert-owner')).toEqual([2, 4, 7, 8])
   })
 
-  it('leaves ChipModalError, error ink without the alert role, and pages alone', () => {
+  it('leaves the owning parts, other roles, the canvas, auth pages and the owner module alone', () => {
     const source = [
       'const a = <ChipModal open><ChipModalError>{error}</ChipModalError></ChipModal>',
-      "const b = <ChipModal open><span className='text-[var(--text-error)]'>{name}</span></ChipModal>",
-      "const c = <p role='alert' className='text-[var(--text-error)]'>{error}</p>",
-      "const d = <ChipModal open><p role='alert' className='text-[var(--text-muted)]'>x</p></ChipModal>",
+      'const b = <FieldError>{error}</FieldError>',
+      "const c = <p role='status'>{notice}</p>",
     ].join('\n')
-    expect(hits(COMPONENT, source, 'modal-error')).toEqual([])
+    const alert = "const a = <p role='alert'>{error}</p>"
+    expect(hits(COMPONENT, source, 'alert-owner')).toEqual([])
+    expect(
+      hits('apps/sim/app/workspace/[workspaceId]/w/[workflowId]/x.tsx', alert, 'alert-owner')
+    ).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/(auth)/x.tsx',
+        `import { AuthButton } from '@sim/auth-ui'\n${alert}`,
+        'alert-owner'
+      )
+    ).toEqual([])
+    expect(hits('apps/sim/components/resource-states/x.tsx', alert, 'alert-owner')).toEqual([])
   })
 })
 
@@ -356,12 +369,84 @@ describe('action-icon', () => {
   it('leaves the canonical marks, unmapped verbs, icon-only controls and non-commands alone', () => {
     const source = [
       "const a = [{ label: 'Delete', icon: Trash, onSelect: remove }]",
-      "const b = { label: 'Remove', icon: X, onSelect: remove }",
+      "const b = { label: 'Remove from subflow', icon: LogOut, onSelect: remove }",
       "const c = <ToolbarButton icon={X} label='Delete row' onClick={remove} />",
       "const d = { label: 'Delete', icon: X }",
       "const e = { label: pinned ? 'Unpin' : 'Pin', icon: X, onSelect: pin }",
     ].join('\n')
     expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([])
+  })
+
+  it('holds the verbs the doc names to their mark: Remove, Share, View, Stop, Restore, Resend', () => {
+    const source = [
+      "const a = { label: 'Remove', icon: X, onSelect: remove }",
+      "const b = { label: 'Share', icon: Share, onSelect: share }",
+      "const c = { label: 'View usage', icon: Clock, onSelect: open }",
+      'const d = <Chip leftIcon={CircleStop}>Stop</Chip>',
+      "const e = { label: 'Restore', icon: RefreshCw, onSelect: restore }",
+      "const f = { label: 'Resend invite', icon: RefreshCw, onSelect: resend }",
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([
+      "'Remove' with X → Trash",
+      "'Share' with Share → UserPlus",
+      "'View usage' with Clock → Eye",
+      "'Stop' with CircleStop → Square",
+      "'Restore' with RefreshCw → Undo",
+      "'Resend invite' with RefreshCw → Send",
+    ])
+  })
+
+  it('holds a place to its sidebar mark wherever a label and icon pair, command or not', () => {
+    const source = [
+      "const a = { type: 'file', label: 'Files', icon: File }",
+      "const b = { label: 'Integrations', icon: Connections, href: '/integrations' }",
+      "const c = { label: 'Files', icon: Files }",
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([
+      "'Files' with File → Files",
+      "'Integrations' with Connections → Integration",
+    ])
+  })
+})
+
+describe('labelled-button', () => {
+  const IMPORT = "import { Button } from '@sim/emcn'\n"
+
+  it('flags a labelled emcn Button outside the canvas, at any size', () => {
+    const source = [
+      "const a = <Button variant='quiet' size='sm' onClick={go}>Replace</Button>",
+      "const b = <Button variant='ghost'>Jump to error</Button>",
+    ].join('\n')
+    expect(
+      lines('apps/sim/app/workspace/[workspaceId]/logs/x.tsx', IMPORT + source, 'labelled-button')
+    ).toEqual([2, 3])
+  })
+
+  it('leaves icon buttons, inline text, spreads, other Buttons and the canvas alone', () => {
+    const source = [
+      "const a = <Button size='icon-sm' aria-label='Close'><X /></Button>",
+      "const b = <Button iconPadding='sm' aria-label='Copy'><Copy /></Button>",
+      "const c = <Button variant='ghost' className='h-5 p-0 text-caption'>{time}</Button>",
+      'const d = <Button {...props}>Go</Button>',
+      "const e = <Button size={compact ? 'icon-sm' : 'sm'}>Go</Button>",
+    ].join('\n')
+    expect(
+      hits('apps/sim/app/workspace/[workspaceId]/logs/x.tsx', IMPORT + source, 'labelled-button')
+    ).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/logs/x.tsx',
+        "import { Button } from '@/components/ui'\nconst a = <Button>Go</Button>",
+        'labelled-button'
+      )
+    ).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/x.tsx',
+        `${IMPORT}const a = <Button>Go</Button>`,
+        'labelled-button'
+      )
+    ).toEqual([])
   })
 })
 

@@ -104,6 +104,10 @@ describe('raw-colour', () => {
     ])
   })
 
+  it('reads a file whose only raw colour is a bare arbitrary property', () => {
+    expect(hits(COMPONENT, "const a = '[--x:#fff]'", 'raw-colour')).toEqual(['[--x:#fff]'])
+  })
+
   it('leaves tokens, black and white, ids and non-UI modules alone', () => {
     const source = [
       "const a = 'bg-[var(--surface-tint)] text-[var(--text-muted)] bg-black/50 text-white'",

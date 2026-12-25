@@ -16,10 +16,10 @@ import {
   Pencil,
   Pin,
   PinOff,
-  Share,
   TagIcon,
   Trash,
   Unlock,
+  UserPlus,
 } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import {
@@ -121,7 +121,7 @@ export function downloadAction(onSelect: Select, state?: CountedActionState): Me
 }
 
 export function shareAction(onSelect: Select, state?: ActionState): MenuCommand {
-  return { id: 'share', kind: 'share', label: 'Share', icon: Share, onSelect, ...state }
+  return { id: 'share', kind: 'share', label: 'Share', icon: UserPlus, onSelect, ...state }
 }
 
 export function duplicateAction(

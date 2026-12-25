@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ActivityRow, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
-import { ArrowUpRight, Clock, Plus, Undo, Unlink } from '@sim/emcn/icons'
+import { ArrowUpRight, Eye, Plus, Undo, Unlink } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
@@ -272,7 +272,7 @@ export function Forks() {
           actions={[
             {
               label: 'View activity',
-              icon: Clock,
+              icon: Eye,
               onSelect: () => activitySubview.open('activity'),
             },
             ...(lineageData

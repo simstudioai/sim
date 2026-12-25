@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import {
-  Button,
+  Chip,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -99,21 +99,15 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
           maxLength={2048}
           required
         />
-        <Button
-          type='button'
-          variant='ghost'
+        <Chip
+          leftIcon={usesOwnClient ? ChevronDown : ChevronRight}
           aria-expanded={usesOwnClient}
           disabled={pending}
           onClick={toggleOwnClient}
-          className='gap-1 self-start py-0 text-sm'
+          className='self-start'
         >
-          {usesOwnClient ? (
-            <ChevronDown className='size-3.5' />
-          ) : (
-            <ChevronRight className='size-3.5' />
-          )}
           Use your own OAuth client
-        </Button>
+        </Chip>
         {usesOwnClient && (
           <>
             <ChipModalField

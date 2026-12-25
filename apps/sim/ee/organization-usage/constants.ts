@@ -101,19 +101,11 @@ export const EXPANDED_ROW_COUNT = ORGANIZATION_USAGE_BREAKDOWN_MAX_LIMIT
 export const DEFAULT_USAGE_PRESET = '30d' as const
 export const DEFAULT_USAGE_TAB = USAGE_OVERVIEW_TAB
 
-/**
- * The Insights chart palette, declared on each chart's root so a layer, its legend
- * dot, and its tooltip swatch resolve to one color. Muted hues in light mode and
- * soft pastels in dark mode keep dense daily series legible.
- */
-export const USAGE_PALETTE_CLASS =
-  '[--usage-workflow:#6476c7] [--usage-chat:#268967] [--usage-enrichment:#b66d99] [--usage-knowledge:#268f97] [--usage-agent:#8d68c9] [--usage-other:#77848f] [--usage-failed:#c46b6b] dark:[--usage-workflow:#a3adf7] dark:[--usage-chat:#7bdcb5] dark:[--usage-enrichment:#e9a0cc] dark:[--usage-knowledge:#6bcbd0] dark:[--usage-agent:#bd9aee] dark:[--usage-other:#8c9ba9] dark:[--usage-failed:#e69494]'
-
 /** Sim Chat's color, shared by its credit layer and the chat-runs chart. */
-export const USAGE_CHAT_COLOR = 'var(--usage-chat)'
+export const USAGE_CHAT_COLOR = 'var(--plot-2)'
 
 /** The neutral remainder, shared by the credit and outcome stacks. */
-export const USAGE_OTHER_COLOR = 'var(--usage-other)'
+export const USAGE_OTHER_COLOR = 'var(--plot-neutral)'
 
 /**
  * The credit chart's layers, bottom-up. Each one owns a fixed color, so a layer keeps
@@ -124,11 +116,11 @@ export const USAGE_OTHER_COLOR = 'var(--usage-other)'
  * each source without relying on color alone.
  */
 export const USAGE_SOURCE_CATEGORIES = [
-  { id: 'workflow', label: 'Workflows', color: 'var(--usage-workflow)' },
+  { id: 'workflow', label: 'Workflows', color: 'var(--plot-1)' },
   { id: 'chat', label: 'Sim Chat', color: USAGE_CHAT_COLOR },
-  { id: 'enrichment', label: 'Enrichment', color: 'var(--usage-enrichment)' },
-  { id: 'knowledge', label: 'Knowledge base', color: 'var(--usage-knowledge)' },
-  { id: 'agent', label: 'Agent block', color: 'var(--usage-agent)' },
+  { id: 'enrichment', label: 'Enrichment', color: 'var(--plot-3)' },
+  { id: 'knowledge', label: 'Knowledge base', color: 'var(--plot-4)' },
+  { id: 'agent', label: 'Agent block', color: 'var(--plot-5)' },
   { id: 'other', label: 'Other', color: USAGE_OTHER_COLOR },
 ] as const
 

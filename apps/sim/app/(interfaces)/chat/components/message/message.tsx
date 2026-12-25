@@ -179,7 +179,7 @@ export const ClientChatMessage = memo(function ClientChatMessage({
           )}
           {message.notice && (
             <p
-              role='alert'
+              role='status'
               className={cn('text-sm text-[var(--text-muted)]', hasContent && 'mt-3')}
             >
               {message.notice}

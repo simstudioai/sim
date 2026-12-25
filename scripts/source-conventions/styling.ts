@@ -283,7 +283,7 @@ const CHECKS: Array<Check<StylingRule>> = [
   {
     wants: (f) =>
       f.styled &&
-      /-\[[^\]]*(?:#|rgb|hsl|okl)|-(?:gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d/.test(
+      /\[[^\]]*(?:#|rgb|hsl|okl)|-(?:gray|slate|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d/.test(
         f.source
       ),
     find: (f, program) => findRawColours(f.path, program),

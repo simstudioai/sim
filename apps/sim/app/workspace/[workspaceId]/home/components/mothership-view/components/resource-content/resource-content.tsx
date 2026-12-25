@@ -2,7 +2,7 @@
 
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityRow, Chip, PlayOutline, Section, TabStripAction, toast } from '@sim/emcn'
-import { ArrowUpRight, Download, Share, Square, Workflow as WorkflowIcon } from '@sim/emcn/icons'
+import { ArrowUpRight, Download, Square, UserPlus, Workflow as WorkflowIcon } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useRouter } from 'next/navigation'
 import { DashboardResource } from '@/components/dashboards/dashboard-resource'
@@ -701,7 +701,7 @@ function EmbeddedFileActions({
             disabledReason={editPausedReason}
             aria-label='Share file'
           >
-            <Share className={RESOURCE_TAB_ICON_CLASS} />
+            <UserPlus className={RESOURCE_TAB_ICON_CLASS} />
           </TabStripAction>
           {isShareOpen && (
             <ShareModal

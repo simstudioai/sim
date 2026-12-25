@@ -10,13 +10,13 @@ import {
 import { Badge, Button, Chip, ChipDropdown, ChipLink, cn } from '@sim/emcn'
 import {
   CirclePause,
-  CircleStop,
   FileText,
   MessageSquareText,
   Mic,
   Minus,
   PanelLeft,
   PlayOutline,
+  Square,
 } from '@sim/emcn/icons'
 import { formatElapsed } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
@@ -137,7 +137,7 @@ function RecordingControls({ recording, bridge, pageHref }: RecordingControlsPro
             Resume
           </Chip>
         )}
-        <Chip variant='primary' leftIcon={CircleStop} onClick={() => void meetings.stop()}>
+        <Chip variant='primary' leftIcon={Square} onClick={() => void meetings.stop()}>
           Stop
         </Chip>
       </div>

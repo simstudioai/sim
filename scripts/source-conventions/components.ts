@@ -42,9 +42,11 @@
  * - `chip-chrome` (`emcn-components.md` "Chip"): a `Chip`/`ChipLink` (by its imported name)
  *   whose `className` sets a font weight or an outer margin; `m*-auto` aligns it in its row and
  *   is not counted.
- * - `modal-error` (`emcn-components.md` "ChipModal"): inside a `ChipModal`, `ChipModalBody` or
- *   `ChipConfirmModal` written in the same file, a DOM element with `role='alert'` in error ink
- *   (`text-[var(--text-error)]`). The dialog's error line is `ChipModalError`.
+ * - `alert-owner` (`sim-styling.md` "The sanctioned forms"): a JSX element with a literal
+ *   `role='alert'`. The parts that announce a failure own the role: `ChipModalError` in a dialog,
+ *   `FieldError` (or a field's `error`) beside a field, `ResourceLoadError` for a failed read. Not
+ *   read: the workflow canvas and its preview, auth pages (files importing `@sim/auth-ui`), and
+ *   `components/resource-states/`, which implements the load-failure part.
  * - `loading-state` (`sim-styling.md` "The sanctioned forms"; no skeletons): an `animate-pulse`
  *   class, a JSX element whose name ends in `Skeleton`, or a DOM element whose own text opens
  *   `Loading` and is not `sr-only`. Loading is one `LoadingStatus` line or a `Spinner`.
@@ -55,7 +57,12 @@
  *   visible label and icon are both literal and whose verb has one mark ({@link VERB_ICONS}): a
  *   menu action object (`label` + `icon` beside `onSelect`, `href` or `children`) or an element
  *   whose own text is the label and whose `icon`/`leftIcon` prop or one emcn icon child is the mark.
- *   Icon-only controls are not read.
+ *   A place's name ({@link NAME_ICONS}: `Files`, `Tables`, …) is held to its sidebar mark on any
+ *   object pairing the label with an icon, command or not. Icon-only controls are not read.
+ * - `labelled-button` (`sim-styling.md` "The sanctioned forms"): an emcn `Button` outside the
+ *   workflow canvas and its preview that is not the icon-only toolbar button (`size='icon'`,
+ *   `'icon-sm'` or `iconPadding`). A labelled action is a `Chip`. A `p-0` button (inline text, or an
+ *   icon control sized by hand) and one with a spread or a computed `size` are not counted.
  * - `destructive-item` (`emcn-components.md` "DropdownMenu"): a `DropdownMenuItem` whose text
  *   opens `Delete`/`Remove` without `variant='destructive'`, or a spread-free menu action object
  *   (`label` beside `onSelect`) reading so without `destructive` or `variant`.
@@ -105,14 +112,16 @@ const FIXES = {
     'Use the emcn control: `Checkbox`/`CheckboxRow` for a checkbox, `ChipSwitch` for a choice of a few values, `ChipDropdown` for a select, `ChipDatePicker`/`ChipTimePicker` for a date or time, `Slider` for a range (.claude/rules/sim-styling.md "The sanctioned forms").',
   'chip-chrome':
     "A chip owns its type and spacing: drop the font weight, and space chips with the parent's `gap` (or `edge='start'` to line a bare text chip up with the content edge), never a margin on the chip (.claude/rules/emcn-components.md \"Chip\").",
-  'modal-error':
-    "Render the dialog's error with emcn `ChipModalError` (or return the rejected promise from `confirm.onClick` / `primaryAction.onClick`, which shows it above the buttons), never a hand-built `role='alert'` line (.claude/rules/emcn-components.md \"ChipModal\").",
+  'alert-owner':
+    "Announce the failure through the part that owns `role='alert'`: `ChipModalError` in a dialog (or return the rejected promise from `confirm.onClick` / `primaryAction.onClick`), emcn `FieldError` or the field's `error` beside a field, `ResourceLoadError` (`inline` to paint it in place) for a failed read, a toast for a failed action. A note that is not a failure takes `role='status'` (.claude/rules/sim-styling.md \"The sanctioned forms\").",
   'loading-state':
     'Show loading as one `LoadingStatus` line (`@/components/resource-states`), a `Spinner`, or the shared `ResourceChromeFallback`, never a skeleton or `animate-pulse` placeholder; an unworded busy region keeps its text in `sr-only` (.claude/rules/sim-styling.md "The sanctioned forms").',
   'hover-open':
     'Open menus, popovers and panels on click (`DropdownMenu`, `Popover`); hover only shows a `Tooltip`. The chat source preview is the one hover card (.claude/rules/sim-styling.md "States").',
   'action-icon':
-    'Give the verb its one mark, the one the `…/components/row-actions` builders use: Delete → `Trash`, Rename/Edit → `Pencil`, Copy link → `Link`, Copy/Duplicate → `Duplicate`, Share → `Share`, Open in new tab → `ArrowUpRight`, Download/Export → `Download`, Pin/Unpin → `Pin`/`PinOff`, Move to → `FolderInput`, New folder → `FolderPlus`, Retry → `RefreshCw`, Invite → `UserPlus`, Disconnect → `Unlink`, Upload → `Upload`; or build it with the row-actions builder (.claude/rules/sim-ui-copy.md "Action verbs").',
+    'Give the verb or place its one mark, the one the `…/components/row-actions` builders use: Delete/Remove/Revoke → `Trash` (Remove from → `LogOut`), Rename/Edit → `Pencil`, Copy link → `Link`, Copy/Duplicate → `Duplicate`, Share/Invite/Add members → `UserPlus`, Open in new tab → `ArrowUpRight`, Download/Export → `Download`, Pin/Unpin → `Pin`/`PinOff`, Move to → `FolderInput`, New folder → `FolderPlus`, Retry/Try again/Reconnect/Sync → `RefreshCw`, Restore/Undo → `Undo`, Resend/Re-invite → `Send`, Stop → `Square`, Leave/Sign out → `LogOut`, View → `Eye`, Disconnect → `Unlink`, Upload/Import → `Upload`; a place (Workflows, Tables, Files, Knowledge bases, Integrations, Tests, Logs, Dashboards) its sidebar mark (`NAME_ICONS`); or build it with the row-actions builder (.claude/rules/sim-ui-copy.md "Action verbs").',
+  'labelled-button':
+    "A labelled action is a `Chip` (`size='sm'` for the 24px control, `leftIcon` for its mark, `edge='start'` to line a bare one up with the content edge); emcn `Button` outside the workflow canvas is the icon-only toolbar button (`size='icon'`, `'icon-sm'` or `iconPadding`, with `aria-label`) (.claude/rules/sim-styling.md \"The sanctioned forms\").",
   'destructive-item':
     'Mark the Delete/Remove row destructive: `variant=\'destructive\'` on a `DropdownMenuItem`, `destructive: true` on a menu action (or build it with `deleteAction(fn, { label })` from `…/components/row-actions`), never a hand-coloured className (.claude/rules/emcn-components.md "DropdownMenu").',
 }
@@ -411,28 +420,22 @@ function findLoadingStates(file: string, program: Node): Violation[] {
   return violations.sort((a, b) => a.line - b.line)
 }
 
-/** Dialog parts whose own error line is `ChipModalError`. */
-const MODAL_ELEMENTS = new Set(['ChipModal', 'ChipModalBody', 'ChipConfirmModal'])
-
-/** A hand-built `role='alert'` error line in error ink inside a dialog. */
-function findModalErrors(file: string, program: Node): Violation[] {
+/** A hand-built `role='alert'`: the failure parts own the role. */
+function findHandAlerts(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
-  const seen = new Set<Node>()
-  walk(program, (modal) => {
-    if (modal.type !== 'JSXElement' || !MODAL_ELEMENTS.has(jsxElementName(modal) ?? '')) return
-    walk(modal.children, (node) => {
-      if (node.type !== 'JSXElement' || seen.has(node)) return
-      const name = jsxElementName(node)
-      if (!name || !/^[a-z]/.test(name)) return
-      const attributes = (node.openingElement as Node).attributes as Node[]
-      const role = attributes.find((attribute) => jsxAttributeName(attribute) === 'role')
-      if (!role || jsxAttributeText(role) !== 'alert') return
-      if (!classNameText(node).includes('text-[var(--text-error)]')) return
-      seen.add(node)
-      violations.push({ rule: 'modal-error', file, line: lineOf(node), detail: `<${name}>` })
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const attributes = (node.openingElement as Node).attributes as Node[]
+    const role = attributes.find((attribute) => jsxAttributeName(attribute) === 'role')
+    if (!role || jsxAttributeText(role) !== 'alert') return
+    violations.push({
+      rule: 'alert-owner',
+      file,
+      line: lineOf(node),
+      detail: `<${jsxElementName(node) ?? '?'}>`,
     })
   })
-  return violations.sort((a, b) => a.line - b.line)
+  return violations
 }
 
 const CHIP_COMPONENTS = new Set(['Chip', 'ChipLink'])
@@ -550,25 +553,50 @@ function findHoverOpens(file: string, program: Node): Violation[] {
  * the label it opens. Checked first to last; the first pattern that matches a label decides.
  */
 const VERB_ICONS: Array<{ label: RegExp; icons: readonly string[] }> = [
-  { label: /^Delete\b/, icons: ['Trash'] },
+  // `Remove from …` takes an item out of a container and keeps it: Leave's mark, not Delete's.
+  { label: /^Remove from\b/, icons: ['LogOut'] },
+  { label: /^(?:Delete|Remove|Revoke)\b/, icons: ['Trash'] },
   { label: /^(?:Rename|Edit)\b/, icons: ['Pencil'] },
   { label: /^Copy\b.*\blink$/, icons: ['Link'] },
   { label: /^(?:Copy|Duplicate)\b/, icons: ['Duplicate'] },
-  { label: /^Share$/, icons: ['Share'] },
+  { label: /^Share$/, icons: ['UserPlus'] },
   { label: /^Open in new tab$/, icons: ['ArrowUpRight'] },
   { label: /^(?:Download|Export)\b/, icons: ['Download'] },
   { label: /^Pin$/, icons: ['Pin'] },
   { label: /^Unpin$/, icons: ['PinOff'] },
   { label: /^Move to\b/, icons: ['FolderInput'] },
   { label: /^New folder$/, icons: ['FolderPlus'] },
-  { label: /^Retry\b/, icons: ['RefreshCw'] },
-  { label: /^Invite\b/, icons: ['UserPlus'] },
+  { label: /^(?:Retry|Try again|Reconnect|Sync)\b/, icons: ['RefreshCw'] },
+  { label: /^(?:Restore|Undo)\b/, icons: ['Undo'] },
+  { label: /^(?:Resend|Re-invite)\b/, icons: ['Send'] },
+  { label: /^Stop\b/, icons: ['Square'] },
+  { label: /^(?:Leave|Sign out)\b/, icons: ['LogOut'] },
+  { label: /^View\b/, icons: ['Eye'] },
+  { label: /^(?:Invite|Add members?)\b/, icons: ['UserPlus'] },
   { label: /^Disconnect\b/, icons: ['Unlink'] },
-  { label: /^Upload\b/, icons: ['Upload', 'ImageUp'] },
+  { label: /^(?:Upload|Import)\b/, icons: ['Upload', 'ImageUp'] },
 ]
 
-/** The mark a verb's label must carry, or undefined when the label names no mapped verb. */
+/**
+ * The one mark per place or resource, keyed by its whole label, so a destination reads the same
+ * in the sidebar, the chat's resource tabs and ⌘K. Read on any object or element that pairs the
+ * label with a literal icon, command or not.
+ */
+const NAME_ICONS: ReadonlyMap<string, string> = new Map([
+  ['Workflows', 'Workflow'],
+  ['Tables', 'Table'],
+  ['Files', 'Files'],
+  ['Knowledge bases', 'Database'],
+  ['Integrations', 'Integration'],
+  ['Tests', 'ShieldCheck'],
+  ['Logs', 'Library'],
+  ['Dashboards', 'Dashboard'],
+])
+
+/** The mark a label must carry: its name's, else its verb's; undefined when neither is mapped. */
 function expectedIcons(label: string): readonly string[] | undefined {
+  const name = NAME_ICONS.get(label)
+  if (name) return [name]
   return VERB_ICONS.find((entry) => entry.label.test(label))?.icons
 }
 
@@ -612,7 +640,7 @@ function findActionIcons(file: string, program: Node): Violation[] {
         if (key === 'label') label = stringValue(value)
         if (key === 'icon' && value?.type === 'Identifier') icon = value.name as string
       }
-      if (command) check(node, label, icon)
+      if (command || (label !== undefined && NAME_ICONS.has(label))) check(node, label, icon)
       return
     }
     if (node.type !== 'JSXElement') return
@@ -637,6 +665,37 @@ function findActionIcons(file: string, program: Node): Violation[] {
       return name !== undefined && imports.get(name)?.source === '@sim/emcn/icons'
     })
     if (childIcons.length === 1) check(node, label, jsxElementName(childIcons[0]))
+  })
+  return violations
+}
+
+/** The sizes and padding that make emcn's `Button` the icon-only toolbar button. */
+const ICON_BUTTON_SIZES = new Set(['icon', 'icon-sm'])
+
+/**
+ * An emcn `Button` (by its imported name) that is not icon-only: no `size='icon' | 'icon-sm'` and
+ * no `iconPadding`. A spread or a computed `size` may make it one, so it is not counted; nor is a
+ * `p-0` button, which is inline text (a timestamp, a page number) or an icon control sized by hand.
+ */
+function findLabelledButtons(file: string, program: Node): Violation[] {
+  const imports = importBindings(program)
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'JSXElement') return
+    const name = jsxElementName(node)
+    if (!name) return
+    const binding = imports.get(name)
+    if (binding?.source !== '@sim/emcn' || binding.imported !== 'Button') return
+    const attributes = (node.openingElement as Node).attributes as Node[]
+    if (attributes.some((attribute) => attribute.type === 'JSXSpreadAttribute')) return
+    if (attributes.some((attribute) => jsxAttributeName(attribute) === 'iconPadding')) return
+    if (/(?:^|\s)p-0(?:\s|$)/.test(classNameText(node))) return
+    const size = attributes.find((attribute) => jsxAttributeName(attribute) === 'size')
+    if (size) {
+      const value = jsxAttributeText(size)
+      if (value === undefined || ICON_BUTTON_SIZES.has(value)) return
+    }
+    violations.push({ rule: 'labelled-button', file, line: lineOf(node), detail: `<${name}>` })
   })
   return violations
 }
@@ -795,8 +854,14 @@ const CHECKS: Array<Check<ComponentsRule>> = [
     find: (f, program) => findChipChrome(f.path, program),
   },
   {
-    wants: (f) => f.ui && f.tsx && /role=/.test(f.source) && /Chip(?:Confirm)?Modal/.test(f.source),
-    find: (f, program) => findModalErrors(f.path, program),
+    wants: (f) =>
+      f.ui &&
+      f.tsx &&
+      /role=['"{]+alert/.test(f.source) &&
+      !CANVAS_MODULE.test(f.path) &&
+      !f.path.startsWith('apps/sim/components/resource-states/') &&
+      !f.source.includes('@sim/auth-ui'),
+    find: (f, program) => findHandAlerts(f.path, program),
   },
   {
     wants: (f) => f.chrome && /animate-pulse|Skeleton|Loading/.test(f.source),
@@ -809,6 +874,10 @@ const CHECKS: Array<Check<ComponentsRule>> = [
   {
     wants: (f) => f.chrome && /\bicon|@sim\/emcn\/icons/.test(f.source),
     find: (f, program) => findActionIcons(f.path, program),
+  },
+  {
+    wants: (f) => f.ui && f.tsx && !CANVAS_MODULE.test(f.path) && /<Button\b/.test(f.source),
+    find: (f, program) => findLabelledButtons(f.path, program),
   },
   {
     wants: (f) => f.chrome && /\b(?:Delete|Remove)\b/.test(f.source),

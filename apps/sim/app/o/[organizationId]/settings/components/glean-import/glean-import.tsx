@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Banner, ChipTabs, EmptyLine } from '@sim/emcn'
+import { Banner, ChipTabs, EmptyLine, toast } from '@sim/emcn'
 import { Plus, RefreshCw, Search, Upload } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
@@ -258,6 +258,21 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const reconnects = isRefused || state.connection === 'needs_reauth'
   /** On the report, only another run finds out whether this is the right person now. */
   const canRetryRun = canStart && (run?.error !== 'different_glean_person' || screen === 'report')
+  const failedRunId = runError && state.enabled ? run?.id : undefined
+  // A failed run is a notification, raised once per run.
+  useEffect(() => {
+    if (!failedRunId || !runError) return
+    toast.error(runError, {
+      id: `glean-import-run:${failedRunId}`,
+      action: canRetryRun
+        ? {
+            label: 'Try again',
+            onClick: () =>
+              run?.trigger === 'preview' ? lookThrough() : startRun({ action: 'import' }),
+          }
+        : undefined,
+    })
+  }, [failedRunId])
   const notices = (
     <>
       {!isReportMissing && <RefreshFailed queries={loads} />}
@@ -284,17 +299,6 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
           actionLabel={reconnects ? 'Reconnect Glean' : 'Connect Glean'}
           onAction={openConnect}
           actionDisabled={!server}
-        />
-      )}
-      {runError && state.enabled && (
-        <Banner
-          variant='destructive'
-          role='alert'
-          text={runError}
-          actionLabel={canRetryRun ? 'Try again' : undefined}
-          onAction={() =>
-            run?.trigger === 'preview' ? lookThrough() : startRun({ action: 'import' })
-          }
         />
       )}
       {screen === 'report' && state.enabled && state.connection === 'not_registered' && (

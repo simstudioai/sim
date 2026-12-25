@@ -1,16 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import {
-  Button,
-  cn,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@sim/emcn'
+import { Chip, cn, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@sim/emcn'
 import { toRecord } from '@sim/utils/object'
 import {
   DIFF_SIGN,
@@ -111,13 +102,9 @@ export function StructuredValueDiff({ before, after, config, label }: Structured
         </TableBody>
       </Table>
       {visibleCount < rows.length && (
-        <Button
-          variant='quiet'
-          size='sm'
-          onClick={() => setVisibleCount((count) => count + ROWS_PER_PAGE)}
-        >
+        <Chip size='sm' onClick={() => setVisibleCount((count) => count + ROWS_PER_PAGE)}>
           Show more rows
-        </Button>
+        </Chip>
       )}
     </div>
   )

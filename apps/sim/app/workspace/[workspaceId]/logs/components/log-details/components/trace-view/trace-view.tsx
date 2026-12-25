@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
   ChevronDown,
+  Chip,
   cn,
   CopyButton,
   EmptyLine,
@@ -818,14 +819,9 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
           className='shrink-0 text-caption'
         />
         {firstErrorId && (
-          <Button
-            type='button'
-            variant='ghost'
-            size='sm'
-            onClick={() => setSelectedId(firstErrorId)}
-          >
+          <Chip size='sm' onClick={() => setSelectedId(firstErrorId)}>
             Jump to error
-          </Button>
+          </Chip>
         )}
         <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
           {formatDuration(totalDuration, { precision: 2 }) || '—'}

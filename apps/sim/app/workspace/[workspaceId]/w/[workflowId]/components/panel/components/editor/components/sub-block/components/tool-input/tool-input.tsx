@@ -12,7 +12,7 @@ import {
   PositionedMenu,
   Tooltip,
 } from '@sim/emcn'
-import { ArrowLeft, ChevronRight, Pencil, Server, Wrench, X } from '@sim/emcn/icons'
+import { ArrowLeft, ChevronRight, Pencil, Server, Trash, Wrench, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import {
   buildCanonicalIndex,
@@ -1980,13 +1980,13 @@ export const ToolInput = memo(function ToolInput({
           return [
             {
               label: 'Remove',
-              icon: X,
+              icon: Trash,
               destructive: true,
               onSelect: () => handleRemoveTool(toolIndex),
             },
             {
               label: `Remove all from ${server?.serverName || 'server'}`,
-              icon: X,
+              icon: Trash,
               destructive: true,
               onSelect: () => handleRemoveAllFromServer(server?.serverId),
             },

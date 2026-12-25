@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { parseDiffFromFile } from '@pierre/diffs'
-import { Button, cn } from '@sim/emcn'
+import { Chip, cn } from '@sim/emcn'
 import { diffWordsWithSpace } from 'diff'
 import { SimFileDiff } from '@/components/diff/sim-file-diff'
 
@@ -97,16 +97,15 @@ export function TextDiff({ oldText, newText, language }: TextDiffProps) {
   return (
     <div className='overflow-hidden rounded-sm border border-[var(--border)]'>
       {regions > MANY_REGIONS && (
-        <Button
-          type='button'
-          variant='quiet'
+        <Chip
           size='sm'
+          fullWidth
           onClick={() => setExpandAll((value) => !value)}
-          className='w-full justify-between rounded-none border-b border-[var(--border)] text-left'
+          rightAdornment={<span>{expandAll ? 'Collapse unchanged' : 'Show all lines'}</span>}
+          className='rounded-none border-b border-[var(--border)]'
         >
-          <span>{regions} changed regions</span>
-          <span>{expandAll ? 'Collapse unchanged' : 'Show all lines'}</span>
-        </Button>
+          {`${regions} changed regions`}
+        </Chip>
       )}
       <SimFileDiff
         fileDiff={fileDiff}
@@ -118,16 +117,14 @@ export function TextDiff({ oldText, newText, language }: TextDiffProps) {
         }}
       />
       {capped && (
-        <Button
-          type='button'
-          variant='quiet'
+        <Chip
           size='sm'
+          fullWidth
           onClick={() => setShowRest(true)}
-          className='w-full justify-start rounded-none border-t border-[var(--border)] text-left'
+          className='rounded-none border-t border-[var(--border)]'
         >
-          {oneSidedLines - ONE_SIDED_VISIBLE_LINES} more{' '}
-          {oneSidedLines - ONE_SIDED_VISIBLE_LINES === 1 ? 'line' : 'lines'}
-        </Button>
+          {`${oneSidedLines - ONE_SIDED_VISIBLE_LINES} more ${oneSidedLines - ONE_SIDED_VISIBLE_LINES === 1 ? 'line' : 'lines'}`}
+        </Chip>
       )}
     </div>
   )
