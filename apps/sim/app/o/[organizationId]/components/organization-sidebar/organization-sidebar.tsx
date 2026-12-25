@@ -216,7 +216,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
           >
             <OrganizationHeader
               organization={organization}
-              canEditIdentity={viewer.isAdmin}
+              isOrganizationAdmin={viewer.isAdmin}
               canInviteMembers={viewer.canInviteMembers}
               isCollapsed={isCollapsed}
               onExpandSidebar={toggleCollapsed}

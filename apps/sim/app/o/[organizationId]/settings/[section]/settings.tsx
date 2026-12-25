@@ -43,6 +43,12 @@ const OrganizationSearchSlack = dynamic(() =>
   )
 )
 
+const OrganizationGeneral = dynamic(() =>
+  import('@/app/o/[organizationId]/settings/components/organization-general/organization-general').then(
+    (m) => m.OrganizationGeneral
+  )
+)
+
 const TeamManagement = dynamic(() =>
   import('@/app/workspace/[workspaceId]/settings/components/team-management/team-management').then(
     (m) => m.TeamManagement
@@ -122,6 +128,7 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
       )}
       {section === 'search-mcp' && <OrganizationSearchMcp />}
       {section === 'search-slack' && <OrganizationSearchSlack />}
+      {section === 'identity' && <OrganizationGeneral />}
       {section === 'members' && (
         <TeamManagement
           organizationId={organizationId}

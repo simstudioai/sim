@@ -70,6 +70,7 @@ const ENTERPRISE_GATED_SECTION_LABELS: Record<OrganizationSettingsSection, strin
   'glean-import': 'importing from Glean',
   'search-slack': 'Sim Search in Slack',
   'connected-accounts': 'organization connected accounts',
+  identity: null,
   members: null,
   workspaces: null,
   billing: null,

@@ -37,7 +37,7 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
     },
   ],
   organization: [
-    { id: 'general', label: 'Organization identity', uiSection: 'members' },
+    { id: 'general', label: 'Organization name and logo', uiSection: 'identity' },
     { id: 'members', label: 'Members and invitations', uiSection: 'members' },
     {
       id: 'workspaces',
