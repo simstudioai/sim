@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip } from '@sim/emcn'
+import { Chip, FieldError } from '@sim/emcn'
 import { Check } from '@sim/emcn/icons'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import {
@@ -69,12 +69,12 @@ function SearchIntegrationConnectionControl({
       />
       {connection.pending && <Chip onClick={connection.cancel}>Cancel</Chip>}
       {connection.error && (
-        <div role='alert' className='text-sm text-[var(--text-error)]'>
+        <FieldError>
           {connection.error}{' '}
           <Chip onClick={connection.inventoryError ? () => void connection.retry() : handleConnect}>
             Try again
           </Chip>
-        </div>
+        </FieldError>
       )}
     </>
   )

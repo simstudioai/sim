@@ -9,7 +9,15 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Chip, ChipInput, ChipTextarea, cn, focusRingOutsetClass, Spinner } from '@sim/emcn'
+import {
+  Chip,
+  ChipInput,
+  ChipTextarea,
+  cn,
+  FieldError,
+  focusRingOutsetClass,
+  Spinner,
+} from '@sim/emcn'
 import { ShieldCheck } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { omit } from '@sim/utils/object'
@@ -711,9 +719,7 @@ function ActionReview({ action, review }: ActionReviewProps) {
             <ReviewAvailability label="Couldn't refresh action review" query={review.query} />
           )}
           {error?.proposalVersion === action.proposalVersion && (
-            <p role='alert' className='text-caption leading-4.5 text-[var(--text-error)]'>
-              {error.message}
-            </p>
+            <FieldError>{error.message}</FieldError>
           )}
           <div className='flex flex-wrap items-center gap-2'>
             <Chip

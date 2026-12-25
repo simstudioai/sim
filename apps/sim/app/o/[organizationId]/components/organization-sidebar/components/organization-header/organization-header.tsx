@@ -18,7 +18,6 @@ import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { getOrganizationSettingsHref } from '@/components/settings/navigation'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { toastError } from '@/lib/api/client/error-toast'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { LOGO_ACCEPT_ATTRIBUTE } from '@/lib/uploads/client/logo-file'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
@@ -107,7 +106,10 @@ export function OrganizationHeader({
           setSavedName({ name, replaces: organization.name })
           stopRenaming()
         },
-        onError: () => requestAnimationFrame(() => nameInputRef.current?.focus()),
+        onError: (error) => {
+          toastError("Couldn't rename organization", error)
+          requestAnimationFrame(() => nameInputRef.current?.focus())
+        },
       }
     )
   }
@@ -225,14 +227,6 @@ export function OrganizationHeader({
                 </DropdownMenuItem>
               ) : (
                 <OverflowText label={organizationName} />
-              )}
-              {renameOrganization.isError && (
-                <span role='alert' className='text-caption leading-4.5 text-[var(--text-error)]'>
-                  {getUserFacingErrorMessage(
-                    renameOrganization.error,
-                    "Couldn't rename organization"
-                  )}
-                </span>
               )}
               <span className='text-caption leading-4.5 text-[var(--text-muted)]'>
                 {memberCount} {memberCount === 1 ? 'person' : 'people'}
