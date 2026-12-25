@@ -203,8 +203,6 @@
   "tables.runs.start startTableRun",
   "users.account.profile.update updateCurrentUserProfile",
   "users.account.settings.update updateCurrentUserPreferences",
-  "wand.generate_for_workflow generateWandForWorkflow",
-  "wand.generate_in_workspace generateWandInWorkspace",
   "workflow_tests.create createWorkflowTest",
   "workflow_tests.delete deleteWorkflowTest",
   "workflow_tests.run startWorkflowTestRuns",
