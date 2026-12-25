@@ -4,6 +4,10 @@ Upgrade notes for every chart version, newest first. Read the notes of every ver
 before running `helm upgrade`. Changes to the Sim app's own configuration are in
 [Upgrades and backups](https://docs.sim.ai/platform/self-hosting/upgrades#configuration-changes).
 
+## Upgrading to 1.26.9
+
+* **`app.env.WAND_OPENAI_MODEL_NAME` is gone**, along with the AI field generation it configured. A value you still set is ignored, so you can delete it.
+
 ## Upgrading to 1.26.8
 
 * **The PII service limits how long one request may spend on analysis**, through `pii.env.PII_ANALYSIS_BUDGET_SECONDS` (default `"240"`). A request that runs longer, including time spent waiting for a busy worker, fails, and its strings are scrubbed to `[REDACTION_FAILED]` instead of being masked. Raise it if your deployment masks very large log values and has no proxy timeout below it.
