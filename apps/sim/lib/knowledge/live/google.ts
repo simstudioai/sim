@@ -259,7 +259,8 @@ export async function readDrive(
   const stopDiscussion = new AbortController()
   /**
    * Starts with the file's metadata rather than after it. Never rejects: a failed comment read
-   * becomes a coverage warning, and a failed file read stops it and reports only its own error.
+   * becomes a coverage warning, and a failed file read stops it and reports only its own error. A
+   * folder or shortcut holds no discussion of its own, so its comment read is stopped and left out.
    */
   const discussionRead = readDriveDiscussion(
     withRequestSignal(
@@ -285,6 +286,11 @@ export async function readDrive(
   } catch (error) {
     stopDiscussion.abort()
     throw error
+  }
+  if (HOLDS_NO_WORK.has(document.kind ?? '')) {
+    stopDiscussion.abort()
+    document.content = [document.content, `Source: ${document.url}`].filter(Boolean).join('\n\n')
+    return document
   }
   const discussion = await discussionRead
   document.content = [
