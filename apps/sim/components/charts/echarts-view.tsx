@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, FieldError } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { EChartsType } from 'echarts'
 import { useTheme } from 'next-themes'
@@ -143,12 +143,9 @@ export function EChartsView({
         </div>
       )}
       {current?.error && (
-        <div
-          role='alert'
-          className='absolute inset-0 overflow-auto bg-[var(--bg)] p-4 text-caption text-[var(--text-error)]'
-        >
+        <FieldError className='absolute inset-0 overflow-auto bg-[var(--bg)] p-4'>
           {current.error}
-        </div>
+        </FieldError>
       )}
     </div>
   )

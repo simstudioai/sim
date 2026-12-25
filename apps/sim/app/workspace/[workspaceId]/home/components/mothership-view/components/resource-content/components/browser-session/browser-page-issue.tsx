@@ -210,7 +210,6 @@ export function BrowserPageIssueView({ issue, onReload, focusRecovery }: Browser
   return (
     <section
       className='absolute inset-0 overflow-auto bg-[var(--bg)]'
-      role='alert'
       aria-live='polite'
       aria-labelledby='browser-page-issue-heading'
     >

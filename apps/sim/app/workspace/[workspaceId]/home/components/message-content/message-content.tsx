@@ -19,7 +19,7 @@ import {
   PopoverTrigger,
   Tooltip,
 } from '@sim/emcn'
-import { BookOpen, CircleStop } from '@sim/emcn/icons'
+import { BookOpen, CircleStop, Eye } from '@sim/emcn/icons'
 import { isPlainRecord } from '@sim/utils/object'
 import { useAssistantActionLayout } from '@/components/assistant-actions'
 import { WorkingIndicator } from '@/components/chat/working-indicator'
@@ -106,7 +106,7 @@ function MessageSources({ sources, onViewAll }: MessageSourcesProps) {
         ))}
         {onViewAll && (
           <Chip
-            leftIcon={BookOpen}
+            leftIcon={Eye}
             onClick={() => {
               setOpen(false)
               onViewAll()

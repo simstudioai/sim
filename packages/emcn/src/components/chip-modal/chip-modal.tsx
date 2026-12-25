@@ -1347,7 +1347,7 @@ function ChipModalFooterShell({
 }) {
   return (
     <div className='flex flex-col' data-chip-modal-default-policy={defaultAction}>
-      <ChipModalError className='mt-0 px-8 pb-3'>{error}</ChipModalError>
+      <ChipModalError className='mt-0 px-6 pb-3'>{error}</ChipModalError>
       <div
         className={cn(
           'flex items-center gap-x-2 gap-y-1.5 bg-[var(--surface-popup)] px-6 pb-6',

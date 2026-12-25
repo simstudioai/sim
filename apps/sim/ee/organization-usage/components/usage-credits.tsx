@@ -16,7 +16,6 @@ import { ResourceLoadError } from '@/components/resource-states'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { OrganizationUsageOverview } from '@/lib/api/contracts/organization-usage'
 import {
-  USAGE_PALETTE_CLASS,
   USAGE_SOURCE_CATEGORIES,
   USAGE_SOURCE_CATEGORY,
   type UsageSourceCategoryId,
@@ -114,9 +113,7 @@ export function UsageCredits({
   const highlight = useLegendHighlight(legend.map((item) => item.id))
 
   return (
-    <div
-      className={cn('flex flex-col gap-4', USAGE_PALETTE_CLASS, isPlaceholderData && 'opacity-50')}
-    >
+    <div className={cn('flex flex-col gap-4', isPlaceholderData && 'opacity-50')}>
       {Boolean(error) && !loadBlocked && (
         <ResourceLoadError
           message={getUserFacingErrorMessage(error, "Couldn't load credits")}

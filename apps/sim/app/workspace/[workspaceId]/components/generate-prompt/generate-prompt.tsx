@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Button, ChipInput, cn } from '@sim/emcn'
+import { Button, Chip, ChipInput, cn } from '@sim/emcn'
 import { ArrowUp, Wand } from '@sim/emcn/icons'
 
 interface GeneratePromptProps {
@@ -38,9 +38,9 @@ export function GeneratePrompt({
 
   if (!isActive) {
     return (
-      <Button
-        variant='quiet'
+      <Chip
         size='sm'
+        leftIcon={Wand}
         disabled={busy}
         className={className}
         onClick={() => {
@@ -49,9 +49,8 @@ export function GeneratePrompt({
           requestAnimationFrame(() => inputRef.current?.focus())
         }}
       >
-        <Wand className='size-3.5' />
         Generate
-      </Button>
+      </Chip>
     )
   }
 

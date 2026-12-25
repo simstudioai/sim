@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ActivityRow, Avatar, ChipLink, Section } from '@sim/emcn'
-import { Eye, Settings, Users } from '@sim/emcn/icons'
+import { Eye, Settings } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { DetailsPage } from '@/components/details-header/details-header'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -57,7 +57,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
           detail: data.person.title || data.person.email,
           controls: (
             <>
-              <ChipLink href={chartHref} leftIcon={Users}>
+              <ChipLink href={chartHref} leftIcon={Eye}>
                 View in org chart
               </ChipLink>
               {viewer.isAdmin && data.person.userId && (

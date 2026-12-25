@@ -92,12 +92,9 @@ export function DashboardPreview({
     return isStreaming ? (
       loading
     ) : (
-      <pre
-        role='alert'
-        className='overflow-auto p-6 text-caption whitespace-pre-wrap text-[var(--text-error)]'
-      >
+      <FieldError className='overflow-auto p-6 font-mono whitespace-pre-wrap'>
         {parsed.error}
-      </pre>
+      </FieldError>
     )
   if (readOnly)
     return (

@@ -7,7 +7,6 @@ import {
   ChartFrame,
   ChartLegend,
   type ChartLegendItem,
-  cn,
   DashboardMetric,
   formatChartLatency,
 } from '@sim/emcn'
@@ -16,11 +15,7 @@ import { ResourceLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { OrganizationActivitySummary } from '@/lib/api/contracts/organization-activity'
-import {
-  USAGE_CHAT_COLOR,
-  USAGE_OTHER_COLOR,
-  USAGE_PALETTE_CLASS,
-} from '@/ee/organization-usage/constants'
+import { USAGE_CHAT_COLOR, USAGE_OTHER_COLOR } from '@/ee/organization-usage/constants'
 import { useLegendHighlight } from '@/ee/organization-usage/hooks/use-legend-highlight'
 import { useOrganizationActivitySummary } from '@/hooks/queries/organization-activity'
 import type { OrganizationUsageWindowKey } from '@/hooks/queries/utils/organization-usage-keys'
@@ -32,8 +27,8 @@ const CHART_HEIGHT = 180
  * runs share the neutral remainder.
  */
 const OUTCOMES = [
-  { id: 'completed', label: 'Completed', color: 'var(--usage-workflow)' },
-  { id: 'failed', label: 'Failed', color: 'var(--usage-failed)' },
+  { id: 'completed', label: 'Completed', color: 'var(--plot-1)' },
+  { id: 'failed', label: 'Failed', color: 'var(--plot-6)' },
   { id: 'other', label: 'Other', color: USAGE_OTHER_COLOR },
 ] as const
 
@@ -132,7 +127,7 @@ export function ActivitySummary({
   }
 
   return (
-    <div className={cn('flex flex-col gap-5', USAGE_PALETTE_CLASS)}>
+    <div className='flex flex-col gap-5'>
       {Boolean(error) && !loadBlocked && (
         <ResourceLoadError
           message={getUserFacingErrorMessage(error, "Couldn't load activity")}

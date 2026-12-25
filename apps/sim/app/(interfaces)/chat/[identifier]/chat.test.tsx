@@ -78,7 +78,7 @@ describe('sending a public chat message', () => {
     await type('Where is my order?')
     await pressEnter()
 
-    expect(container.querySelector('[role="alert"]')).not.toBeNull()
+    expect(container.querySelector('[role="status"]')).not.toBeNull()
     expect(input().value).toBe('Where is my order?')
   })
 

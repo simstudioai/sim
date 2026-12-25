@@ -36,7 +36,7 @@ import {
 } from '@/lib/api/contracts/organization-adoption'
 import { formatDateShort } from '@/lib/core/utils/date-display'
 import { formatPercent } from '@/ee/organization-usage/components/activity-summary'
-import { USAGE_CHAT_COLOR, USAGE_PALETTE_CLASS } from '@/ee/organization-usage/constants'
+import { USAGE_CHAT_COLOR } from '@/ee/organization-usage/constants'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import {
   useOrganizationAdoptionBreakdown,
@@ -141,7 +141,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
     <>
       {!summary.isLoading && (
         <SettingsSection label='Adoption'>
-          <div className={cn('flex flex-col gap-5', USAGE_PALETTE_CLASS)}>
+          <div className='flex flex-col gap-5'>
             {summary.error && !summaryBlocked && (
               <QueryLoadError query={summary} fallback="Couldn't load adoption" />
             )}

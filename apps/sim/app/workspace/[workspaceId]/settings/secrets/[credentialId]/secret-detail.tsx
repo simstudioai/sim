@@ -9,7 +9,7 @@ import {
   EmptyLine,
   Switch,
 } from '@sim/emcn'
-import { Clock, Share } from '@sim/emcn/icons'
+import { Eye, UserPlus } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
@@ -122,7 +122,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
               {
                 id: 'usage',
                 label: 'View usage',
-                icon: Clock,
+                icon: Eye,
                 onSelect: () => void setView('usage'),
               },
             ]
@@ -132,7 +132,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
               {
                 id: 'share',
                 label: 'Share',
-                icon: Share,
+                icon: UserPlus,
                 onSelect: () => setIsShareModalOpen(true),
               },
             ]

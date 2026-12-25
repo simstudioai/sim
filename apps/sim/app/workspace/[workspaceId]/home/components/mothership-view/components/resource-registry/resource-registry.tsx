@@ -3,12 +3,12 @@
 import type { ElementType, ReactNode } from 'react'
 import { cn, OverflowText } from '@sim/emcn'
 import {
-  Connections,
   Dashboard,
   Database,
-  File as FileIcon,
+  Files,
   Folder as FolderIcon,
   Globe,
+  Integration,
   Library,
   Search,
   ShieldCheck,
@@ -207,7 +207,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   file: {
     type: 'file',
     label: 'Files',
-    icon: FileIcon,
+    icon: Files,
     renderTabIcon: (resource, className) => {
       const DocIcon = getDocumentIcon('', resource.title)
       return <DocIcon className={cn(className, 'text-[var(--text-icon)]')} />
@@ -262,9 +262,9 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   integration: {
     type: 'integration',
     label: 'Integrations',
-    icon: Connections,
+    icon: Integration,
     renderTabIcon: (_resource, className) => (
-      <Connections className={cn(className, 'text-[var(--text-icon)]')} />
+      <Integration className={cn(className, 'text-[var(--text-icon)]')} />
     ),
     renderDropdownItem: (props) => <IntegrationDropdownItem {...props} />,
   },

@@ -1,7 +1,7 @@
 'use client'
 
 import { Chip } from '@sim/emcn'
-import { ArrowUpRight } from '@sim/emcn/icons'
+import { Eye } from '@sim/emcn/icons'
 import {
   ORGANIZATION_USAGE_OVERVIEW_ROW_LIMIT,
   type OrganizationUsageBreakdown,
@@ -72,7 +72,7 @@ export function UsageTopCards({
         dimension='model'
         title='Top models'
         actions={
-          <Chip leftIcon={ArrowUpRight} onClick={() => onViewAll('model')}>
+          <Chip leftIcon={Eye} onClick={() => onViewAll('model')}>
             View all
           </Chip>
         }
@@ -90,7 +90,7 @@ export function UsageTopCards({
         dimension='member'
         title='Top members'
         actions={
-          <Chip leftIcon={ArrowUpRight} onClick={() => onViewAll('member')}>
+          <Chip leftIcon={Eye} onClick={() => onViewAll('member')}>
             View all
           </Chip>
         }

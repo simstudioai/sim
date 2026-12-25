@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { Button, Checkbox, cn } from '@sim/emcn'
+import { Checkbox, Chip, cn } from '@sim/emcn'
 import { Lock, Plus } from '@sim/emcn/icons'
 import { ADD_COL_WIDTH, CELL_HEADER_CHECKBOX, COL_WIDTH } from './constants'
 import type { DisplayColumn } from './types'
@@ -74,16 +74,15 @@ export const AddRowButton = React.memo(function AddRowButton({
   const Icon = blockedReason ? Lock : Plus
   return (
     <div className='px-0.5 py-[5px]'>
-      <Button
-        variant='quiet'
+      <Chip
         size='sm'
+        leftIcon={Icon}
         disabled={Boolean(blockedReason ?? pausedReason)}
         disabledReason={blockedReason ?? pausedReason}
         onClick={onClick}
       >
-        <Icon className='size-3.5 shrink-0' />
         New row
-      </Button>
+      </Chip>
     </div>
   )
 })

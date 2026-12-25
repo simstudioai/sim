@@ -16,7 +16,7 @@ import {
   Trash,
   Upload,
 } from '@sim/emcn'
-import { Download, Share } from '@sim/emcn/icons'
+import { Download, UserPlus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
@@ -1336,7 +1336,7 @@ function FilesContent() {
         ? [
             { label: 'Rename', icon: Pencil, onSelect: handleStartHeaderRename, ...editPaused },
             ...(canShareSelected
-              ? [{ label: 'Share', icon: Share, onSelect: handleShareSelected, ...editPaused }]
+              ? [{ label: 'Share', icon: UserPlus, onSelect: handleShareSelected, ...editPaused }]
               : []),
             {
               id: 'delete',

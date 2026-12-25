@@ -686,6 +686,17 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-amber-bg: #fff5cc;
     --badge-amber-text: #856404;
 
+    /* Plot: data marks only (chart series, legend dots, tooltip swatches), never interface
+     * paint. Muted hues in light mode and soft pastels in dark mode keep dense daily series
+     * legible; `--plot-neutral` is the remainder. */
+    --plot-1: #6476c7;
+    --plot-2: #268967;
+    --plot-3: #b66d99;
+    --plot-4: #268f97;
+    --plot-5: #8d68c9;
+    --plot-6: #c46b6b;
+    --plot-neutral: #77848f;
+
     /* Search/highlight. Find (chat, files, code) paints every hit in a light warning tint and
      * the current hit in a stronger one with a warning underline, text in `--text-primary`. */
     --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);
@@ -803,6 +814,15 @@ html[data-sim-desktop-title-bar="inset"]
     --badge-orange-text: #edb27b;
     --badge-amber-bg: rgba(245, 158, 11, 0.2);
     --badge-amber-text: #fcd34d;
+
+    /* Plot */
+    --plot-1: #a3adf7;
+    --plot-2: #7bdcb5;
+    --plot-3: #e9a0cc;
+    --plot-4: #6bcbd0;
+    --plot-5: #bd9aee;
+    --plot-6: #e69494;
+    --plot-neutral: #8c9ba9;
 
     /* Search/highlight. Find (chat, files, code) paints every hit in a light warning tint and
      * the current hit in a stronger one with a warning underline, text in `--text-primary`. */

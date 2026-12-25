@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { memo, useRef, useState } from 'react'
-import { Button, ChipInput, cn, MENU_STYLES, Spinner, Tooltip } from '@sim/emcn'
+import { Button, Chip, ChipInput, cn, MENU_STYLES, Spinner, Tooltip } from '@sim/emcn'
 import { ChevronDown, ChevronRight, ChevronUp, Search, X } from '@sim/emcn/icons'
 
 interface FindReplaceControls {
@@ -272,9 +272,7 @@ export const FindBar = memo(function FindBar({
               }
             }}
           />
-          <Button
-            type='button'
-            variant='quiet'
+          <Chip
             size='sm'
             disabled={!replace.canReplace}
             onClick={() => {
@@ -283,9 +281,8 @@ export const FindBar = memo(function FindBar({
             }}
           >
             Replace
-          </Button>
-          <Button
-            variant='quiet'
+          </Chip>
+          <Chip
             size='sm'
             disabled={!replace.canReplaceAll}
             disabledReason={truncated ? 'Narrow the search to replace all' : undefined}
@@ -296,7 +293,7 @@ export const FindBar = memo(function FindBar({
             }}
           >
             All
-          </Button>
+          </Chip>
         </div>
       )}
     </div>

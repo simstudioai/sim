@@ -1,6 +1,7 @@
 /**
- * The quiet tint fill (`--surface-5` light / `--surface-4` dark), surface only: a
- * segmented control's track, a source chip, the adaptive bulk-action button.
+ * The quiet tint fill (`--surface-tint`: `--surface-5` light, `--surface-4` dark), surface
+ * only: a segmented control's track, a source chip, a `mono` badge and the browser's address
+ * (`ChipInput shape='pill'`).
  */
 export const chipFilledFillTokens = 'bg-[var(--surface-tint)]'
 /**

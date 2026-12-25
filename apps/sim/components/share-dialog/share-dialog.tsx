@@ -13,7 +13,7 @@ import {
   ChipSwitch,
   OverflowText,
 } from '@sim/emcn'
-import { Share } from '@sim/emcn/icons'
+import { UserPlus } from '@sim/emcn/icons'
 
 /** What is being shared; names the dialog ("Share file"). */
 export type ShareDialogKind = 'file' | 'meeting' | 'secret' | 'integration' | 'skill'
@@ -64,7 +64,7 @@ export function ShareDialog({
       srTitle={`Share ${name}`}
       dismissDisabled={pending}
     >
-      <ChipModalHeader icon={Share} onClose={onClose}>
+      <ChipModalHeader icon={UserPlus} onClose={onClose}>
         Share {kind}
       </ChipModalHeader>
       <ChipModalBody>

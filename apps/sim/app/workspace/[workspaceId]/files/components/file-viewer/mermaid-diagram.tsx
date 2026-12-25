@@ -1,6 +1,7 @@
 'use client'
 
 import { memo, useEffect, useState } from 'react'
+import { FieldError } from '@sim/emcn'
 import { toError } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
@@ -64,14 +65,9 @@ function MermaidSourcePreview({
           </span>
         )}
       </div>
-      {error && (
-        <pre
-          role='alert'
-          className='m-0 border-b border-[var(--border)] px-4 py-2 font-mono text-caption break-words whitespace-pre-wrap text-[var(--text-error)]'
-        >
-          {error}
-        </pre>
-      )}
+      <FieldError className='border-b border-[var(--border)] px-4 py-2 font-mono break-words whitespace-pre-wrap'>
+        {error}
+      </FieldError>
       <div className='code-editor-theme bg-[var(--surface-5)]'>
         <pre className='m-0 overflow-x-auto p-4 font-mono text-control leading-[1.6] whitespace-pre text-[var(--text-primary)]'>
           <code>{definition}</code>

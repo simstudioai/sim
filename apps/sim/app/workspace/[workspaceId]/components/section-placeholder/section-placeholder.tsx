@@ -1,29 +1,7 @@
 'use client'
 
-import { Chip, DropdownMenuItem, DropdownMenuStatus, EmptyLine } from '@sim/emcn'
-import { RefreshCw } from '@sim/emcn/icons'
-
-interface SectionFailureProps {
-  /** Why the section is empty, as `Couldn't …` with no period. */
-  reason: string
-  onRetry: () => void
-  /** A retry is in flight. */
-  retrying?: boolean
-}
-
-/** A sidebar section's failed read: the reason, then a Try again chip. */
-function SectionFailure({ reason, onRetry, retrying = false }: SectionFailureProps) {
-  return (
-    <div className='flex h-7.5 items-center justify-between gap-2 pl-2 text-sm text-[var(--text-muted)]'>
-      <span role='alert' className='min-w-0 truncate'>
-        {reason}
-      </span>
-      <Chip leftIcon={RefreshCw} disabled={retrying} onClick={onRetry}>
-        Try again
-      </Chip>
-    </div>
-  )
-}
+import { DropdownMenuItem, DropdownMenuStatus, EmptyLine } from '@sim/emcn'
+import { ResourceLoadError } from '@/components/resource-states'
 
 interface SectionPlaceholderProps {
   /** What the section lists, in lowercase plural. */
@@ -55,7 +33,7 @@ export function SectionPlaceholder({
     )
   }
   return failed ? (
-    <SectionFailure reason={reason} onRetry={onRetry} />
+    <ResourceLoadError inline message={reason} onRetry={onRetry} isRetrying={false} />
   ) : (
     <EmptyLine inset='row'>{empty}</EmptyLine>
   )
