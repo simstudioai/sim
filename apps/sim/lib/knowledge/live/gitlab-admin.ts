@@ -213,11 +213,18 @@ function searchedAs(config: Record<string, unknown>, token: string): string {
 const MIN_COMBINED_GROUPS = 5
 
 /**
- * Each listed CSV-permission group source of a set of at least {@link MIN_COMBINED_GROUPS} that share {@link searchedAs}, mapped to
- * all of them, sorted by ID. The first is the ID of the account that searches them. A source
- * limited to one branch, or whose host or token cannot be read, is listed alone, as is every
- * source of a set granting the viewer under {@link MIN_COMBINED_GRANTED_SHARE} of the projects
- * the organization imported from its host. A project the set grants through several overlapping
+ * GitLab's multi-tenant hosted services. One instance-wide search there spans every public project
+ * the token can see, so the organization's own groups are never searched together on them.
+ */
+const SHARED_GITLAB_HOSTS = new Set(['gitlab.com', 'www.gitlab.com', 'gitlab.cn'])
+
+/**
+ * Each listed CSV-permission group source of a set of at least {@link MIN_COMBINED_GROUPS} that
+ * share {@link searchedAs}, mapped to all of them, sorted by ID. The first is the ID of the account
+ * that searches them. A source limited to one branch, on a {@link SHARED_GITLAB_HOSTS} host, or
+ * whose host or token cannot be read, is listed alone, as is every source of a set granting the
+ * viewer under {@link MIN_COMBINED_GRANTED_SHARE} of the projects the organization imported from
+ * its host. A project the set grants through several overlapping
  * groups counts once for the viewer; the host total still counts it once per group importing it,
  * which only lowers the share and so errs toward searching each group alone.
  */
@@ -236,8 +243,10 @@ async function sourceSets(
       if (settings.scope !== 'group' || string(settings.ref) || !csv.has(id) || !encryptedApiKey)
         return undefined
       try {
+        const host = hostOf(settings)
+        if (SHARED_GITLAB_HOSTS.has(host.split(':')[0])) return undefined
         const { decrypted } = await decryptApiKey(encryptedApiKey)
-        return { id, key: searchedAs(settings, decrypted), host: hostOf(settings) }
+        return { id, key: searchedAs(settings, decrypted), host }
       } catch {
         return undefined
       }

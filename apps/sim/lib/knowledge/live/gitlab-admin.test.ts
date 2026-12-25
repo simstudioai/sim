@@ -1807,6 +1807,18 @@ describe('GitLab group sources searched together', () => {
         ),
       ])
     })
+    it('lists each source on gitlab.com alone, since one instance-wide search there spans every public project', async () => {
+      const onGitLabCom = shared().map((row) => ({
+        ...row,
+        config: { ...row.config, host: 'https://GitLab.com:0443/' },
+      }))
+
+      const accounts = await list(onGitLabCom)
+
+      expect(accounts.map(({ id, memberAccountIds }) => [id, memberAccountIds])).toEqual(
+        onGitLabCom.map(({ id }) => [`gitlab-source:${id}`, undefined])
+      )
+    })
     it('lists fewer than five sources the viewer is granted one by one, as each searches its own group exactly', async () => {
       mocks.granting.mockResolvedValue(new Set(['source-a', 'source-c', 'source-k', 'source-l']))
 

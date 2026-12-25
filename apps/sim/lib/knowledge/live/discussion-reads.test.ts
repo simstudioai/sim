@@ -369,6 +369,37 @@ describe('Drive discussion reads', () => {
     expect(content).toMatch(/rate limit/i)
   })
 
+  it.each(['folder', 'shortcut'])(
+    'leaves the comment read out of a %s, which holds no discussion of its own',
+    async (kind) => {
+      const api: NativeClient = {
+        text,
+        bytes,
+        async json(path) {
+          if (path.endsWith('/comments'))
+            throw new NativeSearchError('unavailable', 'Provider request failed (404).', 404)
+          return { ...DRIVE_FILE, mimeType: `application/vnd.google-apps.${kind}` }
+        },
+      }
+      const { content } = await readDrive(api, 'doc')
+      expect(content).not.toMatch(/incomplete|Drive comments/i)
+    }
+  )
+
+  it('ends a coverage note from a provider message with one period', async () => {
+    const api: NativeClient = {
+      text,
+      bytes,
+      async json(path) {
+        if (path.endsWith('/comments'))
+          throw new NativeSearchError('unavailable', 'Provider request failed (500).', 500)
+        return DRIVE_FILE
+      },
+    }
+    const { content } = await readDrive(api, 'doc')
+    expect(content).toContain('Provider request failed (500). Open the source')
+  })
+
   it('degrades a failed comment request to partial coverage', async () => {
     const api: NativeClient = {
       text,
