@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { FeatureFlagName } from '@/lib/core/config/feature-flags'
+import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
 import { MODEL_VENDOR_IDS } from '@/lib/permission-groups/model-vendors'
 import { isOAuthAppOrigin, OAUTH_APP_IDS } from '@/lib/permission-groups/oauth-apps'
 
@@ -629,10 +630,40 @@ export const PERMISSION_GROUP_FIELDS = {
     category: 'Credentials & Access',
     hint: "Prevent Chat from filling logins members saved in Sim's desktop browser.",
   }),
+  allowedSearchSources: allowlist(z.enum(LIVE_SEARCH_PROVIDER_IDS), 'capability', {
+    limited:
+      'Sim Search sources are limited to effectiveConfig.allowedSearchSources. Only the default group and grants that apply everywhere decide them.',
+    empty: 'No Sim Search sources are allowed.',
+  }),
 } satisfies Record<string, PermissionGroupField>
 
 export type PermissionGroupFields = typeof PERMISSION_GROUP_FIELDS
 export type PermissionGroupConfigKey = keyof PermissionGroupFields
+
+const ORGANIZATION_LEVEL_KEYS: ReadonlySet<PermissionGroupConfigKey> = new Set([
+  'allowSearchApi',
+  'allowedSearchSources',
+])
+
+/**
+ * Whether only the default group and grants that apply everywhere decide `key`, inside a workspace
+ * too. Features declare it as their `scope`; no other kind of field has one. OAuth apps are not one:
+ * a workspace's own group limits them there as well.
+ */
+export function isOrganizationLevelKey(key: PermissionGroupConfigKey): boolean {
+  const field = PERMISSION_GROUP_FIELDS[key]
+  return 'feature' in field
+    ? field.feature.scope === 'organization'
+    : ORGANIZATION_LEVEL_KEYS.has(key)
+}
+
+/** Whether two values of one setting are the same. A list's order does not count. */
+export function sameSetting(before: unknown, after: unknown): boolean {
+  if (!Array.isArray(before) || !Array.isArray(after)) return before === after
+  const members = new Set(before)
+  const others = new Set(after)
+  return members.size === others.size && [...members].every((member) => others.has(member))
+}
 
 export type PermissionGroupRestrictionKey = {
   [K in PermissionGroupConfigKey]: PermissionGroupFields[K]['enforcement'] extends

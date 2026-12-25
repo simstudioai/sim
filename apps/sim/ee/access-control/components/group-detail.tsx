@@ -28,12 +28,13 @@ import {
   validateAccessRequestTarget,
 } from '@/lib/access-requests/targets'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { LIVE_SEARCH_SOURCE_TYPES } from '@/lib/knowledge/live/source-catalog'
 import {
   isFeatureInertForGroup,
   PLATFORM_CATEGORY_ORDER,
   PLATFORM_FEATURES,
 } from '@/lib/permission-groups/features'
-import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { type PermissionGroupConfig, sameSetting } from '@/lib/permission-groups/fields'
 import { resolveAgentDefaultModel } from '@/lib/permission-groups/model-access'
 import {
   groupSearchParam,
@@ -64,6 +65,7 @@ import {
   ProviderRow,
 } from '@/ee/access-control/components/permission-rows'
 import { ProjectIssueRestrictions } from '@/ee/access-control/components/project-issue-restrictions'
+import { SearchSourceAllowlist } from '@/ee/access-control/components/search-source-allowlist'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
 import {
   CHAT_DEPLOY_AUTH_TYPE_OPTIONS,
@@ -124,6 +126,18 @@ function StatusFilterChip({ value, onChange }: StatusFilterChipProps) {
       matchTriggerWidth={false}
       className='w-[140px] shrink-0 max-sm:min-w-0 max-sm:flex-1'
     />
+  )
+}
+
+/** The settings of `after` that differ from `before`. A list's order does not count. */
+function changedSettings(
+  before: PermissionGroupConfig,
+  after: PermissionGroupConfig
+): Partial<PermissionGroupConfig> {
+  return Object.fromEntries(
+    Object.entries(after).filter(
+      ([key, value]) => !sameSetting(before[key as keyof PermissionGroupConfig], value)
+    )
   )
 }
 
@@ -296,6 +310,15 @@ export function GroupDetail({
     statusFilter === 'all' &&
     'search api'.includes(searchTerm.trim().toLowerCase())
 
+  /** Like the Search API, only a grant can give a source, and only the default group limits them. */
+  const matchesSearchSources =
+    viewingGroup.isDefault &&
+    statusFilter === 'all' &&
+    [
+      'sim search sources',
+      ...LIVE_SEARCH_SOURCE_TYPES.map(([, { name }]) => name.toLowerCase()),
+    ].some((label) => label.includes(searchTerm.trim().toLowerCase()))
+
   const platformCategories = useMemo(() => {
     const categories: Record<string, (typeof PLATFORM_FEATURES)[number][]> = {}
     for (const feature of filteredPlatformFeatures) {
@@ -318,19 +341,8 @@ export function GroupDetail({
     }))
   }, [platformCategories])
 
-  const hasConfigChanges = (Object.keys(editingConfig) as (keyof PermissionGroupConfig)[]).some(
-    (key) => {
-      const saved = viewingGroup.config[key]
-      const edited = editingConfig[key]
-      if (!Array.isArray(saved) || !Array.isArray(edited)) return saved !== edited
-      const savedMembers = new Set(saved)
-      const editedMembers = new Set(edited)
-      return (
-        savedMembers.size !== editedMembers.size ||
-        [...savedMembers].some((member) => !editedMembers.has(member))
-      )
-    }
-  )
+  const changedConfig = changedSettings(viewingGroup.config, editingConfig)
+  const hasConfigChanges = Object.keys(changedConfig).length > 0
 
   // Both buffers are seeded trimmed and compared against a trimmed baseline. The
   // contract trims name and description on write, but a row stored before those
@@ -459,22 +471,33 @@ export function GroupDetail({
     ),
   }
 
-  /** Persists the editing buffer — name/description are only sent when they changed. */
+  /**
+   * Persists only what changed. Another admin, or the Sources page, may have saved other settings
+   * since this page opened, and sending the whole buffer would undo them.
+   */
   const handleSaveConfig = async () => {
     if (!trimmedName || !isAgentDefaultValid) return
     try {
       const result = await updatePermissionGroup.mutateAsync({
         id: viewingGroup.id,
         organizationId,
-        ...(hasConfigChanges && { config: editingConfig }),
+        ...(hasConfigChanges && {
+          config: changedConfig,
+          configBase: changedSettings(editingConfig, viewingGroup.config),
+        }),
         ...(nameChanged && { name: trimmedName }),
         ...(descriptionChanged && { description: trimmedDescription || null }),
       })
       // Reconcile from the server's copy, like the scope/default writes do, so a
       // server-side normalization can't leave the dirty check comparing against a
-      // baseline that was never persisted. Editing buffers are left alone so
-      // in-flight edits survive and correctly re-mark the form dirty.
+      // baseline that was never persisted. Edits made while saving stay in the
+      // buffers and correctly re-mark the form dirty; every other setting takes
+      // the saved value, so a later save can't send back an older one.
       const saved = result.permissionGroup
+      setEditingConfig((current) => ({
+        ...saved.config,
+        ...changedSettings(editingConfig, current),
+      }))
       setViewingGroup((prev) => ({
         ...prev,
         config: saved.config,
@@ -843,11 +866,13 @@ export function GroupDetail({
                 Organization-wide settings are in the default group.
               </p>
             )}
-            {platformCategorySections.length === 0 && !matchesSearchApi && (
-              <SettingsEmptyState variant='inline'>
-                No features match your filters.
-              </SettingsEmptyState>
-            )}
+            {platformCategorySections.length === 0 &&
+              !matchesSearchApi &&
+              !matchesSearchSources && (
+                <SettingsEmptyState variant='inline'>
+                  No features match your filters.
+                </SettingsEmptyState>
+              )}
             {platformCategorySections.map(({ category, features }) => (
               <SettingsSection
                 key={category}
@@ -884,6 +909,28 @@ export function GroupDetail({
                     }
                   />
                 </div>
+              </SettingsSection>
+            )}
+            {matchesSearchSources && (
+              <SettingsSection
+                label={
+                  <span className='flex items-center gap-2'>
+                    Sim Search sources
+                    <Info label='About Sim Search sources'>
+                      Everyone can use a checked source once it is added in Sources. Any other
+                      source needs a grant that applies everywhere. People who lose a source keep
+                      their connected accounts. To disconnect them too, limit the source in Sources
+                      instead.
+                    </Info>
+                  </span>
+                }
+              >
+                <SearchSourceAllowlist
+                  value={editingConfig.allowedSearchSources}
+                  onChange={(allowedSearchSources) =>
+                    setEditingConfig((previous) => ({ ...previous, allowedSearchSources }))
+                  }
+                />
               </SettingsSection>
             )}
             <ProjectIssueRestrictions

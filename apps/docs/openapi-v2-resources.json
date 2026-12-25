@@ -7657,7 +7657,8 @@
                             "invitationApproval": "none",
                             "disableBrowserTelemetry": false,
                             "allowSearchApi": false,
-                            "disableBrowserSavedLogins": false
+                            "disableBrowserSavedLogins": false,
+                            "allowedSearchSources": null
                           },
                           "isDefault": false,
                           "workspaceIds": ["workspace-123"],
@@ -7824,7 +7825,8 @@
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
                           "allowSearchApi": false,
-                          "disableBrowserSavedLogins": false
+                          "disableBrowserSavedLogins": false,
+                          "allowedSearchSources": null
                         },
                         "isDefault": false,
                         "workspaceIds": ["workspace-123"],
@@ -7991,7 +7993,8 @@
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
                           "allowSearchApi": false,
-                          "disableBrowserSavedLogins": false
+                          "disableBrowserSavedLogins": false,
+                          "allowedSearchSources": null
                         },
                         "isDefault": false,
                         "workspaceIds": ["workspace-123"],
@@ -8166,7 +8169,8 @@
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
                           "allowSearchApi": false,
-                          "disableBrowserSavedLogins": false
+                          "disableBrowserSavedLogins": false,
+                          "allowedSearchSources": null
                         },
                         "isDefault": false,
                         "workspaceIds": ["workspace-123"],
@@ -16546,6 +16550,7 @@
                 "model",
                 "tool",
                 "knowledge_connector",
+                "search_source",
                 "file_share_auth",
                 "chat_deploy_auth",
                 "usage_limit",
@@ -17252,6 +17257,7 @@
                 "model",
                 "tool",
                 "knowledge_connector",
+                "search_source",
                 "file_share_auth",
                 "chat_deploy_auth",
                 "usage_limit",
@@ -19798,12 +19804,12 @@
             "name": "item",
             "in": "query",
             "required": true,
-            "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin.",
+            "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`. `api:search`, `oauth_app:` and `search_source:` items need a grant that applies everywhere.",
             "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 1024,
-              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin."
+              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`. `api:search`, `oauth_app:` and `search_source:` items need a grant that applies everywhere."
             }
           },
           {
@@ -20010,6 +20016,7 @@
                             "key": "allowSearchApi",
                             "value": true,
                             "source": "grant",
+                            "groupName": "Basic Access",
                             "grants": [
                               {
                                 "grantId": "grant-123",
@@ -28324,6 +28331,43 @@
               "disableBrowserSavedLogins": {
                 "type": "boolean",
                 "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
+              },
+              "allowedSearchSources": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "google_drive",
+                        "gmail",
+                        "google_meet",
+                        "zoom",
+                        "google_calendar",
+                        "slack",
+                        "jira",
+                        "confluence",
+                        "github",
+                        "jama",
+                        "flow",
+                        "gitlab",
+                        "linear",
+                        "airtable",
+                        "lucid",
+                        "hex",
+                        "hubspot",
+                        "fireflies",
+                        "granola",
+                        "notion",
+                        "coda"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Sim Search sources are limited to this list. Only the default group and grants that apply everywhere decide them. Null permits every value; an empty list permits none."
               }
             },
             "required": [
@@ -28378,7 +28422,8 @@
               "invitationApproval",
               "disableBrowserTelemetry",
               "allowSearchApi",
-              "disableBrowserSavedLogins"
+              "disableBrowserSavedLogins",
+              "allowedSearchSources"
             ],
             "additionalProperties": false,
             "description": "Resolved group settings. True disables a boolean capability, except `allowSearchApi`, which it grants; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
@@ -28513,7 +28558,8 @@
                   "invitationApproval": "none",
                   "disableBrowserTelemetry": false,
                   "allowSearchApi": false,
-                  "disableBrowserSavedLogins": false
+                  "disableBrowserSavedLogins": false,
+                  "allowedSearchSources": null
                 },
                 "isDefault": false,
                 "workspaceIds": ["workspace-123"],
@@ -28597,7 +28643,8 @@
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
                 "allowSearchApi": false,
-                "disableBrowserSavedLogins": false
+                "disableBrowserSavedLogins": false,
+                "allowedSearchSources": null
               },
               "isDefault": false,
               "workspaceIds": ["workspace-123"],
@@ -28959,6 +29006,43 @@
               "disableBrowserSavedLogins": {
                 "type": "boolean",
                 "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
+              },
+              "allowedSearchSources": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "google_drive",
+                        "gmail",
+                        "google_meet",
+                        "zoom",
+                        "google_calendar",
+                        "slack",
+                        "jira",
+                        "confluence",
+                        "github",
+                        "jama",
+                        "flow",
+                        "gitlab",
+                        "linear",
+                        "airtable",
+                        "lucid",
+                        "hex",
+                        "hubspot",
+                        "fireflies",
+                        "granola",
+                        "notion",
+                        "coda"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Sim Search sources are limited to this list. Only the default group and grants that apply everywhere decide them. Null permits every value; an empty list permits none."
               }
             },
             "additionalProperties": false,
@@ -29060,7 +29144,8 @@
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
                 "allowSearchApi": false,
-                "disableBrowserSavedLogins": false
+                "disableBrowserSavedLogins": false,
+                "allowedSearchSources": null
               },
               "isDefault": false,
               "workspaceIds": ["workspace-123"],
@@ -29142,7 +29227,8 @@
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
                 "allowSearchApi": false,
-                "disableBrowserSavedLogins": false
+                "disableBrowserSavedLogins": false,
+                "allowedSearchSources": null
               },
               "isDefault": false,
               "workspaceIds": ["workspace-123"],
@@ -29511,6 +29597,43 @@
               "disableBrowserSavedLogins": {
                 "type": "boolean",
                 "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
+              },
+              "allowedSearchSources": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "google_drive",
+                        "gmail",
+                        "google_meet",
+                        "zoom",
+                        "google_calendar",
+                        "slack",
+                        "jira",
+                        "confluence",
+                        "github",
+                        "jama",
+                        "flow",
+                        "gitlab",
+                        "linear",
+                        "airtable",
+                        "lucid",
+                        "hex",
+                        "hubspot",
+                        "fireflies",
+                        "granola",
+                        "notion",
+                        "coda"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Sim Search sources are limited to this list. Only the default group and grants that apply everywhere decide them. Null permits every value; an empty list permits none."
               }
             },
             "additionalProperties": false,
@@ -36227,6 +36350,43 @@
                   "disableBrowserSavedLogins": {
                     "type": "boolean",
                     "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
+                  },
+                  "allowedSearchSources": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "google_drive",
+                            "gmail",
+                            "google_meet",
+                            "zoom",
+                            "google_calendar",
+                            "slack",
+                            "jira",
+                            "confluence",
+                            "github",
+                            "jama",
+                            "flow",
+                            "gitlab",
+                            "linear",
+                            "airtable",
+                            "lucid",
+                            "hex",
+                            "hubspot",
+                            "fireflies",
+                            "granola",
+                            "notion",
+                            "coda"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Sim Search sources are limited to this list. Only the default group and grants that apply everywhere decide them. Null permits every value; an empty list permits none."
                   }
                 },
                 "required": [
@@ -36281,7 +36441,8 @@
                   "invitationApproval",
                   "disableBrowserTelemetry",
                   "allowSearchApi",
-                  "disableBrowserSavedLogins"
+                  "disableBrowserSavedLogins",
+                  "allowedSearchSources"
                 ],
                 "additionalProperties": false
               },
@@ -37631,6 +37792,45 @@
                 "properties": {
                   "kind": {
                     "type": "string",
+                    "const": "search_source",
+                    "description": "Kind of access being requested."
+                  },
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "google_drive",
+                      "gmail",
+                      "google_meet",
+                      "zoom",
+                      "google_calendar",
+                      "slack",
+                      "jira",
+                      "confluence",
+                      "github",
+                      "jama",
+                      "flow",
+                      "gitlab",
+                      "linear",
+                      "airtable",
+                      "lucid",
+                      "hex",
+                      "hubspot",
+                      "fireflies",
+                      "granola",
+                      "notion",
+                      "coda"
+                    ],
+                    "description": "Sim Search source to request."
+                  }
+                },
+                "required": ["kind", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
                     "const": "file_share_auth",
                     "description": "Kind of access being requested."
                   },
@@ -37965,6 +38165,45 @@
                     "minLength": 1,
                     "maxLength": 512,
                     "description": "Identifier returned by access discovery."
+                  }
+                },
+                "required": ["kind", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "search_source",
+                    "description": "Kind of access being requested."
+                  },
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "google_drive",
+                      "gmail",
+                      "google_meet",
+                      "zoom",
+                      "google_calendar",
+                      "slack",
+                      "jira",
+                      "confluence",
+                      "github",
+                      "jama",
+                      "flow",
+                      "gitlab",
+                      "linear",
+                      "airtable",
+                      "lucid",
+                      "hex",
+                      "hubspot",
+                      "fireflies",
+                      "granola",
+                      "notion",
+                      "coda"
+                    ],
+                    "description": "Sim Search source to request."
                   }
                 },
                 "required": ["kind", "id"],
@@ -38529,6 +38768,45 @@
                 "properties": {
                   "kind": {
                     "type": "string",
+                    "const": "search_source",
+                    "description": "Kind of access being requested."
+                  },
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "google_drive",
+                      "gmail",
+                      "google_meet",
+                      "zoom",
+                      "google_calendar",
+                      "slack",
+                      "jira",
+                      "confluence",
+                      "github",
+                      "jama",
+                      "flow",
+                      "gitlab",
+                      "linear",
+                      "airtable",
+                      "lucid",
+                      "hex",
+                      "hubspot",
+                      "fireflies",
+                      "granola",
+                      "notion",
+                      "coda"
+                    ],
+                    "description": "Sim Search source to request."
+                  }
+                },
+                "required": ["kind", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
                     "const": "file_share_auth",
                     "description": "Kind of access being requested."
                   },
@@ -39012,6 +39290,45 @@
                 "properties": {
                   "kind": {
                     "type": "string",
+                    "const": "search_source",
+                    "description": "Kind of access being requested."
+                  },
+                  "id": {
+                    "type": "string",
+                    "enum": [
+                      "google_drive",
+                      "gmail",
+                      "google_meet",
+                      "zoom",
+                      "google_calendar",
+                      "slack",
+                      "jira",
+                      "confluence",
+                      "github",
+                      "jama",
+                      "flow",
+                      "gitlab",
+                      "linear",
+                      "airtable",
+                      "lucid",
+                      "hex",
+                      "hubspot",
+                      "fireflies",
+                      "granola",
+                      "notion",
+                      "coda"
+                    ],
+                    "description": "Sim Search source to request."
+                  }
+                },
+                "required": ["kind", "id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
                     "const": "file_share_auth",
                     "description": "Kind of access being requested."
                   },
@@ -39449,6 +39766,45 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "search_source",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "google_drive",
+                          "gmail",
+                          "google_meet",
+                          "zoom",
+                          "google_calendar",
+                          "slack",
+                          "jira",
+                          "confluence",
+                          "github",
+                          "jama",
+                          "flow",
+                          "gitlab",
+                          "linear",
+                          "airtable",
+                          "lucid",
+                          "hex",
+                          "hubspot",
+                          "fireflies",
+                          "granola",
+                          "notion",
+                          "coda"
+                        ],
+                        "description": "Sim Search source to request."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "file_share_auth",
                         "description": "Kind of access being requested."
                       },
@@ -39750,7 +40106,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "type": "object",
@@ -39805,7 +40161,8 @@
                     "allowedOAuthApps",
                     "deniedModelVendors",
                     "disableBrowserTelemetry",
-                    "disableBrowserSavedLogins"
+                    "disableBrowserSavedLogins",
+                    "allowedSearchSources"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -40279,6 +40636,45 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "search_source",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "google_drive",
+                          "gmail",
+                          "google_meet",
+                          "zoom",
+                          "google_calendar",
+                          "slack",
+                          "jira",
+                          "confluence",
+                          "github",
+                          "jama",
+                          "flow",
+                          "gitlab",
+                          "linear",
+                          "airtable",
+                          "lucid",
+                          "hex",
+                          "hubspot",
+                          "fireflies",
+                          "granola",
+                          "notion",
+                          "coda"
+                        ],
+                        "description": "Sim Search source to request."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "file_share_auth",
                         "description": "Kind of access being requested."
                       },
@@ -40580,7 +40976,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "type": "object",
@@ -40635,7 +41031,8 @@
                     "allowedOAuthApps",
                     "deniedModelVendors",
                     "disableBrowserTelemetry",
-                    "disableBrowserSavedLogins"
+                    "disableBrowserSavedLogins",
+                    "allowedSearchSources"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -40982,6 +41379,45 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "search_source",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "google_drive",
+                          "gmail",
+                          "google_meet",
+                          "zoom",
+                          "google_calendar",
+                          "slack",
+                          "jira",
+                          "confluence",
+                          "github",
+                          "jama",
+                          "flow",
+                          "gitlab",
+                          "linear",
+                          "airtable",
+                          "lucid",
+                          "hex",
+                          "hubspot",
+                          "fireflies",
+                          "granola",
+                          "notion",
+                          "coda"
+                        ],
+                        "description": "Sim Search source to request."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "file_share_auth",
                         "description": "Kind of access being requested."
                       },
@@ -41283,7 +41719,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "type": "object",
@@ -41338,7 +41774,8 @@
                     "allowedOAuthApps",
                     "deniedModelVendors",
                     "disableBrowserTelemetry",
-                    "disableBrowserSavedLogins"
+                    "disableBrowserSavedLogins",
+                    "allowedSearchSources"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -41737,6 +42174,45 @@
                     "properties": {
                       "kind": {
                         "type": "string",
+                        "const": "search_source",
+                        "description": "Kind of access being requested."
+                      },
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "google_drive",
+                          "gmail",
+                          "google_meet",
+                          "zoom",
+                          "google_calendar",
+                          "slack",
+                          "jira",
+                          "confluence",
+                          "github",
+                          "jama",
+                          "flow",
+                          "gitlab",
+                          "linear",
+                          "airtable",
+                          "lucid",
+                          "hex",
+                          "hubspot",
+                          "fireflies",
+                          "granola",
+                          "notion",
+                          "coda"
+                        ],
+                        "description": "Sim Search source to request."
+                      }
+                    },
+                    "required": ["kind", "id"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
                         "const": "file_share_auth",
                         "description": "Kind of access being requested."
                       },
@@ -42038,7 +42514,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "type": "object",
@@ -42093,7 +42569,8 @@
                     "allowedOAuthApps",
                     "deniedModelVendors",
                     "disableBrowserTelemetry",
-                    "disableBrowserSavedLogins"
+                    "disableBrowserSavedLogins",
+                    "allowedSearchSources"
                   ],
                   "description": "Permission restriction changed by approval."
                 },
@@ -43130,7 +43607,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1024,
-              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin."
+              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`. `api:search`, `oauth_app:` and `search_source:` items need a grant that applies everywhere."
             },
             "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own."
           },
@@ -43349,7 +43826,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1024,
-              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin."
+              "description": "An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`. `api:search`, `oauth_app:` and `search_source:` items need a grant that applies everywhere."
             },
             "description": "Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own."
           },
@@ -44076,7 +44553,8 @@
                     "invitationApproval",
                     "disableBrowserTelemetry",
                     "allowSearchApi",
-                    "disableBrowserSavedLogins"
+                    "disableBrowserSavedLogins",
+                    "allowedSearchSources"
                   ],
                   "description": "The permission group setting."
                 },
@@ -44104,6 +44582,17 @@
                   "type": "string",
                   "enum": ["group", "grant", "none"],
                   "description": "`grant` when a grant changed it, `group` when the group decided it, `none` when no group governs."
+                },
+                "groupName": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The permission group the setting is read from; null when none governs it. An organization-level setting, such as `allowedSearchSources`, is always read from the default group."
                 },
                 "grants": {
                   "type": "array",
@@ -44149,7 +44638,7 @@
                   "description": "The grants that changed it."
                 }
               },
-              "required": ["key", "value", "source", "grants"],
+              "required": ["key", "value", "source", "groupName", "grants"],
               "additionalProperties": false
             },
             "description": "Every setting, with its value and what decided it."
@@ -44258,6 +44747,7 @@
                   "key": "allowSearchApi",
                   "value": true,
                   "source": "grant",
+                  "groupName": "Basic Access",
                   "grants": [
                     {
                       "grantId": "grant-123",

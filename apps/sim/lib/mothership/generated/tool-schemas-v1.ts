@@ -4482,6 +4482,10 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
               type: 'string',
               const: 'approve',
             },
+            {
+              type: 'string',
+              const: 'audience',
+            },
           ],
         },
         cursor: {
@@ -4492,7 +4496,7 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
         },
         connectorType: {
           description:
-            'Required for action: setup, approve. Only used for action: list, setup, approve. Omit for other actions.',
+            'Required for action: setup, approve, audience. Only used for action: list, setup, approve, audience. Omit for other actions.',
           anyOf: [
             {
               type: 'string',
@@ -4528,6 +4532,24 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
           description:
             'Required for action: approve. Only used for action: approve. Omit for other actions.',
           type: 'boolean',
+        },
+        audience: {
+          description:
+            'Required for action: audience. Only used for action: approve, audience. Omit for other actions.',
+          anyOf: [
+            {
+              description:
+                'Only with approved: true. Who can use the source: everyone, or granted for only people with a grant that applies everywhere. Omitted, it stays as it was, which for a new source is usually everyone.',
+              type: 'string',
+              enum: ['everyone', 'granted'],
+            },
+            {
+              type: 'string',
+              enum: ['everyone', 'granted'],
+              description:
+                'Who can use a source that is already on: everyone, or granted for only people with a grant that applies everywhere.',
+            },
+          ],
         },
       },
       required: ['action'],

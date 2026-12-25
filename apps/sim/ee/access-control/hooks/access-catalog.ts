@@ -3,6 +3,7 @@
 import { useMemo } from 'react'
 import { createAccessRequestCatalog } from '@/lib/access-requests/targets'
 import type { ShareAuthType } from '@/lib/api/contracts/public-shares'
+import { LIVE_SEARCH_SOURCE_TYPES } from '@/lib/knowledge/live/source-catalog'
 import { isAccessControlAllowlistRow } from '@/lib/permission-groups/block-access'
 import { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import { getAllBlocks } from '@/blocks'
@@ -141,6 +142,7 @@ export function useAccessItemCatalog() {
           id: value,
           label,
         })),
+        searchSources: LIVE_SEARCH_SOURCE_TYPES.map(([id, { name }]) => ({ id, label: name })),
       }),
     [allBlocks, allProviderIds, modelVendors, publicTools]
   )

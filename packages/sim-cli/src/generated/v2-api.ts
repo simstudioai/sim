@@ -2227,6 +2227,31 @@ type CancelOrganizationAccessRequestResponseRef0 = {
         id: string
       }
     | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
+      }
+    | {
         kind: 'file_share_auth'
         id: 'public' | 'password' | 'email' | 'sso'
       }
@@ -2626,6 +2651,31 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -4147,6 +4197,31 @@ export type CreateOrganizationAccessRequestBody = {
         id: string
       }
     | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
+      }
+    | {
         kind: 'file_share_auth'
         id: 'public' | 'password' | 'email' | 'sso'
       }
@@ -4238,6 +4313,31 @@ type CreateOrganizationAccessRequestResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -4506,6 +4606,29 @@ export type CreatePermissionGroupBody = {
     disableBrowserTelemetry?: boolean
     allowSearchApi?: boolean
     disableBrowserSavedLogins?: boolean
+    allowedSearchSources?: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4597,6 +4720,29 @@ type CreatePermissionGroupResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
+    allowedSearchSources: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   }
   isDefault: boolean
   workspaceIds: Array<string>
@@ -6050,6 +6196,31 @@ export type CreateWorkspaceAccessRequestBody = {
         id: string
       }
     | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
+      }
+    | {
         kind: 'file_share_auth'
         id: 'public' | 'password' | 'email' | 'sso'
       }
@@ -6141,6 +6312,31 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -7169,6 +7365,7 @@ export type DiscoverOrganizationAccessRequestsQuery = {
     | 'model'
     | 'tool'
     | 'knowledge_connector'
+    | 'search_source'
     | 'file_share_auth'
     | 'chat_deploy_auth'
     | 'usage_limit'
@@ -7246,6 +7443,31 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
         id: string
       }
     | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
+      }
+    | {
         kind: 'file_share_auth'
         id: 'public' | 'password' | 'email' | 'sso'
       }
@@ -7287,6 +7509,7 @@ export type DiscoverWorkspaceAccessRequestsQuery = {
     | 'model'
     | 'tool'
     | 'knowledge_connector'
+    | 'search_source'
     | 'file_share_auth'
     | 'chat_deploy_auth'
     | 'usage_limit'
@@ -7362,6 +7585,31 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -8961,8 +9209,10 @@ type GetMemberEffectiveAccessResponseRef0 = {
       | 'disableBrowserTelemetry'
       | 'allowSearchApi'
       | 'disableBrowserSavedLogins'
+      | 'allowedSearchSources'
     value: boolean | Array<string> | string | null
     source: 'group' | 'grant' | 'none'
+    groupName: string | null
     grants: Array<{
       grantId: string
       grantName: string
@@ -9403,6 +9653,29 @@ type GetPermissionGroupResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
+    allowedSearchSources: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   }
   isDefault: boolean
   workspaceIds: Array<string>
@@ -12000,6 +12273,29 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
+    allowedSearchSources: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   } | null
   entitled: boolean
   organizationId: string | null
@@ -13686,6 +13982,31 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
         id: string
       }
     | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
+      }
+    | {
         kind: 'file_share_auth'
         id: 'public' | 'password' | 'email' | 'sso'
       }
@@ -13820,6 +14141,31 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -13957,6 +14303,31 @@ type ListOrganizationAccessRequestsResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -14471,6 +14842,29 @@ type ListPermissionGroupsResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
+    allowedSearchSources: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   }
   isDefault: boolean
   workspaceIds: Array<string>
@@ -17043,6 +17437,31 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
           id: string
         }
       | {
+          kind: 'search_source'
+          id:
+            | 'google_drive'
+            | 'gmail'
+            | 'google_meet'
+            | 'zoom'
+            | 'google_calendar'
+            | 'slack'
+            | 'jira'
+            | 'confluence'
+            | 'github'
+            | 'jama'
+            | 'flow'
+            | 'gitlab'
+            | 'linear'
+            | 'airtable'
+            | 'lucid'
+            | 'hex'
+            | 'hubspot'
+            | 'fireflies'
+            | 'granola'
+            | 'notion'
+            | 'coda'
+        }
+      | {
           kind: 'file_share_auth'
           id: 'public' | 'password' | 'email' | 'sso'
         }
@@ -17142,6 +17561,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'deniedModelVendors'
       | 'disableBrowserTelemetry'
       | 'disableBrowserSavedLogins'
+      | 'allowedSearchSources'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17250,6 +17670,31 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
           id: string
         }
       | {
+          kind: 'search_source'
+          id:
+            | 'google_drive'
+            | 'gmail'
+            | 'google_meet'
+            | 'zoom'
+            | 'google_calendar'
+            | 'slack'
+            | 'jira'
+            | 'confluence'
+            | 'github'
+            | 'jama'
+            | 'flow'
+            | 'gitlab'
+            | 'linear'
+            | 'airtable'
+            | 'lucid'
+            | 'hex'
+            | 'hubspot'
+            | 'fireflies'
+            | 'granola'
+            | 'notion'
+            | 'coda'
+        }
+      | {
           kind: 'file_share_auth'
           id: 'public' | 'password' | 'email' | 'sso'
         }
@@ -17349,6 +17794,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'deniedModelVendors'
       | 'disableBrowserTelemetry'
       | 'disableBrowserSavedLogins'
+      | 'allowedSearchSources'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17437,6 +17883,31 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
           id: string
         }
       | {
+          kind: 'search_source'
+          id:
+            | 'google_drive'
+            | 'gmail'
+            | 'google_meet'
+            | 'zoom'
+            | 'google_calendar'
+            | 'slack'
+            | 'jira'
+            | 'confluence'
+            | 'github'
+            | 'jama'
+            | 'flow'
+            | 'gitlab'
+            | 'linear'
+            | 'airtable'
+            | 'lucid'
+            | 'hex'
+            | 'hubspot'
+            | 'fireflies'
+            | 'granola'
+            | 'notion'
+            | 'coda'
+        }
+      | {
           kind: 'file_share_auth'
           id: 'public' | 'password' | 'email' | 'sso'
         }
@@ -17536,6 +18007,7 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
       | 'deniedModelVendors'
       | 'disableBrowserTelemetry'
       | 'disableBrowserSavedLogins'
+      | 'allowedSearchSources'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17633,6 +18105,31 @@ type PreviewOrganizationAccessRequestResponseRef3 = {
           id: string
         }
       | {
+          kind: 'search_source'
+          id:
+            | 'google_drive'
+            | 'gmail'
+            | 'google_meet'
+            | 'zoom'
+            | 'google_calendar'
+            | 'slack'
+            | 'jira'
+            | 'confluence'
+            | 'github'
+            | 'jama'
+            | 'flow'
+            | 'gitlab'
+            | 'linear'
+            | 'airtable'
+            | 'lucid'
+            | 'hex'
+            | 'hubspot'
+            | 'fireflies'
+            | 'granola'
+            | 'notion'
+            | 'coda'
+        }
+      | {
           kind: 'file_share_auth'
           id: 'public' | 'password' | 'email' | 'sso'
         }
@@ -17732,6 +18229,7 @@ type PreviewOrganizationAccessRequestResponseRef3 = {
       | 'deniedModelVendors'
       | 'disableBrowserTelemetry'
       | 'disableBrowserSavedLogins'
+      | 'allowedSearchSources'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -19590,6 +20088,31 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
     | {
         kind: 'knowledge_connector'
         id: string
+      }
+    | {
+        kind: 'search_source'
+        id:
+          | 'google_drive'
+          | 'gmail'
+          | 'google_meet'
+          | 'zoom'
+          | 'google_calendar'
+          | 'slack'
+          | 'jira'
+          | 'confluence'
+          | 'github'
+          | 'jama'
+          | 'flow'
+          | 'gitlab'
+          | 'linear'
+          | 'airtable'
+          | 'lucid'
+          | 'hex'
+          | 'hubspot'
+          | 'fireflies'
+          | 'granola'
+          | 'notion'
+          | 'coda'
       }
     | {
         kind: 'file_share_auth'
@@ -21883,6 +22406,29 @@ export type UpdatePermissionGroupBody = {
     disableBrowserTelemetry?: boolean
     allowSearchApi?: boolean
     disableBrowserSavedLogins?: boolean
+    allowedSearchSources?: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -21974,6 +22520,29 @@ type UpdatePermissionGroupResponseRef0 = {
     disableBrowserTelemetry: boolean
     allowSearchApi: boolean
     disableBrowserSavedLogins: boolean
+    allowedSearchSources: Array<
+      | 'google_drive'
+      | 'gmail'
+      | 'google_meet'
+      | 'zoom'
+      | 'google_calendar'
+      | 'slack'
+      | 'jira'
+      | 'confluence'
+      | 'github'
+      | 'jama'
+      | 'flow'
+      | 'gitlab'
+      | 'linear'
+      | 'airtable'
+      | 'lucid'
+      | 'hex'
+      | 'hubspot'
+      | 'fireflies'
+      | 'granola'
+      | 'notion'
+      | 'coda'
+    > | null
   }
   isDefault: boolean
   workspaceIds: Array<string>
@@ -26036,6 +26605,7 @@ export const V2_OPERATIONS = {
           'model',
           'tool',
           'knowledge_connector',
+          'search_source',
           'file_share_auth',
           'chat_deploy_auth',
           'usage_limit',
@@ -26102,6 +26672,7 @@ export const V2_OPERATIONS = {
           'model',
           'tool',
           'knowledge_connector',
+          'search_source',
           'file_share_auth',
           'chat_deploy_auth',
           'usage_limit',
@@ -27941,7 +28512,7 @@ export const V2_OPERATIONS = {
         kind: 'string',
         required: true,
         describe:
-          'An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, or `oauth_app:` and an OAuth app name or HTTPS origin.',
+          'An item key from the access-request catalog, such as `feature:hideApiKeysTab`, `integration:slack_v2`, `provider:anthropic`, `model:gpt-5`, `tool:slack_message`, `knowledge_connector:notion`, `file_share_auth:password`, or `chat_deploy_auth:sso`; or `api:search` for Search API, `oauth_app:` and an OAuth app name or HTTPS origin, or `search_source:` and a Sim Search source, such as `search_source:coda`. `api:search`, `oauth_app:` and `search_source:` items need a grant that applies everywhere.',
       },
       workspaceId: {
         kind: 'string',

@@ -1,11 +1,20 @@
 import { db } from '@sim/db'
-import { permissions, project, resourcePolicy, workspace } from '@sim/db/schema'
+import {
+  credentialGroup,
+  organizationSearchIntegration,
+  permissionGroup,
+  permissions,
+  project,
+  resourcePolicy,
+  workspace,
+} from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { toArray, toRecord } from '@sim/utils/object'
-import { eq, inArray } from 'drizzle-orm'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { and, eq, inArray } from 'drizzle-orm'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   chatId,
+  credentialId,
   docsCredentialId,
   groupId,
   jiraCredentialId,
@@ -13,6 +22,7 @@ import {
   ownerId,
   registerToolPermissionsFixture,
   salesforceCredentialId,
+  secondCredentialId,
 } from '@/lib/assistant-actions/tool-permissions.test-helpers'
 import { requireOrganizationAccountsWorkspaceAccess } from '@/lib/credential-groups/application/organization-workspace-access'
 import { buildOrganizationAccountAccessPolicy } from '@/lib/credential-groups/application/workspace-access-policy'
@@ -47,6 +57,7 @@ describe('organization account workspace access in the chat inventory', () => {
   /** Allowed for every account, but the person is not a member. */
   const foreignWorkspaceId = generateId()
   const policyId = generateId()
+  const defaultGroupId = generateId()
 
   const setPolicy = async (grants: OrganizationAccountWorkspaceGrant[]) => {
     await db.delete(resourcePolicy).where(eq(resourcePolicy.id, policyId))
@@ -173,7 +184,64 @@ describe('organization account workspace access in the chat inventory', () => {
     expect(agent.find((account) => account.credentialId === jiraCredentialId)).toMatchObject({
       workspaceIds: [allowedWorkspaceId, refusedWorkspaceId].sort(),
     })
-    expect(accountIds(agent).sort()).toEqual(accountIds(await inventory()).sort())
+    /** Gmail is not a Search source here, so only an agent turn is offered those accounts. */
+    expect(accountIds(agent).sort()).toEqual(
+      [...accountIds(await inventory()), credentialId, secondCredentialId].sort()
+    )
+  })
+
+  describe.each([
+    [
+      'limited to people with a grant',
+      () =>
+        db.insert(permissionGroup).values({
+          id: defaultGroupId,
+          organizationId,
+          name: 'Everyone',
+          createdBy: ownerId,
+          isDefault: true,
+          config: { allowedSearchSources: [] },
+        }),
+    ],
+    [
+      'removed',
+      () =>
+        db
+          .update(organizationSearchIntegration)
+          .set({ approved: false })
+          .where(
+            and(
+              eq(organizationSearchIntegration.organizationId, organizationId),
+              eq(organizationSearchIntegration.connectorType, 'jira')
+            )
+          ),
+    ],
+  ])('when the Search source is %s', (_case, withhold) => {
+    beforeEach(async () => {
+      await setPolicy([{ workspaceId: allowedWorkspaceId, access: { mode: 'all' } }])
+      await withhold()
+    })
+
+    afterEach(async () => {
+      await db.delete(permissionGroup).where(eq(permissionGroup.id, defaultGroupId))
+      await db
+        .update(credentialGroup)
+        .set({ status: 'active' })
+        .where(eq(credentialGroup.id, groupId))
+    })
+
+    it('still offers an agent turn the account, and not the Assistant', async () => {
+      expect(accountIds(await inventory('workspace'))).toContain(jiraCredentialId)
+      expect(accountIds(await inventory())).not.toContain(jiraCredentialId)
+    })
+
+    it('offers an agent turn nothing once the account group is disabled', async () => {
+      await db
+        .update(credentialGroup)
+        .set({ status: 'disabled' })
+        .where(eq(credentialGroup.id, groupId))
+      expect(await inventory('workspace')).toEqual([])
+    })
   })
 
   it('lets an allowed workspace use the account and tells a refused one how to get access', async () => {

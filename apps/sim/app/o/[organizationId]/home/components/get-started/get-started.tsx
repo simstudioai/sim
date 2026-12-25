@@ -6,6 +6,7 @@ import { ArrowRight } from '@sim/emcn/icons'
 import { HomeSection } from '@/components/home/home-section'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { OAUTH_SEARCH_READ_SCOPE, oauthScopeSatisfies } from '@/lib/auth/oauth-provider'
+import { isSearchIntegrationUsable } from '@/lib/credential-groups/member-integrations'
 import {
   liveSearchProviderForCredential,
   supportsLiveSearchMode,
@@ -95,9 +96,7 @@ export function GetStarted() {
       page.apps.some((app) => oauthScopeSatisfies(app.scopes, OAUTH_SEARCH_READ_SCOPE))
     ) ?? false
   const approvedProviders = new Set(
-    integrations
-      ?.filter((integration) => integration.approved && integration.available !== false)
-      .map((integration) => integration.connectorType)
+    integrations?.filter(isSearchIntegrationUsable).map((integration) => integration.connectorType)
   )
   const readyOptions = new Set(
     accounts?.credentialGroup?.options
@@ -146,9 +145,7 @@ export function GetStarted() {
       hasSearchConnection ||
       integrations?.some(
         (integration) =>
-          integration.approved &&
-          integration.available !== false &&
-          integration.configuredServiceSource
+          isSearchIntegrationUsable(integration) && integration.configuredServiceSource
       )
     ),
     'connect-sim-search': hasSearchAuthorization,

@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Checkbox, ChipConfirmModal, ChipModalError, ChipModalField } from '@sim/emcn'
+import { Checkbox, ChipConfirmModal, ChipModalError, ChipModalField, toast } from '@sim/emcn'
 import { LIVE_SEARCH_SOURCE_TYPES } from '@/lib/knowledge/live/source-catalog'
 import {
   LIVE_SEARCH_PROVIDER_CATALOG,
@@ -25,15 +25,23 @@ function accountNames(type: LiveSearchProviderId, name: string): string {
     : name
 }
 
-interface RemoveSourceModalProps {
+interface LoseSourceModalProps {
+  /** `remove` turns the source off for everyone; `limit` leaves it to people with a grant. */
+  action: 'remove' | 'limit'
   organizationId: string
   type: LiveSearchProviderId
   onClose: () => void
 }
 
-export function RemoveSourceModal({ organizationId, type, onClose }: RemoveSourceModalProps) {
-  const accounts = useSearchIntegrationAccounts(organizationId, type)
-  const remove = useUpdateSearchIntegration()
+/** Confirms a change that takes a source away from people, and offers to disconnect their accounts. */
+export function LoseSourceModal({ action, organizationId, type, onClose }: LoseSourceModalProps) {
+  const limiting = action === 'limit'
+  const accounts = useSearchIntegrationAccounts(
+    organizationId,
+    type,
+    limiting ? 'without_grant' : 'everyone'
+  )
+  const update = useUpdateSearchIntegration()
   const [disconnectAccounts, setDisconnectAccounts] = useState(false)
   const disconnectId = useId()
   const name = LIVE_SEARCH_SOURCE_TYPES.find(([source]) => source === type)?.[1].name ?? type
@@ -44,29 +52,37 @@ export function RemoveSourceModal({ organizationId, type, onClose }: RemoveSourc
   return (
     <ChipConfirmModal
       open
+      defaultAction='none'
       onOpenChange={(open) => {
-        if (!open && !remove.isPending) onClose()
+        if (!open && !update.isPending) onClose()
       }}
-      title={`Remove ${name} source?`}
+      title={limiting ? `Limit ${name} to people with a grant?` : `Remove ${name} source?`}
       text={
         people > 0
-          ? `${people === 1 ? '1 person has' : `${people.toLocaleString()} people have`} connected ${connected}. They won't be able to search ${connected === name ? 'it' : name}.`
-          : 'Members will no longer be able to search this source.'
+          ? `${people.toLocaleString()} ${people === 1 ? 'person' : 'people'}${limiting ? ' without a grant' : ''} ${people === 1 ? 'has' : 'have'} connected ${connected}. They won't be able to search ${connected === name ? 'it' : name}.`
+          : limiting
+            ? "People without a grant won't be able to search this source."
+            : 'Members will no longer be able to search this source.'
       }
       confirm={{
-        label: 'Remove source',
-        variant: 'destructive',
-        pending: remove.isPending,
+        label: limiting ? 'Limit source' : 'Remove source',
+        variant: limiting ? 'primary' : 'destructive',
+        pending: update.isPending,
         disabled: accounts.isPending,
         onClick: () =>
-          remove.mutate(
+          update.mutate(
             {
               organizationId,
               connectorType: type,
-              approved: false,
+              ...(limiting ? { approved: true, audience: 'granted' } : { approved: false }),
               ...(offersDisconnect && disconnectAccounts && { disconnectAccounts }),
             },
-            { onSuccess: onClose }
+            {
+              onSuccess: () => {
+                onClose()
+                if (limiting) toast.success('Source settings saved')
+              },
+            }
           ),
       }}
     >
@@ -77,7 +93,7 @@ export function RemoveSourceModal({ organizationId, type, onClose }: RemoveSourc
               id={disconnectId}
               className='mt-0.5'
               checked={disconnectAccounts}
-              disabled={remove.isPending}
+              disabled={update.isPending}
               onCheckedChange={(checked) => setDisconnectAccounts(checked === true)}
             />
             <label htmlFor={disconnectId}>
@@ -88,7 +104,7 @@ export function RemoveSourceModal({ organizationId, type, onClose }: RemoveSourc
         </ChipModalField>
       )}
       <ChipModalError>
-        {remove.error?.message ??
+        {update.error?.message ??
           (accounts.isLoadingError
             ? 'Could not check who has connected this source. Connected accounts will stay connected.'
             : undefined)}

@@ -17,7 +17,10 @@ import {
 import { Plus } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
-import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
+import type {
+  SearchIntegrationApproval,
+  SearchSourceAudience,
+} from '@/lib/api/contracts/knowledge/search-integrations'
 import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
 import {
   searchSetupParam,
@@ -31,6 +34,10 @@ import {
 } from '@/lib/knowledge/live/policy-schema'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
+import {
+  SearchSourceAudienceField,
+  useSearchSourceAudiences,
+} from '@/ee/sim-search/components/integrations/source-audience'
 import { useUpdateSearchIntegration } from '@/ee/sim-search/hooks/search-integrations'
 import { useSearchSources } from '@/hooks/queries/kb/connectors'
 
@@ -53,6 +60,10 @@ export function LiveSearchPolicyModal({
   )
   const [sourceId, setSourceId] = useState(integration.policy?.sourceId ?? '')
   const [error, setError] = useState('')
+  const audiences = useSearchSourceAudiences()
+  const choosesAudience = audiences.offered && !integration.approved
+  const [audience, setAudience] = useState<SearchSourceAudience | null>(null)
+  const saveDisabled = update.isPending || (choosesAudience && audience === null)
   const supportsServiceAccount = LIVE_SEARCH_SERVICE_PROVIDERS.includes(provider)
   const needsServiceSetup =
     accessMode === 'service_account' &&
@@ -79,7 +90,13 @@ export function LiveSearchPolicyModal({
       })
       setError('')
       update.mutate(
-        { organizationId, connectorType: provider, approved: true, policy },
+        {
+          organizationId,
+          connectorType: provider,
+          approved: true,
+          policy,
+          ...(audience && { audience }),
+        },
         {
           onSuccess: () => {
             onClose()
@@ -145,6 +162,13 @@ export function LiveSearchPolicyModal({
               <p className='text-small text-[var(--text-body)]'>Member accounts</p>
             )}
           </ChipModalField>
+          {choosesAudience && (
+            <SearchSourceAudienceField
+              value={audience}
+              onChange={setAudience}
+              disabled={update.isPending}
+            />
+          )}
           {accessMode === 'service_account' &&
             (provider === 'gitlab' || provider === 'github' ? (
               <ChipModalField
@@ -168,6 +192,7 @@ export function LiveSearchPolicyModal({
                 canManage={integration.approved}
                 onAdd={() => save(true)}
                 disabled={update.isPending}
+                addDisabled={saveDisabled}
               />
             ))}
           <ChipModalError>{error || update.error?.message}</ChipModalError>
@@ -186,7 +211,7 @@ export function LiveSearchPolicyModal({
                   : 'Add connection'
               : 'Save settings',
           onClick: () => save(),
-          disabled: update.isPending,
+          disabled: saveDisabled,
         }}
       />
     </ChipModal>
@@ -201,6 +226,8 @@ interface ServiceAccountSourceProps {
   canManage: boolean
   onAdd: () => void
   disabled: boolean
+  /** Adding saves the source first, so it waits for the same choices as saving. */
+  addDisabled: boolean
 }
 
 function ServiceAccountSource({
@@ -211,6 +238,7 @@ function ServiceAccountSource({
   canManage,
   onAdd,
   disabled,
+  addDisabled,
 }: ServiceAccountSourceProps) {
   const sources = useSearchSources(
     { kind: 'organization', organizationId },
@@ -269,7 +297,7 @@ function ServiceAccountSource({
                 Edit connection
               </ChipLink>
             )}
-            <Chip leftIcon={Plus} disabled={disabled} onClick={onAdd}>
+            <Chip leftIcon={Plus} disabled={addDisabled} onClick={onAdd}>
               Add connection
             </Chip>
           </div>

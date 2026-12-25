@@ -20,6 +20,7 @@ const ITEM_KIND_LABELS: Record<AccessItem['kind'], string> = {
   chat_deploy_auth: 'Chat deployment',
   api: 'API',
   oauth_app: 'OAuth app',
+  search_source: 'Search source',
 }
 
 interface GrantItemDescription {

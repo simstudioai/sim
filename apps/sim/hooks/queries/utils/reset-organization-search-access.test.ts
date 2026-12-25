@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { expect, it, vi } from 'vitest'
 import type { WorkspaceKnowledgeSearchResult } from '@/lib/api/contracts/knowledge/search'
 import { resourceScopeKey } from '@/lib/core/resource-scope'
+import { invalidateAccessViews } from '@/hooks/queries/utils/access-grant-keys'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { resetOrganizationSearchAccess } from '@/hooks/queries/utils/reset-organization-search-access'
 
@@ -75,4 +76,18 @@ it('cancels an in-flight search so its late result cannot restore disconnected c
   } finally {
     client.clear()
   }
+})
+
+it('drops results read through a source when access changes, so a failed refetch leaves none', () => {
+  const client = new QueryClient()
+  const key = knowledgeKeys.search(
+    resourceScopeKey({ kind: 'organization', organizationId: 'org-1' }),
+    'private content'
+  )
+  client.setQueryData(key, [])
+  client.setQueryData(knowledgeKeys.document('kb-1', 'document-1'), { content: 'private' })
+  invalidateAccessViews(client)
+  expect(client.getQueryData(key)).toBeUndefined()
+  expect(client.getQueryData(knowledgeKeys.document('kb-1', 'document-1'))).toBeUndefined()
+  client.clear()
 })

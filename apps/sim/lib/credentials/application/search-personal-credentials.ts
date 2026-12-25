@@ -28,12 +28,13 @@ import { TokenServiceAccountValidationError } from '@/lib/credentials/token-serv
 import { normalizeFlowOrigin, normalizeFlowWorkspaceId } from '@/lib/flow/client'
 import { normalizeJamaInstanceUrl } from '@/lib/jama/client'
 import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
-import {
-  listOrganizationSearchApprovals,
-  lockOrganizationSearchApproval,
-  requireOrganizationSearchApproval,
-} from '@/lib/knowledge/search/integration-policy'
+import { lockOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
 import { SAVED_MEMBER_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
+import {
+  listUsableSearchSources,
+  requireUsableSearchSource,
+  searchViewer,
+} from '@/lib/knowledge/search/source-access'
 
 const searchPersonalCredentialOperations = {
   save: defineOrganizationOperation({
@@ -78,7 +79,8 @@ export const saveSearchPersonalCredential: OperationUseCase<
       throw new OrchestrationError('not_found', 'Connected accounts are not available')
     }
     const provider = input.providerId === 'jama-service-account' ? 'jama' : 'flow'
-    await requireOrganizationSearchApproval(context.organizationId, provider)
+    const viewer = searchViewer(principal)
+    await requireUsableSearchSource(context.organizationId, viewer, provider)
     if (
       !(await isSearchProviderEnabled(provider, {
         kind: 'organization',
@@ -136,9 +138,12 @@ export const saveSearchPersonalCredential: OperationUseCase<
         forShare: true,
       })
       if (
-        (await listOrganizationSearchApprovals(context.organizationId, tx)).get(provider) !== true
+        (await listUsableSearchSources(context.organizationId, viewer, tx)).get(provider) !== true
       ) {
-        throw new OrchestrationError('forbidden', 'This Search integration is no longer approved')
+        throw new OrchestrationError(
+          'forbidden',
+          'This Search integration is no longer available to you'
+        )
       }
       const [person] = await tx
         .select({ email: user.email, verified: user.emailVerified })

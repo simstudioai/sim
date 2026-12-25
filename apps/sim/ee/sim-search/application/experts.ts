@@ -1,4 +1,3 @@
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { normalizeEmail } from '@sim/utils/string'
 import type { z } from 'zod'
 import type {
@@ -19,7 +18,7 @@ import {
   searchLiveKnowledge,
 } from '@/lib/knowledge/live/application'
 import { safeContent } from '@/lib/knowledge/live/candidates'
-import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
+import { listUsableSearchSources, searchViewer } from '@/lib/knowledge/search/source-access'
 import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
 import { canLookUpPeople, personFacts } from '@/lib/people/directory-lookup'
 import { type DirectoryIdentity, resolveDirectoryIdentities } from '@/lib/people/repository'
@@ -139,7 +138,8 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
     resolveKnowledgeOrganizationContext(input),
   async execute({ principal, input, request }) {
     // actorless-unsupported: experts come from the person's own connected sources; a workflow run without a person is refused before it gets an organization principal.
-    const userId = requirePrincipalSubjectUserId(principal)
+    const viewer = searchViewer(principal)
+    const { userId } = viewer
     /**
      * Accounted up front, as live search is: the evidence carries no stored provenance and is
      * projected through the result registry, and directory profiles are read under People's rules.
@@ -147,7 +147,7 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
     await admitContent(principal, [])
     const items: LiveContributionItem[] = []
     const canBrowseDirectory = canLookUpPeople(principal, input.organizationId)
-    const [search, approvals, connected, callerEmail] = await Promise.all([
+    const [search, usable, connected, callerEmail] = await Promise.all([
       searchLiveKnowledge.execute({
         principal,
         input: {
@@ -166,8 +166,8 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
         },
         request,
       }),
-      listOrganizationSearchApprovals(input.organizationId),
-      listLiveAccounts({ organizationId: input.organizationId }, userId),
+      listUsableSearchSources(input.organizationId, viewer),
+      listLiveAccounts({ organizationId: input.organizationId }, viewer),
       getUserEmailById(userId).then(normalizeEmail),
     ])
 
@@ -251,7 +251,7 @@ export const searchExperts = defineAuthorizedKnowledgeUseCase({
         sourceStatus(account, input.organizationId)
       ),
       ...notConnectedSources({
-        approvals,
+        usable,
         /** A source the search reached is connected even if its account listing changed since. */
         connected: [...connected, ...(search.live?.accounts ?? [])],
         organizationId: input.organizationId,

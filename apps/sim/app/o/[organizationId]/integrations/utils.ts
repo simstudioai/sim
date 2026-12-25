@@ -2,6 +2,10 @@ import type { MemberIntegration } from '@/lib/credential-groups/member-integrati
 
 export function memberIntegrationStatus(entry: MemberIntegration) {
   if (entry.managed) return 'Organization managed'
+  if (entry.requestableSource && entry.description)
+    return entry.accounts.some((account) => account.status !== 'needs_reauth')
+      ? `Connected · ${entry.description}`
+      : entry.description
   if (!entry.ready) return entry.description ?? 'Checking availability'
   if (
     entry.accounts.some(

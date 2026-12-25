@@ -1,4 +1,3 @@
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { credentialGroup, user } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
@@ -27,7 +26,7 @@ import {
   liveSearchSavedMemberProvider,
 } from '@/lib/knowledge/live/source-catalog'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
-import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
+import { listUsableSearchSources, searchViewer } from '@/lib/knowledge/search/source-access'
 
 export interface ListPersonalSearchIntegrationsInput {
   organizationId: string
@@ -41,7 +40,8 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
   resolveContext: ({ input }: { input: ListPersonalSearchIntegrationsInput }) =>
     resolveKnowledgeOrganizationContext(input),
   async execute({ principal, input, context }) {
-    const userId = requirePrincipalSubjectUserId(principal)
+    const searcher = searchViewer(principal)
+    const { userId } = searcher
     const [viewer] = await db
       .select({ emailVerified: user.emailVerified })
       .from(user)
@@ -50,10 +50,16 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
     if (!viewer) throw new OrchestrationError('forbidden', 'The current person is unavailable')
     const scope = { kind: 'organization', organizationId: context.organizationId } as const
     if (!(await isScopedCredentialGroupsAvailable(scope)))
-      return { completedCredentialId: null, connections: [], available: [], nextCursor: null }
-    const [group, approvals, assistant, providerCatalog] = await Promise.all([
+      return {
+        completedCredentialId: null,
+        connections: [],
+        available: [],
+        configuredAccountIds: [],
+        nextCursor: null,
+      }
+    const [group, usable, assistant, providerCatalog] = await Promise.all([
       getOrganizationAccountsGroup(context.organizationId),
-      listOrganizationSearchApprovals(context.organizationId),
+      listUsableSearchSources(context.organizationId, searcher),
       loadAssistantIntegrationTools({ organizationId: context.organizationId, userId }),
       listCredentialProviderCatalog(principal, context),
     ])
@@ -64,6 +70,7 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
           matching: eq(credentialGroup.id, group.id),
         })
       : []
+    const configuredAccountIds: string[] = []
     const connections = (group?.options ?? []).flatMap((option) => {
       const connector = SEARCH_CONNECTORS.find(
         (entry) => findCredentialGroupProviderFromProviderId(entry.providerId) === option.provider
@@ -77,13 +84,12 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
         (input.connectorType && connectorType !== input.connectorType)
       )
         return []
-      const ready = Boolean(
+      const configured =
         viewer.emailVerified &&
         group?.status === 'active' &&
         option.status === 'active' &&
-        option.configurationStatus === 'ready' &&
-        (!source || approvals.get(source))
-      )
+        option.configurationStatus === 'ready'
+      const ready = configured && (!source || usable.get(source) === true)
       const target: SearchConnectionTarget = {
         type: 'link',
         provider: option.provider,
@@ -100,6 +106,7 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
             account.status === 'active' ? ('connected' as const) : ('reconnect_needed' as const),
           action: ready ? { ...target, credentialId: account.credentialId } : null,
         }))
+      if (configured) configuredAccountIds.push(...own.map((account) => account.credentialId))
       return [
         {
           name: connector?.meta.name ?? getCredentialGroupProviderService(option.provider).name,
@@ -134,7 +141,7 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
         return []
       const ready =
         viewer.emailVerified &&
-        approvals.get(connectorType) === true &&
+        usable.get(connectorType) === true &&
         availableSavedProviders.has(providerId)
       const target: SearchConnectionTarget = {
         type: 'link',
@@ -183,6 +190,11 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
           ? [{ name: entry.name, description: entry.description, target: entry.action }]
           : []
       ),
+      /**
+       * Organization accounts whose provider setup is live, whether or not the person can search
+       * the source: a source's limit or removal leaves the account to workspace actions.
+       */
+      configuredAccountIds,
       nextCursor: null,
     }
   },

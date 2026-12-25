@@ -29,7 +29,11 @@ function canonicalItem(key: string, catalog: AccessRequestCatalog): AccessItem {
   const parsed = parseAccessItemKey(key)
   const canonical = parsed && validateAccessGrantTarget(parsed, catalog)
   if (!canonical) refuseItem(key, 'not an item a grant can give')
-  if (canonical.kind !== 'api' && canonical.kind !== 'oauth_app') {
+  if (
+    canonical.kind !== 'api' &&
+    canonical.kind !== 'oauth_app' &&
+    canonical.kind !== 'search_source'
+  ) {
     const unavailable = getAccessRequestDeploymentUnavailableReason(canonical)
     if (unavailable) refuseItem(key, unavailable)
   }
@@ -42,7 +46,7 @@ function canonicalItem(key: string, catalog: AccessRequestCatalog): AccessItem {
  * needed it. Resolution applies exactly these, so a prerequisite is never lifted silently.
  *
  * A grant limited to workspaces cannot hold an item that only takes effect outside them, such as
- * Search API or an OAuth app: it would never apply.
+ * Search API, an OAuth app or a Sim Search source: it would never apply.
  */
 export function expandAccessGrantItems(
   keys: readonly string[],

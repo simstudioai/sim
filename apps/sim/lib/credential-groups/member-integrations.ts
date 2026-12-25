@@ -17,6 +17,12 @@ import {
   liveSearchMemberAccountProvider,
   liveSearchSavedMemberProvider,
 } from '@/lib/knowledge/live/source-catalog'
+import {
+  isLiveSearchProviderId,
+  type LiveSearchProviderId,
+} from '@/lib/knowledge/search/live-provider-catalog'
+
+const SEARCH_ACCESS_NEEDED = "You don't have access in Sim Search"
 
 const SEARCH_ACCOUNT_PROVIDERS = new Set([
   'slack',
@@ -63,6 +69,8 @@ export interface MemberIntegration {
     | { savedProviderId: 'jama-service-account' | 'flow-service-account' }
   ready: boolean
   managed?: boolean
+  /** The Search source this is for, when it is on but the viewer needs a grant to use it. */
+  requestableSource?: LiveSearchProviderId
   description?: string
 }
 
@@ -70,6 +78,21 @@ type MemberIntegrationAccount =
   | NonNullable<OrganizationAccountsSettings['viewerAccounts']>[number]
   | NonNullable<OrganizationAccountsSettings['viewerMcpAccounts']>[number]
   | NonNullable<OrganizationAccountsSettings['viewerSavedAccounts']>[number]
+
+/** Whether the viewer can use a source: on for the organization, and not withheld from them. */
+export function isSearchIntegrationUsable(
+  integration: SearchIntegrationStatus | undefined
+): boolean {
+  return integration?.approved === true && !integration.withheld && integration.available !== false
+}
+
+function requestableSourceOf(
+  source: string | undefined,
+  integration: SearchIntegrationStatus | undefined
+): LiveSearchProviderId | undefined {
+  if (integration?.available === false) return undefined
+  return source && integration?.withheld && isLiveSearchProviderId(source) ? source : undefined
+}
 
 /** One member inventory, preserving native grant and managed MCP server identities. */
 export function memberIntegrationEntries(
@@ -97,7 +120,7 @@ export function memberIntegrationEntries(
         (account) => account.providerId === savedProviderId
       )
       const approval = approvals.get(provider)
-      const ready = approval?.approved === true && approval.available !== false
+      const ready = isSearchIntegrationUsable(approval)
       if (!savedAccounts.length && !ready) continue
       entries.push({
         id: `source:${provider}`,
@@ -106,6 +129,7 @@ export function memberIntegrationEntries(
         icon: meta.icon,
         accounts: savedAccounts,
         ready,
+        requestableSource: requestableSourceOf(provider, approval),
         permissionAccountIds: [],
         reconnectAccountIds: ready ? savedAccounts.map((account) => account.credentialId) : [],
         connectionTarget:
@@ -118,7 +142,9 @@ export function memberIntegrationEntries(
             ? 'Currently unavailable'
             : ready
               ? 'Search with your own account'
-              : 'Disabled by your organization',
+              : approval?.withheld
+                ? SEARCH_ACCESS_NEEDED
+                : 'Disabled by your organization',
       })
       continue
     }
@@ -137,7 +163,7 @@ export function memberIntegrationEntries(
     const available =
       (provider !== 'hubspot' && provider !== 'zoom') ||
       data.availableMcpConnectors.includes(provider)
-    const allowed = approval?.approved === true && approval.available !== false && available
+    const allowed = isSearchIntegrationUsable(approval) && available
     if (!LIVE_SEARCH_SCOPE_FIELDS[provider] || (!accounts.length && !allowed)) continue
     const options =
       group?.options.filter(
@@ -174,17 +200,19 @@ export function memberIntegrationEntries(
         ? 'Access follows project permissions'
         : !policies
           ? undefined
-          : approval?.available === false
+          : approval?.available === false || !available
             ? 'Currently unavailable'
-            : !approval?.approved
-              ? 'Disabled by your organization'
-              : group && group.status !== 'active'
-                ? 'Connections are paused by your organization'
-                : !ready
-                  ? 'Not configured'
-                  : approval.policy?.accessMode === 'service_account'
-                    ? 'Selected resources you can access'
-                    : 'All accessible content'
+            : approval?.withheld
+              ? SEARCH_ACCESS_NEEDED
+              : !approval?.approved
+                ? 'Disabled by your organization'
+                : group && group.status !== 'active'
+                  ? 'Connections are paused by your organization'
+                  : !ready
+                    ? 'Not configured'
+                    : approval.policy?.accessMode === 'service_account'
+                      ? 'Selected resources you can access'
+                      : 'All accessible content'
     entries.push({
       id: `source:${provider}`,
       provider,
@@ -193,6 +221,7 @@ export function memberIntegrationEntries(
       accounts,
       ready,
       managed: provider === 'gitlab',
+      requestableSource: available ? requestableSourceOf(provider, approval) : undefined,
       description,
       permissionAccountIds: accounts
         .filter((account) => permissionIds.has(account.credentialId))
@@ -229,7 +258,7 @@ export function memberIntegrationEntries(
         option.configurationStatus === 'ready' &&
         providers.includes(provider) &&
         data.availableProviders.includes(provider) &&
-        (!source || (policy?.approved === true && policy.available !== false))
+        (!source || isSearchIntegrationUsable(policy))
     )
     const target = readyOptions.find(
       (option) =>
@@ -249,7 +278,10 @@ export function memberIntegrationEntries(
           ? undefined
           : readyOptions.length
             ? undefined
-            : 'Connections unavailable',
+            : policy?.withheld
+              ? SEARCH_ACCESS_NEEDED
+              : 'Connections unavailable',
+      requestableSource: requestableSourceOf(source, policy),
       connectionTarget: target ? { optionId: target.id } : undefined,
       permissionAccountIds: accounts
         .filter((account) => permissionIds.has(account.credentialId))

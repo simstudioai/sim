@@ -1,4 +1,8 @@
 import {
+  isLiveSearchProviderId,
+  type LiveSearchProviderId,
+} from '@/lib/knowledge/search/live-provider-catalog'
+import {
   type BooleanPermissionGroupConfigKey,
   PLATFORM_FEATURES,
 } from '@/lib/permission-groups/features'
@@ -16,7 +20,7 @@ import {
 
 /**
  * One setting a permission group restricts, as an access request asks for it or a grant gives it:
- * a feature, an entry of an allowlist or denylist, Search API, or an OAuth app.
+ * a feature, an entry of an allowlist or denylist, Search API, an OAuth app, or a Sim Search source.
  *
  * Every item is decided by exactly one config value, and {@link liftAccessItem} changes exactly
  * that value. Prerequisites, such as the provider a model needs, are items of their own.
@@ -27,6 +31,7 @@ export type AccessItem =
   | { kind: 'file_share_auth' | 'chat_deploy_auth'; id: (typeof FILE_SHARE_AUTH_TYPES)[number] }
   | { kind: 'api'; id: 'search' }
   | { kind: 'oauth_app'; id: string }
+  | { kind: 'search_source'; id: LiveSearchProviderId }
 
 const FEATURE_KEYS = new Set<string>(PLATFORM_FEATURES.map(({ configKey }) => configKey))
 const ID_KINDS = new Set(['integration', 'provider', 'model', 'tool', 'knowledge_connector'])
@@ -67,6 +72,7 @@ function toAccessItem(kind: string, id: string): AccessItem | null {
   }
   if (kind === 'api') return id === 'search' ? { kind, id } : null
   if (kind === 'oauth_app') return isOAuthAppId(id) || isOAuthAppOrigin(id) ? { kind, id } : null
+  if (kind === 'search_source') return isLiveSearchProviderId(id) ? { kind, id } : null
   return null
 }
 
@@ -145,6 +151,8 @@ export function isAccessItemRestricted(item: AccessItem, config: PermissionGroup
         allowlistOmits(config.allowedOAuthApps, item.id) &&
         !(isCommandLineAppId(item.id) && config.allowedOAuthApps?.includes('command-line'))
       )
+    case 'search_source':
+      return allowlistOmits(config.allowedSearchSources, item.id)
   }
 }
 
@@ -197,6 +205,9 @@ export function liftAccessItem(config: PermissionGroupConfig, item: AccessItem):
     case 'oauth_app':
       config.allowedOAuthApps = allowMember(config.allowedOAuthApps, item.id)
       return
+    case 'search_source':
+      config.allowedSearchSources = allowMember(config.allowedSearchSources, item.id)
+      return
   }
 }
 
@@ -223,5 +234,7 @@ export function accessItemConfigKey(item: AccessItem): keyof PermissionGroupConf
       return 'allowSearchApi'
     case 'oauth_app':
       return 'allowedOAuthApps'
+    case 'search_source':
+      return 'allowedSearchSources'
   }
 }

@@ -208,7 +208,7 @@ describe('organization workspace sharing administration', () => {
     mocks.accountsGroup.mockResolvedValue({
       id: 'group-1',
       status: 'active',
-      options: [{ id: 'option-1', status: 'active' }],
+      options: [{ id: 'option-1', provider: 'slack', status: 'active' }],
     })
     mocks.invite.mockResolvedValue({
       invitationLink: 'https://sim.test/credential-groups/enroll/fixture-token',
@@ -265,7 +265,7 @@ describe('organization workspace sharing administration', () => {
     mocks.accountsGroup.mockResolvedValue({
       id: 'group-1',
       status: 'active',
-      options: [{ id: 'option-1', status: 'active' }],
+      options: [{ id: 'option-1', provider: 'slack', status: 'active' }],
     })
     mocks.invite.mockRejectedValue(new OrchestrationError('forbidden', 'Enrollment revoked'))
     await expect(

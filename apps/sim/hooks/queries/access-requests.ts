@@ -26,7 +26,11 @@ import type {
   WorkspaceUsageGate,
 } from '@/lib/api/contracts/workspaces'
 import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
-import { accessGrantKeys, hasKeyPrefix } from '@/hooks/queries/utils/access-grant-keys'
+import {
+  accessGrantKeys,
+  hasKeyPrefix,
+  invalidateAccessViews,
+} from '@/hooks/queries/utils/access-grant-keys'
 import {
   ACCESS_REQUESTS_STALE_TIME,
   accessRequestKeys,
@@ -236,6 +240,7 @@ export function useResolveAccessRequest() {
       } else {
         void queryClient.invalidateQueries({ queryKey: permissionGroupKeys.all })
         void queryClient.invalidateQueries({ queryKey: accessGrantKeys.all })
+        invalidateAccessViews(queryClient)
       }
     },
   })

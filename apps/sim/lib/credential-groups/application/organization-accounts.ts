@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
-import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
+import { type Principal, resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { credentialGroup as credentialGroupTable } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import type {
@@ -7,6 +7,7 @@ import type {
   StartOrganizationAccountConnectionBody,
 } from '@/lib/api/contracts/organization-accounts'
 import { loadAssistantIntegrationTools } from '@/lib/assistant-actions/catalog'
+import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
 import type { OperationUseCase } from '@/lib/core/application/operation'
 import {
   authorizeOrganizationOperation,
@@ -32,6 +33,7 @@ import {
   listConfiguredCredentialGroupProviders,
   listConfiguredManagedMcpConnectors,
 } from '@/lib/credential-groups/provider-availability'
+import { getCredentialGroupProviderId } from '@/lib/credential-groups/providers'
 import { countNeedsReconnectByIntegration } from '@/lib/credential-groups/reconnect-counts'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { createViewerCredentialGroupEnrollment } from '@/lib/credential-groups/self-enrollment'
@@ -54,6 +56,7 @@ import {
 } from '@/lib/credential-groups/viewer-accounts'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
 import { listSavedSearchCredentials } from '@/lib/knowledge/live/accounts'
+import { requireSearchSourceNotWithheld, searchViewer } from '@/lib/knowledge/search/source-access'
 
 export const organizationAccountOperations = {
   read: defineOrganizationOperation({
@@ -104,7 +107,11 @@ export function defineOrganizationAccountsUseCase<
   R,
 >(definition: {
   operation: O
-  execute(args: { input: I; context: OrganizationMembershipContext }): Promise<R>
+  execute(args: {
+    principal: Principal
+    input: I
+    context: OrganizationMembershipContext
+  }): Promise<R>
   projectAudit?(
     result: NoInfer<R>
   ): { resourceId: string; resourceName: string; description: string } | null
@@ -131,25 +138,27 @@ export function defineOrganizationAccountsUseCase<
           await requireOrganizationAccountsSetup(context.organizationId, group.credentialGroupId)
       }
       return runWithOutboundOrganization(context.organizationId, async () => {
-        const result = await definition.execute({ input, context }).catch((error: unknown) => {
-          if (error instanceof ManagedMcpConnectorError)
-            throw new OrchestrationError(
-              error.code === 'bad_gateway' ? 'internal' : error.code,
-              error.message
-            )
-          if (error instanceof CredentialGroupEnrollmentError)
-            throw new OrchestrationError(
-              error.status === 404
-                ? 'not_found'
-                : error.status === 409
-                  ? 'conflict'
-                  : error.status === 400
-                    ? 'validation'
-                    : 'internal',
-              error.message
-            )
-          throw error
-        })
+        const result = await definition
+          .execute({ principal, input, context })
+          .catch((error: unknown) => {
+            if (error instanceof ManagedMcpConnectorError)
+              throw new OrchestrationError(
+                error.code === 'bad_gateway' ? 'internal' : error.code,
+                error.message
+              )
+            if (error instanceof CredentialGroupEnrollmentError)
+              throw new OrchestrationError(
+                error.status === 404
+                  ? 'not_found'
+                  : error.status === 409
+                    ? 'conflict'
+                    : error.status === 400
+                      ? 'validation'
+                      : 'internal',
+                error.message
+              )
+            throw error
+          })
         const audit = definition.projectAudit?.(result)
         if (audit) {
           const { actor, ...named } = resolvePrincipalAuditAttribution(principal)
@@ -285,9 +294,11 @@ export const updateOrganizationAccountsSettings = defineOrganizationAccountsUseC
 export const startOrganizationAccountConnection = defineOrganizationAccountsUseCase({
   operation: organizationAccountOperations.connect,
   async execute({
+    principal,
     input,
     context,
   }: {
+    principal: Principal
     input: OrganizationAccountsInput &
       StartOrganizationAccountConnectionBody & {
         origin?: 'integrations'
@@ -298,9 +309,20 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
     const group = await getOrganizationAccountsGroup(context.organizationId)
     if (!group || group.status !== 'active')
       throw new OrchestrationError('not_found', 'Ask an organization admin to set up this source')
+    /**
+     * Someone a Search source is withheld from cannot connect it here. Accounts a workflow asks for
+     * connect through its own invitation or workspace, which this does not limit.
+     */
+    const viewer = searchViewer(principal)
     if ('mcpServerId' in input) {
-      if (!group.mcpServers.some((server) => server.id === input.mcpServerId && server.enabled))
+      const server = group.mcpServers.find(({ id, enabled }) => id === input.mcpServerId && enabled)
+      if (!server)
         throw new OrchestrationError('not_found', 'This account provider is no longer available')
+      await requireSearchSourceNotWithheld(
+        context.organizationId,
+        viewer,
+        server.managedConnectorId
+      )
       if (input.oauthCompletionId) {
         return startViewerCredentialGroupMcpOAuth({
           organizationId: context.organizationId,
@@ -325,11 +347,13 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
         }),
       }
     }
-    if (
-      !group.options.some((option) => option.id === input.optionId && option.status === 'active')
-    ) {
+    const option = group.options.find(
+      ({ id, status }) => id === input.optionId && status === 'active'
+    )
+    if (!option)
       throw new OrchestrationError('not_found', 'This account option is no longer available')
-    }
+    const source = assistantSearchSourceForProvider(getCredentialGroupProviderId(option.provider))
+    if (source) await requireSearchSourceNotWithheld(context.organizationId, viewer, source)
     if (input.oauthCompletionId) {
       return startViewerCredentialGroupOAuth({
         organizationId: context.organizationId,

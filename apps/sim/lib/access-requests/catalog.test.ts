@@ -29,6 +29,7 @@ vi.mock('@/providers/models', () => providersModelsMock)
 vi.mock('@/blocks/display', () => ({
   getBlockDisplay: (type: string) => vi.mocked(getBlockRegistry)()[type],
 }))
+vi.mock('@/lib/knowledge/live/source-catalog', () => ({ LIVE_SEARCH_SOURCE_TYPES: [] }))
 vi.mock('@/connectors/registry', () => ({
   CONNECTOR_META_REGISTRY: {
     available: {

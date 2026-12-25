@@ -19,6 +19,8 @@ import {
   isIntegrationDeploymentAvailableForVisibility,
   isOAuthServiceDeploymentAvailable,
 } from '@/lib/integrations/availability.server'
+import { LIVE_SEARCH_SOURCE_TYPES } from '@/lib/knowledge/live/source-catalog'
+import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import { isAccessControlAllowlistRow } from '@/lib/permission-groups/block-access'
 import { listUnavailableFeatures } from '@/lib/permission-groups/feature-availability'
 import { toAccessControlAllowlist } from '@/lib/permission-groups/integration-allowlist'
@@ -150,12 +152,25 @@ export async function loadAccessRequestRegistryCatalog(
     )
     .map((connector) => ({ id: connector.id, label: connector.name }))
 
+  const searchSources =
+    !targetKind || targetKind === 'search_source'
+      ? LIVE_SEARCH_SOURCE_TYPES.map(([id, { name }]) => ({ id, label: name }))
+      : []
+  const [unavailableFeatures, searchApprovals] = await Promise.all([
+    listUnavailableFeatures(context.organizationId),
+    searchSources.length ? listOrganizationSearchApprovals(context.organizationId) : null,
+  ])
+
   return createAccessRequestCatalog({
     integrations,
     providers,
     models,
     tools: [...tools.values()],
     knowledgeConnectors,
-    unavailableFeatures: await listUnavailableFeatures(context.organizationId),
+    searchSources,
+    inactiveSearchSources: searchSources
+      .filter(({ id }) => searchApprovals?.get(id) !== true)
+      .map(({ id }) => id),
+    unavailableFeatures,
   })
 }

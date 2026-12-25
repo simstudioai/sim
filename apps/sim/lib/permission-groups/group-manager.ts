@@ -2,13 +2,19 @@ import { db } from '@sim/db'
 import { permissionGroup, permissionGroupWorkspace, project, workspace } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
+import type { SearchSourceAudience } from '@/lib/api/contracts/knowledge/search-integrations'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import type { LiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
+import { allowlistDenies } from '@/lib/permission-groups/capabilities'
 import {
   DEFAULT_PERMISSION_GROUP_CONFIG,
   parsePermissionGroupConfig,
   type PermissionGroupConfig,
+  type PermissionGroupConfigKey,
+  sameSetting,
 } from '@/lib/permission-groups/fields'
+import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { resolveAvailableAgentDefaultModel } from '@/lib/permission-groups/model-access.server'
 import {
   lockPermissionGroupRegime,
@@ -19,13 +25,38 @@ import {
   getGroupWorkspaces,
   loadGroupInOrganization,
 } from '@/lib/permission-groups/repository'
+import { resolveDefaultGroup } from '@/lib/permission-groups/resolve.server'
+import { withSearchSourceAllowed } from '@/lib/permission-groups/search-sources'
 
 export interface PermissionGroupChanges {
   name?: string
   description?: string | null
   config?: Partial<PermissionGroupConfig>
+  /** What the settings in `config` were when the edit began; the save is refused if one moved. */
+  configBase?: Partial<PermissionGroupConfig>
   isDefault?: boolean
   workspaceIds?: string[]
+}
+
+/**
+ * Refuses an edit made from a value someone else has since replaced. A list is saved whole, so
+ * writing one edited from an older copy would undo the other change.
+ */
+function assertConfigUnmoved(
+  stored: PermissionGroupConfig,
+  { config = {}, configBase = {} }: PermissionGroupChanges
+) {
+  const moved = (Object.keys(configBase) as PermissionGroupConfigKey[]).some(
+    (key) =>
+      key in config &&
+      !sameSetting(stored[key], configBase[key]) &&
+      !sameSetting(stored[key], config[key])
+  )
+  if (moved)
+    throw new OrchestrationError(
+      'conflict',
+      'Someone else changed these settings after you opened this page. Reload it, then make your change again.'
+    )
 }
 
 export async function requirePermissionGroup(
@@ -243,6 +274,8 @@ export async function updatePermissionGroupRecord(
       tx
     )
     const group = await requirePermissionGroup(organizationId, groupId, tx)
+    const storedConfig = parsePermissionGroupConfig(group.config)
+    assertConfigUnmoved(storedConfig, updates)
     if (updates.name !== undefined)
       await assertAvailableName(organizationId, updates.name, tx, groupId)
     const isDefault = updates.isDefault ?? group.isDefault
@@ -266,9 +299,7 @@ export async function updatePermissionGroupRecord(
     if (scopeProvided) await assertWorkspacesUnclaimed(organizationId, groupId, workspaceIds, tx)
     const now = new Date()
     if (updates.isDefault === true) await demoteDefault(organizationId, now, tx)
-    const config = updates.config
-      ? { ...parsePermissionGroupConfig(group.config), ...updates.config }
-      : parsePermissionGroupConfig(group.config)
+    const config = { ...storedConfig, ...updates.config }
     validateAgentDefault(config)
     const [updated] = await tx
       .update(permissionGroup)
@@ -297,11 +328,54 @@ export async function updatePermissionGroupRecord(
       group: { ...updated, config: parsePermissionGroupConfig(updated.config), workspaceIds },
       previous: {
         ...group,
-        config: parsePermissionGroupConfig(group.config),
+        config: storedConfig,
         workspaceIds: previousWorkspaceIds,
       },
     }
   })
+}
+
+/**
+ * Lets everyone use one Sim Search source, or only people with a grant, in the default group's
+ * list. Runs in the caller's transaction, so the source is never approved with the wrong audience.
+ * That transaction must already hold the organization mutation lock, as every other edit of a
+ * group's config does; the permission-group lock taken here must be its last advisory lock.
+ * Returns `null` when nothing changed.
+ */
+export async function setDefaultGroupSearchSource(
+  tx: DbTransaction,
+  organizationId: string,
+  source: LiveSearchProviderId,
+  audience: SearchSourceAudience
+) {
+  /** Only a limit needs permission groups to be active: opening a source gives what already holds without them. */
+  if (audience === 'granted') await lockPermissionGroupRegime(tx, organizationId)
+  else await acquirePermissionGroupOrgLock(tx, organizationId, { lockTimeoutAlreadyBounded: true })
+  const group = await resolveDefaultGroup(organizationId, tx)
+  if (!group) {
+    if (audience === 'everyone') return null
+    throw new OrchestrationError(
+      'validation',
+      'Set up a default permission group before limiting a source to people with a grant'
+    )
+  }
+  const current = group.config.allowedSearchSources
+  const withheld = allowlistDenies(current, source)
+  if (withheld === (audience === 'granted')) return null
+  const config: PermissionGroupConfig = {
+    ...group.config,
+    allowedSearchSources: withSearchSourceAllowed(current, source, audience === 'everyone'),
+  }
+  await tx
+    .update(permissionGroup)
+    .set({ config, updatedAt: new Date() })
+    .where(
+      and(
+        eq(permissionGroup.id, group.permissionGroupId),
+        eq(permissionGroup.organizationId, organizationId)
+      )
+    )
+  return { id: group.permissionGroupId, name: group.groupName, previous: group.config, config }
 }
 
 export async function deletePermissionGroupRecord(organizationId: string, groupId: string) {

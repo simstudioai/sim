@@ -1,4 +1,5 @@
 import type { PermissionType } from '@sim/platform-authz/predicates'
+import type { LiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
 import {
   type AccessItem,
   accessItemKey,
@@ -28,6 +29,7 @@ export type AccessRequestScope =
 export type AccessRequestTarget =
   | { kind: 'feature'; configKey: BooleanPermissionGroupConfigKey }
   | { kind: 'integration' | 'provider' | 'model' | 'tool' | 'knowledge_connector'; id: string }
+  | { kind: 'search_source'; id: LiveSearchProviderId }
   | { kind: 'file_share_auth' | 'chat_deploy_auth'; id: (typeof FILE_SHARE_AUTH_TYPES)[number] }
   | { kind: 'usage_limit'; id: 'member' }
   | { kind: 'workspace_usage_limit'; id: 'workspace' }
@@ -79,6 +81,7 @@ export const ACCESS_REQUEST_TARGET_KINDS = [
   'model',
   'tool',
   'knowledge_connector',
+  'search_source',
   'file_share_auth',
   'chat_deploy_auth',
   'usage_limit',
@@ -104,6 +107,10 @@ export interface AccessRequestCatalogInput {
   models: readonly AccessRequestModelItem[]
   tools: readonly AccessRequestToolItem[]
   knowledgeConnectors: readonly AccessRequestCatalogItem[]
+  /** Names of the Sim Search sources; a grant shows the ID of one without a name. */
+  searchSources?: readonly AccessRequestCatalogItem[]
+  /** Sources that are off for the organization, so access to one would give nothing. */
+  inactiveSearchSources?: readonly string[]
   /** Features this organization is not offered, so nobody can ask for them. */
   unavailableFeatures?: readonly BooleanPermissionGroupConfigKey[]
 }
@@ -115,6 +122,8 @@ export interface AccessRequestCatalog {
   models: ReadonlyMap<string, AccessRequestModelItem>
   tools: ReadonlyMap<string, AccessRequestToolItem>
   knowledgeConnectors: ReadonlyMap<string, AccessRequestCatalogItem>
+  searchSources: ReadonlyMap<string, AccessRequestCatalogItem>
+  inactiveSearchSources: ReadonlySet<string>
   unavailableFeatures: ReadonlySet<BooleanPermissionGroupConfigKey>
 }
 
@@ -191,6 +200,7 @@ export const LIST_FIELD_LABELS = {
   deniedModelVendors: 'Blocked model vendors',
   deniedTools: 'Blocked tools',
   allowedKnowledgeConnectors: 'Allowed knowledge base connectors',
+  allowedSearchSources: 'Allowed Sim Search sources',
   allowedFileShareAuthTypes: 'Allowed file sharing authentication',
   allowedChatDeployAuthTypes: 'Allowed chat authentication',
 } as const
@@ -217,6 +227,8 @@ export function createAccessRequestCatalog(input: AccessRequestCatalogInput): Ac
     models: indexItems(input.models, (id) => id.toLowerCase()),
     tools: indexItems(input.tools),
     knowledgeConnectors: indexItems(input.knowledgeConnectors),
+    searchSources: indexItems(input.searchSources ?? []),
+    inactiveSearchSources: new Set(input.inactiveSearchSources),
     unavailableFeatures: new Set(input.unavailableFeatures),
   }
 }
@@ -258,6 +270,10 @@ export function validateAccessRequestTarget(
     }
     case 'knowledge_connector':
       return catalog.knowledgeConnectors.has(target.id) ? { ...target } : null
+    case 'search_source':
+      return catalog.searchSources.has(target.id) && !catalog.inactiveSearchSources.has(target.id)
+        ? { ...target }
+        : null
     case 'file_share_auth':
     case 'chat_deploy_auth':
       return FILE_SHARE_AUTH_TYPES.some((authType) => authType === target.id) ? { ...target } : null
@@ -273,6 +289,10 @@ export function getAccessRequestTargetKey(target: StoredAccessRequestTarget): st
   return formatAccessKey(target.kind, target.kind === 'feature' ? target.configKey : target.id)
 }
 
+function searchSourceLabel(id: string, catalog: AccessRequestCatalog): string {
+  return `${catalog.searchSources.get(id)?.label ?? id} in Sim Search`
+}
+
 export function describeAccessRequestTarget(
   target: AccessRequestTarget,
   catalog: AccessRequestCatalog
@@ -286,6 +306,13 @@ export function describeAccessRequestTarget(
       label: feature.label,
       scope: feature.scope,
       minimumRole: WRITE_FEATURES.has(canonical.configKey) ? 'write' : 'read',
+    }
+  }
+  if (canonical.kind === 'search_source') {
+    return {
+      label: searchSourceLabel(canonical.id, catalog),
+      scope: 'organization',
+      minimumRole: 'read',
     }
   }
   if (canonical.kind === 'usage_limit') {
@@ -349,7 +376,8 @@ function requiredFeatures(
     const feature = TOOL_FEATURES.get(target.id)
     if (feature) keys.push(feature)
   }
-  if (target.kind === 'knowledge_connector') keys.push('hideKnowledgeBaseTab')
+  if (target.kind === 'knowledge_connector' || target.kind === 'search_source')
+    keys.push('hideKnowledgeBaseTab')
   if (target.kind === 'file_share_auth') keys.push('disablePublicFileSharing')
   if (target.kind === 'chat_deploy_auth') keys.push('hideDeployChatbot')
   return [...new Set(keys.flatMap((key) => [key, ...(FEATURE_PARENTS[key] ?? [])]))]
@@ -448,13 +476,14 @@ export function buildAccessRequestPolicyDelta(
 
 /**
  * Rejects an item a grant cannot give and returns its canonical form: every permission-group
- * target a request may ask for, plus Search API and OAuth apps, which only grants give.
+ * target a request may ask for, a Search source that is off included, plus Search API and OAuth
+ * apps, which only grants give.
  */
 export function validateAccessGrantTarget(
   target: AccessItem,
   catalog: AccessRequestCatalog
 ): AccessItem | null {
-  if (target.kind === 'api' || target.kind === 'oauth_app')
+  if (target.kind === 'api' || target.kind === 'oauth_app' || target.kind === 'search_source')
     return parseAccessItemKey(accessItemKey(target))
   const canonical = validateAccessRequestTarget(target, catalog)
   return canonical && canonical.kind !== 'usage_limit' && canonical.kind !== 'workspace_usage_limit'
@@ -473,6 +502,8 @@ export function describeAccessGrantTarget(
       label: isOAuthAppId(target.id) ? OAUTH_APPS[target.id].label : new URL(target.id).host,
       scope: 'organization',
     }
+  if (target.kind === 'search_source')
+    return { label: searchSourceLabel(target.id, catalog), scope: 'organization' }
   const description = describeAccessRequestTarget(target, catalog)
   return description && { label: description.label, scope: description.scope }
 }

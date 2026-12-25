@@ -6,7 +6,7 @@ import type { DbOrTx } from '@/lib/db/types'
 import { projectIntegrationToolsForViewer } from '@/lib/integrations/tool-projection'
 import { requiresScopedRetrieval } from '@/lib/knowledge/live/policy-schema'
 import { livePolicyFor, loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
-import { requireOrganizationSearchApproval } from '@/lib/knowledge/search/integration-policy'
+import { requireUsableSearchSource, type SearchViewer } from '@/lib/knowledge/search/source-access'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
 import { isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
@@ -38,11 +38,15 @@ export async function loadAssistantIntegrationTools(
   return { tools, config, providers }
 }
 
-/** Direct operations cannot bypass a Search source's administrator-defined content boundary. */
-async function requireAssistantProviderAccess(organizationId: string, providerId: string) {
+/** Direct operations cannot bypass who may use a Search source, or its administrator-defined content boundary. */
+async function requireAssistantProviderAccess(
+  organizationId: string,
+  viewer: SearchViewer,
+  providerId: string
+) {
   const source = assistantSearchSourceForProvider(providerId)
   if (!source) return
-  await requireOrganizationSearchApproval(organizationId, source)
+  await requireUsableSearchSource(organizationId, viewer, source)
   const policies = await loadLiveSearchPolicies({ organizationId })
   if (requiresScopedRetrieval(source, livePolicyFor(policies, source)))
     throw new OrchestrationError(
@@ -53,14 +57,14 @@ async function requireAssistantProviderAccess(organizationId: string, providerId
 
 /** Whether a person may use one tool through their own account: its provider, then the tool itself. */
 export async function requireAssistantToolAccess(
-  { organizationId, userId, grants }: { organizationId: string; userId: string; grants: boolean },
+  { organizationId, userId, grants }: SearchViewer & { organizationId: string },
   providerId: string,
   toolId: string
 ) {
-  await requireAssistantProviderAccess(organizationId, providerId)
   const [visibility, config] = await Promise.all([
     getBlockVisibility({ userId, orgId: organizationId }),
     getUserPermissionConfigForOrganization(organizationId, grants ? userId : null),
+    requireAssistantProviderAccess(organizationId, { userId, grants }, providerId),
   ])
   const { tools } = projectIntegrationToolsForViewer(visibility, config)
   if (!tools.some((tool) => tool.toolId === toolId))

@@ -67,6 +67,7 @@ const mockListOrganizationSearchApprovals =
   knowledgeSearchIntegrationPolicyMockFns.mockListOrganizationSearchApprovals
 
 const owner = { workspaceId: 'workspace' }
+const reader = { userId: 'reader', grants: true }
 const account = { id: 'mine', providerId: 'google-drive', displayName: 'My Drive', type: 'oauth' }
 function metadata(revokedAt: Date | null = null) {
   mockListOrganizationSearchApprovals.mockResolvedValue(new Map([['google_drive', true]]))
@@ -109,7 +110,7 @@ describe('live account discovery boundaries', () => {
         displayName: 'GitLab',
       },
     ])
-    expect(await listLiveAccounts(owner, 'reader')).toMatchObject([
+    expect(await listLiveAccounts(owner, reader)).toMatchObject([
       { id: 'gitlab-source:source', type: 'admin_source' },
     ])
   })
@@ -128,30 +129,30 @@ describe('live account discovery boundaries', () => {
     mocks.admin.mockResolvedValue([combined])
     mocks.resolveAdmin.mockImplementation(async (_owner, current) => ({ account: current }))
 
-    await expect(resolveLiveAccount(owner, 'reader', 'gitlab-source:b')).resolves.toEqual({
+    await expect(resolveLiveAccount(owner, reader, 'gitlab-source:b')).resolves.toEqual({
       account: combined,
     })
-    await expect(resolveLiveAccount(owner, 'reader', 'gitlab-source:c')).rejects.toMatchObject({
+    await expect(resolveLiveAccount(owner, reader, 'gitlab-source:c')).rejects.toMatchObject({
       status: 'unavailable',
     })
   })
   it('does not discover or decrypt admin-managed sources when GitLab is disabled', async () => {
-    await listLiveAccounts(owner, 'reader')
+    await listLiveAccounts(owner, reader)
     expect(mocks.admin).not.toHaveBeenCalled()
     expect(mocks.resolveAdmin).not.toHaveBeenCalled()
   })
   it('honors an organization provider denial even in workspace search', async () => {
     mockListOrganizationSearchApprovals.mockResolvedValue(new Map([['google_drive', false]]))
-    expect(await listLiveAccounts(owner, 'reader')).toEqual([])
+    expect(await listLiveAccounts(owner, reader)).toEqual([])
     expect(mocks.visibility).toHaveBeenCalledWith(expect.anything(), [])
   })
   it('does not expose grants hidden by the workspace sharing policy', async () => {
     mocks.visibility.mockResolvedValue([])
-    expect(await listLiveAccounts(owner, 'reader')).toEqual([])
+    expect(await listLiveAccounts(owner, reader)).toEqual([])
   })
   it('rechecks revocation before resolving or decrypting a token', async () => {
     metadata(new Date())
-    await expect(resolveLiveAccount(owner, 'reader', 'mine')).rejects.toMatchObject({
+    await expect(resolveLiveAccount(owner, reader, 'mine')).rejects.toMatchObject({
       status: 'reconnect',
     })
     expect(mocks.resolve).not.toHaveBeenCalled()
@@ -172,7 +173,7 @@ describe('live account discovery boundaries', () => {
     queueTableRows(schemaMock.credential, [])
     queueTableRows(schemaMock.credential, metadata)
     expect(
-      (await listLiveAccounts({ organizationId: 'org' }, 'reader')).map((row) => row.id)
+      (await listLiveAccounts({ organizationId: 'org' }, reader)).map((row) => row.id)
     ).toEqual(['enrolled'])
     expect(mocks.personal).not.toHaveBeenCalled()
   })
@@ -180,7 +181,7 @@ describe('live account discovery boundaries', () => {
     metadata()
     const visible = createDeferred<unknown[]>()
     mocks.visibility.mockReturnValue(visible.promise)
-    const listing = listLiveAccounts(owner, 'reader')
+    const listing = listLiveAccounts(owner, reader)
     await flushMacrotask()
     expect(dbChainMockFns.leftJoin).toHaveBeenCalled()
     visible.resolve([{ ...account, provider: 'google_drive', scopes: [] }])
@@ -195,11 +196,11 @@ describe('live account discovery boundaries', () => {
       await flushMacrotask()
       throw new Error('visibility failed')
     })
-    await expect(listLiveAccounts(owner, 'reader')).rejects.toThrow('visibility failed')
+    await expect(listLiveAccounts(owner, reader)).rejects.toThrow('visibility failed')
   })
   it('does not resolve another account even when the caller knows its ID', async () => {
     metadata()
-    await expect(resolveLiveAccount(owner, 'reader', 'someone-else')).rejects.toMatchObject({
+    await expect(resolveLiveAccount(owner, reader, 'someone-else')).rejects.toMatchObject({
       status: 'reconnect',
     })
     expect(mocks.resolve).not.toHaveBeenCalled()

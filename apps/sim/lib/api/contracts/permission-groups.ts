@@ -202,7 +202,12 @@ export const updatePermissionGroupBodySchema = z
       ),
   })
   .superRefine(refineWorkspaceScope)
-export type UpdatePermissionGroupBody = z.input<typeof updatePermissionGroupBodySchema>
+
+/** The settings page's save: it edits a copy it loaded earlier, so it says what it edited from. */
+const savePermissionGroupBodySchema = updatePermissionGroupBodySchema.safeExtend({
+  configBase: permissionGroupConfigSchema.optional(),
+})
+export type UpdatePermissionGroupBody = z.input<typeof savePermissionGroupBodySchema>
 
 const successResponseSchema = z.object({
   success: z.literal(true),
@@ -264,7 +269,7 @@ export const updatePermissionGroupContract = defineRouteContract({
   method: 'PUT',
   path: '/api/organizations/[id]/permission-groups/[groupId]',
   params: permissionGroupDetailParamsSchema,
-  body: updatePermissionGroupBodySchema,
+  body: savePermissionGroupBodySchema,
   response: {
     mode: 'json',
     schema: z.object({

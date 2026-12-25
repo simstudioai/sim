@@ -6,6 +6,7 @@ import type {
 } from '@/lib/access-requests/targets'
 import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { creditLimitSchema } from '@/lib/billing/application/usage-limit-validation'
+import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
 import { PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import {
   FILE_SHARE_AUTH_TYPES,
@@ -69,6 +70,12 @@ export const requestableAccessRequestTargetSchema = z.discriminatedUnion('kind',
     .object({
       kind: z.literal('knowledge_connector').describe('Kind of access being requested.'),
       id: targetIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('search_source').describe('Kind of access being requested.'),
+      id: z.enum(LIVE_SEARCH_PROVIDER_IDS).describe('Sim Search source to request.'),
     })
     .strict(),
   z

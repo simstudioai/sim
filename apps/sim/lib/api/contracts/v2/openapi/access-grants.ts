@@ -456,6 +456,7 @@ export const accessGrantOpenApiRoutes = [
                   key: 'allowSearchApi',
                   value: true,
                   source: 'grant',
+                  groupName: 'Basic Access',
                   grants: [
                     {
                       grantId: 'grant-123',

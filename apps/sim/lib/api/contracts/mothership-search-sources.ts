@@ -6,6 +6,7 @@ import {
 import {
   searchIntegrationApprovalSchema,
   searchIntegrationStatusSchema,
+  searchSourceAudienceSchema,
 } from '@/lib/api/contracts/knowledge/search-integrations'
 
 const connectorTypeSchema = z.string().trim().min(1).max(100)
@@ -29,6 +30,18 @@ export const organizationSearchSourcesInputSchema = z.discriminatedUnion('action
     action: z.literal('approve'),
     connectorType: connectorTypeSchema,
     approved: z.boolean(),
+    audience: searchSourceAudienceSchema
+      .optional()
+      .describe(
+        'Only with approved: true. Who can use the source: everyone, or granted for only people with a grant that applies everywhere. Omitted, it stays as it was, which for a new source is usually everyone.'
+      ),
+  }),
+  z.strictObject({
+    action: z.literal('audience'),
+    connectorType: connectorTypeSchema,
+    audience: searchSourceAudienceSchema.describe(
+      'Who can use a source that is already on: everyone, or granted for only people with a grant that applies everywhere.'
+    ),
   }),
 ])
 export type OrganizationSearchSourcesInput = z.output<typeof organizationSearchSourcesInputSchema>
@@ -48,6 +61,10 @@ export const organizationSearchSourcesOutputSchema = z.discriminatedUnion('actio
     setupUrl: z.string().max(2048),
     status: z.literal('requires_user_setup'),
   }),
-  searchIntegrationApprovalSchema.extend({ action: z.literal('approve'), changed: z.boolean() }),
+  searchIntegrationApprovalSchema.extend({
+    action: z.enum(['approve', 'audience']),
+    changed: z.boolean(),
+    audience: searchSourceAudienceSchema.optional(),
+  }),
 ])
 export type OrganizationSearchSourcesOutput = z.output<typeof organizationSearchSourcesOutputSchema>

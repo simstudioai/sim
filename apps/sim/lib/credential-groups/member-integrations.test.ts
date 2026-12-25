@@ -35,6 +35,7 @@ const settings = (viewerAccounts: unknown[], viewerMcpAccounts: unknown[] = []) 
       mcpServers: [
         { id: 'notion-server', managedConnectorId: 'notion', enabled: true },
         { id: 'lucid-server', managedConnectorId: 'lucid', enabled: true },
+        { id: 'hubspot-server', managedConnectorId: 'hubspot', enabled: true },
       ],
     },
     assistantProviders: [],
@@ -132,5 +133,41 @@ describe('a source the organization turned off', () => {
       description: 'Disabled by your organization',
       ready: false,
     })
+  })
+})
+
+describe('a source limited to people with a grant', () => {
+  const connected = [mcpAccount(1, 'notion-server')]
+  const limited = (isApproved: boolean) => [
+    { ...approved('notion', isApproved), withheld: true } as SearchIntegrationStatus,
+  ]
+
+  it.each([
+    ['member', false],
+    ['admin', true],
+  ])('offers a connected %s without one a request, not another account', (_role, isApproved) => {
+    expect(entryFor('notion', [], connected, limited(isApproved))).toMatchObject({
+      ready: false,
+      reconnectAccountIds: [],
+      requestableSource: 'notion',
+    })
+  })
+
+  it('offers no request for a source that is off or that the member can use', () => {
+    expect(
+      entryFor('notion', [], connected, [approved('notion', false)])?.requestableSource
+    ).toBeUndefined()
+    expect(entryFor('notion', [], connected)?.requestableSource).toBeUndefined()
+  })
+
+  it('offers no request while the connector the source needs is unavailable', () => {
+    const entry = entryFor(
+      'hubspot',
+      [],
+      [mcpAccount(1, 'hubspot-server')],
+      [{ ...approved('hubspot', false), withheld: true } as SearchIntegrationStatus]
+    )
+    expect(entry).toMatchObject({ ready: false, description: 'Currently unavailable' })
+    expect(entry?.requestableSource).toBeUndefined()
   })
 })

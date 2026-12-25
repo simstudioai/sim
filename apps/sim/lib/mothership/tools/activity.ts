@@ -422,6 +422,7 @@ const TOOL_ACTIVITIES: Readonly<Record<string, ActivityPhrase | OperationActivit
       providers: 'read search sources',
       setup: 'set up search sources',
       approve: 'updated search sources',
+      audience: 'updated search sources',
     },
   },
   search_workspace: { verb: 'searched', object: 'documents' },
