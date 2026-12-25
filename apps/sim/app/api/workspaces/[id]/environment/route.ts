@@ -2,9 +2,12 @@ import {
   getWorkspaceEnvironmentContract,
   removeWorkspaceEnvironmentContract,
   upsertWorkspaceEnvironmentContract,
+  type WorkspaceEnvironmentConflict,
 } from '@/lib/api/contracts/environment'
 import {
   defineInternalJsonRoute,
+  extendInternalErrorPolicy,
+  internalErrorResponse,
   internalOrchestrationErrorPolicy,
   internalRateLimits,
   internalSessionAuth,
@@ -15,6 +18,7 @@ import {
   readWorkspaceEnvironmentUseCase,
   removeWorkspaceEnvironmentUseCase,
   upsertWorkspaceEnvironmentUseCase,
+  WorkspaceSecretsAlreadySetError,
 } from '@/lib/secrets/application/use-cases'
 
 const rateLimit = internalRateLimits.none({
@@ -33,14 +37,28 @@ export const GET = defineInternalJsonRoute({
   present: (data) => ({ data }),
 })
 
-/** PUT /api/workspaces/[id]/environment - Sets several workspace secrets at once. */
+/**
+ * PUT /api/workspaces/[id]/environment - Sets several workspace secrets at once. Refused as a whole
+ * when a name in `expectUnset` already has a different value.
+ */
 export const PUT = defineInternalJsonRoute({
   contract: upsertWorkspaceEnvironmentContract,
   auth: internalSessionAuth,
   operation: secretOperations.set,
   rateLimit,
-  errorPolicy: internalOrchestrationErrorPolicy,
-  mapInput: ({ params, body }) => ({ workspaceId: params.id, variables: body.variables }),
+  errorPolicy: extendInternalErrorPolicy(internalOrchestrationErrorPolicy, (error) =>
+    error instanceof WorkspaceSecretsAlreadySetError
+      ? internalErrorResponse(409, {
+          error: error.message,
+          alreadySet: error.alreadySet,
+        } satisfies WorkspaceEnvironmentConflict)
+      : null
+  ),
+  mapInput: ({ params, body }) => ({
+    workspaceId: params.id,
+    variables: body.variables,
+    expectUnset: body.expectUnset,
+  }),
   useCase: upsertWorkspaceEnvironmentUseCase,
   onSuccess: ({ principal, input, result }) => {
     if (result.totalKeys === null) return

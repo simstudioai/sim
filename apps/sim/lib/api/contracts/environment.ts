@@ -14,6 +14,8 @@ export const workspaceEnvironmentDataSchema = z.object({
   workspace: environmentVariablesSchema.default({}),
   personal: environmentVariablesSchema.default({}),
   conflicts: z.array(z.string()).default([]),
+  /** Workspace secret names the caller can see that have a record but no value yet. */
+  unsetWorkspace: z.array(z.string()).optional(),
 })
 
 const workspaceEnvironmentParamsSchema = z.object({
@@ -23,6 +25,24 @@ const workspaceEnvironmentParamsSchema = z.object({
 const savePersonalEnvironmentBodySchema = z.object({
   variables: environmentVariablesSchema,
 })
+
+const upsertWorkspaceEnvironmentBodySchema = savePersonalEnvironmentBodySchema.extend({
+  /**
+   * Names in `variables` that the caller has not seen a value for. If any already has a different
+   * value, nothing is saved and the route answers 409 with
+   * {@link workspaceEnvironmentConflictSchema}. A name left out is replaced whatever value it has.
+   */
+  expectUnset: z.array(z.string()).optional(),
+})
+
+/** The body of the 409 that refuses a save whose `expectUnset` no longer holds. */
+export const workspaceEnvironmentConflictSchema = z.object({
+  error: z.string(),
+  /** Every `expectUnset` name that already has a different value. */
+  alreadySet: z.array(z.string()),
+})
+
+export type WorkspaceEnvironmentConflict = z.output<typeof workspaceEnvironmentConflictSchema>
 
 const removeWorkspaceEnvironmentBodySchema = z.object({
   keys: z.array(z.string()).min(1),
@@ -69,7 +89,7 @@ export const upsertWorkspaceEnvironmentContract = defineRouteContract({
   method: 'PUT',
   path: '/api/workspaces/[id]/environment',
   params: workspaceEnvironmentParamsSchema,
-  body: savePersonalEnvironmentBodySchema,
+  body: upsertWorkspaceEnvironmentBodySchema,
   response: {
     mode: 'json',
     schema: successResponseSchema,
