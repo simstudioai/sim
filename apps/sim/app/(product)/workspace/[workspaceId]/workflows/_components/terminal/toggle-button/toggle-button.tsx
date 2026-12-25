@@ -26,7 +26,7 @@ export function toggleFromHeader(onToggle: () => void) {
   return (event: MouseEvent<HTMLElement>) => {
     const target = event.target
     if (!(target instanceof Element) || !event.currentTarget.contains(target)) return
-    if (target.closest('button, a, input, [role="tab"], [role="separator"]')) return
+    if (target.closest('button, a, input, [role="separator"]')) return
     onToggle()
   }
 }

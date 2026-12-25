@@ -16,12 +16,12 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--gap-icon);
-  min-block-size: calc(var(--size-control) + 2 * var(--padding-control));
+  min-block-size: calc(var(--size-control-sm) + 2 * var(--padding-control));
   padding-inline: var(--padding-control);
   cursor: pointer;
 }
 
-.tabs {
+.views {
   display: flex;
   align-items: center;
   gap: var(--gap-item);
@@ -38,7 +38,7 @@
 /* Places the shared find bar over the top of the output. */
 .search {
   position: absolute;
-  inset-block-start: calc(var(--size-control) + 2 * var(--padding-control));
+  inset-block-start: calc(var(--size-control-sm) + 2 * var(--padding-control));
   inset-inline-end: var(--padding-control);
   z-index: var(--layer-raised);
   max-inline-size: calc(100% - var(--size-icon));

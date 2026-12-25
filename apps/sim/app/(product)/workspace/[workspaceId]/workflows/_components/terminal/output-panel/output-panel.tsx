@@ -11,7 +11,6 @@ import {
   useState,
 } from 'react'
 import { Button } from '@sim/emcn/button'
-import { ControlRow } from '@sim/emcn/button/control-row'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { ContextMenu, Menu, type MenuAction } from '@sim/emcn/menu'
 import { FindBar } from '@/components/find-bar/find-bar'
@@ -69,7 +68,7 @@ interface OutputPanelProps {
 }
 
 /**
- * The selected block's output (or input), beside the logs: Output and Input tabs, search with match
+ * The selected block's output or input, beside the logs: which of the two it shows, search with match
  * stepping, copy, the display preferences, and a context menu over the content.
  */
 export const OutputPanel = memo(function OutputPanel({
@@ -160,7 +159,7 @@ export const OutputPanel = memo(function OutputPanel({
     ...terminalActions,
   ]
 
-  const showTab = (input: boolean) => {
+  const showView = (input: boolean) => {
     if (!isExpanded) onExpand()
     onShowInput(input)
   }
@@ -178,33 +177,17 @@ export const OutputPanel = memo(function OutputPanel({
         />
       )}
       <div className={styles.header} onClick={toggleFromHeader(onToggleExpanded)}>
-        <div className={styles.tabs} role='tablist' aria-label='Block data'>
+        <div className={styles.views} role='group' aria-label='Block data'>
           {isMobile && (
             <Button label='Back to logs' iconLeft='I093' size='sm' onClick={onBackToLogs} />
           )}
-          <ControlRow
-            label='Output'
-            render={
-              <button
-                type='button'
-                role='tab'
-                aria-selected={!showInput}
-                onClick={() => showTab(false)}
-              />
-            }
-          />
+          <Button size='sm' selected={!showInput} onClick={() => showView(false)}>
+            Output
+          </Button>
           {hasInputData && (
-            <ControlRow
-              label='Input'
-              render={
-                <button
-                  type='button'
-                  role='tab'
-                  aria-selected={showInput}
-                  onClick={() => showTab(true)}
-                />
-              }
-            />
+            <Button size='sm' selected={showInput} onClick={() => showView(true)}>
+              Input
+            </Button>
           )}
         </div>
         <div className={styles.actions}>

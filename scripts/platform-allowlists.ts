@@ -1107,8 +1107,6 @@ const BACK_OWNERS: ReasonedAllowlist = {
 const TAB_OWNERS: ReasonedAllowlist = {
   [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/right-panel/right-panel.tsx`]:
     'Toolbar, Editor and Variables stay mounted while hidden, as legacy keeps their state; Tabs unmounts them',
-  [`${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/_components/terminal/output-panel/output-panel.tsx`]:
-    'Output and Input switch one shared viewer from a header that expands the panel; Tabs owns separate panels and its header',
 }
 
 /** Views with a hand-built `role='alert'` (`alert-owner`), where no EMCN owner fits the message. */

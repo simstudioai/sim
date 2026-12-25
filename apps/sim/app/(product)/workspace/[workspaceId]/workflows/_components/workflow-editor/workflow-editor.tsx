@@ -30,7 +30,7 @@ import {
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-editor/workflow-editor.module.css'
 import {
   WorkflowCommands,
-  WorkflowControls,
+  WorkflowRunControls,
   WorkflowTrail,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/workflow-header/workflow-header'
 
@@ -71,9 +71,8 @@ function EditorCommands({ workspaceId }: { workspaceId: string }) {
 }
 
 /**
- * The Workflows tab's editor: its trail, its control bar (its commands, Deploy, Run), then
- * the canvas across the pane with the right panel
- * beside it. The terminal's slot is beneath the canvas in `.stage`.
+ * The Workflows tab's editor: its trail with every command on the one line, so the canvas gets the
+ * rest of the pane, with the right panel beside it and the terminal beneath it in `.stage`.
  */
 export function WorkflowEditor({ workspaceId, workflowId }: WorkflowEditorProps) {
   const toolbarRef = useRef<ToolbarRef>(null)
@@ -98,8 +97,13 @@ export function WorkflowEditor({ workspaceId, workflowId }: WorkflowEditorProps)
           <BlockErrorChatHandoff />
           <WorkspaceRecordPage
             trail={<WorkflowTrail workspaceId={workspaceId} workflowId={workflowId} />}
-            actions={<WorkflowCommands workspaceId={workspaceId} workflowId={workflowId} />}
-            controls={<WorkflowControls workspaceId={workspaceId} workflowId={workflowId} />}
+            actions={
+              <>
+                <WorkflowCommands workspaceId={workspaceId} workflowId={workflowId} />
+                <WorkflowRunControls workspaceId={workspaceId} workflowId={workflowId} />
+              </>
+            }
+            controls={null}
             read={read}
             layout='canvas'
           >

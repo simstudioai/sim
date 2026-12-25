@@ -261,7 +261,8 @@ interface WorkspaceRecordPageProps {
   actions?: ReactNode
   /**
    * The record's control bar beneath its trail: its search and chips, then every control and action
-   * on the right. A folder's list brings its own toolbar there and passes none.
+   * on the right. A folder's list brings its own toolbar there and passes none, and so does a
+   * workflow, whose commands all stand on the trail's line.
    */
   controls: ReactNode
   /**

@@ -77,7 +77,10 @@ import { ErrorBoundary } from '@/app/(product)/_components/workspace/workflows/c
 import { CanvasMenu } from '@/app/(product)/_components/workspace/workflows/canvas-menu/canvas-menu'
 import { CommandList } from '@/app/(product)/_components/workspace/workflows/command-list/command-list'
 import { FocusBlockDeepLink } from '@/app/(product)/_components/workspace/workflows/focus-block-deep-link/focus-block-deep-link'
-import { useInvokeGlobalCommand } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
+import {
+  useInvokeGlobalCommand,
+  useRegisterGlobalCommands,
+} from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
 import { WorkflowSearchReplace } from '@/app/(product)/_components/workspace/workflows/search-replace/workflow-search-replace'
 import { WorkflowControls } from '@/app/(product)/_components/workspace/workflows/workflow-controls/workflow-controls'
 import {
@@ -91,6 +94,7 @@ import {
   clearDragHighlights,
   computeClampedPositionUpdates,
   copyBlocks,
+  createCommand,
   createLogger,
   DEFAULT_HORIZONTAL_SPACING,
   DEFAULT_VERTICAL_SPACING,
@@ -916,10 +920,13 @@ const WorkflowContent = memo(function WorkflowContent({
 
   const autoLayout = useAutoLayoutAction({
     workflowId: activeWorkflowId,
-    canMutate: effectivePermissions.canEdit,
+    canMutate: isWorkflowReady && effectivePermissions.canEdit,
     isExecuting,
     viewport: CANVAS_VIEWPORT_OPTIONS,
   })
+  useRegisterGlobalCommands(() => [
+    createCommand({ id: 'auto-layout', handler: () => void autoLayout.run() }),
+  ])
 
   const {
     isBlockMenuOpen,

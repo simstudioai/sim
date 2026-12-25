@@ -14,8 +14,8 @@ interface AutoLayoutActionInput {
 }
 
 /**
- * The one Auto layout action the canvas menu, the header menu and Shift+L share: the same guards,
- * one run at a time, and a toast when the layout fails.
+ * The one Auto layout action the canvas menu and Shift+L share: the same guards, one run at a time,
+ * and a toast when the layout fails.
  */
 export function useAutoLayoutAction({
   workflowId,

@@ -4,33 +4,26 @@ import { useCallback, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
-import { ControlBar } from '@sim/emcn-platform/control-bar'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { useShallow } from 'zustand/react/shallow'
 import { toast } from '@/lib/toast/sink'
 import { RenameDialog } from '@/app/(product)/_components/rename-dialog/rename-dialog'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
 import { recordTrail } from '@/app/(product)/_components/workspace/resource-table/list-menus'
-import { CANVAS_VIEWPORT_OPTIONS } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/workflow-canvas-constants'
 import { useRegisterGlobalCommands } from '@/app/(product)/_components/workspace/workflows/global-commands/global-commands'
 import { LAST_WORKFLOW_REASON } from '@/app/(product)/_components/workspace/workflows/workflows-route/operations'
 import { RecordButton } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { getMyAccessRequestHref } from '@/app/(product)/_lib/data/requests'
 import {
-  canDuplicateAny,
   canRunInEditor,
   createCommand,
-  createLogger,
   getWorkflowLockToggleIds,
   getWorkspaceUsageLimitAction,
   isWorkflowEffectivelyLocked,
-  useAutoLayoutAction,
   useCollaborativeWorkflow,
   useDeleteWorkflowMutation,
   useDeploymentShape,
-  useDuplicateWorkflowMutation,
   useFolderMap,
   useSession,
   useUpdateWorkflow,
@@ -46,9 +39,7 @@ import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { DeployButton } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/deploy-button/deploy-button'
 
-const logger = createLogger('WorkflowHeader')
-
-/** The list's folder parameter, where Back and a deleted workflow return to. */
+/** The list's folder parameter, where the trail and a deleted workflow return to. */
 const FOLDER_PARAM = 'folderId'
 
 /** The Workflows list, or the folder holding a workflow. */
@@ -85,10 +76,7 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
   )
 }
 
-/**
- * The commands on the workflow itself, on its trail's line for whoever can edit it: Duplicate,
- * Rename, an admin's Lock, then Delete.
- */
+/** The commands on the workflow itself, for whoever can edit it: Delete, Rename, an admin's Lock. */
 export function WorkflowCommands({ workspaceId, workflowId }: WorkflowHeaderProps) {
   const router = useRouter()
   const hrefFor = usePlatformHref()
@@ -99,10 +87,8 @@ export function WorkflowCommands({ workspaceId, workflowId }: WorkflowHeaderProp
   const workflowLocked = isWorkflowEffectivelyLocked(workflow ?? null, folders)
   const lockedReason = workflowLocked ? 'Unlock the workflow first' : undefined
   const isLast = Object.keys(workflows).length <= 1
-  const isInLockedFolder = Boolean(workflow && !canDuplicateAny([workflow], [], folders))
 
   const updateWorkflow = useUpdateWorkflow()
-  const duplicateWorkflow = useDuplicateWorkflowMutation()
   const deleteWorkflow = useDeleteWorkflowMutation()
   const { collaborativeBatchToggleLocked } = useCollaborativeWorkflow()
   const loaded = useWorkflowLoaded(workflowId)
@@ -118,39 +104,6 @@ export function WorkflowCommands({ workspaceId, workflowId }: WorkflowHeaderProp
   const [renaming, setRenaming] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
-  const duplicate = useCallback(async () => {
-    if (!workflow || !userPermissions.canEdit || duplicateWorkflow.isPending) return
-    try {
-      const result = await duplicateWorkflow.mutateAsync({
-        workspaceId,
-        sourceId: workflowId,
-        name: `${workflow.name} (Copy)`,
-        description: workflow.description,
-        folderId: workflow.folderId,
-      })
-      if (result?.id) {
-        router.push(
-          hrefFor(
-            `/workspace/${encodeURIComponent(workspaceId)}/workflows/${encodeURIComponent(result.id)}`
-          )
-        )
-      }
-    } catch (error) {
-      logger.error('Error duplicating workflow', { error })
-      toast.error(`Failed to duplicate "${workflow.name}"`, {
-        description: getErrorMessage(error, 'Try again.'),
-      })
-    }
-  }, [
-    workflow,
-    userPermissions.canEdit,
-    duplicateWorkflow,
-    workspaceId,
-    workflowId,
-    router,
-    hrefFor,
-  ])
-
   const toggleLock = () => {
     const blocks = useWorkflowStore.getState().blocks
     const allLocked = Object.values(blocks).every((block) => block.locked)
@@ -163,13 +116,12 @@ export function WorkflowCommands({ workspaceId, workflowId }: WorkflowHeaderProp
       {workflow && userPermissions.canEdit && (
         <>
           <RecordButton
-            label='Duplicate'
-            icon='duplicate'
-            disabled={duplicateWorkflow.isPending || isInLockedFolder}
-            disabledReason={
-              isInLockedFolder ? 'Unlock the containing folder to duplicate' : undefined
-            }
-            onClick={() => void duplicate()}
+            label='Delete'
+            icon='trash'
+            destructive
+            disabled={workflowLocked || isLast}
+            disabledReason={lockedReason ?? (isLast ? LAST_WORKFLOW_REASON : undefined)}
+            onClick={() => setConfirmingDelete(true)}
           />
           <RecordButton
             label='Rename'
@@ -191,14 +143,6 @@ export function WorkflowCommands({ workspaceId, workflowId }: WorkflowHeaderProp
               onClick={toggleLock}
             />
           )}
-          <RecordButton
-            label='Delete'
-            icon='trash'
-            destructive
-            disabled={workflowLocked || isLast}
-            disabledReason={lockedReason ?? (isLast ? LAST_WORKFLOW_REASON : undefined)}
-            onClick={() => setConfirmingDelete(true)}
-          />
         </>
       )}
       <RenameDialog
@@ -233,11 +177,10 @@ function useWorkflowLoaded(workflowId: string) {
 }
 
 /**
- * The editor's control bar (docs/platform-brief.md L407): auto layout, then Deploy and Run
- * (Mod+Enter) or Stop, gated by the workspace's usage limit as in legacy. Variables is a tab of the
- * panel beside the canvas, and a workflow is exported from its row in Workflows.
+ * What runs the workflow, at the end of the same line: Deploy, then Run (Mod+Enter) or Stop, gated by
+ * the workspace's usage limit as in legacy.
  */
-export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProps) {
+export function WorkflowRunControls({ workspaceId, workflowId }: WorkflowHeaderProps) {
   const router = useRouter()
   const hrefFor = usePlatformHref()
   const scope = useSurfaceScope()
@@ -251,12 +194,6 @@ export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProp
   const [requestingLimit, setRequestingLimit] = useState(false)
 
   const userPermissions = useUserPermissionsContext()
-  const { data: workflows = {} } = useWorkflowMap(workspaceId)
-  const { data: folders = {} } = useFolderMap(workspaceId)
-  const workflow = workflows[workflowId]
-  const workflowLocked = isWorkflowEffectivelyLocked(workflow ?? null, folders)
-  const canMutateWorkflow = userPermissions.canEdit && !workflowLocked
-  const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
   const loaded = useWorkflowLoaded(workflowId)
   const { handleRunWorkflow, handleCancelExecution, isExecuting } = useWorkflowExecution()
   const canRun = loaded && canRunInEditor(userPermissions)
@@ -291,13 +228,6 @@ export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProp
     handleRunWorkflow,
   ])
 
-  const autoLayout = useAutoLayoutAction({
-    workflowId: activeWorkflowId,
-    canMutate: loaded && canMutateWorkflow,
-    isExecuting,
-    viewport: CANVAS_VIEWPORT_OPTIONS,
-  })
-
   useRegisterGlobalCommands(() => [
     createCommand({
       id: 'run-workflow',
@@ -308,18 +238,10 @@ export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProp
       },
       overrides: { allowInEditable: false },
     }),
-    createCommand({ id: 'auto-layout', handler: () => void autoLayout.run() }),
   ])
 
   return (
-    <ControlBar>
-      <RecordButton
-        label='Auto layout'
-        icon='layout'
-        disabled={autoLayout.disabled}
-        disabledReason={autoLayout.disabledReason}
-        onClick={() => void autoLayout.run()}
-      />
+    <>
       <DeployButton workspaceId={workspaceId} workflowId={workflowId} />
       <Button
         iconLeft={isExecuting ? 'I035' : 'play'}
@@ -341,6 +263,6 @@ export function WorkflowControls({ workspaceId, workflowId }: WorkflowHeaderProp
           onClose={() => setRequestingLimit(false)}
         />
       )}
-    </ControlBar>
+    </>
   )
 }
