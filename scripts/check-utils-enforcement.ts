@@ -2,10 +2,10 @@
 /**
  * Bans inline idioms that a shared helper or a written rule already replaces.
  *
- * Most patterns point at an `@sim/utils` helper (CLAUDE.md "Common utilities"). A few encode
- * render-path rules from `.claude/rules/sim-react-performance.md` and `sim-styling.md` that no
- * linter covers: `useRef(new X())` allocating on every render, and `h-N w-N` where `size-N` is the
- * convention.
+ * Most patterns point at an `@sim/utils` helper (CLAUDE.md "Common utilities"). One encodes a
+ * render-path rule from `.claude/rules/sim-react-performance.md` that no linter covers:
+ * `useRef(new X())` allocating on every render. Class-string rules (`h-N w-N` → `size-N`, …) are
+ * `check:source-conventions` (`scripts/source-conventions/styling.ts`).
  *
  * ES2023 array methods (`toSorted`, `with`, …) throw on Safari/iOS 15, and SWC does not polyfill
  * them. Every tsconfig keeps `lib` at or below ES2022 so `tsc` rejects them at each call site,
@@ -212,7 +212,7 @@ const BANNED_PATTERNS: Array<{
     suggestion: 'escapeRegExp(value) from @sim/utils/string',
     replacesHelper: true,
   },
-  // Render-path rules (.claude/rules/sim-react-performance.md, sim-styling.md)
+  // Render-path rules (.claude/rules/sim-react-performance.md)
   {
     // tsc rejects these under the ES2022 lib, except on an `any` receiver (`JSON.parse(s).toSorted()`).
     pattern: /\.(?:toSorted|toReversed|toSpliced)\s*\(/g,
@@ -224,13 +224,6 @@ const BANNED_PATTERNS: Array<{
     description: 'useRef(new X()) allocates a throwaway X on every render',
     suggestion: 'useRef<X | null>(null), then `ref.current ??= new X()` before first use',
     prefilter: /useRef/,
-  },
-  {
-    pattern:
-      /(?:^|[ \t'"`])((?:[\w-]+:)*)(?:h-(\[[^\]\s]+\]|[\d.]+|px|full|auto|fit|min|max)\s+\1w-\2|w-(\[[^\]\s]+\]|[\d.]+|px|full|auto|fit|min|max)\s+\1h-\3)(?=[\s'"`]|$)/gm,
-    prefilter: /[hw]-\S+\s+(?:[\w-]+:)*[hw]-/,
-    description: 'h-N w-N with equal N',
-    suggestion: 'size-N (Tailwind) — e.g. `size-4`, `size-full`',
   },
 ]
 
