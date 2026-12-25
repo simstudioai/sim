@@ -36,6 +36,7 @@ import {
   CreditLimitRequestAction,
   creditLimitTargetKind,
 } from '@/components/access-requests/credit-limit-request-action'
+import { toastError } from '@/lib/api/client/error-toast'
 import { useSession } from '@/lib/auth/client'
 import { CHAT_PLAN_REQUIRED_REASON } from '@/lib/billing/chat-plan'
 import { isBrowserAgentAvailable, sendBrowserPanelAction } from '@/lib/browser-agent/transport'
@@ -2351,7 +2352,7 @@ function FolderAccessDisplay({ data }: { data: CredentialItemData }) {
     try {
       const response = await bridge.localFilesystem({ operation: 'mount_directory' })
       if (!response.ok) {
-        toast.error("Couldn't grant folder access", { description: response.error })
+        toastError("Couldn't grant folder access", response.error)
       } else if ('mount' in response.data && response.data.mount) {
         setGrantedName(response.data.mount.name)
         toast.success(`Access to ${response.data.mount.name} granted`)
