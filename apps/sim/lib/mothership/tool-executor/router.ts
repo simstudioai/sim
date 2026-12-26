@@ -1,5 +1,8 @@
 import { BROWSER_TOOL_OBSERVES_ONLY, isBrowserToolName } from '@sim/browser-protocol'
-import { cliRequestRequiresApproval } from '@/lib/mothership/agent-cli/approval'
+import {
+  cliRequestRequiresApproval,
+  serviceActionRequiresApproval,
+} from '@/lib/mothership/agent-cli/approval'
 import { TOOL_CATALOG, type ToolCatalogEntry } from '@/lib/mothership/generated/tool-catalog-v1'
 
 function isToolInCatalog(toolId: string): boolean {
@@ -35,5 +38,7 @@ export function isKnownTool(toolId: string): boolean {
 export function toolRequiresApproval(toolId: string, args?: Record<string, unknown>): boolean {
   if (isBrowserToolName(toolId)) return !BROWSER_TOOL_OBSERVES_ONLY[toolId]
   if (toolId === 'sim_cli') return cliRequestRequiresApproval(args?.request)
-  return getToolEntry(toolId)?.requiresApproval === true
+  return (
+    getToolEntry(toolId)?.requiresApproval === true || serviceActionRequiresApproval(toolId, args)
+  )
 }

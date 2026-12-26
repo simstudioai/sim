@@ -1,0 +1,136 @@
+import { isRecordLike } from '@sim/utils/object'
+
+/** `{name}` or `{name:format}`; braces around anything else are ordinary text. */
+const PLACEHOLDER = /\{([A-Za-z_][\w$.-]*)(?::([a-z]+\d*))?\}/g
+const ONLY_PLACEHOLDER = /^\{([A-Za-z_][\w$.-]*)(?::([a-z]+\d*))?\}$/
+const NUMBERED_FORMAT = /^(max|segment)([1-9]\d{0,3})$/
+const PLAIN_FORMATS = new Set(['date', 'epoch', 'epochms', 'doubled'])
+
+export type Lookup = (name: string) => unknown
+
+/** Reads a dotted path. Text holding JSON is read as JSON, which some servers nest in a field. */
+export function readPath(value: unknown, path: string): unknown {
+  let current = value
+  for (const key of path ? path.split('.') : []) {
+    if (typeof current === 'string') {
+      try {
+        current = JSON.parse(current)
+      } catch {
+        return undefined
+      }
+    }
+    if (Array.isArray(current)) current = /^\d+$/.test(key) ? current[Number(key)] : undefined
+    else current = isRecordLike(current) && Object.hasOwn(current, key) ? current[key] : undefined
+  }
+  return current ?? undefined
+}
+
+/** Placeholders anywhere in the value, in order. */
+export function placeholders(value: unknown): { name: string; format?: string }[] {
+  if (typeof value === 'string')
+    return [...value.matchAll(PLACEHOLDER)].map(([, name = '', format]) => ({
+      name,
+      ...(format ? { format } : {}),
+    }))
+  if (Array.isArray(value)) return value.flatMap(placeholders)
+  return isRecordLike(value) ? Object.values(value).flatMap(placeholders) : []
+}
+
+export function isKnownFormat(format: string) {
+  return PLAIN_FORMATS.has(format) || NUMBERED_FORMAT.test(format)
+}
+
+function formatted(value: unknown, format: string | undefined): unknown {
+  if (value === undefined || value === null || value === '') return undefined
+  if (!format || format === 'doubled') return value
+  if (format === 'date' || format === 'epoch' || format === 'epochms') {
+    const time = Date.parse(String(value))
+    if (!Number.isFinite(time)) return undefined
+    if (format === 'date') return new Date(time).toISOString().slice(0, 10)
+    return format === 'epoch' ? Math.floor(time / 1000) : time
+  }
+  const [, kind, digits] = NUMBERED_FORMAT.exec(format) ?? []
+  const number = Number(digits)
+  if (kind === 'max') return Math.min(Number(value), number)
+  if (kind === 'segment' && URL.canParse(String(value))) {
+    const segment = new URL(String(value)).pathname.split('/').filter(Boolean)[number - 1]
+    return segment === undefined ? undefined : decodeSegment(segment)
+  }
+  return undefined
+}
+
+function decodeSegment(segment: string) {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
+}
+
+const asText = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value))
+
+/** Keeps typed words from closing the quotes a query language puts around them. */
+function escapeInside(quote: string, text: string, format: string | undefined) {
+  const line = text.replace(/[\r\n]+/g, ' ')
+  if (format === 'doubled') return line.replaceAll(quote, quote + quote)
+  return line.replace(/\\/g, '\\\\').replaceAll(quote, `\\${quote}`)
+}
+
+/** The quote still open just before `end`, if any. */
+function openQuote(text: string, end: number): string | undefined {
+  let quote: string | undefined
+  for (let index = 0; index < end; index++) {
+    const character = text[index]
+    if (character === '\\') index++
+    else if (quote ? character === quote : character === '"' || character === "'")
+      quote = quote ? undefined : character
+  }
+  return quote
+}
+
+/**
+ * Fills a value's placeholders. Undefined when a placeholder has no value, so the argument holding
+ * it is left out rather than sent empty.
+ */
+export function fillTemplate(value: unknown, lookup: Lookup): unknown {
+  if (typeof value === 'string') {
+    const only = ONLY_PLACEHOLDER.exec(value)
+    if (only) return formatted(lookup(only[1] ?? ''), only[2])
+    let missing = false
+    const filled = value.replace(
+      PLACEHOLDER,
+      (_, name: string, format: string | undefined, offset: number) => {
+        const found = formatted(lookup(name), format)
+        if (found === undefined) {
+          missing = true
+          return ''
+        }
+        const quote = openQuote(value, offset)
+        return quote ? escapeInside(quote, asText(found), format) : asText(found)
+      }
+    )
+    return missing ? undefined : filled
+  }
+  if (Array.isArray(value)) {
+    const items = value
+      .map((item) => fillTemplate(item, lookup))
+      .filter((item) => item !== undefined)
+    return value.length && !items.length ? undefined : items
+  }
+  if (isRecordLike(value)) {
+    const entries = Object.entries(value).flatMap(([key, item]) => {
+      const filled = fillTemplate(item, lookup)
+      return filled === undefined ? [] : [[key, filled] as const]
+    })
+    return Object.keys(value).length && !entries.length ? undefined : Object.fromEntries(entries)
+  }
+  return value
+}
+
+/** A result field: a path, or text built from `{path}` placeholders. */
+export function readField(field: string | undefined, lookup: Lookup): string | undefined {
+  if (!field) return undefined
+  const value = placeholders(field).length ? fillTemplate(field, lookup) : lookup(field)
+  if (value === undefined || value === null) return undefined
+  return asText(value).trim() || undefined
+}

@@ -19,6 +19,7 @@ import { CustomSourceConnectionModal } from '@/ee/sim-search/components/custom-s
 import { RemoveCustomSourceModal } from '@/ee/sim-search/components/custom-sources/remove-modal'
 import { CustomSourceIcon } from '@/ee/sim-search/components/custom-sources/source-icon'
 import { CUSTOM_SOURCE_STATUS_LABELS } from '@/ee/sim-search/components/custom-sources/source-row'
+import { CustomSourceSearch } from '@/ee/sim-search/components/custom-sources/source-search'
 import { CustomSourceTools } from '@/ee/sim-search/components/custom-sources/source-tools'
 import {
   useCustomSource,
@@ -146,6 +147,18 @@ export function CustomSourceSettings({ sourceId }: CustomSourceSettingsProps) {
           />
           {account?.status === 'active' && source.tools.length === 0 && (
             <SettingsEmptyState variant='inline'>This server lists no tools</SettingsEmptyState>
+          )}
+          {source.tools.some((tool) => tool.effect !== null) && (
+            <CustomSourceSearch
+              source={source}
+              blockedReason={
+                account?.status !== 'active'
+                  ? 'Sign in first.'
+                  : source.tools.some((tool) => tool.effect === 'read')
+                    ? null
+                    : 'Add at least one read tool first.'
+              }
+            />
           )}
           <SettingsSection
             label='Connection'

@@ -33,7 +33,7 @@ export const organizationSearchSourcesServerTool: BaseServerTool<
   name: 'search_sources',
   inputSchema: organizationSearchSourcesInputSchema,
   outputSchema: organizationSearchSourcesOutputSchema,
-  writes: (args) => args.action === 'approve',
+  writes: (args) => args.action === 'approve' || args.action === 'custom_save',
   async execute(args, context) {
     if (context?.requestMode !== 'agent' && context?.requestMode !== 'plan')
       throw new OrchestrationError('forbidden', 'Search source controls require Mothership')
@@ -92,6 +92,71 @@ export const organizationSearchSourcesServerTool: BaseServerTool<
             input: { ...owner, connectorType: input.connectorType, approved: input.approved },
           })),
         }
+      }
+      case 'custom_list': {
+        const { listOrganizationCustomSources } =
+          await import('@/ee/sim-search/application/custom-sources')
+        return {
+          action: input.action,
+          ...(await listOrganizationCustomSources.execute({ principal, input: owner })),
+        }
+      }
+      case 'custom_setup': {
+        const { readCustomSourceSearch } =
+          await import('@/ee/sim-search/application/custom-source-search')
+        return {
+          action: input.action,
+          ...(await readCustomSourceSearch.execute({
+            principal,
+            input: { ...owner, sourceId: input.sourceId },
+          })),
+        }
+      }
+      case 'custom_tools': {
+        const { describeCustomSourceTools } =
+          await import('@/ee/sim-search/application/custom-source-search')
+        const { action, ...request } = input
+        return {
+          action,
+          ...(await describeCustomSourceTools.execute({
+            principal,
+            input: { ...owner, ...request },
+          })),
+        }
+      }
+      case 'custom_call': {
+        const { callCustomSourceTool } =
+          await import('@/ee/sim-search/application/custom-source-search')
+        const { action, ...request } = input
+        return {
+          action,
+          ...(await callCustomSourceTool.execute({ principal, input: { ...owner, ...request } })),
+        }
+      }
+      case 'custom_try': {
+        const { tryCustomSourceSearch } =
+          await import('@/ee/sim-search/application/custom-source-search')
+        const { action, ...request } = input
+        return {
+          action,
+          ...(await tryCustomSourceSearch.execute({ principal, input: { ...owner, ...request } })),
+        }
+      }
+      case 'custom_save': {
+        /** Nobody can answer the approval in an unattended run, so it never reaches the save. */
+        if (context?.copilotInteractionMode !== 'interactive')
+          throw new OrchestrationError(
+            'forbidden',
+            'Saving how Search uses a source needs an admin in the chat to approve it.'
+          )
+        const { saveCustomSourceSearch } =
+          await import('@/ee/sim-search/application/custom-source-search')
+        const { action, ...request } = input
+        const { saved, revision, trial } = await saveCustomSourceSearch.execute({
+          principal,
+          input: { ...owner, ...request },
+        })
+        return { action, saved, revision, trial }
       }
       case 'setup': {
         const { prepareSearchSource } = await import('@/ee/sim-search/application/sim-search')

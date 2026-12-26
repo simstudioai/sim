@@ -12,8 +12,11 @@ import type {
   WorkspaceKnowledgeSearchResult,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import {
+  type CustomSearchSource,
+  isCustomSearchSource,
   type LiveSearchAccountStatus,
   type LiveSearchProvider,
+  type LiveSearchSource,
   type LiveSourceStatus,
   nativeSearchQueriesSchema,
   type NativeSearchQuery,
@@ -144,10 +147,10 @@ const signedContinuationSchema = boundContinuationSchema.extend({
   signature: z.string().regex(/^[a-f0-9]{64}$/),
 })
 
-type BoundProvider = 'hubspot' | 'zoom' | 'lucid' | 'notion'
+type BoundProvider = 'hubspot' | 'zoom' | 'lucid' | 'notion' | CustomSearchSource
 
 function hasBoundContinuation(provider: string): provider is BoundProvider {
-  return ['hubspot', 'zoom', 'lucid', 'notion'].includes(provider)
+  return ['hubspot', 'zoom', 'lucid', 'notion'].includes(provider) || isCustomSearchSource(provider)
 }
 
 function continuationSignature(provider: BoundProvider, value: BoundContinuation): string {
@@ -519,9 +522,11 @@ export function liveCoverage(statuses: readonly Pick<LiveSourceStatus, 'status'>
 }
 
 /** The connection a source's status asks the caller to make: its provider and where to connect it. */
-export function connectHint(provider: LiveSearchProvider, owner: ResourceOwner) {
+export function connectHint(provider: LiveSearchSource, owner: ResourceOwner) {
   return {
-    providerId: LIVE_SEARCH_PROVIDER_CATALOG[provider].credentialProviderIds[0] ?? provider,
+    providerId: isCustomSearchSource(provider)
+      ? provider
+      : (LIVE_SEARCH_PROVIDER_CATALOG[provider].credentialProviderIds[0] ?? provider),
     url: liveIntegrationsUrl(owner),
   }
 }
@@ -542,6 +547,25 @@ function nothingSearchedGuidance(
   return source && hasOtherAccounts
     ? `Nothing was searched: you have no connected ${source} account here. Connect one at ${connect}, or search without the source filter.`
     : `${searchedFirstParty ? 'Only Sim itself' : 'Nothing'} was searched: you have no connected sources here. Connect your accounts at ${connect}, then search again.`
+}
+
+/** How to query the sources these accounts belong to, an organization's own sources included. */
+function accountGuidance(accounts: readonly LiveAccount[], involving = false): string {
+  const custom = new Map(
+    accounts.flatMap((account) =>
+      account.type === 'custom_mcp' ? [[account.provider, account.customSource] as const] : []
+    )
+  )
+  return [
+    liveSearchGuidance(
+      accounts.flatMap((account) => (account.type === 'custom_mcp' ? [] : [account.provider])),
+      involving
+    ),
+    ...[...custom].map(
+      ([provider, { name, setup }]) =>
+        `${provider}: ${name}. Plain words only, no operators. Kinds: ${setup.recordTypes.map((type) => type.name).join(', ')}; without a kind it searches them all. It cannot filter by person.`
+    ),
+  ].join('\n')
 }
 
 type UnreachedStatus = Pick<LiveSearchAccountStatus, 'status' | 'message'>
@@ -565,6 +589,10 @@ async function unreachedQueryStatus(
   if (accountId && connected.some((account) => account.provider === provider))
     return unavailable(
       `No connected ${provider} account has this account ID. Omit accountId to search every ${provider} account.`
+    )
+  if (isCustomSearchSource(provider))
+    return unavailable(
+      `Not searched: ${provider} is not a source you can search. It may be off, not set up for Search, or waiting for you to connect your account at ${liveIntegrationsUrl(owner)}.`
     )
   try {
     const [approved, enabled] = await Promise.all([
@@ -721,7 +749,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     /** A person filter skips the sources that cannot apply it rather than return them unfiltered. */
     const eligible = reachable.filter(
       (account) =>
-        !input.involving || filtersByPerson(account.provider, input.involving, account.scopes)
+        !input.involving ||
+        (account.type !== 'custom_mcp' &&
+          filtersByPerson(account.provider, input.involving, account.scopes))
     )
     /** A native query's own status says why it reached no account, unless there are none at all. */
     const noAccountSearched = reachable.length === 0 && (!queries || allAccounts.length === 0)
@@ -766,6 +796,9 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
             kind: native?.kind,
             ...(['lucid', 'notion'].includes(account.provider)
               ? { browse: native?.browse, project: native?.project, topK: input.topK }
+              : {}),
+            ...(account.type === 'custom_mcp'
+              ? { binding: account.customSource.binding, topK: input.topK }
               : {}),
             sort: requestedFilters?.sortBy ?? 'relevance',
             startDate: instantScopePart(requestedFilters?.startDate),
@@ -1234,10 +1267,10 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       ...(firstParty?.failed ?? []).map(
         (source) => `${FIRST_PARTY_SEARCH_SOURCES[source].title} could not be searched. Try again.`
       ),
-      liveSearchGuidance(
-        accounts
-          .filter((account) => account.status !== 'reconnect')
-          .map(({ provider }) => provider),
+      accountGuidance(
+        selected.filter(({ id }) =>
+          accounts.some(({ accountId, status }) => accountId === id && status !== 'reconnect')
+        ),
         Boolean(input.involving)
       ),
     ].join('\n')
@@ -1278,7 +1311,12 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       userId,
       scope: resourceScopeFromOwner(input),
       search: [input.query, requestedFilters, input.nativeQueries, input.involving],
-      integrations: integrationOutcomes(searched.map(({ status }) => status)),
+      /** Usage counts cover built-in integrations; their table refuses a custom source's key. */
+      integrations: integrationOutcomes(
+        searched.flatMap(({ status: { provider, status } }) =>
+          isCustomSearchSource(provider) ? [] : [{ provider, status }]
+        )
+      ),
     })
     return {
       query: input.query,
@@ -1362,6 +1400,7 @@ export type LiveReadInput = ResourceOwner & {
 const READ_DEADLINE_MS = 15_000
 
 function liveProviderName(provider: string): string {
+  if (isCustomSearchSource(provider)) return 'This source'
   return isManagedSearchMcpProvider(provider)
     ? MANAGED_MCP_CONNECTORS[provider].name
     : connectorDisplayName(provider)
@@ -1781,7 +1820,7 @@ export const listLiveSearchAccounts = defineAuthorizedKnowledgeUseCase({
             : 'provider_checked_at_search',
       })),
       guidance: [
-        liveSearchGuidance(accounts.map((account) => account.provider)),
+        accountGuidance(accounts),
         ...firstParty.map(
           (source) =>
             `Search also covers the person's ${FIRST_PARTY_SEARCH_SOURCES[source].title}, as source ${source}.`

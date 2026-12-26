@@ -4,6 +4,18 @@ import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-c
 export const liveSearchProviderSchema = z.enum(LIVE_SEARCH_PROVIDER_IDS)
 export type LiveSearchProvider = z.output<typeof liveSearchProviderSchema>
 
+/** A source an organization added itself, named by its own ID. */
+const customSearchSourceSchema = z.templateLiteral(['custom_mcp:', z.string().regex(/[\w-]{1,64}/)])
+export type CustomSearchSource = z.output<typeof customSearchSourceSchema>
+
+/** Anything live Search can search: a built-in provider or an organization's own source. */
+export const liveSearchSourceSchema = z.union([liveSearchProviderSchema, customSearchSourceSchema])
+export type LiveSearchSource = z.output<typeof liveSearchSourceSchema>
+
+export function isCustomSearchSource(source: string): source is CustomSearchSource {
+  return customSearchSourceSchema.safeParse(source).success
+}
+
 /**
  * Native queries one call may send to the same provider account. Alternatives run as separate
  * provider searches and fuse into one ranking, so the bound keeps a call within the provider's
@@ -30,9 +42,14 @@ const PROVIDER_KIND_SCHEMAS = {
 export type GitLabSearchKind = z.output<typeof PROVIDER_KIND_SCHEMAS.gitlab>
 
 function hasSearchKinds(
-  provider: LiveSearchProvider
+  provider: LiveSearchSource
 ): provider is keyof typeof PROVIDER_KIND_SCHEMAS {
   return Object.hasOwn(PROVIDER_KIND_SCHEMAS, provider)
+}
+
+/** Whether a query to the source may name a kind, and searches its default kinds without one. */
+function selectsKinds(source: LiveSearchSource): boolean {
+  return hasSearchKinds(source) || isCustomSearchSource(source)
 }
 
 const nativeSearchKindSchema = z.enum([
@@ -47,10 +64,13 @@ const nativeSearchKindSchema = z.enum([
 /** Queries are data for fixed read-only provider endpoints, never URLs or credentials. */
 export const nativeSearchQuerySchema = z
   .object({
-    provider: liveSearchProviderSchema,
+    provider: liveSearchSourceSchema,
     query: z.string().trim().max(2000),
     accountId: z.string().min(1).max(200).optional(),
-    kind: nativeSearchKindSchema.optional(),
+    kind: z
+      .union([nativeSearchKindSchema, z.string().trim().min(1).max(60)])
+      .optional()
+      .describe('For a custom_mcp source, one of the kinds its guidance names.'),
     project: z.string().min(1).max(300).optional(),
     browse: z
       .enum(['folder', 'private', 'shared', 'favorites', 'recent'])
@@ -65,7 +85,7 @@ export const nativeSearchQuerySchema = z
   })
   .strict()
   .superRefine((input, context) => {
-    if (input.kind) {
+    if (input.kind && !isCustomSearchSource(input.provider)) {
       const kinds = hasSearchKinds(input.provider) ? PROVIDER_KIND_SCHEMAS[input.provider] : null
       if (!kinds?.safeParse(input.kind).success)
         context.addIssue({
@@ -129,7 +149,7 @@ export function refineNativeSearchQueries(
   }
   /** The search a query runs, ignoring its account and any kind its provider does not use. */
   const searchKey = ({ accountId: _, kind, ...query }: NativeSearchQuery) =>
-    JSON.stringify({ ...query, kind: hasSearchKinds(query.provider) ? kind : undefined })
+    JSON.stringify({ ...query, kind: selectsKinds(query.provider) ? kind : undefined })
   for (const [index, query] of queries.entries()) {
     const addIssue = (message: string) =>
       context.addIssue({ code: 'custom', path: [index], message })
@@ -137,13 +157,13 @@ export function refineNativeSearchQueries(
     if (earlier.some((previous) => searchKey(previous) === searchKey(query)))
       addIssue('Duplicate native query.')
     else if (
-      hasSearchKinds(query.provider) &&
+      selectsKinds(query.provider) &&
       earlier.some(
         (previous) => !previous.browse && !query.browse && (!previous.kind || !query.kind)
       )
     )
       addIssue(
-        'A GitHub, GitLab, HubSpot, Lucid, Google Meet, or Zoom query without a kind already searches its default kinds; give each query on this account a kind.'
+        'A GitHub, GitLab, HubSpot, Lucid, Google Meet, Zoom, or custom source query without a kind already searches its default kinds; give each query on this account a kind.'
       )
     else if (busiestAccountLoad(earlier) >= MAX_NATIVE_QUERIES_PER_ACCOUNT)
       addIssue(
@@ -160,7 +180,7 @@ export const nativeSearchQueriesSchema = z
 
 const liveSearchAccountStatusSchema = z.object({
   accountId: z.string(),
-  provider: liveSearchProviderSchema,
+  provider: liveSearchSourceSchema,
   /** Index of the native query in the request that this status and its cursor belong to. */
   queryIndex: z.number().int().min(0).optional(),
   displayName: z.string(),
@@ -427,7 +447,7 @@ export const listMyActivityInputSchema =
  * the provider to connect and the page where the caller connects it.
  */
 const liveSourceStatusSchema = z.object({
-  source: liveSearchProviderSchema,
+  source: liveSearchSourceSchema,
   accountId: z.string().optional(),
   displayName: z.string().optional(),
   status: z.enum(['ok', 'partial', 'not_connected', 'reconnect', 'failed']),
@@ -476,7 +496,7 @@ const listMyActivityResultSchema = z.object({
   sources: z.array(liveSourceStatusSchema.extend({ itemCount: z.number().int().min(0) })),
   /** Connected sources this listing does not cover, named once rather than one status each. */
   unsupported: z
-    .object({ sources: z.array(liveSearchProviderSchema), message: z.string() })
+    .object({ sources: z.array(liveSearchSourceSchema), message: z.string() })
     .optional(),
 })
 export type ListMyActivityResult = z.output<typeof listMyActivityResultSchema>

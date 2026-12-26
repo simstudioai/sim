@@ -31747,29 +31747,37 @@
               "type": "object",
               "properties": {
                 "provider": {
-                  "type": "string",
-                  "enum": [
-                    "google_drive",
-                    "gmail",
-                    "google_meet",
-                    "zoom",
-                    "google_calendar",
-                    "slack",
-                    "jira",
-                    "confluence",
-                    "github",
-                    "jama",
-                    "flow",
-                    "gitlab",
-                    "linear",
-                    "airtable",
-                    "lucid",
-                    "hex",
-                    "hubspot",
-                    "fireflies",
-                    "granola",
-                    "notion",
-                    "coda"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "google_drive",
+                        "gmail",
+                        "google_meet",
+                        "zoom",
+                        "google_calendar",
+                        "slack",
+                        "jira",
+                        "confluence",
+                        "github",
+                        "jama",
+                        "flow",
+                        "gitlab",
+                        "linear",
+                        "airtable",
+                        "lucid",
+                        "hex",
+                        "hubspot",
+                        "fireflies",
+                        "granola",
+                        "notion",
+                        "coda"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^custom_mcp:[\\w-]{1,64}$"
+                    }
                   ],
                   "description": "Source to query."
                 },
@@ -31786,23 +31794,32 @@
                 },
                 "kind": {
                   "description": "Collection to search, for a source that has several, such as `issues` or `code`.",
-                  "type": "string",
-                  "enum": [
-                    "issues",
-                    "code",
-                    "repositories",
-                    "commits",
-                    "merge_requests",
-                    "wiki",
-                    "contacts",
-                    "companies",
-                    "deals",
-                    "tickets",
-                    "lucidchart",
-                    "lucidspark",
-                    "transcript",
-                    "smart_notes",
-                    "meeting"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "issues",
+                        "code",
+                        "repositories",
+                        "commits",
+                        "merge_requests",
+                        "wiki",
+                        "contacts",
+                        "companies",
+                        "deals",
+                        "tickets",
+                        "lucidchart",
+                        "lucidspark",
+                        "transcript",
+                        "smart_notes",
+                        "meeting"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    }
                   ]
                 },
                 "project": {

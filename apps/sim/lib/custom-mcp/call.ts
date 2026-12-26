@@ -18,8 +18,11 @@ import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capabi
 interface CustomMcpCall extends AssistantToolPermissionScope {
   toolName: string
   args: Record<string, unknown>
-  /** `unattended` is a run with nobody there to answer an approval. */
-  surface: 'search' | 'assistant' | 'unattended'
+  /**
+   * `setup` is an admin trying a source's read tools, which may be before it is on. `unattended` is
+   * a run with nobody there to answer an approval.
+   */
+  surface: 'search' | 'setup' | 'assistant' | 'unattended'
 }
 
 /** Everything an approval was given for. Any difference later means asking again. */
@@ -47,7 +50,8 @@ async function requireUsableAccount(call: CustomMcpCall) {
   ])
   if (!available) throw refuse('Organization connected accounts are unavailable.')
   if (!account) throw new OrchestrationError('not_found', 'Connected account not found')
-  if (!account.sourceOn) throw refuse('This source is not available.')
+  if (call.surface === 'setup' ? !account.adminCanTry : !account.sourceOn)
+    throw refuse('This source is not available.')
   if (!account.connected) throw refuse('Reconnect your account to use this source.')
   return account
 }
@@ -86,8 +90,8 @@ async function checkCustomMcpCall(call: CustomMcpCall, tools: readonly ManagedMc
     definitionHash: customMcpDefinitionHash(current),
     argumentsHash: sha256Hex(JSON.stringify(sortObjectKeysDeep(call.args))),
   }
-  if (call.surface === 'search') {
-    if (tool.effect !== 'read' || !account.hasSearchSetup)
+  if (call.surface === 'search' || call.surface === 'setup') {
+    if (tool.effect !== 'read' || (call.surface === 'search' && !account.searchSetup))
       throw refuse('This tool cannot be used in Search.')
     return { binding, policy: 'allow' as const }
   }

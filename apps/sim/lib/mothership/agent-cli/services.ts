@@ -107,7 +107,9 @@ export async function executeAgentCliService(
             : input.action === 'update'
               ? 'changes'
               : undefined
-          : undefined
+          : invocation.name === 'search_sources' && input.action === 'custom_try'
+            ? 'setup'
+            : undefined
       for (const [field, path] of Object.entries(invocation.inputFiles)) {
         if (field !== allowedField || Object.hasOwn(input, field))
           throw new OrchestrationError(
@@ -162,7 +164,7 @@ export async function executeAgentCliService(
       !failure &&
       invocation.kind === 'service' &&
       invocation.name === 'search_sources' &&
-      (input.action === 'approve' || input.action === 'setup') &&
+      (input.action === 'approve' || input.action === 'setup' || input.action === 'custom_save') &&
       organizationId
     ) {
       const effect = {

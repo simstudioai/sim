@@ -139,12 +139,10 @@ function LiveSearchResults({
   const noneSearched = accounts.every(({ status }) => UNSEARCHED_STATUSES.has(status))
   /** When no app could be searched, the messages below say so instead. */
   const foundNothing = settled && documents.length === 0 && (complete || !noneSearched)
-  const sources = [
-    ...new Set([
-      ...accounts.map((account) => account.provider),
-      ...(filters.source ? [filters.source] : []),
-    ]),
-  ]
+  const sources = new Map<string, string | undefined>([
+    ...(filters.source ? [[filters.source, undefined] as const] : []),
+    ...accounts.map(({ provider, displayName }) => [provider, displayName] as const),
+  ])
   return (
     <div aria-busy={!awaitingRange && isFetching} className='flex flex-col'>
       {!awaitingRange && isFetching && (
@@ -168,7 +166,7 @@ function LiveSearchResults({
           )}
         </div>
       )}
-      {!suppliedFilters && showFilters && <SearchFilters sourceTypes={sources} />}
+      {!suppliedFilters && showFilters && <SearchFilters sources={sources} />}
       {foundNothing && (
         <p
           role='status'

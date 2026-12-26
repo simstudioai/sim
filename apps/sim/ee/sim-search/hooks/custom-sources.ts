@@ -4,14 +4,19 @@ import {
   createCustomSourceContract,
   type CustomSourceConnectionBody,
   getCustomSourceContract,
+  getCustomSourceSearchContract,
   inspectCustomSourceContract,
   listCustomSourcesContract,
   refreshCustomSourceToolsContract,
   removeCustomSourceContract,
   removeCustomSourceIconContract,
+  removeCustomSourceSearchContract,
+  type SaveCustomSourceSearchBody,
+  saveCustomSourceSearchContract,
   setCustomSourceOnContract,
   type SortCustomSourceToolsBody,
   sortCustomSourceToolsContract,
+  tryCustomSourceSearchContract,
   updateCustomSourceContract,
 } from '@/lib/api/contracts/custom-search-sources'
 import { validateLogoFile } from '@/lib/uploads/client/logo-file'
@@ -169,5 +174,58 @@ export function useRemoveCustomSource(organizationId: string) {
       queryClient.removeQueries({ queryKey: customSourceKeys.detail(organizationId, sourceId) })
       await refreshCustomSources(queryClient, organizationId)
     },
+  })
+}
+
+export function useCustomSourceSearch(organizationId: string, sourceId: string) {
+  return useQuery({
+    queryKey: customSourceKeys.search(organizationId, sourceId),
+    enabled: Boolean(organizationId && sourceId),
+    staleTime: CUSTOM_SOURCES_STALE_TIME,
+    queryFn: ({ signal }) =>
+      requestJson(getCustomSourceSearchContract, {
+        params: { id: organizationId, sourceId },
+        signal,
+      }),
+  })
+}
+
+export function useTryCustomSourceSearch(organizationId: string, sourceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Pick<SaveCustomSourceSearchBody, 'queries'>) =>
+      requestJson(tryCustomSourceSearchContract, {
+        params: { id: organizationId, sourceId },
+        body,
+      }),
+    /** Trying the saved setup clears a warning that no longer holds. */
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        queryKey: customSourceKeys.search(organizationId, sourceId),
+      }),
+  })
+}
+
+export function useSaveCustomSourceSearch(organizationId: string, sourceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: SaveCustomSourceSearchBody) =>
+      requestJson(saveCustomSourceSearchContract, {
+        params: { id: organizationId, sourceId },
+        body,
+      }),
+    onSettled: () => refreshCustomSources(queryClient, organizationId),
+  })
+}
+
+export function useRemoveCustomSourceSearch(organizationId: string, sourceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (expectedRevision: number) =>
+      requestJson(removeCustomSourceSearchContract, {
+        params: { id: organizationId, sourceId },
+        query: { expectedRevision },
+      }),
+    onSettled: () => refreshCustomSources(queryClient, organizationId),
   })
 }

@@ -1,4 +1,11 @@
 import { z } from 'zod'
+import {
+  customSearchQueriesSchema,
+  customSearchRevisionSchema,
+  customSearchSetupSchema,
+  customSearchStateSchema,
+  customSearchTrialSchema,
+} from '@/lib/api/contracts/custom-search-setup'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { type ContractBodyInput, defineRouteContract } from '@/lib/api/contracts/types'
 import { ASSISTANT_TOOL_DESCRIPTION_MAX_CHARS } from '@/lib/assistant-actions/limits'
@@ -183,3 +190,52 @@ export const sortCustomSourceToolsContract = defineRouteContract({
   response: { mode: 'json', schema: successSchema },
 })
 export type SortCustomSourceToolsBody = ContractBodyInput<typeof sortCustomSourceToolsContract>
+
+export const getCustomSourceSearchContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/search/custom-sources/[sourceId]/search',
+  params: sourceParamsSchema,
+  response: { mode: 'json', schema: customSearchStateSchema },
+})
+
+/** `saved` is false when the setup did not work on the admin's account, and `trial` says why. */
+export const saveCustomSourceSearchContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/organizations/[id]/search/custom-sources/[sourceId]/search',
+  params: sourceParamsSchema,
+  body: z
+    .object({
+      setup: customSearchSetupSchema,
+      queries: customSearchQueriesSchema,
+      expectedRevision: customSearchRevisionSchema,
+    })
+    .strict(),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      saved: z.boolean(),
+      revision: customSearchRevisionSchema,
+      trial: customSearchTrialSchema,
+    }),
+  },
+})
+export type SaveCustomSourceSearchBody = ContractBodyInput<typeof saveCustomSourceSearchContract>
+
+export const removeCustomSourceSearchContract = defineRouteContract({
+  method: 'DELETE',
+  path: '/api/organizations/[id]/search/custom-sources/[sourceId]/search',
+  params: sourceParamsSchema,
+  query: z.object({ expectedRevision: z.coerce.number().pipe(customSearchRevisionSchema) }),
+  response: { mode: 'json', schema: successSchema },
+})
+
+export const tryCustomSourceSearchContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/search/custom-sources/[sourceId]/search/try',
+  params: sourceParamsSchema,
+  /** Without a setup, tries the saved one. */
+  body: z
+    .object({ setup: customSearchSetupSchema.optional(), queries: customSearchQueriesSchema })
+    .strict(),
+  response: { mode: 'json', schema: customSearchTrialSchema },
+})

@@ -4,6 +4,7 @@ import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import type { PinnedConnectionPool } from '@/lib/core/security/input-validation.server'
 import type { ResolvedLiveAccount } from '@/lib/knowledge/live/accounts'
 import { readCodaMcp, searchCodaMcp } from '@/lib/knowledge/live/coda-mcp'
+import { openCustomSourceSession } from '@/lib/knowledge/live/custom-source-session'
 import { readFirefliesMcp, searchFirefliesMcp } from '@/lib/knowledge/live/fireflies-mcp'
 import { createAdminGitLabSession } from '@/lib/knowledge/live/gitlab-admin'
 import { readGranolaMcp, searchGranolaMcp } from '@/lib/knowledge/live/granola-mcp'
@@ -139,6 +140,7 @@ export async function openLiveAccountSession(
 ): Promise<LiveAccountSession> {
   const { owner, userId, resolved, signal } = input
   const { account } = resolved
+  if (account.type === 'custom_mcp') return openCustomSourceSession({ ...input, account })
   const provider = account.provider
   const connectionBinding = 'connectionBinding' in resolved ? resolved.connectionBinding : undefined
   const bind = (document: NativeDocument): NativeDocument =>

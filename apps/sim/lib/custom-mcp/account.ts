@@ -10,6 +10,7 @@ import {
   organizationSearchIntegration,
   user,
 } from '@sim/db/schema'
+import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
@@ -96,6 +97,8 @@ export async function loadCustomMcpAccount(
       sourceIconUrl: organizationMcpSource.iconUrl,
       setupCompletedAt: organizationMcpSource.setupCompletedAt,
       searchSetup: organizationMcpSource.searchSetup,
+      searchSetupRevision: organizationMcpSource.searchSetupRevision,
+      role: member.role,
       approved: organizationSearchIntegration.approved,
     })
     .from(credential)
@@ -138,7 +141,10 @@ export async function loadCustomMcpAccount(
     oauthConfigVersion: row.oauthConfigVersion,
     grantedAt: row.grantedAt,
     snapshot: row.snapshot ?? [],
-    hasSearchSetup: row.searchSetup !== null,
+    searchSetup: row.searchSetup,
+    searchSetupRevision: row.searchSetupRevision,
+    /** An organization admin may try a source's tools while setting it up. */
+    adminCanTry: isOrgAdminRole(row.role) && row.serverEnabled && !row.serverDeletedAt,
     /** Admins switch a source with its approval row; a source with no row was never turned on. */
     sourceOn:
       row.approved === true &&
@@ -165,4 +171,23 @@ export async function loadSortedCustomMcpTools(
     .from(organizationMcpTool)
     .where(eq(organizationMcpTool.sourceId, sourceId))
   return new Map(rows.map((row) => [row.name, row]))
+}
+
+/** Tells admins the setup a live search just used no longer fits the source. The first report stays. */
+export async function reportBrokenSearchSetup(
+  sourceId: string,
+  revision: number,
+  reason: 'input_rejected' | 'result_fields_missing'
+) {
+  await db
+    .update(organizationMcpSource)
+    .set({ searchSetupBrokenAt: new Date(), searchSetupBrokenReason: reason })
+    .where(
+      and(
+        eq(organizationMcpSource.id, sourceId),
+        eq(organizationMcpSource.searchSetupRevision, revision),
+        isNotNull(organizationMcpSource.searchSetup),
+        isNull(organizationMcpSource.searchSetupBrokenAt)
+      )
+    )
 }

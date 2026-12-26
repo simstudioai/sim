@@ -68,6 +68,9 @@ function sourceRows(organizationId: string, executor: DbOrTx, sourceId?: string)
       authorizationServer: organizationMcpSource.authorizationServer,
       setupCompletedAt: organizationMcpSource.setupCompletedAt,
       lastToolRevision: organizationMcpSource.lastToolRevision,
+      searchSetup: organizationMcpSource.searchSetup,
+      searchSetupRevision: organizationMcpSource.searchSetupRevision,
+      searchSetupBrokenReason: organizationMcpSource.searchSetupBrokenReason,
       approved: organizationSearchIntegration.approved,
     })
     .from(organizationMcpSource)
@@ -339,7 +342,13 @@ export async function updateCustomSource(
     if (!reconnect) return { ...summary, reconnect, connectionIds: [] }
     await tx
       .update(organizationMcpSource)
-      .set({ authorizationServer: input.authorizationServer, updatedAt: now })
+      .set({
+        authorizationServer: input.authorizationServer,
+        updatedAt: now,
+        ...(sameOrigin
+          ? {}
+          : { searchSetup: null, searchSetupBrokenAt: null, searchSetupBrokenReason: null }),
+      })
       .where(eq(organizationMcpSource.id, sourceId))
     /** The tools were reviewed on the old server, and another one can give a name a new meaning. */
     if (!sameOrigin)

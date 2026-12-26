@@ -20531,6 +20531,7 @@ export type SearchOrganizationBody = {
       | 'granola'
       | 'notion'
       | 'coda'
+      | string
     query: string
     accountId?: string
     kind?:
@@ -20549,6 +20550,7 @@ export type SearchOrganizationBody = {
       | 'transcript'
       | 'smart_notes'
       | 'meeting'
+      | string
     project?: string
     browse?: 'folder' | 'private' | 'shared' | 'favorites' | 'recent'
     cursor?: string

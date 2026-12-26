@@ -6,6 +6,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { db } from '@sim/db'
 import {
+  copilotChats,
   credential,
   credentialGroupEnrollment,
   mcpServerOauth,
@@ -25,6 +26,7 @@ import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CustomSearchSetup } from '@/lib/api/contracts/custom-search-setup'
 import { closeRedisConnection } from '@/lib/core/config/redis'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { revokeOrganizationAccountEnrollment } from '@/lib/credential-groups/application/organization-account-management'
@@ -38,12 +40,21 @@ import { completeCredentialGroupMcpOAuth } from '@/lib/credential-groups/mcp-oau
 import { consumeCredentialGroupMcpOAuthAttempt } from '@/lib/credential-groups/mcp-oauth-state'
 import { customMcpOutboxHandlers } from '@/lib/custom-mcp/disconnect'
 import { CUSTOM_MCP_DISCONNECT_EVENT } from '@/lib/custom-mcp/disconnect-event'
+import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
+import { organizationSearchSourcesServerTool } from '@/lib/mothership/tools/server/search-sources'
 import { cleanupExpiredUploadSessions } from '@/lib/uploads/upload-session/service'
 import {
   createCustomSourceIconUpload,
   finalizeCustomSourceIconUpload,
   removeOrganizationCustomSourceIcon,
 } from '@/ee/sim-search/application/custom-source-icon'
+import {
+  callCustomSourceTool,
+  readCustomSourceSearch,
+  removeCustomSourceSearch,
+  saveCustomSourceSearch,
+  tryCustomSourceSearch,
+} from '@/ee/sim-search/application/custom-source-search'
 import {
   createOrganizationCustomSource,
   getOrganizationCustomSource,
@@ -55,6 +66,7 @@ import {
   sortOrganizationCustomSourceTools,
   updateOrganizationCustomSource,
 } from '@/ee/sim-search/application/custom-sources'
+import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 /** Stands in for file storage, which no test here reaches. */
 const storage = vi.hoisted(() => ({ head: vi.fn(), remove: vi.fn() }))
@@ -79,6 +91,7 @@ vi.mock('@/lib/credential-groups/scoped-availability', () => ({
 vi.mock('@/lib/knowledge/access/availability', async (original) => ({
   ...(await original<typeof import('@/lib/knowledge/access/availability')>()),
   isKnowledgeMemberAccessAvailable: async () => true,
+  requireOrganizationSearchAvailable: async () => {},
 }))
 
 interface Received {
@@ -110,6 +123,8 @@ let named: string
 let registers: boolean
 let tools: Record<string, unknown>[]
 let revokeStatus: number
+/** How the server answers a tool call, which a test changes to act as a server that changed. */
+let answer: (call: Record<string, unknown>) => Record<string, unknown>
 let issued = 0
 
 const json = (response: ServerResponse, status: number, body?: unknown) =>
@@ -170,7 +185,9 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
           capabilities: { tools: {} },
           serverInfo: { name: 'fixture', version: '1' },
         }
-      : { tools }
+      : message.method === 'tools/call'
+        ? answer(toRecord(message.params))
+        : { tools }
   return json(response, 200, { jsonrpc: '2.0', id: message.id, result })
 }
 
@@ -200,6 +217,7 @@ beforeEach(async () => {
   registers = true
   tools = [READ_TOOL, WRITE_TOOL]
   revokeStatus = 200
+  answer = () => ({ content: [] })
   ids = {
     organization: generateId(),
     owner: generateId(),
@@ -867,5 +885,271 @@ describe('the icon', () => {
     await finish()
     expect((await read(sourceId)).iconUrl).toBeNull()
     expect(await cleanUpLater()).toEqual([session.finalKey])
+  })
+})
+
+describe('setting up Search', () => {
+  const VENDORS = [
+    { guid: 'v-1', name: 'Acme Robotics', link: 'https://app.example.com/vendors/v-1' },
+    { guid: 'v-2', name: 'Acme Paper', link: 'https://app.example.com/vendors/v-2' },
+    { guid: 'v-3', name: 'Globex', link: 'https://app.example.com/vendors/v-3' },
+  ]
+  const text = (inputs: string[], required: string[] = inputs) => ({
+    type: 'object',
+    properties: Object.fromEntries(inputs.map((name) => [name, { type: 'string' }])),
+    required,
+    additionalProperties: false,
+  })
+  const LIST = {
+    name: 'list_vendors',
+    description: 'Lists vendors',
+    inputSchema: text(['name']),
+    annotations: { readOnlyHint: true },
+  }
+  const GET = {
+    name: 'get_vendor',
+    description: 'Opens a vendor',
+    inputSchema: text(['guid']),
+    annotations: { readOnlyHint: true },
+  }
+  const SETUP: CustomSearchSetup = {
+    linkHosts: ['example.com'],
+    recordTypes: [
+      {
+        name: 'Vendors',
+        searches: [{ tool: 'list_vendors', arguments: { name: '{query}' }, ranked: true }],
+        results: { hits: 'vendors', title: 'name', url: 'link' },
+        read: {
+          tool: 'get_vendor',
+          arguments: { guid: '{record.guid}' },
+          title: 'name',
+          url: 'link',
+        },
+      },
+    ],
+  }
+  const withSearch = (change: Partial<CustomSearchSetup['recordTypes'][number]>) => ({
+    ...SETUP,
+    recordTypes: SETUP.recordTypes.map((type) => ({ ...type, ...change })),
+  })
+  const toolCalls = () =>
+    requestsTo('/mcp').filter(
+      ({ body }) => body && toRecord(JSON.parse(body)).method === 'tools/call'
+    )
+
+  beforeEach(() => {
+    tools = [LIST, GET, WRITE_TOOL]
+    answer = ({ name, arguments: sent }) => {
+      const args = toRecord(sent)
+      const found =
+        name === 'list_vendors'
+          ? {
+              vendors: VENDORS.filter((vendor) =>
+                vendor.name.toLowerCase().includes(String(args.name).toLowerCase())
+              ),
+            }
+          : { ...VENDORS.find(({ guid }) => guid === args.guid), notes: 'Net 30 terms' }
+      return { content: [{ type: 'text', text: JSON.stringify(found) }] }
+    }
+  })
+
+  const state = (sourceId: string) =>
+    readCustomSourceSearch.execute({ principal: as(ids.owner), input: input(sourceId) })
+  const attempt = (sourceId: string, setup?: CustomSearchSetup, queries = ['acme']) =>
+    tryCustomSourceSearch.execute({
+      principal: as(ids.owner),
+      input: { ...input(sourceId), setup, queries },
+    })
+  const save = (sourceId: string, setup = SETUP, expectedRevision = 0, queries = ['acme']) =>
+    saveCustomSourceSearch.execute({
+      principal: as(ids.owner),
+      input: { ...input(sourceId), setup, queries, expectedRevision },
+    })
+  const find = (userId: string, query = 'acme') =>
+    searchLiveKnowledge.execute({
+      principal: as(userId),
+      input: { organizationId: ids.organization, query, topK: 10 },
+    })
+  const open = (userId: string, documentId: string) =>
+    readLiveDocument.execute({
+      principal: as(userId),
+      input: {
+        organizationId: ids.organization,
+        documentId,
+        limit: 8,
+        resultSecretRegistry: new ResolvedSecretTraceRegistry(),
+      },
+    })
+
+  it('finds and opens records as each person once an admin saves a setup', async () => {
+    const source = await ready()
+    await connect(ids.person, source.serverId)
+    const personToken = `Bearer access-${issued}`
+    expect((await find(ids.person)).results).toEqual([])
+
+    await expect(save(source.sourceId)).resolves.toMatchObject({ saved: true, revision: 1 })
+    received = []
+    const { results } = await find(ids.person)
+    expect(results.map(({ documentName }) => documentName)).toEqual(['Acme Robotics', 'Acme Paper'])
+    const [first] = results
+    if (!first) throw new Error('Nothing found')
+    const document = await open(ids.person, first.documentId)
+    expect(JSON.stringify(document)).toContain('Net 30 terms')
+    expect(new Set(toolCalls().map(({ authorization }) => authorization))).toEqual(
+      new Set([personToken])
+    )
+    await expect(open(ids.owner, first.documentId)).rejects.toMatchObject({ code: 'not_found' })
+
+    await setOn(source.sourceId, false)
+    received = []
+    expect((await find(ids.person)).results).toEqual([])
+    await expect(open(ids.person, first.documentId)).rejects.toBeInstanceOf(Error)
+    expect(toolCalls()).toEqual([])
+  })
+
+  it('keeps the working setup when the new one does not work or was read too early', async () => {
+    const { sourceId } = await ready()
+    await save(sourceId)
+    const results = { hits: 'vendors', title: 'label', url: 'link' }
+    const refused = await save(sourceId, withSearch({ results }), 1)
+    expect(refused).toMatchObject({ saved: false, revision: 1 })
+    expect(refused.trial.recordTypes[0]?.searches[0]?.message).toContain('title')
+    await expect(save(sourceId, SETUP, 0)).rejects.toMatchObject({ code: 'conflict' })
+    await expect(save(sourceId, SETUP, 1, ['no such vendor'])).resolves.toMatchObject({
+      saved: false,
+    })
+    await expect(state(sourceId)).resolves.toMatchObject({
+      state: 'working',
+      revision: 1,
+      setup: SETUP,
+    })
+  })
+
+  it('refuses a write tool, an unknown input and a link to another site', async () => {
+    const { sourceId } = await ready()
+    received = []
+    const search = { arguments: { name: '{query}' }, ranked: true }
+    await expect(
+      attempt(sourceId, withSearch({ searches: [{ ...search, tool: WRITE_TOOL.name }] }))
+    ).rejects.toThrow('update_contract is not a read tool')
+    await expect(
+      attempt(
+        sourceId,
+        withSearch({
+          searches: [{ ...search, tool: 'list_vendors', arguments: { q: '{query}' } }],
+        })
+      )
+    ).rejects.toThrow('list_vendors has no input q')
+    await expect(
+      callCustomSourceTool.execute({
+        principal: as(ids.owner),
+        input: { ...input(sourceId), tool: WRITE_TOOL.name, arguments: {} },
+      })
+    ).rejects.toBeInstanceOf(Error)
+    expect(toolCalls()).toEqual([])
+    const elsewhereOnly = await attempt(sourceId, { ...SETUP, linkHosts: ['other.test'] })
+    expect(elsewhereOnly.passes).toBe(false)
+  })
+
+  it('needs fixing once the server changes its results, and works again when it changes back', async () => {
+    const { sourceId } = await ready()
+    await save(sourceId)
+    const before = answer
+    answer = () => ({
+      content: [{ type: 'text', text: JSON.stringify({ vendors: [{ label: 'Acme' }] }) }],
+    })
+    expect((await find(ids.owner)).results).toEqual([])
+    await expect(state(sourceId)).resolves.toMatchObject({
+      state: 'broken',
+      brokenReason: 'result_fields_missing',
+    })
+    answer = before
+    await expect(attempt(sourceId)).resolves.toMatchObject({ passes: true })
+    await expect(state(sourceId)).resolves.toMatchObject({ state: 'working', brokenReason: null })
+  })
+
+  it('does not blame the setup when the source fails or finds nothing', async () => {
+    const { sourceId } = await ready()
+    await save(sourceId)
+    answer = () => ({ isError: true, content: [{ type: 'text', text: 'Try again later' }] })
+    await find(ids.owner)
+    answer = () => ({ content: [{ type: 'text', text: '{"vendors":[]}' }] })
+    expect((await find(ids.owner)).results).toEqual([])
+    await expect(state(sourceId)).resolves.toMatchObject({ state: 'working' })
+  })
+
+  it('is closed to members, and stops when an admin removes it', async () => {
+    const { sourceId } = await ready()
+    await save(sourceId)
+    const principal = as(ids.person)
+    const owned = input(sourceId)
+    for (const refused of [
+      () => readCustomSourceSearch.execute({ principal, input: owned }),
+      () => tryCustomSourceSearch.execute({ principal, input: { ...owned, queries: ['acme'] } }),
+      () =>
+        saveCustomSourceSearch.execute({
+          principal,
+          input: { ...owned, setup: SETUP, queries: ['acme'], expectedRevision: 1 },
+        }),
+      () =>
+        removeCustomSourceSearch.execute({ principal, input: { ...owned, expectedRevision: 1 } }),
+    ])
+      await expect(refused()).rejects.toMatchObject({ code: 'forbidden' })
+    await removeCustomSourceSearch.execute({
+      principal: as(ids.owner),
+      input: { ...owned, expectedRevision: 1 },
+    })
+    expect((await find(ids.owner)).results).toEqual([])
+    await expect(state(sourceId)).resolves.toMatchObject({ state: 'none', revision: 2 })
+  })
+
+  it('lets Mothership set it up for an admin, and save only while the admin is there', async () => {
+    const { sourceId } = await ready()
+    const [chat] = await db
+      .insert(copilotChats)
+      .values({ userId: ids.owner, organizationId: ids.organization, type: 'mothership' })
+      .returning({ id: copilotChats.id })
+    const run = (args: Record<string, unknown>, mode: 'interactive' | 'headless' = 'interactive') =>
+      organizationSearchSourcesServerTool.execute(
+        args as never,
+        {
+          userId: ids.owner,
+          organizationId: ids.organization,
+          chatOrganizationId: ids.organization,
+          chatId: chat?.id,
+          toolCallId: generateId(),
+          copilotToolExecution: true,
+          copilotInteractionMode: mode,
+          userIsActing: true,
+          requestMode: 'agent',
+        } as never
+      )
+    await expect(run({ action: 'custom_list' })).resolves.toMatchObject({
+      sources: [{ sourceId, name: 'Contracts' }],
+    })
+    await expect(run({ action: 'custom_tools', sourceId })).resolves.toMatchObject({
+      tools: [{ name: 'list_vendors' }, { name: 'get_vendor' }],
+    })
+    await expect(
+      run({
+        action: 'custom_call',
+        sourceId,
+        tool: 'list_vendors',
+        arguments: { name: 'globex' },
+      })
+    ).resolves.toMatchObject({ result: expect.stringContaining('v-3'), truncated: false })
+    await expect(
+      run({ action: 'custom_try', sourceId, setup: SETUP, queries: ['acme'] })
+    ).resolves.toMatchObject({ passes: true })
+    const saving = {
+      action: 'custom_save',
+      sourceId,
+      setup: SETUP,
+      queries: ['acme'],
+      expectedRevision: 0,
+    }
+    await expect(run(saving, 'headless')).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(state(sourceId)).resolves.toMatchObject({ state: 'none' })
+    await expect(run(saving)).resolves.toMatchObject({ saved: true, revision: 1 })
   })
 })

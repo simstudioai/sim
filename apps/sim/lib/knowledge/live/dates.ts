@@ -1,4 +1,5 @@
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
+import { isCustomSearchSource } from '@/lib/api/contracts/mothership-assistant-tools'
 import type { NativeDocument, NativeSearchInput } from '@/lib/knowledge/live/types'
 
 /** Sources whose documents are events, dated by when they started. */
@@ -11,9 +12,17 @@ const EVENT_SOURCES: ReadonlySet<string> = new Set([
   'sim_meetings',
 ])
 
+/** An organization's own source says per record whether it is an event. */
+function isEventDated(provider: string, document: NativeDocument): boolean {
+  return (
+    EVENT_SOURCES.has(provider) ||
+    (isCustomSearchSource(provider) && Boolean(document.eventStartAt))
+  )
+}
+
 /** The generic date range uses the source's useful timeline; update filters stay independent. */
 export function sourceDate(document: NativeDocument, provider: string): string | undefined {
-  const value = EVENT_SOURCES.has(provider) ? document.eventStartAt : document.modifiedAt
+  const value = isEventDated(provider, document) ? document.eventStartAt : document.modifiedAt
   return value && Number.isFinite(Date.parse(value)) ? value : undefined
 }
 
@@ -21,7 +30,7 @@ export function sourceDateType(
   provider: string,
   document: NativeDocument
 ): 'event_start' | 'message' | 'modified' {
-  return EVENT_SOURCES.has(provider)
+  return isEventDated(provider, document)
     ? 'event_start'
     : provider === 'gmail' || (provider === 'slack' && document.kind !== 'file')
       ? 'message'

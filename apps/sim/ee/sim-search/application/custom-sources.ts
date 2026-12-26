@@ -10,6 +10,7 @@ import {
   ManagedMcpCredentialError,
   saveManagedMcpToolSnapshot,
 } from '@/lib/credentials/managed-mcp'
+import { knowledgeDelegationPolicy } from '@/lib/knowledge/application/authorization'
 import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 import { mcpService } from '@/lib/mcp/service'
 import { toManagedMcpToolSnapshots } from '@/lib/mcp/tool-snapshot'
@@ -34,7 +35,10 @@ export const customSourceOperations = {
   list: defineOrganizationOperation({
     id: 'custom_search_sources.list',
     minimumRole: 'member',
-    principalKinds: ['session'],
+    principalKinds: ['session', 'organization_delegated'],
+    delegationAudience: knowledgeDelegationPolicy.audience,
+    delegatedServices: ['copilot'],
+    contentDelivery: 'none',
     capability: 'integrations.manage',
   }),
   inspect: defineOrganizationOperation({

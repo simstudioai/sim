@@ -1,3 +1,4 @@
+import { isRecordLike } from '@sim/utils/object'
 import { resolveEmbeddedCliCommand, type V2OperationName } from 'sim/embed'
 import { AgentCliRequest } from '@/lib/mothership/generated/agent-cli'
 import { TOOL_CATALOG } from '@/lib/mothership/generated/tool-catalog-v1'
@@ -25,6 +26,11 @@ const APPROVAL_GATED_OPERATIONS: ReadonlySet<V2OperationName> = new Set<V2Operat
   'executeTool',
 ])
 
+/** Saving how Search uses a source changes it for the whole organization; the rest only reads. */
+export function serviceActionRequiresApproval(name: string, input: unknown): boolean {
+  return name === 'search_sources' && isRecordLike(input) && input.action === 'custom_save'
+}
+
 /**
  * Whether a `sim_cli` call must be held for the user's decision. Its argv is resolved by
  * the CLI's own parser, so the answer is about the command that would run, and a `--yes`
@@ -35,7 +41,11 @@ export function cliRequestRequiresApproval(request: unknown): boolean {
   const parsed = AgentCliRequest.safeParse(request)
   if (!parsed.success) return false
   const { invocation } = parsed.data
-  if (invocation.kind === 'service') return TOOL_CATALOG[invocation.name]?.requiresApproval === true
+  if (invocation.kind === 'service')
+    return (
+      TOOL_CATALOG[invocation.name]?.requiresApproval === true ||
+      serviceActionRequiresApproval(invocation.name, invocation.input)
+    )
   if (invocation.kind !== 'cli') return false
   const command = resolveEmbeddedCliCommand(invocation.argv)
   if (command === undefined) return true

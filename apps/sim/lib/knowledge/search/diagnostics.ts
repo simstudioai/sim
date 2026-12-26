@@ -5,7 +5,7 @@ import { toRecord } from '@sim/utils/object'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type {
   GitLabSearchKind,
-  LiveSearchProvider,
+  LiveSearchSource,
   NativeSearchQuery,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -135,7 +135,7 @@ export interface SearchDiagnosticMetadata {
   /** Whether a read named its document by a pasted source link rather than a document ID. */
   fromLink?: boolean
   /** The source a read came from; a search reports its sources on each provider summary. */
-  provider?: LiveSearchProvider
+  provider?: LiveSearchSource
   /** The provider's type for the document read, such as `message` or `file`. */
   documentKind?: string
   /** Characters in the whole document text a read found, not just the window it returned. */
@@ -148,7 +148,7 @@ export interface SearchDiagnosticMetadata {
 
 /** What a native query asked for, without its text, modifiers, cursor, or account. */
 interface NativeQueryShape {
-  provider: LiveSearchProvider
+  provider: LiveSearchSource
   kind?: NativeSearchQuery['kind']
   browse?: NativeSearchQuery['browse']
   hasText: boolean
@@ -231,7 +231,7 @@ interface SearchTrace {
   failure?: ReturnType<typeof describeFailure>
   active: Map<
     symbol,
-    { stage: SearchStage; startedAt: number; provider?: LiveSearchProvider; accountIndex?: number }
+    { stage: SearchStage; startedAt: number; provider?: LiveSearchSource; accountIndex?: number }
   >
 }
 
@@ -358,7 +358,7 @@ const ERROR_CODES = new Set([
 ])
 
 interface ProviderMetadata {
-  provider: LiveSearchProvider
+  provider: LiveSearchSource
   /** The account's position among those a search fanned out to; a read has one account. */
   accountIndex?: number
 }

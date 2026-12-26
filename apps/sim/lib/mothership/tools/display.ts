@@ -139,6 +139,8 @@ function splitTableTitle(name: string, args: ToolArgs): string {
             approve: 'Updating',
           } as Record<string, string>
         )[action] ?? 'Checking'
+      const custom = CUSTOM_SOURCE_TITLES[action]
+      if (custom) return custom
       return `${verb} ${subject ? `${subject} ` : ''}search ${action === 'providers' ? 'providers' : action === 'setup' ? 'setup' : 'sources'}`
     }
     case 'table_manage':
@@ -853,6 +855,16 @@ function terminalTitle(args: ToolArgs): string {
   return TERMINAL_OPERATION_TITLES[operation] ?? 'Using terminal'
 }
 
+/** Setting up Search for a source the organization added itself. */
+const CUSTOM_SOURCE_TITLES: Readonly<Record<string, string>> = {
+  custom_list: 'Listing search sources',
+  custom_setup: 'Reading the search setup',
+  custom_tools: 'Reading the source’s tools',
+  custom_call: 'Trying a tool of the source',
+  custom_try: 'Trying the search setup',
+  custom_save: 'Saving the search setup',
+}
+
 /** CLI services reuse the historical domain title formatter, including parsed input on replay. */
 function cliServiceDisplay(
   name: string,
@@ -862,7 +874,10 @@ function cliServiceDisplay(
     /^cli_settings_(account|organization|workspace)_(list|get|open|describe|update|execute)$/.exec(
       name
     )
-  const sources = /^cli_search_sources_(list|get|setup|approve|providers)$/.exec(name)
+  const sources =
+    /^cli_search_sources_(list|get|setup|approve|providers|custom_(?:list|setup|tools|call|try|save))$/.exec(
+      name
+    )
   const retrieval = {
     cli_workspaces_create: 'workspaces',
     cli_workspaces_list: 'list_workspaces',
@@ -954,7 +969,7 @@ export function getToolDisplayTitle(name: string, args?: Record<string, unknown>
         case 'approve':
           return `${args?.approved === false ? 'Disabling' : 'Enabling'} ${target}`
         default:
-          return 'Checking search sources'
+          return CUSTOM_SOURCE_TITLES[stringArg(args, 'action')] ?? 'Checking search sources'
       }
     }
     case 'cli_blocks_get': {

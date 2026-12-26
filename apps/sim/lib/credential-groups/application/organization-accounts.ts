@@ -1,5 +1,5 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
-import { resolvePrincipalAuditAttribution } from '@sim/auth/principal'
+import { type Principal, resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { credentialGroup as credentialGroupTable } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import type {
@@ -105,7 +105,11 @@ export function defineOrganizationAccountsUseCase<
   R,
 >(definition: {
   operation: O
-  execute(args: { input: I; context: OrganizationMembershipContext }): Promise<R>
+  execute(args: {
+    input: I
+    context: OrganizationMembershipContext
+    principal: Principal
+  }): Promise<R>
   projectAudit?(
     result: NoInfer<R>
   ): { resourceId: string; resourceName: string; description: string } | null
@@ -132,25 +136,27 @@ export function defineOrganizationAccountsUseCase<
           await requireOrganizationAccountsSetup(context.organizationId, group.credentialGroupId)
       }
       return runWithOutboundOrganization(context.organizationId, async () => {
-        const result = await definition.execute({ input, context }).catch((error: unknown) => {
-          if (error instanceof ManagedMcpConnectorError)
-            throw new OrchestrationError(
-              error.code === 'bad_gateway' ? 'internal' : error.code,
-              error.message
-            )
-          if (error instanceof CredentialGroupEnrollmentError)
-            throw new OrchestrationError(
-              error.status === 404
-                ? 'not_found'
-                : error.status === 409
-                  ? 'conflict'
-                  : error.status === 400
-                    ? 'validation'
-                    : 'internal',
-              error.message
-            )
-          throw error
-        })
+        const result = await definition
+          .execute({ input, context, principal })
+          .catch((error: unknown) => {
+            if (error instanceof ManagedMcpConnectorError)
+              throw new OrchestrationError(
+                error.code === 'bad_gateway' ? 'internal' : error.code,
+                error.message
+              )
+            if (error instanceof CredentialGroupEnrollmentError)
+              throw new OrchestrationError(
+                error.status === 404
+                  ? 'not_found'
+                  : error.status === 409
+                    ? 'conflict'
+                    : error.status === 400
+                      ? 'validation'
+                      : 'internal',
+                error.message
+              )
+            throw error
+          })
         const audit = definition.projectAudit?.(result)
         if (audit) {
           const { actor, ...named } = resolvePrincipalAuditAttribution(principal)

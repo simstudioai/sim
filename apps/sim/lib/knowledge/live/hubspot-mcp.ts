@@ -170,9 +170,9 @@ export async function searchHubSpotMcp(
     fail(
       'HubSpot search accepts at most 200 characters. Use a name, domain, email, or concise keywords.'
     )
-  const requested = input.native?.kind
-  if (requested && !isCrmKind(requested))
-    fail('HubSpot kind must be contacts, companies, deals, or tickets.')
+  const kind = input.native?.kind
+  const requested = kind && isCrmKind(kind) ? kind : undefined
+  if (kind && !requested) fail('HubSpot kind must be contacts, companies, deals, or tickets.')
   if (
     input.native?.project ||
     input.native?.termClauses?.length ||

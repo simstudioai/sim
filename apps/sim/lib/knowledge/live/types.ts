@@ -1,7 +1,9 @@
 import { normalizeEmail } from '@sim/utils/string'
+import type { CustomSearchSetup } from '@/lib/api/contracts/custom-search-setup'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type {
   ActivityAction,
+  CustomSearchSource,
   LiveSearchProvider,
   NativeSearchQuery,
 } from '@/lib/api/contracts/mothership-assistant-tools'
@@ -9,7 +11,7 @@ import type { NativeService } from '@/lib/knowledge/live/http'
 import type { LiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import type { TextMatch } from '@/lib/knowledge/search/text-match'
 
-export interface LiveAccount {
+export interface BuiltInLiveAccount {
   id: string
   provider: LiveSearchProvider
   providerId: string
@@ -25,6 +27,31 @@ export interface LiveAccount {
   /** The account IDs of the sources this one searches together, its own included. */
   memberAccountIds?: string[]
 }
+
+/** A person's own account with a source their organization added itself. */
+export interface CustomLiveAccount {
+  id: string
+  provider: CustomSearchSource
+  providerId: string
+  /** The source's name and the account, since nothing else names an organization's own source. */
+  displayName: string
+  type: 'custom_mcp'
+  scopes: string[]
+  memberAccountIds?: undefined
+  customSource: {
+    id: string
+    name: string
+    iconUrl: string | null
+    setup: CustomSearchSetup
+    setupRevision: number
+    /** False when the person has to sign in again. */
+    connected: boolean
+    /** Changes when the setup or the connection does, which ends older references and cursors. */
+    binding: string
+  }
+}
+
+export type LiveAccount = BuiltInLiveAccount | CustomLiveAccount
 
 /** Whether `accountId` names the account, or a source it now searches together with others. */
 export function matchesAccountId(account: LiveAccount, accountId: string): boolean {

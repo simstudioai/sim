@@ -11,7 +11,12 @@ import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
-import type { LiveAccount, NativeActivityInput, NativeDocument } from '@/lib/knowledge/live/types'
+import type {
+  BuiltInLiveAccount,
+  LiveAccount,
+  NativeActivityInput,
+  NativeDocument,
+} from '@/lib/knowledge/live/types'
 
 interface FakeItem {
   id: string
@@ -107,7 +112,7 @@ const principal: OAuthAccessTokenPrincipal = {
   expiresAt: new Date(Date.now() + 3_600_000),
 }
 
-function account(id: string, provider: LiveAccount['provider']): LiveAccount {
+function account(id: string, provider: BuiltInLiveAccount['provider']): BuiltInLiveAccount {
   return { id, provider, providerId: provider, displayName: id, type: 'oauth', scopes: [] }
 }
 

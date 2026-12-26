@@ -1,5 +1,15 @@
 import { z } from 'zod'
 import {
+  customSearchQueriesSchema,
+  customSearchRevisionSchema,
+  customSearchSetupSchema,
+  customSearchStateSchema,
+  customSearchToolCallSchema,
+  customSearchToolsSchema,
+  customSearchTrialSchema,
+} from '@/lib/api/contracts/custom-search-setup'
+import { listCustomSourcesContract } from '@/lib/api/contracts/custom-search-sources'
+import {
   searchSourcePageSchema,
   searchSourceSummarySchema,
 } from '@/lib/api/contracts/knowledge/connectors'
@@ -9,6 +19,7 @@ import {
 } from '@/lib/api/contracts/knowledge/search-integrations'
 
 const connectorTypeSchema = z.string().trim().min(1).max(100)
+const sourceIdSchema = z.string().min(1).max(128).describe('A sourceId from custom_list.')
 
 /** Organization and actor are supplied only by the authenticated conversation. */
 export const organizationSearchSourcesInputSchema = z.discriminatedUnion('action', [
@@ -30,6 +41,39 @@ export const organizationSearchSourcesInputSchema = z.discriminatedUnion('action
     connectorType: connectorTypeSchema,
     approved: z.boolean(),
   }),
+  z.strictObject({ action: z.literal('custom_list') }),
+  z.strictObject({ action: z.literal('custom_setup'), sourceId: sourceIdSchema }),
+  z.strictObject({
+    action: z.literal('custom_tools'),
+    sourceId: sourceIdSchema,
+    names: z
+      .array(z.string().min(1).max(128))
+      .min(1)
+      .max(10)
+      .optional()
+      .describe('Tools to return in full, with their inputs. Omit for every read tool in brief.'),
+  }),
+  z.strictObject({
+    action: z.literal('custom_call'),
+    sourceId: sourceIdSchema,
+    tool: z.string().min(1).max(128),
+    arguments: z.record(z.string(), z.unknown()),
+  }),
+  z.strictObject({
+    action: z.literal('custom_try'),
+    sourceId: sourceIdSchema,
+    setup: customSearchSetupSchema
+      .optional()
+      .describe('The draft to try. Omit to try the saved setup.'),
+    queries: customSearchQueriesSchema,
+  }),
+  z.strictObject({
+    action: z.literal('custom_save'),
+    sourceId: sourceIdSchema,
+    setup: customSearchSetupSchema,
+    queries: customSearchQueriesSchema,
+    expectedRevision: customSearchRevisionSchema.describe('The revision custom_setup returned.'),
+  }),
 ])
 export type OrganizationSearchSourcesInput = z.output<typeof organizationSearchSourcesInputSchema>
 
@@ -49,5 +93,16 @@ export const organizationSearchSourcesOutputSchema = z.discriminatedUnion('actio
     status: z.literal('requires_user_setup'),
   }),
   searchIntegrationApprovalSchema.extend({ action: z.literal('approve'), changed: z.boolean() }),
+  listCustomSourcesContract.response.schema.extend({ action: z.literal('custom_list') }),
+  customSearchStateSchema.extend({ action: z.literal('custom_setup') }),
+  customSearchToolsSchema.extend({ action: z.literal('custom_tools') }),
+  customSearchToolCallSchema.extend({ action: z.literal('custom_call') }),
+  customSearchTrialSchema.extend({ action: z.literal('custom_try') }),
+  z.object({
+    action: z.literal('custom_save'),
+    saved: z.boolean(),
+    revision: customSearchRevisionSchema,
+    trial: customSearchTrialSchema,
+  }),
 ])
 export type OrganizationSearchSourcesOutput = z.output<typeof organizationSearchSourcesOutputSchema>

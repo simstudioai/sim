@@ -18,6 +18,7 @@ import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/org
 import { getPersonalOAuthCredentials } from '@/lib/credentials/personal'
 import { flowHeaders, normalizeFlowOrigin } from '@/lib/flow/client'
 import { resolveKnowledgeWorkspaceContext } from '@/lib/knowledge/application/contexts'
+import { listCustomSearchAccounts } from '@/lib/knowledge/live/custom-source-session'
 import {
   isAdminGitLabAccountId,
   listAdminGitLabAccounts,
@@ -156,15 +157,18 @@ export async function listLiveAccounts(
           ))()
     : undefined
   metadata?.catch(() => {})
-  const [visible, mcp, admin] = await Promise.all([
+  const [visible, mcp, admin, custom] = await Promise.all([
     workspaceContext ? filterWorkspaceAccountCredentials(workspaceContext, candidates) : candidates,
     listManagedMcpSearchAccounts(owner, userId, denied),
     denied.has('gitlab') ? [] : listAdminGitLabAccounts(owner, userId),
+    /** Organization Search only: a workspace has no sources of its own. */
+    scope.kind === 'organization' ? listCustomSearchAccounts(scope.organizationId, userId) : [],
   ])
-  if (!metadata || visible.length === 0) return [...mcp, ...admin]
+  if (!metadata || visible.length === 0) return [...mcp, ...custom, ...admin]
   const byId = new Map((await metadata).map((row) => [row.id, row]))
   return [
     ...mcp,
+    ...custom,
     ...admin,
     ...visible
       .filter((candidate) => !mcp.some((managed) => managed.provider === candidate.provider))
@@ -222,7 +226,8 @@ export async function resolveListedLiveAccount(
   pool?: PinnedConnectionPool
 ) {
   if (current.type === 'admin_source') return resolveAdminGitLabAccount(owner, current)
-  if (current.type === 'managed_mcp') return { account: current, accessToken: '', mcp: true }
+  if (current.type === 'managed_mcp' || current.type === 'custom_mcp')
+    return { account: current, accessToken: '', mcp: true }
   const scope = resourceScopeFromOwner(owner)
   if (current.type === 'managed_oauth') {
     const token = await resolveManagedOAuthToken({

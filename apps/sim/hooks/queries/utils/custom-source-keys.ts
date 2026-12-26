@@ -7,4 +7,6 @@ export const customSourceKeys = {
     [...customSourceKeys.organization(organizationId), 'list'] as const,
   detail: (organizationId: string, sourceId: string) =>
     [...customSourceKeys.organization(organizationId), 'detail', sourceId] as const,
+  search: (organizationId: string, sourceId: string) =>
+    [...customSourceKeys.organization(organizationId), 'search', sourceId] as const,
 }

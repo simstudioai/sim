@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import type { IntegrationAvailabilityResponse } from '@/lib/api/contracts/common'
+import { isCustomSearchSource } from '@/lib/api/contracts/mothership-assistant-tools'
 import { findCredentialGroupProviderFromProviderId } from '@/lib/credential-groups/providers'
 import { getIntegrationsForCredentialProvider } from '@/lib/integrations/credential-display'
 import {
@@ -116,6 +117,20 @@ function personalSetupFields(meta: ConnectorMeta): ConnectorConfigField[] {
   const capFieldIds = new Set(meta.permissionScopedListing?.capFieldIds ?? [])
   return meta.configFields.filter(
     (field) => field.required && field.type !== 'selector' && !capFieldIds.has(field.id)
+  )
+}
+
+/**
+ * The source a Search result came from. An organization's own source is not registered anywhere, so
+ * its results carry its name in place of a knowledge base's.
+ */
+export function searchResultSourceName(
+  connectorType: string,
+  knowledgeBaseName: string | null | undefined
+): string {
+  return (
+    (isCustomSearchSource(connectorType) && knowledgeBaseName) ||
+    connectorDisplayName(connectorType)
   )
 }
 
