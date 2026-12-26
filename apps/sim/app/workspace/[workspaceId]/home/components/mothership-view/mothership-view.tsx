@@ -182,7 +182,11 @@ export const MothershipView = memo(function MothershipView({
           activityIds={activityResourceIds}
           actions={
             active && activeWorkspaceId ? (
-              <ResourceOpenAction workspaceId={activeWorkspaceId} resource={active} />
+              <ResourceOpenAction
+                workspaceId={activeWorkspaceId}
+                resource={active}
+                organizationId={organizationId}
+              />
             ) : null
           }
           onRequestAddResourceOpen={requestAddResourceOpen}
