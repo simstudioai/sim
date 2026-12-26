@@ -773,6 +773,7 @@ async function run() {
         await page.mouse.move(grab.x, pane.y + box.height / 2, { steps: 10 })
         await page.mouse.up()
         // d3-zoom drops clicks until a 0 ms timer set on release fires; this one is queued after it.
+        // utils-lint-allow: runs in the page, which cannot import @sim/utils
         await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
         await expect(focused('Felix Ward')).toHaveCount(1)
         const clipped = await lastCrew.boundingBox()
