@@ -166,48 +166,49 @@ export const prepareOrganizationPersonalConnection = {
         )
     const { listPersonalSearchIntegrations } =
       await import('@/ee/sim-search/application/personal-search-integrations')
-    const inventory = await listPersonalSearchIntegrations.execute({
-      principal,
-      input: {
-        organizationId: context.organizationId,
-        connectorType: connector?.type ?? saved?.[0] ?? provider ?? undefined,
-      },
-    })
-    if (!provider && !saved) {
-      const custom = [
-        ...inventory.available,
-        ...inventory.connections.flatMap(({ name, accounts }) =>
-          accounts.flatMap(({ action }) => (action ? [{ name, target: action }] : []))
-        ),
-      ].find(
-        ({ name, target }) =>
-          isCustomMcpToolId(target.connectorType) &&
-          [name, target.connectorType].some((value) => value.toLowerCase().trim() === requested) &&
-          (!input.credentialId || target.credentialId === input.credentialId)
-      )
-      if (!custom)
-        throw new OrchestrationError('validation', 'This integration is unavailable in Assistant.')
-      const { name, target } = custom
-      return { provider: name, providerId: target.provider, target }
+    const list = (connectorType?: string) =>
+      listPersonalSearchIntegrations.execute({
+        principal,
+        input: { organizationId: context.organizationId, connectorType },
+      })
+    if (provider || saved) {
+      const inventory = await list(connector?.type ?? saved?.[0] ?? provider ?? undefined)
+      const target = input.credentialId
+        ? inventory.connections
+            .flatMap((connection) => connection.accounts)
+            .find((account) => account.credentialId === input.credentialId)?.action
+        : inventory.available[0]?.target
+      if (target)
+        return {
+          provider:
+            connector?.meta.name ??
+            saved?.[1].name ??
+            (provider ? getCredentialGroupProviderService(provider).name : input.providerName),
+          providerId:
+            connector?.providerId ?? (saved ? liveSearchSavedMemberProvider(saved[0]) : provider),
+          target,
+        }
     }
-    const target = input.credentialId
-      ? inventory.connections
-          .flatMap((connection) => connection.accounts)
-          .find((account) => account.credentialId === input.credentialId)?.action
-      : inventory.available[0]?.target
-    if (target)
-      return {
-        provider:
-          connector?.meta.name ??
-          saved?.[1].name ??
-          (provider ? getCredentialGroupProviderService(provider).name : input.providerName),
-        providerId:
-          connector?.providerId ?? (saved ? liveSearchSavedMemberProvider(saved[0]) : provider),
-        target,
-      }
+    /** A custom source may be named after a built-in one the organization does not use. */
+    const inventory = await list()
+    const custom = [
+      ...inventory.available,
+      ...inventory.connections.flatMap(({ name, accounts }) =>
+        accounts.flatMap(({ action }) => (action ? [{ name, target: action }] : []))
+      ),
+    ].find(
+      ({ name, target }) =>
+        isCustomMcpToolId(target.connectorType) &&
+        [name, target.connectorType].some((value) => value.toLowerCase().trim() === requested) &&
+        (!input.credentialId || target.credentialId === input.credentialId)
+    )
+    if (custom)
+      return { provider: custom.name, providerId: custom.target.provider, target: custom.target }
     throw new OrchestrationError(
       'validation',
-      'No connection action is currently available. Check your integration connection status.'
+      provider || saved
+        ? 'No connection action is currently available. Check your integration connection status.'
+        : 'This integration is unavailable in Assistant.'
     )
   },
 }

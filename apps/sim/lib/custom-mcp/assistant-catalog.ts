@@ -16,7 +16,9 @@ const logger = createLogger('CustomMcpAssistantCatalog')
 /** One turn often searches for tools several times; a list this recent is used as it is. */
 const LIST_REUSE_MS = 60_000
 /** Shared by every source, so a slow server cannot hold up the search for tools. */
-const LIST_TIMEOUT_MS = 3_000
+const LIST_WAIT_MS = 3_000
+/** A listing nobody waits for still finishes, so a sign-in it is renewing is not cut off. */
+const LIST_TIMEOUT_MS = 30_000
 
 interface AssistantCustomMcpToolsInput {
   organizationId: string
@@ -44,10 +46,10 @@ export async function listAssistantCustomMcpTools({
   ])
   if (!available || withheld) return []
 
-  const signal = AbortSignal.timeout(LIST_TIMEOUT_MS)
+  const wait = AbortSignal.timeout(LIST_WAIT_MS)
   const timedOut = new Promise<never>((_, reject) => {
-    if (signal.aborted) reject(signal.reason)
-    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    if (wait.aborted) reject(wait.reason)
+    wait.addEventListener('abort', () => reject(wait.reason), { once: true })
   })
   timedOut.catch(() => {})
   const listed = await Promise.all(
@@ -57,19 +59,22 @@ export async function listAssistantCustomMcpTools({
           organizationId,
           userId,
           credentialId,
-          signal,
+          signal: AbortSignal.timeout(LIST_TIMEOUT_MS),
           signInChanged: () => new Error('The connection changed while its tools were listed'),
         })
         try {
-          await Promise.race([connection.refreshTools(), timedOut])
+          const refreshed = connection.refreshTools()
+          /** Not awaited: a server that does not answer may not close either. */
+          void refreshed
+            .catch(() => {})
+            .then(() => connection.close())
+            .catch(() => {})
+          await Promise.race([refreshed, timedOut])
         } catch (error) {
           logger.warn('Custom source tools could not be listed; offering the last list', {
             sourceId,
             error: getSafeErrorDiagnostics(error),
           })
-        } finally {
-          /** Not awaited: a server that does not answer may not close either. */
-          void connection.close().catch(() => {})
         }
       }
       const scope = { organizationId, userId, credentialId }

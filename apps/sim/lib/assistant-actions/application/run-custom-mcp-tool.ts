@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 import type { AssistantActionBinding } from '@sim/db/schema'
 import { assistantActionOperations } from '@/lib/assistant-actions/application/operations'
@@ -52,14 +53,32 @@ function approvedBinding(
   }
 }
 
-/** Servers often repeat a structured answer as text, which would count twice against the limit. */
-function withoutRepeatedText(result: McpToolResult): McpToolResult {
-  if (result.structuredContent === undefined || !result.content) return result
-  return { ...result, content: result.content.filter((block) => block.type !== 'text') }
+function repeats(text: string, structured: unknown): boolean {
+  try {
+    return isDeepStrictEqual(JSON.parse(text), structured)
+  } catch {
+    return false
+  }
 }
 
-/** The server read the call and turned it down, so it did not run. */
-const wasRejected = (error: unknown) =>
+/** Servers often repeat a structured answer as text, which would count twice against the limit. */
+function withoutRepeatedText(result: McpToolResult): McpToolResult {
+  const { structuredContent, content } = result
+  if (structuredContent === undefined || !content) return result
+  return {
+    ...result,
+    content: content.filter(
+      ({ type, text }) => type !== 'text' || !repeats(text ?? '', structuredContent)
+    ),
+  }
+}
+
+/**
+ * The server read the call and turned it down, so it did not run. The client raises the same
+ * errors for an answer that breaks the tool's declared output, which only a call that ran gives.
+ */
+const wasRejected = (error: unknown, declaresOutput: boolean) =>
+  !declaresOutput &&
   error instanceof McpError &&
   [ErrorCode.InvalidParams, ErrorCode.InvalidRequest, ErrorCode.MethodNotFound].some(
     (code) => code === error.code
@@ -80,16 +99,16 @@ export const runCustomMcpTool = defineAuthorizedOrganizationUseCase({
     const { args, binding, signal } = input
     const toolName = parseCustomMcpToolId(input.toolId)?.toolName
     if (!toolName) throw new OrchestrationError('not_found', 'This tool does not exist.')
-    const closed = new AbortController()
     const connection = createCustomMcpConnection({
       organizationId: context.organizationId,
       userId: context.userId,
       credentialId: binding.credentialId,
-      signal: signal ?? closed.signal,
+      signal,
       signInChanged: () =>
         new OrchestrationError('conflict', 'Your connection changed. Make this call again.'),
     })
     let sent = false
+    let declaresOutput = false
     try {
       const outcome = await runCustomMcpCall({
         call: {
@@ -110,6 +129,7 @@ export const runCustomMcpTool = defineAuthorizedOrganizationUseCase({
           validateToolArguments({ inputSchema: { type: 'object', ...tool.inputSchema } }, checked)
           signal?.throwIfAborted()
           let status: 'succeeded' | 'failed' = 'failed'
+          declaresOutput = tool.outputSchema !== undefined
           sent = true
           try {
             const result = await connection.call({ name: toolName, arguments: checked }, { signal })
@@ -144,7 +164,7 @@ export const runCustomMcpTool = defineAuthorizedOrganizationUseCase({
         return { success: false, error: 'error' in result ? result.error : 'Tool execution failed' }
       return { success: true, output: withoutRepeatedText(result.output) }
     } catch (error) {
-      if (sent && binding.effect === 'write' && !wasRejected(error)) {
+      if (sent && binding.effect === 'write' && !wasRejected(error, declaresOutput)) {
         const message =
           'The call was sent, but its result could not be confirmed. It may have taken effect: check the source before trying again.'
         return {

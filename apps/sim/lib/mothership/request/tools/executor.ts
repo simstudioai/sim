@@ -206,7 +206,8 @@ const LONG_RUNNING_TOOL_IDS: ReadonlySet<string> = new Set([
 ])
 
 export function toolWatchdogTimeoutMs(toolName: string | undefined): number {
-  return toolName && (LONG_RUNNING_TOOL_IDS.has(toolName) || isMcpTool(toolName))
+  return toolName &&
+    (LONG_RUNNING_TOOL_IDS.has(toolName) || isMcpTool(toolName) || isCustomMcpToolId(toolName))
     ? TOOL_WATCHDOG_LONG_RUNNING_MS
     : TOOL_WATCHDOG_DEFAULT_MS
 }
@@ -1300,9 +1301,18 @@ async function executeToolAndReportInner(
     if (abortRequested(context, execContext, options)) {
       return settleCancelled('Request aborted during tool execution')
     }
+    /** A write on the person's account that ran out of time may still have gone through. */
+    const outcomeUnknown =
+      error instanceof ToolExecutionTimeoutError &&
+      admittedAssistantAction?.binding.effect === 'write'
+    const failure = {
+      error: safeThrownMessage,
+      ...(outcomeUnknown ? { outcomeUnknown, doNotRetry: true } : {}),
+    }
     setTerminalToolCallState(toolCall, {
       status: MothershipStreamV1ToolOutcome.error,
       error: safeThrownMessage,
+      ...(outcomeUnknown ? { output: failure } : {}),
     })
 
     const terminalErrorResult = toolCall.result
@@ -1320,7 +1330,7 @@ async function executeToolAndReportInner(
       toolCallId: toolCall.id,
       ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
       status: ASYNC_TOOL_STATUS.failed,
-      result: { error: toolCall.error },
+      result: failure,
       error: toolCall.error,
     })
     if (toolCall.result !== terminalErrorResult) {
@@ -1329,7 +1339,7 @@ async function executeToolAndReportInner(
     committedCompletion = buildCompletionSignal({
       status: MothershipStreamV1ToolOutcome.error,
       message: toolCall.error,
-      data: { error: toolCall.error },
+      data: failure,
     })
     publishResult = async () => {
       publishTerminalToolConfirmation({
@@ -1337,7 +1347,7 @@ async function executeToolAndReportInner(
         ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
         status: MothershipStreamV1ToolOutcome.error,
         message: toolCall.error,
-        data: { error: toolCall.error },
+        data: failure,
       })
 
       const errorEvent: StreamEvent = {
@@ -1352,7 +1362,7 @@ async function executeToolAndReportInner(
           status: MothershipStreamV1ToolOutcome.error,
           success: false,
           error: toolCall.error,
-          output: { error: toolCall.error },
+          output: failure,
         },
       }
       await options?.onEvent?.(errorEvent)

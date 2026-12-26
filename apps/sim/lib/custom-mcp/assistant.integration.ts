@@ -2,6 +2,7 @@
  * Assistant using a custom source's tools against real Postgres, from finding a tool to its
  * approval, its single run and its receipt. Only the source's own server is replaced.
  */
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 import type { OrganizationDelegatedPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
@@ -45,6 +46,7 @@ import { listAssistantCustomMcpTools } from '@/lib/custom-mcp/assistant-catalog'
 import { customMcpSourceKey, customMcpToolKey } from '@/lib/custom-mcp/tool-policy'
 import { mcpService } from '@/lib/mcp/service'
 import type { McpTool, McpToolCall, McpToolResult } from '@/lib/mcp/types'
+import { TOOL_WATCHDOG_LONG_RUNNING_MS } from '@/lib/mothership/constants'
 import {
   INTEGRATION_CATALOG_AUDIENCE,
   readIntegrationCatalog,
@@ -323,6 +325,23 @@ describe('running a tool', () => {
     })
   })
 
+  it('drops text that repeats the structured answer and keeps text that adds to it', async () => {
+    const draft = 'Created as a draft'
+    remote.answer = async () => ({
+      structuredContent: { id: '42' },
+      content: [
+        { type: 'text', text: '{ "id": "42" }' },
+        { type: 'text', text: draft },
+      ],
+    })
+    await setTool(readId, 'allow')
+    const result = await deliver(await prepare(readId, { query: 'acme' }))
+    expect(result.data).toMatchObject({
+      structuredContent: { id: '42' },
+      content: [{ type: 'text', text: draft }],
+    })
+  })
+
   it('names the argument the tool does not accept', async () => {
     await expect(prepare(readId, { query: 7 })).rejects.toThrow(/query/)
   })
@@ -381,13 +400,39 @@ describe('running a tool', () => {
     }
   )
 
-  it('says a write may have happened when its answer is lost', async () => {
+  it.each([
+    ['is lost', new Error('Fixture connection closed'), undefined],
+    [
+      'breaks the declared output',
+      new McpError(ErrorCode.InvalidParams, 'Structured content does not match'),
+      { type: 'object' as const },
+    ],
+  ])('says a write may have happened when its answer %s', async (_case, error, outputSchema) => {
+    remote.tools = [readTool, { ...writeTool, ...(outputSchema ? { outputSchema } : {}) }]
+    await list()
     remote.answer = async () => {
-      throw new Error('Fixture connection closed')
+      throw error
     }
     const call = await prepare(writeId, { id: '42' })
     await decide(call.toolCallId, (await pending(call.toolCallId)).proposalVersion, 'allow')
     expect((await deliver(call)).data).toMatchObject({ outcomeUnknown: true, doNotRetry: true })
+  })
+
+  it('says a write may have happened when it runs out of time', async () => {
+    const call = await prepare(writeId, { id: '42' })
+    await decide(call.toolCallId, (await pending(call.toolCallId)).proposalVersion, 'allow')
+    remote.answer = () => new Promise(() => {})
+    const later = globalThis.setTimeout
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+      run: () => void,
+      ms?: number,
+      ...rest: []
+    ) =>
+      later(run, ms === TOOL_WATCHDOG_LONG_RUNNING_MS ? 1500 : ms, ...rest)) as typeof setTimeout)
+    const result = await deliver(call)
+    expect(remote.calls).toHaveLength(1)
+    expect(result.data).toMatchObject({ outcomeUnknown: true, doNotRetry: true })
+    expect((await row(call.toolCallId))?.result).toMatchObject({ outcomeUnknown: true })
   })
 
   it('refuses a call that was not admitted, such as one made inside another tool', async () => {
@@ -477,6 +522,11 @@ describe('connecting from chat', () => {
       credentialId: mcpCredentialId,
     })
     await db.delete(credential).where(eq(credential.id, mcpCredentialId))
+    const rename = (name: string) =>
+      db.update(mcpServers).set({ name }).where(eq(mcpServers.id, serverId))
+    await rename('Notion')
+    expect(await connection('notion')).toMatchObject({ provider: 'Notion', target })
+    await rename('Contracts')
     expect(await connection('contracts')).toMatchObject({ provider: 'Contracts', target })
     await setSource(false)
     await expect(connection('contracts')).rejects.toThrow('unavailable in Assistant')

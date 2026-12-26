@@ -84,7 +84,7 @@ export function assistantReviewFields(record: Pick<ActionRecord, 'args' | 'execu
       label: name,
       target: false,
       editable: false,
-      format: typeof value === 'string' ? ('text' as const) : ('json' as const),
+      format: typeof value === 'object' && value !== null ? ('json' as const) : ('text' as const),
       value: typeof value === 'string' ? value : JSON.stringify(value),
     }))
   const tool = getToolMetadata(record.executableName ?? '')

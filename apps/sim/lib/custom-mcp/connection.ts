@@ -13,7 +13,7 @@ interface CustomMcpConnectionInput {
   organizationId: string
   userId: string
   credentialId: string
-  signal: AbortSignal
+  signal?: AbortSignal
   /** The error when the person signed in again after the connection opened. */
   signInChanged: () => Error
 }
@@ -47,6 +47,7 @@ export function createCustomMcpConnection({
     return runtime
   }
   const closed = new AbortController()
+  const ended = signal ? AbortSignal.any([signal, closed.signal]) : closed.signal
   const open = async () => {
     const runtime = await load()
     return mcpService.openManagedMcpSession(
@@ -57,7 +58,7 @@ export function createCustomMcpConnection({
         initialProvider: await createManagedMcpAuthProvider(runtime),
         loadProvider: async () => createManagedMcpAuthProvider(await load()),
       },
-      AbortSignal.any([signal, closed.signal])
+      ended
     )
   }
   let session: ReturnType<typeof open> | undefined
@@ -66,9 +67,7 @@ export function createCustomMcpConnection({
   /** The tools the server lists for this account now. */
   const tools = () =>
     (listing ??= connected()
-      .then((client) =>
-        client.listTools(AbortSignal.any([signal, closed.signal]), { requireComplete: true })
-      )
+      .then((client) => client.listTools(ended, { requireComplete: true }))
       .then(toManagedMcpToolSnapshots))
   return {
     closed: closed.signal,
