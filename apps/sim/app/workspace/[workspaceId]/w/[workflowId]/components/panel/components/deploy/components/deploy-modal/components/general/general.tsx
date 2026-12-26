@@ -239,8 +239,6 @@ export function GeneralDeploy({
                     workflowState={workflowToShow}
                     height='100%'
                     width='100%'
-                    isPannable={true}
-                    defaultPosition={{ x: 0, y: 0 }}
                     defaultZoom={0.6}
                   />
                 </div>
@@ -353,7 +351,7 @@ export function GeneralDeploy({
             <p id={expandedPreviewDescriptionId} className='sr-only'>
               Visual preview of the selected workflow version.
             </p>
-            <Preview workflowState={workflowToShow} autoSelectLeftmost />
+            <Preview workflowState={workflowToShow} />
           </ChipModalBody>
         </ChipModal>
       )}

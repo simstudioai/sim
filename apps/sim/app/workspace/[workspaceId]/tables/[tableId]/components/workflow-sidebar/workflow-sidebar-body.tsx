@@ -584,7 +584,6 @@ export function WorkflowSidebarBody({
                         workflowState={workflowState.data}
                         height={160}
                         width='100%'
-                        isPannable={true}
                         defaultZoom={0.6}
                         fitPadding={0.15}
                         cursorStyle='grab'

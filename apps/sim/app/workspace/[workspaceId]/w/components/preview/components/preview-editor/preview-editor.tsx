@@ -8,18 +8,16 @@ import {
   Code,
   Combobox,
   FieldDivider,
-  focusRingClass,
   handleKeyboardActivation,
   Input,
   Label,
   OverflowText,
-  PanelResizer,
   type PanelResizerKey,
   Spinner,
   stepPanelSize,
   Tooltip,
 } from '@sim/emcn'
-import { ArrowUpRight, ChevronDown, ChevronUp, Key, X } from '@sim/emcn/icons'
+import { ArrowUpRight, ChevronDown, Key, X } from '@sim/emcn/icons'
 import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
 import { ReactFlowProvider } from '@xyflow/react'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
@@ -33,8 +31,10 @@ import {
 } from '@/lib/workflows/subblocks/visibility'
 import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { SubBlock } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components'
-import { EDITOR_SECTION_HEADER_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
+import {
+  ConnectionsSection,
+  SubBlock,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components'
 import { PreviewContextMenu } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-context-menu'
 import { PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow'
 import { PreviewScope } from '@/app/workspace/[workspaceId]/w/components/preview/preview-scope'
@@ -44,6 +44,7 @@ import type { BlockConfig, SubBlockConfig, SubBlockType } from '@/blocks/types'
 import { normalizeName } from '@/executor/constants'
 import { useWorkflowState } from '@/hooks/queries/workflows'
 import { useContextMenu } from '@/hooks/use-context-menu'
+import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
 import type { BlockState, Loop, Parallel } from '@/stores/workflows/workflow/types'
 
 /**
@@ -137,7 +138,7 @@ interface ResolvedVariable {
   value: string
 }
 
-interface ConnectionsSectionProps {
+interface ResolvedVariablesSectionProps {
   workflowVars: ResolvedVariable[]
   envVars: ResolvedVariable[]
   onContextMenu?: (e: React.MouseEvent, value: string) => void
@@ -156,9 +157,9 @@ interface ConnectionsSectionProps {
 }
 
 /**
- * Section showing resolved variable references - styled like the connections section in editor
+ * The Connections section of the preview: the resolved variable references the block reads.
  */
-function ConnectionsSection({
+function ResolvedVariablesSection({
   workflowVars,
   envVars,
   onContextMenu,
@@ -168,7 +169,7 @@ function ConnectionsSection({
   onResizeMouseDown,
   onResizeStep,
   onToggleCollapsed,
-}: ConnectionsSectionProps) {
+}: ResolvedVariablesSectionProps) {
   const [expandedVariables, setExpandedVariables] = useState(true)
   const [expandedEnvVars, setExpandedEnvVars] = useState(true)
 
@@ -181,48 +182,15 @@ function ConnectionsSection({
   }
 
   return (
-    <div
-      className={cn(
-        'flex shrink-0 flex-col overflow-hidden border-t border-[var(--border)]',
-        !isResizing && 'transition-[height] duration-100 ease-out'
-      )}
-      style={{ height: `${height}px` }}
+    <ConnectionsSection
+      height={height}
+      isResizing={isResizing}
+      isAtMinHeight={isAtMinHeight}
+      onResizeMouseDown={onResizeMouseDown}
+      onResizeStep={onResizeStep}
+      onToggleCollapsed={onToggleCollapsed}
     >
-      <div className='relative'>
-        <PanelResizer
-          orientation='horizontal'
-          aria-label='Resize connections'
-          value={height}
-          aria-valuemin={MIN_CONNECTIONS_HEIGHT}
-          aria-valuemax={MAX_CONNECTIONS_HEIGHT}
-          onStep={onResizeStep}
-          onMouseDown={onResizeMouseDown}
-          className='absolute -top-1 right-0 left-0 z-30 h-2'
-        />
-      </div>
-
-      {/* Header with Chevron */}
-      <div
-        className={cn(EDITOR_SECTION_HEADER_CLASS, focusRingClass)}
-        onClick={onToggleCollapsed}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            onToggleCollapsed()
-          }
-        }}
-        role='button'
-        tabIndex={0}
-        aria-label={isAtMinHeight ? 'Expand connections' : 'Collapse connections'}
-      >
-        <ChevronUp
-          className={cn('size-3.5 transition-transform', !isAtMinHeight && 'rotate-180')}
-        />
-        <div className='text-control text-[var(--text-primary)]'>Connections</div>
-      </div>
-
-      {/* Content - styled like ConnectionBlocks */}
-      <div className='flex-1 space-y-0.5 overflow-x-hidden overflow-y-auto px-1.5 pb-2'>
+      <div className='space-y-0.5'>
         {/* Workflow Variables */}
         {workflowVars.length > 0 && (
           <div className='mb-0.5 last:mb-0'>
@@ -316,7 +284,7 @@ function ConnectionsSection({
           </div>
         )}
       </div>
-    </div>
+    </ConnectionsSection>
   )
 }
 
@@ -473,11 +441,8 @@ interface PreviewEditorProps {
   onClose?: () => void
 }
 
-/** Minimum height for the connections section (header only) */
-const MIN_CONNECTIONS_HEIGHT = 30
-/** Maximum height for the connections section */
-const MAX_CONNECTIONS_HEIGHT = 300
-/** Default height for the connections section */
+const { MIN: MIN_CONNECTIONS_HEIGHT, MAX: MAX_CONNECTIONS_HEIGHT } = EDITOR_CONNECTIONS_HEIGHT
+/** The preview opens its Connections section a little shorter than the live editor's. */
 const DEFAULT_CONNECTIONS_HEIGHT = 150
 
 /**
@@ -522,8 +487,6 @@ function PreviewEditorContent({
     if (!childWorkflowId || !workspaceId) return
     window.open(`/workspace/${workspaceId}/w/${childWorkflowId}`, '_blank', 'noopener,noreferrer')
   }, [childWorkflowId, workspaceId])
-
-  const subBlocksRef = useRef<HTMLDivElement>(null)
 
   const [connectionsHeight, setConnectionsHeight] = useState(DEFAULT_CONNECTIONS_HEIGHT)
   const [isResizing, setIsResizing] = useState(false)
@@ -790,7 +753,7 @@ function PreviewEditorContent({
       {/* Content area */}
       <div className='flex flex-1 flex-col overflow-hidden'>
         {/* Main content sections */}
-        <div ref={subBlocksRef} className='subblocks-section flex flex-1 flex-col overflow-hidden'>
+        <div className='flex flex-1 flex-col overflow-hidden'>
           <div className='flex-1 overflow-x-hidden overflow-y-auto'>
             {/* Workflow Preview - only for workflow blocks with a selected child workflow */}
             {isWorkflowBlock && childWorkflowId && (
@@ -809,7 +772,6 @@ function PreviewEditorContent({
                             workflowState={childWorkflowState}
                             height={160}
                             width='100%'
-                            isPannable={true}
                             defaultZoom={0.6}
                             fitPadding={0.15}
                             cursorStyle='grab'
@@ -892,7 +854,7 @@ function PreviewEditorContent({
 
         {/* Connections Section - Only show when there are connections */}
         {(resolvedWorkflowVars.length > 0 || resolvedEnvVars.length > 0) && (
-          <ConnectionsSection
+          <ResolvedVariablesSection
             workflowVars={resolvedWorkflowVars}
             envVars={resolvedEnvVars}
             onContextMenu={openContextMenu}

@@ -27,14 +27,7 @@ export function PreviewContextMenu({
 
   return createPortal(
     <PositionedMenu open={isOpen} position={position} onClose={onClose} ref={menuRef}>
-      <DropdownMenuItem
-        onSelect={() => {
-          onCopy()
-          onClose()
-        }}
-      >
-        Copy
-      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={onCopy}>Copy</DropdownMenuItem>
     </PositionedMenu>,
     document.body
   )

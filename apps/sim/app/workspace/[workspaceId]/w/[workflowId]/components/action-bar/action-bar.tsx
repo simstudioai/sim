@@ -269,7 +269,7 @@ export const ActionBar = memo(
        allocation of the same size. */
     const runningSweepActionIds: ActionId[] = [
       ...(!isNoteBlock ? (['enabled'] as const) : []),
-      ...(userPermissions.canAdmin ? (['lock'] as const) : []),
+      ...(userPermissions.hasAdminRole ? (['lock'] as const) : []),
       ...(!isStartBlock && !isResponseBlock ? (['duplicate'] as const) : []),
       ...(!isStartBlock && isInsideSubflow ? (['remove'] as const) : []),
       'delete',

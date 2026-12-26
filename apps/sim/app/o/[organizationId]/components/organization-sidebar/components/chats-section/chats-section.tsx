@@ -9,8 +9,9 @@ import {
   Section,
 } from '@sim/emcn'
 import { MoreHorizontal, Task } from '@sim/emcn/icons'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import type { OrganizationChat } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
-import { useOrganizationChatActions } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chat-actions'
+import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
 import { chatStatusIndicator } from '@/app/workspace/[workspaceId]/components/chat-status-indicator'
 import { SectionPlaceholder } from '@/app/workspace/[workspaceId]/components/section-placeholder'
 import {
@@ -26,6 +27,7 @@ import {
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
+import { useSidebarChatActions } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
 import { useSidebarSectionCollapse } from '@/hooks/use-sidebar-section-collapse'
 
 interface ChatRowProps {
@@ -105,7 +107,16 @@ export function ChatsSection({
   isCollapsed,
   pathname,
 }: ChatsSectionProps) {
-  const actions = useOrganizationChatActions({ organizationId, chats })
+  const actions = useSidebarChatActions({
+    owner: { organizationId },
+    chats,
+    getDeleteRedirect: (deletedChat) => {
+      const routes = organizationRoutes(organizationId)
+      return deletedChat.href.startsWith(`${routes.searchChats}/`)
+        ? serializeOrganizationHome(routes.home, { mode: 'assistant' })
+        : routes.home
+    },
+  })
   const { menu, hover, rename, selectedChat, selectedChats, menuOpenChatId } = actions
   const collapse = useSidebarSectionCollapse(isCollapsed)('Chats')
   const saveRename = () => {
@@ -212,7 +223,6 @@ export function ChatsSection({
         onDelete={actions.startDelete}
         showDelete={actions.selectedCount > 0}
         selectedCount={actions.selectedCount}
-        showDuplicate={false}
       />
       <DeleteModal
         isOpen={actions.chatsToDelete.length > 0}

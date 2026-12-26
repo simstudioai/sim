@@ -121,7 +121,7 @@ export function FilterBuilder({
             comparisonOptions={comparisonOptions}
             logicalOptions={logicalOptions}
             isReadOnly={isReadOnly}
-            isPreview={isPreview}
+            rowEditing={rowEditing}
             disabled={disabled}
             onAdd={addRule}
             onRemove={handleRemoveRule}

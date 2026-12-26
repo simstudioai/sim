@@ -14,13 +14,11 @@ import { useSearchModalStore } from '@/stores/modals/search/store'
 
 const logger = createLogger('WorkflowCommandList')
 
-/**
- * Command item data structure
- */
+type CommandId = 'new-agent' | 'logs' | 'search-blocks'
+
 interface CommandItem {
-  /** Display label for the command */
+  id: CommandId
   label: string
-  /** Icon component rendered beside the label */
   icon: React.ComponentType<{ className?: string }>
   /** The key pressed with the primary modifier */
   shortcut: string
@@ -28,26 +26,10 @@ interface CommandItem {
   shift?: boolean
 }
 
-/**
- * Available commands list
- */
 const commands: CommandItem[] = [
-  {
-    label: 'New agent',
-    icon: AgentIcon,
-    shortcut: 'A',
-    shift: true,
-  },
-  {
-    label: 'Logs',
-    icon: Library,
-    shortcut: 'L',
-  },
-  {
-    label: 'Search blocks',
-    icon: Search,
-    shortcut: 'K',
-  },
+  { id: 'new-agent', label: 'New agent', icon: AgentIcon, shortcut: 'A', shift: true },
+  { id: 'logs', label: 'Logs', icon: Library, shortcut: 'L' },
+  { id: 'search-blocks', label: 'Search blocks', icon: Search, shortcut: 'K' },
 ]
 
 /**
@@ -60,44 +42,17 @@ export function CommandList() {
   const openSearchModal = useSearchModalStore((s) => s.open)
   const preventZoomRef = usePreventZoom()
 
-  /**
-   * Handle click on a command row.
-   *
-   * Mirrors the behavior of the corresponding global keyboard shortcuts:
-   * - New agent: add an agent block to the canvas
-   * - Logs: navigate to workspace logs
-   * - Search blocks: open the universal search modal
-   *
-   * @param label - Command label that was clicked.
-   */
-  const handleCommandClick = useCallback(
-    (label: string) => {
-      try {
-        switch (label) {
-          case 'New agent': {
-            const event = new CustomEvent('add-block-from-toolbar', {
-              detail: { type: 'agent', enableTriggerMode: false },
-            })
-            window.dispatchEvent(event)
-            return
-          }
-          case 'Logs': {
-            router.push(`/workspace/${workspaceId}/logs`)
-            return
-          }
-          case 'Search blocks': {
-            openSearchModal()
-            return
-          }
-          default:
-            logger.warn('Unknown command label clicked in command list', { label })
-        }
-      } catch (error) {
-        logger.error('Failed to handle command click in command list', { error, label })
-      }
-    },
-    [router, workspaceId, openSearchModal]
-  )
+  /** Each row does what its global keyboard shortcut does. */
+  const runCommand: Record<CommandId, () => void> = {
+    'new-agent': () =>
+      window.dispatchEvent(
+        new CustomEvent('add-block-from-toolbar', {
+          detail: { type: 'agent', enableTriggerMode: false },
+        })
+      ),
+    logs: () => router.push(`/workspace/${workspaceId}/logs`),
+    'search-blocks': openSearchModal,
+  }
 
   /**
    * Handle drag-over events from the toolbar.
@@ -186,17 +141,15 @@ export function CommandList() {
           const keys = isMacPlatform() ? Array.from(shortcut) : shortcut.split('+')
           return (
             <div
-              key={command.label}
+              key={command.id}
               role='button'
               tabIndex={0}
               className={cn(
                 'group flex cursor-pointer items-center justify-between gap-16 rounded-md',
                 focusRingClass
               )}
-              onClick={() => handleCommandClick(command.label)}
-              onKeyDown={(event) =>
-                handleKeyboardActivation(event, () => handleCommandClick(command.label))
-              }
+              onClick={runCommand[command.id]}
+              onKeyDown={(event) => handleKeyboardActivation(event, runCommand[command.id])}
             >
               {/* Left side: Icon and Label */}
               <div className='flex items-center gap-2'>

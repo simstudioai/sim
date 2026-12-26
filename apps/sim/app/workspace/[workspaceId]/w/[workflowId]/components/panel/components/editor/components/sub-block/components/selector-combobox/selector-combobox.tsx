@@ -225,6 +225,10 @@ export function SelectorCombobox({
     label: displayValue,
   })
 
+  /** A retry after a failed load shows the spinner until it settles. */
+  const isLoadingList = isLoading || isLoadingDetails || (Boolean(error) && isFetching)
+  const retry = () => void refetch()
+
   if (multiSelect) {
     return (
       <div className='w-full'>
@@ -242,7 +246,7 @@ export function SelectorCombobox({
           disabled={disabled || readOnly}
           editable={allowSearch}
           filterOptions={allowSearch}
-          isLoading={isLoading || isLoadingDetails || (Boolean(error) && isFetching)}
+          isLoading={isLoadingList}
           isLoadingMore={isFetchingMore}
           isLoadingAll={isLoadingAll}
           hasMore={hasMore}
@@ -251,7 +255,7 @@ export function SelectorCombobox({
           onLoadMore={loadMore}
           onLoadAll={loadAll}
           error={error instanceof Error ? error.message : null}
-          onRetry={() => void refetch()}
+          onRetry={retry}
         />
         {selectedValues.length > 0 && (
           <div className='mt-2 space-y-2'>
@@ -321,7 +325,7 @@ export function SelectorCombobox({
                 onDragOver: onDragOver as (e: React.DragEvent<HTMLInputElement>) => void,
                 className: showClearButton ? 'pr-[60px]' : undefined,
               }}
-              isLoading={isLoading || isLoadingDetails || (Boolean(error) && isFetching)}
+              isLoading={isLoadingList}
               isLoadingMore={isFetchingMore}
               isLoadingAll={isLoadingAll}
               hasMore={hasMore}
@@ -330,7 +334,7 @@ export function SelectorCombobox({
               onLoadMore={loadMore}
               onLoadAll={loadAll}
               error={error instanceof Error ? error.message : null}
-              onRetry={() => void refetch()}
+              onRetry={retry}
               overlayContent={
                 workflowSearchHighlight ? (
                   <span className='block truncate'>

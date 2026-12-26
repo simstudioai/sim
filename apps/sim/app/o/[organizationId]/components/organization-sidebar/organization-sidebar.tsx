@@ -32,8 +32,8 @@ import {
   SidebarTooltip,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 import {
-  SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-  SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
+  SIDEBAR_EDGE_PAD_ABOVE_CLASS,
+  SIDEBAR_EDGE_PAD_BELOW_CLASS,
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
@@ -269,7 +269,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                 className={cn(
                   SIDEBAR_SECTION_GAP_CLASS,
                   SIDEBAR_ITEM_GAP_CLASS,
-                  SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
+                  SIDEBAR_EDGE_PAD_ABOVE_CLASS,
                   'flex shrink-0 flex-col px-2'
                 )}
               >
@@ -294,8 +294,8 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
               <div
                 ref={scrollContainerRef}
                 className={cn(
-                  SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
-                  SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
+                  SIDEBAR_EDGE_PAD_BELOW_CLASS,
+                  SIDEBAR_EDGE_PAD_ABOVE_CLASS,
                   scrollFadeClass,
                   'flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto'
                 )}

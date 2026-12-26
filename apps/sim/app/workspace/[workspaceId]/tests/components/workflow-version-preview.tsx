@@ -49,7 +49,7 @@ export function WorkflowVersionPreview({
             />
           </div>
         )}
-        {workflowState && <Preview workflowState={workflowState} autoSelectLeftmost />}
+        {workflowState && <Preview workflowState={workflowState} />}
       </ChipModalBody>
     </ChipModal>
   )

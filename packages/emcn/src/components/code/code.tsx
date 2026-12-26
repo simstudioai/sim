@@ -602,7 +602,6 @@ export function getCodeEditorProps(options?: { isPreview?: boolean; disabled?: b
       'text-[var(--text-primary)] dark:text-[var(--code-foreground)]',
       'leading-5.25 outline-hidden focus:outline-hidden',
       'min-h-[106px]',
-      // Streaming/disabled states
       disabled && 'cursor-not-allowed opacity-40'
     ),
     textareaClassName: cn(
@@ -615,7 +614,6 @@ export function getCodeEditorProps(options?: { isPreview?: boolean; disabled?: b
       'caret-[var(--text-primary)] dark:caret-white',
       // Font smoothing
       '[-webkit-font-smoothing:antialiased] [-moz-osx-font-smoothing:grayscale]',
-      // Disable interaction for streaming/preview/disabled
       (isPreview || disabled) && 'pointer-events-none'
     ),
   }

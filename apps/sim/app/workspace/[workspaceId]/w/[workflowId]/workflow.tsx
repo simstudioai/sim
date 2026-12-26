@@ -80,6 +80,7 @@ import { FocusBlockDeepLink } from '@/app/workspace/[workspaceId]/w/[workflowId]
 import { WorkflowSearchReplace } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/search-replace/workflow-search-replace'
 import { WorkflowControls } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-controls/workflow-controls'
 import {
+  getAutoLayoutBlockedReason,
   useAutoLayout,
   useCanvasContextMenu,
   useCurrentWorkflow,
@@ -406,11 +407,9 @@ const WorkflowContent = React.memo(
     // Undo/redo availability for context menu
     const { data: session } = useSession()
     const userId = session?.user?.id || 'unknown'
-    const undoRedoStacks = useUndoRedoStore((s) => s.stacks)
     const undoRedoKey = activeWorkflowId && userId ? `${activeWorkflowId}:${userId}` : ''
-    const undoRedoStack = (undoRedoKey && undoRedoStacks[undoRedoKey]) || { undo: [], redo: [] }
-    const canUndo = undoRedoStack.undo.length > 0
-    const canRedo = undoRedoStack.redo.length > 0
+    const canUndo = useUndoRedoStore((s) => (s.stacks[undoRedoKey]?.undo.length ?? 0) > 0)
+    const canRedo = useUndoRedoStore((s) => (s.stacks[undoRedoKey]?.redo.length ?? 0) > 0)
 
     const { updateNodeDimensions, setDragStartPosition, getDragStartPosition } = useWorkflowStore(
       useShallow((state) => ({
@@ -1075,16 +1074,7 @@ const WorkflowContent = React.memo(
      */
     const handleAutoLayout = useCallback(async () => {
       if (!effectivePermissions.canEdit || isExecuting || Object.keys(blocks).length === 0) return
-      if (hasLockedBlocks) {
-        toast.error("Couldn't auto layout workflow", {
-          description: 'Unlock blocks to use auto layout',
-        })
-        return
-      }
-      const result = await autoLayoutWithFitView()
-      if (!result.success && result.error) {
-        toast.error("Couldn't auto layout workflow", { description: result.error })
-      }
+      await autoLayoutWithFitView(getAutoLayoutBlockedReason({ hasLockedBlocks, isExecuting }))
     }, [effectivePermissions.canEdit, isExecuting, blocks, hasLockedBlocks, autoLayoutWithFitView])
 
     const debouncedAutoLayout = useCallback(() => {
@@ -5198,6 +5188,8 @@ const WorkflowContent = React.memo(
                       <WorkflowControls
                         canEdit={roleCanEdit}
                         pausedReason={userPermissions.editPausedReason}
+                        canUndo={canUndo}
+                        canRedo={canRedo}
                       />
 
                       <BlockMenu
@@ -5226,10 +5218,9 @@ const WorkflowContent = React.memo(
                         canRun={userPermissions.hasEditRole}
                         canRunFromBlock={runFromBlockState.canRun}
                         runFromBlockReason={runFromBlockState.reason}
-                        runPausedReason={userPermissions.editPausedReason}
+                        pausedReason={userPermissions.editPausedReason}
                         disableEdit={contextMenuBlocks.some((b) => b.locked || b.isParentLocked)}
                         userCanEdit={roleCanEdit}
-                        editPausedReason={userPermissions.editPausedReason}
                         isExecuting={isExecuting}
                         isPositionalTrigger={
                           contextMenuBlocks.length === 1 &&
@@ -5258,13 +5249,15 @@ const WorkflowContent = React.memo(
                         isChatOpen={isChatOpen}
                         hasClipboard={hasClipboard()}
                         canEdit={roleCanEdit}
-                        editPausedReason={userPermissions.editPausedReason}
+                        pausedReason={userPermissions.editPausedReason}
                         canRun={userPermissions.hasEditRole}
-                        runPausedReason={userPermissions.editPausedReason}
                         canUndo={canUndo}
                         canRedo={canRedo}
-                        hasLockedBlocks={hasLockedBlocks}
-                        isExecuting={isExecuting}
+                        autoLayoutBlockedReason={getAutoLayoutBlockedReason({
+                          hasLockedBlocks,
+                          isExecuting,
+                          editPausedReason: userPermissions.editPausedReason,
+                        })}
                         onToggleWorkflowLock={handleToggleWorkflowLock}
                         allBlocksLocked={allBlocksLocked}
                         canAdmin={roleCanAdmin}

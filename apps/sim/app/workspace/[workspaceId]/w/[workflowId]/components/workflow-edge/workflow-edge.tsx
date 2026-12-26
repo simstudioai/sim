@@ -67,10 +67,7 @@ const WorkflowEdgeComponent = (props: WorkflowEdgeProps) => {
     isConnectedToEditor,
   })
 
-  const previewExecutionStatus = (
-    data as { executionStatus?: 'success' | 'error' | 'not-executed' } | undefined
-  )?.executionStatus
-  const runStatus = previewExecutionStatus || lastRunEdges.get(id)
+  const runStatus = lastRunEdges.get(id)
 
   const diffStatus = useMemo((): EdgeDiffStatus => {
     if (data?.isDeleted) return 'deleted'
@@ -103,7 +100,6 @@ const WorkflowEdgeComponent = (props: WorkflowEdgeProps) => {
       {...props}
       diffStatus={diffStatus}
       runStatus={runStatus}
-      isPreviewRun={Boolean(previewExecutionStatus)}
       isWorkflowRunning={isWorkflowRunning}
       isTargetActive={isTargetActive}
       isConnectedToSelection={shouldHighlightEdge}

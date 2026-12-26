@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Badge, cn, CollapsibleCard, EmptyLine, Input, Label, Spinner } from '@sim/emcn'
+import { Badge, cn, CollapsibleCard, EmptyLine, Input, Label } from '@sim/emcn'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
@@ -135,12 +136,7 @@ export function InputMapping({
   }
 
   if (isLoading) {
-    return (
-      <p role='status'>
-        <Spinner />
-        <span className='sr-only'>Loading inputs…</span>
-      </p>
-    )
+    return <LoadingStatus>Loading inputs…</LoadingStatus>
   }
 
   if (!childInputFields || childInputFields.length === 0) {

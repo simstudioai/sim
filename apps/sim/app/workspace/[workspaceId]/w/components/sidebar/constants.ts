@@ -1,9 +1,9 @@
 /**
  * Shared sidebar spacing tokens.
  *
- * Apply these Tailwind class names so the sidebar and any related surfaces
- * (e.g. the workspace search modal) stay visually aligned. When the sidebar
- * rhythm changes, update these values and every consumer follows.
+ * Apply these Tailwind class names so the sidebar and its related surfaces stay
+ * visually aligned. When the sidebar rhythm changes, update these values and every
+ * consumer follows.
  */
 
 /** Vertical gap between sibling sidebar sections (20px). */
@@ -21,8 +21,8 @@ export const SIDEBAR_ITEM_GAP_CLASS = 'gap-0.5'
  * scroll through the gap beneath the edge fade rather than stopping short of it.
  * Keep both in step with the section gap.
  */
-export const SIDEBAR_DIVIDER_PAD_ABOVE_CLASS = 'pb-2.5'
-export const SIDEBAR_DIVIDER_PAD_BELOW_CLASS = 'pt-2.5'
+export const SIDEBAR_EDGE_PAD_ABOVE_CLASS = 'pb-2.5'
+export const SIDEBAR_EDGE_PAD_BELOW_CLASS = 'pt-2.5'
 
 /**
  * Rail-chip geometry for the collapsed sidebar, gated by the `group/rail`

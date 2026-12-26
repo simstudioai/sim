@@ -185,11 +185,10 @@ function WorkflowToolDeployBadge({
       </Tooltip.Trigger>
       <Tooltip.Content>
         <span>
-          {!userPermissions.canAdmin
+          {!userPermissions.hasAdminRole
             ? 'Only workspace admins can deploy'
-            : !isDeployed
-              ? 'Click to deploy'
-              : 'Click to redeploy'}
+            : (userPermissions.editPausedReason ??
+              (!isDeployed ? 'Click to deploy' : 'Click to redeploy'))}
         </span>
       </Tooltip.Content>
     </Tooltip.Root>

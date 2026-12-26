@@ -1,35 +1,30 @@
 'use client'
 
 import {
-  cn,
   Code as CodeEditor,
   Combobox,
   FieldDivider,
-  focusRingClass,
   getCodeEditorProps,
   Input,
   Label,
-  PanelResizer,
   type PanelResizerKey,
 } from '@sim/emcn'
-import { ChevronUp } from '@sim/emcn/icons'
 import SimpleCodeEditor from 'react-simple-code-editor'
 import { WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS } from '@/lib/workflows/search-replace/subflow-fields'
+import { ConnectionBlocks } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/connection-blocks'
+import { ConnectionsSection } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/connections-section/connections-section'
+import { WORKFLOW_SEARCH_HIGHLIGHT_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/constants'
 import {
   formatDisplayText,
   getValidWorkflowSearchRange,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
-import { EDITOR_SECTION_HEADER_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
+import type { ConnectedBlock } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/hooks/use-block-connections'
+import { useSubflowEditor } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/hooks/use-subflow-editor'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { escapeHtml } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/utils'
-import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
 import type { BlockState } from '@/stores/workflows/workflow/types'
-import type { ConnectedBlock } from '../../hooks/use-block-connections'
-import { useSubflowEditor } from '../../hooks/use-subflow-editor'
-import { ConnectionBlocks } from '../connection-blocks'
-import { WORKFLOW_SEARCH_HIGHLIGHT_CLASS } from '../constants'
 
 const WORKFLOW_SEARCH_MATCH_PLACEHOLDER = '__WORKFLOW_SEARCH_MATCH__'
 
@@ -250,52 +245,16 @@ export function SubflowEditor({
       </div>
 
       {hasIncomingConnections && (
-        <div
-          className={cn(
-            'connections-section flex shrink-0 flex-col overflow-hidden border-t border-[var(--border)]',
-            !isResizing && 'transition-[height] duration-100 ease-out'
-          )}
-          style={{ height: `${connectionsHeight}px` }}
+        <ConnectionsSection
+          height={connectionsHeight}
+          isResizing={isResizing}
+          isAtMinHeight={isConnectionsAtMinHeight}
+          onResizeMouseDown={handleConnectionsResizeMouseDown}
+          onResizeStep={handleConnectionsResizeStep}
+          onToggleCollapsed={toggleConnectionsCollapsed}
         >
-          <div className='relative'>
-            <PanelResizer
-              orientation='horizontal'
-              aria-label='Resize connections'
-              value={connectionsHeight}
-              aria-valuemin={EDITOR_CONNECTIONS_HEIGHT.MIN}
-              aria-valuemax={EDITOR_CONNECTIONS_HEIGHT.MAX}
-              onStep={handleConnectionsResizeStep}
-              onMouseDown={handleConnectionsResizeMouseDown}
-              className='absolute -top-1 right-0 left-0 z-30 h-2'
-            />
-          </div>
-
-          <div
-            className={cn(EDITOR_SECTION_HEADER_CLASS, focusRingClass)}
-            onClick={toggleConnectionsCollapsed}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                toggleConnectionsCollapsed()
-              }
-            }}
-            role='button'
-            tabIndex={0}
-            aria-label={isConnectionsAtMinHeight ? 'Expand connections' : 'Collapse connections'}
-          >
-            <ChevronUp
-              className={cn(
-                'size-3.5 transition-transform',
-                !isConnectionsAtMinHeight && 'rotate-180'
-              )}
-            />
-            <div className='text-control text-[var(--text-primary)]'>Connections</div>
-          </div>
-
-          <div className='flex-1 overflow-x-hidden overflow-y-auto px-1.5 pb-2'>
-            <ConnectionBlocks connections={incomingConnections} />
-          </div>
-        </div>
+          <ConnectionBlocks connections={incomingConnections} />
+        </ConnectionsSection>
       )}
     </div>
   )

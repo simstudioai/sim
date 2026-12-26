@@ -581,7 +581,7 @@ export const Terminal = memo(function Terminal() {
   const hasConsoleHydrated = useTerminalConsoleStore((state) => state._hasHydrated)
   const consoleWorkflowId: string | undefined =
     hasConsoleHydrated && typeof activeWorkflowId === 'string' ? activeWorkflowId : undefined
-  const entries = useWorkflowConsoleEntries(consoleWorkflowId)
+  const allWorkflowEntries = useWorkflowConsoleEntries(consoleWorkflowId)
 
   const clearWorkflowConsole = useTerminalConsoleStore((state) => state.clearWorkflowConsole)
   const exportConsoleCSV = useTerminalConsoleStore((state) => state.exportConsoleCSV)
@@ -614,8 +614,6 @@ export const Terminal = memo(function Terminal() {
     const targetHeight = Math.min(desiredHeight, maxHeight)
     setTerminalHeight(targetHeight)
   }, [isMobile, setTerminalHeight])
-
-  const allWorkflowEntries = entries
 
   const sortedEntries = useMemo(
     () => sortEntries(allWorkflowEntries),
@@ -846,15 +844,28 @@ export const Terminal = memo(function Terminal() {
     }
   }, [activeWorkflowId, exportConsoleCSV])
 
-  const terminalActions = (
-    <TerminalActions
-      hasEntries={allWorkflowEntries.length > 0}
-      sortDirection={sortDirection}
-      onToggleSort={toggleSort}
-      onClear={clearCurrentWorkflowConsole}
-      onExport={handleExportConsole}
-      showOutputOptions={Boolean(selectedEntry)}
-    />
+  const hasEntries = allWorkflowEntries.length > 0
+  const hasSelectedEntry = Boolean(selectedEntry)
+  /** Memoised so the memoised output panel does not re-render on every console entry. */
+  const terminalActions = useMemo(
+    () => (
+      <TerminalActions
+        hasEntries={hasEntries}
+        sortDirection={sortDirection}
+        onToggleSort={toggleSort}
+        onClear={clearCurrentWorkflowConsole}
+        onExport={handleExportConsole}
+        showOutputOptions={hasSelectedEntry}
+      />
+    ),
+    [
+      hasEntries,
+      sortDirection,
+      toggleSort,
+      clearCurrentWorkflowConsole,
+      handleExportConsole,
+      hasSelectedEntry,
+    ]
   )
 
   useRegisterGlobalCommands(() =>

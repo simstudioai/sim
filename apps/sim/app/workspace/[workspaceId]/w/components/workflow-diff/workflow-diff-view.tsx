@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { cn, OverflowText, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { ArrowRight } from '@sim/emcn/icons'
-import { LoadingStatus } from '@/components/ui/loading-status'
 import {
   buildWorkflowDiffOverlay,
   generateWorkflowDiffSummary,
@@ -13,17 +12,6 @@ import { PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/prev
 import { getPreviewBlockDimensions } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow/preview-dimensions'
 import { ChangeList } from '@/app/workspace/[workspaceId]/w/components/workflow-diff/components/change-list'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
-
-const CHANGE_LIST_WIDTH_CLASS = 'w-[440px] max-w-[45%]'
-
-/** The loading line a host shows while it loads the sides of a comparison. */
-export function WorkflowDiffLoading() {
-  return (
-    <div className='flex h-full'>
-      <LoadingStatus>Loading comparison…</LoadingStatus>
-    </div>
-  )
-}
 
 interface WorkflowDiffViewProps {
   /** The older or source side of the comparison */
@@ -132,7 +120,6 @@ export function WorkflowDiffView({
             selectedBlockId={selectedBlockId}
             onNodeClick={handleNodeClick}
             onPaneClick={handlePaneClick}
-            isPannable
             cursorStyle='pointer'
             defaultZoom={0.8}
           />
@@ -140,9 +127,8 @@ export function WorkflowDiffView({
         <div
           ref={setListElement}
           className={cn(
-            CHANGE_LIST_WIDTH_CLASS,
             scrollFadeClass,
-            'h-full shrink-0 overflow-y-auto border-l border-[var(--border)] bg-[var(--surface-1)]'
+            'h-full w-[440px] max-w-[45%] shrink-0 overflow-y-auto border-l border-[var(--border)] bg-[var(--surface-1)]'
           )}
           {...scrollFadeAttributes(listEdges)}
         >

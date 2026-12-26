@@ -47,8 +47,6 @@ export function useSubBlockValue<T = any>(
 
   const valueRef = useRef<T | null>(null)
 
-  const lastEmittedValueRef = useRef<T | null>(null)
-
   const storeValue = useStoreWithEqualityFn(
     useSubBlockStore,
     useCallback(
@@ -78,24 +76,9 @@ export function useSubBlockValue<T = any>(
   const hasSnapshotValue = snapshotSubBlock !== undefined
   const snapshotValue = hasSnapshotValue ? ((snapshotSubBlock as any)?.value ?? null) : null
 
-  // Check if this is an API key field that could be auto-filled
-  const isApiKey =
-    subBlockId === 'apiKey' || (subBlockId?.toLowerCase().includes('apikey') ?? false)
-
-  // Always call this hook unconditionally - don't wrap it in a condition
-  // Optimized: only re-render if model value actually changes
-  const modelSubBlockValue = useStoreWithEqualityFn(
-    useSubBlockStore,
-    useCallback((state) => (blockId ? state.getValue(blockId, 'model') : null), [blockId]),
-    (a, b) => a === b
-  )
-
   // Determine if this is a provider-based block type
   const isProviderBasedBlock =
     blockType === 'agent' || blockType === 'router' || blockType === 'evaluator'
-
-  // Compute the modelValue based on block type
-  const modelValue = isProviderBasedBlock ? (modelSubBlockValue as string) : null
 
   // Emit the value to socket/DB and update local store
   const emitValue = useCallback(
@@ -115,7 +98,6 @@ export function useSubBlockValue<T = any>(
         }
       }
       collaborativeSetSubblockValue(blockId, subBlockId, value)
-      lastEmittedValueRef.current = value
     },
     [
       blockId,
@@ -182,11 +164,8 @@ export function useSubBlockValue<T = any>(
     [
       blockId,
       subBlockId,
-      blockType,
-      isApiKey,
       storeValue,
       triggerWorkflowUpdate,
-      modelValue,
       emitValue,
       isBaselineView,
       collaborativeSetSubblockValue,
@@ -200,11 +179,6 @@ export function useSubBlockValue<T = any>(
     : storeValue !== undefined
       ? storeValue
       : initialValue
-
-  // Initialize valueRef on first render
-  useEffect(() => {
-    valueRef.current = effectiveValue
-  }, [])
 
   // Update the ref if the effective value changes
   // This ensures we're always working with the latest value

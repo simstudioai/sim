@@ -17,16 +17,16 @@ import { useRouter } from 'next/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
 import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { generateSubfolderName } from '@/lib/workspaces/naming'
-import { parseMoveOptionValue } from '@/app/workspace/[workspaceId]/components/folders/move-options'
-import { INLINE_RENAME_INPUT_CLASS } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
+import { SidebarRenameInput } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
 import { DeleteModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/delete-modal/delete-modal'
 import {
   useFolderExpand,
   useItemDrag,
+  useRowMove,
   useSidebarListContext,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
 import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
@@ -74,8 +74,6 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     onFolderClick,
     onItemDragStart,
     onItemDragEnd,
-    getMoveOptions,
-    onMoveSelection,
   } = useSidebarListContext()
   const router = useRouter()
   const { mutate: updateFolder, mutateAsync: updateFolderAsync } = useUpdateFolder()
@@ -210,18 +208,6 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
   }, [createFolder, workspaceId, folder.id, effectiveLocked, expandFolder])
 
   const handleCopyId = useCallback(() => copyRecordId(folder.id), [folder.id])
-
-  const handleMove = useCallback(
-    (optionValue: string) => {
-      const selection = capturedSelectionRef.current
-      if (!selection) return
-      onMoveSelection(
-        { workflowIds: selection.workflowIds, folderIds: selection.folderIds },
-        parseMoveOptionValue(optionValue)
-      )
-    },
-    [onMoveSelection]
-  )
 
   const handleToggleLock = useCallback(() => {
     if (inheritedFolderLocked) return
@@ -511,14 +497,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     return workflowIds.length > 0 || hasWorkflows
   }, [isContextMenuOpen, hasWorkflows])
 
-  /** Built only while the menu is open, from the selection captured when it opened. */
-  const moveOptions = useMemo(
-    () =>
-      isContextMenuOpen && hasEditRole
-        ? getMoveOptions(capturedSelectionRef.current?.folderIds ?? [])
-        : undefined,
-    [isContextMenuOpen, hasEditRole, getMoveOptions]
-  )
+  const { moveOptions, onMove } = useRowMove(capturedSelectionRef, isContextMenuOpen, hasEditRole)
 
   return (
     <>
@@ -550,23 +529,15 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
           <Folder className={chipContentIconClass} aria-hidden='true' />
         )}
         {isEditing ? (
-          <input
+          <SidebarRenameInput
             ref={inputRef}
             value={editValue}
             onChange={(e) => setEditValue(e.target.value)}
             onKeyDown={handleRenameKeyDown}
             onBlur={() => void submitRename()}
-            className={cn(INLINE_RENAME_INPUT_CLASS, 'flex-1')}
+            className='flex-1'
             maxLength={50}
             disabled={isRenaming}
-            onClick={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-            }}
-            autoComplete='off'
-            autoCorrect='off'
-            autoCapitalize='off'
-            spellCheck='false'
           />
         ) : (
           <div className='flex min-w-0 flex-1 items-center gap-2'>
@@ -615,7 +586,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
         onDuplicate={handleDuplicate}
         onExport={handleExport}
         onDelete={handleOpenDeleteModal}
-        onMove={hasEditRole ? handleMove : undefined}
+        onMove={onMove}
         moveOptions={moveOptions}
         disableMove={effectiveLocked}
         showCreate={hasEditRole && !isMixedSelection && selectedFolders.size <= 1}
