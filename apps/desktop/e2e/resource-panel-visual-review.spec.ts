@@ -237,12 +237,14 @@ function resourcePanel(
     async resizeWindow(width) {
       const size = await app.evaluate(({ BrowserWindow }, width) => {
         const window = BrowserWindow.getAllWindows()[0]
-        // Keep the physical window inside the small displays used by macOS CI.
-        window.setMinimumSize(0, 0)
+        // Keep the physical window inside the small displays used by macOS CI. A 0×0 minimum
+        // leaves the window's own 800px minimum in place on macOS, so lift it to 1×1.
+        window.setMinimumSize(1, 1)
         window.setContentSize(width, 800)
         return window.getContentSize()
       }, width)
-      await expect.poll(() => shell.evaluate(() => innerWidth)).toBe(size[0])
+      expect(size[0]).toBe(width)
+      await expect.poll(() => shell.evaluate(() => innerWidth)).toBe(width)
     },
     async captureThemes(name, options) {
       for (const theme of VISUAL_THEMES) {
@@ -294,14 +296,17 @@ async function captureTerminals(panel: ResourcePanel): Promise<string> {
     await panel.captureThemes('terminal-long-output', terminalOnly)
     await panel.terminalHost().hover()
     await shell.mouse.wheel(0, -1200)
+    // xterm 6 scrolls with its own scrollbar, not a native one: the slider leaves the track's foot.
     await expect
       .poll(() =>
         panel
           .terminalHost()
-          .locator('.xterm-viewport')
-          .evaluate(
-            (viewport) => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
-          )
+          .locator('.xterm-scrollable-element > .scrollbar.vertical > .slider')
+          .evaluate((slider) => {
+            const track = slider.parentElement
+            if (!(slider instanceof HTMLElement) || !track) return 0
+            return track.clientHeight - slider.offsetTop - slider.offsetHeight
+          })
       )
       .toBeGreaterThan(0)
     await panel.captureThemes('terminal-scrolled-back', terminalOnly)

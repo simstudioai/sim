@@ -2671,7 +2671,7 @@ function organizationTabs(editorWorkflowId: string | undefined): PanelTab[] {
         title: 'Partner pipeline',
         workspaceId: emptyWorkspaceId,
       },
-      loaded: (panel) => visibleIn(panel.getByText(/unavailable/)),
+      loaded: (panel) => visibleIn(panel.getByText(/^No access to this /)),
     },
   ]
 }
@@ -2994,7 +2994,7 @@ function emptySteps(): Step[] {
     ['secrets'],
     ['apikeys', 'No workspace API keys yet'],
     ['custom-tools', 'No custom tools yet'],
-    ['mcp', 'No MCP servers yet'],
+    ['mcp', 'No MCP connections yet'],
     ['recently-deleted'],
   ]
   const organizationPages = [
@@ -3562,7 +3562,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
       page: 'connected-account',
       state: 'empty',
       path: `${ws}/integrations/connected/${generateId()}`,
-      ready: shows('Credential not found'),
+      ready: shows('Account not found'),
     },
     {
       area: 'org',
@@ -3765,8 +3765,8 @@ function buildSteps(editorWorkflowId: string | undefined) {
         path: `${ws}/settings/mcp`,
         ready: shows(MCP_SERVER.name),
         act: async (page) => {
-          await page.getByRole('button', { name: 'Add server', exact: true }).click()
-          await expect(page.getByRole('dialog', { name: 'Add MCP server' })).toBeVisible()
+          await page.getByRole('button', { name: 'Add connection', exact: true }).click()
+          await expect(page.getByRole('dialog', { name: 'Add MCP connection' })).toBeVisible()
         },
       },
       // Slack's one way to connect in CI is a custom bot: OAuth needs a client the job lacks.
@@ -3891,7 +3891,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
         area: 'auth',
         page: 'reset-password-invalid',
         path: '/reset-password',
-        ready: shows('This reset link is invalid. Request a new one.'),
+        ready: shows('Reset link invalid'),
       },
       {
         area: 'auth',
