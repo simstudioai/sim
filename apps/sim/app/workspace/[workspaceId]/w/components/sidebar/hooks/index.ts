@@ -1,4 +1,3 @@
-export { useChatSelection } from './use-chat-selection'
 export { useDragDrop } from './use-drag-drop'
 export { useFolderExpand } from './use-folder-expand'
 export { useFolderOperations } from './use-folder-operations'

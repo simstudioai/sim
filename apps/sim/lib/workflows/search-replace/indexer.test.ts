@@ -443,32 +443,17 @@ describe('indexWorkflowSearchMatches', () => {
       }).filter((match) => match.blockId === 'mode-1')
     ).toEqual([])
 
-    const advancedMatches = indexWorkflowSearchMatches({
-      workflow,
-      query: 'advanced',
-      mode: 'text',
-      blockConfigs,
-    }).filter((match) => match.blockId === 'mode-1')
-    const basicMatches = indexWorkflowSearchMatches({
-      workflow,
-      query: 'basic',
-      mode: 'text',
-      blockConfigs,
-    }).filter((match) => match.blockId === 'mode-1')
-
-    expect(advancedMatches).toHaveLength(1)
-    expect(advancedMatches[0].subBlockId).toBe('advancedOnly')
-    expect(basicMatches).toHaveLength(1)
-    expect(basicMatches[0].subBlockId).toBe('basicOnly')
-
-    // A standalone basic field still follows the block's stored advanced mode, as in the editor.
-    workflow.blocks['mode-1'].advancedMode = true
-    const storedAdvancedMatches = (query: string) =>
+    const modeMatches = (query: string) =>
       indexWorkflowSearchMatches({ workflow, query, mode: 'text', blockConfigs })
         .filter((match) => match.blockId === 'mode-1')
         .map((match) => match.subBlockId)
-    expect(storedAdvancedMatches('visible-basic')).toEqual([])
-    expect(storedAdvancedMatches('visible-advanced')).toEqual(['advancedOnly'])
+    expect(modeMatches('advanced')).toEqual(['advancedOnly'])
+    expect(modeMatches('basic')).toEqual(['basicOnly'])
+
+    // A standalone basic field still follows the block's stored advanced mode, as in the editor.
+    workflow.blocks['mode-1'].advancedMode = true
+    expect(modeMatches('visible-basic')).toEqual([])
+    expect(modeMatches('visible-advanced')).toEqual(['advancedOnly'])
     workflow.blocks['mode-1'].advancedMode = false
 
     workflow.blocks['mode-1'].triggerMode = true
