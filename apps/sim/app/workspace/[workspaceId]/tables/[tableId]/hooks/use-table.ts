@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { isApiClientError, isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type {
   ColumnDefinition,
   TableDefinition,
@@ -109,7 +109,7 @@ export function useTable({ workspaceId, tableId, queryOptions }: UseTableParams)
   const queryClient = useQueryClient()
   const tableQuery = useTableQuery(workspaceId, tableId)
   const tableBlocked = isBlockingQueryError(tableQuery)
-  const tableData = tableBlocked ? undefined : tableQuery.data
+  const tableData = readableData(tableQuery)
   const isLoadingTable = tableQuery.isLoading
   const tableError = tableQuery.error
   const isTableNotFound =
@@ -149,7 +149,7 @@ export function useTable({ workspaceId, tableId, queryOptions }: UseTableParams)
     isFetchingNextPage,
   } = rowsQuery
   const rowsBlocked = isBlockingQueryError(rowsQuery)
-  const rowsData = rowsBlocked ? undefined : rowsQuery.data
+  const rowsData = readableData(rowsQuery)
 
   const rows = useMemo<TableRow[]>(
     () => rowsData?.pages.flatMap((p) => p.rows) ?? [],

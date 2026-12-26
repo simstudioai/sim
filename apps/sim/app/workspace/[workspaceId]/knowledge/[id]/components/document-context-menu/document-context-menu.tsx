@@ -6,6 +6,7 @@ import { selectionToggle } from '@/app/workspace/[workspaceId]/components/resour
 import {
   copyIdAction,
   deleteAction,
+  disabledBy,
   openAction,
   openInNewTabAction,
   renameAction,
@@ -79,7 +80,7 @@ export function DocumentContextMenu({
   })
 
   const single = selectedCount <= 1
-  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
+  const paused = disabledBy(editPausedReason)
 
   if (!hasDocument && !onAddDocument) return null
 

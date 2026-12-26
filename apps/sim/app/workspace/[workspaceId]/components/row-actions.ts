@@ -42,6 +42,20 @@ interface CountedActionState extends ActionState {
 
 type Select = () => void
 
+/**
+ * A page's make/add command (`Upload`, `New folder`): one list feeds both the control bar's chips
+ * and the empty-space context menu, so the two never disagree about what is offered or blocked.
+ */
+export type PageAction = MenuCommand & {
+  /** Runs on hover or focus of the bar's chip, to start loading what `onSelect` opens. */
+  onPrefetch?: () => void
+}
+
+/** A command's state from why it is blocked (an edit pause, a lock): enabled when there is no reason. */
+export function disabledBy(reason: string | undefined): ActionState {
+  return { disabled: Boolean(reason), disabledReason: reason }
+}
+
 export function pinAction(onSelect: Select, pinned: boolean): MenuCommand {
   return {
     id: 'pin',

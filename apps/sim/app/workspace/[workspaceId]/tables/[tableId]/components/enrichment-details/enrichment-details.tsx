@@ -3,16 +3,17 @@
 import { useEffect, useState } from 'react'
 import { Badge, Button, ChipSwitch, cn, DetailsPanel, EmptyLine, X } from '@sim/emcn'
 import { formatDuration } from '@sim/utils/formatting'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { formatDayTime } from '@/lib/core/utils/date-display'
 import type { EnrichmentProviderOutcome, EnrichmentRunDetail } from '@/lib/table'
+import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
 import {
   adjustBgForContrast,
   getBlockIconAndColor,
 } from '@/app/workspace/[workspaceId]/logs/components/log-details/utils'
-import { useLogDetailsResize } from '@/app/workspace/[workspaceId]/logs/hooks'
 import { getTileIconColorClass } from '@/blocks/icon-color'
 import { useEnrichmentDetail } from '@/hooks/queries/tables'
 import { formatCost } from '@/providers/utils'
@@ -135,7 +136,7 @@ function EnrichmentDetailsContent({
   const detailQuery = useEnrichmentDetail(tableId, rowId, groupId, {
     enabled: isOpen,
   })
-  const { isLoading, error, isFetching, refetch } = detailQuery
+  const { isLoading, error } = detailQuery
   const detail = readableData(detailQuery)
 
   const matchedLabel = detail?.matchedProvider
@@ -160,13 +161,7 @@ function EnrichmentDetailsContent({
         aria-label='Enrichment details view'
       />
 
-      {error && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(error, "Couldn't load run details")}
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
-        />
-      )}
+      {error && <QueryLoadError query={detailQuery} fallback="Couldn't load run details" />}
       {isLoading ? (
         <div className='flex h-full'>
           <LoadingStatus>Loading details…</LoadingStatus>
@@ -226,7 +221,7 @@ function EnrichmentDetailsContent({
               {formatDuration(detail.durationMs, { precision: 2 }) || '—'}
             </span>
             <span className='text-caption text-[var(--text-muted)]'>
-              {ranCount} {ranCount === 1 ? 'provider' : 'providers'}
+              {countLabel(ranCount, 'provider')}
             </span>
             {detail.totalCost > 0 && (
               <span className='text-caption text-[var(--text-muted)] tabular-nums'>
@@ -329,7 +324,7 @@ export function EnrichmentDetails({
   isOpen,
   onClose,
 }: EnrichmentDetailsProps) {
-  const { width, resize } = useLogDetailsResize()
+  const { width, resize } = useDetailsPanelResize()
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

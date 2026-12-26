@@ -5,7 +5,7 @@ import { PositionedMenu, Redo } from '@sim/emcn'
 import { Square } from '@sim/emcn/icons'
 import type { WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { copyLinkAction, openAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { resolveLogWorkflowId } from '@/app/workspace/[workspaceId]/logs/utils'
+import { isRetryableLog, resolveLogWorkflowId } from '@/app/workspace/[workspaceId]/logs/utils'
 
 interface LogRowContextMenuProps {
   isOpen: boolean
@@ -58,8 +58,7 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
     log?.status === 'cancelling' ||
     (isCancelPending && cancelPendingExecutionId === log?.executionId)
   const showCancelAction = canEdit && hasExecutionId && hasWorkflow && (isCancellable || isStopping)
-  const isRetryable =
-    canEdit && log?.status === 'failed' && hasWorkflow && log?.trigger !== 'mothership'
+  const isRetryable = canEdit && log !== null && isRetryableLog(log)
 
   return (
     <PositionedMenu

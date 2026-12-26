@@ -90,7 +90,6 @@ export function EditConnectorModal({
             knowledgeBaseId={knowledgeBaseId}
             connectorId={connector.id}
             filter={documentFilter}
-            onFilterChange={setDocumentFilter}
           />
         )}
       </ChipModalBody>

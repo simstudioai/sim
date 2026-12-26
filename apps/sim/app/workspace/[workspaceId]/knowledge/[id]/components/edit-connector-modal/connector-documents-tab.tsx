@@ -17,16 +17,13 @@ export function ConnectorDocumentsTab({
   knowledgeBaseId,
   connectorId,
   filter,
-  onFilterChange,
-}: ConnectorDocumentsTabProps) {
+}: Omit<ConnectorDocumentsTabProps, 'onFilterChange'>) {
   return (
     <div className='px-2'>
       <ConnectorDocuments
         knowledgeBaseId={knowledgeBaseId}
         connectorId={connectorId}
         filter={filter}
-        onFilterChange={onFilterChange}
-        showToolbar={false}
       />
     </div>
   )

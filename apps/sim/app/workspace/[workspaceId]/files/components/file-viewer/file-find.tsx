@@ -103,11 +103,9 @@ export function FileFindBar({ find, replace, inScroller = false }: FileFindBarPr
       onClose={find.close}
       onSubmit={find.submit}
       isStale={find.isStale}
-      canNavigate={!find.isStale}
       count={find.count}
       currentIndex={find.currentIndex}
       truncated={find.truncated}
-      isLoading={find.isStale}
       inputRef={find.inputRef}
       replace={replace}
       onGutter

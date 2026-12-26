@@ -2,8 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChipDropdownOption } from '@sim/emcn'
-import { Avatar, Chip, ChipConfirmModal, ChipDropdown, toast, Tooltip } from '@sim/emcn'
-import { Database, FolderPlus, Pencil, Plus, Trash } from '@sim/emcn/icons'
+import {
+  Avatar,
+  Chip,
+  ChipConfirmModal,
+  ChipDropdown,
+  PositionedMenu,
+  toast,
+  Tooltip,
+} from '@sim/emcn'
+import { Database, FolderPlus, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
 import { useParams, useRouter } from 'next/navigation'
@@ -65,15 +73,23 @@ import { Resource } from '@/app/workspace/[workspaceId]/components/resource/reso
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
-import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  copyRecordId,
+  deleteAction,
+  disabledBy,
+  type PageAction,
+  renameAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { BaseTagsModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/base-tags-modal'
 import {
   CreateBaseModal,
   DeleteKnowledgeBaseModal,
   KnowledgeBaseContextMenu,
-  KnowledgeListContextMenu,
 } from '@/app/workspace/[workspaceId]/knowledge/components'
-import { KNOWLEDGE_BASE_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/knowledge-base-columns'
+import {
+  KNOWLEDGE_BASE_COLUMNS,
+  KNOWLEDGE_BASES_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/knowledge/knowledge-base-columns'
 import KnowledgeLoading from '@/app/workspace/[workspaceId]/knowledge/loading'
 import { canDeleteKnowledgeBase } from '@/app/workspace/[workspaceId]/knowledge/permissions'
 import {
@@ -1202,7 +1218,7 @@ function KnowledgeContent() {
     bodyDropFolderId: isSearching ? undefined : currentFolderId,
   })
 
-  const pageActions: SettingsAction[] = useMemo(
+  const pageActions: PageAction[] = useMemo(
     () =>
       hasEditRole
         ? [
@@ -1274,22 +1290,11 @@ function KnowledgeContent() {
       editPausedReason ??
       (searchIndexFolders.has(folder.id) ? 'Delete the search knowledge base first' : undefined)
     return [
-      {
-        label: 'Rename',
-        icon: Pencil,
-        onSelect: () => breadcrumbRenameRef.current.startRename(folder.id, folder.name),
-        disabled: Boolean(editPausedReason),
-        disabledReason: editPausedReason,
-      },
-      {
-        id: 'delete',
-        label: 'Delete',
-        icon: Trash,
-        destructive: true,
-        disabled: Boolean(deleteDisabledReason),
-        disabledReason: deleteDisabledReason,
-        onSelect: () => setFolderPendingDelete(folder),
-      },
+      renameAction(
+        () => breadcrumbRenameRef.current.startRename(folder.id, folder.name),
+        disabledBy(editPausedReason)
+      ),
+      deleteAction(() => setFolderPendingDelete(folder), disabledBy(deleteDisabledReason)),
     ]
   }, [breadcrumbs, hasEditRole, editPausedReason, searchIndexFolders])
 
@@ -1297,8 +1302,7 @@ function KnowledgeContent() {
     () => ({
       value: urlSearchQuery,
       onChange: setSearchQuery,
-      onClearAll: () => setSearchQuery(''),
-      placeholder: 'Search knowledge bases…',
+      placeholder: KNOWLEDGE_BASES_SEARCH_PLACEHOLDER,
     }),
     [urlSearchQuery, setSearchQuery]
   )
@@ -1531,14 +1535,11 @@ function KnowledgeContent() {
         />
       </Resource>
 
-      <KnowledgeListContextMenu
-        isOpen={isListContextMenuOpen}
+      <PositionedMenu
+        open={isListContextMenuOpen}
         position={listContextMenuPosition}
         onClose={closeListContextMenu}
-        onAddKnowledgeBase={canCreateBase && !isBlocked ? handleOpenCreateModal : undefined}
-        onAddFolder={handleCreateFolder}
-        disableAddFolder={createFolder.isPending}
-        editPausedReason={editPausedReason}
+        actions={pageActions}
       />
 
       {activeKnowledgeBase && (

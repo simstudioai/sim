@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ChipConfirmModal, toast } from '@sim/emcn'
-import { Download, Pencil, ShieldCheck, Trash, Upload } from '@sim/emcn/icons'
+import { Download, ShieldCheck, Upload } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { formatCount } from '@sim/utils/formatting'
 import { isEqual } from 'es-toolkit'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -13,6 +12,7 @@ import { type SettingsAction, SettingsActionChip } from '@/components/settings/s
 import { toastError } from '@/lib/api/client/error-toast'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import type { RunLimit, RunMode, TableViewWire } from '@/lib/api/contracts/tables'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { captureEvent } from '@/lib/posthog/client'
 import type {
   ColumnDefinition,
@@ -42,6 +42,11 @@ import type {
   SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import {
+  deleteAction,
+  disabledBy,
+  renameAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { LogDetails } from '@/app/workspace/[workspaceId]/logs/components'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
@@ -100,6 +105,7 @@ import {
 import { columnTypeIcon } from './components/table-grid/headers'
 import { useTable, useTableEventStream, useTableRoom } from './hooks'
 import {
+  blockedReason,
   type BlockedTableAction,
   describeBlockedAction,
   LOCK_TOOLTIPS,
@@ -1362,15 +1368,11 @@ export function Table({
 
   /** A reader gets no record commands; a lock leaves its command disabled, with the reason. */
   const { hasEditRole, hasAdminRole, editPausedReason } = userPermissions
-  const deleteLocked = tableData?.locks.deleteLocked ?? false
+  const deleteBlockedReason = blockedReason('delete', tableData?.locks, editPausedReason)
   const trailActions = useMemo((): SettingsAction[] => {
-    const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
-    const deleteDisabledReason =
-      editPausedReason ?? (deleteLocked ? LOCK_TOOLTIPS.delete : undefined)
+    const paused = disabledBy(editPausedReason)
     return [
-      ...(hasEditRole
-        ? [{ label: 'Rename', icon: Pencil, onSelect: handleStartTableRename, ...paused }]
-        : []),
+      ...(hasEditRole ? [renameAction(handleStartTableRename, paused)] : []),
       ...(hasAdminRole
         ? [
             {
@@ -1381,19 +1383,7 @@ export function Table({
             },
           ]
         : []),
-      ...(hasEditRole
-        ? [
-            {
-              id: 'delete',
-              label: 'Delete',
-              icon: Trash,
-              destructive: true,
-              onSelect: onRequestDeleteTable,
-              disabled: Boolean(deleteDisabledReason),
-              disabledReason: deleteDisabledReason,
-            },
-          ]
-        : []),
+      ...(hasEditRole ? [deleteAction(onRequestDeleteTable, disabledBy(deleteBlockedReason))] : []),
     ]
   }, [
     hasEditRole,
@@ -1401,10 +1391,10 @@ export function Table({
     editPausedReason,
     handleStartTableRename,
     onRequestDeleteTable,
-    deleteLocked,
+    deleteBlockedReason,
   ])
 
-  const insertLocked = tableData?.locks.insertLocked ?? false
+  const importBlockedReason = blockedReason('insert', tableData?.locks, editPausedReason)
   const pageActions = useMemo(
     (): SettingsAction[] =>
       hasEditRole
@@ -1416,12 +1406,12 @@ export function Table({
               // Drawn while the table loads (the bar is inert), so Export never shifts when it
               // arrives. An import always inserts, so the insert lock disables it outright rather
               // than letting the dialog run to a server-side 423.
-              disabled: !tableAvailable || Boolean(editPausedReason) || insertLocked,
-              disabledReason: editPausedReason ?? (insertLocked ? LOCK_TOOLTIPS.insert : undefined),
+              disabled: !tableAvailable || Boolean(importBlockedReason),
+              disabledReason: importBlockedReason,
             },
           ]
         : [],
-    [hasEditRole, editPausedReason, tableAvailable, onRequestImportCsv, insertLocked]
+    [hasEditRole, tableAvailable, onRequestImportCsv, importBlockedReason]
   )
 
   const rowCount = tableData?.rowCount ?? 0
@@ -1532,10 +1522,8 @@ export function Table({
   const deleteRowsAsyncMutation = useDeleteTableRowsAsync({ workspaceId, tableId })
   const exportTableAsync = useExportTable({ workspaceId, tableId })
   const handleDeleteTable = async () => {
-    try {
-      await deleteTableMutation.mutateAsync(tableId)
-      router.push(`/workspace/${workspaceId}/tables`)
-    } catch {}
+    await deleteTableMutation.mutateAsync(tableId)
+    router.push(`/workspace/${workspaceId}/tables`)
   }
 
   const handleConfirmDeleteColumns = () => {
@@ -1878,9 +1866,7 @@ export function Table({
         onOpenChange={(open) => {
           if (!open) setDeletingAll(null)
         }}
-        title={`Delete ${formatCount(deletingAll?.estimatedCount ?? 0)} ${
-          deletingAll?.estimatedCount === 1 ? 'row' : 'rows'
-        }`}
+        title={`Delete ${countLabel(deletingAll?.estimatedCount ?? 0, 'row')}`}
         text={`${effectiveFilter ? 'Every row matching the current filter is deleted. ' : ''}This cannot be undone`}
         confirm={{
           label: 'Delete',
@@ -1950,7 +1936,6 @@ export function Table({
           confirm={{
             label: 'Delete',
             onClick: handleDeleteTable,
-            pending: deleteTableMutation.isPending,
             pendingLabel: 'Deleting…',
           }}
         />

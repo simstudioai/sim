@@ -33,12 +33,7 @@ export interface BreadcrumbEditing {
   onChange: (value: string) => void
   onSubmit: () => void
   onCancel: () => void
-  /**
-   * Disables the rename field while the save is in flight, mirroring
-   * {@link ResourceCellEditing.disabled} on table cells. Threaded from
-   * `useInlineRename`'s `isSaving`. Optional so existing consumers keep
-   * working unchanged.
-   */
+  /** Disables the rename field while the save is in flight (`useInlineRename`'s `isSaving`). */
   disabled?: boolean
 }
 

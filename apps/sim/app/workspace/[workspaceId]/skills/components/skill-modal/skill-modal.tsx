@@ -5,6 +5,7 @@ import { ChipModal, ChipModalBody, ChipModalFooter, ChipModalHeader } from '@sim
 import { createLogger } from '@sim/logger'
 import {
   SkillFields,
+  skillReadOnlyReason,
   useSkillDraft,
 } from '@/app/workspace/[workspaceId]/skills/components/skill-fields'
 import { SkillImportButton } from '@/app/workspace/[workspaceId]/skills/components/skill-import'
@@ -52,11 +53,7 @@ export function SkillModal({
   // New skills belong to their creator; an existing one needs editor access, and built-ins never change.
   const readOnly = !!initialValues && (!!initialValues.readOnly || !initialValues.canEdit)
   const saving = createSkill.isPending || updateSkill.isPending
-  const hasChanges =
-    !initialValues ||
-    draft.name !== initialValues.name ||
-    draft.description !== initialValues.description ||
-    draft.content !== initialValues.content
+  const hasChanges = !initialValues || Object.keys(skill.changedFrom(initialValues)).length > 0
 
   const handleSave = async () => {
     if (!skill.validate()) return
@@ -86,11 +83,9 @@ export function SkillModal({
             contentKeyPrefix={initialValues?.id}
             disabled={readOnly || saving}
             readOnlyReason={
-              initialValues?.readOnly
-                ? 'Built-in skills are read-only'
-                : readOnly
-                  ? 'Only skill editors can edit this skill'
-                  : null
+              initialValues
+                ? skillReadOnlyReason(!!initialValues.readOnly, !!initialValues.canEdit)
+                : null
             }
             contentMaxHeight={360}
           />

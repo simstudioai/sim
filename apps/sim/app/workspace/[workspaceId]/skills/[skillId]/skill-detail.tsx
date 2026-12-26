@@ -18,6 +18,7 @@ import { deleteAction, shareAction } from '@/app/workspace/[workspaceId]/compone
 import { SkillEditorsCard } from '@/app/workspace/[workspaceId]/skills/[skillId]/components/skill-editors-card'
 import {
   SkillFields,
+  skillReadOnlyReason,
   useSkillDraft,
 } from '@/app/workspace/[workspaceId]/skills/components/skill-fields'
 import { useSkillEditorsController } from '@/app/workspace/[workspaceId]/skills/components/skill-members'
@@ -71,12 +72,8 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
     draftState.seed(skill)
   }
 
-  const isDirty =
-    !!skill &&
-    !isBuiltin &&
-    (draft.name !== skill.name ||
-      draft.description !== skill.description ||
-      draft.content !== skill.content)
+  const changes = skill ? draftState.changedFrom(skill) : {}
+  const isDirty = !isBuiltin && Object.keys(changes).length > 0
 
   const guard = useUnsavedChangesGuard({ isDirty, backHref: skillsHref })
 
@@ -87,11 +84,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       await updateSkill.mutateAsync({
         workspaceId,
         skillId: skill.id,
-        updates: {
-          ...(draft.name !== skill.name ? { name: draft.name } : {}),
-          ...(draft.description !== skill.description ? { description: draft.description } : {}),
-          ...(draft.content !== skill.content ? { content: draft.content } : {}),
-        },
+        updates: changes,
       })
       toast.success(`"${draft.name}" saved`)
     } catch (error) {
@@ -171,13 +164,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
             workspaceId={workspaceId}
             contentKeyPrefix={skill.id}
             disabled={!canEdit}
-            readOnlyReason={
-              isBuiltin
-                ? 'Built-in skills are read-only'
-                : canEdit
-                  ? null
-                  : 'Only skill editors can edit this skill'
-            }
+            readOnlyReason={skillReadOnlyReason(isBuiltin, canEdit)}
           />
         </SettingsSection>
 
@@ -187,7 +174,7 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       <ChipConfirmModal
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        title={`Delete ${skill?.name ?? 'skill'}`}
+        title={`Delete ${skill.name}`}
         text='This cannot be undone'
         confirm={{
           label: 'Delete',

@@ -10,10 +10,12 @@ import {
   EmptyLine,
   PanelResizer,
   SearchField,
+  stepPanelSize,
   Tooltip,
 } from '@sim/emcn'
 import { ChevronsDownUp, ChevronsUpDown } from '@sim/emcn/icons'
 import { formatDuration } from '@sim/utils/formatting'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { formatPreciseTime } from '@/lib/core/utils/date-display'
 import type { TraceSpan } from '@/lib/logs/types'
 import { SearchableCodeViewer } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/searchable-code-viewer'
@@ -439,12 +441,7 @@ function DetailCodeSection({
           )}
         />
       </div>
-      {isOpen && (
-        <SearchableCodeViewer
-          code={jsonString}
-          className='max-w-full rounded-md border-0 bg-[var(--surface-code)]! [word-break:break-all]'
-        />
-      )}
+      {isOpen && <SearchableCodeViewer code={jsonString} />}
     </div>
   )
 }
@@ -558,12 +555,7 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
             {Number.isFinite(startedAt) && startedAt > 0 && (
               <>
                 <span>·</span>
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <span suppressHydrationWarning>{formatPreciseTime(startedAt)}</span>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>{new Date(startedAt).toISOString()}</Tooltip.Content>
-                </Tooltip.Root>
+                <PreciseTime ms={startedAt} />
               </>
             )}
           </div>
@@ -608,23 +600,34 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
 
       {Number.isFinite(startedAt) && Number.isFinite(endedAt) && startedAt > 0 && endedAt > 0 && (
         <div className='flex items-center justify-between text-caption text-[var(--text-muted)]'>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <span suppressHydrationWarning>Started {formatPreciseTime(startedAt)}</span>
-            </Tooltip.Trigger>
-            <Tooltip.Content>{new Date(startedAt).toISOString()}</Tooltip.Content>
-          </Tooltip.Root>
-          <Tooltip.Root>
-            <Tooltip.Trigger asChild>
-              <span suppressHydrationWarning>Ended {formatPreciseTime(endedAt)}</span>
-            </Tooltip.Trigger>
-            <Tooltip.Content>{new Date(endedAt).toISOString()}</Tooltip.Content>
-          </Tooltip.Root>
+          <PreciseTime ms={startedAt} prefix='Started' />
+          <PreciseTime ms={endedAt} prefix='Ended' />
         </div>
       )}
     </div>
   )
 })
+
+interface PreciseTimeProps {
+  ms: number
+  /** Leads the time: `Started`, `Ended`. */
+  prefix?: string
+}
+
+/** A span's clock time to the millisecond, with its ISO timestamp on hover. */
+function PreciseTime({ ms, prefix }: PreciseTimeProps) {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <span suppressHydrationWarning>
+          {prefix && `${prefix} `}
+          {formatPreciseTime(ms)}
+        </span>
+      </Tooltip.Trigger>
+      <Tooltip.Content>{new Date(ms).toISOString()}</Tooltip.Content>
+    </Tooltip.Root>
+  )
+}
 
 /**
  * Rich two-pane trace view: hierarchical span tree on the left with
@@ -634,7 +637,6 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
  */
 export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }: TraceViewProps) {
   const treeRef = useRef<HTMLDivElement>(null)
-  const rawTrace = useMemo(() => JSON.stringify(traceSpans, null, 2), [traceSpans])
   const [searchQuery, setSearchQuery] = useState('')
   const [treePaneWidth, setTreePaneWidth] = useState(DEFAULT_TREE_PANE_WIDTH)
   const treePaneWidthRef = useRef(DEFAULT_TREE_PANE_WIDTH)
@@ -827,7 +829,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
           {formatDuration(totalDuration, { precision: 2 }) || '—'}
         </span>
         <span className='shrink-0 text-caption text-[var(--text-muted)]'>
-          {blockCount} {blockCount === 1 ? 'span' : 'spans'}
+          {countLabel(blockCount, 'span')}
         </span>
         {(() => {
           const rootCost = formatCostAmount(runCostDollars ?? normalizedSpans[0]?.cost?.total)
@@ -844,9 +846,8 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
             placeholder='Search steps…'
             className='w-[140px]'
           />
-          <CopyButton value={rawTrace} label='Copy raw trace' />
+          <CopyButton value={() => JSON.stringify(traceSpans, null, 2)} label='Copy raw trace' />
           <Button
-            type='button'
             variant='ghost'
             size='icon-sm'
             onClick={() => setExpandedNodes(new Set(allIds))}
@@ -855,7 +856,6 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
             <ChevronsUpDown className='size-3.5' />
           </Button>
           <Button
-            type='button'
             variant='ghost'
             size='icon-sm'
             onClick={() => setExpandedNodes(new Set())}
@@ -901,14 +901,11 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
           aria-valuemax={MAX_TREE_PANE_WIDTH}
           onStep={(key) =>
             setTreePaneWidth((width) =>
-              key === 'min'
-                ? MIN_TREE_PANE_WIDTH
-                : key === 'max'
-                  ? MAX_TREE_PANE_WIDTH
-                  : Math.max(
-                      MIN_TREE_PANE_WIDTH,
-                      Math.min(MAX_TREE_PANE_WIDTH, width + (key === 'right' ? 16 : -16))
-                    )
+              stepPanelSize(key, width, {
+                min: MIN_TREE_PANE_WIDTH,
+                max: MAX_TREE_PANE_WIDTH,
+                grows: 'right',
+              })
             )
           }
           className='relative w-px shrink-0 bg-[var(--border)] transition-colors hover-hover:bg-[var(--border-control)]'

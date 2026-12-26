@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { DetailsPanel, EmptyLine, SearchField } from '@sim/emcn'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
-import { useLogDetailsResize } from '@/app/workspace/[workspaceId]/logs/hooks'
+import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
 import { SidebarHeader } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import { ALL_ENRICHMENTS } from '@/enrichments'
 import { getEnrichment } from '@/enrichments/registry'
@@ -27,7 +27,7 @@ interface EnrichmentsSidebarProps {
  * sliding panel (input mapping + outputs), which creates an enrichment column.
  */
 export function EnrichmentsSidebar({ open, ...rest }: EnrichmentsSidebarProps) {
-  const { width, resize } = useLogDetailsResize()
+  const { width, resize } = useDetailsPanelResize()
   return (
     <DetailsPanel
       open={open}

@@ -2,12 +2,10 @@
 
 import { useState } from 'react'
 import {
-  Chip,
   ChipDropdown,
   ChipInput,
   DetailsPanel,
   FieldDivider,
-  FieldError,
   Label,
   Switch,
   toast,
@@ -17,9 +15,11 @@ import { toastError } from '@/lib/api/client/error-toast'
 import { findValidationIssue, isValidationError } from '@/lib/api/client/errors'
 import type { ColumnDefinition, SelectOption } from '@/lib/table'
 import { getCurrencyOptions } from '@/lib/table/currency-format'
-import { useLogDetailsResize } from '@/app/workspace/[workspaceId]/logs/hooks'
+import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
 import {
   RequiredLabel,
+  SidebarFieldError,
+  SidebarFooter,
   SidebarHeader,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import { useAddTableColumn, useUpdateColumn } from '@/hooks/queries/tables'
@@ -91,7 +91,7 @@ export function ColumnConfigSidebar(props: ColumnConfigSidebarProps) {
   // Mount the form body with `key` keyed on the config identity so opening a
   // different column / mode remounts and re-seeds state from props.
   const open = props.config !== null
-  const { width, resize } = useLogDetailsResize()
+  const { width, resize } = useDetailsPanelResize()
   return (
     <DetailsPanel
       open={open}
@@ -156,6 +156,7 @@ function ColumnConfigBody({
 
   const saveDisabled = updateColumn.isPending || addColumn.isPending
   const trimmedName = nameInput.trim()
+  const nameMessage = showValidation && !trimmedName ? 'Column name is required' : nameError
   const wantsOptions = isSelectType(typeInput)
   const wantsCurrency = typeInput === 'currency'
   const trimmedOptions = optionsInput.map((o) => ({ ...o, name: o.name.trim() }))
@@ -280,15 +281,10 @@ function ColumnConfigBody({
               }}
               spellCheck={false}
               autoComplete='off'
-              error={Boolean((showValidation && !trimmedName) || nameError)}
-              aria-invalid={(showValidation && !trimmedName) || nameError ? true : undefined}
+              error={Boolean(nameMessage)}
+              aria-invalid={nameMessage ? true : undefined}
             />
-            {showValidation && !trimmedName && (
-              <FieldError className='pl-0.5'>Column name is required</FieldError>
-            )}
-            {nameError && !(showValidation && !trimmedName) && (
-              <FieldError className='pl-0.5'>{nameError}</FieldError>
-            )}
+            <SidebarFieldError>{nameMessage}</SidebarFieldError>
           </div>
 
           {config.mode === 'edit' && (
@@ -350,7 +346,7 @@ function ColumnConfigBody({
                     if (optionsError) setOptionsError(null)
                   }}
                 />
-                {optionsError && <FieldError className='pl-0.5'>{optionsError}</FieldError>}
+                <SidebarFieldError>{optionsError}</SidebarFieldError>
               </div>
               <FieldDivider />
               <div className='flex items-center justify-between pl-0.5'>
@@ -383,34 +379,14 @@ function ColumnConfigBody({
         </fieldset>
       </div>
 
-      <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-2 py-3'>
-        <Chip
-          size='md'
-          onClick={onClose}
-          className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
-        >
-          {readOnly ? 'Close' : 'Cancel'}
-        </Chip>
-        {readOnly ? (
-          <Chip
-            variant='primary'
-            disabled
-            disabledReason={readOnlyReason}
-            className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
-          >
-            Save
-          </Chip>
-        ) : (
-          <Chip
-            variant='primary'
-            onClick={handleSave}
-            disabled={saveDisabled}
-            className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
-          >
-            {saveDisabled ? 'Saving…' : 'Save'}
-          </Chip>
-        )}
-      </div>
+      <SidebarFooter
+        onCancel={onClose}
+        cancelLabel={readOnly ? 'Close' : 'Cancel'}
+        onSave={handleSave}
+        saving={saveDisabled}
+        disabled={readOnly}
+        disabledReason={readOnly ? readOnlyReason : undefined}
+      />
     </div>
   )
 }

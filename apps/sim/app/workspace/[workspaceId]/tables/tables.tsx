@@ -8,10 +8,11 @@ import {
   ChipDropdown,
   type ChipDropdownOption,
   Plus,
+  PositionedMenu,
   toast,
   Upload,
 } from '@sim/emcn'
-import { FolderPlus, Pencil, Table as TableIcon, Trash } from '@sim/emcn/icons'
+import { FolderPlus, Table as TableIcon } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
 import { useParams, useRouter } from 'next/navigation'
@@ -20,7 +21,7 @@ import { PermissionAccessBoundary } from '@/components/access-requests/permissio
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { TableDefinition } from '@/lib/table'
 import { generateUniqueTableName, MAX_TABLE_BATCH_ITEMS } from '@/lib/table/constants'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -72,7 +73,13 @@ import { Resource } from '@/app/workspace/[workspaceId]/components/resource/reso
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
-import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  copyRecordId,
+  deleteAction,
+  disabledBy,
+  type PageAction,
+  renameAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
@@ -80,7 +87,6 @@ import {
   ImportCsvDialog,
   ImportProgressMenu,
   tableDeletionText,
-  TablesListContextMenu,
 } from '@/app/workspace/[workspaceId]/tables/components'
 import { TableContextMenu } from '@/app/workspace/[workspaceId]/tables/components/table-context-menu'
 import { useWorkspaceTablesRoom } from '@/app/workspace/[workspaceId]/tables/hooks/use-workspace-tables-room'
@@ -91,7 +97,10 @@ import {
   tablesSortParams,
   tablesUrlKeys,
 } from '@/app/workspace/[workspaceId]/tables/search-params'
-import { TABLE_COLUMNS } from '@/app/workspace/[workspaceId]/tables/table-columns'
+import {
+  TABLE_COLUMNS,
+  TABLES_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/tables/table-columns'
 import { useCreateFolder, useDeleteFolderMutation, useUpdateFolder } from '@/hooks/queries/folders'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/hooks/queries/pinned-items'
 import {
@@ -164,7 +173,7 @@ function TablesContent() {
   const tablesQuery = useTablesList(workspaceId)
   const { isLoading, isPlaceholderData, error } = tablesQuery
   const tablesBlocked = isBlockingQueryError(tablesQuery)
-  const tables = (tablesBlocked ? undefined : tablesQuery.data) ?? EMPTY_TABLES
+  const tables = readableData(tablesQuery) ?? EMPTY_TABLES
   const { data: members, isError: membersFailed } = useWorkspaceMembersQuery(workspaceId)
   const pinnedTableIds = usePinnedIds(workspaceId, 'table')
   // Folder pins live in their own `resourceType` namespace, so a page listing
@@ -614,29 +623,17 @@ function TablesContent() {
     if (!currentFolderId || !hasEditRole) return undefined
     const folder = folderById.get(currentFolderId)
     if (!folder) return undefined
-    const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
+    const paused = disabledBy(editPausedReason)
     return [
-      {
-        label: 'Rename',
-        icon: Pencil,
-        onSelect: () => breadcrumbRename.startRename(folder.id, folder.name),
-        ...paused,
-      },
-      {
-        id: 'delete',
-        label: 'Delete',
-        icon: Trash,
-        destructive: true,
-        /**
-         * The only way to delete the folder you are inside — its own row is not in the list.
-         * This is what makes the step-out in `handleDeleteFolder` reachable.
-         */
-        onSelect: () => {
-          setActiveFolder(folder)
-          setIsDeleteFolderDialogOpen(true)
-        },
-        ...paused,
-      },
+      renameAction(() => breadcrumbRename.startRename(folder.id, folder.name), paused),
+      /**
+       * The only way to delete the folder you are inside — its own row is not in the list.
+       * This is what makes the step-out in `handleDeleteFolder` reachable.
+       */
+      deleteAction(() => {
+        setActiveFolder(folder)
+        setIsDeleteFolderDialogOpen(true)
+      }, paused),
     ]
   }, [currentFolderId, folderById, hasEditRole, editPausedReason, breadcrumbRename.startRename])
 
@@ -676,8 +673,7 @@ function TablesContent() {
     () => ({
       value: urlSearchTerm,
       onChange: setSearchTerm,
-      onClearAll: () => setSearchTerm(''),
-      placeholder: 'Search tables…',
+      placeholder: TABLES_SEARCH_PLACEHOLDER,
     }),
     [urlSearchTerm, setSearchTerm]
   )
@@ -698,19 +694,6 @@ function TablesContent() {
     }),
     [activeSort, setListSort, clearListSort]
   )
-
-  const rowCountDisplayLabel = useMemo(() => {
-    if (rowCountFilter.length === 0) return 'All'
-    if (rowCountFilter.length === 1) {
-      const labels: Record<string, string> = {
-        empty: 'Empty',
-        small: 'Small (1–100)',
-        large: 'Large (101+)',
-      }
-      return labels[rowCountFilter[0]] ?? rowCountFilter[0]
-    }
-    return `${rowCountFilter.length} selected`
-  }, [rowCountFilter])
 
   const ownerDisplayLabel = useMemo(() => {
     if (ownerFilter.length === 0) return 'All'
@@ -744,7 +727,6 @@ function TablesContent() {
             multiple
             value={rowCountFilter}
             onChange={setRowCountFilter}
-            displayLabel={rowCountDisplayLabel}
             allLabel='All'
             align='start'
             fullWidth
@@ -781,7 +763,6 @@ function TablesContent() {
       rowCountFilter,
       ownerFilter,
       memberOptions,
-      rowCountDisplayLabel,
       ownerDisplayLabel,
       hasActiveFilters,
       setRowCountFilter,
@@ -1100,14 +1081,7 @@ function TablesContent() {
     bodyDropFolderId: isSearching ? undefined : currentFolderId,
   })
 
-  const handleDelete = async () => {
-    if (!activeTable) return
-    try {
-      await deleteTable.mutateAsync(activeTable.id)
-      setIsDeleteDialogOpen(false)
-      setActiveTable(null)
-    } catch {}
-  }
+  const handleDelete = () => activeTable && deleteTable.mutateAsync(activeTable.id)
 
   const handleTogglePin = useCallback(() => {
     const target =
@@ -1210,11 +1184,6 @@ function TablesContent() {
     }
   }
 
-  const handleListUploadCsv = useCallback(() => {
-    csvInputRef.current?.click()
-    closeListContextMenu()
-  }, [closeListContextMenu])
-
   const uploadButtonLabel = uploading
     ? `${uploadProgress.completed}/${uploadProgress.total}`
     : 'Import CSV'
@@ -1277,7 +1246,7 @@ function TablesContent() {
     },
   ])
 
-  const pageActions: SettingsAction[] = useMemo(
+  const pageActions: PageAction[] = useMemo(
     () => [
       ...(hasEditRole && canCreateTable && !tablesBlocked
         ? [
@@ -1431,17 +1400,11 @@ function TablesContent() {
         multiple
       />
 
-      <TablesListContextMenu
-        isOpen={isListContextMenuOpen}
+      <PositionedMenu
+        open={isListContextMenuOpen}
         position={listContextMenuPosition}
         onClose={closeListContextMenu}
-        onCreateTable={canCreateTable && !tablesBlocked ? handleCreateTable : undefined}
-        onCreateFolder={handleCreateFolder}
-        onUploadCsv={canCreateTable && !tablesBlocked ? handleListUploadCsv : undefined}
-        disableCreate={createTable.isPending}
-        disableCreateFolder={createFolder.isPending}
-        disableUpload={uploading}
-        editPausedReason={editPausedReason}
+        actions={pageActions}
       />
 
       <TableContextMenu
@@ -1522,8 +1485,7 @@ function TablesContent() {
         rowCount={activeTable?.rowCount ?? 0}
         confirm={{
           label: 'Delete',
-          onClick: () => void handleDelete(),
-          pending: deleteTable.isPending,
+          onClick: handleDelete,
           pendingLabel: 'Deleting…',
         }}
       />

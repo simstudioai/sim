@@ -6,6 +6,7 @@ import { selectionToggle } from '@/app/workspace/[workspaceId]/components/resour
 import {
   copyIdAction,
   deleteAction,
+  disabledBy,
   editAction,
   openAction,
   openInNewTabAction,
@@ -67,7 +68,7 @@ export function ChunkContextMenu({
   })
 
   const single = selectedCount <= 1
-  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
+  const paused = disabledBy(editPausedReason)
 
   return (
     <PositionedMenu

@@ -94,13 +94,16 @@ export function CustomToolCodeField({
 
   const resolvedMinHeight = schemaParameters.length > 0 ? '380px' : '420px'
 
-  /** Losing edit rights closes any open menu. */
-  useEffect(() => {
-    if (!disabled) return
-    setShowEnvVars(false)
-    setShowTags(false)
-    setShowSchemaParams(false)
-  }, [disabled])
+  // Losing edit rights closes any open menu, so none reopens stale once editing resumes.
+  const [prevDisabled, setPrevDisabled] = useState(disabled)
+  if (disabled !== prevDisabled) {
+    setPrevDisabled(disabled)
+    if (disabled) {
+      setShowEnvVars(false)
+      setShowTags(false)
+      setShowSchemaParams(false)
+    }
+  }
 
   useEffect(() => {
     if (!showSchemaParams || schemaParamSelectedIndex < 0) return

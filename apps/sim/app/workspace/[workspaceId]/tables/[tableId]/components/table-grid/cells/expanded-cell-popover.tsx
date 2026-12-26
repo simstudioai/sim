@@ -126,7 +126,6 @@ export function ExpandedCellPopover({
         // Opens over the cell, its top edge on the cell's, then flips and shifts to stay on screen.
         sideOffset={-cellRect.height}
         collisionPadding={VIEWPORT_PAD}
-        maxHeight={EXPANDED_CELL_HEIGHT}
         style={{ width, height: EXPANDED_CELL_HEIGHT }}
         className='overflow-hidden p-0'
         onOpenAutoFocus={() => textareaRef.current?.focus()}
@@ -148,7 +147,7 @@ export function ExpandedCellPopover({
           />
         ) : (
           <>
-            <div className='min-h-0 grow basis-0 overflow-auto px-2.5 py-2'>
+            <div data-popover-scroll className='min-h-0 flex-1 overflow-auto px-2.5 py-2'>
               {displayText ? (
                 <pre className='font-sans text-control break-words whitespace-pre-wrap text-[var(--text-primary)]'>
                   {displayText}
@@ -245,7 +244,8 @@ function ExpandedCellEditor({
         }}
         onKeyDown={handleTextareaKeyDown}
         readOnly={Boolean(saveBlockedReason)}
-        className='min-h-0 grow basis-0 resize-none bg-transparent px-2.5 py-2 font-sans text-control text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] max-md:pointer-coarse:text-md'
+        data-popover-scroll
+        className='min-h-0 flex-1 resize-none bg-transparent px-2.5 py-2 font-sans text-control text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] max-md:pointer-coarse:text-md'
         spellCheck={false}
         autoCorrect='off'
       />

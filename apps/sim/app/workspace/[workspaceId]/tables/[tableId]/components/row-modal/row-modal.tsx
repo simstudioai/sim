@@ -46,7 +46,7 @@ import { SelectValueEditor } from '../select-field'
 
 const logger = createLogger('RowModal')
 
-export interface RowModalProps {
+interface RowModalProps {
   mode: 'add' | 'edit' | 'delete'
   isOpen: boolean
   onClose: () => void

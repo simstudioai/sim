@@ -6,7 +6,10 @@ import {
   type ChromeActionSpec,
   ResourceChromeFallback,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
-import { TABLE_COLUMNS } from '@/app/workspace/[workspaceId]/tables/table-columns'
+import {
+  TABLE_COLUMNS,
+  TABLES_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/tables/table-columns'
 
 const ACTIONS: ChromeActionSpec[] = [
   { label: 'Import CSV', icon: Upload },
@@ -20,7 +23,7 @@ export default function TablesLoading() {
       title='Tables'
       columns={TABLE_COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search tables…'
+      searchPlaceholder={TABLES_SEARCH_PLACEHOLDER}
       hasSort
       hasFilter
     />

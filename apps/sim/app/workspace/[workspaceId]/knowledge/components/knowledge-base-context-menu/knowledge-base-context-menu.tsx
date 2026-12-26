@@ -6,6 +6,7 @@ import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/fo
 import {
   copyIdAction,
   deleteAction,
+  disabledBy,
   exportAction,
   moveToAction,
   openInNewTabAction,
@@ -57,7 +58,7 @@ export const KnowledgeBaseContextMenu = memo(function KnowledgeBaseContextMenu({
   selectedCount,
 }: KnowledgeBaseContextMenuProps) {
   const single = selectedCount <= 1
-  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
+  const paused = disabledBy(editPausedReason)
   return (
     <PositionedMenu
       open={isOpen}

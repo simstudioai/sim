@@ -1,1 +1,1 @@
-export { TableSelectionActions } from './table-selection-actions'
+export { stopRunningLabel, TableSelectionActions } from './table-selection-actions'

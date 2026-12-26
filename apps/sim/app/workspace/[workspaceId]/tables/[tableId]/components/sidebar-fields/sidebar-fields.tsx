@@ -1,7 +1,7 @@
 'use client'
 
 import type React from 'react'
-import { Button, Label, OverflowText } from '@sim/emcn'
+import { Button, Chip, FieldError, Label, OverflowText } from '@sim/emcn'
 import { ArrowLeft, X } from '@sim/emcn/icons'
 
 /**
@@ -61,6 +61,57 @@ export function SidebarHeader({ title, onClose, onBack }: SidebarHeaderProps) {
       >
         <X className='size-4' />
       </Button>
+    </div>
+  )
+}
+
+interface SidebarFieldErrorProps {
+  children?: React.ReactNode
+}
+
+/** A sidebar field's error, inset to line up with {@link RequiredLabel}. Renders nothing when empty. */
+export function SidebarFieldError({ children }: SidebarFieldErrorProps) {
+  return <FieldError className='pl-0.5'>{children}</FieldError>
+}
+
+/** Touch-size floor for the footer's chips on coarse pointers. */
+const FOOTER_CHIP_TOUCH = 'max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
+
+interface SidebarFooterProps {
+  onCancel: () => void
+  /** `Close` when the sidebar is read-only. */
+  cancelLabel?: string
+  onSave: () => void
+  /** The save is in flight: Save reads `Saving…` and stays disabled. */
+  saving: boolean
+  /** Save is unavailable for another reason (invalid fields, read-only). */
+  disabled?: boolean
+  disabledReason?: string
+}
+
+/** The Cancel / Save row every table sidebar ends with. */
+export function SidebarFooter({
+  onCancel,
+  cancelLabel = 'Cancel',
+  onSave,
+  saving,
+  disabled = false,
+  disabledReason,
+}: SidebarFooterProps) {
+  return (
+    <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-2 py-3'>
+      <Chip size='md' onClick={onCancel} className={FOOTER_CHIP_TOUCH}>
+        {cancelLabel}
+      </Chip>
+      <Chip
+        variant='primary'
+        onClick={onSave}
+        disabled={saving || disabled}
+        disabledReason={disabledReason}
+        className={FOOTER_CHIP_TOUCH}
+      >
+        {saving ? 'Saving…' : 'Save'}
+      </Chip>
     </div>
   )
 }

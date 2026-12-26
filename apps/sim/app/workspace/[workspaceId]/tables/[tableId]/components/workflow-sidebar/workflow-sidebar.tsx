@@ -4,7 +4,7 @@ import { DetailsPanel } from '@sim/emcn'
 import dynamic from 'next/dynamic'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
-import { useLogDetailsResize } from '@/app/workspace/[workspaceId]/logs/hooks'
+import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 
 /**
@@ -94,7 +94,7 @@ export function prefetchWorkflowSidebarBody(): void {
  */
 export function WorkflowSidebar(props: WorkflowSidebarProps) {
   const open = props.config !== null
-  const { width, resize } = useLogDetailsResize()
+  const { width, resize } = useDetailsPanelResize()
   return (
     <DetailsPanel
       open={open}

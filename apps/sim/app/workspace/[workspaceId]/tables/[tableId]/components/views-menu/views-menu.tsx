@@ -23,7 +23,11 @@ import {
 } from '@sim/emcn'
 import { Check, Pin, Plus } from '@sim/emcn/icons'
 import type { TableViewWire } from '@/lib/api/contracts/tables'
-import { deleteAction, renameAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  deleteAction,
+  disabledBy,
+  renameAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { resolveTableViewSelection } from '@/app/workspace/[workspaceId]/tables/[tableId]/view-state'
 
 /** Legacy label for tables that do not yet have a persisted default view. */
@@ -89,7 +93,7 @@ export const ViewsMenu = memo(function ViewsMenu({
     action()
   }
 
-  const paused = editPausedReason ? { disabled: true, disabledReason: editPausedReason } : undefined
+  const paused = disabledBy(editPausedReason)
 
   return (
     <Popover size='md' open={open} onOpenChange={setOpen}>
@@ -144,12 +148,13 @@ export const ViewsMenu = memo(function ViewsMenu({
                         ...paused,
                       },
                       renameAction(() => runAndClose(() => onRename(view.id)), paused),
-                      deleteAction(() => runAndClose(() => setDeleteTargetId(view.id)), {
-                        disabled: Boolean(editPausedReason) || view.isDefault,
-                        disabledReason:
+                      deleteAction(
+                        () => runAndClose(() => setDeleteTargetId(view.id)),
+                        disabledBy(
                           editPausedReason ??
-                          (view.isDefault ? 'Default view cannot be deleted' : undefined),
-                      }),
+                            (view.isDefault ? 'Default view cannot be deleted' : undefined)
+                        )
+                      ),
                     ]
                   : undefined
               }

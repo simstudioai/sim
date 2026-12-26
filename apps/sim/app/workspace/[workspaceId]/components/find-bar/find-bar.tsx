@@ -37,7 +37,7 @@ export interface FindBarProps {
    * Whether the matches on screen belong to the term that was searched. False
    * while a term's own results are in flight, when the count still describes
    * the previous term and stepping through it would land on a cell the box no
-   * longer names. Defaults to true for surfaces that match synchronously.
+   * longer names. Defaults to `!isStale`.
    */
   canNavigate?: boolean
   /** Number of matches after dropping any the current view cannot show. */
@@ -46,7 +46,8 @@ export interface FindBarProps {
   currentIndex: number
   /** Whether the producer capped the match set. */
   truncated: boolean
-  isLoading: boolean
+  /** Whether matches are still being found, shown as a spinner over "No results". Defaults to `isStale`. */
+  isLoading?: boolean
   inputRef: React.RefObject<HTMLInputElement | null>
   replace?: FindReplaceControls
   /**
@@ -84,11 +85,11 @@ export const FindBar = memo(function FindBar({
   onClose,
   onSubmit,
   isStale = false,
-  canNavigate = true,
+  canNavigate = !isStale,
   count,
   currentIndex,
   truncated,
-  isLoading,
+  isLoading = isStale,
   inputRef,
   replace,
   docked = false,

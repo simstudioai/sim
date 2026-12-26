@@ -5,13 +5,9 @@ import { ChipSwitch, toast } from '@sim/emcn'
 import { PlayOutline } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
-import {
-  getUserFacingErrorMessage,
-  isBlockingQueryError,
-  isNotFoundRead,
-} from '@/lib/api/client/errors'
+import { isBlockingQueryError, isNotFoundRead } from '@/lib/api/client/errors'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
@@ -138,14 +134,8 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
     enabled: Boolean(detail),
   })
 
-  const error = query.error ?? file.error
-  const loadError = error ? (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(error, "Couldn't load test")}
-      isRetrying={query.isFetching || file.isFetching}
-      onRetry={() => void (query.error ? query.refetch() : file.refetch())}
-    />
-  ) : null
+  const failed = query.error ? query : file.error ? file : null
+  const loadError = failed && <QueryLoadError query={failed} fallback="Couldn't load test" />
   if (isNotFoundRead(query) || file.data === null) return <EmptyState title='Test not found' />
   if (isBlockingQueryError(query) || isBlockingQueryError(file)) return loadError
   if (!detail || !file.data) return null

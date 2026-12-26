@@ -9,7 +9,7 @@ import { AgentSkillsIcon } from '@/components/icons'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
-import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail/hooks/use-unsaved-changes-guard'
+import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import {
   SkillFields,

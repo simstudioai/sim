@@ -757,10 +757,9 @@ export function useDeleteTable(workspaceId: string) {
         query: { workspaceId },
       })
     },
+    /** The confirm modal shows the failure inline, so a lock rejection only refetches. */
     onError: (error, tableId) => {
-      if (handleTableLockRejection(error, queryClient, tableId)) return
-      if (isValidationError(error)) return
-      toastError("Couldn't delete table", error, { duration: 5000 })
+      handleTableLockRejection(error, queryClient, tableId, { silent: true })
     },
     onSettled: (_data, _error, tableId) => {
       queryClient.invalidateQueries({ queryKey: tableKeys.lists() })

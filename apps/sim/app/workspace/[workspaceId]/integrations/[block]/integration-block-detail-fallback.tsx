@@ -1,6 +1,6 @@
 'use client'
 
-import { DetailsHeader } from '@/components/details-header/details-header'
+import { DetailsPage } from '@/components/details-header/details-header'
 
 interface IntegrationBlockDetailFallbackProps {
   workspaceId: string
@@ -16,9 +16,5 @@ interface IntegrationBlockDetailFallbackProps {
 export function IntegrationBlockDetailFallback({
   workspaceId,
 }: IntegrationBlockDetailFallbackProps) {
-  return (
-    <div className='flex h-full flex-col bg-[var(--bg)]'>
-      <DetailsHeader backHref={`/workspace/${workspaceId}/integrations`} />
-    </div>
-  )
+  return <DetailsPage backHref={`/workspace/${workspaceId}/integrations`} />
 }

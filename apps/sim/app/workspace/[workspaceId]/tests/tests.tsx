@@ -21,6 +21,7 @@ import {
   Resource,
   type ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import {
   copyIdAction,
   copyRecordId,
@@ -122,13 +123,20 @@ export function Tests({ workspaceId }: TestsProps) {
   const searchConfig: SearchConfig = {
     value: search,
     onChange: setSearch,
-    onClearAll: () => setSearch(''),
     placeholder: TESTS_SEARCH_PLACEHOLDER,
   }
   const sortConfig: SortConfig = { options: SORT_OPTIONS, active: activeSort, onSort, onClear }
   const running = runTests.isPending || (testsData ?? []).some((test) => test.status === 'running')
 
   const loadError = query.error && <QueryLoadError query={query} fallback="Couldn't load tests" />
+  const listState = resourceListState({
+    rowCount: rows.length,
+    isLoading: query.isLoading,
+    isPlaceholderData: query.isPlaceholderData,
+    error: query.error,
+    search: debouncedSearch,
+    filterCount: 0,
+  })
 
   return (
     <Resource>
@@ -168,9 +176,9 @@ export function Tests({ workspaceId }: TestsProps) {
         emptyState={
           !testsData ? (
             loadError || undefined
-          ) : testsData.length === 0 ? (
+          ) : listState === 'empty' ? (
             'No tests yet'
-          ) : debouncedSearch.trim() && testsData.length ? (
+          ) : listState === 'no-results' ? (
             <ResourceNoResults
               noun='tests'
               search={debouncedSearch}

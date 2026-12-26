@@ -22,8 +22,8 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { formatCount } from '@sim/utils/formatting'
 import { truncate } from '@sim/utils/string'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   buildAutoMapping,
   CSV_DELIMITER_SNIFF_BYTES,
@@ -77,7 +77,7 @@ function summarizeImportError(message: string): string {
       .join(', ')
     const extra = values.length - MAX_EXAMPLES_IN_ERROR
     const suffix = extra > 0 ? `, +${extra} more` : ''
-    return `${formatCount(values.length)} row${values.length === 1 ? '' : 's'} conflict on unique column "${column}" (${preview}${suffix})`
+    return `${countLabel(values.length, 'row')} conflict on unique column "${column}" (${preview}${suffix})`
   }
 
   const requiredMatch = message.match(/missing required columns?:\s*(.+)/i)
@@ -501,8 +501,7 @@ export function ImportCsvDialog({
 
             {mode === 'replace' && !hasWarning && (
               <ChipModalError>
-                This permanently deletes the {formatCount(table.rowCount)} existing{' '}
-                {table.rowCount === 1 ? 'row' : 'rows'}.
+                This permanently deletes the {countLabel(table.rowCount, 'existing row')}.
               </ChipModalError>
             )}
 
