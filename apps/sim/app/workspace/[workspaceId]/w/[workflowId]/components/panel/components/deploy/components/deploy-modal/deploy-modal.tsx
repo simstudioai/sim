@@ -573,8 +573,8 @@ export function DeployModal({
           />
         </ChipModalTabs>
 
-        <ChipModalBody>
-          <ChipModalError>{deployError}</ChipModalError>
+        <ChipModalBody flush>
+          <ChipModalError className='px-0'>{deployError}</ChipModalError>
           {activeTab === 'general' && (
             <GeneralDeploy
               workflowId={workflowId}

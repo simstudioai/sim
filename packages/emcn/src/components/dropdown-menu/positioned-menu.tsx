@@ -6,10 +6,21 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './dropdo
 
 type DropdownMenuContentProps = React.ComponentPropsWithoutRef<typeof DropdownMenuContent>
 
+/** Where a {@link PositionedMenu} opens: viewport coordinates, usually a right-click's pointer. */
+export interface MenuPosition {
+  x: number
+  y: number
+  /**
+   * The menu edge that lines up with `x`: `end` for a menu raised from a trailing ⋯, so it opens
+   * under the ⋯ like a ⋯'s own dropdown.
+   * @default 'start'
+   */
+  align?: 'start' | 'end'
+}
+
 interface PositionedMenuProps extends Omit<DropdownMenuContentProps, 'align' | 'side' | 'width'> {
   open: boolean
-  /** Viewport coordinates the menu opens at, usually the pointer of a right-click. */
-  position: { x: number; y: number }
+  position: MenuPosition
   onClose: () => void
   /** @default false */
   modal?: boolean
@@ -19,12 +30,13 @@ interface PositionedMenuProps extends Omit<DropdownMenuContentProps, 'align' | '
 
 /**
  * The one context menu: a {@link DropdownMenu} opened at a point instead of under a
- * trigger. Owns the invisible anchor, the placement (below-right of the point, 4px
- * off), the platform's one menu width, and focus on close: a control the chosen item
- * focused (a rename field) keeps it, and otherwise focus goes back to the element that
- * held it when the menu opened (the row a keyboard user opened it from), never to the
- * page body. A caller's `onCloseAutoFocus` runs first. Callers supply `actions` (or, for a
- * menu the data model cannot express, the items as children).
+ * trigger. Owns the invisible anchor, the placement (below the point, 4px off, its left
+ * edge at the point unless `position.align` is `end`), the platform's one menu width,
+ * and focus on close: a control the chosen item focused (a rename field) keeps it, and
+ * otherwise focus goes back to the element that held it when the menu opened (the row a
+ * keyboard user opened it from), never to the page body. A caller's `onCloseAutoFocus` runs
+ * first. Callers supply `actions` (or, for a menu the data model cannot express, the items
+ * as children).
  *
  * @example
  * <PositionedMenu open={isOpen} position={position} onClose={close} actions={() => [renameAction(onRename)]} />
@@ -73,7 +85,7 @@ export const PositionedMenu = React.forwardRef<HTMLDivElement, PositionedMenuPro
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={ref}
-          align='start'
+          align={position.align ?? 'start'}
           side='bottom'
           width='menu'
           sideOffset={sideOffset}

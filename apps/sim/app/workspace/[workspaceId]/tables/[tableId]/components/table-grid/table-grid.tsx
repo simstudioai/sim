@@ -1096,16 +1096,13 @@ export function TableGrid({
 
   // Header select-all: filled check when all rows are selected, filled minus when
   // some are, empty when none. Any non-empty selection turns it into a "clear" affordance.
-  // An empty grid renders unchecked regardless — a selection over zero rows is vacuous
-  // (e.g. the optimistic strip right after a select-all delete kicks off).
-  const selectAllState: boolean | 'indeterminate' =
-    rows.length === 0
+  // An empty grid shows no box at all: a selection over zero rows is vacuous (e.g. the
+  // optimistic strip right after a select-all delete kicks off).
+  const selectAllState: boolean | 'indeterminate' = isAllRowsSelected
+    ? true
+    : rowSelectionIsEmpty(rowSelection)
       ? false
-      : isAllRowsSelected
-        ? true
-        : rowSelectionIsEmpty(rowSelection)
-          ? false
-          : 'indeterminate'
+      : 'indeterminate'
 
   const columnsRef = useRef(displayColumns)
   const schemaColumnsRef = useRef(columns)
@@ -4920,6 +4917,7 @@ export function TableGrid({
                         checked={selectAllState}
                         onCheckedChange={handleSelectAllToggle}
                         numRegionWidth={numRegionWidth}
+                        hasRows={rows.length > 0}
                       />
                       {displayColumns.map((column, idx) => {
                         const colIsPinned = pinnedColumnSet.has(column.key)

@@ -1,7 +1,7 @@
 'use client'
 
 import { memo } from 'react'
-import { PositionedMenu } from '@sim/emcn'
+import { type MenuPosition, PositionedMenu } from '@sim/emcn'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
 import {
   copyIdAction,
@@ -18,7 +18,7 @@ import {
 
 interface FileRowContextMenuProps {
   isOpen: boolean
-  position: { x: number; y: number }
+  position: MenuPosition
   onClose: () => void
   onOpenInNewTab: () => void
   onCopyLink?: () => void

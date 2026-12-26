@@ -1,7 +1,18 @@
 import type { KeyboardEvent, MouseEvent } from 'react'
+import type { MenuPosition } from '@sim/emcn'
 
-/** Anchors pointer-less activations to the control that opened the menu. */
-export function getContextMenuPosition(event: MouseEvent | KeyboardEvent) {
+/**
+ * Where a context menu opens: at the pointer of a right-click, otherwise under the control that
+ * opened it. A menu raised from a ⋯ (`aria-haspopup='menu'`) lines up with the ⋯'s right edge, as
+ * a ⋯ that opens its own dropdown does; anything else opens under its left edge.
+ */
+export function getContextMenuPosition(event: MouseEvent | KeyboardEvent): MenuPosition {
+  const menuButton =
+    event.target instanceof Element ? event.target.closest('[aria-haspopup="menu"]') : null
+  if (menuButton && event.currentTarget.contains(menuButton)) {
+    const bounds = menuButton.getBoundingClientRect()
+    return { x: bounds.right, y: bounds.bottom, align: 'end' }
+  }
   if ('clientX' in event && (event.clientX !== 0 || event.clientY !== 0)) {
     return { x: event.clientX, y: event.clientY }
   }

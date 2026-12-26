@@ -65,13 +65,6 @@ export function ChipModalSeparator({ className }: { className?: string }) {
   return <div className={cn('h-px bg-[var(--border)]', className)} />
 }
 
-/**
- * Canonical class string for field-level inline errors rendered inside a
- * {@link ChipModalField}. Horizontal alignment comes from the field wrapper's
- * `px-2`; vertical spacing from its `gap-2` flex layout — no extra margin
- * or padding needed here. Standalone submit errors ({@link ChipModalError})
- * sit outside any field and therefore manage their own `mt-1 px-2`.
- */
 /** A dialog title: 18/28 at the medium weight, tracked -0.01em. */
 const CHIP_MODAL_TITLE_CLASS = 'text-lg leading-7 font-medium tracking-title'
 
@@ -366,6 +359,12 @@ interface ChipModalHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
    * with no body after it passes `className='pb-6'` so the footer keeps its 24px.
    */
   description?: React.ReactNode
+  /**
+   * Lets a text title wrap to a second line instead of fading out on one, for a confirm whose
+   * title names a person or an email that must stay readable.
+   * @default false
+   */
+  wrapTitle?: boolean
 }
 
 /**
@@ -374,16 +373,39 @@ interface ChipModalHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
  */
 const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
   (
-    { className, children, icon: Icon = null, onClose, closeDisabled, description, ...props },
+    {
+      className,
+      children,
+      icon: Icon = null,
+      onClose,
+      closeDisabled,
+      description,
+      wrapTitle = false,
+      ...props
+    },
     ref
   ) => {
     const dismissDisabled = useModalDismissDisabled()
     return (
       <div ref={ref} className={cn('flex flex-col', className)} {...props}>
-        <div className='flex min-w-0 items-center justify-between gap-4 px-6 pt-6'>
+        <div
+          className={cn(
+            'flex min-w-0 justify-between gap-4 px-6 pt-6',
+            wrapTitle ? 'items-start' : 'items-center'
+          )}
+        >
           <div className='flex min-w-0 items-center gap-2'>
             {Icon ? <Icon className={chipContentIconClass} /> : null}
-            {typeof children === 'string' || typeof children === 'number' ? (
+            {wrapTitle ? (
+              <span
+                className={cn(
+                  'line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-[var(--text-body)]',
+                  CHIP_MODAL_TITLE_CLASS
+                )}
+              >
+                {children}
+              </span>
+            ) : typeof children === 'string' || typeof children === 'number' ? (
               <OverflowText
                 label={String(children)}
                 className={cn(chipContentLabelClass, CHIP_MODAL_TITLE_CLASS)}
@@ -421,10 +443,16 @@ ChipModalHeader.displayName = 'ChipModalHeader'
 interface ChipModalBodyProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Removes the field gutter and scrolling chrome for one edge-to-edge surface. */
   fullBleed?: boolean
+  /**
+   * For content without the field gutter (`flush` fields, code editors): the body itself sits on
+   * the dialog's 24px inset, so that content still lines up with the header, tabs and footer.
+   * @default false
+   */
+  flush?: boolean
 }
 
 const ChipModalBody = React.forwardRef<HTMLDivElement, ChipModalBodyProps>(
-  ({ className, fullBleed = false, ...props }, ref) => (
+  ({ className, fullBleed = false, flush = false, ...props }, ref) => (
     <div
       ref={ref}
       data-chip-modal-body=''
@@ -432,7 +460,10 @@ const ChipModalBody = React.forwardRef<HTMLDivElement, ChipModalBodyProps>(
         'flex min-h-0 flex-1 flex-col',
         fullBleed
           ? 'mt-6 overflow-hidden'
-          : 'gap-5 overflow-x-hidden overflow-y-auto px-4 pt-6 pb-6 [[data-chip-modal-tabs]+&]:pt-5',
+          : cn(
+              'gap-5 overflow-x-hidden overflow-y-auto pt-6 pb-6 [[data-chip-modal-tabs]+&]:pt-5',
+              flush ? 'px-6' : 'px-4'
+            ),
         className
       )}
       {...props}
@@ -444,14 +475,15 @@ ChipModalBody.displayName = 'ChipModalBody'
 
 /**
  * A tabbed dialog's tab row, between the header and {@link ChipModalBody}. It stays put while
- * only the active tab's panel scrolls, and sits on the body's text edge.
+ * only the active tab's panel scrolls, and sits on the dialog's 24px inset with the header,
+ * the fields and the footer.
  */
 const ChipModalTabs = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
       data-chip-modal-tabs=''
-      className={cn('flex min-w-0 shrink-0 items-center gap-2 px-4 pt-6', className)}
+      className={cn('flex min-w-0 shrink-0 items-center gap-2 px-6 pt-6', className)}
       {...props}
     />
   )
@@ -1771,6 +1803,7 @@ function ChipConfirmModal({
       <ChipModalHeader
         icon={icon}
         onClose={dismiss}
+        wrapTitle
         className='pb-6'
         description={
           hasText ? (

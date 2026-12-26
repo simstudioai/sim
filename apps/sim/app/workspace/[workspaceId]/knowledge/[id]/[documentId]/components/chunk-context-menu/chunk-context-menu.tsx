@@ -1,6 +1,6 @@
 'use client'
 
-import { PositionedMenu } from '@sim/emcn'
+import { type MenuPosition, PositionedMenu } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { selectionToggle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import {
@@ -15,7 +15,7 @@ import {
 
 interface ChunkContextMenuProps {
   isOpen: boolean
-  position: { x: number; y: number }
+  position: MenuPosition
   onClose: () => void
   onOpenInNewTab?: () => void
   onEdit?: () => void

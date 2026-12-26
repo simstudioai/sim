@@ -152,6 +152,7 @@ export function AddDocumentsModal({ open, onOpenChange, knowledgeBaseId }: AddDo
         <ChipModalField
           type='file'
           title='Files'
+          required
           accept={ACCEPT_ATTRIBUTE}
           multiple
           onChange={processFiles}

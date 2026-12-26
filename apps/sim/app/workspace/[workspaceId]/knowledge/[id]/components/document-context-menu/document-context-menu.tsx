@@ -1,6 +1,6 @@
 'use client'
 
-import { PositionedMenu } from '@sim/emcn'
+import { type MenuPosition, PositionedMenu } from '@sim/emcn'
 import { RefreshCw, Upload } from '@sim/emcn/icons'
 import { selectionToggle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import {
@@ -18,7 +18,7 @@ const PROCESSING_REASON = 'Available once processing finishes'
 
 interface DocumentContextMenuProps {
   isOpen: boolean
-  position: { x: number; y: number }
+  position: MenuPosition
   onClose: () => void
   onOpenInNewTab?: () => void
   onCopyId?: () => void

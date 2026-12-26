@@ -86,7 +86,8 @@ interface FileFindBarProps {
   replace?: FindBarProps['replace']
   /**
    * Rendered as the first child of a paged preview's scroller: the bar pins to the scroller's top
-   * and measures its gutter inside the scrollbar, so it lands on the first page's top-right corner.
+   * and measures its gutter inside the scrollbar, so it floats 8px inside the first page's top
+   * edge, as the find bar sits inside every other surface's corner.
    */
   inScroller?: boolean
 }
@@ -112,5 +113,5 @@ export function FileFindBar({ find, replace, inScroller = false }: FileFindBarPr
       onGutter
     />
   )
-  return inScroller ? <div className='sticky top-0 z-[var(--z-dropdown)] h-0'>{bar}</div> : bar
+  return inScroller ? <div className='sticky top-2 z-[var(--z-dropdown)] h-0'>{bar}</div> : bar
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { PositionedMenu, Upload } from '@sim/emcn'
+import { type MenuPosition, PositionedMenu, Upload } from '@sim/emcn'
 import type { TableLockKind, TableLocks } from '@/lib/table/types'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
 import {
@@ -17,7 +17,7 @@ import { blockedReason } from '@/app/workspace/[workspaceId]/tables/[tableId]/lo
 
 interface TableContextMenuProps {
   isOpen: boolean
-  position: { x: number; y: number }
+  position: MenuPosition
   onClose: () => void
   onOpenInNewTab?: () => void
   onCopyId?: () => void
