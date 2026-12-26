@@ -1601,7 +1601,7 @@ export function BrowserSession({
             aria-label='New tab'
             className='absolute inset-0 flex overflow-auto bg-[var(--bg)]'
           >
-            <EmptyState title='Browse the web' />
+            <EmptyState title='Browse the web' inset='page' />
           </section>
         )}
         {pageState?.issue && (
@@ -1618,6 +1618,7 @@ export function BrowserSession({
           >
             <EmptyState
               title='In use by another window'
+              inset='page'
               description='Click to use it in this window'
             />
           </section>

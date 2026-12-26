@@ -1,8 +1,19 @@
 'use client'
 
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { ActivityRow, Chip, ChipSwitch, Section, TabStripAction } from '@sim/emcn'
 import { ArrowUpRight, Workflow as WorkflowIcon } from '@sim/emcn/icons'
+import { type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { DashboardResource } from '@/components/dashboards/dashboard-resource'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -42,9 +53,12 @@ import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/provide
 import { Table } from '@/app/workspace/[workspaceId]/tables/[tableId]/table'
 import { TestsFeatureGate, TestView } from '@/app/workspace/[workspaceId]/tests/components'
 import { useFolders } from '@/hooks/queries/folders'
-import { useLogByExecutionId, useLogDetail } from '@/hooks/queries/logs'
+import { logKeys, useLogByExecutionId, useLogDetail } from '@/hooks/queries/logs'
 import { useProjectFile } from '@/hooks/queries/projects'
-import { useWorkflowDetailIntoList, useWorkflows } from '@/hooks/queries/workflows'
+import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
+import { tableKeys } from '@/hooks/queries/utils/table-keys'
+import { workflowTestKeys } from '@/hooks/queries/workflow-tests'
+import { useWorkflowDetailIntoList, useWorkflows, workflowKeys } from '@/hooks/queries/workflows'
 import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 import {
   createProjectFileContentSource,
@@ -69,7 +83,7 @@ function ResourceLoading({ label }: ResourceLoadingProps) {
 
 const WORKFLOW_LOADING = <ResourceLoading label='Loading workflow…' />
 
-const FILE_NOT_FOUND = <EmptyState title='File not found' />
+const FILE_NOT_FOUND = <EmptyState title='File not found' inset='page' />
 
 /**
  * Opens an internal app link the way the host expects: a new browser tab on the
@@ -391,6 +405,58 @@ interface ResourceOpenActionProps {
   organizationId?: string
 }
 
+/** The read the panel's view of the record makes, or null for a kind with none to check. */
+function resourceContentQueryKey(
+  workspaceId: string,
+  resource: MothershipResource
+): QueryKey | null {
+  switch (resource.type) {
+    case 'workflow':
+      return workflowKeys.state(resource.id)
+    case 'table':
+      return tableKeys.detail(resource.id)
+    case 'knowledgebase':
+      return knowledgeKeys.detail(resource.id)
+    case 'log':
+      return resource.executionId
+        ? logKeys.byExecution(workspaceId, resource.executionId)
+        : logKeys.detail(workspaceId, resource.id)
+    case 'test':
+      return workflowTestKeys.detail(workspaceId, resource.id)
+    default:
+      return null
+  }
+}
+
+/**
+ * Whether the panel's own read of the record came back not found. It reads that query's cached
+ * state without joining it, so Open disappears with the "<Kind> not found" line, adds no read,
+ * and leaves the view's query options alone.
+ */
+function useResourceNotFound(workspaceId: string, resource: MothershipResource) {
+  const queryClient = useQueryClient()
+  const queryKey = resourceContentQueryKey(workspaceId, resource)
+  const subscribe = useCallback(
+    (onChange: () => void) => queryClient.getQueryCache().subscribe(onChange),
+    [queryClient]
+  )
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      const state = queryKey ? queryClient.getQueryState(queryKey) : undefined
+      return state
+        ? isNotFoundRead({
+            isError: state.status === 'error',
+            isSuccess: state.status === 'success',
+            error: state.error,
+            data: state.data,
+          })
+        : false
+    },
+    () => false
+  )
+}
+
 /** The tab's one command: its record's own page, beside the chat. */
 export function ResourceOpenAction({
   workspaceId,
@@ -416,10 +482,11 @@ export function ResourceOpenAction({
     dashboardsEnabled,
     testsEnabled,
   })
+  const notFound = useResourceNotFound(workspaceId, resource)
   const reachable =
     !organizationId ||
     (host.data?.workspace.id === workspaceId && host.data.hostOrganizationId === organizationId)
-  if (!path || !reachable) return null
+  if (!path || notFound || !reachable) return null
   return (
     <TabStripAction
       onClick={() => openInternalLink(`/workspace/${workspaceId}/${path}`)}
@@ -463,7 +530,7 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
       <QueryLoadError query={canonicalQuery} fallback="Couldn't load workflow" />
     ) : null
 
-  if (!canonical) return loadError ?? <EmptyState title='Workflow not found' />
+  if (!canonical) return loadError ?? <EmptyState title='Workflow not found' inset='page' />
 
   const isElsewhere = Boolean(canonical.workspaceId) && canonical.workspaceId !== workspaceId
   const isOpening = canonical.workspaceId === workspaceId && !canonical.archivedAt
@@ -474,6 +541,7 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
       {isElsewhere ? (
         <EmptyState
           title={canonical.name}
+          inset='page'
           action={
             <Chip
               variant='primary'
@@ -488,7 +556,7 @@ function ResolveEmbeddedWorkflow({ workspaceId, workflowId }: EmbeddedWorkflowPr
       ) : isOpening ? (
         WORKFLOW_LOADING
       ) : (
-        <EmptyState title='Workflow not found' />
+        <EmptyState title='Workflow not found' inset='page' />
       )}
     </>
   )
@@ -690,11 +758,11 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
   )
 
   if (!folder) {
-    return folderList ? <EmptyState title='Folder not found' /> : loadErrors
+    return folderList ? <EmptyState title='Folder not found' inset='page' /> : loadErrors
   }
 
   return (
-    <div className='flex h-full flex-col overflow-y-auto px-3 py-2.5 md:px-6'>
+    <div className='flex h-full flex-col overflow-y-auto px-4 py-2.5 md:px-page-inline'>
       {loadErrors}
       <Section label={folder.name} size='sm' empty='No workflows in this folder'>
         {folderWorkflows.map((w) => (
@@ -732,13 +800,13 @@ function EmbeddedLog({ workspaceId, logId, executionId }: EmbeddedLogProps) {
 
   const loadError =
     logQuery.error && !isNotFoundRead(logQuery) ? (
-      <QueryLoadError query={logQuery} fallback="Couldn't load the log" />
+      <QueryLoadError query={logQuery} fallback="Couldn't load log" />
     ) : null
 
-  if (!log) return loadError ?? <EmptyState title='Log not found' />
+  if (!log) return loadError ?? <EmptyState title='Log not found' inset='page' />
 
   return (
-    <div className='flex h-full flex-col overflow-hidden px-3 py-2.5 md:px-6'>
+    <div className='flex h-full flex-col overflow-hidden px-4 py-2.5 md:px-page-inline'>
       {loadError}
       <LogDetailsContent log={log} />
     </div>

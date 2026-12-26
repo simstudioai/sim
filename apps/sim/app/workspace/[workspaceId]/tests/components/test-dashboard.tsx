@@ -105,18 +105,20 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
       <div className='flex flex-col gap-8 px-4 py-6 md:px-page-inline'>
         <div className='flex flex-col gap-4'>
           <TestRunPicker workspaceId={workspaceId} name={name} detail={detail} />
-          <div className='flex min-w-0 flex-wrap gap-6'>
-            <Metric label='Passing' value={hasResults ? count('pass') : '—'} />
-            <Metric label='Failing' value={hasResults ? count('fail') : '—'} />
-            {running && run ? (
-              <ElapsedMetric startedAt={run.startedAt} />
-            ) : (
-              <Metric
-                label='Duration'
-                value={durationMs === undefined ? '—' : (formatDuration(durationMs) ?? '—')}
-              />
-            )}
-          </div>
+          {run && (
+            <div className='flex min-w-0 flex-wrap gap-6'>
+              <Metric label='Passing' value={hasResults ? count('pass') : '—'} />
+              <Metric label='Failing' value={hasResults ? count('fail') : '—'} />
+              {running ? (
+                <ElapsedMetric startedAt={run.startedAt} />
+              ) : (
+                <Metric
+                  label='Duration'
+                  value={durationMs === undefined ? '—' : (formatDuration(durationMs) ?? '—')}
+                />
+              )}
+            </div>
+          )}
           {running && (
             <div
               role='progressbar'

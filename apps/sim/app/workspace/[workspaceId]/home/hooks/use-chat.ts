@@ -140,12 +140,10 @@ import {
   saveMothershipChatEffort,
   useMothershipChatHistory,
 } from '@/hooks/queries/mothership-chats'
-import { fetchWorkflowEnvelope } from '@/hooks/queries/utils/fetch-workflow-envelope'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import { invalidateWorkflowSelectors } from '@/hooks/queries/utils/invalidate-workflow-lists'
 import { getTopInsertionSortOrder } from '@/hooks/queries/utils/top-insertion-sort-order'
 import { getWorkflowById, getWorkflows } from '@/hooks/queries/utils/workflow-cache'
-import { getWorkflowListQueryOptions } from '@/hooks/queries/utils/workflow-list-query'
 import { workflowKeys } from '@/hooks/queries/workflows'
 import { snapAllSmoothText } from '@/hooks/use-smooth-text'
 import { useChatPlanModalStore } from '@/stores/modals/chat-plan/store'
@@ -637,23 +635,6 @@ function ensureWorkflowInRegistry(resourceId: string, title: string, workspaceId
   })
   void invalidateWorkflowSelectors(queryClient, workspaceId)
   return true
-}
-
-/**
- * Hydrated workflow resources whose workflow exists neither in the fetched
- * server list nor in the local cache. The cache term protects a workflow the
- * agent created after the list snapshot was taken — the stream's registry
- * insert lands it in the cache before any refetch does.
- */
-export function selectDeletedWorkflowResources(
-  workflowResources: MothershipResource[],
-  fetchedWorkflowIds: ReadonlySet<string>,
-  cachedWorkflows: readonly WorkflowMetadata[]
-): MothershipResource[] {
-  const cachedIds = new Set(cachedWorkflows.map((workflow) => workflow.id))
-  return workflowResources.filter(
-    (resource) => !fetchedWorkflowIds.has(resource.id) && !cachedIds.has(resource.id)
-  )
 }
 
 export interface ResourceEventOptions {
@@ -1672,62 +1653,6 @@ export function useChat(
     [resourcePersistenceQueue]
   )
 
-  /**
-   * Drops hydrated workflow tabs whose workflow no longer exists, so an old
-   * chat cannot resurrect a deleted workflow. The workspace list is the fast
-   * existence check; missing entries need an authorized detail read because a
-   * personal delegation can also address another workspace. Persisted chat
-   * resources alone never seed the sidebar. Confirmed 404s also remove the
-   * resource from the stored chat so the tab stays gone next open.
-   */
-  const reconcileHydratedWorkflowResources = useCallback(
-    async (chatId: string, workflowResources: MothershipResource[]) => {
-      const byWorkspace = new Map<string, MothershipResource[]>()
-      for (const resource of workflowResources) {
-        const target = resource.workspaceId ?? workspaceId
-        if (target) byWorkspace.set(target, [...(byWorkspace.get(target) ?? []), resource])
-      }
-      await Promise.all(
-        [...byWorkspace].map(async ([targetWorkspaceId, scopedResources]) => {
-          let existing: WorkflowMetadata[]
-          try {
-            existing = await getQueryClient().fetchQuery(
-              getWorkflowListQueryOptions(targetWorkspaceId)
-            )
-          } catch {
-            // Existence is unknowable right now; keep the tabs rather than delete
-            // resources on a network failure. The next hydration retries.
-            return
-          }
-          const missing = selectDeletedWorkflowResources(
-            scopedResources,
-            new Set(existing.map((workflow) => workflow.id)),
-            getWorkflows(targetWorkspaceId)
-          )
-          for (const resource of missing) {
-            if ((chatIdRef.current ?? selectedChatIdRef.current) !== chatId) return
-            /** Personal delegation can read another workspace; absence from this list is not deletion. */
-            try {
-              await getQueryClient().fetchQuery({
-                queryKey: workflowKeys.state(resource.id),
-                queryFn: ({ signal }) => fetchWorkflowEnvelope(resource.id, signal),
-                staleTime: 0,
-              })
-            } catch (error) {
-              if (
-                isApiClientError(error) &&
-                error.status === 404 &&
-                (chatIdRef.current ?? selectedChatIdRef.current) === chatId
-              )
-                removeResource(resource)
-            }
-          }
-        })
-      )
-    },
-    [workspaceId, organizationId, scopeKey, removeResource]
-  )
-
   const reorderResources = useCallback(
     (newOrder: MothershipResource[]) => {
       setResources(newOrder)
@@ -2361,14 +2286,6 @@ export function useChat(
         setResources(mergedResources)
         setActiveResourceId(hydratedActiveResourceId)
       }
-
-      // Restored workflow tabs are verified against the server instead of
-      // seeded into the registry: a chat can outlive its workflows, and
-      // fabricating entries for deleted ones polluted the sidebar.
-      const workflowResources = persistedResources.filter((r) => r.type === 'workflow')
-      if (workflowResources.length > 0) {
-        void reconcileHydratedWorkflowResources(chatHistory.id, workflowResources)
-      }
     } else if (resourcesRef.current.length > 0 || hasPersistedStreamingFile) {
       activeResourceIdRef.current = null
       setResources([])
@@ -2445,7 +2362,6 @@ export function useChat(
     cancelActiveStreamReader,
     cancelActiveStreamRecovery,
     flushPendingResources,
-    reconcileHydratedWorkflowResources,
     removeResource,
     recoverPendingClientWorkflowTools,
     seedPreviewSessions,

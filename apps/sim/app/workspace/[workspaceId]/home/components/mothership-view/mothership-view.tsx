@@ -254,12 +254,26 @@ export const MothershipView = memo(function MothershipView({
               visible={!isCollapsed}
             />
           )}
-          {!active && <EmptyState title='No resource open' />}
+          {!active && <EmptyState title='No resource open' inset='page' />}
         </div>
       </div>
     </ChatPanelContent>
   )
 })
+
+/** What each workspace record is called in the panel's no-access line. */
+const UNAVAILABLE_NOUN: Partial<Record<MothershipResourceType, string>> = {
+  workflow: 'workflow',
+  table: 'table',
+  file: 'file',
+  knowledgebase: 'knowledge base',
+  folder: 'folder',
+  filefolder: 'folder',
+  log: 'log',
+  test: 'test',
+  dashboard: 'dashboard',
+  integration: 'integration',
+}
 
 function ScopedResourceContent({
   workspaceId,
@@ -301,7 +315,7 @@ function ScopedResourceContent({
           addsToChat={!organizationId}
         />
       )
-    return <ResourceUnavailable />
+    return <ResourceUnavailable noun={UNAVAILABLE_NOUN[props.resource.type]} />
   }
   if (!organizationId) return <ResourceContent workspaceId={workspaceId} {...props} />
   return (
@@ -310,6 +324,7 @@ function ScopedResourceContent({
       organizationId={organizationId}
       workflowId={props.resource.type === 'workflow' ? props.resource.id : undefined}
       isFileViewer={props.resource.type === 'file'}
+      noun={UNAVAILABLE_NOUN[props.resource.type]}
     >
       <ResourceContent workspaceId={workspaceId} {...props} />
     </ResourceWorkspaceHost>

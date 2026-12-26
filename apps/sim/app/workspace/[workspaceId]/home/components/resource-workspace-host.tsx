@@ -22,16 +22,25 @@ interface ResourceWorkspaceHostProps {
   workflowId?: string
   isFileViewer?: boolean
   inline?: boolean
+  /** What the resource is, in lower case, for the no-access line ("table"). */
+  noun?: string
   children: ReactNode
 }
 
-const UNAVAILABLE_MESSAGE = 'This resource is unavailable or you no longer have access'
+function unavailableMessage(noun = 'resource') {
+  return `No access to this ${noun}`
+}
 
-/** The one notice for a resource this viewer cannot open, on the panel's content edge. */
-export function ResourceUnavailable() {
+interface ResourceUnavailableProps {
+  /** What the resource is, in lower case ("table"). */
+  noun?: string
+}
+
+/** The one notice for a resource this viewer cannot open, on the panel's page edge. */
+export function ResourceUnavailable({ noun }: ResourceUnavailableProps) {
   return (
     <div role='status'>
-      <EmptyState title={UNAVAILABLE_MESSAGE} />
+      <EmptyState title={unavailableMessage(noun)} inset='page' />
     </div>
   )
 }
@@ -53,6 +62,7 @@ function LoadedResourceWorkspaceHost({
   workflowId,
   isFileViewer,
   inline,
+  noun,
   children,
 }: ResourceWorkspaceHostProps) {
   const { data, isPending, error } = useWorkspaceHostContextQuery(workspaceId)
@@ -75,10 +85,10 @@ function LoadedResourceWorkspaceHost({
   if (unavailable || !data)
     return inline ? (
       <span role='status' className='text-sm text-[var(--text-muted)]'>
-        {UNAVAILABLE_MESSAGE}
+        {unavailableMessage(noun)}
       </span>
     ) : (
-      <ResourceUnavailable />
+      <ResourceUnavailable noun={noun} />
     )
   return (
     <WorkspaceHostProvider workspaceId={workspaceId} initialContext={data}>

@@ -12,7 +12,6 @@ import {
   selectReconnectReplayState,
 } from '@/app/workspace/[workspaceId]/home/hooks/message-reconcile'
 import {
-  selectDeletedWorkflowResources,
   shouldQueueOutgoingMessage,
   waitForDetachedChatResolution,
 } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
@@ -21,23 +20,6 @@ import type { ContentBlock } from '@/app/workspace/[workspaceId]/home/types'
 nextNavigationMockFns.mockUsePathname.mockReturnValue('/workspace/workspace-1/home')
 
 vi.mock('next/navigation', () => nextNavigationMock)
-
-describe('selectDeletedWorkflowResources', () => {
-  const resource = (id: string) => ({ type: 'workflow' as const, id, title: id })
-  const cached = (id: string) => ({
-    id,
-    name: id,
-    lastModified: new Date(0),
-    createdAt: new Date(0),
-    sortOrder: 0,
-  })
-
-  it('keeps a workflow the stream inserted into the cache after the list snapshot', () => {
-    expect(
-      selectDeletedWorkflowResources([resource('wf-new')], new Set(), [cached('wf-new')])
-    ).toEqual([])
-  })
-})
 
 describe('shouldQueueOutgoingMessage', () => {
   it('queues behind messages still waiting after the turn ended', () => {
