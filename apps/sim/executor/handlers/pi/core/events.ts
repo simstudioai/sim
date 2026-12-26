@@ -14,7 +14,7 @@ export type PiEvent =
   | { type: 'thinking'; text: string }
   | { type: 'tool_start'; toolName: string }
   | { type: 'tool_end'; toolName: string; isError: boolean }
-  | { type: 'usage'; inputTokens: number; outputTokens: number }
+  | ({ type: 'usage' } & PiTurnUsage)
   | { type: 'final'; text?: string }
   | { type: 'error'; message: string }
   | { type: 'other' }
@@ -25,18 +25,53 @@ interface PiToolCallRecord {
   isError?: boolean
 }
 
+/**
+ * Token usage of one model call, in Pi's cache-exclusive shape: `inputTokens` excludes cache reads
+ * and writes, and `cacheWriteOneHourTokens` is the subset of `cacheWriteTokens` written with
+ * 1-hour retention.
+ */
+export interface PiTurnUsage {
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  cacheWriteOneHourTokens: number
+}
+
 /** Running totals accumulated across a Pi run. */
 export interface PiRunTotals {
   finalText: string
   inputTokens: number
   outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  /** Per-call usage, kept so each call is priced at the rates of its own prompt size. */
+  turns: PiTurnUsage[]
   toolCalls: PiToolCallRecord[]
   errorMessage?: string
 }
 
 /** Creates an empty totals accumulator. */
 export function createPiTotals(): PiRunTotals {
-  return { finalText: '', inputTokens: 0, outputTokens: 0, toolCalls: [] }
+  return {
+    finalText: '',
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    turns: [],
+    toolCalls: [],
+  }
+}
+
+/** Adds another run's token usage and tool calls into `total`. */
+export function addPiRunUsage(total: PiRunTotals, run: PiRunTotals): void {
+  total.inputTokens += run.inputTokens
+  total.outputTokens += run.outputTokens
+  total.cacheReadTokens += run.cacheReadTokens
+  total.cacheWriteTokens += run.cacheWriteTokens
+  total.turns.push(...run.turns)
+  total.toolCalls.push(...run.toolCalls)
 }
 
 /**
@@ -53,10 +88,21 @@ export function applyPiEvent(totals: PiRunTotals, event: PiEvent): void {
         totals.finalText = event.text
       }
       break
-    case 'usage':
-      totals.inputTokens += event.inputTokens
-      totals.outputTokens += event.outputTokens
+    case 'usage': {
+      const turn: PiTurnUsage = {
+        inputTokens: event.inputTokens,
+        outputTokens: event.outputTokens,
+        cacheReadTokens: event.cacheReadTokens,
+        cacheWriteTokens: event.cacheWriteTokens,
+        cacheWriteOneHourTokens: event.cacheWriteOneHourTokens,
+      }
+      totals.inputTokens += turn.inputTokens
+      totals.outputTokens += turn.outputTokens
+      totals.cacheReadTokens += turn.cacheReadTokens
+      totals.cacheWriteTokens += turn.cacheWriteTokens
+      totals.turns.push(turn)
       break
+    }
     case 'tool_end':
       totals.toolCalls.push({ name: event.toolName, isError: event.isError })
       break
@@ -93,14 +139,11 @@ function extractAssistantText(message: Record<string, unknown>): string {
 }
 
 /**
- * Extracts token usage from an event, tolerating the field names Pi and common
- * provider payloads use (`input`/`output`, `inputTokens`/`outputTokens`,
- * `prompt_tokens`/`completion_tokens`), checked on the event and on a nested
- * `message`/`usage` object.
+ * Pulls token usage from a `turn_end` event. Pi reports `{ input, output, cacheRead, cacheWrite,
+ * cacheWrite1h }` with `input` already excluding cache reads and writes; the other names are the
+ * shapes some provider payloads use, checked on the event and on a nested `message`/`usage` object.
  */
-function extractUsage(
-  ev: Record<string, unknown>
-): { inputTokens: number; outputTokens: number } | null {
+function extractUsage(ev: Record<string, unknown>): PiTurnUsage | null {
   const candidates: Array<Record<string, unknown>> = []
   const direct = toRecordOrNull(ev.usage)
   if (direct) candidates.push(direct)
@@ -111,12 +154,21 @@ function extractUsage(
   }
 
   for (const usage of candidates) {
-    const input =
+    const inputTokens =
       asNumber(usage.input) || asNumber(usage.inputTokens) || asNumber(usage.prompt_tokens)
-    const output =
+    const outputTokens =
       asNumber(usage.output) || asNumber(usage.outputTokens) || asNumber(usage.completion_tokens)
-    if (input > 0 || output > 0) {
-      return { inputTokens: input, outputTokens: output }
+    const cacheReadTokens = asNumber(usage.cacheRead)
+    const cacheWriteTokens = asNumber(usage.cacheWrite)
+    const cacheWriteOneHourTokens = Math.min(asNumber(usage.cacheWrite1h), cacheWriteTokens)
+    if (inputTokens > 0 || outputTokens > 0 || cacheReadTokens > 0 || cacheWriteTokens > 0) {
+      return {
+        inputTokens,
+        outputTokens,
+        cacheReadTokens,
+        cacheWriteTokens,
+        cacheWriteOneHourTokens,
+      }
     }
   }
 
