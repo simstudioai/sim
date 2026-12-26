@@ -69,6 +69,7 @@ import {
   planetScaleHeaders,
 } from '@/tools/planetscale/utils'
 import { RAILWAY_GRAPHQL_URL, railwayHeaders } from '@/tools/railway/utils'
+import { ROAM_API_BASE, roamHeaders } from '@/tools/roam/utils'
 import { SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
 import { SENTRY_REGIONS } from '@/tools/sentry/utils'
 import { SERVICENOW_BEARER_AUTH_STYLE, serviceNowAuthorization } from '@/tools/servicenow/utils'
@@ -1443,6 +1444,25 @@ export const validateMonacoServiceAccount = tokenCheckValidator({
     const orgName = toRecord(toRecord(body).data).org_name
     return typeof orgName === 'string' && orgName.trim()
       ? { displayName: `Monaco (${orgName.trim()})` }
+      : true
+  },
+})
+
+/**
+ * Roam's token info endpoint needs no scope: it answers 200 with the token's workspace for a live
+ * token, 401 for an unknown, expired, or revoked one, and 403 `approval_pending` while an admin has
+ * yet to approve personal access.
+ */
+export const validateRoamServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Roam',
+  request: ({ apiToken }) => ({
+    url: `${ROAM_API_BASE}/token.info`,
+    headers: roamHeaders(apiToken),
+  }),
+  acceptsBody: (body) => {
+    const workspaceName = toRecord(toRecord(body).roam).name
+    return typeof workspaceName === 'string' && workspaceName.trim()
+      ? { displayName: `Roam (${workspaceName.trim()})` }
       : true
   },
 })

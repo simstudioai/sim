@@ -322,6 +322,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/resend.mdx',
   'integrations/revenuecat.mdx',
   'integrations/rippling.mdx',
+  'integrations/roam.mdx',
   'integrations/rocketlane.mdx',
   'integrations/rootly.mdx',
   'integrations/s3.mdx',

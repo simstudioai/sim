@@ -1,0 +1,20 @@
+{
+  "namespace": "roam",
+  "methods": {
+    "roam_create_calendar_event": "createCalendarEvent",
+    "roam_create_meeting_link": "createMeetingLink",
+    "roam_get_chat_history": "getChatHistory",
+    "roam_get_meeting": "getMeeting",
+    "roam_get_transcript": "getMeetingTranscript",
+    "roam_list_meetings": "listMeetings",
+    "roam_search_chat": "searchChat",
+    "roam_search_meetings": "searchMeetings",
+    "roam_send_message": "sendMessage",
+    "roam_update_meeting_link": "updateMeetingLink"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

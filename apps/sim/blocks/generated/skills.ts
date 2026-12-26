@@ -6759,6 +6759,43 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Run Rippling Report\n\nGenerate and collect a Rippling report for downstream analysis.\n\n## Steps\n1. Run trigger_report_run for the target report id to start a run.\n2. Capture the returned run id.\n3. Poll get_report_run until the run completes.\n4. Pass the results downstream to a table or summary.\n\n## Output\nReturn the report run id, completion status, and a summary of the returned rows.',
     },
   ],
+  roam: [
+    {
+      name: 'write-roam-weekly-digest',
+      description:
+        "Summarize a week of Roam meetings into key decisions and open action items, like Roam's weekly digest.",
+      content:
+        "# Write a Roam Weekly Digest\n\nTurn a week of meetings into one summary the team can read in a minute.\n\n## Steps\n1. List Meetings with After set to the start of the week and Include set to summary, actionItems.\n2. Page through with the cursor; expanded pages hold at most 10 meetings.\n3. Group the summaries by theme and pull out the decisions each one records.\n4. Collect action items that are not complete, with their assignee.\n5. Optionally Send Message to post the digest to the team's group.\n\n## Output\nKey decisions, open action items by owner, and the meetings they came from.\n\nReference: https://developer.ro.am/docs/integrations/mcp#prompts",
+    },
+    {
+      name: 'track-roam-action-items',
+      description:
+        'Find open action items from recent Roam meetings, grouped by owner, flagging carry-over work.',
+      content:
+        "# Track Roam Action Items\n\nSee who owes what from recent meetings, like Roam's action item radar.\n\n## Steps\n1. List Meetings over the period with Include set to actionItems.\n2. Keep items where complete is false.\n3. Group them by suggestedAssigneeName; use assignedToMe and suggestedForMe to find your own.\n4. Flag items that appear in several meetings as carry-over.\n5. Use Get Meeting for context on any item that is unclear.\n\n## Output\nOpen action items by owner, with the meeting and date each came from.\n\nReference: https://developer.ro.am/docs/integrations/mcp#prompts",
+    },
+    {
+      name: 'log-roam-meeting-decisions',
+      description:
+        'Build a decision log from recent Roam meetings: what was decided, when, and by whom.',
+      content:
+        '# Log Roam Meeting Decisions\n\nKeep a record of decisions without rereading every meeting.\n\n## Steps\n1. Search Meetings for decisions on a topic, or List Meetings with summaries for the period.\n2. Use Get Meeting on each match to read its summary and participants.\n3. When the summary is unclear, read the Get Meeting Transcript cues around the decision.\n4. Record each decision with its meeting title, date, and the people who made it.\n\n## Output\nA dated list of decisions, each linked to its meeting ID.\n\nReference: https://developer.ro.am/docs/integrations/mcp#prompts',
+    },
+    {
+      name: 'post-roam-notification',
+      description:
+        'Post an alert from another system into a Roam group, DM, or thread as a markdown message.',
+      content:
+        "# Post a Roam Notification\n\nSend alerts from CI, monitoring, or ticketing tools into Roam.\n\n## Steps\n1. Pick exactly one destination: a Group ID for a team channel, a Chat ID for an existing chat, or User IDs for a DM.\n2. Write the message in markdown with the key facts first and a link to details.\n3. Mention owners with <@USER_ID> when someone must act.\n4. To keep related alerts together, reply in a thread with the first message's timestamp.\n5. Schedule with Send At only on a 15-minute UTC boundary within 30 days.\n\n## Output\nThe chat ID and message timestamp, or the scheduled message ID.\n\nReference: https://developer.ro.am/docs/api/chat-post",
+    },
+    {
+      name: 'recap-roam-chat',
+      description:
+        'Recap recent Roam chat activity and pick out messages that still need a response.',
+      content:
+        "# Recap Roam Chat\n\nCatch up on conversations without reading every chat, like Roam's chat recap.\n\n## Steps\n1. Search Chat with After Date set to the start of the period and Sort set to Most recent.\n2. Narrow with In Groups, From, or With when the recap is about specific people or groups.\n3. Use Get Chat History with the thread timestamp to read a thread in full.\n4. Flag questions and mentions that have no reply yet.\n\n## Output\nA short recap per chat and a list of messages waiting on a response.\n\nReference: https://developer.ro.am/docs/integrations/mcp#prompts",
+    },
+  ],
   rocketlane: [
     {
       name: 'kickoff-onboarding-project',
