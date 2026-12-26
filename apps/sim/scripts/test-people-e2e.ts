@@ -772,7 +772,7 @@ async function run() {
         await page.mouse.down()
         await page.mouse.move(grab.x, pane.y + box.height / 2, { steps: 10 })
         await page.mouse.up()
-        // d3-zoom swallows clicks until a zero-delay timer set on release runs; one queued after it waits it out.
+        // d3-zoom drops clicks until a 0 ms timer set on release fires; this one is queued after it.
         await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
         await expect(focused('Felix Ward')).toHaveCount(1)
         const clipped = await lastCrew.boundingBox()
