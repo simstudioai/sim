@@ -98,7 +98,7 @@ export {
   RowActionsTrigger,
 } from './dropdown-menu/actions'
 export { DropdownMenuStatus, MenuLoadingRow } from './dropdown-menu/menu-status'
-export { PositionedMenu } from './dropdown-menu/positioned-menu'
+export { type MenuPosition, PositionedMenu } from './dropdown-menu/positioned-menu'
 export { MENU_STYLES } from './dropdown-menu/styles'
 export { EmptyLine } from './empty-line/empty-line'
 export { Expandable, ExpandableContent } from './expandable/expandable'

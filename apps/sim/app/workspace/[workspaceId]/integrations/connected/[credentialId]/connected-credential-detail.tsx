@@ -350,12 +350,8 @@ export function ConnectedCredentialDetail({
         ) : null}
 
         <SettingsSection label='Details'>
-          <SettingsField label='Credential ID' htmlFor='credential-id'>
-            <ChipCopyInput
-              id='credential-id'
-              value={credential.id}
-              copyLabel='Copy credential ID'
-            />
+          <SettingsField label='Account ID' htmlFor='credential-id'>
+            <ChipCopyInput id='credential-id' value={credential.id} copyLabel='Copy account ID' />
           </SettingsField>
           <SettingsField label='Display name' htmlFor='credential-display-name'>
             <ChipInput

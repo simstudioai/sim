@@ -886,6 +886,7 @@ const DataRow = memo(function DataRow({
   /** Hover and active are mutually exclusive, so a selected row holds its surface through hover. */
   const isRowActive = selectedRowId === row.id || isSelected || isContextMenuTarget
   const rowName = row.cells[columns[0]?.id]?.label
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
 
   const handleClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
@@ -907,18 +908,10 @@ const DataRow = memo(function DataRow({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return
     if (onRowContextMenu && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
-      // macOS has no key that fires `contextmenu`, so the row raises one under itself; the menu
-      // then opens through the same handler a right-click uses.
+      // macOS has no key that fires `contextmenu`, so the row's ⋯ raises one; the menu then opens
+      // under the ⋯ through the same handler a right-click uses.
       e.preventDefault()
-      const bounds = e.currentTarget.getBoundingClientRect()
-      e.currentTarget.dispatchEvent(
-        new MouseEvent('contextmenu', {
-          bubbles: true,
-          cancelable: true,
-          clientX: bounds.left,
-          clientY: bounds.bottom,
-        })
-      )
+      raiseContextMenu(menuButtonRef.current ?? e.currentTarget)
       return
     }
     if (e.key !== 'Enter') return
@@ -1058,23 +1051,17 @@ const DataRow = memo(function DataRow({
       {onRowContextMenu && (
         <div role='cell' className='flex items-center justify-end'>
           <Chip
+            ref={menuButtonRef}
             leftIcon={MoreHorizontal}
             mobileIconOnly
+            aria-haspopup='menu'
             aria-label={rowName ? `Actions for ${rowName}` : 'Row actions'}
             className='size-8 justify-center max-md:size-11 pointer-coarse:size-11'
             onClick={(event) => {
               event.stopPropagation()
-              // Raised as the row's own contextmenu, anchored under the ⋯, so a press, a key and
-              // a right-click all open the one menu through the same handler.
-              const bounds = event.currentTarget.getBoundingClientRect()
-              event.currentTarget.dispatchEvent(
-                new MouseEvent('contextmenu', {
-                  bubbles: true,
-                  cancelable: true,
-                  clientX: bounds.left,
-                  clientY: bounds.bottom,
-                })
-              )
+              // Raised as the row's own contextmenu, so a press, a key and a right-click all open
+              // the one menu through the same handler.
+              raiseContextMenu(event.currentTarget)
             }}
           />
         </div>
@@ -1082,6 +1069,14 @@ const DataRow = memo(function DataRow({
     </div>
   )
 })
+
+/**
+ * Raises a pointer-less `contextmenu` from `element`, which `getContextMenuPosition` anchors to the
+ * element: under a ⋯ (`aria-haspopup='menu'`) the menu lines up with the ⋯'s right edge.
+ */
+function raiseContextMenu(element: HTMLElement) {
+  element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+}
 
 const RESOURCE_SCROLL_BODY_CLASS =
   'min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable] md:px-page-inline'

@@ -100,7 +100,7 @@ export const SUPPORTED_VIDEO_EXTENSIONS = ['mp4', 'mov', 'avi', 'mkv', 'webm'] a
  */
 export const SUPPORTED_ARCHIVE_EXTENSIONS = ['zip'] as const
 
-const SUPPORTED_IMAGE_EXTENSIONS = [
+export const SUPPORTED_IMAGE_EXTENSIONS = [
   'png',
   'jpg',
   'jpeg',

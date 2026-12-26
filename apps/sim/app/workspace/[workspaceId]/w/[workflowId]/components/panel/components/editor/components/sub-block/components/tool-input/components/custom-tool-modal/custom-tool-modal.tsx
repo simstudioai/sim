@@ -302,7 +302,7 @@ export function CustomToolModal({
           />
           <FieldError className='min-w-0 truncate'>{activeError}</FieldError>
         </ChipModalTabs>
-        <ChipModalBody className='gap-2'>
+        <ChipModalBody flush className='gap-2'>
           {activeSection === 'schema' && (
             <CustomToolSchemaField
               value={jsonSchema}

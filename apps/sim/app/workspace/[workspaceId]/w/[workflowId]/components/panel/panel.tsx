@@ -810,7 +810,7 @@ export const Panel = memo(function Panel() {
                   setIsMobilePanelOpen(false)
                 }}
               >
-                <TypeJson />
+                <TypeJson className='size-3.5' />
               </Button>
             </div>
 

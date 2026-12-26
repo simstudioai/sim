@@ -62,7 +62,7 @@ export function PreviewToolbar({ onFind, navigation, zoom, className }: PreviewT
   return (
     <div
       className={cn(
-        'flex h-[41px] shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface-1)] px-2 max-md:h-auto max-md:min-h-[45px] max-md:flex-wrap max-md:gap-x-2',
+        'flex h-[41px] shrink-0 items-center justify-between bg-[var(--surface-1)] px-2 max-md:h-auto max-md:min-h-[45px] max-md:flex-wrap max-md:gap-x-2',
         className
       )}
     >

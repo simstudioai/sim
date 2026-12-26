@@ -26,15 +26,25 @@ export const TableColGroup = React.memo(function TableColGroup({
   )
 })
 
+/** The header's select-all box; a grid with no rows has nothing to select, so its cell stays blank. */
 export const SelectAllCheckbox = React.memo(function SelectAllCheckbox({
   checked,
   onCheckedChange,
   numRegionWidth,
+  hasRows,
 }: {
   checked: boolean | 'indeterminate'
   onCheckedChange: () => void
   numRegionWidth: number
+  hasRows: boolean
 }) {
+  if (!hasRows) {
+    return (
+      <th className={CELL_HEADER_CHECKBOX}>
+        <div style={{ width: numRegionWidth }} />
+      </th>
+    )
+  }
   return (
     <th
       className={cn(CELL_HEADER_CHECKBOX, 'cursor-pointer')}

@@ -91,7 +91,7 @@ interface ResourceHeaderProps {
  * (its rename field replaces it in place), and the record's own commands sit at the lane's right
  * end as `trailActions`. Crumbs are plain text; a deep trail keeps its first crumb and its last two
  * and folds the rest into one "…" menu. On a phone the top bar names the record, so the trail
- * keeps its first crumb and the parent: the way back.
+ * keeps its first crumb and the parent, the way back, and folds anything between them.
  */
 export const ResourceHeader = memo(function ResourceHeader({
   title,
@@ -112,7 +112,7 @@ export const ResourceHeader = memo(function ResourceHeader({
    */
   const leafHidden = leafPending || (isMobile && !leaf?.editing?.isEditing)
   const trail = hasBreadcrumbs ? (leafHidden ? breadcrumbs.slice(0, -1) : breadcrumbs) : []
-  const entries = trailEntries(trail, isMobile ? 1 : 2)
+  const entries = isMobile ? trailEntries(trail, 1, 1) : trailEntries(trail, 2, 2)
   const showTrailActions = hasBreadcrumbs && !leafPending && trailActions && trailActions.length > 0
 
   /**
@@ -226,12 +226,13 @@ type TrailEntry =
   | { kind: 'more'; hidden: BreadcrumbItem[] }
 
 /**
- * Keeps the first crumb and the last `keepLast`, folding anything between them into one "…"
- * entry, so a path of any depth fits the lane on one line.
+ * Keeps the first crumb and the last `keepLast`, folding the crumbs between them into one "…"
+ * entry once there are at least `minFolded` of them, so a path of any depth fits the lane on one
+ * line. On a wide lane folding a single crumb saves nothing; on a phone it does.
  */
-function trailEntries(trail: BreadcrumbItem[], keepLast: number): TrailEntry[] {
+function trailEntries(trail: BreadcrumbItem[], keepLast: number, minFolded: number): TrailEntry[] {
   const crumbs = trail.map((crumb, index): TrailEntry => ({ kind: 'crumb', crumb, index }))
-  if (trail.length <= keepLast + 2) return crumbs
+  if (trail.length - 1 - keepLast < minFolded) return crumbs
   return [
     crumbs[0],
     { kind: 'more', hidden: trail.slice(1, trail.length - keepLast) },

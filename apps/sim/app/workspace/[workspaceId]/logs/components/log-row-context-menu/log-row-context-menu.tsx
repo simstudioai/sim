@@ -1,7 +1,7 @@
 'use client'
 
 import { memo } from 'react'
-import { PositionedMenu, Redo } from '@sim/emcn'
+import { type MenuPosition, PositionedMenu, Redo } from '@sim/emcn'
 import { Square } from '@sim/emcn/icons'
 import type { WorkflowLogSummary } from '@/lib/api/contracts/logs'
 import { copyLinkAction, openAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -9,7 +9,7 @@ import { isRetryableLog, resolveLogWorkflowId } from '@/app/workspace/[workspace
 
 interface LogRowContextMenuProps {
   isOpen: boolean
-  position: { x: number; y: number }
+  position: MenuPosition
   onClose: () => void
   log: WorkflowLogSummary | null
   onCopyLink: () => void

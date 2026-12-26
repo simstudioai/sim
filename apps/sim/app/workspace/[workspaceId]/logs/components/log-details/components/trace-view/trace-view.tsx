@@ -481,13 +481,12 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
   const isModelSpan = span.type?.toLowerCase() === 'model'
 
   const startedAt = parseTime(span.startTime)
-  const endedAt = parseTime(span.endTime)
 
   const metaEntries: { label: string; value: string }[] = []
   metaEntries.push({
     label: 'Type',
     value: isCustomBlockType(span.type)
-      ? 'custom block'
+      ? 'Custom block'
       : (getBlockDisplay(span.type)?.name ?? span.type),
   })
   // A custom block runs in another workspace, and its steps are joined in only when its
@@ -599,32 +598,20 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
           isError
         />
       )}
-
-      {Number.isFinite(startedAt) && Number.isFinite(endedAt) && startedAt > 0 && endedAt > 0 && (
-        <div className='flex items-center justify-between text-caption text-[var(--text-muted)]'>
-          <PreciseTime ms={startedAt} prefix='Started' />
-          <PreciseTime ms={endedAt} prefix='Ended' />
-        </div>
-      )}
     </div>
   )
 })
 
 interface PreciseTimeProps {
   ms: number
-  /** Leads the time: `Started`, `Ended`. */
-  prefix?: string
 }
 
 /** A span's clock time to the millisecond, with its ISO timestamp on hover. */
-function PreciseTime({ ms, prefix }: PreciseTimeProps) {
+function PreciseTime({ ms }: PreciseTimeProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <span suppressHydrationWarning>
-          {prefix && `${prefix} `}
-          {formatPreciseTime(ms)}
-        </span>
+        <span suppressHydrationWarning>{formatPreciseTime(ms)}</span>
       </Tooltip.Trigger>
       <Tooltip.Content>{new Date(ms).toISOString()}</Tooltip.Content>
     </Tooltip.Root>

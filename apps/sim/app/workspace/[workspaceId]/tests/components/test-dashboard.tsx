@@ -103,7 +103,7 @@ export function TestDashboard({ workspaceId, name, detail }: TestDashboardProps)
       {...scrollFadeAttributes(edges)}
     >
       <div className='flex flex-col gap-8 px-4 py-6 md:px-page-inline'>
-        <div className='flex flex-col gap-4'>
+        <div className='flex flex-col gap-4 empty:hidden'>
           <TestRunPicker workspaceId={workspaceId} name={name} detail={detail} />
           {run && (
             <div className='flex min-w-0 flex-wrap gap-6'>

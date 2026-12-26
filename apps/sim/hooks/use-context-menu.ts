@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { MenuPosition } from '@sim/emcn'
 import { getContextMenuPosition } from '@/lib/core/utils/context-menu'
 
 interface UseContextMenuProps {
@@ -6,11 +7,6 @@ interface UseContextMenuProps {
    * Callback when context menu should open
    */
   onContextMenu?: (e: React.MouseEvent) => void
-}
-
-interface ContextMenuPosition {
-  x: number
-  y: number
 }
 
 /**
@@ -26,11 +22,11 @@ interface ContextMenuPosition {
  */
 export function useContextMenu({ onContextMenu }: UseContextMenuProps = {}) {
   const [isOpen, setIsOpen] = useState(false)
-  const [position, setPosition] = useState<ContextMenuPosition>({ x: 0, y: 0 })
+  const [position, setPosition] = useState<MenuPosition>({ x: 0, y: 0 })
   const menuRef = useRef<HTMLDivElement>(null)
   const dismissPreventedRef = useRef(false)
 
-  const openMenuAt = useCallback((nextPosition: ContextMenuPosition) => {
+  const openMenuAt = useCallback((nextPosition: MenuPosition) => {
     setPosition(nextPosition)
     setIsOpen(true)
   }, [])
