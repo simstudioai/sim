@@ -79,6 +79,7 @@ import {
 } from '@/lib/permission-groups/resolve.server'
 import { updateCurrentUserPreferences } from '@/lib/users/application/preferences'
 import { getCurrentUserSettingsUseCase } from '@/lib/users/application/read-current-user'
+import { previewWorkflowImport } from '@/lib/workflows/application/mapped-import'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { updateWorkflowPublicApi } from '@/lib/workflows/application/update-workflow-deployment-settings'
 import { findWithheldBlockType } from '@/lib/workflows/persistence/block-access-guard'
@@ -107,7 +108,7 @@ const workspaceAdminId = generateId()
 /** Administers the workspace, and is an admin of a different organization. */
 const foreignAdminId = generateId()
 /** Acts in one test only, so its audit entries are that test's alone. */
-const soloAdminIds = [generateId(), generateId(), generateId()] as const
+const soloAdminIds = [generateId(), generateId(), generateId(), generateId()] as const
 const userIds = [ownerId, adminId, workspaceAdminId, foreignAdminId, ...soloAdminIds]
 const workspaceGroupId = generateId()
 const fixtureDomain = `${generateId()}.exemption.test`
@@ -600,6 +601,47 @@ describe('organization admins under a group that restricts members', () => {
         ({ metadata }) => toRecord(metadata).restriction
       )
       expect(used.sort()).toEqual(['integration:api', 'integration:function'])
+    })
+  })
+
+  it('records what an import lets an admin past, not what its preview only checks', async () => {
+    const [, , , actorId] = soloAdminIds
+    const input = {
+      workspaceId,
+      workflow: {
+        blocks: {
+          call: {
+            id: 'call',
+            type: 'api',
+            name: 'Call',
+            position: { x: 0, y: 0 },
+            enabled: true,
+            outputs: {},
+            subBlocks: {},
+          },
+        },
+        edges: [],
+        loops: {},
+        parallels: {},
+      },
+    }
+    await previewWorkflowImport.execute({ principal: session(actorId), input })
+    await withExemptionAudit(
+      { principal: session(actorId), operation: workflowOperations.import },
+      () =>
+        findWithheldBlockType({
+          userId: actorId,
+          grants: true,
+          workspaceId,
+          blocks: [{ type: 'api' }],
+        })
+    )
+    await vi.waitFor(async () => {
+      const used = (await allExemptionEntries(actorId)).map(({ metadata }) => {
+        const { operation, restriction } = toRecord(metadata)
+        return `${operation} ${restriction}`
+      })
+      expect(used).toEqual(['workflows.import integration:api'])
     })
   })
 

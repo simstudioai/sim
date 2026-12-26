@@ -8,8 +8,9 @@ vi.mock('drizzle-orm', () => drizzleOrmMock)
 vi.mock('@sim/logger', () => loggerMock)
 
 import { getRequestContext } from '@sim/logger'
-import type { AccessDeniedEntry } from './access-denied'
 import { AuditAction, AuditResourceType, recordAccessDenied } from './index'
+
+type AccessDeniedEntry = Parameters<typeof recordAccessDenied>[0]
 
 const WINDOW_MS = 5 * 60_000
 
