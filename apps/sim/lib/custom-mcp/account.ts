@@ -89,6 +89,7 @@ async function ownAccounts(
       displayName: credential.displayName,
       status: credential.managedOauthStatus,
       grantedAt: credential.grantedAt,
+      toolsRefreshedAt: credential.mcpToolsRefreshedAt,
       revokedAt: credential.revokedAt,
       oauthConfigVersion: credential.mcpOauthConfigVersion,
       enrollmentStatus: credentialGroupEnrollment.status,
@@ -148,6 +149,7 @@ async function ownAccounts(
         sourceIconUrl: row.sourceIconUrl,
         oauthConfigVersion: row.oauthConfigVersion,
         grantedAt: row.grantedAt,
+        toolsRefreshedAt: row.toolsRefreshedAt,
         searchSetup: row.searchSetup,
         searchSetupRevision: row.searchSetupRevision,
         /** An organization admin may try a source's tools while setting it up. */
@@ -194,6 +196,25 @@ export async function listSearchableCustomMcpAccounts(organizationId: string, us
     ),
     db
   )
+}
+
+/** The person's own working connections to sources that are on, or to one of them. */
+export async function listUsableCustomMcpAccounts(
+  organizationId: string,
+  userId: string,
+  sourceId?: string,
+  executor: DbOrTx = db
+) {
+  const accounts = await ownAccounts(
+    { organizationId, userId },
+    and(
+      eq(credential.managedOauthStatus, 'active'),
+      eq(organizationSearchIntegration.approved, true),
+      sourceId ? eq(organizationMcpSource.id, sourceId) : undefined
+    ),
+    executor
+  )
+  return accounts.filter((account) => account.sourceOn && account.connected)
 }
 
 /** The tools an admin has added, by name. A tool that is absent allows nothing. */

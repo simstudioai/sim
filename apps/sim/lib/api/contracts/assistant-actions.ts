@@ -13,6 +13,8 @@ const toolsVersionSchema = z
   .string()
   .regex(/^[a-f0-9]{64}$/)
   .optional()
+/** Set for a source the organization added, which no catalog describes. */
+const customSourceSchema = z.object({ name: z.string(), iconUrl: z.string().nullable() })
 const permissionParamsSchema = z.object({
   id: organizationIdSchema,
   credentialId: z.string().min(1).max(128),
@@ -33,8 +35,7 @@ export const readAssistantToolPermissionsContract = defineRouteContract({
         providerId: z.string().min(1).max(128),
         status: z.enum(['active', 'needs_reauth', 'revoked']),
         active: z.boolean(),
-        /** Set for a source the organization added, which no catalog describes. */
-        customSource: z.object({ name: z.string(), iconUrl: z.string().nullable() }).optional(),
+        customSource: customSourceSchema.optional(),
       }),
       revision: z.number().int().nonnegative(),
       readPolicy: policySchema,
@@ -120,6 +121,7 @@ export const listAssistantActionsContract = defineRouteContract({
                 displayName: z.string().max(512),
                 providerId: z.string().max(128),
                 active: z.boolean(),
+                customSource: customSourceSchema.optional(),
               })
               .nullable(),
             fields: z

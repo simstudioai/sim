@@ -9,6 +9,7 @@ import {
   isManagedCredentialGroupBindingLive,
   loadManagedCredentialGroupBinding,
 } from '@/lib/credential-groups/credentials'
+import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   CREDENTIAL_GROUP_PROVIDER_IDS,
   findCredentialGroupProviderFromProviderId,
@@ -163,8 +164,6 @@ export const prepareOrganizationPersonalConnection = {
             (name) => name.toLowerCase() === requested
           )
         )
-    if (!provider && !saved)
-      throw new OrchestrationError('validation', 'This integration is unavailable in Assistant.')
     const { listPersonalSearchIntegrations } =
       await import('@/ee/sim-search/application/personal-search-integrations')
     const inventory = await listPersonalSearchIntegrations.execute({
@@ -174,6 +173,23 @@ export const prepareOrganizationPersonalConnection = {
         connectorType: connector?.type ?? saved?.[0] ?? provider ?? undefined,
       },
     })
+    if (!provider && !saved) {
+      const custom = [
+        ...inventory.available,
+        ...inventory.connections.flatMap(({ name, accounts }) =>
+          accounts.flatMap(({ action }) => (action ? [{ name, target: action }] : []))
+        ),
+      ].find(
+        ({ name, target }) =>
+          isCustomMcpToolId(target.connectorType) &&
+          [name, target.connectorType].some((value) => value.toLowerCase().trim() === requested) &&
+          (!input.credentialId || target.credentialId === input.credentialId)
+      )
+      if (!custom)
+        throw new OrchestrationError('validation', 'This integration is unavailable in Assistant.')
+      const { name, target } = custom
+      return { provider: name, providerId: target.provider, target }
+    }
     const target = input.credentialId
       ? inventory.connections
           .flatMap((connection) => connection.accounts)

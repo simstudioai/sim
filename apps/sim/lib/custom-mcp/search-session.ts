@@ -3,19 +3,14 @@ import type { ManagedMcpToolSnapshot } from '@sim/db/schema'
 import { truncate } from '@sim/utils/string'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createConcurrencyLimit } from '@/lib/core/utils/concurrency'
-import {
-  loadCustomMcpRuntimeCredential,
-  ManagedMcpCredentialError,
-} from '@/lib/credentials/managed-mcp'
+import { ManagedMcpCredentialError } from '@/lib/credentials/managed-mcp'
 import { runCustomMcpCall } from '@/lib/custom-mcp/call'
+import { createCustomMcpConnection } from '@/lib/custom-mcp/connection'
 import type { CustomSearchCall } from '@/lib/custom-mcp/search-engine'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { managedMcpPayload } from '@/lib/knowledge/live/managed-mcp-payload'
 import { withSearchRequestDiagnostics } from '@/lib/knowledge/search/diagnostics'
-import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
-import { mcpService } from '@/lib/mcp/service'
 import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
-import { toManagedMcpToolSnapshots } from '@/lib/mcp/tool-snapshot'
 import type { McpToolResult } from '@/lib/mcp/types'
 
 const CALLS_AT_ONCE = 3
@@ -29,9 +24,6 @@ export interface CustomMcpSearchSession {
   call: CustomSearchCall
   close(): Promise<void>
 }
-
-const grantKey = (grantedAt: string | null, oauthConfigVersion: number | null) =>
-  `${grantedAt}:${oauthConfigVersion}`
 
 const textBlocks = (result: McpToolResult) =>
   (result.content ?? []).flatMap((block) =>
@@ -107,44 +99,18 @@ export async function openCustomMcpSearchSession(input: {
   searches?: number
 }): Promise<CustomMcpSearchSession> {
   const { organizationId, userId, credentialId, surface, signal } = input
-  /** The sign-in the session opened with; its token must not outlive a newer one. */
-  let grant: string | undefined
-  const requireSameGrant = (current: string) => {
-    grant ??= current
-    if (grant !== current)
-      throw new NativeSearchError(
+  const connection = createCustomMcpConnection({
+    organizationId,
+    userId,
+    credentialId,
+    signal,
+    signInChanged: () =>
+      new NativeSearchError(
         'unavailable',
         'Your connection changed during this search. Search again.'
-      )
-  }
-  const load = async () => {
-    const runtime = await loadCustomMcpRuntimeCredential({ organizationId, userId, credentialId })
-    requireSameGrant(grantKey(runtime.grantedAt.toISOString(), runtime.oauthConfigVersion))
-    return runtime
-  }
-  const closed = new AbortController()
-  const open = async () => {
-    const runtime = await load()
-    return mcpService.openManagedMcpSession(
-      runtime.mcpServerId,
-      runtime.scope,
-      {
-        credentialId,
-        initialProvider: await createManagedMcpAuthProvider(runtime),
-        loadProvider: async () => createManagedMcpAuthProvider(await load()),
-      },
-      AbortSignal.any([signal, closed.signal])
-    )
-  }
-  let session: ReturnType<typeof open> | undefined
-  let listing: Promise<ManagedMcpToolSnapshot[]> | undefined
-  const connected = () => (session ??= open())
-  const tools = () =>
-    (listing ??= connected()
-      .then((client) =>
-        client.listTools(AbortSignal.any([signal, closed.signal]), { requireComplete: true })
-      )
-      .then(toManagedMcpToolSnapshots))
+      ),
+  })
+  const { tools } = connection
   const inputChecks = new Map<string, ReturnType<typeof compileMcpToolSchema>>()
   const inputCheck = async (toolName: string) => {
     const known = inputChecks.get(toolName)
@@ -166,7 +132,7 @@ export async function openCustomMcpSearchSession(input: {
     call: (toolName, args, options) =>
       withSearchRequestDiagnostics({ transport: 'mcp' }, () =>
         slot(async () => {
-          const signals = [signal, closed.signal, ...(options?.signal ? [options.signal] : [])]
+          const signals = [signal, connection.closed, ...(options?.signal ? [options.signal] : [])]
           const requestSignal = AbortSignal.any(signals)
           requestSignal.throwIfAborted()
           if (++calls > budget)
@@ -181,8 +147,8 @@ export async function openCustomMcpSearchSession(input: {
             const outcome = await runCustomMcpCall({
               call: { organizationId, userId, credentialId, toolName, args, surface },
               listTools: tools,
-              async send(checked, { grantedAt, oauthConfigVersion }) {
-                requireSameGrant(grantKey(grantedAt, oauthConfigVersion))
+              async send(checked, binding) {
+                connection.requireSameSignIn(binding)
                 const accepts = await inputCheck(toolName)
                 if (!accepts?.(checked)) {
                   if (options?.ordinary && accepts?.(options.ordinary))
@@ -199,9 +165,7 @@ export async function openCustomMcpSearchSession(input: {
                   )
                 }
                 return payloadOf(
-                  await (
-                    await connected()
-                  ).callTool(
+                  await connection.call(
                     { name: toolName, arguments: checked },
                     { signal: requestSignal, timeoutMs: CALL_TIMEOUT_MS }
                   )
@@ -215,9 +179,6 @@ export async function openCustomMcpSearchSession(input: {
           }
         })
       ),
-    async close() {
-      closed.abort()
-      await (await session?.catch(() => undefined))?.disconnect()
-    },
+    close: connection.close,
   }
 }

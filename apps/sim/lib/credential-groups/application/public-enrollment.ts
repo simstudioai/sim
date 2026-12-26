@@ -44,6 +44,7 @@ import {
 import type { CredentialGroupLinkOAuthOrigin } from '@/lib/credential-groups/oauth-intent'
 import type { CredentialGroupOAuthAttempt } from '@/lib/credential-groups/oauth-state'
 import { CredentialGroupInvitationUnavailableError } from '@/lib/credential-groups/provider-adapter'
+import { recordSearchConnectionCompletion } from '@/lib/credential-groups/search-connection-completion'
 import { fireCredentialGroupTrigger } from '@/lib/credential-groups/trigger'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
 import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
@@ -490,6 +491,15 @@ export const completePublicCredentialGroupMcpOAuth =
           credentialType: 'managed_mcp',
         },
       })
+      const { completionId, connectionIntent, origin } = input.attempt
+      /** Only cards in chat read a receipt; Integrations refreshes its inventory. */
+      if (context.organizationId && completionId && connectionIntent && origin !== 'integrations')
+        await recordSearchConnectionCompletion({
+          organizationId: context.organizationId,
+          userId: input.attempt.userId,
+          completionId,
+          credentialId: completion.connectionId,
+        })
       const { connectorId } = context.oauth.server
       /** Custom sources belong to Search alone, so no workflow hears about their accounts. */
       if (context.organizationId && connectorId !== CUSTOM_MCP_CONNECTOR_ID)

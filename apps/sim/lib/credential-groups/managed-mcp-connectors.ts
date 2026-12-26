@@ -26,6 +26,21 @@ export const CUSTOM_MCP_CONNECTOR_ID = 'custom'
 /** Starts the key that names a custom source where a built-in one is named by its type. */
 export const CUSTOM_MCP_SOURCE_PREFIX = 'custom_mcp:'
 
+export function isCustomMcpToolId(toolId: string) {
+  return toolId.startsWith(CUSTOM_MCP_SOURCE_PREFIX)
+}
+
+/** A custom source's tool id, which also names the one account a person has on that source. */
+export function parseCustomMcpToolId(
+  toolId: string
+): { sourceId: string; toolName: string } | null {
+  if (!isCustomMcpToolId(toolId)) return null
+  const rest = toolId.slice(CUSTOM_MCP_SOURCE_PREFIX.length)
+  const separator = rest.indexOf(':')
+  if (separator < 1 || separator === rest.length - 1) return null
+  return { sourceId: rest.slice(0, separator), toolName: rest.slice(separator + 1) }
+}
+
 export type ManagedMcpServerConnectorId = ManagedMcpConnectorId | typeof CUSTOM_MCP_CONNECTOR_ID
 
 interface ManagedMcpConnectorMetadata {

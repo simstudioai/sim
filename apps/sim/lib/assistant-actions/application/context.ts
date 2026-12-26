@@ -21,6 +21,11 @@ import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
+import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
+import {
+  requireCustomMcpCredentialId,
+  resolveCustomMcpActionPolicy,
+} from '@/lib/custom-mcp/assistant-actions'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { SIM_TOOL_EXECUTION_VERSION } from '@/lib/mothership/async-runs/lifecycle'
 import { TERMINAL_RUN_STATUSES } from '@/lib/mothership/async-runs/repository'
@@ -100,11 +105,22 @@ export async function requireAssistantRun(
   return { runId: run.runId, streamId: run.streamId }
 }
 
+/** The account a call names, or for a custom source the one account the person has on it. */
+export async function assistantActionCredentialId(
+  context: Pick<AssistantToolPermissionScope, 'organizationId' | 'userId'>,
+  input: { toolId: string; args: Record<string, unknown> }
+) {
+  return isCustomMcpToolId(input.toolId)
+    ? requireCustomMcpCredentialId(context, input.toolId)
+    : resolveAssistantActionBinding(input.toolId, input.args).credentialId
+}
+
 export async function resolveAssistantActionPolicy(
   scope: AssistantToolPermissionScope,
   input: { toolId: string; args: Record<string, unknown> },
   executor: DbOrTx = db
 ) {
+  if (isCustomMcpToolId(input.toolId)) return resolveCustomMcpActionPolicy(scope, input, executor)
   const binding = resolveAssistantActionBinding(input.toolId, input.args)
   const { account, tools, canAutoApprove } = await loadAssistantAccountPolicyContext(
     scope,

@@ -132,7 +132,10 @@ export function coerceToolArguments(
 }
 
 /** Validates the complete discovered JSON Schema, including nested constraints and additional properties. */
-export function validateToolArguments(tool: McpTool, args: Record<string, unknown>): void {
+export function validateToolArguments(
+  tool: Pick<McpTool, 'inputSchema'>,
+  args: Record<string, unknown>
+): void {
   const validate = compileMcpToolSchema(tool.inputSchema)
   if (validate(args)) return
   // Ajv stops at the first failure (no allErrors: unbounded work on untrusted input).

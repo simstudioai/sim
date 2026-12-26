@@ -16,6 +16,8 @@ import { omit } from '@sim/utils/object'
 import { ActionPreview } from '@/components/assistant-actions/action-preview'
 import { AssistantActionReceipt } from '@/components/assistant-actions/action-receipt'
 import {
+  assistantActionAccountDisplay,
+  assistantActionEffect,
   assistantActionFieldPresentation,
   assistantActionPresentation,
 } from '@/components/assistant-actions/presentation'
@@ -25,7 +27,6 @@ import type {
   AssistantActionsResponse,
 } from '@/lib/api/contracts/assistant-actions'
 import { ASSISTANT_REVIEW_FIELD_MAX_CHARS } from '@/lib/assistant-actions/limits'
-import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 import { type ChatMessage, ToolCallStatus } from '@/app/workspace/[workspaceId]/home/types'
@@ -37,7 +38,6 @@ import {
   useDecideAssistantAction,
   useRefreshAssistantActionReceipts,
 } from '@/hooks/queries/assistant-actions'
-import { getToolMetadata } from '@/tools/metadata'
 
 type ReviewAction = AssistantActionsResponse['actions'][number]
 type Receipt = AssistantActionReceiptsResponse['receipts'][number]
@@ -151,10 +151,10 @@ export function AssistantActionReviewProvider({
         message.id,
         new Set(
           message.contentBlocks?.flatMap(({ toolCall }) => {
-            const metadata = toolCall && getToolMetadata(toolCall.name)
+            const effect = toolCall && assistantActionEffect(toolCall.name)
             return toolCall &&
-              metadata?.assistant &&
-              (metadata.effect === 'write' || toolCall.status === ToolCallStatus.awaiting_approval)
+              effect &&
+              (effect !== 'read' || toolCall.status === ToolCallStatus.awaiting_approval)
               ? [toolCall.id]
               : []
           })
@@ -176,10 +176,10 @@ export function AssistantActionReviewProvider({
       turn.messageId = message.id
       for (const { toolCall } of message.contentBlocks ?? []) {
         if (!toolCall) continue
-        const metadata = getToolMetadata(toolCall.name)
-        if (!metadata?.assistant) continue
+        const effect = assistantActionEffect(toolCall.name)
+        if (!effect) continue
         turn.representedIds.add(toolCall.id)
-        if (metadata.effect === 'write') turn.writeIds.add(toolCall.id)
+        if (effect === 'write') turn.writeIds.add(toolCall.id)
         if (toolCall.status === ToolCallStatus.awaiting_approval) turn.hasApprovalRows = true
       }
       turns.set(messageStreamId, turn)
@@ -193,7 +193,7 @@ export function AssistantActionReviewProvider({
       message.contentBlocks?.some(
         ({ toolCall }) =>
           toolCall?.status === ToolCallStatus.awaiting_approval &&
-          getToolMetadata(toolCall.name)?.assistant
+          assistantActionEffect(toolCall.name)
       )
     )
   const recoveryMessageId =
@@ -631,9 +631,7 @@ function ActionReview({ action, review }: ActionReviewProps) {
     review.pendingDecision?.toolCallId === action.toolCallId
       ? review.pendingDecision.decision
       : null
-  const display = action.account
-    ? resolveCredentialDisplay({ ...action.account, type: 'managed_oauth' })
-    : undefined
+  const display = action.account ? assistantActionAccountDisplay(action.account) : undefined
   return (
     <section aria-label={`Review ${title}`} aria-busy={review.submitting} className='min-w-0'>
       <InteractionCard

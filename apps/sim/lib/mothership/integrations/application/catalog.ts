@@ -13,11 +13,13 @@ import { stripVersionSuffix } from '@sim/utils/string'
 import { defineWorkspaceOperation } from '@/lib/core/application'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { CUSTOM_MCP_SOURCE_PREFIX } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   getAccessibleOAuthCredentials,
   getEnrolledManagedOAuthCredentials,
 } from '@/lib/credentials/environment'
 import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/organization-managed'
+import { listAssistantCustomMcpTools } from '@/lib/custom-mcp/assistant-catalog'
 import { getIntegrationsForCredentialProvider } from '@/lib/integrations/credential-display'
 import {
   createExecutorPrincipalFromExecutionContext,
@@ -174,7 +176,7 @@ function resolveConnectedServices(
     for (const integration of getIntegrationsForCredentialProvider(providerId))
       services.add(stripVersionSuffix(integration.type).toLowerCase())
     for (const tool of tools)
-      if (tool.service && tool.oauth?.provider === providerId)
+      if (tool.service && (tool.oauth?.provider === providerId || tool.service === providerId))
         services.add(tool.service.toLowerCase())
   }
   return services
@@ -269,6 +271,9 @@ function resolveServiceFilter(
   const services = new Set(
     integrations.map((integration) => stripVersionSuffix(integration.type).toLowerCase())
   )
+  for (const tool of tools)
+    if (tool.service && tool.serviceName?.toLowerCase() === normalized)
+      services.add(tool.service.toLowerCase())
   /** Callable preview integrations may not yet appear in the public metadata. */
   if (!named.length) {
     for (const tool of tools) {
@@ -339,8 +344,11 @@ const catalogUseCase = defineAuthorizedChatUseCase({
       ).workspaceId
     }
     const mcpOnly = input.toolId?.startsWith('mcp-') || input.service?.startsWith('mcp:')
-    const [tools, connectedProviderIds]: [ToolSchema[], string[]] = await Promise.all([
-      mcpOnly
+    const customOnly =
+      input.toolId?.startsWith(CUSTOM_MCP_SOURCE_PREFIX) ||
+      input.service?.startsWith(CUSTOM_MCP_SOURCE_PREFIX)
+    const [builtIn, connected, custom]: [ToolSchema[], string[], ToolSchema[]] = await Promise.all([
+      mcpOnly || customOnly
         ? []
         : buildIntegrationToolSchemas(
             context.userId,
@@ -355,7 +363,19 @@ const catalogUseCase = defineAuthorizedChatUseCase({
       mcpOnly || input.toolId || !input.query?.trim()
         ? []
         : listConnectedProviderIds(context.userId, workspaceId, context.organizationId),
+      context.mode === 'assistant' && context.organizationId && !mcpOnly
+        ? listAssistantCustomMcpTools({
+            organizationId: context.organizationId,
+            userId: context.userId,
+            toolId: input.toolId,
+          })
+        : [],
     ])
+    const tools = [...builtIn, ...custom]
+    const connectedProviderIds = [
+      ...connected,
+      ...new Set(custom.flatMap((tool) => (tool.service ? [tool.service] : []))),
+    ]
     const includeMcp =
       context.mode !== 'assistant' &&
       (!input.toolId || input.toolId.startsWith('mcp-')) &&

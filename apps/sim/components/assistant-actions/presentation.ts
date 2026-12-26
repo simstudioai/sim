@@ -1,5 +1,9 @@
 import type { AssistantActionsResponse } from '@/lib/api/contracts/assistant-actions'
+import { getCustomSourceIcon } from '@/lib/credential-groups/custom-source-icon'
+import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
+import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import { humanizeDisplayIdentifier } from '@/lib/mothership/tools/display'
+import { getToolMetadata } from '@/tools/metadata'
 
 type PresentedAction = Pick<
   AssistantActionsResponse['actions'][number],
@@ -21,6 +25,24 @@ const VALUE_LABELS: Record<string, Map<string, string>> = {
     ['externalOnly', 'Guests outside Google Calendar'],
     ['none', 'No one'],
   ]),
+}
+
+/**
+ * Whether Assistant runs this tool on the person's account, and what it does there. A custom
+ * source's tool does not say: its calls carry a receipt when one exists.
+ */
+export function assistantActionEffect(toolId: string): 'read' | 'write' | 'unknown' | null {
+  if (isCustomMcpToolId(toolId)) return 'unknown'
+  const metadata = getToolMetadata(toolId)
+  return metadata?.assistant ? (metadata.effect ?? 'unknown') : null
+}
+
+export function assistantActionAccountDisplay(
+  account: NonNullable<AssistantActionsResponse['actions'][number]['account']>
+) {
+  return account.customSource
+    ? { icon: getCustomSourceIcon(account.customSource.iconUrl) }
+    : resolveCredentialDisplay({ ...account, type: 'managed_oauth' })
 }
 
 /** Readable labels and enum text leave the reviewed invocation unchanged. */

@@ -1,5 +1,6 @@
 import { isRecordLike } from '@sim/utils/object'
 import { stripVersionSuffix, truncate } from '@sim/utils/string'
+import { parseCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
 import { CLI_TOOL_TITLES } from '@/lib/mothership/tools/cli-tool-display'
 
 /**
@@ -918,6 +919,8 @@ function cliServiceDisplay(
 export function getToolDisplayTitle(name: string, args?: Record<string, unknown>): string {
   const service = cliServiceDisplay(name, args)
   if (service) return getToolDisplayTitle(service.name, service.input)
+  const customSourceTool = parseCustomMcpToolId(name)
+  if (customSourceTool) return humanizeToolName(customSourceTool.toolName)
   const mcpToolMatch = name.match(/^mcp-[^-]+-(.+)$/)
   if (mcpToolMatch?.[1]) {
     return humanizeToolName(mcpToolMatch[1])

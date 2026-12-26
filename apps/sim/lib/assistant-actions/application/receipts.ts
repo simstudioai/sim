@@ -3,14 +3,15 @@ import { copilotAsyncToolCalls, copilotChats, copilotRuns } from '@sim/db/schema
 import { truncateAtCodePoint } from '@sim/utils/string'
 import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { AssistantActionReceiptsResponse } from '@/lib/api/contracts/assistant-actions'
+import { loadAssistantActionAccount } from '@/lib/assistant-actions/account'
 import { assistantActionOperations } from '@/lib/assistant-actions/application/operations'
-import { assistantReviewFields } from '@/lib/assistant-actions/proposal'
-import { loadAssistantAccount } from '@/lib/assistant-actions/tool-permissions'
+import { assistantActionName, assistantReviewFields } from '@/lib/assistant-actions/proposal'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
 import { TERMINAL_RUN_STATUSES } from '@/lib/mothership/async-runs/repository'
 import {
   requireOwnedChatReadable,
@@ -94,14 +95,20 @@ export const listOrganizationAssistantActionReceipts = defineAuthorizedOrganizat
       .orderBy(asc(copilotAsyncToolCalls.persistSeq))
       .limit(33)
     const page = records.slice(0, 32)
-    const credentialIds = [
-      ...new Set(page.flatMap((record) => (record.binding ? [record.binding.credentialId] : []))),
-    ]
+    /** Each credential belongs to one kind of account, so any of its calls says which. */
+    const toolByCredential = new Map(
+      page.flatMap(({ binding, executableName }) =>
+        binding ? [[binding.credentialId, executableName ?? ''] as const] : []
+      )
+    )
     const accounts = new Map(
       await Promise.all(
-        credentialIds.map(
-          async (credentialId) =>
-            [credentialId, await loadAssistantAccount({ ...context, credentialId })] as const
+        [...toolByCredential].map(
+          async ([credentialId, toolId]) =>
+            [
+              credentialId,
+              await loadAssistantActionAccount({ ...context, credentialId }, toolId),
+            ] as const
         )
       )
     )
@@ -111,9 +118,9 @@ export const listOrganizationAssistantActionReceipts = defineAuthorizedOrganizat
       const account = accounts.get(record.binding.credentialId)
       const toolId = record.executableName ?? record.toolName
       const tool = getToolMetadata(toolId)
-      const detailsAvailable = Boolean(
-        tool?.assistant && tool.assistant.version === record.binding.operationVersion
-      )
+      const detailsAvailable =
+        isCustomMcpToolId(toolId) ||
+        Boolean(tool?.assistant && tool.assistant.version === record.binding.operationVersion)
       const running =
         !record.settledAt &&
         !record.revokedAt &&
@@ -145,7 +152,7 @@ export const listOrganizationAssistantActionReceipts = defineAuthorizedOrganizat
           runId: record.runId,
           streamId: record.streamId,
           toolId,
-          name: tool?.name ?? record.toolName,
+          name: assistantActionName(record),
           effect: record.binding.effect,
           state,
           unsettled:
@@ -161,14 +168,7 @@ export const listOrganizationAssistantActionReceipts = defineAuthorizedOrganizat
           completedAt: record.completedAt?.toISOString() ?? null,
           detailsAvailable,
           warning: record.warning === null ? null : truncateAtCodePoint(record.warning, 2048, ''),
-          account: account
-            ? {
-                credentialId: account.credentialId,
-                displayName: account.displayName,
-                providerId: account.providerId,
-                active: account.active,
-              }
-            : null,
+          account: account ?? null,
           fields: detailsAvailable ? assistantReviewFields(record) : [],
         },
       ]

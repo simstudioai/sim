@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Chip, cn, OverflowText } from '@sim/emcn'
 import { ChevronDown, ChevronRight, ShieldCheck } from '@sim/emcn/icons'
 import { ActionPreview } from '@/components/assistant-actions/action-preview'
-import { assistantActionPresentation } from '@/components/assistant-actions/presentation'
+import {
+  assistantActionAccountDisplay,
+  assistantActionPresentation,
+} from '@/components/assistant-actions/presentation'
 import type { AssistantActionReceiptsResponse } from '@/lib/api/contracts/assistant-actions'
-import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 import { BrandIcon } from '@/blocks/brand-icon'
 
@@ -28,9 +30,7 @@ interface AssistantActionReceiptProps {
 export function AssistantActionReceipt({ receipt }: AssistantActionReceiptProps) {
   const [expanded, setExpanded] = useState(false)
   const presentation = assistantActionPresentation(receipt)
-  const display = receipt.account
-    ? resolveCredentialDisplay({ ...receipt.account, type: 'managed_oauth' })
-    : undefined
+  const display = receipt.account ? assistantActionAccountDisplay(receipt.account) : undefined
   return (
     <section aria-label={`${presentation.title} receipt`} className='min-w-0'>
       <InteractionCard

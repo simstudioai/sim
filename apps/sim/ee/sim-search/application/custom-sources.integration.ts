@@ -36,7 +36,9 @@ import {
   disconnectPersonalOrganizationAccount,
   listPersonalOrganizationAccounts,
 } from '@/lib/credential-groups/application/personal-organization-accounts'
+import { completePublicCredentialGroupMcpOAuth } from '@/lib/credential-groups/application/public-enrollment'
 import { getCredentialGroupMcpOAuthContextForEnrollment } from '@/lib/credential-groups/enrollments'
+import { hashInvitationToken } from '@/lib/credential-groups/links'
 import { completeCredentialGroupMcpOAuth } from '@/lib/credential-groups/mcp-oauth'
 import { consumeCredentialGroupMcpOAuthAttempt } from '@/lib/credential-groups/mcp-oauth-state'
 import { customMcpOutboxHandlers } from '@/lib/custom-mcp/disconnect'
@@ -45,6 +47,7 @@ import { openCustomMcpSearchSession } from '@/lib/custom-mcp/search-session'
 import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
 import { organizationSearchSourcesServerTool } from '@/lib/mothership/tools/server/search-sources'
 import { cleanupExpiredUploadSessions } from '@/lib/uploads/upload-session/service'
+import { connectPersonalSearchIntegration } from '@/ee/sim-search/application/connect-personal-search-integration'
 import {
   createCustomSourceIconUpload,
   finalizeCustomSourceIconUpload,
@@ -68,6 +71,7 @@ import {
   sortOrganizationCustomSourceTools,
   updateOrganizationCustomSource,
 } from '@/ee/sim-search/application/custom-sources'
+import { listPersonalSearchIntegrations } from '@/ee/sim-search/application/personal-search-integrations'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 /** Stands in for file storage, which no test here reaches. */
@@ -512,6 +516,54 @@ describe('signing in', () => {
     const calls = requestsTo('/mcp').filter((entry) => entry.authorization)
     expect(calls.length).toBeGreaterThan(0)
     expect(calls.every((entry) => entry.tenant === 'tenant-secret')).toBe(true)
+  })
+})
+
+describe('connecting from a card in chat', () => {
+  it('starts the source’s own sign-in and reports the account it connected', async () => {
+    const { sourceId } = await ready()
+    const key = `custom_mcp:${sourceId}`
+    const oauthCompletionId = generateId()
+    const { url } = await connectPersonalSearchIntegration.execute({
+      principal: as(ids.person),
+      input: {
+        organizationId: ids.organization,
+        target: { type: 'link', provider: key, connectorType: key, connectionMode: 'live' },
+        oauthCompletionId,
+      },
+    })
+    const attempt = await consumeCredentialGroupMcpOAuthAttempt(
+      new URL(url).searchParams.get('state') ?? ''
+    )
+    if (!attempt) throw new Error('Fixture sign-in left no attempt')
+    const { connectionId } = await completePublicCredentialGroupMcpOAuth.execute({
+      principal: {
+        kind: 'credential_group_enrollment',
+        userId: ids.person,
+        organizationId: ids.organization,
+        credentialGroupId: attempt.credentialGroupId,
+        enrollmentId: attempt.enrollmentId,
+        email: attempt.email,
+        invitationTokenHash: hashInvitationToken(attempt.invitationToken),
+      },
+      input: { attempt, code: 'code' },
+    })
+    expect(
+      await listPersonalSearchIntegrations.execute({
+        principal: as(ids.person),
+        input: {
+          organizationId: ids.organization,
+          connectorType: key,
+          completionId: oauthCompletionId,
+        },
+      })
+    ).toMatchObject({
+      completedCredentialId: connectionId,
+      connections: [
+        { name: 'Contracts', accounts: [{ credentialId: connectionId, status: 'connected' }] },
+      ],
+      available: [],
+    })
   })
 })
 

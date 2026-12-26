@@ -39,6 +39,10 @@ export interface CustomMcpCallBinding {
   argumentsHash: string
 }
 
+export function customMcpArgumentsHash(args: Record<string, unknown>) {
+  return sha256Hex(JSON.stringify(sortObjectKeysDeep(args)))
+}
+
 const refuse = (message: string) => new OrchestrationError('forbidden', message)
 
 async function requireUsableAccount(call: CustomMcpCall) {
@@ -90,7 +94,7 @@ async function checkCustomMcpCall(call: CustomMcpCall, tools: readonly ManagedMc
     effect: tool.effect,
     toolRevision: tool.revision,
     definitionHash: customMcpDefinitionHash(current),
-    argumentsHash: sha256Hex(JSON.stringify(sortObjectKeysDeep(call.args))),
+    argumentsHash: customMcpArgumentsHash(call.args),
   }
   const policy = saved === 'allow' && approvalRequired ? 'ask' : saved
   if (call.surface === 'setup_call' && policy === 'ask')

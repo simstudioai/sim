@@ -436,6 +436,7 @@ describe('Assistant writes cannot escape their admitted invocation', () => {
               toolId: 'jira_write',
               args,
               binding: { credentialId: jiraCredentialId, effect: 'write', operationVersion: 1 },
+              approved: true,
             },
             async () => {
               if (attempt === 'consumed') {

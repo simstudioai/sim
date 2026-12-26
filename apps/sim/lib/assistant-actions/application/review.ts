@@ -4,6 +4,7 @@ import { db } from '@sim/db'
 import { copilotAsyncToolCalls, copilotChats, copilotRuns } from '@sim/db/schema'
 import { toRecord } from '@sim/utils/object'
 import { and, asc, desc, eq, gt, gte, isNotNull, isNull, notInArray, or } from 'drizzle-orm'
+import { loadAssistantActionAccount } from '@/lib/assistant-actions/account'
 import {
   lockAssistantActionScope,
   requireAssistantRun,
@@ -12,10 +13,10 @@ import {
 import { assistantActionOperations } from '@/lib/assistant-actions/application/operations'
 import {
   applyAssistantReviewEdits,
+  assistantActionName,
   assistantProposalVersion,
   assistantReviewFields,
 } from '@/lib/assistant-actions/proposal'
-import { loadAssistantAccount } from '@/lib/assistant-actions/tool-permissions'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import {
   defineAuthorizedOrganizationUseCase,
@@ -30,7 +31,6 @@ import {
 } from '@/lib/mothership/async-runs/repository'
 import { publishToolPermissionDecision } from '@/lib/mothership/persistence/tool-permission'
 import { toolStartWindowClosed } from '@/lib/mothership/request/tools/deadline'
-import { getToolMetadata } from '@/tools/metadata'
 
 interface ReviewInput {
   organizationId: string
@@ -107,26 +107,17 @@ export const listOrganizationAssistantActions = defineAuthorizedOrganizationUseC
       page.map(async (record) => {
         const binding = record.assistantAction
         if (!binding) throw new Error('Assistant review is missing its binding')
-        const account = await loadAssistantAccount({
-          ...context,
-          credentialId: binding.credentialId,
-        })
-        const tool = getToolMetadata(record.executableName ?? '')
         return {
           toolCallId: record.toolCallId,
           sequence: record.persistSeq,
           runId: record.runId,
           toolId: record.executableName ?? record.toolName,
-          name: tool?.name ?? record.toolName,
+          name: assistantActionName(record),
           effect: binding.effect,
-          account: account
-            ? {
-                credentialId: account.credentialId,
-                displayName: account.displayName,
-                providerId: account.providerId,
-                active: account.active,
-              }
-            : null,
+          account: await loadAssistantActionAccount(
+            { ...context, credentialId: binding.credentialId },
+            record.executableName ?? ''
+          ),
           proposalVersion: assistantProposalVersion(record),
           fields: assistantReviewFields(record),
         }
