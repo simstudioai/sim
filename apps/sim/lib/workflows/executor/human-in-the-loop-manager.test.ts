@@ -366,6 +366,49 @@ describe('what a failed resume did to its paused execution', () => {
     }
   })
 
+  it.each(['completed', 'paused'])(
+    'keeps a %s result when the next queue dispatch fails',
+    async (status) => {
+      const { outcomes, args } = argsReportingOutcomes()
+      const managerInternals = PauseResumeManager as unknown as PauseResumeManagerInternals
+      vi.spyOn(managerInternals, 'runResumeExecution').mockResolvedValueOnce({
+        success: true,
+        status,
+        output: {},
+        logs: [],
+        metadata: { executionId: pausedExecution.executionId },
+        ...(status === 'paused' && {
+          snapshotSeed: createSnapshotSeed(),
+          pausePoints: [{ contextId: 'next', blockId: 'next', resumeStatus: 'paused' }],
+        }),
+      })
+      queueTableRows(pausedExecutions, [
+        {
+          ...pausedExecution,
+          status: 'paused',
+          pausePoints: { 'context-1': { resumeStatus: 'resuming' } },
+        },
+      ])
+      queueTableRows(pausedExecutions, [{ status: 'paused' }])
+      queueTableRows(pausedExecutions, [{ remaining: 0 }])
+      queueTableRows(workflowExecutionLogs, [{ status }])
+      queueTableRows(resumeQueue, [{ status: 'claimed' }])
+      const dispatch = vi
+        .spyOn(PauseResumeManager, 'processQueuedResumes')
+        .mockRejectedValue(new Error('queue unavailable'))
+
+      await expect(PauseResumeManager.startResumeExecution(args)).resolves.toMatchObject({ status })
+      expect(outcomes).toEqual([])
+      expect(dispatch.mock.calls.length).toBeGreaterThan(1)
+      expect(dbChainMockFns.set).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'completed' })
+      )
+      expect(dbChainMockFns.set).not.toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'failed' })
+      )
+    }
+  )
+
   describe('when the resumed run pauses but its pause cannot be saved', () => {
     const spies: { mockRestore: () => void }[] = []
 
@@ -386,11 +429,7 @@ describe('what a failed resume did to its paused execution', () => {
         vi.spyOn(PauseResumeManager, 'processQueuedResumes').mockResolvedValueOnce()
       )
       if (options.persistError) {
-        spies.push(
-          vi
-            .spyOn(PauseResumeManager, 'persistPauseResult')
-            .mockRejectedValueOnce(options.persistError)
-        )
+        dbChainMockFns.transaction.mockRejectedValueOnce(options.persistError)
       }
     }
 
