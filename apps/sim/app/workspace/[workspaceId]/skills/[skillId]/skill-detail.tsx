@@ -158,7 +158,8 @@ export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
       >
         {loadError}
 
-        <SettingsSection label='Details'>
+        {/* Headed only when the editors' section follows it; alone it needs no name. */}
+        <SettingsSection label={isBuiltin ? undefined : 'Details'}>
           <SkillFields
             skill={draftState}
             workspaceId={workspaceId}

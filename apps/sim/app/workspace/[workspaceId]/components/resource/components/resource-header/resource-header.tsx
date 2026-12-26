@@ -24,8 +24,8 @@ import {
   SettingsActionChip,
 } from '@/components/settings/settings-header'
 import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
-import { useRecordTitle } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header/use-record-title'
 import { useIsMobile } from '@/hooks/use-is-mobile'
+import { useRecordTitle } from '@/hooks/use-record-title'
 
 export interface BreadcrumbEditing {
   isEditing: boolean
@@ -90,7 +90,8 @@ interface ResourceHeaderProps {
  * folder) there is no title: the lane carries the whole trail, the last crumb names the record
  * (its rename field replaces it in place), and the record's own commands sit at the lane's right
  * end as `trailActions`. Crumbs are plain text; a deep trail keeps its first crumb and its last two
- * (on a phone, only the last) and folds the rest into one "…" menu.
+ * and folds the rest into one "…" menu. On a phone the top bar names the record, so the trail
+ * keeps its first crumb and the parent: the way back.
  */
 export const ResourceHeader = memo(function ResourceHeader({
   title,
@@ -104,8 +105,13 @@ export const ResourceHeader = memo(function ResourceHeader({
   const leaf = breadcrumbs ? breadcrumbs[breadcrumbs.length - 1] : undefined
   const leafPending = leaf?.label === PENDING_LEAF_LABEL
   useRecordTitle(hasBreadcrumbs && !leafPending ? leaf?.label : undefined)
-  /** A pending leaf is held back, so the trail lands in one piece once the record is read. */
-  const trail = hasBreadcrumbs ? (leafPending ? breadcrumbs.slice(0, -1) : breadcrumbs) : []
+  /**
+   * A pending leaf is held back, so the trail lands in one piece once the record is read. On a
+   * phone the top bar already names the record, so the trail keeps only the way back, until a
+   * rename needs the leaf's field.
+   */
+  const leafHidden = leafPending || (isMobile && !leaf?.editing?.isEditing)
+  const trail = hasBreadcrumbs ? (leafHidden ? breadcrumbs.slice(0, -1) : breadcrumbs) : []
   const entries = trailEntries(trail, isMobile ? 1 : 2)
   const showTrailActions = hasBreadcrumbs && !leafPending && trailActions && trailActions.length > 0
 
@@ -159,7 +165,7 @@ export const ResourceHeader = memo(function ResourceHeader({
                   )
                 }
                 const { crumb, index } = entry
-                const isLeaf = !leafPending && index === trail.length - 1
+                const isLeaf = !leafHidden && index === trail.length - 1
                 return (
                   <Fragment key={`${crumb.label}-${index}`}>
                     {separator}
@@ -241,7 +247,7 @@ function BreadcrumbMoreMenu({ hidden }: { hidden: BreadcrumbItem[] }) {
         <button
           type='button'
           aria-label={`${hidden.length} more locations`}
-          className={cn(chipVariants(), 'shrink-0')}
+          className={cn(chipVariants({ iconOnly: true }), 'shrink-0')}
         >
           …
         </button>

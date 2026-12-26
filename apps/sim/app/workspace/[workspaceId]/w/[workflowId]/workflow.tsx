@@ -146,6 +146,7 @@ import { useCollaborativeWorkflow } from '@/hooks/use-collaborative-workflow'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useOAuthReturnForWorkflow } from '@/hooks/use-oauth-return'
 import { useOperationAccess } from '@/hooks/use-operation-access'
+import { useRecordTitle } from '@/hooks/use-record-title'
 import { useCanvasModeStore } from '@/stores/canvas-mode'
 import { useChatStore } from '@/stores/chat/store'
 import {
@@ -439,6 +440,7 @@ const WorkflowContent = React.memo(
 
     const { blocks, edges, lastSaved } = currentWorkflow
     const workflowMetadata = workflows[workflowIdParam]
+    useRecordTitle(workflowMetadata?.name)
     const workflowRowLocked = !!workflowMetadata?.locked
     const workflowFolderLocked = isFolderOrAncestorLocked(workflowMetadata?.folderId, folders)
 

@@ -25,10 +25,11 @@ const DOCUMENT_TEXT: DocumentFindText = {
 
 /**
  * Paints a document's matches. Background only: a PDF's text layer is transparent over its drawing,
- * so coloring the text would print it twice.
+ * so coloring the text would print it twice. Set on each descendant, so the tints resolve on the
+ * page, which keeps the light theme's (`globals.css`).
  */
 export const DOCUMENT_FIND_HIGHLIGHT_CLASS =
-  '[&::highlight(document-find)]:bg-[var(--highlight-search)] [&::highlight(document-find-active)]:bg-[var(--highlight-search-active)]'
+  '[&_::highlight(document-find)]:bg-[var(--highlight-search)] [&_::highlight(document-find-active)]:bg-[var(--highlight-search-active)]'
 
 /** Find in a paged document whose pages, marked `data-page`, hold their text. */
 export function useDocumentFind(

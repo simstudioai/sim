@@ -772,7 +772,7 @@ export function useWorkspaceImageDimensionsAdapter(
  */
 class StaleStorageKeyError extends FileDisplayError {
   constructor() {
-    super('This file is no longer available.')
+    super('This file is no longer available')
     this.name = 'StaleStorageKeyError'
   }
 }

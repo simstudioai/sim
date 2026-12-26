@@ -24,8 +24,8 @@ interface ResourceListEmptyInput {
  * What a resource list should render in place of rows.
  *
  * - `rows` — rows are showing, or none have settled yet, so the table renders itself.
- * - `empty` — the workspace, or the open folder, genuinely holds nothing; the "No … yet" (or
- *   "This folder is empty") line is the true answer.
+ * - `empty` — the workspace, or the open folder, genuinely holds nothing; the "No … yet" line
+ *   is the true answer.
  * - `no-results` — a search or filter matched nothing. Distinct from `empty`, because the
  *   "No … yet" line would be a lie, and distinct from `rows`,
  *   because rendering neither leaves an unexplained blank table.

@@ -39,7 +39,8 @@ export function SettingsSectionHeader({ id, label, actions }: SettingsSectionHea
 }
 
 interface SettingsSectionProps {
-  label: ReactNode
+  /** Omit on a page's only section, where a title would name nothing the page does not. */
+  label?: ReactNode
   /** Optional node rendered immediately to the right of the label (e.g. a field error). */
   headerAccessory?: ReactNode
   /** Controls pinned to the far right of the header row (e.g. a Select All chip). */
@@ -60,7 +61,10 @@ export function SettingsSection({
 }: SettingsSectionProps) {
   const headingId = useId()
   return (
-    <section aria-labelledby={headingId} className={SETTINGS_SECTION_CLASS}>
+    <section
+      aria-labelledby={label == null ? undefined : headingId}
+      className={SETTINGS_SECTION_CLASS}
+    >
       <SettingsSectionHeader
         id={headingId}
         label={

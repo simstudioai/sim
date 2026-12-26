@@ -323,9 +323,9 @@ export function SettingsHeaderShell({ meta, divider = true, children }: Settings
           PAGE_HEADER_BAR,
           divider && 'border-b border-[var(--border)]',
           !back && COLLAPSED_DESKTOP_TOP_LEVEL_INSET,
-          // A navigation bar (the workspace's, or a standalone settings shell's below lg) names the
-          // page wherever it shows, so the crumb steps aside.
-          !back && 'max-md:hidden max-lg:[[data-navigation-bar]_&]:hidden'
+          // A phone's top bar names the page, and so does a standalone settings shell's section
+          // menu below lg, so the crumb steps aside there and nowhere else.
+          !back && 'max-md:hidden max-lg:[[data-settings-navigation]_&]:hidden'
         )}
       >
         {back ? (

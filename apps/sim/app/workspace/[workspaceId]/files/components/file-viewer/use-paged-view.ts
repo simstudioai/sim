@@ -172,7 +172,7 @@ export function usePagedView({ pageCount, contentWidth, pagesVersion }: UsePaged
         label: `${Math.round(zoom * 100)}%`,
         canZoomOut: zoom > PREVIEW_ZOOM_MIN,
         canZoomIn: zoom < PREVIEW_ZOOM_MAX,
-        onReset: () => zoomTo(1),
+        onFit: () => zoomTo(1),
         onZoomOut: () => zoomTo(zoomPreviewOut(zoom)),
         onZoomIn: () => zoomTo(zoomPreviewIn(zoom)),
       },

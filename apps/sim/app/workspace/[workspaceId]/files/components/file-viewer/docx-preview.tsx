@@ -127,7 +127,7 @@ export const DocxPreview = memo(function DocxPreview({
             {/* Holds only what docx-preview rendered, so the overrides are for its own stylesheet. */}
             <div
               ref={contentRef}
-              className='relative [&>.docx-wrapper]:bg-transparent! [&>.docx-wrapper]:p-0! [&>.docx-wrapper>section]:mb-4! [&>.docx-wrapper>section]:shadow-medium!'
+              className='relative [&>.docx-wrapper]:bg-transparent! [&>.docx-wrapper]:p-0! [&>.docx-wrapper>section]:mb-4! [&>.docx-wrapper>section]:rounded-md! [&>.docx-wrapper>section]:shadow-medium! [&>.docx-wrapper>section]:ring-[length:var(--border-width)]! [&>.docx-wrapper>section]:ring-[var(--border)]!'
             />
           </div>
         </div>

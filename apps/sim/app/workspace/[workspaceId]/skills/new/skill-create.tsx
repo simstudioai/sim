@@ -27,7 +27,7 @@ interface SkillCreateProps {
 
 /**
  * Full-page skill creation, mirroring the skill detail surface: Back, the new skill with its
- * commands (Import, Discard, Create), and the editable Details.
+ * commands (Import, Discard, Create), and the editable fields.
  * Importing a SKILL.md prefills all three fields in place.
  */
 export function SkillCreate({ workspaceId }: SkillCreateProps) {
@@ -89,7 +89,7 @@ export function SkillCreate({ workspaceId }: SkillCreateProps) {
           }),
         }}
       >
-        <SettingsSection label='Details'>
+        <SettingsSection>
           <SkillFields skill={skill} workspaceId={workspaceId} disabled={createSkill.isPending} />
         </SettingsSection>
       </DetailsPage>

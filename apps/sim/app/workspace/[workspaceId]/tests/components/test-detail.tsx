@@ -136,7 +136,8 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
 
   const failed = query.error ? query : file.error ? file : null
   const loadError = failed && <QueryLoadError query={failed} fallback="Couldn't load test" />
-  if (isNotFoundRead(query) || file.data === null) return <EmptyState title='Test not found' />
+  if (isNotFoundRead(query) || file.data === null)
+    return <EmptyState inset='page' title='Test not found' />
   if (isBlockingQueryError(query) || isBlockingQueryError(file)) return loadError
   if (!detail || !file.data) return null
 

@@ -17,7 +17,7 @@ export default function NotFound() {
     <AuthShell>
       <AuthStatusContent
         title='Page not found'
-        description="This page doesn't exist or has been moved."
+        description="This page doesn't exist or has been moved"
       >
         <NotFoundBack />
         <AuthLinkButton variant='primary' href='/'>

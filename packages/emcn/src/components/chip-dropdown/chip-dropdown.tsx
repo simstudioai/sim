@@ -82,7 +82,7 @@ function chipDropdownOptionMatchesSearch(option: ChipDropdownOption, query: stri
  */
 interface ChipDropdownBaseProps<T extends string> extends Omit<
   VariantProps<typeof chipVariants>,
-  'variant'
+  'variant' | 'size'
 > {
   /** The trigger button. */
   ref?: Ref<HTMLButtonElement>

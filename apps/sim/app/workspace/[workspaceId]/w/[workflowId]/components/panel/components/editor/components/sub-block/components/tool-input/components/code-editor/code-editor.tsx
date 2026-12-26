@@ -112,8 +112,7 @@ export function CodeEditor({
           <div
             key={`${lineNumber}-${i}`}
             className={cn(
-              'text-xs tabular-nums',
-              `leading-[${CODE_LINE_HEIGHT_PX}px]`,
+              'text-xs leading-5.25 tabular-nums',
               i > 0 ? 'invisible' : 'text-[var(--code-line-number)]'
             )}
           >

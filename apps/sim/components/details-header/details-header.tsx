@@ -1,7 +1,7 @@
 'use client'
 
 import type { MouseEvent, ReactNode, Ref } from 'react'
-import { ActivityRow, ChipLink } from '@sim/emcn'
+import { ActivityRow, ChipLink, cn } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { PAGE_HEADER_BAR } from '@/components/page-header-bar'
 import { type SettingsAction, SettingsActionChips } from '@/components/settings/settings-header'
@@ -46,8 +46,9 @@ export function DetailsHeader({ backHref, onBack, subject, tabs }: DetailsHeader
   const hasActions = subject && (subject.controls != null || (subject.actions?.length ?? 0) > 0)
   return (
     <div className='flex shrink-0 flex-col pb-2'>
-      <div className={PAGE_HEADER_BAR}>
-        <ChipLink href={backHref} onClick={onBack} leftIcon={ArrowLeft}>
+      {/* The content's edges, with the chip pulled out by its padding so its icon lands on them. */}
+      <div className={cn(PAGE_HEADER_BAR, 'md:px-page-inline')}>
+        <ChipLink href={backHref} onClick={onBack} leftIcon={ArrowLeft} edge='start'>
           Back
         </ChipLink>
       </div>
@@ -98,9 +99,12 @@ export function DetailsPage({ scrollRef, children, ...header }: DetailsPageProps
       <DetailsHeader {...header} />
       <div
         ref={scrollRef}
-        className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:px-page-inline'
+        className='flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:px-page-inline'
       >
-        <div className='flex w-full max-w-page flex-col gap-8 pt-4 pb-page-block'>{children}</div>
+        {/* Fills the view, so a whole-view `LoadingStatus` centres in it as on every other page. */}
+        <div className='flex w-full max-w-page flex-1 flex-col gap-8 pt-4 pb-page-block'>
+          {children}
+        </div>
       </div>
     </div>
   )

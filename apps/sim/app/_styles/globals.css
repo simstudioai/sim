@@ -850,6 +850,13 @@ html[data-sim-desktop-title-bar="inset"]
     --shadow-kbd-rest: 0 2px 0 0 var(--border);
     --shadow-ambient: inset 0 1px 0 #ffffff1a, 0 10px 15px -3px #0006;
   }
+
+  /* A document page (PDF, Word) stays white in either theme, so Find tints its hits as the light
+   * theme does, from the light `--warning`. */
+  .dark [data-page] {
+    --highlight-search-active: color-mix(in srgb, #c2410c 38%, transparent);
+    --highlight-search: color-mix(in srgb, #c2410c 20%, transparent);
+  }
 }
 
 /**
