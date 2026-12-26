@@ -135,6 +135,7 @@ import { ABANDONED_RUN_CURSOR_KEY } from '@/lib/mothership/async-runs/orphaned-r
 import { chatPubSub } from '@/lib/mothership/chat-status'
 import { takeOverAbandonedRuns } from '@/lib/mothership/request/application/abandoned-runs'
 import { startUnattendedTurn } from '@/lib/mothership/request/lifecycle/unattended'
+import { getLocalChatStreamLease } from '@/lib/mothership/request/session/abort'
 import { readEvents } from '@/lib/mothership/request/session/buffer'
 import {
   chatStreamLockKey,
@@ -161,6 +162,23 @@ async function jobChat(config: Record<string, unknown> | null = null) {
     config,
   })
   return chatId
+}
+
+async function startJob(chatId: string, occurrenceId: string) {
+  return startUnattendedTurn({
+    userId,
+    workspaceId,
+    chatId,
+    messageId: occurrenceId,
+    message: 'Triage the overnight queue.',
+    origin: 'job',
+    billingAttribution: await payer(),
+    secretAuthority: {
+      secretMountPolicy: JOB_SECRETS,
+      secretActorUserId: userId,
+      userIsActing: true,
+    },
+  })
 }
 
 async function storedRun(runId: string) {
@@ -287,6 +305,79 @@ describe('an unattended turn with no browser attached', () => {
     await closeRedisConnection()
   })
 
+  it("does not pause the successor's run when a checkpoint write outlives its lease", async () => {
+    const chatId = await jobChat()
+    const streamId = generateId()
+    const key = chatStreamLockKey(chatId)
+    const successor = `${streamId}\n${generateId()}`
+    worker.legs.set(streamId, [{ text: 'Checking. ', end: false }])
+    expect(await startJob(chatId, streamId)).toBe('started')
+    try {
+      await waitFor(
+        async () => (await readEvents(streamId, '0')).some((event) => event.type === 'text'),
+        'the first text to persist'
+      )
+      const pause = {
+        v: 1,
+        type: 'run',
+        seq: 3,
+        ts: new Date().toISOString(),
+        stream: { streamId, chatId },
+        payload: {
+          kind: 'checkpoint_pause',
+          checkpointId: generateId(),
+          executionId: streamId,
+          runId: streamId,
+          pendingToolCallIds: ['pending'],
+        },
+      }
+      await db.transaction(async (tx) => {
+        // Hold the row until the controller has passed its Redis check and issued its UPDATE.
+        await tx
+          .select({ id: copilotRuns.id })
+          .from(copilotRuns)
+          .where(eq(copilotRuns.id, streamId))
+          .for('update')
+        worker.open.get(streamId)?.write(`data: ${JSON.stringify(pause)}\n\n`)
+        await waitFor(
+          async () => {
+            const [waiting] = await tx.execute(sql`
+              SELECT 1 FROM pg_locks
+              WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+              LIMIT 1
+            `)
+            return !!waiting
+          },
+          'the checkpoint pause to wait on the run row',
+          5_000
+        )
+        // Commit the new owner before the blocked write can proceed.
+        await getRedisClient().set(key, successor, 'EX', 60)
+        await tx
+          .update(copilotRuns)
+          .set({
+            requestContext: sql`${copilotRuns.requestContext} || ${JSON.stringify({ controllerToken: successor })}::jsonb`,
+          })
+          .where(eq(copilotRuns.id, streamId))
+      })
+      await waitFor(
+        async () => !getLocalChatStreamLease(chatId, streamId),
+        'the old controller to stop'
+      )
+      expect(await getRedisClient().get(key)).toBe(successor)
+      expect(await storedRun(streamId)).toMatchObject({
+        status: 'active',
+        requestContext: { controllerToken: successor },
+      })
+    } finally {
+      controllers.get(streamId)?.abort(new StreamControllerSupersededError())
+      worker.open.get(streamId)?.destroy()
+      worker.open.delete(streamId)
+      await getRedisClient().del(key)
+      await db.delete(copilotRuns).where(eq(copilotRuns.id, streamId))
+    }
+  })
+
   it('survives three Sim process deaths mid-run, finishing once as the same unattended run', async () => {
     const chatId = await jobChat()
     const occurrenceId = generateId()
@@ -297,26 +388,11 @@ describe('an unattended turn with no browser attached', () => {
       { text: parts[2], end: false },
       { text: parts[3], end: true },
     ])
-    const start = async () =>
-      startUnattendedTurn({
-        userId,
-        workspaceId,
-        chatId,
-        messageId: occurrenceId,
-        message: 'Triage the overnight queue.',
-        origin: 'job',
-        billingAttribution: await payer(),
-        secretAuthority: {
-          secretMountPolicy: JOB_SECRETS,
-          secretActorUserId: userId,
-          userIsActing: true,
-        },
-      })
 
-    expect(await start()).toBe('started')
+    expect(await startJob(chatId, occurrenceId)).toBe('started')
     await waitFor(async () => worker.open.has(occurrenceId), 'the first leg')
     /** A dispatcher retry while the turn runs finds it, and starts nothing. */
-    expect(await start()).toBe('duplicate')
+    expect(await startJob(chatId, occurrenceId)).toBe('duplicate')
 
     for (let death = 1; death <= 3; death++) {
       await waitFor(
@@ -382,7 +458,7 @@ describe('an unattended turn with no browser attached', () => {
     expect(runs).toHaveLength(1)
 
     /** The finished occurrence is never admitted again. */
-    expect(await start()).toBe('duplicate')
+    expect(await startJob(chatId, occurrenceId)).toBe('duplicate')
     expect(legsFor(occurrenceId)).toHaveLength(4)
   }, 120_000)
 
@@ -393,22 +469,7 @@ describe('an unattended turn with no browser attached', () => {
     const chatId = await jobChat(pick ? { effort: pick } : null)
     const occurrenceId = generateId()
     worker.legs.set(occurrenceId, [{ text: 'Done.', end: true }])
-    expect(
-      await startUnattendedTurn({
-        userId,
-        workspaceId,
-        chatId,
-        messageId: occurrenceId,
-        message: 'Triage the overnight queue.',
-        origin: 'job',
-        billingAttribution: await payer(),
-        secretAuthority: {
-          secretMountPolicy: JOB_SECRETS,
-          secretActorUserId: userId,
-          userIsActing: true,
-        },
-      })
-    ).toBe('started')
+    expect(await startJob(chatId, occurrenceId)).toBe('started')
     await waitFor(
       async () => (await storedRun(occurrenceId))?.status === 'complete',
       'the run to complete'
@@ -429,22 +490,7 @@ describe('an unattended turn with no browser attached', () => {
     await getRedisClient().set(chatStreamLockKey(chatId), `${typedTurn}\n${generateId()}`, 'EX', 60)
     const occurrenceId = generateId()
     try {
-      expect(
-        await startUnattendedTurn({
-          userId,
-          workspaceId,
-          chatId,
-          messageId: occurrenceId,
-          message: 'Triage the overnight queue.',
-          origin: 'job',
-          billingAttribution: await payer(),
-          secretAuthority: {
-            secretMountPolicy: JOB_SECRETS,
-            secretActorUserId: userId,
-            userIsActing: true,
-          },
-        })
-      ).toBe('busy')
+      expect(await startJob(chatId, occurrenceId)).toBe('busy')
     } finally {
       await getRedisClient().del(chatStreamLockKey(chatId))
     }

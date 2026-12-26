@@ -324,6 +324,8 @@ export interface CopilotLifecycleOptions extends OrchestratorOptions {
   chatId?: string
   executionId?: string
   runId?: string
+  /** The lease held when this stream started. Headless runs have no controller. */
+  controllerToken?: string
   workerRoute?: string
   /** Reattach this existing run; workerRoute still identifies the original interaction surface. */
   recovery?: {
@@ -970,7 +972,13 @@ async function runCheckpointLoop(
           options.runId
         ) {
           try {
-            await updateRunStatus(options.runId, 'paused_waiting_for_tool')
+            // A takeover can commit after the frame's lease check and before this write.
+            await updateRunStatus(
+              options.runId,
+              'paused_waiting_for_tool',
+              {},
+              options.controllerToken
+            )
           } catch (error) {
             logger.warn('Failed to mark run as paused_waiting_for_tool', {
               runId: options.runId,
