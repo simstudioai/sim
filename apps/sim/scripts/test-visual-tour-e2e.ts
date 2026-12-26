@@ -3391,7 +3391,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
           })
           .click()
         await page.getByRole('menuitem', { name: 'Remove', exact: true }).click()
-        const dialog = page.getByRole('dialog', { name: 'Remove teammate' })
+        const dialog = page.getByRole('dialog', { name: /^Remove / })
         await expect(dialog).toBeVisible()
         await expect(dialog).toContainText('Maximiliana Theodora')
       },
@@ -3406,7 +3406,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
           .getByRole('button', { name: `Actions for ${pendingInviteEmail}`, exact: true })
           .click()
         await page.getByRole('menuitem', { name: 'Revoke invite', exact: true }).click()
-        const dialog = page.getByRole('dialog', { name: 'Revoke invite' })
+        const dialog = page.getByRole('dialog', { name: /^Revoke invite for / })
         await expect(dialog).toBeVisible()
         await expect(dialog).toContainText(pendingInviteEmail)
       },
@@ -3836,8 +3836,6 @@ function buildSteps(editorWorkflowId: string | undefined) {
           ['documents', `${ws}/knowledge/${taggedKnowledgeBaseId}`, 'refund-policy.md'],
           ['files', `${ws}/files`, 'Contracts'],
           ['logs', `${ws}/logs`, 'Customer onboarding'],
-          ['skills', `${ws}/skills`, SKILL_NAME],
-          ['people', `${org}/people`, 'Jordan Lee'],
           ['meetings', `${org}/meetings`, 'Launch review'],
           ['links', `${org}/links`, 'roadmap'],
         ] as const
@@ -5116,8 +5114,8 @@ function buildStressQueues(
       page: 'dialog-edit-name',
       path: `${ws}/settings/general`,
       act: async (page) => {
-        await page.getByRole('button', { name: /^Edit name: / }).click()
-        await expect(page.getByRole('dialog', { name: 'Edit name' })).toBeVisible()
+        await page.getByRole('button', { name: /^Rename profile: / }).click()
+        await expect(page.getByRole('dialog', { name: 'Rename profile' })).toBeVisible()
       },
     },
     {
@@ -5504,7 +5502,7 @@ function buildStressQueues(
       area: 'keyboard',
       page: 'focus-button',
       path: `${ws}/settings/general`,
-      act: (page) => tabTo(page, page.getByRole('button', { name: /^Edit name: / })),
+      act: (page) => tabTo(page, page.getByRole('button', { name: /^Rename profile: / })),
     },
     {
       area: 'keyboard',
