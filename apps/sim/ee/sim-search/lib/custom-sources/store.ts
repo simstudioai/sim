@@ -6,10 +6,12 @@ import {
   credentialGroupEnrollment,
   mcpServerOauth,
   mcpServers,
+  member,
   organizationMcpSource,
   organizationMcpTool,
   organizationSearchIntegration,
 } from '@sim/db/schema'
+import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
 import { and, asc, count, eq, isNull, ne, or, sql } from 'drizzle-orm'
@@ -116,9 +118,26 @@ export async function loadCustomSource(
   return { ...row, headers: headerRecord(row.headers), status: customSourceStatus(row) }
 }
 
+/** Refuses someone who stopped being an admin after the request was authorized, until it commits. */
+async function requireCurrentAdmin(tx: DbTransaction, organizationId: string, userId: string) {
+  const [current] = await tx
+    .select({ role: member.role })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+    .for('share')
+  if (!isOrgAdminRole(current?.role))
+    throw new OrchestrationError('forbidden', 'Organization administrator access is required')
+}
+
 /** Takes the locks in the order sign-in and built-in setup do: approval, group, server, source. */
-async function lockCustomSource(tx: DbTransaction, organizationId: string, sourceId: string) {
+async function lockCustomSource(
+  tx: DbTransaction,
+  organizationId: string,
+  userId: string,
+  sourceId: string
+) {
   await lockOrganizationSearchApproval(tx, organizationId)
+  await requireCurrentAdmin(tx, organizationId, userId)
   const unlocked = await loadCustomSource(organizationId, sourceId, tx)
   if (unlocked.groupId)
     await tx
@@ -139,14 +158,15 @@ async function lockCustomSource(tx: DbTransaction, organizationId: string, sourc
   return loadCustomSource(organizationId, sourceId, tx)
 }
 
-/** Runs a change against the source as it is once nobody else can change it. */
+/** Runs an admin's change against the source as it is once nobody else can change it. */
 export function withLockedCustomSource<T>(
   organizationId: string,
+  userId: string,
   sourceId: string,
   change: (tx: DbTransaction, source: Awaited<ReturnType<typeof loadCustomSource>>) => Promise<T>
 ): Promise<T> {
   return db.transaction(async (tx) =>
-    change(tx, await lockCustomSource(tx, organizationId, sourceId))
+    change(tx, await lockCustomSource(tx, organizationId, userId, sourceId))
   )
 }
 
@@ -192,6 +212,8 @@ export async function createCustomSource(
     ? (await encryptSecret(input.oauthClientSecret)).encrypted
     : null
   return db.transaction(async (tx) => {
+    await lockOrganizationSearchApproval(tx, organizationId)
+    await requireCurrentAdmin(tx, organizationId, userId)
     const group = await ensureWorkspaceAccountsGroup(
       { kind: 'organization', organizationId },
       userId,
@@ -246,6 +268,7 @@ export async function createCustomSource(
  */
 export async function updateCustomSource(
   organizationId: string,
+  userId: string,
   sourceId: string,
   input: CustomSourceConnectionInput & { configVersion: number }
 ) {
@@ -288,7 +311,7 @@ export async function updateCustomSource(
   const reconnect =
     urlChanged || serviceChanged || clientChanged || !isDeepStrictEqual(savedHeaders, headers)
 
-  return withLockedCustomSource(organizationId, sourceId, async (tx, source) => {
+  return withLockedCustomSource(organizationId, userId, sourceId, async (tx, source) => {
     if (
       source.oauthConfigVersion !== before.oauthConfigVersion ||
       source.oauthClientSecret !== before.oauthClientSecret
@@ -371,8 +394,8 @@ export async function setCustomSourceOn(
 }
 
 /** Every call is refused once this commits. A background job then ends each person's connection. */
-export function removeCustomSource(organizationId: string, sourceId: string) {
-  return withLockedCustomSource(organizationId, sourceId, async (tx, source) => {
+export function removeCustomSource(organizationId: string, userId: string, sourceId: string) {
+  return withLockedCustomSource(organizationId, userId, sourceId, async (tx, source) => {
     const now = new Date()
     await tx
       .update(mcpServers)

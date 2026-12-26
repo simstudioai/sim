@@ -20,6 +20,7 @@ import {
   user,
 } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
 import { eq, inArray, sql } from 'drizzle-orm'
@@ -415,6 +416,55 @@ describe('adding a custom source', () => {
     })
     expect(sources).toEqual([])
     await expect(connect(ids.person, serverId)).rejects.toMatchObject({ code: 'not_found' })
+  })
+})
+
+describe('losing the admin role while a change waits', () => {
+  it('refuses the change, whichever it is', async () => {
+    const { sourceId } = await ready()
+    const { configVersion, tools: listed } = await read(sourceId)
+    const { oauthClientSecret: _, ...kept } = connection({
+      headers: [{ name: 'X-Tenant', value: null }],
+    })
+    const principal = as(ids.admin)
+    const changes: Array<() => Promise<unknown>> = [
+      () =>
+        create({ url: `${elsewhere}/mcp`, authorizationServer: `${elsewhere}/login` }, ids.admin),
+      () =>
+        updateOrganizationCustomSource.execute({
+          principal,
+          input: { ...input(sourceId), ...kept, name: 'Renamed', configVersion },
+        }),
+      () =>
+        sortOrganizationCustomSourceTools.execute({
+          principal,
+          input: {
+            ...input(sourceId),
+            tools: listed.map(({ name }) => ({ name, effect: null, version: '' })),
+          },
+        }),
+      () => setOn(sourceId, false, ids.admin),
+      () => removeOrganizationCustomSourceIcon.execute({ principal, input: input(sourceId) }),
+      () => removeOrganizationCustomSource.execute({ principal, input: input(sourceId) }),
+    ]
+    let demoted = () => {}
+    const whenDemoted = new Promise<void>((resolve) => {
+      demoted = resolve
+    })
+    const demotion = db.transaction(async (tx) => {
+      await tx.update(member).set({ role: 'member' }).where(eq(member.userId, ids.admin))
+      demoted()
+      /** Long enough for each change to pass its first check and wait for this transaction. */
+      await sleep(1000)
+    })
+    await whenDemoted
+    const results = await Promise.allSettled(changes.map((change) => change()))
+    await demotion
+    const codes = results.map((result) =>
+      result.status === 'rejected' ? (result.reason.code ?? result.reason.message) : 'saved'
+    )
+    expect(codes).toEqual(changes.map(() => 'forbidden'))
+    expect(await read(sourceId)).toMatchObject({ name: 'Contracts', status: 'on' })
   })
 })
 

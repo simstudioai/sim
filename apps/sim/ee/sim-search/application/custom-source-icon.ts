@@ -71,33 +71,40 @@ export async function authorizeCustomSourceIconControl(
 const saveIcon = defineOrganizationAccountsUseCase({
   operation: customSourceOperations.setIcon,
   execute: ({ input, context }: Execution<SourceInput & { session: UploadSessionRecord }>) =>
-    withLockedCustomSource(context.organizationId, input.sourceId, async (tx, source) => {
-      const { session } = input
-      const { path } = organizationLogoUploadResult(session)
-      const [current] = await tx
-        .select({ completedFileId: uploadSession.completedFileId, status: uploadSession.status })
-        .from(uploadSession)
-        .where(and(eq(uploadSession.id, session.id), eq(uploadSession.finalKey, session.finalKey)))
-        .for('update')
-      if (!current) throw new OrchestrationError('not_found', 'Upload session not found')
-      if (current.completedFileId) return null
-      if (current.status !== 'finalizing')
-        throw new OrchestrationError('conflict', 'Upload session is not ready for finalization')
-      const now = new Date()
-      await tx
-        .update(organizationMcpSource)
-        .set({ iconUrl: path, updatedAt: now })
-        .where(eq(organizationMcpSource.id, source.id))
-      await tx
-        .update(uploadSession)
-        .set({
-          completedFileId: session.id,
-          metadata: { ...session.metadata, searchSourceIconPath: path },
-          updatedAt: now,
-        })
-        .where(eq(uploadSession.id, session.id))
-      return { groupId: source.groupId, name: source.name }
-    }),
+    withLockedCustomSource(
+      context.organizationId,
+      context.userId,
+      input.sourceId,
+      async (tx, source) => {
+        const { session } = input
+        const { path } = organizationLogoUploadResult(session)
+        const [current] = await tx
+          .select({ completedFileId: uploadSession.completedFileId, status: uploadSession.status })
+          .from(uploadSession)
+          .where(
+            and(eq(uploadSession.id, session.id), eq(uploadSession.finalKey, session.finalKey))
+          )
+          .for('update')
+        if (!current) throw new OrchestrationError('not_found', 'Upload session not found')
+        if (current.completedFileId) return null
+        if (current.status !== 'finalizing')
+          throw new OrchestrationError('conflict', 'Upload session is not ready for finalization')
+        const now = new Date()
+        await tx
+          .update(organizationMcpSource)
+          .set({ iconUrl: path, updatedAt: now })
+          .where(eq(organizationMcpSource.id, source.id))
+        await tx
+          .update(uploadSession)
+          .set({
+            completedFileId: session.id,
+            metadata: { ...session.metadata, searchSourceIconPath: path },
+            updatedAt: now,
+          })
+          .where(eq(uploadSession.id, session.id))
+        return { groupId: source.groupId, name: source.name }
+      }
+    ),
   projectAudit: (source) =>
     source && auditCustomSource(source, `Changed the icon of the custom source ${source.name}`),
 })
@@ -119,14 +126,19 @@ export async function finalizeCustomSourceIconUpload(
 export const removeOrganizationCustomSourceIcon = defineOrganizationAccountsUseCase({
   operation: customSourceOperations.setIcon,
   execute: ({ input, context }: Execution<SourceInput>) =>
-    withLockedCustomSource(context.organizationId, input.sourceId, async (tx, source) => {
-      if (!source.iconUrl) return null
-      await tx
-        .update(organizationMcpSource)
-        .set({ iconUrl: null, updatedAt: new Date() })
-        .where(eq(organizationMcpSource.id, source.id))
-      return { groupId: source.groupId, name: source.name }
-    }),
+    withLockedCustomSource(
+      context.organizationId,
+      context.userId,
+      input.sourceId,
+      async (tx, source) => {
+        if (!source.iconUrl) return null
+        await tx
+          .update(organizationMcpSource)
+          .set({ iconUrl: null, updatedAt: new Date() })
+          .where(eq(organizationMcpSource.id, source.id))
+        return { groupId: source.groupId, name: source.name }
+      }
+    ),
   projectAudit: (source) =>
     source && auditCustomSource(source, `Removed the icon of the custom source ${source.name}`),
 })

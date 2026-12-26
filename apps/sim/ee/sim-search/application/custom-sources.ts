@@ -177,7 +177,7 @@ export const updateOrganizationCustomSource = defineOrganizationAccountsUseCase(
     input: { organizationId: _, sourceId, ...connection },
     context,
   }: Execution<SourceInput & CustomSourceConnectionInput & { configVersion: number }>) =>
-    updateCustomSource(context.organizationId, sourceId, connection),
+    updateCustomSource(context.organizationId, context.userId, sourceId, connection),
   projectAudit: (source) =>
     auditCustomSource(
       source,
@@ -251,11 +251,16 @@ export const refreshOrganizationCustomSourceTools = defineOrganizationAccountsUs
 export const sortOrganizationCustomSourceTools = defineOrganizationAccountsUseCase({
   operation: customSourceOperations.sortTools,
   execute: ({ input, context }: Execution<SourceInput & { tools: CustomSourceToolDecision[] }>) =>
-    withLockedCustomSource(context.organizationId, input.sourceId, async (tx, source) => ({
-      groupId: source.groupId,
-      name: source.name,
-      changed: await saveCustomSourceTools(tx, source, context.userId, input.tools),
-    })),
+    withLockedCustomSource(
+      context.organizationId,
+      context.userId,
+      input.sourceId,
+      async (tx, source) => ({
+        groupId: source.groupId,
+        name: source.name,
+        changed: await saveCustomSourceTools(tx, source, context.userId, input.tools),
+      })
+    ),
   projectAudit: (result) =>
     result.changed > 0
       ? auditCustomSource(
@@ -268,27 +273,32 @@ export const sortOrganizationCustomSourceTools = defineOrganizationAccountsUseCa
 export const setOrganizationCustomSourceOn = defineOrganizationAccountsUseCase({
   operation: customSourceOperations.setOn,
   execute: ({ input, context }: Execution<SourceInput & { on: boolean }>) =>
-    withLockedCustomSource(context.organizationId, input.sourceId, async (tx, source) => {
-      if (input.on) {
-        const [sorted] = await tx
-          .select({ name: organizationMcpTool.name })
-          .from(organizationMcpTool)
-          .where(eq(organizationMcpTool.sourceId, source.id))
-          .limit(1)
-        if (!sorted)
-          throw new OrchestrationError(
-            'validation',
-            'Sort the tools before you turn this source on'
-          )
+    withLockedCustomSource(
+      context.organizationId,
+      context.userId,
+      input.sourceId,
+      async (tx, source) => {
+        if (input.on) {
+          const [sorted] = await tx
+            .select({ name: organizationMcpTool.name })
+            .from(organizationMcpTool)
+            .where(eq(organizationMcpTool.sourceId, source.id))
+            .limit(1)
+          if (!sorted)
+            throw new OrchestrationError(
+              'validation',
+              'Sort the tools before you turn this source on'
+            )
+        }
+        await setCustomSourceOn(tx, context.organizationId, source.id, input.on)
+        return {
+          groupId: source.groupId,
+          name: source.name,
+          on: input.on,
+          changed: (source.status === 'on') !== input.on,
+        }
       }
-      await setCustomSourceOn(tx, context.organizationId, source.id, input.on)
-      return {
-        groupId: source.groupId,
-        name: source.name,
-        on: input.on,
-        changed: (source.status === 'on') !== input.on,
-      }
-    }),
+    ),
   projectAudit: (result) =>
     result.changed
       ? auditCustomSource(
@@ -301,7 +311,7 @@ export const setOrganizationCustomSourceOn = defineOrganizationAccountsUseCase({
 export const removeOrganizationCustomSource = defineOrganizationAccountsUseCase({
   operation: customSourceOperations.remove,
   execute: ({ input, context }: Execution<SourceInput>) =>
-    removeCustomSource(context.organizationId, input.sourceId),
+    removeCustomSource(context.organizationId, context.userId, input.sourceId),
   projectAudit: (source) => auditCustomSource(source, `Removed the custom source ${source.name}`),
   afterSuccess: ({ result }) =>
     evictReconfiguredMcpServers({
