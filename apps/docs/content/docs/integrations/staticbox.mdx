@@ -1,0 +1,50 @@
+---
+title: StaticBox
+description: Verify a staging release in hosted Chrome
+integration:
+  type: "staticbox"
+  color: "#0B1220"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[StaticBox](https://staticbox.co/staging?ref=sim_catalog#pipeline) runs a dedicated Chrome browser for your staging checks.
+
+1. Open StaticBox pipeline setup and create a project key for the browser you use for staging.
+2. Add a StaticBox connection in Sim and paste the project key into the credential form.
+3. Add the block after a deployment step. Enter the exact staging hostname, the HTTPS release page, and the release marker you expect to see.
+
+For a first check, use `staticbox.co` as the hostname, `https://staticbox.co/staging/demo` as the page, and `Page loaded` as the marker. The block returns the page's HTTP status when the marker is present. If the page fails, leaves the allowed hostname, or omits the marker, the check fails.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Open an authorized HTTPS staging page in a StaticBox browser and check that the expected release marker appears in the visible text.
+
+## Actions
+
+### Check Staging Release
+
+Verify visible release text on an authorized staging page in hosted Chrome.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `allowedHost` | string | Yes | Exact hostname of the staging site you are authorized to check |
+| `pageUrl` | string | Yes | HTTPS page on the allowed staging hostname |
+| `expectedText` | string | Yes | Case-sensitive text that the expected release displays |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `httpStatus` | number | Successful HTTP status of the staging page |
+
+</ReferenceDetails>
+
+

@@ -1,0 +1,8 @@
+{
+  "namespace": "staticbox",
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

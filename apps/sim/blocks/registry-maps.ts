@@ -424,6 +424,7 @@ import { SSMBlock, SSMBlockMeta, SSMV2Block } from '@/blocks/blocks/ssm'
 import { StagehandBlock, StagehandBlockMeta } from '@/blocks/blocks/stagehand'
 import { StartTriggerBlock } from '@/blocks/blocks/start_trigger'
 import { StarterBlock } from '@/blocks/blocks/starter'
+import { StaticBoxBlock, StaticBoxBlockMeta } from '@/blocks/blocks/staticbox'
 import { StripeBlock, StripeBlockMeta, StripeV2Block } from '@/blocks/blocks/stripe'
 import { STSBlock, STSBlockMeta, STSV2Block } from '@/blocks/blocks/sts'
 import { SttBlock, SttV2Block } from '@/blocks/blocks/stt'
@@ -948,6 +949,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   stagehand: StagehandBlock,
   start_trigger: StartTriggerBlock,
   starter: StarterBlock,
+  staticbox: StaticBoxBlock,
   stripe: StripeBlock,
   stripe_v2: StripeV2Block,
   sts: STSBlock,
@@ -1316,6 +1318,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   ssh_v2: SSHBlockMeta,
   ssm: SSMBlockMeta,
   stagehand: StagehandBlockMeta,
+  staticbox: StaticBoxBlockMeta,
   stripe: StripeBlockMeta,
   sts: STSBlockMeta,
   supabase: SupabaseBlockMeta,

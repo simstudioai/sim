@@ -12888,6 +12888,8 @@ const toolIds: string[] = JSON.parse(
 ,\
 "stagehand_extract"\
 ,\
+"staticbox_check_page"\
+,\
 "stripe_cancel_payment_intent"\
 ,\
 "stripe_cancel_subscription"\
