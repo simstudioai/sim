@@ -7,6 +7,7 @@ import {
   ChipEmailsInput,
   ChipInput,
   ChipModalError,
+  ChipModalField,
   ChipSwitch,
   ChipTextarea,
   FieldError,
@@ -331,7 +332,7 @@ export function ChatDeploy({
         onSubmit={handleSubmit}
         className='-mx-1 space-y-4 px-1'
       >
-        <ChipModalError className='mt-0 px-0.5'>{errors.general}</ChipModalError>
+        <ChipModalError className='mt-0 px-0'>{errors.general}</ChipModalError>
 
         <div className='space-y-3'>
           <IdentifierInput
@@ -343,39 +344,34 @@ export function ChatDeploy({
             isEditingExisting={!!existingChat}
           />
 
-          <div>
-            <Label htmlFor='title' className='mb-2 block pl-0.5 text-control font-medium'>
-              Title
-            </Label>
-            <ChipInput
-              id='title'
-              value={formData.title}
-              onChange={(e) => updateField('title', e.target.value)}
-              required
-              disabled={chatSubmitting}
-            />
-            <FieldError className='mt-2'>{errors.title}</FieldError>
-          </div>
+          <ChipModalField type='custom' flush required title='Title' error={errors.title}>
+            {(aria) => (
+              <ChipInput
+                {...aria}
+                value={formData.title}
+                onChange={(e) => updateField('title', e.target.value)}
+                required
+                disabled={chatSubmitting}
+              />
+            )}
+          </ChipModalField>
 
-          <div>
-            <Label className='mb-2 block pl-0.5 text-control font-medium'>Output</Label>
+          <ChipModalField type='custom' flush required title='Output' error={errors.outputBlocks}>
             <OutputSelect
               workflowId={workflowId}
               selectedOutputs={formData.selectedOutputBlocks}
               onOutputSelect={(values) => updateField('selectedOutputBlocks', values)}
               placeholder='Select outputs'
               disabled={chatSubmitting}
-              size='md'
               variant='chip'
               className='w-full'
               disablePortal
             />
-            <FieldError className='mt-2'>{errors.outputBlocks}</FieldError>
-          </div>
+          </ChipModalField>
 
           <div className='flex items-center justify-between gap-3'>
             <div className='min-w-0'>
-              <Label className='block pl-0.5 text-control font-medium'>Include thinking</Label>
+              <Label className='block text-control font-medium'>Include thinking</Label>
             </div>
             <Switch
               checked={formData.includeThinking}
@@ -387,7 +383,7 @@ export function ChatDeploy({
 
           <div className='flex items-center justify-between gap-3'>
             <div className='min-w-0'>
-              <Label className='block pl-0.5 text-control font-medium'>Include tool calls</Label>
+              <Label className='block text-control font-medium'>Include tool calls</Label>
             </div>
             <Switch
               checked={formData.includeToolCalls}
@@ -411,18 +407,17 @@ export function ChatDeploy({
             hasExistingPassword={existingPassword}
             error={errors.password || errors.emails}
           />
-          <div>
-            <Label htmlFor='welcomeMessage' className='mb-2 block pl-0.5 text-control font-medium'>
-              Welcome message
-            </Label>
-            <ChipTextarea
-              id='welcomeMessage'
-              value={formData.welcomeMessage}
-              onChange={(e) => updateField('welcomeMessage', e.target.value)}
-              rows={3}
-              disabled={chatSubmitting}
-            />
-          </div>
+          <ChipModalField type='custom' flush title='Welcome message'>
+            {(aria) => (
+              <ChipTextarea
+                {...aria}
+                value={formData.welcomeMessage}
+                onChange={(e) => updateField('welcomeMessage', e.target.value)}
+                rows={3}
+                disabled={chatSubmitting}
+              />
+            )}
+          </ChipModalField>
 
           <button
             type='button'
@@ -501,58 +496,56 @@ function IdentifierInput({
   const isLive = isEditingExisting && Boolean(value) && value === originalIdentifier
 
   return (
-    <div>
-      <Label htmlFor='chat-url' className='mb-2 block pl-0.5 text-control font-medium'>
-        URL
-      </Label>
-      <ChipInput
-        id='chat-url'
-        placeholder='my-chat'
-        value={value}
-        onChange={(e) => handleChange(e.target.value)}
-        required
-        disabled={disabled}
-        error={Boolean(error)}
-        startAdornment={
-          <span className='shrink-0 whitespace-nowrap text-[var(--text-muted)]'>
-            {getDomainPrefix()}
-          </span>
-        }
-        endAdornment={
-          isChecking ? (
-            <Spinner />
-          ) : isLive ? (
-            <Button
-              type='button'
-              variant='quiet'
-              size='icon-sm'
-              onClick={() =>
-                window.open(buildChatDeploymentUrl(value), '_blank', 'noopener,noreferrer')
-              }
-              aria-label='Open chat'
-            >
-              <ArrowUpRight className='size-3.5' />
-            </Button>
-          ) : (
-            isValid &&
-            value &&
-            value !== originalIdentifier && (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <span className='flex shrink-0'>
-                    <Check className='size-4 text-[var(--brand-blue)]' />
-                  </span>
-                </Tooltip.Trigger>
-                <Tooltip.Content>
-                  <span>URL is available</span>
-                </Tooltip.Content>
-              </Tooltip.Root>
+    <ChipModalField type='custom' flush required title='URL' error={error}>
+      {(aria) => (
+        <ChipInput
+          {...aria}
+          placeholder='my-chat'
+          value={value}
+          onChange={(e) => handleChange(e.target.value)}
+          required
+          disabled={disabled}
+          error={Boolean(error)}
+          startAdornment={
+            <span className='shrink-0 whitespace-nowrap text-[var(--text-muted)]'>
+              {getDomainPrefix()}
+            </span>
+          }
+          endAdornment={
+            isChecking ? (
+              <Spinner />
+            ) : isLive ? (
+              <Button
+                type='button'
+                variant='quiet'
+                size='icon-sm'
+                onClick={() =>
+                  window.open(buildChatDeploymentUrl(value), '_blank', 'noopener,noreferrer')
+                }
+                aria-label='Open chat'
+              >
+                <ArrowUpRight className='size-3.5' />
+              </Button>
+            ) : (
+              isValid &&
+              value &&
+              value !== originalIdentifier && (
+                <Tooltip.Root>
+                  <Tooltip.Trigger asChild>
+                    <span className='flex shrink-0'>
+                      <Check className='size-4 text-[var(--brand-blue)]' />
+                    </span>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>
+                    <span>URL is available</span>
+                  </Tooltip.Content>
+                </Tooltip.Root>
+              )
             )
-          )
-        }
-      />
-      <FieldError className='mt-2'>{error}</FieldError>
-    </div>
+          }
+        />
+      )}
+    </ChipModalField>
   )
 }
 
@@ -626,8 +619,7 @@ function AuthSelector({
 
   return (
     <div className='space-y-4'>
-      <div>
-        <Label className='mb-2 block pl-0.5 text-control font-medium'>Access control</Label>
+      <ChipModalField type='custom' flush title='Access control'>
         <ChipSwitch
           aria-label='Access control'
           value={authType}
@@ -635,11 +627,16 @@ function AuthSelector({
           disabled={disabled}
           options={authOptions.map((type) => ({ value: type, label: AUTH_LABELS[type] }))}
         />
-      </div>
+      </ChipModalField>
 
       {authType === 'password' && (
-        <div>
-          <Label className='mb-2 block pl-0.5 text-control font-medium'>Password</Label>
+        <ChipModalField
+          type='custom'
+          flush
+          required={!hasExistingPassword}
+          title='Password'
+          error={revealPasswordMutation.isError ? "Couldn't load the current password" : undefined}
+        >
           <GeneratedPasswordInput
             value={password}
             onChange={handlePasswordChange}
@@ -652,17 +649,16 @@ function AuthSelector({
                 : undefined
             }
           />
-          {revealPasswordMutation.isError && (
-            <FieldError className='mt-2'>Couldn't load the current password</FieldError>
-          )}
-        </div>
+        </ChipModalField>
       )}
 
       {(authType === 'email' || authType === 'sso') && (
-        <div>
-          <Label className='mb-2 block pl-0.5 text-control font-medium'>
-            {authType === 'email' ? 'Allowed emails' : 'Allowed SSO emails'}
-          </Label>
+        <ChipModalField
+          type='custom'
+          flush
+          required
+          title={authType === 'email' ? 'Allowed emails' : 'Allowed SSO emails'}
+        >
           <ChipEmailsInput
             value={emails}
             onChange={onEmailsChange}
@@ -672,7 +668,7 @@ function AuthSelector({
             placeholderWithTags='Add email or domain'
             disabled={disabled}
           />
-        </div>
+        </ChipModalField>
       )}
 
       <FieldError className='mt-2'>{error}</FieldError>

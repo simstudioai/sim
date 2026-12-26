@@ -24,7 +24,7 @@ import {
   toast,
   Trash,
 } from '@sim/emcn'
-import { BubbleChatDelay, Download, Play, Plus, X } from '@sim/emcn/icons'
+import { BubbleChatDelay, Download, Play, Plus, TypeJson, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { SOURCE_ENTRY_FILE } from '@sim/workflow-code/limits'
@@ -35,7 +35,6 @@ import {
   RequestAccessModal,
   REQUESTED_BY_ANOTHER_ADMIN,
 } from '@/components/access-requests/request-access-action'
-import { VariableIcon } from '@/components/icons'
 import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
@@ -811,7 +810,7 @@ export const Panel = memo(function Panel() {
                   setIsMobilePanelOpen(false)
                 }}
               >
-                <VariableIcon className='size-3.5' />
+                <TypeJson />
               </Button>
             </div>
 

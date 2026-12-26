@@ -132,8 +132,6 @@ interface FormattedInputProps {
   envVarProps: EnvVarDropdownConfig
   availableEnvVars?: Set<string>
   className?: string
-  /** Sets the field in mono, as a header name is. */
-  mono?: boolean
   disabled?: boolean
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
   onScroll: (scrollLeft: number) => void
@@ -149,12 +147,10 @@ function FormattedInput({
   envVarProps,
   availableEnvVars,
   className,
-  mono = false,
   disabled,
   onChange,
   onScroll,
 }: FormattedInputProps) {
-  const font = mono ? 'font-mono' : 'font-sans'
   const handleScroll = (e: { currentTarget: HTMLInputElement }) => {
     onScroll(e.currentTarget.scrollLeft)
   }
@@ -173,12 +169,11 @@ function FormattedInput({
         onChange={onChange}
         onScroll={handleScroll}
         onInput={handleScroll}
-        inputClassName={cn(font, 'text-transparent caret-[var(--text-primary)]')}
+        inputClassName='font-sans text-transparent caret-[var(--text-primary)]'
       />
       <div
         className={cn(
-          'pointer-events-none absolute inset-0 flex items-center overflow-hidden px-2 py-1.5 text-sm',
-          font,
+          'pointer-events-none absolute inset-0 flex items-center overflow-hidden px-2 py-1.5 font-sans text-sm',
           disabled && 'opacity-40'
         )}
       >
@@ -260,7 +255,6 @@ function HeaderRow({
         showEnvVars={isKeyActive}
         envVarProps={envVarProps}
         availableEnvVars={availableEnvVars}
-        mono
         onChange={(e) => onInputChange('header-key', e.target.value, index)}
         onScroll={(sl) => onHeaderScroll(`key-${index}`, sl)}
       />
@@ -697,6 +691,7 @@ export function McpServerFormModal({
             <AutofillDecoy />
             <ChipModalField
               type='input'
+              required
               title='Server name'
               value={formData.name}
               onChange={(value) => {
@@ -708,6 +703,7 @@ export function McpServerFormModal({
 
             <ChipModalField
               type='custom'
+              required
               title='Server URL'
               error={isDomainBlocked ? 'Domain not permitted by server policy' : undefined}
               hint={

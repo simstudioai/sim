@@ -147,6 +147,7 @@ export function ContextMenu({
    */
   const justSelectedRenameRef = useRef(false)
   const paused = Boolean(editPausedReason)
+  const hasCreateRows = Boolean((showCreate && onCreate) || (showCreateFolder && onCreateFolder))
 
   return (
     <PositionedMenu
@@ -173,6 +174,22 @@ export function ContextMenu({
         }
       }}
       actions={() => [
+        showCreate &&
+          onCreate && {
+            label: 'New workflow',
+            icon: Plus,
+            disabled: paused || disableCreate,
+            disabledReason: editPausedReason,
+            onSelect: onCreate,
+          },
+        showCreateFolder &&
+          onCreateFolder && {
+            label: 'New folder',
+            icon: FolderPlus,
+            disabled: paused || disableCreateFolder,
+            disabledReason: editPausedReason,
+            onSelect: onCreateFolder,
+          },
         showPin && onTogglePin && pinAction(onTogglePin, isPinned),
         showOpenInNewTab && onOpenInNewTab && openInNewTabAction(onOpenInNewTab),
         showMarkAsRead &&
@@ -187,7 +204,8 @@ export function ContextMenu({
             icon: Mail,
             onSelect: onMarkAsUnread,
           },
-        onCopyId && copyIdAction(onCopyId),
+        // Copy ID leads the record rows whenever the New rows show: both need one folder selected.
+        onCopyId && { ...copyIdAction(onCopyId), separatorBefore: hasCreateRows },
         showExport &&
           onExport &&
           exportAction(onExport, {
@@ -226,24 +244,6 @@ export function ContextMenu({
             disabled: paused || disableLock,
             disabledReason: editPausedReason ?? (disableLock ? 'Locked by its folder' : undefined),
           }),
-        showCreate &&
-          onCreate && {
-            label: 'New workflow',
-            icon: Plus,
-            disabled: paused || disableCreate,
-            disabledReason: editPausedReason,
-            onSelect: onCreate,
-            separatorBefore: true,
-          },
-        showCreateFolder &&
-          onCreateFolder && {
-            label: 'New folder',
-            icon: FolderPlus,
-            separatorBefore: !(showCreate && onCreate),
-            disabled: paused || disableCreateFolder,
-            disabledReason: editPausedReason,
-            onSelect: onCreateFolder,
-          },
         showDelete &&
           onDelete &&
           deleteAction(onDelete, {

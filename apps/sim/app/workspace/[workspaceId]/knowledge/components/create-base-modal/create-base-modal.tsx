@@ -464,6 +464,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
             <>
               <ChipModalField
                 type='custom'
+                required
                 title='Regex pattern'
                 error={errors.regexPattern?.message}
               >
@@ -496,7 +497,7 @@ export const CreateBaseModal = memo(function CreateBaseModal({
           {strategyValue === 'recursive' && (
             <ChipModalField
               type='custom'
-              title='Custom separators (optional)'
+              title='Custom separators'
               hint={`Comma-separated, in priority order, up to ${MAX_CHUNKING_SEPARATORS}. Leave empty for defaults`}
               error={errors.customSeparators?.message}
             >

@@ -5,9 +5,9 @@ import {
   Badge,
   ChipCombobox,
   ChipInput,
+  ChipModalField,
   ChipTextarea,
   type ComboboxOption,
-  FieldError,
   Label,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
@@ -518,35 +518,36 @@ export function McpDeploy({
         />
       ))}
 
-      <div>
-        <Label className='mb-2 block pl-0.5 text-control font-medium'>Tool name</Label>
-        <ChipInput
-          value={toolName}
-          onChange={(e) => setToolName(e.target.value)}
-          placeholder='book_flight'
-          aria-invalid={!!toolNameError}
-          error={Boolean(toolNameError)}
-        />
-        <FieldError className='mt-2'>{toolNameError}</FieldError>
-      </div>
+      <ChipModalField type='custom' flush required title='Tool name' error={toolNameError}>
+        {(aria) => (
+          <ChipInput
+            {...aria}
+            value={toolName}
+            onChange={(e) => setToolName(e.target.value)}
+            placeholder='book_flight'
+            error={Boolean(toolNameError)}
+          />
+        )}
+      </ChipModalField>
 
-      <div>
-        <Label className='mb-2 block pl-0.5 text-control font-medium'>Description</Label>
-        <ChipTextarea
-          rows={4}
-          placeholder={
-            workflowDescriptionFallback
-              ? `Defaults to the workflow description: ${workflowDescriptionFallback}`
-              : undefined
-          }
-          value={toolDescription}
-          onChange={(e) => setToolDescription(e.target.value)}
-        />
-      </div>
+      <ChipModalField type='custom' flush title='Description'>
+        {(aria) => (
+          <ChipTextarea
+            {...aria}
+            rows={4}
+            placeholder={
+              workflowDescriptionFallback
+                ? `Defaults to the workflow description: ${workflowDescriptionFallback}`
+                : undefined
+            }
+            value={toolDescription}
+            onChange={(e) => setToolDescription(e.target.value)}
+          />
+        )}
+      </ChipModalField>
 
       {inputFormat.length > 0 && (
-        <div>
-          <Label className='mb-2 block pl-0.5 text-control font-medium'>Parameters</Label>
+        <ChipModalField type='custom' flush title='Parameters'>
           <div className='flex flex-col gap-2'>
             {inputFormat.map((field) => (
               <div
@@ -583,11 +584,10 @@ export function McpDeploy({
               </div>
             ))}
           </div>
-        </div>
+        </ChipModalField>
       )}
 
-      <div>
-        <Label className='mb-2 block pl-0.5 text-control font-medium'>Servers</Label>
+      <ChipModalField type='custom' flush title='Servers'>
         <ChipCombobox
           options={serverOptions}
           multiSelect
@@ -601,7 +601,7 @@ export function McpDeploy({
             <span className='truncate text-[var(--text-primary)]'>{selectedServersLabel}</span>
           }
         />
-      </div>
+      </ChipModalField>
 
       {saveErrors.length > 0 && (
         <div className='mt-2 flex flex-col gap-0.5'>

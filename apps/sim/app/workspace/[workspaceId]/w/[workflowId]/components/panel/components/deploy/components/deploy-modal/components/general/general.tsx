@@ -202,7 +202,7 @@ export function GeneralDeploy({
       <div className='space-y-3'>
         <div>
           <div className='relative mb-2'>
-            <Label className='block truncate pl-0.5 text-control font-medium'>
+            <Label className='block truncate text-control font-medium'>
               {previewMode === 'selected' && selectedVersionInfo
                 ? formatVersionLabel(selectedVersionInfo.version, selectedVersionInfo.name)
                 : 'Live workflow'}
@@ -262,7 +262,7 @@ export function GeneralDeploy({
         </div>
 
         <div>
-          <Label className='mb-2 block pl-0.5 text-control font-medium'>Versions</Label>
+          <Label className='mb-2 block text-control font-medium'>Versions</Label>
           <Versions
             workflowId={workflowId}
             versions={versions}

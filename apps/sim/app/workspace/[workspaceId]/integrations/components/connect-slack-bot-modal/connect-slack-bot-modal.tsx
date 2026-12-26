@@ -388,6 +388,7 @@ function StepConfigure({
     <>
       <ChipModalField
         type='input'
+        required
         title={searchOnly ? 'App name' : 'Bot name'}
         value={appName}
         onChange={onAppNameChange}
@@ -457,7 +458,7 @@ function SlashCommandsEditor({ commands, onChange, error }: SlashCommandsEditorP
   }
 
   return (
-    <ChipModalField type='custom' title='Slash commands (optional)' error={error}>
+    <ChipModalField type='custom' title='Slash commands' error={error}>
       <Chip className='w-fit' leftIcon={Plus} onClick={addCommand} disabled={commands.length >= 50}>
         Add
       </Chip>
@@ -610,6 +611,7 @@ function SecretField({ label, value, onChange, placeholder }: SecretFieldProps) 
     <ChipModalField
       type='input'
       inputType='password'
+      required
       title={label}
       value={value}
       onChange={onChange}

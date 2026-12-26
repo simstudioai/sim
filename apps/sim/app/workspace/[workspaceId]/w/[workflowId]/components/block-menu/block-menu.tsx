@@ -12,7 +12,7 @@ import {
   Lock,
   LogOut,
   Pencil,
-  Play,
+  PlayOutline,
   Scissors,
   SkipForward,
   Trash,
@@ -239,7 +239,7 @@ export function BlockMenu({
           },
         showRunActions && {
           label: 'Run from block',
-          icon: Play,
+          icon: PlayOutline,
           disabled: !canRunFromBlock || isExecuting || Boolean(pausedReason),
           disabledReason:
             pausedReason ?? (isExecuting ? 'Workflow is running' : runFromBlockReason),
