@@ -530,7 +530,7 @@ export function BrowserSession({
     closeOverlay,
     onSnapshotError,
     shouldKeepNativeHidden,
-  } = useBrowserPanelOcclusion(scopeId, activeTabId, panelVisible, getHostRect)
+  } = useBrowserPanelOcclusion(scopeId, activeTabId, panelVisible, getHostRect, !hasRendererPage)
 
   const respondToPermission = useCallback(
     (
@@ -1069,10 +1069,6 @@ export function BrowserSession({
       void closeOverlay('suggestions')
       return
     }
-    if (hasRendererPage) {
-      void closeOverlay('suggestions')
-      return
-    }
     if (suggestions.length > 0) {
       void requestOverlay('suggestions', () => {})
       return
@@ -1080,7 +1076,6 @@ export function BrowserSession({
     void closeOverlay('suggestions')
   }, [
     closeOverlay,
-    hasRendererPage,
     mediaPermissionRequest,
     pagePrompt,
     requestOverlay,
@@ -1088,9 +1083,7 @@ export function BrowserSession({
     suggestions.length,
   ])
 
-  const suggestionsOpen = hasRendererPage
-    ? suggestions.length > 0
-    : shouldOpenUrlSuggestions(activeOverlay, suggestions.length)
+  const suggestionsOpen = shouldOpenUrlSuggestions(activeOverlay, suggestions.length)
 
   const leadingSuggestion = suggestionsOpen && activeSuggestion === 0 ? suggestions[0] : undefined
   const inlineCompletion =
