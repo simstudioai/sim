@@ -48,7 +48,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
-  vi.useRealTimers()
 })
 
 describe('PositionedMenu focus on close', () => {

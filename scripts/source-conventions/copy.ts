@@ -59,7 +59,7 @@ import {
 
 const FIXES = {
   'ui-copy':
-    "Reword per .claude/rules/sim-ui-copy.md: an error toast's title and every failure read `Couldn't <verb> <noun>` (never `Failed to` / `Could not`); a success reads `<Noun> <past participle>` (never `successfully`, never `!`); a confirm states the consequence (never `Are you sure`) and its title names the item (`deleteTitle`), never `Delete selected`; a way back is `Back`, a look is `View …` and a create command `New …`, never `Go back` / `See …` / `Create new …`; a search placeholder is `Search {noun}…`, a picker's is `Select {noun}` (no article, never `Choose`), and no placeholder says `Enter X`; a title is a statement, not a question; a done label is `Copied`; a toast title has no trailing period; a nothing-picked line reads `No {noun} selected` and a no-match line `No matching {noun}`; a confirm body is present tense (`is deleted`, never `will be deleted`).",
+    'Reword the copy the detail line quotes as .claude/rules/sim-ui-copy.md says ("By kind of copy" and "Wording").',
   'toast-error-helper':
     'Call `toastError(title, error)` from `@/lib/api/client/error-toast`; it already puts `getUserFacingErrorMessage(error, \'\')` in the description (.claude/rules/sim-ui-copy.md "Toast").',
   'ascii-ellipsis':
@@ -389,7 +389,7 @@ const CHECKS: Array<Check<CopyRule>> = [
     wants: (f) =>
       (f.inSim && !f.test && !f.api && /\btoast(?:Error)?\b/.test(f.source)) ||
       (f.ui &&
-        /Failed to |Could not |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|[Ss]uccessfully|Are you sure|\bSee [a-z]|Go back|(?:Create|Add) new/.test(
+        /Failed to |Could not |Unable to |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|[Ss]uccessfully|Are you sure|\bSee [a-z]|Go back|(?:Create|Add) new/.test(
           f.source
         )),
     find: (f, program) => findUiCopy(f.path, program, f.ui),
@@ -399,7 +399,7 @@ const CHECKS: Array<Check<CopyRule>> = [
       f.inSim &&
       !f.test &&
       f.path !== ERROR_TOAST_HELPER &&
-      f.source.includes('getUserFacingErrorMessage'),
+      /getUserFacingErrorMessage|\.message\b/.test(f.source),
     find: (f, program) => findHandRolledErrorToasts(f.path, program),
   },
   {

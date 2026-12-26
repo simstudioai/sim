@@ -134,6 +134,8 @@ function bridgePlatform(): DesktopPlatform {
 
 const features = desktopFeatures(process.platform)
 
+const getPreferences = (): Promise<DesktopPreferences> => ipcRenderer.invoke('desktop:settings:get')
+
 /**
  * The narrow bridge exposed to pages. Every channel is validated and gated in
  * the main process — nothing here grants page code any privilege by itself.
@@ -229,7 +231,7 @@ const api: SimDesktopApi = {
     },
   },
   settings: {
-    getPreferences: (): Promise<DesktopPreferences> => ipcRenderer.invoke('desktop:settings:get'),
+    getPreferences,
     setPreference: (key: DesktopPreferenceKey, value: boolean): Promise<DesktopPreferences> =>
       ipcRenderer.invoke('desktop:settings:set', key, value),
     setFullFileAccess: (enabled: boolean): Promise<DesktopPreferences> =>
@@ -259,12 +261,10 @@ const api: SimDesktopApi = {
     chooseBrowserDownloadDirectory: (): Promise<DesktopPreferences | null> =>
       ipcRenderer.invoke('desktop:settings:choose-browser-download-directory'),
     // Inert for web builds from before the theme and zoom settings were removed; see the bridge type.
-    setBrowserTheme: (): Promise<DesktopPreferences> => ipcRenderer.invoke('desktop:settings:get'),
-    setBrowserDefaultZoom: (): Promise<DesktopPreferences> =>
-      ipcRenderer.invoke('desktop:settings:get'),
-    setTerminalTheme: (): Promise<DesktopPreferences> => ipcRenderer.invoke('desktop:settings:get'),
-    setTerminalDefaultZoom: (): Promise<DesktopPreferences> =>
-      ipcRenderer.invoke('desktop:settings:get'),
+    setBrowserTheme: getPreferences,
+    setBrowserDefaultZoom: getPreferences,
+    setTerminalTheme: getPreferences,
+    setTerminalDefaultZoom: getPreferences,
   },
   desktopExecutor: {
     getDevice: (): Promise<DesktopExecutorDevice | null> =>

@@ -297,8 +297,7 @@ const CHECKS: Array<Check<StylingRule>> = [
     find: (f, program) => findOverlayZIndexes(f.path, program),
   },
   {
-    wants: (f) =>
-      f.styled && /hover-hover:group-hover|hover:|rounded-(?:[a-z]+-)?\[|shadow-\[/.test(f.source),
+    wants: (f) => f.styled && /hover[:/]|rounded-(?:[a-z]+-)?\[|shadow-\[/.test(f.source),
     find: (f, program) => findClassTokenRules(f.path, program),
   },
 ]

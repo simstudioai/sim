@@ -179,7 +179,7 @@ export type AccessRequestPreview = Omit<
 
 /** The kinds a list can send a viewer to request, and what the catalog calls each. */
 export const ACCESS_REQUEST_CATALOG_KINDS = {
-  provider: 'model providers',
+  provider: 'Model providers',
 } as const
 
 export type AccessRequestCatalogKind = keyof typeof ACCESS_REQUEST_CATALOG_KINDS

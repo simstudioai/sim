@@ -271,20 +271,19 @@ interface AuthOTPProps extends Omit<
   onChange?: (value: string) => void
   maxLength: number
   children: ReactNode
-  containerClassName?: string
   onComplete?: (value: string) => void
   /** Rewrites pasted text before it fills the slots, e.g. to drop spaces from a copied code. */
   pasteTransformer?: (pasted: string) => string
 }
 /** Adapts a controlled numeric code input; the host supplies its accessible name and feedback IDs. */
-export function AuthOTP({ className, containerClassName, ...props }: AuthOTPProps) {
+export function AuthOTP({ className, ...props }: AuthOTPProps) {
   return (
     <OTPInput
       {...props}
       autoComplete='one-time-code'
       inputMode='numeric'
       pattern='[0-9]*'
-      containerClassName={clsx(styles.otpLane, containerClassName)}
+      containerClassName={styles.otpLane}
       className={className}
     />
   )

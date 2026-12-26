@@ -234,6 +234,11 @@ function localUri(mountId: string, relativePath = ''): string {
   return `localfs://${mountId}/${encodedPath}`
 }
 
+/** The name a remembered grant shows, available or not. */
+function grantName(grant: PersistedLocalFilesystemGrant): string {
+  return basename(grant.rootPath) || grant.name || 'Local files'
+}
+
 function normalizeVfsDisplaySegment(segment: string): string {
   return segment
     .normalize('NFC')
@@ -975,7 +980,7 @@ export class LocalFilesystemService {
       mounts,
       unavailableMounts: [...this.unavailable.values()].map((grant) => ({
         id: grant.id,
-        name: basename(grant.rootPath) || grant.name || 'Local files',
+        name: grantName(grant),
         uri: localUri(grant.id),
         remembered: true,
       })),
@@ -1107,7 +1112,7 @@ export class LocalFilesystemService {
     }
     this.mounts.set(grant.id, {
       id: grant.id,
-      name: basename(grant.rootPath) || grant.name || 'Local files',
+      name: grantName(grant),
       uri: localUri(grant.id),
       rootPath: grant.rootPath,
       ...identity,

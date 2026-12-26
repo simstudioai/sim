@@ -9,8 +9,8 @@
  * emits no CSS, and a `var(--undefined)` resolves to nothing, so the element silently loses its
  * size, colour or shadow. Code written against an older branch or copied from one ships that way.
  *
- * Three rules, over every tracked `apps/*` and `packages/*` source and stylesheet except the docs
- * site (`apps/docs`, which keeps its own scale):
+ * Three rules, over every `apps/*` and `packages/*` source and stylesheet, tracked or new, except
+ * the docs site (`apps/docs`, which keeps its own scale):
  * - `deleted-class`: a class from {@link DELETED_CLASSES}, with or without variants (`md:text-base`).
  * - `deleted-token`: a read (`var(--x)`, `bg-(--x)`) of a custom property from
  *   {@link DELETED_TOKENS}. A file that declares the property itself (`--text-small: 13px`)
@@ -27,7 +27,7 @@
  * Run: `bun run check:deleted-styles`
  */
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -216,17 +216,19 @@ interface Finding {
   message: string
 }
 
-function trackedSources(): string[] {
-  return execFileSync('git', ['ls-files', '-z', '--', 'apps', 'packages'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  })
-    .split('\0')
-    .filter(
-      (file) =>
-        SOURCE_FILE.test(file) && !EXCLUDED_PREFIXES.some((prefix) => file.startsWith(prefix))
-    )
+/** Tracked and untracked-but-not-ignored sources, so a new file is checked before it is staged. */
+function sourceFiles(): string[] {
+  const output = execFileSync(
+    'git',
+    ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'apps', 'packages'],
+    { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+  )
+  return [...new Set(output.split('\0'))].filter(
+    (file) =>
+      SOURCE_FILE.test(file) &&
+      !EXCLUDED_PREFIXES.some((prefix) => file.startsWith(prefix)) &&
+      existsSync(path.join(ROOT, file))
+  )
 }
 
 /** Properties the file declares itself (`--name:`), which then scope its own copy. */
@@ -258,7 +260,7 @@ export function auditFile(file: string, source: string): Finding[] {
 }
 
 function main(): void {
-  const findings = trackedSources().flatMap((file) =>
+  const findings = sourceFiles().flatMap((file) =>
     auditFile(file, readFileSync(path.join(ROOT, file), 'utf8'))
   )
   if (findings.length > 0) {

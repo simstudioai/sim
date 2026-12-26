@@ -68,10 +68,7 @@ interface ChipDropdownOptionGroup<T extends string = string> {
 }
 
 /** Matches an option's string label or one of its search-only terms. */
-export function chipDropdownOptionMatchesSearch(
-  option: ChipDropdownOption,
-  query: string
-): boolean {
+function chipDropdownOptionMatchesSearch(option: ChipDropdownOption, query: string): boolean {
   const normalizedQuery = query.trim().toLowerCase()
   if (!normalizedQuery) return true
   const terms = typeof option.label === 'string' ? [option.label] : []

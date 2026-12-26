@@ -24,19 +24,17 @@ export function OrganizationSecretsEditor({ mode, backHref }: OrganizationSecret
   const secrets = useOrganizationSecrets(organization.id, mode, mode === 'member' || viewer.isAdmin)
   const save = useSaveOrganizationSecrets(organization.id)
   const routes = organizationRoutes(organization.id)
-  const back = {
-    href:
-      mode === 'organization'
-        ? routes.settingsSection('integrations')
-        : (backHref ?? routes.integrations),
-  }
+  const listHref =
+    mode === 'organization'
+      ? routes.settingsSection('integrations')
+      : (backHref ?? routes.integrations)
   const data = readableData(secrets)
   const errorState = secrets.error && (
     <QueryLoadError query={secrets} fallback="Couldn't load secrets" />
   )
   if (!data)
     return (
-      <SettingsPanel title='Generic secrets' back={{ onSelect: () => router.push(back.href) }}>
+      <SettingsPanel title='Generic secrets' back={{ onSelect: () => router.push(listHref) }}>
         {errorState}
       </SettingsPanel>
     )
@@ -45,7 +43,7 @@ export function OrganizationSecretsEditor({ mode, backHref }: OrganizationSecret
       {errorState}
       <SecretsEditor
         key={data.source.id}
-        back={back}
+        backHref={listHref}
         sectionLabel={mode === 'organization' ? 'Organization' : 'Personal'}
         variables={data.variables}
         canCreate

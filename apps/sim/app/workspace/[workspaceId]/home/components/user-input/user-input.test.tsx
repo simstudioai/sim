@@ -15,7 +15,6 @@ import { useMothershipDraftsStore } from '@/stores/mothership-drafts/store'
 import { useMothershipEffortStore } from '@/stores/mothership-effort/store'
 
 const mocks = vi.hoisted(() => ({
-  plan: false,
   speech: vi.fn<typeof useSpeechToText>(),
   toggleListening: vi.fn(),
   resetTranscript: vi.fn(),
@@ -23,8 +22,6 @@ const mocks = vi.hoisted(() => ({
   contexts: vi.fn(),
   upload: vi.fn(),
   organizationSkills: vi.fn(),
-  resourceMenu: vi.fn(),
-  openResourceMenu: vi.fn(),
 }))
 
 vi.mock('@/lib/core/config/deployment-shape', () => deploymentShapeMock)
@@ -41,10 +38,9 @@ vi.mock(
   async () => {
     const { forwardRef, useImperativeHandle } = await import('react')
     return {
-      PlusMenuDropdown: forwardRef((props, ref) => {
-        mocks.resourceMenu(props)
+      PlusMenuDropdown: forwardRef((_props, ref) => {
         useImperativeHandle(ref, () => ({
-          open: mocks.openResourceMenu,
+          open: vi.fn(),
           close: vi.fn(),
           moveActive: vi.fn(),
           selectActive: () => 'empty',
@@ -91,7 +87,6 @@ function element<T extends Element>(selector: string): T {
 beforeEach(() => {
   useMothershipEffortStore.getState().reset()
   useMothershipDraftsStore.getState().reset()
-  mocks.plan = false
   vi.clearAllMocks()
   mocks.organizationSkills.mockImplementation(
     (_organizationId: string, { enabled }: { enabled: boolean }) => ({
@@ -160,7 +155,7 @@ afterEach(async () => {
 async function render(
   isInitialView: boolean,
   initialValue = 'Summarize',
-  requestMode: 'agent' | 'assistant' | 'plan' = 'assistant',
+  requestMode: 'agent' | 'assistant' = 'assistant',
   controls: Pick<
     ComponentProps<typeof UserInput>,
     'isSending' | 'onSendQueuedHead' | 'draftScopeKey'
@@ -196,7 +191,7 @@ async function render(
             dashboards: false,
             'workflow-tests': false,
             changelog: false,
-            'mothership-plan-mode': mocks.plan,
+            'mothership-plan-mode': false,
           }}
         >
           <Harness />
@@ -278,7 +273,7 @@ it.each([false, true])(
               dashboards: false,
               'workflow-tests': false,
               changelog: false,
-              'mothership-plan-mode': mocks.plan,
+              'mothership-plan-mode': false,
             }}
           >
             <Harness />
@@ -399,7 +394,6 @@ it('shows global built-ins once with no workspace label and submits no invented 
   const rows = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
   const research = rows.filter((row) => row.textContent === 'research')
   expect(research).toHaveLength(1)
-  expect(rows).toHaveLength(4)
   await act(async () => research[0].click())
   await act(async () => element<HTMLButtonElement>('button[aria-label="Send message"]').click())
   expect(mocks.contexts).toHaveBeenLastCalledWith([

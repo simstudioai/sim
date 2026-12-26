@@ -45,12 +45,10 @@ interface AccessRequestsSettingsProps {
 /** Every kind, then each kind the catalog can narrow to. */
 const CATALOG_KIND_OPTIONS: { value: 'all' | AccessRequestCatalogKind; label: string }[] = [
   { value: 'all', label: 'All access' },
-  ...(Object.entries(ACCESS_REQUEST_CATALOG_KINDS) as [AccessRequestCatalogKind, string][]).map(
-    ([value, label]) => ({
-      value,
-      label: `${label.charAt(0).toUpperCase()}${label.slice(1)}`,
-    })
-  ),
+  ...(Object.keys(ACCESS_REQUEST_CATALOG_KINDS) as AccessRequestCatalogKind[]).map((value) => ({
+    value,
+    label: ACCESS_REQUEST_CATALOG_KINDS[value],
+  })),
 ]
 
 export function AccessRequestsSettings({

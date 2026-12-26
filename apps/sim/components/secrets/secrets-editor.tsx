@@ -366,7 +366,8 @@ export interface SecretRowAccess {
 }
 
 interface SecretsEditorProps {
-  back?: { href: string }
+  /** Where Back goes; set, the editor is its own page titled Generic secrets. */
+  backHref?: string
   sectionLabel: string
   variables?: Record<string, string>
   canCreate: boolean
@@ -382,7 +383,7 @@ interface SecretsEditorProps {
 }
 
 export function SecretsEditor({
-  back,
+  backHref,
   sectionLabel,
   variables,
   canCreate: canCreateWorkspaceSecret,
@@ -962,10 +963,10 @@ export function SecretsEditor({
       <AutofillDecoy />
 
       <SettingsPanel
-        {...(back
+        {...(backHref
           ? {
               title: 'Generic secrets',
-              back: { onSelect: () => guard.guardBack(() => router.push(back.href)) },
+              back: { onSelect: () => guard.guardBack(() => router.push(backHref)) },
             }
           : { title: undefined, back: undefined })}
         scrollContainerRef={scrollContainerRef}

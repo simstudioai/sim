@@ -58,7 +58,7 @@ import { connectCredentialGroupInPopup } from '@/lib/credential-groups/oauth-pop
 import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { assistantActionKeys } from '@/hooks/queries/assistant-actions'
-import { clearRefusedHomeReads } from '@/hooks/queries/organization-home'
+import { refreshHomeReads } from '@/hooks/queries/organization-home'
 import { personalCredentialKeys } from '@/hooks/queries/personal-credentials'
 import { gleanImportKeys } from '@/hooks/queries/utils/glean-import-keys'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
@@ -186,11 +186,7 @@ export function useDisconnectPersonalOrganizationAccount() {
         params: { credentialId },
       }),
     onSuccess: async (_data, { organizationId }) => {
-      // The Home widgets' provider reads take up to 20s; the button doesn't wait for them.
-      clearRefusedHomeReads(queryClient, organizationHomeKeys.organization(organizationId))
-      void queryClient.invalidateQueries({
-        queryKey: organizationHomeKeys.organization(organizationId),
-      })
+      refreshHomeReads(queryClient, organizationHomeKeys.organization(organizationId))
       await Promise.all([
         resetOrganizationSearchAccess(queryClient, organizationId),
         queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
@@ -343,8 +339,7 @@ export function useUpdateOrganizationAccounts() {
  * widgets refetch without being awaited: their provider reads can take up to 20s.
  */
 export async function refreshConnectedAccounts(client: ReturnType<typeof useQueryClient>) {
-  clearRefusedHomeReads(client, organizationHomeKeys.all)
-  void client.invalidateQueries({ queryKey: organizationHomeKeys.all })
+  refreshHomeReads(client, organizationHomeKeys.all)
   await Promise.all([
     client.invalidateQueries({ queryKey: organizationAccountsKeys.all }),
     client.invalidateQueries({ queryKey: assistantActionKeys.permissions() }),

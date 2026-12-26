@@ -268,12 +268,16 @@ function findButton(text: string) {
 }
 
 /** The sign-in tab lists providers before showing one, so edits start here. */
-function openProvider(providerId: string) {
-  act(() =>
-    Array.from(container.querySelectorAll('button'))
-      .find((button) => button.textContent?.startsWith(providerId))
-      ?.click()
+function providerRow(providerId: string) {
+  return Array.from(container.querySelectorAll('button')).find((button) =>
+    button.textContent?.startsWith(providerId)
   )
+}
+
+function openProvider(providerId: string) {
+  const row = providerRow(providerId)
+  if (!row) throw new Error(`No "${providerId}" provider row`)
+  act(() => row.click())
 }
 
 /** A saved provider opens straight into its form. */
@@ -356,9 +360,8 @@ describe('SSO client secret preservation', () => {
       error: null,
     })
     renderSso('org-a')
-    startEditing()
+    expect(providerRow('provider-a')).toBeUndefined()
     expect(container.querySelector('#sso-client-secret')).toBeNull()
-    expect(findButton('Save')).toBeUndefined()
   })
 
   function secretInput() {

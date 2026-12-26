@@ -64,7 +64,7 @@ describe('native-dialog', () => {
 })
 
 describe('blob-download', () => {
-  const HOOK = 'apps/sim/app/workspace/[workspaceId]/w/hooks/use-export.ts'
+  const HOOK = 'apps/sim/app/workspace/[workspaceId]/w/hooks/use-export-workflow.ts'
 
   it('flags an anchor or JSX download of an object URL', () => {
     const source = [

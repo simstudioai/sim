@@ -5,7 +5,7 @@ import { Chip, ChipConfirmModal, ChipModalField, toast, useCopyToClipboard } fro
 import { Check, Link } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import { ShareDialog, ShareDialogAccess } from '@/components/share-dialog'
-import { GeneratedPasswordInput } from '@/components/ui'
+import { GeneratedPasswordInput } from '@/components/ui/generated-password-input'
 import type { ShareAuthType, ShareRecord } from '@/lib/api/contracts/public-shares'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { validateAllowlistEntry } from '@/lib/messaging/email/validation'

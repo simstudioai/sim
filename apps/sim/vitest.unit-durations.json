@@ -3213,7 +3213,6 @@
   "apps/sim/lib/workflows/code/source-mistakes.test.ts": 7.38,
   "apps/sim/lib/workflows/code/stored-canonical.test.ts": 2.23,
   "apps/sim/lib/workflows/comparison/compare.test.ts": 0.35,
-  "apps/sim/lib/workflows/comparison/format-description.test.ts": 0.16,
   "apps/sim/lib/workflows/comparison/normalize.test.ts": 0.03,
   "apps/sim/lib/workflows/comparison/overlay.test.ts": 1.01,
   "apps/sim/lib/workflows/comparison/redact.test.ts": 0.3,

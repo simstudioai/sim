@@ -503,9 +503,8 @@ async function run() {
   const teamOrg = await seedOrganization()
   const lead = await seedMember(teamOrg, 'owner', 'Maya Chen')
   const teammates: Member[] = []
-  const longTitle = 'Staff Engineer for Infrastructure Reliability and Developer Experience'
   const roster = [
-    ['Amara Cole', longTitle],
+    ['Amara Cole', 'Staff Engineer for Infrastructure Reliability and Developer Experience'],
     ['Ben Ortega', 'Design Lead'],
     ['Elena Park', 'Product Manager'],
     ['Felix Ward', 'Platform Lead'],

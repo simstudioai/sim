@@ -56,8 +56,6 @@ async function renderPausedMenu() {
         column={COLUMN}
         deleteLabel='Hide column'
         onOpenConfig={() => {}}
-        schemaLockedReason={PAUSED}
-        deleteLockedReason={PAUSED}
         editPausedReason={PAUSED}
         onInsertLeft={() => {}}
         onInsertRight={() => {}}

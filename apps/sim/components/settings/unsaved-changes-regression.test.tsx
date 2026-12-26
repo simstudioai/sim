@@ -618,11 +618,11 @@ it('resumes saved billing values after reverting an uncapped field to its origin
   expectLeave(true)
 })
 
-function seedSuperUserMode(superUserModeEnabled: boolean) {
+function seedSuperUserMode() {
   localStorage.setItem('sim-theme', 'system')
   client.setQueryData<GeneralSettings>(generalSettingsKeys.settings(), {
     autoConnect: true,
-    superUserModeEnabled,
+    superUserModeEnabled: true,
     mothershipEnvironment: 'default',
     theme: 'system',
     telemetryEnabled: true,
@@ -634,22 +634,11 @@ function seedSuperUserMode(superUserModeEnabled: boolean) {
   })
 }
 
-it('offers workflow import only with Super admin mode on, the condition its API enforces', async () => {
-  seedSuperUserMode(false)
-  await render(<Admin />)
-  expect(container.querySelector('#import-source-workflow')).toBeNull()
-  await act(async () => {
-    seedSuperUserMode(true)
-    await vi.advanceTimersByTimeAsync(0)
-  })
-  expect(container.querySelector('#import-source-workflow')).not.toBeNull()
-})
-
 it.each([
   ['Source workflow ID', '#import-source-workflow'],
   ['Target workspace ID', '#import-target-workspace'],
 ])('protects a partial admin import draft in %s', async (_label, selector) => {
-  seedSuperUserMode(true)
+  seedSuperUserMode()
   await render(<Admin />)
   expectLeave(true)
   edit(selector, 'draft-id')

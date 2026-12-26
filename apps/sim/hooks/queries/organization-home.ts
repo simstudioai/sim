@@ -101,15 +101,17 @@ const EMAIL_REFUSED = 1
 const CALENDAR_REFUSED = 2
 
 /**
- * Drops the cached refusals under `queryKey`. A refused widget is hidden, so its query has no
- * observer and an invalidation alone would neither refetch it nor clear the error: after a
- * connect or disconnect the widget would stay hidden until the cache expired.
+ * Refetches the Home reads under `queryKey` after a connect or disconnect, without waiting: the
+ * widgets' provider reads take up to 20s. Cached refusals are dropped first, because a refused
+ * widget is hidden, so its query has no observer and an invalidation alone would neither refetch
+ * it nor clear the error: the widget would stay hidden until the cache expired.
  */
-export function clearRefusedHomeReads(client: QueryClient, queryKey: QueryKey) {
+export function refreshHomeReads(client: QueryClient, queryKey: QueryKey) {
   client.removeQueries({
     queryKey,
     predicate: (query) => isRefusedReadError(query.state.error, { includeSignedOut: false }),
   })
+  void client.invalidateQueries({ queryKey })
 }
 
 function anyRefused(cache: QueryCache, queryKey: QueryKey, exact = false) {

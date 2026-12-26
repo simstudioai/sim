@@ -9,11 +9,8 @@ interface HomeFallbackProps {
 }
 
 /**
- * Suspense fallback for the home/Chat surface. `Home` reads the `?resource=`
- * URL param via nuqs (`useQueryState`, which uses `useSearchParams`
- * internally), so it must sit under a Suspense boundary. This renders the
- * surface background so a suspend never flashes a blank frame before the chat
- * mounts.
+ * The home/Chat surface's empty frame (its background and, with a header, its top bar) while the
+ * chat cannot mount yet: a Suspense fallback, or before a mode resolves.
  */
 export function HomeFallback({ header }: HomeFallbackProps) {
   return (

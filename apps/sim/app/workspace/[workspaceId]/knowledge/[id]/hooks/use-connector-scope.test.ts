@@ -23,7 +23,7 @@ vi.mock('@/app/workspace/[workspaceId]/providers/workspace-host-provider', () =>
   useOptionalWorkspaceHostContext: () => mocks.workspace,
 }))
 vi.mock('@/app/workspace/[workspaceId]/providers/workspace-permissions-context', () => ({
-  useOptionalWorkspacePermissionsContext: () => ({ userPermissions: { canAdmin: true } }),
+  useUserPermissionsContext: () => ({ canAdmin: true }),
 }))
 vi.mock('@/app/workspace/[workspaceId]/knowledge/[id]/components/connector-entitlements', () => ({
   hasWorkspaceMaxConnectorAccess: () => true,

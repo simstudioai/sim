@@ -119,12 +119,8 @@ async function run(): Promise<void> {
     stdio: 'inherit',
   })
   mkdirSync('dist/renderer', { recursive: true })
-  // One Geist build app-wide: the emcn copy, served under the names the auth-ui CSS references.
-  for (const [source, served] of [
-    ['geist.woff2', 'geist-variable.woff2'],
-    ['geist-mono.woff2', 'geist-mono-variable.woff2'],
-  ]) {
-    cpSync(resolve('../../packages/emcn/src/fonts', source), join('dist/renderer', served))
+  for (const font of ['geist-variable.woff2', 'geist-mono-variable.woff2']) {
+    cpSync(resolve('../../packages/auth-ui/src/assets', font), join('dist/renderer', font))
   }
   if (watch) {
     const { context } = await import('esbuild')

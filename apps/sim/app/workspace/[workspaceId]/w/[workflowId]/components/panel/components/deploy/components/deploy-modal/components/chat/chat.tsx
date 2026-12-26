@@ -18,7 +18,7 @@ import {
 import { ArrowUpRight, Check } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { GeneratedPasswordInput } from '@/components/ui'
+import { GeneratedPasswordInput } from '@/components/ui/generated-password-input'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { buildChatDeploymentUrl } from '@/lib/chat-deployments/urls'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'

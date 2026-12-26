@@ -9026,8 +9026,8 @@ export function SixtyfourIcon(props: SVGProps<SVGSVGElement>) {
 
 /**
  * The "sim" brand wordmark (v1.0 brand guide simLogotype paths — the same mark
- * the navbar/login header renders), inked with the theme-adaptive
- * `--text-primary`. Used as the icon for the Auto model option; the wide viewBox
+ * the navbar/login header renders), inked with `currentColor` so it takes the
+ * surrounding text colour. Used as the icon for the Auto model option; the wide viewBox
  * letterboxes itself inside square icon slots.
  */
 export function SimAutoIcon(props: SVGProps<SVGSVGElement>) {

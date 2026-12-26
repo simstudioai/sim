@@ -63,9 +63,14 @@ export function formatPreciseTime(value: Date | string | number): string {
   return preciseTimeFormat.format(new Date(value))
 }
 
+const hourFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric' })
+
 /** `6 AM`: an hour mark on a schedule rail, in the viewer's zone or the given `timeZone`. */
 export function formatHour(value: Date | string | number, timeZone?: string): string {
-  return new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric' }).format(new Date(value))
+  const format = timeZone
+    ? new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric' })
+    : hourFormat
+  return format.format(new Date(value))
 }
 
 /** `10:00 AM – 10:30 AM`: a span within one day, in the viewer's zone or the given `timeZone`. */
