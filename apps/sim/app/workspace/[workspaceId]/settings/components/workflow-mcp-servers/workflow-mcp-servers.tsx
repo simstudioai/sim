@@ -114,7 +114,7 @@ function ServerDetailView({
   isDeleting,
 }: ServerDetailViewProps) {
   const serverQuery = useWorkflowMcpServer(workspaceId, serverId)
-  const { isLoading, isFetching, error, refetch } = serverQuery
+  const { isLoading, error } = serverQuery
   const data = readableData(serverQuery)
   const deployedWorkflowsQuery = useDeployedWorkflows(workspaceId)
   const { isLoading: isLoadingWorkflows, error: deployedWorkflowsError } = deployedWorkflowsQuery
@@ -397,10 +397,7 @@ function ServerDetailView({
   if (!data) {
     return (
       <SettingsPanel back={{ onSelect: onBack }}>
-        <QueryLoadError
-          query={{ error, isFetching, refetch }}
-          fallback="Couldn't load server details"
-        />
+        <QueryLoadError query={serverQuery} fallback="Couldn't load server details" />
       </SettingsPanel>
     )
   }
@@ -456,12 +453,7 @@ function ServerDetailView({
             : []
         }
       >
-        {error && (
-          <QueryLoadError
-            query={{ error, isFetching, refetch }}
-            fallback="Couldn't load server details"
-          />
-        )}
+        {error && <QueryLoadError query={serverQuery} fallback="Couldn't load server details" />}
         {deployedWorkflowsError && (
           <QueryLoadError
             query={deployedWorkflowsQuery}
@@ -902,7 +894,7 @@ export function WorkflowMcpServers() {
   const { editPausedReason } = workspacePermissions
 
   const serversQuery = useWorkflowMcpServers(workspaceId)
-  const { isLoading, isFetching, error, refetch } = serversQuery
+  const { isLoading, error } = serversQuery
   const serversData = readableData(serversQuery)
   const servers = serversData ?? []
   const deployedWorkflowsQuery = useDeployedWorkflows(workspaceId)
@@ -1025,16 +1017,9 @@ export function WorkflowMcpServers() {
         }}
         actions={actions}
       >
-        {error && (
-          <QueryLoadError
-            query={{ error, isFetching, refetch }}
-            fallback="Couldn't load MCP servers"
-          />
-        )}
-        {!serversData || isLoading ? null : showNoResults ? (
-          <EmptyLine>No matching servers</EmptyLine>
-        ) : (
-          <SettingsList empty='No published servers yet'>
+        {error && <QueryLoadError query={serversQuery} fallback="Couldn't load MCP servers" />}
+        {!serversData || isLoading ? null : (
+          <SettingsList empty={showNoResults ? 'No matching servers' : 'No published servers yet'}>
             {filteredServers.map((server) => {
               const count = server.toolCount || 0
               return (

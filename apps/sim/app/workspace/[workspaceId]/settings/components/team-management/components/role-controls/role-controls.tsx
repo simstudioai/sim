@@ -89,7 +89,10 @@ export function OrganizationRoleControl({
       onChange={(role) =>
         updateMember
           .mutateAsync({ orgId: organizationId, userId: member.userId, role: role as OrgRole })
-          .catch((error) => logger.error('Failed to update member role', { error }))
+          .catch((error) => {
+            logger.error('Failed to update member role', { error })
+            toastError("Couldn't change the role", error)
+          })
       }
       aria-label='Organization role'
     />
@@ -212,7 +215,10 @@ export function WorkspaceRoleControl({
             organizationId,
             updates: [{ userId, permissions: permission as PermissionType }],
           })
-          .catch((error) => logger.error('Failed to update workspace permission', { error }))
+          .catch((error) => {
+            logger.error('Failed to update workspace permission', { error })
+            toastError("Couldn't change the role", error)
+          })
       }
       aria-label={`Role in ${access.workspaceName}`}
     />
@@ -258,7 +264,10 @@ export function InvitationRoleControl({
             invitationId: invitation.id,
             role: next as OrgRole,
           })
-          .catch((error) => logger.error('Failed to update invitation role', { error }))
+          .catch((error) => {
+            logger.error('Failed to update invitation role', { error })
+            toastError("Couldn't change the role", error)
+          })
       }
       aria-label='Invited role'
     />
@@ -293,18 +302,70 @@ export function InvitationGrantControl({
             invitationId,
             grants: [{ workspaceId: grant.workspaceId, permission: permission as PermissionType }],
           })
-          .catch((error) => logger.error('Failed to update invitation grant', { error }))
+          .catch((error) => {
+            logger.error('Failed to update invitation grant', { error })
+            toastError("Couldn't change the role", error)
+          })
       }
       aria-label='Invited role'
     />
   )
 }
 
-interface PendingInvitationRemoval {
+interface InvitationTarget {
   invitationId: string
   email: string
-  workspaceId?: string
 }
+
+interface InvitationActionsConfig<T extends InvitationTarget> {
+  resend: (target: T) => Promise<unknown>
+  resending: boolean
+  revoke: (target: T) => Promise<unknown>
+  /** Follows the person's email in the confirmation: what revoking takes away. */
+  revokedText: string
+}
+
+/** The Resend and Revoke row actions both invitation lists share, plus Revoke's confirm dialog. */
+function useInvitationActions<T extends InvitationTarget>({
+  resend,
+  resending,
+  revoke,
+  revokedText,
+}: InvitationActionsConfig<T>) {
+  const [pending, setPending] = useState<T | null>(null)
+  const actions = (target: T): RowAction[] => [
+    {
+      label: 'Resend invite',
+      icon: Send,
+      primary: true,
+      disabled: resending,
+      onSelect: () =>
+        resend(target).catch((error) => {
+          logger.error('Failed to resend invitation', { error })
+          toastError("Couldn't resend invite", error)
+        }),
+    },
+    deleteAction(() => setPending(target), { label: 'Revoke invite' }),
+  ]
+  const dialog = (
+    <ChipConfirmModal
+      open={pending !== null}
+      onOpenChange={(open) => {
+        if (!open) setPending(null)
+      }}
+      title='Revoke invite'
+      text={['The invite for ', { text: pending?.email ?? 'this person', bold: true }, revokedText]}
+      confirm={{
+        label: 'Revoke',
+        pendingLabel: 'Revoking…',
+        onClick: () => pending && revoke(pending),
+      }}
+    />
+  )
+  return { actions, dialog }
+}
+
+const REVOKED_INVITATION_TEXT = ' is revoked. The link in their email stops working'
 
 /**
  * Resend (the row's primary) and withdraw for one workspace's grant of an invitation, as row
@@ -315,98 +376,39 @@ interface PendingInvitationRemoval {
 export function useWorkspaceInvitationActions(organizationId: string | null) {
   const resendInvitation = useResendWorkspaceInvitation()
   const withdrawInvitation = useCancelWorkspaceInvitation()
-  const [pending, setPending] = useState<PendingInvitationRemoval | null>(null)
-  const actions = (invitationId: string, workspaceId: string, email: string): RowAction[] => [
-    {
-      label: 'Resend invite',
-      icon: Send,
-      primary: true,
-      disabled: resendInvitation.isPending,
-      onSelect: () =>
-        resendInvitation.mutateAsync({ invitationId, workspaceId }).catch((error) => {
-          logger.error('Failed to resend invitation', { error })
-          toastError("Couldn't resend invite", error)
-        }),
-    },
-    deleteAction(() => setPending({ invitationId, workspaceId, email }), {
-      label: 'Revoke invite',
-    }),
-  ]
-  const dialog = (
-    <ChipConfirmModal
-      open={pending !== null}
-      onOpenChange={(open) => {
-        if (!open) setPending(null)
-      }}
-      title='Revoke invite'
-      text={[
-        'The invite for ',
-        { text: pending?.email ?? 'this person', bold: true },
-        organizationId
-          ? ' to this workspace is revoked'
-          : ' is revoked. The link in their email stops working',
-      ]}
-      confirm={{
-        label: 'Revoke',
-        pendingLabel: 'Revoking…',
-        onClick: () =>
-          pending?.workspaceId &&
-          withdrawInvitation.mutateAsync({
-            invitationId: pending.invitationId,
-            workspaceId: pending.workspaceId,
-            organizationId,
-          }),
-      }}
-    />
-  )
-  return { actions, dialog }
+  const invitationActions = useInvitationActions<InvitationTarget & { workspaceId: string }>({
+    resend: ({ invitationId, workspaceId }) =>
+      resendInvitation.mutateAsync({ invitationId, workspaceId }),
+    resending: resendInvitation.isPending,
+    revoke: ({ invitationId, workspaceId }) =>
+      withdrawInvitation.mutateAsync({ invitationId, workspaceId, organizationId }),
+    revokedText: organizationId ? ' to this workspace is revoked' : REVOKED_INVITATION_TEXT,
+  })
+  return {
+    actions: (invitationId: string, workspaceId: string, email: string) =>
+      invitationActions.actions({ invitationId, workspaceId, email }),
+    dialog: invitationActions.dialog,
+  }
 }
 
 /**
- * Resend (the row's primary) and revoke for an organization invitation, as row actions, plus the confirm dialog Revoke
- * opens (render `dialog` once beside the list).
+ * Resend (the row's primary) and revoke for an organization invitation, as row actions, plus the
+ * confirm dialog Revoke opens (render `dialog` once beside the list).
  */
 export function useOrganizationInvitationActions(organizationId: string) {
   const resendInvitation = useResendInvitation()
   const cancelInvitation = useCancelInvitation()
-  const [pending, setPending] = useState<PendingInvitationRemoval | null>(null)
-  const actions = (invitationId: string, email: string): RowAction[] => [
-    {
-      label: 'Resend invite',
-      icon: Send,
-      primary: true,
-      disabled: resendInvitation.isPending,
-      onSelect: () =>
-        resendInvitation.mutateAsync({ invitationId, orgId: organizationId }).catch((error) => {
-          logger.error('Failed to resend invitation', { error })
-          toastError("Couldn't resend invite", error)
-        }),
-    },
-    deleteAction(() => setPending({ invitationId, email }), { label: 'Revoke invite' }),
-  ]
-  const dialog = (
-    <ChipConfirmModal
-      open={pending !== null}
-      onOpenChange={(open) => {
-        if (!open) setPending(null)
-      }}
-      title='Revoke invite'
-      text={[
-        'The invite for ',
-        { text: pending?.email ?? 'this person', bold: true },
-        ' is revoked. The link in their email stops working',
-      ]}
-      confirm={{
-        label: 'Revoke',
-        pendingLabel: 'Revoking…',
-        onClick: () =>
-          pending &&
-          cancelInvitation.mutateAsync({
-            invitationId: pending.invitationId,
-            orgId: organizationId,
-          }),
-      }}
-    />
-  )
-  return { actions, dialog }
+  const invitationActions = useInvitationActions<InvitationTarget>({
+    resend: ({ invitationId }) =>
+      resendInvitation.mutateAsync({ invitationId, orgId: organizationId }),
+    resending: resendInvitation.isPending,
+    revoke: ({ invitationId }) =>
+      cancelInvitation.mutateAsync({ invitationId, orgId: organizationId }),
+    revokedText: REVOKED_INVITATION_TEXT,
+  })
+  return {
+    actions: (invitationId: string, email: string) =>
+      invitationActions.actions({ invitationId, email }),
+    dialog: invitationActions.dialog,
+  }
 }

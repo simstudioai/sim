@@ -8,11 +8,20 @@ import {
   ChipDropdown,
   ChipInput,
   ChipModalField,
-  Plus,
   Switch,
   toast,
 } from '@sim/emcn'
-import { ArrowDown, ArrowUp, Ban, Circle, Key, LogIn, ShieldCheck, Upload } from '@sim/emcn/icons'
+import {
+  ArrowDown,
+  ArrowUp,
+  Ban,
+  Circle,
+  Key,
+  LogIn,
+  Plus,
+  ShieldCheck,
+  Upload,
+} from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'

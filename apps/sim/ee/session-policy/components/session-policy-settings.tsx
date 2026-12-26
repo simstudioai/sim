@@ -4,7 +4,11 @@ import { useState } from 'react'
 import { ChipConfirmModal, ChipInput, toast } from '@sim/emcn'
 import { LogOut } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
-import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import {
+  saveDiscardActions,
+  type SaveDiscardActionsConfig,
+} from '@/components/settings/save-discard-actions'
+import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -27,6 +31,24 @@ import {
 
 interface SessionPolicySettingsProps {
   organizationId: string
+}
+
+/** The page's header actions; with no `onRevoke` (the policy is still loading) revoking is disabled. */
+function sessionPolicyActions(
+  save: SaveDiscardActionsConfig,
+  onRevoke?: () => void
+): SettingsAction[] {
+  return [
+    {
+      id: 'revoke-sessions',
+      label: 'Sign out all members',
+      icon: LogOut,
+      destructive: true,
+      disabled: !onRevoke,
+      onSelect: onRevoke ?? (() => undefined),
+    },
+    ...saveDiscardActions(save),
+  ]
 }
 
 interface HourFieldProps {
@@ -137,21 +159,15 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
     )
   }
 
-  const actions = [
+  const actions = sessionPolicyActions(
     {
-      id: 'revoke-sessions',
-      label: 'Sign out all members',
-      icon: LogOut,
-      destructive: true,
-      onSelect: () => setShowRevokeConfirm(true),
-    },
-    ...saveDiscardActions({
       dirty: hasChanges,
       saving: updatePolicy.isPending,
       onSave: handleSave,
       onDiscard: handleDiscard,
-    }),
-  ]
+    },
+    () => setShowRevokeConfirm(true)
+  )
 
   const entitled = !billingEnabled || initialData.isEnterprise
 
@@ -198,38 +214,24 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
 
 export function SessionPolicySettings({ organizationId }: SessionPolicySettingsProps) {
   const policy = useOrganizationSessionPolicy(organizationId)
-  const { error, isLoading, isFetching, refetch } = policy
+  const { error, isLoading } = policy
   const data = readableData(policy)
 
   if (isLoading) {
     return (
       <SettingsPanel
-        actions={[
-          {
-            id: 'revoke-sessions',
-            label: 'Sign out all members',
-            icon: LogOut,
-            destructive: true,
-            disabled: true,
-            onSelect: () => undefined,
-          },
-          ...saveDiscardActions({
-            dirty: false,
-            saving: false,
-            saveDisabled: true,
-            onSave: () => undefined,
-            onDiscard: () => undefined,
-          }),
-        ]}
+        actions={sessionPolicyActions({
+          dirty: false,
+          saving: false,
+          onSave: () => undefined,
+          onDiscard: () => undefined,
+        })}
       />
     )
   }
 
   const errorState = error && (
-    <QueryLoadError
-      query={{ error, isFetching, refetch }}
-      fallback="Couldn't load session policy"
-    />
+    <QueryLoadError query={policy} fallback="Couldn't load session policy" />
   )
 
   if (!data) {

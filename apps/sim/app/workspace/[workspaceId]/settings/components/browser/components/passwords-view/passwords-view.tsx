@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
-import { ActivityRow, ChipConfirmModal, EmptyLine } from '@sim/emcn'
+import { ActivityRow, ChipConfirmModal } from '@sim/emcn'
 import { Trash, Upload } from '@sim/emcn/icons'
 import { BrowserCredentialIcon } from '@/components/browser-credential-icon'
 import { BrowserImportDialog } from '@/components/browser-import/browser-import-dialog'
@@ -101,21 +101,19 @@ export function PasswordsView({
             : []),
         ]}
       >
-        {filtered.length === 0 && credentials.length > 0 ? (
-          <EmptyLine>No matching passwords</EmptyLine>
-        ) : (
-          <SettingsList empty='No saved passwords yet'>
-            {filtered.map((credential) => (
-              <ActivityRow
-                key={credential.id}
-                leading={<BrowserCredentialIcon icon={credential.icon} />}
-                title={siteLabel(credential.origin)}
-                detail={credential.username || 'No username'}
-                onOpen={() => subview.open(credential.id)}
-              />
-            ))}
-          </SettingsList>
-        )}
+        <SettingsList
+          empty={credentials.length > 0 ? 'No matching passwords' : 'No saved passwords yet'}
+        >
+          {filtered.map((credential) => (
+            <ActivityRow
+              key={credential.id}
+              leading={<BrowserCredentialIcon icon={credential.icon} />}
+              title={siteLabel(credential.origin)}
+              detail={credential.username || 'No username'}
+              onOpen={() => subview.open(credential.id)}
+            />
+          ))}
+        </SettingsList>
         {/* Deleting a password drops its agent sign-in too, so the list reloads with them. */}
         <SiteChoices key={credentials.length} />
       </SettingsPanel>

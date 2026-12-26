@@ -59,7 +59,6 @@ interface SearchRequestsPanelProps {
 export function SearchRequestsPanel({ organizationId }: SearchRequestsPanelProps) {
   const { window, searchGroup, setState } = useUsageWindow()
   const requests = useOrganizationSearchRequests(organizationId, window, searchGroup)
-  const { error, isError, isFetching, refetch } = requests
   const data = readableData(requests)
 
   return (
@@ -73,11 +72,8 @@ export function SearchRequestsPanel({ organizationId }: SearchRequestsPanelProps
           onChange={(value) => void setState({ searchGroup: value })}
           aria-label='Group search requests by'
         />
-        {isError && (
-          <QueryLoadError
-            query={{ error, isFetching, refetch }}
-            fallback="Couldn't load Search requests"
-          />
+        {requests.isError && (
+          <QueryLoadError query={requests} fallback="Couldn't load Search requests" />
         )}
         {!data ? null : data.rows.length === 0 ? (
           <EmptyLine>No Search requests in this period</EmptyLine>

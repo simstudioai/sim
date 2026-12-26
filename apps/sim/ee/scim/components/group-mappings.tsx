@@ -141,7 +141,7 @@ interface GroupMappingsProps {
 
 export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
   const mappings = useScimGroupMappings(organizationId, active)
-  const { isLoading, error, isFetching, refetch } = mappings
+  const { isLoading, error } = mappings
   const groups = readableData(mappings)
   const deleteMapping = useDeleteScimGroupMapping()
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null)
@@ -198,12 +198,7 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
   return (
     <>
       <SettingsSection label='Group mappings'>
-        {error && (
-          <QueryLoadError
-            query={{ error, isFetching, refetch }}
-            fallback="Couldn't load directory groups"
-          />
-        )}
+        {error && <QueryLoadError query={mappings} fallback="Couldn't load directory groups" />}
         {body}
       </SettingsSection>
       <ChipConfirmModal

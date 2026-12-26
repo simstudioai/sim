@@ -274,12 +274,10 @@ interface DynamicProviderModelsProps extends PermissionEditorControls {
 
 function DynamicProviderModels({ provider, workspaceId, ...controls }: DynamicProviderModelsProps) {
   const models = useProviderModels(provider, workspaceId)
-  const { isPending, error, isFetching, refetch } = models
+  const { isPending, error } = models
   const data = readableData(models)
   const items = useMemo(() => (data?.models ?? []).map((id) => ({ id, label: id })), [data?.models])
-  const errorState = error && (
-    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load models" />
-  )
+  const errorState = error && <QueryLoadError query={models} fallback="Couldn't load models" />
   if (!data && !isPending) return errorState
   return (
     <>

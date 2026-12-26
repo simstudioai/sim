@@ -30,6 +30,12 @@ export type OrganizationAccountProviderChoice =
   | { kind: 'oauth'; provider: CredentialGroupProvider }
   | { kind: 'mcp'; connectorId: ManagedMcpConnectorId }
 
+/** A managed MCP connector's list name, marking the ones members connect with their own account. */
+export function managedMcpConnectorLabel(connectorId: ManagedMcpConnectorId): string {
+  const { name } = MANAGED_MCP_CONNECTORS[connectorId]
+  return connectorId === 'hubspot' || connectorId === 'zoom' ? `${name} (member access)` : name
+}
+
 /** A choice the catalog offers; an import-only connector can be removed here but never added. */
 export type OrganizationAccountProviderAddChoice =
   | Exclude<OrganizationAccountProviderChoice, { kind: 'mcp' }>
@@ -72,10 +78,7 @@ export function OrganizationAccountProviderCatalog({
           )
       )
       .map((connectorId) => ({
-        name:
-          connectorId === 'hubspot' || connectorId === 'zoom'
-            ? `${MANAGED_MCP_CONNECTORS[connectorId].name} (member access)`
-            : MANAGED_MCP_CONNECTORS[connectorId].name,
+        name: managedMcpConnectorLabel(connectorId),
         icon: getManagedMcpConnectorIcon(connectorId),
         choice: { kind: 'mcp', connectorId } as const,
       })),

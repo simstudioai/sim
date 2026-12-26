@@ -71,7 +71,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
   /** Kept as it was asked, since the counts change while the dialog closes. */
   const [toRemind, setToRemind] = useState(0)
   const loadBlocked = isBlockingQueryError(adoption)
-  const data = loadBlocked ? undefined : adoption.data
+  const data = readableData(adoption)
   const loadError = adoption.error && (
     <QueryLoadError query={adoption} fallback="Couldn't load the Glean import" />
   )

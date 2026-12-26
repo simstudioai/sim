@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { ChipConfirmModal, EmptyLine } from '@sim/emcn'
+import { ChipConfirmModal } from '@sim/emcn'
 import { UserPlus } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
@@ -19,6 +19,7 @@ import {
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { RowAction } from '@/components/settings/settings-row-actions'
+import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import type { WorkspacePermission } from '@/lib/api/contracts/workspaces'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
@@ -194,14 +195,12 @@ export function Teammates() {
     )
   }, [teammates, searchTerm])
 
-  const showNoResults = filteredTeammates.length === 0
-
   const handleRoleChange = (teammate: Teammate, role: WorkspacePermission) => {
     if (!teammate.userId || role === teammate.role) return
-    updatePermissions.mutate({
-      workspaceId,
-      updates: [{ userId: teammate.userId, permissions: role }],
-    })
+    updatePermissions.mutate(
+      { workspaceId, updates: [{ userId: teammate.userId, permissions: role }] },
+      { onError: (error) => toastError("Couldn't change the role", error) }
+    )
   }
 
   return (
@@ -235,10 +234,8 @@ export function Teammates() {
         {invitationsQuery.error && (
           <QueryLoadError query={invitationsQuery} fallback="Couldn't load teammates" />
         )}
-        {permissionsLoading || !permissions ? null : showNoResults && searchTerm.trim() ? (
-          <EmptyLine>No matching teammates</EmptyLine>
-        ) : (
-          <SettingsList empty='No teammates yet'>
+        {permissionsLoading || !permissions ? null : (
+          <SettingsList empty={searchTerm.trim() ? 'No matching teammates' : 'No teammates yet'}>
             {filteredTeammates.map((teammate) => {
               const lockReason = teammate.isPending
                 ? null

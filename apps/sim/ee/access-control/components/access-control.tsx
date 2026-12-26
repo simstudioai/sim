@@ -48,12 +48,7 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
   const workspaceId = typeof params?.workspaceId === 'string' ? params.workspaceId : undefined
 
   const groupsQuery = usePermissionGroups(organizationId, !!organizationId && isOrganizationAdmin)
-  const {
-    isPending: groupsLoading,
-    error: groupsError,
-    isFetching: groupsFetching,
-    refetch: refetchGroups,
-  } = groupsQuery
+  const { isPending: groupsLoading, error: groupsError } = groupsQuery
   const permissionGroupsData = readableData(groupsQuery)
   const permissionGroups = permissionGroupsData?.groups ?? []
 
@@ -156,7 +151,7 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
 
   const groupsErrorState = groupsError ? (
     <QueryLoadError
-      query={{ error: groupsError, isFetching: groupsFetching, refetch: refetchGroups }}
+      query={groupsQuery}
       fallback={
         permissionGroupsData === undefined
           ? "Couldn't load permission groups"
@@ -208,27 +203,29 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
     <>
       <SettingsPanel search={listSearch} actions={listActions}>
         {groupsErrorState}
-        {searchTerm && filteredGroups.length === 0 ? (
-          <EmptyLine>No matching groups</EmptyLine>
-        ) : (
-          <SettingsList empty='No permission groups yet'>
-            {filteredGroups.map((group) => (
-              <ActivityRow
-                key={group.id}
-                title={group.name}
-                detail={
-                  group.isDefault
-                    ? 'Workspaces no other group lists, and account settings'
-                    : `${group.workspaces.length} workspace${
-                        group.workspaces.length === 1 ? '' : 's'
-                      }`
-                }
-                textMetadata={group.isDefault ? <Badge>Default</Badge> : undefined}
-                onOpen={() => openGroupDetail(group.id)}
-              />
-            ))}
-          </SettingsList>
-        )}
+        <SettingsList
+          empty={
+            searchTerm && filteredGroups.length === 0
+              ? 'No matching groups'
+              : 'No permission groups yet'
+          }
+        >
+          {filteredGroups.map((group) => (
+            <ActivityRow
+              key={group.id}
+              title={group.name}
+              detail={
+                group.isDefault
+                  ? 'Workspaces no other group lists, and account settings'
+                  : `${group.workspaces.length} workspace${
+                      group.workspaces.length === 1 ? '' : 's'
+                    }`
+              }
+              textMetadata={group.isDefault ? <Badge>Default</Badge> : undefined}
+              onOpen={() => openGroupDetail(group.id)}
+            />
+          ))}
+        </SettingsList>
       </SettingsPanel>
 
       <ChipModal

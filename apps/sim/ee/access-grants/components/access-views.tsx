@@ -110,11 +110,11 @@ export function MemberAccess({
   const data = readableData(access)
   const member = data?.member
   const query = search.trim().toLowerCase()
-  /** Personal grants that do not apply here, which the grants above leave out. */
   const personalGrantsBlocked = isBlockingQueryError(personalGrants)
-  const otherPersonalGrants = (
-    (personalGrantsBlocked ? undefined : personalGrants.data) ?? []
-  ).filter((grant) => !data?.grants.some((applied) => applied.grantId === grant.id))
+  /** Personal grants that do not apply here, which the grants above leave out. */
+  const otherPersonalGrants = (readableData(personalGrants) ?? []).filter(
+    (grant) => !data?.grants.some((applied) => applied.grantId === grant.id)
+  )
   const rows = (data?.settings ?? [])
     .map((setting) => ({ ...setting, ...describeSetting(setting.key, setting.value) }))
     .filter((setting) => setting.label.toLowerCase().includes(query))

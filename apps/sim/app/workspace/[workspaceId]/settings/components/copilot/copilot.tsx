@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { QueryLoadError } from '@/components/resource-states'
@@ -25,7 +24,7 @@ const logger = createLogger('CopilotSettings')
  */
 export function Copilot() {
   const copilotKeys = useCopilotKeys()
-  const { error, isFetching, refetch } = copilotKeys
+  const { error } = copilotKeys
   const data = readableData(copilotKeys)
   const keys = useMemo(
     () => (data ?? []).map((key) => ({ ...key, name: key.name || 'Unnamed key' })),
@@ -80,18 +79,11 @@ export function Copilot() {
         }}
         actions={actions}
       >
-        {error && (
-          <QueryLoadError
-            query={{ error, isFetching, refetch }}
-            fallback="Couldn't load Chat keys"
-          />
-        )}
-        {!data ? null : showNoResults ? (
-          <EmptyLine>No matching Chat keys</EmptyLine>
-        ) : (
+        {error && <QueryLoadError query={copilotKeys} fallback="Couldn't load Chat keys" />}
+        {data && (
           <KeysList
             noun='Chat key'
-            empty='No Chat keys yet'
+            empty={showNoResults ? 'No matching Chat keys' : 'No Chat keys yet'}
             keys={filteredKeys}
             onRevoke={async (key) => {
               try {

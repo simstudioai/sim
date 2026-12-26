@@ -51,6 +51,16 @@ const ForkSyncDetailView = dynamic(
 /** Explains a disabled lineage action whose target workspace the viewer cannot open. */
 const NO_ACCESS_TOOLTIP = "You don't have access to this workspace"
 
+/** The row action for a linked workspace the viewer cannot open. */
+const NO_ACCESS_OPEN_ACTION: RowAction = {
+  label: 'Open workspace',
+  icon: ArrowUpRight,
+  primary: true,
+  onSelect: () => undefined,
+  disabled: true,
+  disabledReason: NO_ACCESS_TOOLTIP,
+}
+
 /** Lineage partner names by id (the parent + this workspace's forks), for the Activity view. */
 function lineagePartnerNames(
   parent: ForkLineageNodeApi | null,
@@ -306,48 +316,34 @@ export function Forks() {
                         onSelect: () => setConfirmUnlink({ id: parent.id, name: parent.name }),
                         ...paused,
                       },
-                      {
-                        label: 'Open workspace',
-                        icon: ArrowUpRight,
-                        primary: true,
-                        onSelect: () => undefined,
-                        disabled: true,
-                        disabledReason: NO_ACCESS_TOOLTIP,
-                      },
+                      NO_ACCESS_OPEN_ACTION,
                     ])
                   )}
                 </SettingsList>
               )}
-              {searchTerm.trim() && filteredForks.length === 0 ? (
-                <EmptyLine>No matching forks</EmptyLine>
-              ) : (
-                <SettingsList title='Forks' empty='No forks yet'>
-                  {filteredForks.map((fork) => {
-                    const disconnect: RowAction = {
-                      label: 'Disconnect',
-                      icon: Unlink,
-                      destructive: true,
-                      onSelect: () => setConfirmUnlink({ id: fork.id, name: fork.name }),
-                      ...paused,
-                    }
-                    return fork.viewerAccessible
-                      ? forkListRow(fork.id, fork.name, [disconnect], () =>
-                          openForkWorkspace(fork.id)
-                        )
-                      : forkListRow(fork.id, fork.name, [
-                          disconnect,
-                          {
-                            label: 'Open workspace',
-                            icon: ArrowUpRight,
-                            primary: true,
-                            onSelect: () => undefined,
-                            disabled: true,
-                            disabledReason: NO_ACCESS_TOOLTIP,
-                          },
-                        ])
-                  })}
-                </SettingsList>
-              )}
+              <SettingsList
+                title='Forks'
+                empty={
+                  searchTerm.trim() && filteredForks.length === 0
+                    ? 'No matching forks'
+                    : 'No forks yet'
+                }
+              >
+                {filteredForks.map((fork) => {
+                  const disconnect: RowAction = {
+                    label: 'Disconnect',
+                    icon: Unlink,
+                    destructive: true,
+                    onSelect: () => setConfirmUnlink({ id: fork.id, name: fork.name }),
+                    ...paused,
+                  }
+                  return fork.viewerAccessible
+                    ? forkListRow(fork.id, fork.name, [disconnect], () =>
+                        openForkWorkspace(fork.id)
+                      )
+                    : forkListRow(fork.id, fork.name, [disconnect, NO_ACCESS_OPEN_ACTION])
+                })}
+              </SettingsList>
               {/* Only this workspace's own value: a placeholder from the previous workspace
                   would show, and on click write, another lineage's policy. */}
               {lineageData && !lineage.isPlaceholderData && (

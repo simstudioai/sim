@@ -50,12 +50,6 @@ export const serverTabUrlKeys = {
 /** `group-id` deep-links the Access Control settings tab to a permission group's detail. */
 export const groupIdParam = { key: 'group-id' } as const
 
-/** Active view inside a credential-group detail page. */
-export const credentialGroupTabParam = {
-  key: 'credential-group-tab',
-  parser: parseAsStringLiteral(['details', 'people', 'access'] as const).withDefault('details'),
-} as const
-
 /**
  * Filters the account types offered inside a credential group's detail view. Separate from the
  * settings-wide search so filtering the picker does not follow the user back out to the list of

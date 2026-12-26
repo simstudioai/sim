@@ -70,7 +70,7 @@ export function TeamManagement({
     useSearchFilterValue(memberQuery, SEARCH_DEBOUNCE_MS).trim()
   )
   const rosterBlocked = isBlockingQueryError(rosterQuery)
-  const roster = rosterBlocked ? undefined : rosterQuery.data
+  const roster = readableData(rosterQuery)
   const {
     isLoading: isLoadingRoster,
     error: rosterError,
@@ -107,12 +107,6 @@ export function TeamManagement({
     enabled: billingEnabled && adminOrOwner,
   })
   const organizationBillingData = readableData(organizationBillingQuery)
-  const {
-    isLoading: isOrgBillingLoading,
-    error: organizationBillingError,
-    isFetchedAfterMount: isOrganizationBillingFetchedAfterMount,
-    isFetching: isOrganizationBillingFetching,
-  } = organizationBillingQuery
 
   const transferOwnershipMutation = useTransferOwnership()
   const openBillingPortal = useOpenBillingPortal()
@@ -268,28 +262,24 @@ export function TeamManagement({
         {orgError && (
           <QueryLoadError query={organizationQuery} fallback="Couldn't load organization" />
         )}
-        {billingEnabled && adminOrOwner && organizationBillingError && (
+        {showsSeats && organizationBillingQuery.error && (
           <QueryLoadError
             query={organizationBillingQuery}
             fallback="Couldn't load seat information"
           />
         )}
-        {showsSeats &&
-          ((organizationBillingError ||
-            (isOrganizationBillingFetching && isOrganizationBillingFetchedAfterMount)) &&
-          organizationBillingData === undefined ? null : (
-            <SeatsSection
-              usage={{
-                billingHref,
-                subscription: orgSubscription,
-                isLoadingSubscription: isOrgBillingLoading,
-                totalSeats,
-                usedSeats,
-                pendingSeats,
-                seatsAreBaseline: organizationBillingData?.data?.seatCapKind === 'baseline',
-              }}
-            />
-          ))}
+        {showsSeats && organizationBillingData !== undefined && (
+          <SeatsSection
+            usage={{
+              billingHref,
+              subscription: orgSubscription,
+              totalSeats,
+              usedSeats,
+              pendingSeats,
+              seatsAreBaseline: organizationBillingData.data?.seatCapKind === 'baseline',
+            }}
+          />
+        )}
 
         {rosterError && (rosterBlocked || !rosterQuery.isFetchNextPageError) && (
           <QueryLoadError query={rosterQuery} fallback="Couldn't load organization members" />

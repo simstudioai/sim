@@ -40,7 +40,7 @@ export function Inbox() {
   const workspaceId = params.workspaceId as string
 
   const inboxConfig = useInboxConfig(workspaceId)
-  const { isLoading, error, isFetching, refetch } = inboxConfig
+  const { isLoading, error } = inboxConfig
   const config = readableData(inboxConfig)
   const [{ status: statusFilter, search: searchTerm }, setInboxFilters] = useQueryStates(
     inboxTaskParsers,
@@ -63,10 +63,7 @@ export function Inbox() {
   }
 
   const loadError = error && (
-    <QueryLoadError
-      query={{ error, isFetching, refetch }}
-      fallback="Couldn't load Sim Mailer settings"
-    />
+    <QueryLoadError query={inboxConfig} fallback="Couldn't load Sim Mailer settings" />
   )
 
   if (error && config === undefined) {

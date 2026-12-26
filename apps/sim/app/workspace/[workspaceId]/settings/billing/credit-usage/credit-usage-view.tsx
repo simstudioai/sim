@@ -11,7 +11,7 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { UsageLogPeriod } from '@/lib/api/contracts/user'
 import { formatApportionedCreditCost, formatCreditsLabel } from '@/lib/billing/credits/conversion'
 import { BILLING_USAGE_LOG_SOURCE_LABELS } from '@/lib/billing/usage-sources'
@@ -80,19 +80,9 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
     startDate: period === 'custom' ? startDate || undefined : undefined,
     endDate: period === 'custom' ? endDate || undefined : undefined,
   })
-  const {
-    error,
-    isLoading,
-    isFetching,
-    isPlaceholderData,
-    hasNextPage,
-    isFetchingNextPage,
-    isFetchNextPageError,
-    fetchNextPage,
-    refetch,
-  } = usageLogs
+  const { error, isLoading, isPlaceholderData, isFetchNextPageError } = usageLogs
   const loadBlocked = isBlockingQueryError(usageLogs)
-  const data = loadBlocked ? undefined : usageLogs.data
+  const data = readableData(usageLogs)
 
   const logs = data?.pages.flatMap((page) => page.logs) ?? []
   const totalCredits = data?.pages[0]?.summary.totalCredits
@@ -142,10 +132,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
       </SettingsSection>
 
       {error && (loadBlocked || !isFetchNextPageError) && (
-        <QueryLoadError
-          query={{ error, isFetching, refetch }}
-          fallback="Couldn't load credit usage"
-        />
+        <QueryLoadError query={usageLogs} fallback="Couldn't load credit usage" />
       )}
       {isLoading || loadBlocked ? null : (
         <div
@@ -170,14 +157,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
               emptyState={<EmptyLine>No credit usage in this period</EmptyLine>}
             />
           </SettingsSection>
-          <SettingsListPagination
-            hasNextPage={hasNextPage}
-            isFetchingNextPage={isFetchingNextPage}
-            isFetchNextPageError={isFetchNextPageError}
-            error={error}
-            fetchNextPage={fetchNextPage}
-            fallback="Couldn't load more credit usage"
-          />
+          <SettingsListPagination {...usageLogs} fallback="Couldn't load more credit usage" />
         </div>
       )}
     </SettingsPanel>

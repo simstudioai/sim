@@ -55,18 +55,13 @@ interface ActivityListProps {
 
 function ActivityList({ organizationId, active, actions }: ActivityListProps) {
   const activity = useScimActivity(organizationId, active)
-  const { isLoading, error, isFetching, refetch } = activity
+  const { isLoading, error } = activity
   const entries = readableData(activity)
   if (isLoading) return null
 
   return (
     <SettingsSection label='Recent requests' actions={actions}>
-      {error && (
-        <QueryLoadError
-          query={{ error, isFetching, refetch }}
-          fallback="Couldn't load directory activity"
-        />
-      )}
+      {error && <QueryLoadError query={activity} fallback="Couldn't load directory activity" />}
       {entries && (
         <ActivityLog
           entries={entries.map((entry: ScimActivityEntry) => {
@@ -284,7 +279,7 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
   /** The deployment flag also allows activation to wait until older app instances are drained. */
   const available = features.scim
   const scim = useScimConnection(organizationId, available && active)
-  const { isLoading, error, isFetching, refetch } = scim
+  const { isLoading, error } = scim
   const data = readableData(scim)
   const configure = useConfigureScimConnection()
   const navigationBlocked = useSettingsDirtyStore((state) => state.navigationBlocked)
@@ -292,10 +287,7 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
   if (!available || isLoading) return null
 
   const errorState = error && (
-    <QueryLoadError
-      query={{ error, isFetching, refetch }}
-      fallback="Couldn't load directory provisioning settings"
-    />
+    <QueryLoadError query={scim} fallback="Couldn't load directory provisioning settings" />
   )
 
   if (!data) return errorState

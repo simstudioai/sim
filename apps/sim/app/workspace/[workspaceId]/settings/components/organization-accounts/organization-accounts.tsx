@@ -8,7 +8,7 @@ import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { PersonalOrganizationAccount } from '@/lib/api/contracts/organization-accounts'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
@@ -66,7 +66,7 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
   const [pendingDisconnectId, setPendingDisconnectId] = useState<string | null>(null)
 
   const loadBlocked = isBlockingQueryError(accounts)
-  const data = loadBlocked ? undefined : accounts.data
+  const data = readableData(accounts)
   const list = data?.pages.flatMap((page) => page.accounts) ?? []
   const pendingDisconnect =
     list.find((account) => account.credentialId === pendingDisconnectId) ?? null
@@ -122,14 +122,7 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
                 })}
               </SettingsList>
             ))}
-            <SettingsListPagination
-              hasNextPage={accounts.hasNextPage}
-              isFetchingNextPage={accounts.isFetchingNextPage}
-              isFetchNextPageError={accounts.isFetchNextPageError}
-              error={accounts.error}
-              fetchNextPage={accounts.fetchNextPage}
-              fallback={LOAD_ERROR}
-            />
+            <SettingsListPagination {...accounts} fallback={LOAD_ERROR} />
           </>
         )}
       </SettingsPanel>

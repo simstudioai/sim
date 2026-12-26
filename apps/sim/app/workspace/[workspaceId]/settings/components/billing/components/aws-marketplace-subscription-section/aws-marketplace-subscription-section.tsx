@@ -1,5 +1,6 @@
 'use client'
 
+import { Fragment } from 'react'
 import { Badge } from '@sim/emcn'
 import { formatCount, formatDate } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
@@ -26,11 +27,11 @@ export function AwsMarketplaceSubscriptionSection({
   label = 'AWS Marketplace subscription',
 }: AwsMarketplaceSubscriptionSectionProps) {
   const licensesQuery = useAwsMarketplaceLicenses(organizationId)
-  const { error, isFetching, refetch } = licensesQuery
+  const { error } = licensesQuery
   const licenses = readableData(licensesQuery)
   const errorState = error && (
     <QueryLoadError
-      query={{ error, isFetching, refetch }}
+      query={licensesQuery}
       fallback="Couldn't load your AWS Marketplace subscription"
     />
   )
@@ -62,7 +63,7 @@ export function AwsMarketplaceSubscriptionSection({
             },
           ]
           return (
-            <div key={license.id} className='flex flex-col gap-6'>
+            <Fragment key={license.id}>
               <SettingsRow label='Status'>
                 <Badge variant={badge.variant}>{badge.label}</Badge>
               </SettingsRow>
@@ -71,7 +72,7 @@ export function AwsMarketplaceSubscriptionSection({
                   <span className='text-sm text-[var(--text-primary)]'>{row.value}</span>
                 </SettingsRow>
               ))}
-            </div>
+            </Fragment>
           )
         })}
       </SettingsSection>

@@ -1,6 +1,6 @@
 'use client'
 
-import { ActivityRow, Badge, EmptyLine } from '@sim/emcn'
+import { ActivityRow, Badge } from '@sim/emcn'
 import { Database, Plus } from '@sim/emcn/icons'
 import { formatDay } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
@@ -8,7 +8,7 @@ import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { ListedDataDrain } from '@/lib/api/contracts/data-drains'
 import {
   dataDrainCreateParam,
@@ -36,9 +36,9 @@ function drainStatus(drain: ListedDataDrain) {
 
 export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) {
   const drainsQuery = useDataDrains(organizationId)
-  const { isPending, error, isFetching, refetch } = drainsQuery
+  const { isPending, error } = drainsQuery
   const loadBlocked = isBlockingQueryError(drainsQuery)
-  const drains = loadBlocked ? undefined : drainsQuery.data
+  const drains = readableData(drainsQuery)
 
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const drainView = useSettingsSubview({
@@ -94,7 +94,7 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
   }
 
   const loadError = error && (
-    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load data drains" />
+    <QueryLoadError query={drainsQuery} fallback="Couldn't load data drains" />
   )
 
   return (
@@ -107,32 +107,34 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
       }}
     >
       {!loadBlocked && loadError}
-      {drains && query && filteredDrains.length === 0 ? (
-        <EmptyLine>No matching data drains</EmptyLine>
-      ) : (
-        <SettingsList
-          empty={isPending ? undefined : 'No data drains yet'}
-          status={loadBlocked ? loadError : undefined}
-        >
-          {filteredDrains.map((drain) => (
-            <ActivityRow
-              key={drain.id}
-              leading={<Database />}
-              title={drain.name}
-              detail={
-                <>
-                  {`${SOURCE_LABELS[drain.source]} → ${DESTINATION_LABELS[drain.destinationType]} · ${CADENCE_LABELS[drain.scheduleCadence]} · `}
-                  <span suppressHydrationWarning>
-                    {drain.lastRunAt ? `Last run ${formatDay(drain.lastRunAt)}` : 'Never run'}
-                  </span>
-                </>
-              }
-              textMetadata={drainStatus(drain)}
-              onOpen={() => drainView.open(drain.id)}
-            />
-          ))}
-        </SettingsList>
-      )}
+      <SettingsList
+        empty={
+          drains && query && filteredDrains.length === 0
+            ? 'No matching data drains'
+            : isPending
+              ? undefined
+              : 'No data drains yet'
+        }
+        status={loadBlocked ? loadError : undefined}
+      >
+        {filteredDrains.map((drain) => (
+          <ActivityRow
+            key={drain.id}
+            leading={<Database />}
+            title={drain.name}
+            detail={
+              <>
+                {`${SOURCE_LABELS[drain.source]} → ${DESTINATION_LABELS[drain.destinationType]} · ${CADENCE_LABELS[drain.scheduleCadence]} · `}
+                <span suppressHydrationWarning>
+                  {drain.lastRunAt ? `Last run ${formatDay(drain.lastRunAt)}` : 'Never run'}
+                </span>
+              </>
+            }
+            textMetadata={drainStatus(drain)}
+            onOpen={() => drainView.open(drain.id)}
+          />
+        ))}
+      </SettingsList>
     </SettingsPanel>
   )
 }

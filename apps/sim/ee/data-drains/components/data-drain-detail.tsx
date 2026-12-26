@@ -139,63 +139,61 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
   return (
     <>
       <SettingsPanel back={{ onSelect: onBack }} title={drain.name} actions={actions}>
-        <div className='flex flex-col gap-6'>
-          <SettingsSection label='Status'>
-            <SettingsRow label='Enabled' htmlFor='data-drain-enabled'>
-              <Switch
-                id='data-drain-enabled'
-                checked={drain.enabled}
-                onCheckedChange={handleToggleEnabled}
-                disabled={updateDrain.isPending}
-              />
-            </SettingsRow>
-          </SettingsSection>
+        <SettingsSection label='Status'>
+          <SettingsRow label='Enabled' htmlFor='data-drain-enabled'>
+            <Switch
+              id='data-drain-enabled'
+              checked={drain.enabled}
+              onCheckedChange={handleToggleEnabled}
+              disabled={updateDrain.isPending}
+            />
+          </SettingsRow>
+        </SettingsSection>
 
-          <SettingsSection label='Schedule'>
-            <SettingsField label='Source'>{SOURCE_LABELS[drain.source]}</SettingsField>
-            <SettingsField label='Cadence'>{CADENCE_LABELS[drain.scheduleCadence]}</SettingsField>
-            <SettingsField label='Last run'>
-              {drain.lastRunAt ? formatDateTime(new Date(drain.lastRunAt)) : 'Never'}
+        <SettingsSection label='Schedule'>
+          <SettingsField label='Source'>{SOURCE_LABELS[drain.source]}</SettingsField>
+          <SettingsField label='Cadence'>{CADENCE_LABELS[drain.scheduleCadence]}</SettingsField>
+          <SettingsField label='Last run'>
+            {drain.lastRunAt ? formatDateTime(new Date(drain.lastRunAt)) : 'Never'}
+          </SettingsField>
+          <SettingsField label='Last success'>
+            {drain.lastSuccessAt ? formatDateTime(new Date(drain.lastSuccessAt)) : 'Never'}
+          </SettingsField>
+        </SettingsSection>
+
+        <SettingsSection label='Destination'>
+          <SettingsField label='Type'>{DESTINATION_LABELS[drain.destinationType]}</SettingsField>
+          {Object.entries(drain.destinationConfig).map(([key, value]) => (
+            <SettingsField key={key} label={humanizeConfigKey(key)} breakAll>
+              {formatConfigValue(value)}
             </SettingsField>
-            <SettingsField label='Last success'>
-              {drain.lastSuccessAt ? formatDateTime(new Date(drain.lastSuccessAt)) : 'Never'}
-            </SettingsField>
-          </SettingsSection>
+          ))}
+        </SettingsSection>
 
-          <SettingsSection label='Destination'>
-            <SettingsField label='Type'>{DESTINATION_LABELS[drain.destinationType]}</SettingsField>
-            {Object.entries(drain.destinationConfig).map(([key, value]) => (
-              <SettingsField key={key} label={humanizeConfigKey(key)} breakAll>
-                {formatConfigValue(value)}
-              </SettingsField>
-            ))}
+        {runsQuery.error && (
+          <QueryLoadError query={runsQuery} fallback="Couldn't load recent runs" />
+        )}
+        {runs && (
+          <SettingsSection label='Recent runs'>
+            <ActivityLog
+              entries={runs.map((run) => ({
+                id: run.id,
+                timestamp: formatDateTime(new Date(run.startedAt)),
+                event: (
+                  <Badge variant={RUN_STATUS_VARIANT[run.status]} dot>
+                    {RUN_STATUS_LABELS[run.status]}
+                  </Badge>
+                ),
+                description: RUN_TRIGGER_LABELS[run.trigger],
+                actor: `${formatCount(run.rowsExported)} rows · ${formatFileSize(run.bytesWritten)}`,
+                details: run.error ? (
+                  <span className='break-words text-[var(--text-error)]'>{run.error}</span>
+                ) : undefined,
+              }))}
+              emptyState={<EmptyLine>No runs yet</EmptyLine>}
+            />
           </SettingsSection>
-
-          {runsQuery.error && (
-            <QueryLoadError query={runsQuery} fallback="Couldn't load recent runs" />
-          )}
-          {runs && (
-            <SettingsSection label='Recent runs'>
-              <ActivityLog
-                entries={runs.map((run) => ({
-                  id: run.id,
-                  timestamp: formatDateTime(new Date(run.startedAt)),
-                  event: (
-                    <Badge variant={RUN_STATUS_VARIANT[run.status]} dot>
-                      {RUN_STATUS_LABELS[run.status]}
-                    </Badge>
-                  ),
-                  description: RUN_TRIGGER_LABELS[run.trigger],
-                  actor: `${formatCount(run.rowsExported)} rows · ${formatFileSize(run.bytesWritten)}`,
-                  details: run.error ? (
-                    <span className='break-words text-[var(--text-error)]'>{run.error}</span>
-                  ) : undefined,
-                }))}
-                emptyState={<EmptyLine>No runs yet</EmptyLine>}
-              />
-            </SettingsSection>
-          )}
-        </div>
+        )}
       </SettingsPanel>
 
       <ChipConfirmModal

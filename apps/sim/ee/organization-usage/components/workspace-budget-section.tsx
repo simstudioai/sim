@@ -2,9 +2,9 @@
 
 import { type ReactNode, useState } from 'react'
 import { Chip } from '@sim/emcn'
-import { ResourceLoadError } from '@/components/resource-states'
+import { type LoadErrorQuery, QueryLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { WorkspaceBudgetData } from '@/lib/api/contracts/workspace-budgets'
 import { WorkspaceBudgetMeter } from '@/ee/organization-usage/components/workspace-budget-meter'
 import { WorkspaceBudgetModal } from '@/ee/organization-usage/components/workspace-budget-modal'
@@ -22,7 +22,7 @@ export function WorkspaceBudgetSection({
 }: WorkspaceBudgetSectionProps) {
   const [modalOpen, setModalOpen] = useState(false)
   const budgetQuery = useOrganizationWorkspaceBudget(organizationId, workspaceId)
-  const { error, isError, isFetching, refetch } = budgetQuery
+  const { error, isError } = budgetQuery
   const data = readableData(budgetQuery)
 
   /**
@@ -48,8 +48,7 @@ export function WorkspaceBudgetSection({
         }
         budget={data}
         error={isError ? error : null}
-        isRetrying={isFetching}
-        onRetry={() => void refetch()}
+        query={budgetQuery}
       />
       <WorkspaceBudgetModal
         open={modalOpen}
@@ -67,59 +66,33 @@ interface BudgetSectionProps {
   /** Set, edit or request a higher budget, by who is looking. */
   action?: ReactNode
   budget: WorkspaceBudgetData | undefined
+  /** Shown as the load notice while set. */
   error: unknown
-  isRetrying: boolean
-  onRetry: () => void
+  /** The budget read, retried from the load notice. */
+  query: LoadErrorQuery
 }
 
 /**
  * The one workspace budget row: credits used of the monthly budget as a figure and a meter, its
  * reset date, and the viewer's action. Teammates, Insights and Workspace people all render it.
  */
-export function BudgetSection({
-  label,
-  action,
-  budget,
-  error,
-  isRetrying,
-  onRetry,
-}: BudgetSectionProps) {
+export function BudgetSection({ label, action, budget, error, query }: BudgetSectionProps) {
   return (
     <SettingsSection label={label} actions={action}>
-      <BudgetBody budget={budget} error={error} isRetrying={isRetrying} onRetry={onRetry} />
-    </SettingsSection>
-  )
-}
-
-function BudgetBody({
-  budget,
-  error,
-  isRetrying,
-  onRetry,
-}: Omit<BudgetSectionProps, 'label' | 'action'>) {
-  if (!budget) {
-    return error ? (
-      <ResourceLoadError
-        message={getUserFacingErrorMessage(error, "Couldn't load the budget")}
-        isRetrying={isRetrying}
-        onRetry={onRetry}
-      />
-    ) : null
-  }
-  return (
-    <div className='flex flex-col gap-3'>
-      {error ? (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(error, "Couldn't refresh the budget")}
-          isRetrying={isRetrying}
-          onRetry={onRetry}
-        />
-      ) : null}
-      {budget.creditLimit === null ? (
-        <span className='text-caption text-[var(--text-muted)]'>No budget</span>
+      {!budget ? (
+        error ? (
+          <QueryLoadError query={query} fallback="Couldn't load the budget" />
+        ) : null
       ) : (
-        <WorkspaceBudgetMeter budget={{ ...budget, creditLimit: budget.creditLimit }} />
+        <div className='flex flex-col gap-3'>
+          {error ? <QueryLoadError query={query} fallback="Couldn't refresh the budget" /> : null}
+          {budget.creditLimit === null ? (
+            <span className='text-caption text-[var(--text-muted)]'>No budget</span>
+          ) : (
+            <WorkspaceBudgetMeter budget={{ ...budget, creditLimit: budget.creditLimit }} />
+          )}
+        </div>
       )}
-    </div>
+    </SettingsSection>
   )
 }

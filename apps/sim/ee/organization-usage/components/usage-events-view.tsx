@@ -8,7 +8,7 @@ import { SettingsListPagination } from '@/components/settings/settings-list-pagi
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { OrganizationUsageEvent } from '@/lib/api/contracts/organization-usage'
 import { formatApportionedCreditCost } from '@/lib/billing/credits/conversion'
 import {
@@ -46,16 +46,14 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
   const {
     error,
     isLoading,
-    isFetching,
     isPlaceholderData,
     hasNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
     fetchNextPage,
-    refetch,
   } = usageEvents
   const loadBlocked = isBlockingQueryError(usageEvents)
-  const data = loadBlocked ? undefined : usageEvents.data
+  const data = readableData(usageEvents)
 
   const events = data?.pages.flatMap((page) => page.events) ?? []
 
@@ -65,10 +63,7 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
       title='Usage events'
     >
       {error && (loadBlocked || !isFetchNextPageError) && (
-        <QueryLoadError
-          query={{ error, isFetching, refetch }}
-          fallback="Couldn't load usage events"
-        />
+        <QueryLoadError query={usageEvents} fallback="Couldn't load usage events" />
       )}
       {isLoading || loadBlocked ? null : (
         <div

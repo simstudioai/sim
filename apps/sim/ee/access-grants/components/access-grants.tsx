@@ -1,6 +1,5 @@
 'use client'
 
-import { EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
@@ -145,13 +144,11 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
       {grants.isError && <QueryLoadError query={grants} fallback="Couldn't load grants" />}
       {loadedGrants && (
         <>
-          {query && matching.length === 0 ? (
-            <EmptyLine>No matching grants</EmptyLine>
-          ) : (
-            <SettingsList empty='No grants yet'>
-              {matching.map((grant) => grantRow(grant, openGrant))}
-            </SettingsList>
-          )}
+          <SettingsList
+            empty={query && matching.length === 0 ? 'No matching grants' : 'No grants yet'}
+          >
+            {matching.map((grant) => grantRow(grant, openGrant))}
+          </SettingsList>
           <SettingsSection label='Check access'>
             <SettingsRow label='Member'>
               <MemberPicker organizationId={organizationId} selected={null} onChange={viewMember} />

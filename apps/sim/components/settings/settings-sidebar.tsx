@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useRef } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import {
   Chip,
   chipContentIconClass,
@@ -22,7 +22,6 @@ import {
 } from '@/components/settings/navigation'
 import { SettingsIntentLink } from '@/components/settings/settings-intent-link'
 import { usePendingSettingsSelection } from '@/components/settings/use-pending-settings-selection'
-import { useScrollActiveIntoView } from '@/components/settings/use-scroll-active-into-view'
 import { APP_ENTRY_PATH, LANDING_HREF } from '@/lib/navigation/paths'
 import { popSettingsReturnUrl } from '@/lib/navigation/settings-return'
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
@@ -93,7 +92,12 @@ export function SettingsSidebar<SectionKey extends string>({
     enabled: !isCollapsed,
   })
 
-  useScrollActiveIntoView(scrollContainerRef, selectedSection)
+  // A short window scrolls the nav: the open section must never sit under its fade.
+  useEffect(() => {
+    scrollContainerRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [selectedSection])
 
   /** Inside the app sidebar, under its top row; the standalone shell has no row above. */
   const inAppSidebar = plane === 'workspace' || plane === 'organization'

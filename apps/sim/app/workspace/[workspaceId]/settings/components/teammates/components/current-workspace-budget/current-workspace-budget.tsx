@@ -24,9 +24,10 @@ export function CurrentWorkspaceBudget({ workspaceId }: CurrentWorkspaceBudgetPr
   const { hosted } = useDeploymentShape()
   /** Only a workspace's admins can request a higher budget, so only they discover it. */
   const { hasAdminRole: canAdmin } = useUserPermissionsContext()
-  const { data, error, isError, isFetching, refetch } = useWorkspaceBudget(workspaceId, {
+  const budgetQuery = useWorkspaceBudget(workspaceId, {
     enabled: hosted,
   })
+  const { data, error, isError } = budgetQuery
   if (!hosted) return null
   if (data ? data.creditLimit === null : !isError) return null
 
@@ -43,8 +44,7 @@ export function CurrentWorkspaceBudget({ workspaceId }: CurrentWorkspaceBudgetPr
       }
       budget={data}
       error={isError ? error : null}
-      isRetrying={isFetching}
-      onRetry={() => void refetch()}
+      query={budgetQuery}
     />
   )
 }

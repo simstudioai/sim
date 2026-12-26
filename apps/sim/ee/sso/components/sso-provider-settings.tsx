@@ -606,7 +606,7 @@ export function SsoProviderSettings({
           <SettingsPanel tabs={tabs} actions={formActions} />
         ))}
 
-      <fieldset disabled={configureSSOMutation.isPending} className='flex min-w-0 flex-col gap-6'>
+      <fieldset disabled={configureSSOMutation.isPending} className='contents'>
         <SettingsSection label='Identity provider'>
           <SettingsRow label='Provider type'>
             <div className='w-45'>

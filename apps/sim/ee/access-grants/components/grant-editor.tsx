@@ -16,8 +16,6 @@ import {
   ChipModalHeader,
   ChipTextarea,
   EmptyLine,
-  FieldError,
-  Label,
   SearchField,
   Switch,
   toast,
@@ -29,6 +27,7 @@ import { formatCount } from '@sim/utils/formatting'
 import { EndDateField } from '@/components/access-grants/end-date-field'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsField } from '@/components/settings/settings-field'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -43,7 +42,11 @@ import {
 } from '@/lib/access-grants/constants'
 import { describeEnd, hasEnded } from '@/lib/access-grants/end-date'
 import { toastError } from '@/lib/api/client/error-toast'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
@@ -439,9 +442,7 @@ function GrantForm({
   }
 
   const grantMembersBlocked = isBlockingQueryError(grantMembers)
-  const people: StagedPerson[] = grant
-    ? ((grantMembersBlocked ? undefined : grantMembers.data?.members) ?? [])
-    : staged
+  const people: StagedPerson[] = grant ? (readableData(grantMembers)?.members ?? []) : staged
   const endDateInvalid = endDateFor?.endsAt ? hasEnded(endDateFor.endsAt) : false
 
   return (
@@ -471,22 +472,19 @@ function GrantForm({
         ]}
       >
         <SettingsSection label='Details'>
-          <div className='flex flex-col gap-2'>
-            <Label htmlFor='grant-name' className='leading-5'>
-              Name
-            </Label>
+          <SettingsField
+            label='Name'
+            htmlFor='grant-name'
+            error={draft.name !== '' && !name ? 'Name is required' : undefined}
+          >
             <ChipInput
               id='grant-name'
               value={draft.name}
               onChange={(event) => update({ name: event.target.value })}
               maxLength={ACCESS_GRANT_NAME_MAX_LENGTH}
             />
-            {draft.name !== '' && !name && <FieldError>Name is required</FieldError>}
-          </div>
-          <div className='flex flex-col gap-2'>
-            <Label htmlFor='grant-reason' className='leading-5'>
-              Reason
-            </Label>
+          </SettingsField>
+          <SettingsField label='Reason' htmlFor='grant-reason'>
             <ChipTextarea
               id='grant-reason'
               value={draft.reason}
@@ -494,15 +492,16 @@ function GrantForm({
               maxLength={1000}
               rows={2}
             />
-          </div>
-          <div className='flex flex-col gap-2'>
-            <Label asChild className='leading-5'>
-              <span>
+          </SettingsField>
+          <SettingsField
+            label={
+              <>
                 Ends<span className='ml-1 text-[var(--text-muted)]'>(optional)</span>
-              </span>
-            </Label>
+              </>
+            }
+          >
             <EndDateField value={draft.endsAt} onChange={(endsAt) => update({ endsAt })} />
-          </div>
+          </SettingsField>
         </SettingsSection>
 
         <div className='flex flex-col gap-2'>
