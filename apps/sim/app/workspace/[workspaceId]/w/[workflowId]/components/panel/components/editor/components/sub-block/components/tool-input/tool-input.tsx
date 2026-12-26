@@ -1286,7 +1286,7 @@ export const ToolInput = memo(function ToolInput({
     }
     if (canUseMcpTools) {
       actionItems.push({
-        label: 'Add MCP server',
+        label: 'Add MCP connection',
         value: 'action-add-mcp',
         icon: McpIcon,
         onSelect: () => {
