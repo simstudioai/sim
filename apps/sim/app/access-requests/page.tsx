@@ -17,6 +17,7 @@ import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { AuthShell } from '@/app/(auth)/components'
 import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
+import AccessRequestsLoading from '@/app/access-requests/loading'
 
 export const metadata: Metadata = {
   title: 'Access requests',
@@ -84,7 +85,7 @@ export default async function AccessRequestsPage({ searchParams }: AccessRequest
       <SettingsHeaderProvider>
         <SettingsHeaderShell meta={toSettingsHeaderMeta(meta)}>
           <SettingsSectionProvider section='requests' meta={meta}>
-            <Suspense fallback={null}>
+            <Suspense fallback={<AccessRequestsLoading />}>
               <AccessRequestsSettings
                 scope={{ kind: 'organization', organizationId: params.organizationId }}
                 reviewOrganizationId={access.isAdmin ? params.organizationId : undefined}

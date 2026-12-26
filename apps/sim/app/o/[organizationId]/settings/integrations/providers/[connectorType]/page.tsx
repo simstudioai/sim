@@ -9,6 +9,7 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 import { authorizeOrganizationSettingsSection } from '@/lib/settings/application/organization-section-access'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { serializeOrganizationPeople } from '@/app/o/[organizationId]/settings/components/integrations/search-params'
+import OrganizationProviderLoading from '@/app/o/[organizationId]/settings/integrations/providers/[connectorType]/loading'
 import { OrganizationProviderDetail } from '@/app/o/[organizationId]/settings/integrations/providers/[connectorType]/provider-detail'
 
 interface OrganizationProviderPageProps {
@@ -70,7 +71,7 @@ export default async function OrganizationProviderPage({
     )
   }
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<OrganizationProviderLoading />}>
       <OrganizationProviderDetail connectorType={connectorType} />
     </Suspense>
   )
