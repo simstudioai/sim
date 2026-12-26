@@ -9,6 +9,7 @@
   "apps/sim/app/api/cron/run-data-drains/route.ts": ["data-drains"],
   "apps/sim/app/api/cron/scim-reconcile/route.ts": ["scim"],
   "apps/sim/app/api/knowledge/sim-search/index/route.ts": ["sim-search"],
+  "apps/sim/app/api/knowledge/sim-search/integrations/accounts/route.ts": ["sim-search"],
   "apps/sim/app/api/knowledge/sim-search/integrations/route.ts": ["sim-search"],
   "apps/sim/app/api/knowledge/sim-search/personal-integrations/route.ts": ["sim-search"],
   "apps/sim/app/api/knowledge/sim-search/prepare/route.ts": ["sim-search"],

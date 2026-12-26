@@ -60,6 +60,7 @@ import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { assistantActionKeys } from '@/hooks/queries/assistant-actions'
 import { personalCredentialKeys } from '@/hooks/queries/personal-credentials'
 import { gleanImportKeys } from '@/hooks/queries/utils/glean-import-keys'
+import { invalidateDisconnectedAccounts } from '@/hooks/queries/utils/invalidate-disconnected-accounts'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { mcpKeys } from '@/hooks/queries/utils/mcp-keys'
 import {
@@ -184,20 +185,7 @@ export function useDisconnectPersonalOrganizationAccount() {
         params: { credentialId },
       }),
     onSuccess: async (_data, { organizationId }) => {
-      await Promise.all([
-        resetOrganizationSearchAccess(queryClient, organizationId),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: personalSearchIntegrationKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.personal() }),
-        queryClient.invalidateQueries({
-          queryKey: gleanImportKeys.organization(organizationId),
-        }),
-      ])
+      await invalidateDisconnectedAccounts(queryClient, organizationId)
       router.refresh()
     },
   })

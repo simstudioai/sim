@@ -41,11 +41,20 @@ import {
   listOrganizationSearchApprovals,
   lockOrganizationSearchApproval,
 } from '@/lib/knowledge/search/integration-policy'
-import { supportsLiveSearchMode } from '@/lib/knowledge/search/live-provider-catalog'
+import {
+  isLiveSearchProviderId,
+  supportsLiveSearchMode,
+} from '@/lib/knowledge/search/live-provider-catalog'
+import { evictMcpServerConnections } from '@/lib/mcp/connection-pool'
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { getConnectorMeta } from '@/connectors/registry'
+import {
+  countSourceAccountPeople,
+  type DisconnectedSourceAccounts,
+  disconnectSourceAccounts,
+} from '@/ee/sim-search/lib/source-accounts'
 import {
   addOrganizationSearchMcpProvider,
   prepareSearchMcpProvider,
@@ -58,7 +67,31 @@ interface ApproveSearchIntegrationInput extends SearchIntegrationInput {
   connectorType: string
   approved: boolean
   policy?: LiveSearchPolicy
+  /** Also disconnects everyone's account for a source being removed. */
+  disconnectAccounts?: boolean
 }
+
+/** How many people have connected a source, shown before an administrator removes it. */
+export const readSearchIntegrationAccounts = defineAuthorizedKnowledgeUseCase({
+  operation: knowledgeOperations.readSearchIntegrationAccounts,
+  resolveContext: ({ input }: { input: SearchIntegrationInput & { connectorType: string } }) =>
+    resolveKnowledgeOwnerContext({ organizationId: input.organizationId }),
+  async execute({ input, context, principal }) {
+    if (!context.organizationId)
+      throw new OrchestrationError('validation', 'Organization is required')
+    if (!isLiveSearchProviderId(input.connectorType))
+      throw new OrchestrationError('validation', 'This integration is not supported by Sim Search')
+    const [people, withheld] = await Promise.all([
+      countSourceAccountPeople(context.organizationId, input.connectorType),
+      isOrganizationCapabilityWithheld(
+        context.organizationId,
+        resolvePrincipalSubjectUserId(principal) ?? null,
+        'integrations.manage'
+      ),
+    ])
+    return { people, canDisconnect: !withheld }
+  },
+})
 
 export const listSearchIntegrations = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.listSearchIntegrations,
@@ -200,6 +233,11 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
     if (!source) {
       throw new OrchestrationError('validation', 'This integration is not supported by Sim Search')
     }
+    if (input.approved && input.disconnectAccounts)
+      throw new OrchestrationError(
+        'validation',
+        'Accounts can be disconnected only when removing a source'
+      )
     if (
       input.approved &&
       !(await isSearchProviderEnabled(input.connectorType, {
@@ -217,8 +255,8 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
         : liveSearchMemberAccountProvider(input.connectorType)
       : null
     const mcpProvider = input.approved ? liveSearchMcpConnector(input.connectorType) : null
-    if (memberProvider || mcpProvider) {
-      /** permission-group-enforced: integrations.manage — adding sign-in is part of this explicit source action. */
+    if (memberProvider || mcpProvider || input.disconnectAccounts) {
+      /** permission-group-enforced: integrations.manage: adding sign-in or disconnecting accounts is part of this explicit source action. */
       if (
         await isOrganizationCapabilityWithheld(
           context.organizationId,
@@ -227,6 +265,8 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
         )
       )
         refuseCapability('integrations.manage')
+    }
+    if (memberProvider || mcpProvider) {
       if (
         !(await isScopedCredentialGroupsAvailable({
           kind: 'organization',
@@ -292,6 +332,7 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
       ? await prepareSearchMcpProvider(context.organizationId, mcpProvider)
       : null
     let memberAccounts: { groupId: string; changed: boolean } | undefined
+    let disconnected: DisconnectedSourceAccounts | undefined
     const changed = await db.transaction(async (tx) => {
       await lockOrganizationSearchApproval(tx, context.organizationId!)
       /** Slack sign-in belongs to Slack setup (bot install or admin verification), not approval. */
@@ -328,18 +369,22 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
             metadata: sql`jsonb_set(COALESCE(${organization.metadata}::jsonb, '{}'::jsonb), '{liveSearchPolicies}', COALESCE(${organization.metadata}::jsonb->'liveSearchPolicies', '{}'::jsonb) || jsonb_build_object(${input.connectorType}::text, ${JSON.stringify(policy)}::jsonb))::json`,
           })
           .where(eq(organization.id, context.organizationId!))
-      return saveApproval(tx)
+      const saved = await saveApproval(tx)
+      if (input.disconnectAccounts)
+        disconnected = await disconnectSourceAccounts(tx, organizationId, source[0])
+      return saved
     })
     return {
       connectorType: input.connectorType,
       approved: input.approved,
       changed: changed.length > 0 || Boolean(policy) || Boolean(memberAccounts?.changed),
       memberAccounts,
+      disconnected,
       ...(policy ? { policy } : {}),
     }
   },
-  projectAudit: ({ context, result }) =>
-    result.changed
+  projectAudit: ({ context, result }) => [
+    ...(result.changed
       ? [
           {
             action: AuditAction.ORGANIZATION_UPDATED,
@@ -363,5 +408,35 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
               ]
             : []),
         ]
-      : [],
+      : []),
+    ...(
+      [
+        [AuditAction.CREDENTIAL_UPDATED, result.disconnected?.revokedIds ?? []],
+        [AuditAction.CREDENTIAL_DELETED, result.disconnected?.deletedIds ?? []],
+      ] as const
+    ).flatMap(([action, credentialIds]) =>
+      credentialIds.length
+        ? [
+            {
+              action,
+              resourceType: AuditResourceType.ORGANIZATION,
+              resourceId: context.organizationId,
+              description: `Disconnected every ${result.connectorType} account members connected`,
+              metadata: {
+                connectorType: result.connectorType,
+                people: result.disconnected?.people,
+                credentialIds,
+              },
+            },
+          ]
+        : []
+    ),
+  ],
+  afterSuccess: async ({ result }) => {
+    await Promise.all(
+      (result.disconnected?.mcpCredentialIds ?? []).map((credentialId) =>
+        evictMcpServerConnections(credentialId, 'administrator disconnected a Search source')
+      )
+    )
+  },
 })

@@ -28,8 +28,28 @@ export const listSearchIntegrationsContract = defineRouteContract({
   },
 })
 
+export const readSearchIntegrationAccountsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/knowledge/sim-search/integrations/accounts',
+  query: listSearchIntegrationsQuerySchema.extend({
+    connectorType: searchIntegrationApprovalSchema.shape.connectorType,
+  }),
+  response: {
+    mode: 'json',
+    schema: successResponseSchema(
+      z.object({
+        people: z.number().int().nonnegative(),
+        /** Whether this administrator may disconnect other people's accounts. */
+        canDisconnect: z.boolean(),
+      })
+    ),
+  },
+})
+
 const updateSearchIntegrationBodySchema = searchIntegrationApprovalSchema.extend({
   organizationId: organizationIdSchema,
+  /** Also disconnects everyone's account for the source. Only for a source being removed. */
+  disconnectAccounts: z.boolean().optional(),
 })
 export type UpdateSearchIntegrationBody = z.input<typeof updateSearchIntegrationBodySchema>
 export const updateSearchIntegrationContract = defineRouteContract({
