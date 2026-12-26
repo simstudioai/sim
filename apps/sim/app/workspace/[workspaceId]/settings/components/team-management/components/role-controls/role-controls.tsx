@@ -309,8 +309,8 @@ interface InvitationActionsConfig<T extends InvitationTarget> {
   resend: (target: T) => Promise<unknown>
   resending: boolean
   revoke: (target: T) => Promise<unknown>
-  /** Follows the person's email in the confirmation: what revoking takes away. */
-  revokedText: string
+  /** The confirmation's body: what revoking takes away. */
+  consequence: string
 }
 
 /** The Resend and Revoke row actions both invitation lists share, plus Revoke's confirm dialog. */
@@ -318,7 +318,7 @@ function useInvitationActions<T extends InvitationTarget>({
   resend,
   resending,
   revoke,
-  revokedText,
+  consequence,
 }: InvitationActionsConfig<T>) {
   const [pending, setPending] = useState<T | null>(null)
   const actions = (target: T): RowAction[] => [
@@ -341,8 +341,8 @@ function useInvitationActions<T extends InvitationTarget>({
       onOpenChange={(open) => {
         if (!open) setPending(null)
       }}
-      title='Revoke invite'
-      text={['The invite for ', { text: pending?.email ?? 'this person', bold: true }, revokedText]}
+      title={`Revoke invite for ${pending?.email ?? 'this person'}`}
+      text={consequence}
       confirm={{
         label: 'Revoke',
         pendingLabel: 'Revoking…',
@@ -353,7 +353,7 @@ function useInvitationActions<T extends InvitationTarget>({
   return { actions, dialog }
 }
 
-const REVOKED_INVITATION_TEXT = ' is revoked. The link in their email stops working'
+const REVOKED_INVITATION_CONSEQUENCE = 'The link in their email stops working'
 
 /**
  * Resend (the row's primary) and withdraw for one workspace's grant of an invitation, as row
@@ -370,7 +370,9 @@ export function useWorkspaceInvitationActions(organizationId: string | null) {
     resending: resendInvitation.isPending,
     revoke: ({ invitationId, workspaceId }) =>
       withdrawInvitation.mutateAsync({ invitationId, workspaceId, organizationId }),
-    revokedText: organizationId ? ' to this workspace is revoked' : REVOKED_INVITATION_TEXT,
+    consequence: organizationId
+      ? 'Accepting it no longer adds them to this workspace'
+      : REVOKED_INVITATION_CONSEQUENCE,
   })
   return {
     actions: (invitationId: string, workspaceId: string, email: string) =>
@@ -392,7 +394,7 @@ export function useOrganizationInvitationActions(organizationId: string) {
     resending: resendInvitation.isPending,
     revoke: ({ invitationId }) =>
       cancelInvitation.mutateAsync({ invitationId, orgId: organizationId }),
-    revokedText: REVOKED_INVITATION_TEXT,
+    consequence: REVOKED_INVITATION_CONSEQUENCE,
   })
   return {
     actions: (invitationId: string, email: string) =>

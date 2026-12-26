@@ -95,8 +95,8 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
             <div className='grid grid-cols-3 gap-2'>
               {(
                 [
-                  ['Max size', chunkingConfig.maxSize, 'token'],
-                  ['Min size', chunkingConfig.minSize, 'char'],
+                  ['Min chunk size', chunkingConfig.minSize, 'character'],
+                  ['Max chunk size', chunkingConfig.maxSize, 'token'],
                   ['Overlap', chunkingConfig.overlap, 'token'],
                 ] as const
               ).map(([label, value, unit]) => (

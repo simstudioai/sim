@@ -322,11 +322,8 @@ export function Teammates() {
         onOpenChange={(open) => {
           if (!open) setPendingRemoval(null)
         }}
-        title='Remove teammate'
-        text={[
-          { text: pendingRemoval?.name ?? 'This teammate', bold: true },
-          ' loses access to this workspace',
-        ]}
+        title={`Remove ${pendingRemoval?.name ?? 'teammate'}`}
+        text='They lose access to this workspace'
         confirm={{
           label: 'Remove',
           pendingLabel: 'Removing…',

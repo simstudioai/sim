@@ -6,17 +6,17 @@ import {
   BubbleChatClose,
   BubbleChatPreview,
   Clipboard,
-  Expand,
   Layout,
   Library,
   Lock,
   Plus,
   Redo,
   Search,
+  SelectAll,
+  TypeJson,
   Undo,
   Unlock,
 } from '@sim/emcn/icons'
-import { VariableIcon } from '@/components/icons'
 import { formatShortcut } from '@/lib/core/utils/platform'
 
 /**
@@ -152,7 +152,7 @@ export function CanvasMenu({
           },
         {
           label: 'Fit to view',
-          icon: Expand,
+          icon: SelectAll,
           shortcut: formatShortcut('F', { shift: true }),
           onSelect: onFitToView,
         },
@@ -171,7 +171,7 @@ export function CanvasMenu({
         },
         {
           label: isVariablesOpen ? 'Close variables' : 'Open variables',
-          icon: VariableIcon,
+          icon: TypeJson,
           onSelect: onToggleVariables,
         },
         canRun && {

@@ -38,7 +38,6 @@ export function WorkflowOutputSelector({
       placeholder={placeholder}
       outputFilter={outputFilter}
       valueMode='public'
-      size='md'
       className='w-full'
     />
   )

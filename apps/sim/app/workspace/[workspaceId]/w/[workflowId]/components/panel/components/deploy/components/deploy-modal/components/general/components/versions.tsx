@@ -129,7 +129,7 @@ export function Versions({
           <span className={HEADER_TEXT_CLASS}>Deployed by</span>
         </div>
         <div className={cn(COLUMN_WIDTHS.TIMESTAMP, 'min-w-0')}>
-          <span className={HEADER_TEXT_CLASS}>Timestamp</span>
+          <span className={HEADER_TEXT_CLASS}>Deployed</span>
         </div>
         <div className={cn(COLUMN_WIDTHS.ACTIONS, COLUMN_BASE_CLASS)} />
       </div>

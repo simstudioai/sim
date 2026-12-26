@@ -367,7 +367,7 @@ function WorkspaceHeaderImpl({
           >
             {organizationHref && (
               <>
-                <DropdownMenuItem size='lg' className='shrink-0' asChild>
+                <DropdownMenuItem className='shrink-0' asChild>
                   <SettingsGuardedLink href={organizationHref}>
                     <ArrowLeft />
                     Back to organization
@@ -428,7 +428,7 @@ function WorkspaceHeaderImpl({
                   }}
                   className={cn(
                     scrollFadeClass,
-                    '-mx-1.5 flex max-h-50 flex-col gap-0.5 overflow-y-auto px-1.5 pb-1',
+                    '-mx-1.5 flex max-h-50 flex-col overflow-y-auto px-1.5 pb-1',
                     showSearch && 'pt-1.5'
                   )}
                   {...scrollFadeAttributes(listEdges)}
@@ -465,7 +465,6 @@ function WorkspaceHeaderImpl({
                         }
                       >
                         <DropdownMenuItem
-                          size='lg'
                           actionOpen={isMenuOpen}
                           active={isActive || isMenuOpen || isKeyboardHighlighted}
                           onSelect={(event) => event.preventDefault()}
@@ -524,10 +523,9 @@ function WorkspaceHeaderImpl({
 
                 <DropdownMenuSeparator className='mx-0 mt-0 shrink-0' />
 
-                <div className='flex shrink-0 flex-col gap-0.5'>
+                <div className='flex shrink-0 flex-col'>
                   <DisabledReasonTooltip reason={createWorkspaceDisabledReason}>
                     <DropdownMenuItem
-                      size='lg'
                       onSelect={() => {
                         setIsWorkspaceMenuOpen(false)
                         setIsCreateModalOpen(true)
@@ -543,7 +541,6 @@ function WorkspaceHeaderImpl({
                       reason={userPermissions.editPausedReason ?? inviteDisabledReason}
                     >
                       <DropdownMenuItem
-                        size='lg'
                         disabled={Boolean(userPermissions.editPausedReason)}
                         onSelect={() => {
                           setIsWorkspaceMenuOpen(false)
@@ -560,7 +557,7 @@ function WorkspaceHeaderImpl({
                     </DisabledReasonTooltip>
                   )}
                   {organizationWorkspacesHref && (
-                    <DropdownMenuItem size='lg' asChild>
+                    <DropdownMenuItem asChild>
                       <SettingsGuardedLink href={organizationWorkspacesHref}>
                         <Workspaces />
                         Browse all workspaces

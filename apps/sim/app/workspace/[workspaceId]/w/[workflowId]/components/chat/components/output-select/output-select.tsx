@@ -52,12 +52,6 @@ interface OutputSelectProps {
   /** Maximum height of the dropdown content in pixels */
   maxHeight?: number
   disablePortal?: boolean
-  /**
-   * Trigger size. `'sm'` is compact for inline toolbars;
-   * `'md'` matches the editor's full-size fields.
-   * @default 'sm'
-   */
-  size?: 'sm' | 'md'
   /** Use chip chrome when embedding the selector in a chip-styled form. */
   variant?: 'default' | 'chip'
   /** Additional class names to apply to the combobox trigger */
@@ -75,7 +69,6 @@ interface OutputSelectMenuProps {
   align: 'start' | 'end' | 'center'
   maxHeight: number
   disablePortal: boolean
-  size: 'sm' | 'md'
   variant: 'default' | 'chip'
   className?: string
 }
@@ -135,7 +128,6 @@ function OutputSelectContent({
   align = 'start',
   maxHeight = 200,
   disablePortal = false,
-  size = 'sm',
   variant = 'default',
   className,
 }: OutputSelectProps) {
@@ -243,7 +235,6 @@ function OutputSelectContent({
       align={align}
       maxHeight={maxHeight}
       disablePortal={disablePortal}
-      size={size}
       variant={variant}
       className={className}
     />
@@ -261,7 +252,6 @@ function OutputSelectMenu({
   align,
   maxHeight,
   disablePortal,
-  size,
   variant,
   className,
 }: OutputSelectMenuProps) {
@@ -335,8 +325,7 @@ function OutputSelectMenu({
 
   return (
     <Trigger
-      size={size}
-      className={cn('min-w-[100px]', size === 'sm' && 'w-fit rounded-md px-2.5 py-0.5!', className)}
+      className={cn('min-w-[100px]', className)}
       groups={comboboxGroups}
       options={[]}
       multiSelect

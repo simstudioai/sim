@@ -224,6 +224,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
             render={({ field, fieldState }) => (
               <ChipModalField
                 type='dropdown'
+                required
                 title='Request'
                 value={field.value}
                 onChange={field.onChange}
@@ -239,6 +240,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
             render={({ field, fieldState }) => (
               <ChipModalField
                 type='input'
+                required
                 title='Subject'
                 value={field.value}
                 onChange={field.onChange}
@@ -252,6 +254,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
             render={({ field, fieldState }) => (
               <ChipModalField
                 type='textarea'
+                required
                 title='Message'
                 value={field.value}
                 onChange={field.onChange}
@@ -262,7 +265,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
           />
           <ChipModalField
             type='file'
-            title='Attach images (optional)'
+            title='Attach images'
             label='Drop images here or click to browse'
             description='PNG, JPEG, WebP, GIF (max 20MB each)'
             accept={ACCEPTED_IMAGE_TYPES.join(',')}

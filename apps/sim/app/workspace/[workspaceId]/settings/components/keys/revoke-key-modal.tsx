@@ -3,7 +3,7 @@
 import { ChipConfirmModal } from '@sim/emcn'
 
 interface RevokeKeyModalProps {
-  /** What the list calls one key, such as `API key`; titles the modal `Revoke <noun>`. */
+  /** What the list calls one key, such as `API key`; titles the modal while it closes. */
   noun: string
   /** The key to revoke, or `null` when the modal is closed. */
   name: string | null
@@ -22,20 +22,14 @@ export function RevokeKeyModal({
   onConfirm,
   consequence = 'Anything using it loses access immediately.',
 }: RevokeKeyModalProps) {
-  const title = `Revoke ${noun}`
   return (
     <ChipConfirmModal
       open={name !== null}
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-      title={title}
-      text={[
-        { text: name ?? 'this key', bold: true },
-        ' stops working. ',
-        consequence,
-        ' This cannot be undone',
-      ]}
+      title={`Revoke ${name ?? noun}`}
+      text={`It stops working. ${consequence} This cannot be undone`}
       confirm={{
         label: 'Revoke',
         onClick: onConfirm,

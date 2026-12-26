@@ -921,7 +921,7 @@ export function Chat({ canEditWorkflow }: ChatProps) {
             <Tooltip.Root>
               <Tooltip.Trigger asChild>
                 <Chip
-                  size='sm'
+                  size='default'
                   variant='border-shadow'
                   className='flex-none whitespace-nowrap max-md:pointer-coarse:min-h-11'
                   onMouseDown={(e) => e.stopPropagation()}
@@ -945,7 +945,8 @@ export function Chat({ canEditWorkflow }: ChatProps) {
             placeholder='Outputs'
             align='end'
             maxHeight={180}
-            className='max-md:pointer-coarse:min-h-11'
+            variant='chip'
+            className='w-fit max-md:pointer-coarse:min-h-11'
           />
         </div>
 

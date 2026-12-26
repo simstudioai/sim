@@ -453,6 +453,8 @@ console.log(limits);`
               placeholder='Select outputs'
               valueMode='label'
               align='end'
+              variant='chip'
+              className='w-fit'
             />
           </div>
         </ExampleHeader>
@@ -470,7 +472,6 @@ console.log(limits);`
             <div className='flex items-center gap-1.5'>
               <CopyButton value={getAsyncCommand()} label='Copy command' className='-my-1.5' />
               <ChipDropdown
-                size='sm'
                 align='end'
                 options={ASYNC_EXAMPLE_OPTIONS}
                 value={asyncExampleType}
@@ -499,7 +500,7 @@ interface ExampleHeaderProps {
 function ExampleHeader({ label, children }: ExampleHeaderProps) {
   return (
     <div className='mb-2 flex items-center justify-between'>
-      <Label className='block pl-0.5 text-control font-medium'>{label}</Label>
+      <Label className='block text-control font-medium'>{label}</Label>
       {children}
     </div>
   )

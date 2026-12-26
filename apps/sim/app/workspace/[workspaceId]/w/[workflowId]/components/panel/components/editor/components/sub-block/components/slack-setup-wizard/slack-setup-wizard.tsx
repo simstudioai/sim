@@ -345,6 +345,7 @@ function SecretField({ label, value, onChange, disabled, placeholder }: SecretFi
     <ChipModalField
       type='input'
       inputType='password'
+      required
       title={label}
       value={value}
       onChange={onChange}
