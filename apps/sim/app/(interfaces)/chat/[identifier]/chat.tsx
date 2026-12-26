@@ -71,11 +71,9 @@ function ChatViewport({ children }: ChatViewportProps) {
 
 interface ChatClientProps {
   identifier: string
-  /** The header's GitHub link, rendered on the server. */
-  githubStars?: ReactNode
 }
 
-export default function ChatClient({ identifier, githubStars }: ChatClientProps) {
+export default function ChatClient({ identifier }: ChatClientProps) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -360,7 +358,7 @@ export default function ChatClient({ identifier, githubStars }: ChatClientProps)
   return (
     <ChatViewport>
       <DesktopTitleBarLane />
-      <ChatHeader chatConfig={chatConfig} githubStars={githubStars} />
+      <ChatHeader chatConfig={chatConfig} />
 
       <ChatMessageContainer
         messages={displayMessages}

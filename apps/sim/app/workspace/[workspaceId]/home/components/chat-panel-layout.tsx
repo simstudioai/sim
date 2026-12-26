@@ -2,7 +2,7 @@
 
 import type { ReactNode, Ref } from 'react'
 import { Button, cn, TabStripAction } from '@sim/emcn'
-import { ArrowLeft, Expand, PanelLeft, Shrink } from '@sim/emcn/icons'
+import { Expand, PanelLeft, Shrink } from '@sim/emcn/icons'
 import {
   RESOURCE_HEADER_CLASSES,
   RESOURCE_TAB_ICON_CLASS,
@@ -20,7 +20,9 @@ interface ChatPanelLayoutProps {
   /** The panel holds nothing; on a phone, where the navigation toggle already sits above, its opener hides. */
   empty?: boolean
   activityCount?: number
-  onOpen: () => void
+  /** Absent where the panel could hold nothing, so it offers no opener. */
+  onOpen?: () => void
+  openerRef?: Ref<HTMLButtonElement>
 }
 
 /**
@@ -39,6 +41,7 @@ export function ChatPanelLayout({
   empty = false,
   activityCount = 0,
   onOpen,
+  openerRef,
 }: ChatPanelLayoutProps) {
   const openLabel = `Open panel${
     activityCount > 0 ? `, ${activityCount} resource${activityCount === 1 ? '' : 's'} updated` : ''
@@ -61,7 +64,7 @@ export function ChatPanelLayout({
         {children}
       </div>
       {panel}
-      {collapsed && (
+      {collapsed && onOpen && (
         <div
           className={cn(
             'z-30 max-md:w-[var(--resource-header-toggle-hit-size)] max-md:justify-center',
@@ -71,6 +74,7 @@ export function ChatPanelLayout({
           )}
         >
           <Button
+            ref={openerRef}
             variant='quiet'
             size='icon'
             type='button'
@@ -103,8 +107,7 @@ interface ChatPanelControlsProps {
 
 /**
  * The open panel's own commands at the end of its tab row: expand to the whole chat area (or
- * back to half) and close. Below `md` the panel already covers the chat, so expand hides and
- * close reads as Back.
+ * back to half) and close. Below `md` the panel already covers the chat, so expand hides.
  */
 export function ChatPanelControls({ expanded, onToggleExpanded, onClose }: ChatPanelControlsProps) {
   return (
@@ -122,11 +125,8 @@ export function ChatPanelControls({ expanded, onToggleExpanded, onClose }: ChatP
           )}
         </TabStripAction>
       )}
-      <TabStripAction aria-label='Close panel' onClick={onClose} className='max-md:hidden'>
+      <TabStripAction aria-label='Close panel' onClick={onClose}>
         <PanelLeft className={cn(RESOURCE_TAB_ICON_CLASS, '-scale-x-100')} />
-      </TabStripAction>
-      <TabStripAction aria-label='Back' onClick={onClose} className='md:hidden'>
-        <ArrowLeft className={RESOURCE_TAB_ICON_CLASS} />
       </TabStripAction>
     </>
   )
@@ -134,7 +134,6 @@ export function ChatPanelControls({ expanded, onToggleExpanded, onClose }: ChatP
 
 interface ChatPanelContentProps {
   children: ReactNode
-  ref?: Ref<HTMLDivElement>
   collapsed: boolean
   expanded: boolean
   className?: string
@@ -149,7 +148,6 @@ interface ChatPanelContentProps {
  */
 export function ChatPanelContent({
   children,
-  ref,
   collapsed,
   expanded,
   className,
@@ -157,7 +155,6 @@ export function ChatPanelContent({
 }: ChatPanelContentProps) {
   return (
     <div
-      ref={ref}
       data-mothership-panel=''
       data-expanded={(!collapsed && expanded) || undefined}
       onPointerDownCapture={onInteraction}

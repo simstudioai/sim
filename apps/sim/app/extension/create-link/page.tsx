@@ -22,7 +22,5 @@ export default async function CreateLinkPage() {
         action={<ChipLink href='/home'>Open Sim</ChipLink>}
       />
     )
-  return (
-    <LinkDraft organization={{ id: context.organization.id, name: context.organization.name }} />
-  )
+  return <LinkDraft organization={{ id: context.organization.id }} />
 }

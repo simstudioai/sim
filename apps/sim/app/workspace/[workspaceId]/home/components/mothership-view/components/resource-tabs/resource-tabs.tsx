@@ -1,5 +1,4 @@
 import {
-  type ComponentProps,
   type DragEvent as ReactDragEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -11,15 +10,12 @@ import {
 } from 'react'
 import {
   TabStrip,
-  TabStripAction,
   type TabStripDragContext,
   type TabStripItem,
   tabStripItemSelector,
   type TabStripSelectionSource,
   toast,
-  Tooltip,
 } from '@sim/emcn'
-import { Columns3, Eye, Pencil } from '@sim/emcn/icons'
 import type { TerminalTabState } from '@sim/terminal-protocol'
 import { requestBrowserOmniboxFocus } from '@/lib/browser-agent/omnibox-focus'
 import { browserTabTitle } from '@/lib/browser-agent/tab-label'
@@ -34,15 +30,11 @@ import { requestTerminalFocus } from '@/lib/terminal/focus'
 import { terminalIdFromResourceId, terminalResourceId } from '@/lib/terminal/resource-id'
 import { terminalTabTitle, terminalTooltip } from '@/lib/terminal/tab-label'
 import { closeTerminal, openTerminal, reorderTerminal } from '@/lib/terminal/transport'
-import type { PreviewMode } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
 import { useMothershipResources } from '@/app/workspace/[workspaceId]/home/components/mothership-resources-context'
 import { AddResourceDropdown } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown'
 import { useTerminalCloseConfirmation } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/use-terminal-close-confirmation'
 import { getResourceConfig } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
-import {
-  RESOURCE_HEADER_CLASSES,
-  RESOURCE_TAB_ICON_CLASS,
-} from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
+import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import type {
   MothershipResource,
   MothershipResourceType,
@@ -133,18 +125,6 @@ function buildMultiDragImage(
   return container
 }
 
-const PREVIEW_MODE_ICONS = {
-  editor: Columns3,
-  split: Eye,
-  preview: Pencil,
-} satisfies Record<PreviewMode, (props: ComponentProps<typeof Eye>) => ReactNode>
-
-const PREVIEW_MODE_LABELS: Record<PreviewMode, string> = {
-  editor: 'Split mode',
-  split: 'Preview mode',
-  preview: 'Edit mode',
-}
-
 /**
  * Stable identity for the empty lookup across `enabled` toggles. The tab list
  * memo below takes this map as a dependency, so a fresh empty map each time
@@ -227,8 +207,7 @@ interface ResourceTabsProps {
   resources: MothershipResource[]
   activeId: string | null
   activityIds?: ReadonlySet<string>
-  previewMode?: PreviewMode
-  onCyclePreviewMode?: () => void
+  /** The active resource's Open, ahead of the panel's own commands. */
   actions?: ReactNode
   onRequestAddResourceOpen?: (open: () => void) => void
   onAddResourceClose?: () => Promise<void>
@@ -240,9 +219,8 @@ interface ResourceTabsProps {
  * The resource panel's tab strip: the shared {@link TabStrip} plus the three
  * things only this surface has — a multi-tab selection that drags into the chat
  * as context, an add control that is a resource picker rather than a plain
- * button, and the active resource's own actions trailing the row before the
- * panel's expand and close. Everything
- * else — fixed tab widths, clipped-title tooltips, the scroll-edge fades,
+ * button, and the active resource's Open trailing the row before the panel's
+ * expand and close. Everything else — fixed tab widths, clipped-title tooltips, the scroll-edge fades,
  * keyboard navigation, drag reordering — comes from the strip, which is the same
  * component the browser and terminal panels nested inside this one use.
  */
@@ -255,14 +233,11 @@ export function ResourceTabs({
   resources,
   activeId,
   activityIds,
-  previewMode,
-  onCyclePreviewMode,
   actions,
   onRequestAddResourceOpen,
   onAddResourceClose,
   panelControls,
 }: ResourceTabsProps) {
-  const PreviewModeIcon = PREVIEW_MODE_ICONS[previewMode ?? 'split']
   const nameLookup = useResourceNameLookup(workspaceId, resources)
   const {
     selectResource,
@@ -494,7 +469,6 @@ export function ResourceTabs({
     },
     [
       activeId,
-      chatId,
       desktopScopeId,
       onRemoveResource,
       resources,
@@ -588,22 +562,8 @@ export function ResourceTabs({
         ).catch(() => toast.error("Couldn't move the terminal"))
       }
     },
-    [chatId, desktopScopeId, resources, onReorderResources]
+    [desktopScopeId, resources, onReorderResources]
   )
-
-  const previewToggle =
-    previewMode && onCyclePreviewMode ? (
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <TabStripAction onClick={onCyclePreviewMode} aria-label='Cycle preview mode'>
-            <PreviewModeIcon mode={previewMode} className={RESOURCE_TAB_ICON_CLASS} />
-          </TabStripAction>
-        </Tooltip.Trigger>
-        <Tooltip.Content>
-          <p>{PREVIEW_MODE_LABELS[previewMode]}</p>
-        </Tooltip.Content>
-      </Tooltip.Root>
-    ) : null
 
   return (
     <>
@@ -634,7 +594,6 @@ export function ResourceTabs({
         endActions={
           <>
             {actions}
-            {previewToggle}
             {panelControls}
           </>
         }

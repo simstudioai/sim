@@ -1,9 +1,9 @@
+import { memo } from 'react'
 import { highlight as prismHighlight, languages } from '@sim/emcn/prism'
 import 'prismjs/components/prism-typescript'
 import 'prismjs/components/prism-yaml'
 import '@sim/emcn/components/code/code.css'
 import { LRUCache } from 'lru-cache'
-import { HighlightedLines } from '@/components/chat/highlighted-lines'
 
 const LANG_ALIASES: Record<string, string> = {
   js: 'javascript',
@@ -42,6 +42,42 @@ function highlight(code: string, language: string, cache: boolean): string {
   return html
 }
 
+/**
+ * Partition Prism output after highlighting the entire fence, so multiline
+ * grammar state stays intact. Reopen crossing spans on each line: React can
+ * retain unchanged line HTML instead of replacing every token in the fence.
+ * This accepts only Prism's generated spans, never raw code or arbitrary HTML.
+ */
+function splitHighlightedLines(html: string): string[] {
+  const lines: string[] = []
+  const openSpans: string[] = []
+  let line = ''
+  let offset = 0
+  for (const match of html.matchAll(/<span\b[^>]*>|<\/span>|\n/g)) {
+    line += html.slice(offset, match.index)
+    const token = match[0]
+    offset = match.index + token.length
+    if (token === '\n') {
+      lines.push(`${line}${'</span>'.repeat(openSpans.length)}\n`)
+      line = openSpans.join('')
+    } else {
+      if (token === '</span>') openSpans.pop()
+      else openSpans.push(token)
+      line += token
+    }
+  }
+  lines.push(line + html.slice(offset))
+  return lines
+}
+
+interface HighlightedLineProps {
+  html: string
+}
+
+const HighlightedLine = memo(function HighlightedLine({ html }: HighlightedLineProps) {
+  return <span dangerouslySetInnerHTML={{ __html: html }} />
+})
+
 interface HighlightedCodeProps {
   code: string
   language: string
@@ -51,5 +87,7 @@ interface HighlightedCodeProps {
 
 /** A code block's Prism-highlighted lines, loaded apart from the markdown renderer. */
 export function HighlightedCode({ code, language, cache = true }: HighlightedCodeProps) {
-  return <HighlightedLines html={highlight(code, language, cache)} />
+  return splitHighlightedLines(highlight(code, language, cache)).map((line, index) => (
+    <HighlightedLine key={index} html={line} />
+  ))
 }

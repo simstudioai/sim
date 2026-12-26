@@ -202,12 +202,14 @@ const TerminalView = memo(function TerminalView({
   visible,
   scopeId,
   focusRequest,
+  addsToChat,
 }: {
   terminalId: string
   active: boolean
   visible: boolean
   scopeId: string
   focusRequest: number
+  addsToChat: boolean
 }) {
   const { resolvedTheme } = useTheme()
   const terminalTheme = terminalPaletteFor(resolvedTheme)
@@ -593,7 +595,7 @@ const TerminalView = memo(function TerminalView({
         menuRef={menuRef}
         onClose={closeMenu}
         hasSelection={selectionSnapshot !== null}
-        onAddToChat={selectionSnapshot ? addSelectionToChat : undefined}
+        onAddToChat={addsToChat && selectionSnapshot ? addSelectionToChat : undefined}
         onCopy={copySelection}
         onPaste={pasteClipboard}
         onClear={clearScreen}
@@ -620,9 +622,11 @@ const TerminalView = memo(function TerminalView({
 interface TerminalSessionProps {
   visible: boolean
   scopeId: string
+  /** Whether a composer takes a selection as context; without one, Add to chat is not offered. */
+  addsToChat?: boolean
 }
 
-export function TerminalSession({ visible, scopeId }: TerminalSessionProps) {
+export function TerminalSession({ visible, scopeId, addsToChat = true }: TerminalSessionProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   // Scope activation happens after a navigation commits. Selecting this
   // panel's bucket directly avoids briefly rendering the previous chat's
@@ -667,6 +671,7 @@ export function TerminalSession({ visible, scopeId }: TerminalSessionProps) {
             visible={visible}
             scopeId={scopeId}
             focusRequest={focusRequest.terminalId === tab.terminalId ? focusRequest.nonce : 0}
+            addsToChat={addsToChat}
           />
         ))}
       </div>

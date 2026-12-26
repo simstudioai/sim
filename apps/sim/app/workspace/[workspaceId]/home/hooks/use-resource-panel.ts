@@ -151,11 +151,11 @@ export function useResourcePanelController({
   }, [])
 
   /**
-   * Agent activity and live pages open the panel only where it fits beside the conversation; a
-   * narrower chat marks the toggle instead.
+   * Reveals, activates or marks a resource the agent touched. `opensWhenNarrow` lets the panel open
+   * over a chat too narrow to sit beside it; on a phone a closed panel only ever marks its opener.
    */
-  const handleResourceEvent = useCallback(
-    (resourceId: string, options?: ResourceEventOptions) => {
+  const presentResourceEvent = useCallback(
+    (resourceId: string, options: ResourceEventOptions | undefined, opensWhenNarrow: boolean) => {
       const activeResourceId = effectiveActiveResourceIdRef.current
       const presentation = resolveResourceEventPresentation({
         activeResourceId,
@@ -167,7 +167,8 @@ export function useResourcePanelController({
       })
 
       const keepChatVisible =
-        isResourceCollapsedRef.current && (isMobileViewport() || !panelFitsRef.current)
+        isResourceCollapsedRef.current &&
+        (isMobileViewport() || (!opensWhenNarrow && !panelFitsRef.current))
       if (presentation.revealPanel && !keepChatVisible) setResourceCollapsed(false)
       if (presentation.markActivity || keepChatVisible) {
         setResourceActivityIds((current) => new Set(current).add(resourceId))
@@ -192,6 +193,20 @@ export function useResourcePanelController({
     [resourceCollapseOwnedByUser, setActiveResourceUrl, setResourceCollapsed, setTableParams]
   )
 
+  /** Agent activity opens the panel only where it fits; a narrower chat marks the opener instead. */
+  const handleResourceEvent = useCallback(
+    (resourceId: string, options?: ResourceEventOptions) =>
+      presentResourceEvent(resourceId, options, false),
+    [presentResourceEvent]
+  )
+
+  /** A live page or shell may need the user, such as to sign in, so it opens at any desktop width. */
+  const handleDesktopTabEvent = useCallback(
+    (resourceId: string, options?: ResourceEventOptions) =>
+      presentResourceEvent(resourceId, options, true),
+    [presentResourceEvent]
+  )
+
   return {
     isCompactLayout,
     activeResourceParam,
@@ -213,6 +228,7 @@ export function useResourcePanelController({
     panelFitsRef,
     chatAreaRef,
     onResourceEvent: handleResourceEvent,
+    onDesktopTabEvent: handleDesktopTabEvent,
   }
 }
 
@@ -263,7 +279,7 @@ export function useChatResourcePanel(
     effectiveActiveResourceIdRef,
     panelFits,
     panelFitsRef,
-    onResourceEvent,
+    onDesktopTabEvent,
   } = controller
   /** Whether the open panel takes the whole chat area; every open starts at half. */
   const [isResourceExpanded, setResourceExpanded] = useState(false)
@@ -342,7 +358,7 @@ export function useChatResourcePanel(
     removeResource,
     selectResource: selectResourceFromUser,
     showResource: showResourceFromUser,
-    onResourceEvent,
+    onResourceEvent: onDesktopTabEvent,
   }
 
   const addResourceFromUser = useCallback(

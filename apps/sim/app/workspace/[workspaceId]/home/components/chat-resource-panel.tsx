@@ -1,6 +1,6 @@
 'use client'
 
-import { lazy, type ReactNode, Suspense, useCallback } from 'react'
+import { lazy, type ReactNode, Suspense, useCallback, useRef } from 'react'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { ChatPanelLayout } from '@/app/workspace/[workspaceId]/home/components/chat-panel-layout'
 import { MothershipResourcesProvider } from '@/app/workspace/[workspaceId]/home/components/mothership-resources-context'
@@ -26,11 +26,14 @@ interface ChatResourcePanelProps {
   onSummarize?: (message: string, filters: WorkspaceSearchFilters) => void
 }
 
-/** Shared resource panel chrome for workspace and organization chat. */
+/**
+ * Shared resource panel chrome for workspace and organization chat. Opening or closing the panel
+ * by hand moves focus with it: into the panel's first control, and back to the opener.
+ */
 export function ChatResourcePanel({
   workspaceId,
   organizationId,
-  allowBuildControls,
+  allowBuildControls = !organizationId,
   chat,
   panel,
   children,
@@ -63,6 +66,30 @@ export function ChatResourcePanel({
     chatAreaRef,
     handleResourceInteraction,
   } = panel
+  const openerRef = useRef<HTMLButtonElement>(null)
+  const chatAreaElementRef = useRef<HTMLDivElement | null>(null)
+  const chatArea = useCallback(
+    (element: HTMLDivElement | null) => {
+      chatAreaElementRef.current = element
+      return chatAreaRef(element)
+    },
+    [chatAreaRef]
+  )
+  const openFromUser = () => {
+    expandResource()
+    requestAnimationFrame(() => {
+      const controls = chatAreaElementRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[data-mothership-panel] button:not(:disabled)'
+      )
+      Array.from(controls ?? [])
+        .find((control) => control.tabIndex >= 0 && control.getClientRects().length > 0)
+        ?.focus()
+    })
+  }
+  const closeFromUser = useCallback(() => {
+    collapseResource()
+    requestAnimationFrame(() => openerRef.current?.focus())
+  }, [collapseResource])
   const summarize = useCallback(
     (message: string, filters: WorkspaceSearchFilters) => {
       if (onSummarize) onSummarize(message, filters)
@@ -72,13 +99,14 @@ export function ChatResourcePanel({
   )
   return (
     <ChatPanelLayout
-      ref={chatAreaRef}
+      ref={chatArea}
       header={header}
       collapsed={isResourceCollapsed}
       expanded={isResourceExpanded}
       empty={resources.length === 0}
       activityCount={resourceActivityIds.size}
-      onOpen={expandResource}
+      onOpen={resources.length > 0 || allowBuildControls ? openFromUser : undefined}
+      openerRef={openerRef}
       panel={
         <MothershipResourcesProvider
           selectResource={selectResourceFromUser}
@@ -100,7 +128,7 @@ export function ChatResourcePanel({
               isCollapsed={isResourceCollapsed}
               isExpanded={isResourceExpanded}
               onToggleExpanded={toggleResourceExpanded}
-              onClose={collapseResource}
+              onClose={closeFromUser}
               previewSession={previewSession}
               isAgentResponding={isSending}
               onSummarize={summarize}

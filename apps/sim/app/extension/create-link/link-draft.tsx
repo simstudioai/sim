@@ -7,7 +7,7 @@ import { ExtensionNotice } from '@/app/extension/notice'
 import { SimLinkModal } from '@/app/o/[organizationId]/links/sim-link-modal'
 
 interface LinkDraftProps {
-  organization: { id: string; name: string }
+  organization: { id: string }
 }
 
 export function LinkDraft({ organization }: LinkDraftProps) {

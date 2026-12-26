@@ -1274,7 +1274,7 @@ function MessageContentInner({
               showShimmer ? 'opacity-100' : 'opacity-0'
             )}
           >
-            <WorkingIndicator label={thinkingLabel} active={showShimmer} timed={false} />
+            <WorkingIndicator label={thinkingLabel} timed={false} />
           </div>
         </div>
       ) : // The settled tail takes the slot's place in the SAME render and at the

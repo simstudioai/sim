@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { usePrefersReducedMotion } from '@sim/emcn'
 
 const PLACEHOLDER = {
   prefix: 'Ask Sim to ',
@@ -21,6 +22,7 @@ const PAUSE_AFTER_DELETING_MS = 400
 export function useAnimatedPlaceholder(enabled = true): string {
   const { prefix, suffixes } = PLACEHOLDER
   const [text, setText] = useState<string>(prefix)
+  const reducedMotion = usePrefersReducedMotion()
   const stateRef = useRef({
     suffixIndex: 0,
     charIndex: 0,
@@ -31,7 +33,7 @@ export function useAnimatedPlaceholder(enabled = true): string {
     stateRef.current = { suffixIndex: 0, charIndex: 0, phase: 'typing' }
     setText(prefix)
     if (!enabled) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (reducedMotion) {
       setText(prefix + suffixes[0])
       return
     }
@@ -80,7 +82,7 @@ export function useAnimatedPlaceholder(enabled = true): string {
     timer = setTimeout(schedule, TYPE_SPEED_MS)
 
     return () => clearTimeout(timer)
-  }, [enabled, prefix, suffixes])
+  }, [enabled, reducedMotion, prefix, suffixes])
 
   return enabled ? text : prefix
 }

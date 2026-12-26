@@ -1,4 +1,3 @@
-import { Suspense } from 'react'
 import { db } from '@sim/db'
 import { chat } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -7,7 +6,6 @@ import { and, eq, isNull } from 'drizzle-orm'
 import type { Metadata } from 'next'
 import ChatClient from '@/app/(interfaces)/chat/[identifier]/chat'
 import { OfficeEmbedInit } from '@/app/(interfaces)/chat/[identifier]/office-embed-init'
-import { GitHubStarsLink } from '@/app/(interfaces)/chat/components/header/github-stars'
 
 const logger = createLogger('ChatMetadata')
 
@@ -78,15 +76,7 @@ export default async function ChatPage({
   return (
     <>
       {isOfficeEmbed && <OfficeEmbedInit />}
-      <ChatClient
-        key={identifier}
-        identifier={identifier}
-        githubStars={
-          <Suspense fallback={null}>
-            <GitHubStarsLink />
-          </Suspense>
-        }
-      />
+      <ChatClient key={identifier} identifier={identifier} />
     </>
   )
 }

@@ -43,7 +43,7 @@ export const MARKDOWN_REMARK_PLUGINS = [
 /** The chat density of the shared prose stylesheet, on Streamdown's own root so the block rhythm reaches each block. */
 export const CHAT_PROSE_CLASS = 'sim-prose'
 
-/** Raw HTML is parsed and then sanitized, as on main and in every chat: `raw`, `sanitize`, `harden`. */
+/** Raw HTML is parsed and then sanitized in every chat: `raw`, `sanitize`, `harden`. */
 export const CHAT_REHYPE_PLUGINS = Object.values(defaultRehypePlugins)
 
 /**
