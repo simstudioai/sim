@@ -214,7 +214,7 @@ export function BrowserPageIssueView({ issue, onReload, focusRecovery }: Browser
       aria-labelledby='browser-page-issue-heading'
     >
       {/* The view-level notice's frame (`EmptyState`), with the checks and code under it. */}
-      <div className='flex flex-col items-start px-3 py-2.5 text-left text-sm md:px-6'>
+      <div className='flex flex-col items-start px-4 py-2.5 text-left text-sm md:px-page-inline'>
         <h2
           ref={headingRef}
           id='browser-page-issue-heading'

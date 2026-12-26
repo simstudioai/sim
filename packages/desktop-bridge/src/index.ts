@@ -965,7 +965,7 @@ export interface TerminalThemePalette {
 }
 
 export const TERMINAL_LIGHT_THEME = {
-  background: '#fefefe',
+  background: '#ffffff',
   foreground: '#1f2328',
   cursor: '#1f2328',
   selectionBackground: '#b4d5fe',
@@ -988,7 +988,7 @@ export const TERMINAL_LIGHT_THEME = {
 } as const satisfies TerminalThemePalette
 
 export const TERMINAL_DARK_THEME = {
-  background: '#1b1b1b',
+  background: '#141414',
   foreground: '#e6edf3',
   cursor: '#e6edf3',
   selectionBackground: '#264f78',
