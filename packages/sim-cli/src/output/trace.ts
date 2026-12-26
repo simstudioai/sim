@@ -69,7 +69,7 @@ function renderSpan(value: unknown, depth: number): string[] {
     `${indent}- ${name}`,
     `[${type}]`,
     status,
-    elapsed === undefined ? undefined : duration(Math.round(elapsed)),
+    elapsed === undefined ? undefined : duration(elapsed),
     totalCost === undefined ? undefined : `$${totalCost.toFixed(4)}`,
   ]
     .filter((part): part is string => Boolean(part))
@@ -86,7 +86,7 @@ function renderSpan(value: unknown, depth: number): string[] {
   }
   const relativeStartMs = optionalNumber(span, 'relativeStartMs')
   if (relativeStartMs !== undefined) {
-    lines.push(`${detailIndent}relative start: ${duration(Math.round(relativeStartMs))}`)
+    lines.push(`${detailIndent}relative start: ${duration(relativeStartMs)}`)
   }
   const errorType = optionalText(span, 'errorType')
   const errorMessage = optionalText(span, 'errorMessage')
