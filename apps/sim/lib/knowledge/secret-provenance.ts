@@ -17,6 +17,7 @@ import {
   importDurableSecretProvenance,
   mergeDurableSecretProvenance,
   normalizeDurableSecretProvenanceEntries,
+  serializeDurableSecretProvenanceValue,
 } from '@/lib/execution/durable-secret-provenance'
 import {
   reportDurableSecretProvenanceRefusal,
@@ -290,15 +291,103 @@ export function readBoundKnowledgeDocumentSecretProvenance(
   }
   const sourceHash = hashDurableSecretProvenanceValue(row.source)
   if (
-    row.secretProvenanceVersion !== 1 ||
-    row.status !== 'exact' ||
+    !claimsExactDocumentProvenance(row) ||
     !sourceHash ||
     row.provenanceSourceHash !== sourceHash
   ) {
     return { status: 'unknown' }
   }
-  const entries = normalizeDurableSecretProvenanceEntries(row.entries)
+  return exactDocumentProvenance(row.entries)
+}
+
+/** Whether a tracked row reads as exact once its source hash is confirmed; nothing else can. */
+function claimsExactDocumentProvenance(
+  row: Pick<KnowledgeDocumentSecretProvenanceRow, 'secretProvenanceVersion' | 'status'>
+): boolean {
+  return row.secretProvenanceVersion === 1 && row.status === 'exact'
+}
+
+function exactDocumentProvenance(storedEntries: unknown): DurableSecretProvenance {
+  const entries = normalizeDurableSecretProvenanceEntries(storedEntries)
   return entries ? { status: 'exact', entries } : { status: 'unknown' }
+}
+
+const DEFERRED_FILE_URL = '"fileUrl":""'
+
+/**
+ * Confirms stored source hashes of inline documents where the originals are stored. PostgreSQL
+ * hashes the same text {@link hashDurableSecretProvenanceValue} does, so the originals are never
+ * sent here. Returns only the ids proven to match. The database quotes the original without
+ * escaping it, so one that JSON would escape is left out, for the caller to read in full. That
+ * check is selected, not filtered on: as a filter it could scan every stored original first.
+ */
+async function confirmInlineDocumentSourceHashes(
+  rows: readonly {
+    id: string
+    source: KnowledgeDocumentSourceValue
+    provenanceSourceHash: string | null
+  }[]
+): Promise<Set<string>> {
+  const surroundings = rows.flatMap(({ id, source }) => {
+    const parts = serializeDurableSecretProvenanceValue(source)?.split(DEFERRED_FILE_URL)
+    return parts?.length === 2
+      ? [{ id, prefix: `${parts[0]}"fileUrl":"`, suffix: `"${parts[1]}` }]
+      : []
+  })
+  if (surroundings.length === 0) return new Set()
+  const hashed = await db
+    .select({
+      id: document.id,
+      sourceHash: sql<
+        string | null
+      >`CASE WHEN strpos(${document.fileUrl}, '"') = 0 AND strpos(${document.fileUrl}, chr(92)) = 0 THEN encode(sha256(convert_to(surrounding.prefix || ${document.fileUrl} || surrounding.suffix, 'UTF8')), 'hex') END`,
+    })
+    .from(document)
+    .innerJoin(
+      sql`json_to_recordset(${JSON.stringify(surroundings)}::json) AS surrounding(id text, prefix text, suffix text)`,
+      sql`surrounding.id = ${document.id}`
+    )
+  const storedHashes = new Map(rows.map((row) => [row.id, row.provenanceSourceHash]))
+  return new Set(
+    hashed
+      .filter((row) => row.sourceHash !== null && row.sourceHash === storedHashes.get(row.id))
+      .map((row) => row.id)
+  )
+}
+
+/**
+ * Reads the rows a metadata classification needs, with an empty `fileUrl` for an inline original.
+ * An original is loaded only when its hash could not be confirmed in the database, one document at
+ * a time, and that fresh row replaces the first one. A row that stopped matching `where` is left out.
+ */
+async function loadKnowledgeDocumentMetadataProvenance(where: SQL<unknown> | undefined) {
+  const rows = (await selectKnowledgeDocumentProvenanceRows(where, true)).map((row) => ({
+    ...row,
+    source: createKnowledgeDocumentSourceValue(row),
+  }))
+  const needsInlineFile = (row: (typeof rows)[number]) =>
+    row.hasInlineFile && claimsExactDocumentProvenance(row)
+  const confirmed = await confirmInlineDocumentSourceHashes(rows.filter(needsInlineFile))
+  const result: ((typeof rows)[number] & { provenance: DurableSecretProvenance })[] = []
+  for (const row of rows) {
+    if (!needsInlineFile(row)) {
+      result.push({ ...row, provenance: readBoundKnowledgeDocumentSecretProvenance(row) })
+    } else if (confirmed.has(row.id)) {
+      result.push({ ...row, provenance: exactDocumentProvenance(row.entries) })
+    } else {
+      const [full] = await selectKnowledgeDocumentProvenanceRows(
+        and(where, eq(document.id, row.id))
+      ).limit(1)
+      if (!full) continue
+      const source = createKnowledgeDocumentSourceValue(full)
+      result.push({
+        ...full,
+        source,
+        provenance: readBoundKnowledgeDocumentSecretProvenance({ ...full, source }),
+      })
+    }
+  }
+  return result
 }
 
 export function readBoundKnowledgeEmbeddingSecretProvenance(
@@ -517,8 +606,7 @@ export function knowledgeDocumentSnapshot(value: unknown): KnowledgeDocumentSnap
 /**
  * Classifies the rendered metadata of each document. A document whose stored metadata no longer
  * matches a snapshot the result shows reads as unknown: a concurrent edit must not pair the old
- * values, which the result still carries, with the new row's classification. Inline originals
- * needed for tracked bindings are loaded one at a time, never materialized as a metadata page.
+ * values, which the result still carries, with the new row's classification.
  */
 export async function classifyKnowledgeDocumentMetadata(
   documentIds: readonly string[],
@@ -526,30 +614,18 @@ export async function classifyKnowledgeDocumentMetadata(
 ): Promise<Map<string, DurableSecretProvenance>> {
   const ids = [...new Set(documentIds)]
   const rows = ids.length
-    ? await selectKnowledgeDocumentProvenanceRows(inArray(document.id, ids), true)
+    ? await loadKnowledgeDocumentMetadataProvenance(inArray(document.id, ids))
     : []
   const result = new Map<string, DurableSecretProvenance>()
-  for (const metadata of rows) {
-    const row =
-      metadata.hasInlineFile && metadata.secretProvenanceVersion !== null
-        ? (await selectKnowledgeDocumentProvenanceRows(eq(document.id, metadata.id)).limit(1))[0]
-        : metadata
-    if (!row) {
-      result.set(metadata.id, { status: 'unknown' })
-      continue
-    }
-    const source = createKnowledgeDocumentSourceValue(row)
+  for (const row of rows) {
     const stale = (snapshots?.get(row.id) ?? []).some(
-      (snapshot) => !matchesDocumentSnapshot(source, snapshot)
+      (snapshot) => !matchesDocumentSnapshot(row.source, snapshot)
     )
     result.set(
       row.id,
       stale
         ? { status: 'unknown' }
-        : filterKnowledgeDocumentMetadataSecretProvenance(
-            readBoundKnowledgeDocumentSecretProvenance({ ...row, source }),
-            source
-          )
+        : filterKnowledgeDocumentMetadataSecretProvenance(row.provenance, row.source)
     )
   }
   for (const id of ids) if (!result.has(id)) result.set(id, { status: 'unknown' })
@@ -586,7 +662,7 @@ export async function classifyKnowledgeChunkContent(
 
 /**
  * Classifies a result's chunk bytes and the document metadata it displays. Both are bound to
- * the returned snapshots; tracked inline originals are loaded individually for metadata bindings.
+ * the returned snapshots.
  */
 export async function classifyKnowledgeChunks(
   chunks: readonly (KnowledgeChunkContentSnapshot & { snapshot?: KnowledgeDocumentSnapshot })[]
@@ -754,7 +830,7 @@ export async function importKnowledgeSearchResultSecretProvenance(options: {
   const documentIds = [...new Set(options.results.map((result) => result.documentId))]
   const [chunks, documents] = await Promise.all([
     selectKnowledgeEmbeddingProvenanceRows(inArray(embedding.id, embeddingIds)),
-    selectKnowledgeDocumentProvenanceRows(
+    loadKnowledgeDocumentMetadataProvenance(
       and(
         inArray(document.id, documentIds),
         eq(document.userExcluded, false),
@@ -800,12 +876,17 @@ export async function importKnowledgeSearchResultSecretProvenance(options: {
     }
   > = {}
   for (const row of documents) {
-    const source = createKnowledgeDocumentSourceValue(row)
-    const provenance = filterKnowledgeDocumentMetadataSecretProvenance(
-      readBoundKnowledgeDocumentSecretProvenance({ ...row, source }),
-      source,
-      ['filename', 'sourceUrl', 'tag1', 'tag2', 'tag3', 'tag4', 'tag5', 'tag6', 'tag7']
-    )
+    const provenance = filterKnowledgeDocumentMetadataSecretProvenance(row.provenance, row.source, [
+      'filename',
+      'sourceUrl',
+      'tag1',
+      'tag2',
+      'tag3',
+      'tag4',
+      'tag5',
+      'tag6',
+      'tag7',
+    ])
     documentMetadata[row.id] = {
       filename: row.filename,
       sourceUrl: row.sourceUrl,
