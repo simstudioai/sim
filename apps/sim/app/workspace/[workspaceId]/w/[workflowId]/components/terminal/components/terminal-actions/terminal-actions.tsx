@@ -7,7 +7,7 @@ import { formatShortcut } from '@/lib/core/utils/platform'
 import type { SortDirection } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/terminal/types'
 import { useTerminalStore } from '@/stores/terminal'
 
-export interface TerminalActionsProps {
+interface TerminalActionsProps {
   /** Whether the workflow has log rows to sort, clear or export. */
   hasEntries: boolean
   sortDirection: SortDirection

@@ -12,6 +12,7 @@ import {
   type WorkspaceFileFolderApi,
 } from '@/lib/api/contracts/workspace-file-folders'
 import { extractWorkspaceFileContract } from '@/lib/api/contracts/workspace-files'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   buildWorkspaceFileFolderDisplayPath,
   parseWorkspaceFileFolderDisplayPath,
@@ -205,7 +206,7 @@ export function useMoveWorkspaceFileItems() {
     onSuccess: (_data, variables) => {
       const total = variables.fileIds.length + variables.folderIds.length
       toast.success(
-        `${total} item${total === 1 ? '' : 's'} moved ${variables.targetFolderId ? 'to folder' : 'to Files'}`
+        `${countLabel(total, 'item')} moved ${variables.targetFolderId ? 'to folder' : 'to Files'}`
       )
     },
     onError: (error) => {
@@ -232,7 +233,7 @@ export function useBulkArchiveWorkspaceFileItems() {
     },
     onSuccess: (_data, variables) => {
       const total = variables.fileIds.length + variables.folderIds.length
-      toast.success(`${total} item${total === 1 ? '' : 's'} moved to trash`)
+      toast.success(`${countLabel(total, 'item')} moved to trash`)
     },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)

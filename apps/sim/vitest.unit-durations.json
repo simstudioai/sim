@@ -633,7 +633,6 @@
   "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/utils/workflow-execution.test.ts": 0.34,
   "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils.test.ts": 0.04,
   "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/components/workspace-header/components/pending-invitations/view-invitations-modal.test.tsx": 1.08,
-  "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-workspace-management.dom.test.tsx": 1.13,
   "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-workspace-management.test.tsx": 0.45,
   "apps/sim/app/workspace/[workspaceId]/w/components/workflow-diff/components/change-list/ordered-row-diff.test.ts": 0.03,
   "apps/sim/app/workspace/[workspaceId]/w/components/workflow-diff/components/change-list/value-presentation.test.ts": 0.07,

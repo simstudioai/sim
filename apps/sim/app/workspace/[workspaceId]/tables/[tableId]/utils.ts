@@ -159,7 +159,7 @@ const FILTER_CHIP_VALUE_MAX = 32
  * One applied-filter chip: a rule chip carries the filter left once its rule is gone; the
  * compound chip has none, because it opens the Filter panel instead of removing anything.
  */
-export type TableFilterChip =
+type TableFilterChip =
   { label: string; without: TablePredicate | null } | { label: string; compound: true }
 
 /**

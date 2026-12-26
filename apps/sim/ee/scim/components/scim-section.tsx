@@ -17,6 +17,7 @@ import type {
   ScimConnectionView,
 } from '@/lib/api/contracts/organization-scim'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { ActivityLog } from '@/app/workspace/[workspaceId]/settings/components/activity-log'
 import { KeyRevealModal, KeysList } from '@/app/workspace/[workspaceId]/settings/components/keys'
 import { GroupMappings } from '@/ee/scim/components/group-mappings'
@@ -147,7 +148,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
       toast.success(
         corrections === 0
           ? `Checked ${report.reconciledUsers} members`
-          : `Checked ${report.reconciledUsers} members and corrected ${corrections} grant${corrections === 1 ? '' : 's'}`
+          : `Checked ${report.reconciledUsers} members and corrected ${countLabel(corrections, 'grant')}`
       )
     } catch (error) {
       toastError("Couldn't reconcile", error)
@@ -167,7 +168,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
 
         <SettingsRow
           label='Status'
-          description={`${connection.userCount} provisioned member${connection.userCount === 1 ? '' : 's'} · ${connection.groupCount} group${connection.groupCount === 1 ? '' : 's'} · Last request ${formatRelative(connection.lastRequestAt)} · Last reconciled ${formatRelative(connection.reconciledAt)}`}
+          description={`${countLabel(connection.userCount, 'provisioned member')} · ${countLabel(connection.groupCount, 'group')} · Last request ${formatRelative(connection.lastRequestAt)} · Last reconciled ${formatRelative(connection.reconciledAt)}`}
         />
       </SettingsSection>
 

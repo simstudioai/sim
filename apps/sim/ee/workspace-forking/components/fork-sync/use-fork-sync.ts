@@ -14,6 +14,7 @@ import type {
   ForkTriggerUrlChange,
   ForkWorkflowChange,
 } from '@/lib/api/contracts/workspace-fork'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   selectVisibleClearedRefs,
   splitForkClearedRefs,
@@ -998,7 +999,7 @@ export function useForkSync(params: {
           // diff, so the refreshed blocker list is already on its way in.
           const count = result.blockers.length
           toast.error("Couldn't sync", {
-            description: `${count} reference${count === 1 ? '' : 's'} would break in the target. Review the updated list`,
+            description: `${countLabel(count, 'reference')} would break in the target. Review the updated list`,
           })
           return
         }
@@ -1039,19 +1040,18 @@ export function useForkSync(params: {
       const dropped = result.droppedReferences.length
       // Naming the dropped count is the point of making the drop explicit: the fields really are
       // blank in the target now, and the server reports only the acknowledgments it honoured.
-      const droppedNote =
-        dropped > 0 ? `${dropped} deleted reference${dropped === 1 ? '' : 's'} dropped` : ''
+      const droppedNote = dropped > 0 ? `${countLabel(dropped, 'deleted reference')} dropped` : ''
       // A dead webhook URL fails silently and externally - nothing in the app breaks - so the one
       // moment the user can act on it is right after the sync that killed it.
       const deadUrls = result.triggerUrlChanges.length
       const urlNote =
         deadUrls > 0
-          ? `${deadUrls} webhook URL${deadUrls === 1 ? '' : 's'} stopped working. Re-register ${deadUrls === 1 ? 'it' : 'them'}`
+          ? `${countLabel(deadUrls, 'webhook URL')} stopped working. Re-register ${deadUrls === 1 ? 'it' : 'them'}`
           : ''
       const notes = [droppedNote, urlNote].filter(Boolean)
       if (result.deployFailed > 0) {
         const n = result.deployFailed
-        toast.warning(`${label}, but ${n} workflow${n === 1 ? '' : 's'} failed to deploy`, {
+        toast.warning(`${label}, but ${countLabel(n, 'workflow')} failed to deploy`, {
           description: [`Open and redeploy ${n === 1 ? 'it' : 'them'}`, ...notes].join('. '),
         })
       } else if (notes.length > 0) {

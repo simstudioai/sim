@@ -24,7 +24,7 @@ interface SelectionAction {
   disabledReason?: string
 }
 
-export interface ResourceSelectionActionsProps {
+interface ResourceSelectionActionsProps {
   /** The group renders only while this is above zero. */
   selectedCount: number
   /** Replaces the default `N selected` line, for a selection that names itself differently. */

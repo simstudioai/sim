@@ -22,6 +22,7 @@ import type {
   ScimGroupMappingView,
 } from '@/lib/api/contracts/organization-scim'
 import type { PermissionGroupWorkspaceRef } from '@/lib/api/contracts/permission-groups'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
 import {
@@ -163,7 +164,7 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
     groups.map((group) => (
       <div key={group.id} className='flex flex-col gap-2'>
         <p className='text-sm text-[var(--text-primary)]'>
-          {`${group.displayName} · ${group.memberCount} member${group.memberCount === 1 ? '' : 's'}`}
+          {`${group.displayName} · ${countLabel(group.memberCount, 'member')}`}
         </p>
         {group.mappings.length === 0 ? (
           <EmptyLine>No mappings yet</EmptyLine>

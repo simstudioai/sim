@@ -129,11 +129,6 @@ function lacksConnection(
   )
 }
 
-/** A failed row action, in the settings toast form. */
-function toastMutationError(title: string) {
-  return (error: unknown) => toastError(title, error)
-}
-
 export function OrganizationAccountPeople({
   organizationId,
   tabs,
@@ -205,7 +200,7 @@ export function OrganizationAccountPeople({
                                   })
                                 else toast.success('Invitation sent')
                               },
-                              onError: toastMutationError("Couldn't send invitation"),
+                              onError: (error) => toastError("Couldn't send invitation", error),
                             }
                           ),
                       },
@@ -228,7 +223,7 @@ export function OrganizationAccountPeople({
                                   {
                                     onSuccess: () =>
                                       toast.success(person.sentAt ? 'Reminder sent' : 'Email sent'),
-                                    onError: toastMutationError("Couldn't send email"),
+                                    onError: (error) => toastError("Couldn't send email", error),
                                   }
                                 ),
                             },
