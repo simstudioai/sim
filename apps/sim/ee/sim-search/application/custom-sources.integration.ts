@@ -659,7 +659,9 @@ describe('disconnecting and removing', () => {
       input: { credentialId: connectionId },
     })
     const again = await connect(ids.person, serverId)
+    received = []
     await runDisconnects()
+    expect(received).toEqual([])
     const row = await connectionRow(again.connectionId)
     expect(row?.managedOauthStatus).toBe('active')
     expect(row?.encryptedOauthTokenSet).not.toBeNull()
