@@ -380,6 +380,8 @@ function describeAnchor(panel: HTMLElement | null): BrowserPanelAnchor | null {
 interface BrowserSessionProps {
   visible: boolean
   scopeId: string
+  /** Whether a composer takes the page as context; without one, Ask about this page is not offered. */
+  addsToChat?: boolean
   onOverlayControllerChange?: (controller: BrowserPanelOverlayController | null) => void
 }
 
@@ -426,6 +428,7 @@ interface OmniboxPointerSelection {
 export function BrowserSession({
   visible,
   scopeId,
+  addsToChat = true,
   onOverlayControllerChange,
 }: BrowserSessionProps) {
   const { theme } = useTheme()
@@ -767,7 +770,7 @@ export function BrowserSession({
   }, [scopeId])
 
   /** Installed shells without Ask About This Page get neither the button nor the shortcut. */
-  const canAskAboutPage = supportsBrowserPanelAction('ask-about-page')
+  const canAskAboutPage = addsToChat && supportsBrowserPanelAction('ask-about-page')
 
   /** Whether a page is open to ask about; the button and the shortcut share it. */
   const hasPage = Boolean(pageState) && !showEmptyState

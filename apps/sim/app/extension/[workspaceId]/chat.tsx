@@ -17,6 +17,7 @@ import { useExtensionIdentity } from '@/app/extension/providers'
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat/mothership-chat'
 import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
 import { useChat } from '@/app/workspace/[workspaceId]/home/hooks/use-chat'
+import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import { fetchWorkspaceResourceRef } from '@/app/workspace/[workspaceId]/home/resolve-resource-ref'
 import type { FileAttachmentForApi } from '@/app/workspace/[workspaceId]/home/types'
 import { useMothershipChats } from '@/hooks/queries/mothership-chats'
@@ -56,6 +57,7 @@ export function ExtensionChat({ workspaceId, workspaceName, loadError }: Extensi
       void setSelectedChatId(chatId)
     },
   })
+  useChatErrorToast({ error: chat.error })
   const appHref = `/workspace/${encodeURIComponent(workspaceId)}/${chat.resolvedChatId ? `chat/${encodeURIComponent(chat.resolvedChatId)}` : 'home'}`
   const sourceMessage = chat.messages.find(
     (message) =>
@@ -136,11 +138,6 @@ export function ExtensionChat({ workspaceId, workspaceName, loadError }: Extensi
           appHref={appHref}
         />
         {loadError && <div className='px-3 pt-2'>{loadError}</div>}
-        {chat.error && (
-          <FieldError className='px-3 py-2'>
-            {[chat.error.title, chat.error.description].filter(Boolean).join('. ')}
-          </FieldError>
-        )}
         {composer.captureError && (
           <FieldError className='px-3 py-2'>{composer.captureError}</FieldError>
         )}

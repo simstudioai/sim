@@ -287,6 +287,11 @@ const AutomatedTurnRow = memo(function AutomatedTurnRow({
   useResourceNameRevision()
   const { label, text, note } = describeAutomatedTurn(origin, content, params?.workspaceId)
   const Icon = origin === 'task' ? Clock : Calendar
+  const bubble = (
+    <div className={bubbleClassName}>
+      <UserMessageContent content={text} />
+    </div>
+  )
   return (
     <div className={rowClassName}>
       <div className='flex items-center gap-2 text-caption leading-4.5 text-[var(--text-muted)]'>
@@ -295,17 +300,11 @@ const AutomatedTurnRow = memo(function AutomatedTurnRow({
       </div>
       {note ? (
         <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <div className={bubbleClassName}>
-              <UserMessageContent content={text} />
-            </div>
-          </Tooltip.Trigger>
+          <Tooltip.Trigger asChild>{bubble}</Tooltip.Trigger>
           <Tooltip.Content>{note}</Tooltip.Content>
         </Tooltip.Root>
       ) : (
-        <div className={bubbleClassName}>
-          <UserMessageContent content={text} />
-        </div>
+        bubble
       )}
     </div>
   )

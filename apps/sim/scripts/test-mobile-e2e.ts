@@ -830,10 +830,10 @@ async function exerciseViewport(
         await visit(page, `chat/${chatId}`)
         await expect(
           page.getByRole('button', {
-            name: /^(Open panel(, .*)?|Close panel|Back)$/,
+            name: /^(Open panel(, .*)?|Close panel)$/,
           })
         ).toBeVisible()
-        const backToChat = page.getByRole('button', { name: 'Back', exact: true })
+        const backToChat = page.getByRole('button', { name: 'Close panel', exact: true })
         const summary = page.getByText('Mobile project summary', { exact: false })
         await expect
           .poll(async () => (await summary.isVisible()) || (await backToChat.isVisible()), {

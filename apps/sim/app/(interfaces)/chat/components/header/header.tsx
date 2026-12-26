@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import Image from 'next/image'
 import { PublicPageHeader, PublicPageLogo, PublicPageTitle } from '@/components/public-page'
 
@@ -11,28 +10,18 @@ interface ChatHeaderProps {
       imageUrl?: string
     }
   } | null
-  /** The GitHub link, rendered on the server. */
-  githubStars?: ReactNode
 }
 
 /**
- * A deployer's own logo takes the logo slot and the Sim wordmark trails at the end, muted;
- * without one, the Sim wordmark leads as on every other public page.
+ * The chat is its owner's page: their logo and the chat's name lead, and the Sim mark trails at
+ * the end, muted.
  */
-export function ChatHeader({ chatConfig, githubStars }: ChatHeaderProps) {
+export function ChatHeader({ chatConfig }: ChatHeaderProps) {
   const customImage = chatConfig?.customizations?.imageUrl || chatConfig?.customizations?.logoUrl
   const title = chatConfig?.customizations?.headerText || chatConfig?.title || 'Chat'
 
   return (
-    <PublicPageHeader
-      actions={
-        <>
-          {githubStars}
-          {customImage && <PublicPageLogo tone='brand-muted' />}
-        </>
-      }
-    >
-      {!customImage && <PublicPageLogo />}
+    <PublicPageHeader actions={<PublicPageLogo tone='brand-muted' />}>
       <PublicPageTitle
         title={title}
         image={

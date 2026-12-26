@@ -854,7 +854,7 @@ export default function ResumeExecutionPage({
                           )}
                           {renderDisabledFieldInput(
                             field,
-                            submittedInput?.submission ?? submittedInput ?? {}
+                            submittedInput.submission ?? submittedInput
                           )}
                         </div>
                       ))

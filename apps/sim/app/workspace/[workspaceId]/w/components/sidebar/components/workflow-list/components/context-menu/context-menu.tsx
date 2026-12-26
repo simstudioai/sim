@@ -61,8 +61,6 @@ interface ContextMenuProps {
   disableExport?: boolean
   /** Why Export is disabled, when the selection has nothing to export. */
   exportDisabledReason?: string
-  disableMarkAsRead?: boolean
-  disableMarkAsUnread?: boolean
   disableRename?: boolean
   disableDuplicate?: boolean
   /** Why Duplicate is disabled: a locked folder, or nothing to duplicate. */
@@ -127,8 +125,6 @@ export function ContextMenu({
   showExport = false,
   disableExport = false,
   exportDisabledReason,
-  disableMarkAsRead = false,
-  disableMarkAsUnread = false,
   disableRename = false,
   disableDuplicate = false,
   duplicateDisabledReason,
@@ -183,14 +179,12 @@ export function ContextMenu({
           onMarkAsRead && {
             label: 'Mark as read',
             icon: CircleCheck,
-            disabled: disableMarkAsRead,
             onSelect: onMarkAsRead,
           },
         showMarkAsUnread &&
           onMarkAsUnread && {
             label: 'Mark as unread',
             icon: Mail,
-            disabled: disableMarkAsUnread,
             onSelect: onMarkAsUnread,
           },
         onCopyId && copyIdAction(onCopyId),

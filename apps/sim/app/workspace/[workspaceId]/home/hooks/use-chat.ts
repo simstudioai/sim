@@ -4270,11 +4270,10 @@ export function useChat(
           }
           if (requestChatId) rollbackOptimisticSend()
           /** An explicit rejection never admitted a run, so there is nothing to reconnect. */
-          setError(
-            typeof errorData.error === 'string'
-              ? { title: "Couldn't send message", description: errorData.error }
-              : { title: "Couldn't send message" }
-          )
+          setError({
+            title: "Couldn't send message",
+            description: typeof errorData.error === 'string' ? errorData.error : undefined,
+          })
           finalize({
             error: true,
             /** The turn may be running after a server error, so this view stays free to attach to it. */

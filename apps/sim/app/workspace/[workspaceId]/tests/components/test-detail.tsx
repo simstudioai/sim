@@ -80,8 +80,8 @@ interface TestRunActionInput extends TestTarget {
   running: boolean
 }
 
-/** The Run action for one test, shared by the page header and the chat tab; `null` for a reader. */
-export function useTestRunAction({ workspaceId, name, running }: TestRunActionInput) {
+/** The Run action on a test's control bar; `null` for a reader. */
+function useTestRunAction({ workspaceId, name, running }: TestRunActionInput) {
   const { hasEditRole } = useUserPermissionsContext()
   const runTests = useRunWorkflowTests(workspaceId)
   const unsaved = useTestRunSelectionStore(

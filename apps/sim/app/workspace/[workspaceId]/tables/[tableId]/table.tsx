@@ -1573,11 +1573,9 @@ export function Table({
   )
 
   const running = selection.totalRunning > 0 || selection.hasActiveDispatch
-  /** The run control (Stop all), then Export, at the bar's end before Import CSV. The embedded
-   *  panel leaves out Export, as before. */
-  const exportControl = embedded ? undefined : exportChip
+  /** The run control (Stop all), then Export, at the bar's end before Import CSV. */
   const optionsTrailing =
-    running || exportControl ? (
+    running || exportChip ? (
       <>
         {running && (
           <RunStatusControl
@@ -1588,7 +1586,7 @@ export function Table({
             isStopping={cancelRunsMutation.isPending}
           />
         )}
-        {exportControl}
+        {exportChip}
       </>
     ) : undefined
 

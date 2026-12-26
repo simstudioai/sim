@@ -9,9 +9,7 @@ interface InputToolbarProps {
   showEffortSelector?: boolean
   plan?: boolean
   voiceControl?: ReactNode
-  beforeSubmitControl?: ReactNode
   submitControl?: ReactNode
-  trailingControls?: ReactNode
   editor?: ReactNode
   expanded?: boolean
   leadingRef?: RefObject<HTMLDivElement | null>
@@ -24,9 +22,7 @@ export function InputToolbar({
   showEffortSelector = true,
   plan = false,
   voiceControl,
-  beforeSubmitControl,
   submitControl,
-  trailingControls,
   editor,
   expanded = false,
   leadingRef,
@@ -65,18 +61,13 @@ export function InputToolbar({
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}
       >
-        {trailingControls ?? (
-          <>
-            {(showEffortSelector || voiceControl) && (
-              <div className='flex items-center gap-[inherit]'>
-                {showEffortSelector && <EffortSelector plan={plan} />}
-                {voiceControl}
-              </div>
-            )}
-            {beforeSubmitControl}
-            {submitControl}
-          </>
+        {(showEffortSelector || voiceControl) && (
+          <div className='flex items-center gap-[inherit]'>
+            {showEffortSelector && <EffortSelector plan={plan} />}
+            {voiceControl}
+          </div>
         )}
+        {submitControl}
       </div>
     </div>
   )

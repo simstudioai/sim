@@ -2447,6 +2447,15 @@ function BrowserTakeoverDisplay({ data }: { data: CredentialItemData }) {
   )
 }
 
+/** A credential control standing alone in the transcript, or as a row inside a credential card. */
+function credentialControlClass(embedded: boolean, divided: boolean) {
+  return cn(
+    embedded ? INTERACTION_CARD_ROW_CLASSES : INTERACTION_CARD_BUTTON_CLASSES,
+    embedded && divided && 'mt-0.5',
+    'hover-hover:tint-hover'
+  )
+}
+
 /**
  * Inline "set up a service account" control rendered for
  * `<credential>{"type":"service_account","provider":"slack"}</credential>`.
@@ -2502,11 +2511,7 @@ function ServiceAccountConnectDisplay({
           if (!connected) setOpen(true)
         }}
         disabled={connected || Boolean(editPausedReason)}
-        className={cn(
-          embedded ? INTERACTION_CARD_ROW_CLASSES : INTERACTION_CARD_BUTTON_CLASSES,
-          embedded && divided && 'mt-0.5',
-          'hover-hover:tint-hover'
-        )}
+        className={credentialControlClass(embedded, divided)}
       >
         <BrandIcon icon={target.serviceIcon} className='size-4 shrink-0' />
         <span className='flex-1 text-sm text-[var(--text-primary)]'>{displayLabel}</span>
@@ -2602,11 +2607,7 @@ function CredentialLinkDisplay({
         else onConnectClick(event)
       }}
       aria-disabled={!isReady || connectedFromAttempt || Boolean(editPausedReason)}
-      className={cn(
-        embedded ? INTERACTION_CARD_ROW_CLASSES : INTERACTION_CARD_BUTTON_CLASSES,
-        embedded && divided && 'mt-0.5',
-        'hover-hover:tint-hover'
-      )}
+      className={credentialControlClass(embedded, divided)}
     >
       <BrandIcon icon={Icon} className='size-4 shrink-0' />
       <span className='flex-1 text-sm text-[var(--text-primary)]'>{displayLabel}</span>
@@ -2632,6 +2633,8 @@ function PersonalCredentialLinkDisplay({
   const canAddToken = hasEditRole && isCapabilityAllowed('credentials.personal')
   const [tokenModalOpen, setTokenModalOpen] = useState(false)
   const provider = data.provider?.trim() ?? ''
+  // GitLab connects with a personal access token in its own modal, not OAuth.
+  const usesPersonalToken = provider.toLowerCase() === 'gitlab'
   const name = getCredentialProviderDisplayName(provider)
   const connection = usePersonalCredentialConnection({
     provider,
@@ -2639,7 +2642,7 @@ function PersonalCredentialLinkDisplay({
     controlId,
     onConnected,
   })
-  if (!provider || (provider.toLowerCase() === 'gitlab' && !canAddToken)) return null
+  if (!provider || (usesPersonalToken && !canAddToken)) return null
   const Icon = getCredentialIcon(provider) ?? Lock
   const connected = connection.status === 'connected'
   const label = connected
@@ -2661,23 +2664,19 @@ function PersonalCredentialLinkDisplay({
           (!connection.isReady && !connection.hasMetadataError) ||
           connected ||
           connection.isStarting ||
-          (provider.toLowerCase() === 'gitlab' && Boolean(editPausedReason))
+          (usesPersonalToken && Boolean(editPausedReason))
         }
         onClick={() => {
           if (connection.hasMetadataError) {
             void connection.retryMetadata()
             return
           }
-          if (provider.toLowerCase() === 'gitlab') {
+          if (usesPersonalToken) {
             connection.beginPersonalToken()
             setTokenModalOpen(true)
           } else connection.connectOAuth()
         }}
-        className={cn(
-          embedded ? INTERACTION_CARD_ROW_CLASSES : INTERACTION_CARD_BUTTON_CLASSES,
-          embedded && divided && 'mt-0.5',
-          'hover-hover:tint-hover'
-        )}
+        className={credentialControlClass(embedded, divided)}
       >
         <BrandIcon icon={Icon} className='size-4 shrink-0' />
         <span className='flex-1 text-sm text-[var(--text-primary)]'>{label}</span>
@@ -3077,9 +3076,10 @@ function CredentialInputCard({
   )
   const secretRows = visibleRows.filter(({ item }) => item.type === 'secret_input')
   // Workspace secrets wait out a lost connection; personal and Generic secrets are not the workspace's.
+  const isWorkspaceSecret = (item: CredentialItemData) =>
+    (item.scope ?? 'workspace') === 'workspace'
   const workspaceSecretsPaused =
-    Boolean(editPausedReason) &&
-    secretRows.some(({ item }) => (item.scope ?? 'workspace') === 'workspace')
+    Boolean(editPausedReason) && secretRows.some(({ item }) => isWorkspaceSecret(item))
   const title =
     integrationRows.length > 0 && secretRows.length > 0
       ? 'Set up credentials'
@@ -3124,10 +3124,7 @@ function CredentialInputCard({
           key={`${item.type}-${item.name ?? dataIndex}-${dataIndex}`}
           data={item}
           embedded
-          disabled={
-            isSubmitting ||
-            (Boolean(editPausedReason) && (item.scope ?? 'workspace') === 'workspace')
-          }
+          disabled={isSubmitting || (Boolean(editPausedReason) && isWorkspaceSecret(item))}
           divided={integrationRows.length > 0 || index > 0}
           secretValue={
             item.type === 'secret_input' ? (secretDrafts[secretIndex ?? -1] ?? '') : undefined

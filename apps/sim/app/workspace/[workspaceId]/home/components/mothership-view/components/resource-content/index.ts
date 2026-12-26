@@ -1,1 +1,1 @@
-export { EmbeddedProjectFile, ResourceActions, ResourceContent } from './resource-content'
+export { EmbeddedProjectFile, ResourceContent, ResourceOpenAction } from './resource-content'
