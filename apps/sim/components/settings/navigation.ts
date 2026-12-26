@@ -19,7 +19,7 @@ import {
   LogIn,
   MessageSquareText,
   Mic,
-  PanelLeft,
+  Monitor,
   Send,
   Server,
   Settings,
@@ -338,7 +338,7 @@ const SETTINGS_SECTION_REGISTRY: readonly SettingsSectionRegistryEntry[] = [
   },
   {
     label: 'Desktop',
-    icon: PanelLeft,
+    icon: Monitor,
     unified: {
       id: 'desktop',
       group: 'account',
