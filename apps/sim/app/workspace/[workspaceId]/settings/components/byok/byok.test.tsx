@@ -89,6 +89,7 @@ vi.mock('@/components/resource-states', () => ({
 vi.mock('@/components/settings/navigation', () => ({
   canMutateWorkspaceSettingsSection: () => mocks.canManageWorkspace.current,
   workspaceRoleCapabilities: () => ({ canEdit: true, canAdmin: true }),
+  getSelfHostSettingsHref: (section: string) => `/selfhost/settings/${section}`,
 }))
 
 /** Hosted-only scope switching; read through the deployment shape at render time. */

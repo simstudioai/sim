@@ -2106,7 +2106,7 @@
     "TS2352": 1
   },
   "apps/sim/lib/workflows/search-replace/indexer.test.ts": {
-    "TS2322": 29
+    "TS2322": 28
   },
   "apps/sim/lib/workflows/search-replace/replacements.test.ts": {
     "TS2322": 6
