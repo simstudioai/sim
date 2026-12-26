@@ -13,8 +13,8 @@ import type { SandboxDirectoryEntry } from '@/lib/execution/remote-sandbox/types
  * cannot forge the listing, and its stdout is never parsed for one.
  *
  * Any doubt leaves the listing out and the caller lists the directory through the provider: a
- * killed or timed-out command, a directory the command removed or replaced with a symlink, one too
- * large to report, or a name that is not UTF-8.
+ * killed or timed-out command, a directory the command removed or replaced with a symlink, a
+ * symlink inside it, one too large to report, or a name that is not UTF-8.
  */
 
 /** Above this many entries the launcher reports nothing and the provider listing decides. */
@@ -35,12 +35,13 @@ const OUTPUT_LISTING_MAX_BYTES = 64 * 1024
  * for a symlink. That is stricter than the provider's file API, which lists as root: wherever the
  * walk cannot report the whole tree, the harvest falls back to that API, as before.
  *
- * The walk mirrors the provider listing: regular files and directories only, never following a
- * symlink (each directory is opened with `O_NOFOLLOW` relative to its parent), down to
- * {@link SANDBOX_OUTPUT_DIR_MAX_DEPTH} path segments, so a directory at that depth still reaches the
- * harvest's truncation check. `list_outputs` returns None whenever it cannot report the whole
- * directory, and `record_outputs` saves the listing for the Stop receipt without ever failing the
- * command whose exit status the launcher still has to report.
+ * The walk mirrors the provider listing: regular files and directories, skipping other special
+ * files, down to {@link SANDBOX_OUTPUT_DIR_MAX_DEPTH} path segments, so a directory at that depth
+ * still reaches the harvest's truncation check. It never follows a symlink (each directory is
+ * opened with `O_NOFOLLOW` relative to its parent); the provider listing does, so a symlink
+ * anywhere in the tree leaves the listing to the provider. `list_outputs` returns None whenever it
+ * cannot report the whole directory, and `record_outputs` saves the listing for the Stop receipt
+ * without ever failing the command whose exit status the launcher still has to report.
  */
 export const OUTPUT_LISTING_PYTHON = `
 def as_user(enter, work):
@@ -89,6 +90,8 @@ def walk_outputs(directory):
                     raise OverflowError()
                 name = prefix + entry.name
                 name.encode('utf-8')
+                if entry.is_symlink():
+                    raise ValueError('the provider listing follows symlinks')
                 if entry.is_dir(follow_symlinks=False):
                     kind = 'd'
                 elif entry.is_file(follow_symlinks=False):

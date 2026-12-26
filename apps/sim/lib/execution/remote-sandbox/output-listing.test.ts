@@ -35,35 +35,40 @@ describe('launcher output listing', () => {
     await rm(directory, { recursive: true, force: true })
   })
 
-  it('reports regular files and directories but never a symlink or what it points into', async () => {
-    const outside = await mkdtemp(join(tmpdir(), 'sim-output-outside-'))
-    try {
-      await writeFile(join(outside, 'secret.txt'), 'secret')
-      await mkdir(join(directory, 'nested'))
-      await writeFile(join(directory, 'report.csv'), 'a,b\n')
-      await writeFile(join(directory, 'nested', 'chart.png'), 'png')
-      await symlink(join(outside, 'secret.txt'), join(directory, 'linked-file.txt'))
-      await symlink(outside, join(directory, 'linked-dir'))
-      await exec('mkfifo', [join(directory, 'pipe')])
+  it('reports regular files and directories, skipping other special files', async () => {
+    await mkdir(join(directory, 'nested'))
+    await writeFile(join(directory, 'report.csv'), 'a,b\n')
+    await writeFile(join(directory, 'nested', 'chart.png'), 'png')
+    await exec('mkfifo', [join(directory, 'pipe')])
 
-      const entries = parseOutputListing(directory, await listOutputs(directory))
+    const entries = parseOutputListing(directory, await listOutputs(directory))
 
-      expect(
-        entries
-          ?.map(({ relativePath, kind, size }) => ({ relativePath, kind, size }))
-          .sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1))
-      ).toEqual([
-        { relativePath: 'nested', kind: 'directory', size: expect.any(Number) },
-        { relativePath: 'nested/chart.png', kind: 'file', size: 3 },
-        { relativePath: 'report.csv', kind: 'file', size: 4 },
-      ])
-      expect(entries?.find((entry) => entry.relativePath === 'report.csv')?.path).toBe(
-        join(directory, 'report.csv')
-      )
-    } finally {
-      await rm(outside, { recursive: true, force: true })
-    }
+    expect(
+      entries
+        ?.map(({ relativePath, kind, size }) => ({ relativePath, kind, size }))
+        .sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1))
+    ).toEqual([
+      { relativePath: 'nested', kind: 'directory', size: expect.any(Number) },
+      { relativePath: 'nested/chart.png', kind: 'file', size: 3 },
+      { relativePath: 'report.csv', kind: 'file', size: 4 },
+    ])
+    expect(entries?.find((entry) => entry.relativePath === 'report.csv')?.path).toBe(
+      join(directory, 'report.csv')
+    )
   })
+
+  it.each([
+    ['a file', 'data.csv', 'nested/link.csv'],
+    ['a directory', 'nested', 'linked-dir'],
+  ])(
+    'reports nothing for a tree holding a symlink to %s, which the provider listing follows',
+    async (_kind, target, link) => {
+      await mkdir(join(directory, 'nested'))
+      await writeFile(join(directory, 'data.csv'), 'a,b\n')
+      await symlink(join(directory, target), join(directory, link))
+      expect(await listOutputs(directory)).toBeNull()
+    }
+  )
 
   it('stops at the harvest depth, leaving the deepest directory for its truncation check', async () => {
     const segments = Array.from({ length: SANDBOX_OUTPUT_DIR_MAX_DEPTH + 1 }, (_, i) => `d${i}`)
