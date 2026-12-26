@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import {
   ActivityRow,
+  avatarInitial,
   Chip,
   chipVariants,
   DropdownMenu,
@@ -16,7 +17,6 @@ import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { getOrganizationSettingsHref } from '@/components/settings/navigation'
 import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { countLabel } from '@/lib/core/utils/count-label'
-import { getOrganizationInitial } from '@/lib/organizations/initials'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { warmOrganizationSettingsSectionQuery } from '@/app/o/[organizationId]/settings/settings-query-warmers'
 import { InviteModal } from '@/app/workspace/[workspaceId]/components/invite-modal'
@@ -48,7 +48,7 @@ export function OrganizationHeader({
 }: OrganizationHeaderProps) {
   const queryClient = useQueryClient()
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false)
-  const initial = getOrganizationInitial(organization.name)
+  const initial = avatarInitial(organization.name)
   const mark = <IdentityTile initial={initial} logoUrl={organization.logo} />
 
   const warmMembers = () =>

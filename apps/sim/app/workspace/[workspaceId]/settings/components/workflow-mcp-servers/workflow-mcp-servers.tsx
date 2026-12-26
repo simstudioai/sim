@@ -43,6 +43,7 @@ import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { deleteAction, editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
@@ -1027,7 +1028,7 @@ export function WorkflowMcpServers() {
                   key={server.id}
                   leading={<McpIcon />}
                   title={server.name}
-                  detail={`${count} tool${count !== 1 ? 's' : ''}`}
+                  detail={countLabel(count, 'tool')}
                   textMetadata={server.isPublic ? <Badge>Public</Badge> : undefined}
                   onOpen={() => {
                     // A lingering ?server-tab= (dead deep link) must not re-target the next open — reset it in the same batched push.

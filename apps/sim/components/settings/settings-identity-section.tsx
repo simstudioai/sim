@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import {
+  avatarInitial,
   Chip,
   ChipModal,
   ChipModalBody,
@@ -17,7 +18,6 @@ import { Camera, Pencil } from '@sim/emcn/icons'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
-import { getOrganizationInitial } from '@/lib/organizations/initials'
 import { LOGO_ACCEPT_ATTRIBUTE } from '@/lib/uploads/client/logo-file'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
 
@@ -54,8 +54,7 @@ export function SettingsIdentitySection({
   const [savedName, setSavedName] = useState<{ name: string; replaced: string } | null>(null)
   const shownName = savedName && savedName.replaced === name ? savedName.name : name
 
-  const initial =
-    noun === 'workspace' ? getWorkspaceInitial(shownName) : getOrganizationInitial(shownName)
+  const initial = noun === 'workspace' ? getWorkspaceInitial(shownName) : avatarInitial(shownName)
   const logo = <IdentityTile size='lg' initial={initial} logoUrl={logoUrl} alt={shownName} />
 
   return (

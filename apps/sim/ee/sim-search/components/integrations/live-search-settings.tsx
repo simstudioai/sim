@@ -47,11 +47,6 @@ import { useOrganizationSecretSource } from '@/hooks/queries/organization-secret
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 
-/** A failed source change, in the settings toast form. */
-function toastUpdateError(title: string) {
-  return (error: unknown) => toastError(title, error)
-}
-
 export function LiveSearchSettings() {
   const { organization, viewer, searchAccess } = useOrganizationContext()
   const policies = useSearchIntegrations(organization.id)
@@ -184,7 +179,7 @@ export function LiveSearchSettings() {
                   },
                   {
                     onSuccess: () => toast.success('Source settings saved'),
-                    onError: toastUpdateError("Couldn't set up accounts"),
+                    onError: (error) => toastError("Couldn't set up accounts", error),
                   }
                 ),
             },
@@ -383,7 +378,7 @@ export function LiveSearchSettings() {
                     if (type === 'gitlab') router.push(routes.searchProvider(type))
                     if (type === 'slack') void setConnectedAccounts('slack')
                   },
-                  onError: toastUpdateError("Couldn't add source"),
+                  onError: (error) => toastError("Couldn't add source", error),
                 }
               )
               return

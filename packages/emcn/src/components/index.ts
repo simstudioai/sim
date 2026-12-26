@@ -1,5 +1,6 @@
 export { ActivityRow, activityListClass, isAbsoluteHref } from './activity-row/activity-row'
 export { Avatar, AvatarFallback, AvatarImage } from './avatar/avatar'
+export { avatarInitial } from './avatar/initial'
 export { Badge, badgeVariants } from './badge/badge'
 export { Banner } from './banner/banner'
 export { Button } from './button/button'

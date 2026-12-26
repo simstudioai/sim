@@ -1,8 +1,6 @@
-import { truncateAtCodePoint } from '@sim/utils/string'
 import { createParser, createSerializer, parseAsStringLiteral } from 'nuqs/server'
 import { PEOPLE_ID_MAX_LENGTH, PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
-
-const boundedSearch = (value: string) => truncateAtCodePoint(value, PEOPLE_SEARCH_MAX_LENGTH, '')
+import { parseAsBoundedSearch } from '@/lib/url-state'
 
 /**
  * `panel` is the admin dialog open over the chart (directory sync or import); `focus` is the person
@@ -15,7 +13,7 @@ export const peopleParsers = {
     parse: (value) => (value.length > 0 && value.length <= PEOPLE_ID_MAX_LENGTH ? value : null),
     serialize: (value) => value,
   }).withDefault(''),
-  search: createParser({ parse: boundedSearch, serialize: boundedSearch }).withDefault(''),
+  search: parseAsBoundedSearch(PEOPLE_SEARCH_MAX_LENGTH),
 } as const
 
 export const peopleUrlKeys = { history: 'replace', clearOnDefault: true } as const

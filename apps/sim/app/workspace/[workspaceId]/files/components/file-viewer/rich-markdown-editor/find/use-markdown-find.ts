@@ -19,7 +19,7 @@ import {
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/find/find-extension'
 
 /** The shared find controller, plus replace, which only an editable document has. */
-export interface MarkdownFindController extends FindController {
+interface MarkdownFindController extends FindController {
   replacement: string
   setReplacement: (replacement: string) => void
   replaceCurrent: () => void

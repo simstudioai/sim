@@ -19,8 +19,8 @@ import {
   cn,
   disclosureChevronClass,
 } from '@sim/emcn'
-import { formatCount } from '@sim/utils/formatting'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { isUserFileDisplayMetadata } from '@/lib/core/utils/user-file'
 import {
   isLargeArrayManifest,
@@ -101,10 +101,7 @@ function getLargeArrayManifestDisplayValue(manifest: LargeArrayManifest): unknow
   }
 
   const remainingCount = manifest.totalCount - preview.length
-  return [
-    ...preview,
-    `[… ${formatCount(remainingCount)} more item${remainingCount === 1 ? '' : 's'}]`,
-  ]
+  return [...preview, `[… ${countLabel(remainingCount, 'more item')}]`]
 }
 
 function getDisplayValue(value: unknown): unknown {
@@ -180,11 +177,11 @@ function getCollapsedSummary(value: unknown): string | null {
 
   if (Array.isArray(displayValue)) {
     const len = displayValue.length
-    return `${len} item${len !== 1 ? 's' : ''}`
+    return countLabel(len, 'item')
   }
   if (typeof displayValue === 'object' && displayValue !== null) {
     const count = buildEntries(displayValue, '').length
-    return `${count} key${count !== 1 ? 's' : ''}`
+    return countLabel(count, 'key')
   }
   return null
 }

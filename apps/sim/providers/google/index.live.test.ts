@@ -155,7 +155,7 @@ describe('Google Gemini live acceptance', () => {
   it('watches an MP4 through the attachment pipeline', async () => {
     await check('video', async () => {
       const bytes = await readFile(
-        new URL('../../public/tooltips/canvas-error-notification.mp4', import.meta.url)
+        new URL('./__fixtures__/interface-recording.mp4', import.meta.url)
       )
       const result = (await execute({
         messages: [
@@ -165,7 +165,7 @@ describe('Google Gemini live acceptance', () => {
             files: [
               {
                 id: 'video-fixture',
-                name: 'canvas-error-notification.mp4',
+                name: 'interface-recording.mp4',
                 url: '',
                 key: '',
                 type: 'video/mp4',

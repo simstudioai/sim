@@ -20,6 +20,7 @@ import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { readableData } from '@/lib/api/client/errors'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   groupIdParam,
   groupSearchParam,
@@ -217,9 +218,7 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
               detail={
                 group.isDefault
                   ? 'Workspaces no other group lists, and account settings'
-                  : `${group.workspaces.length} workspace${
-                      group.workspaces.length === 1 ? '' : 's'
-                    }`
+                  : countLabel(group.workspaces.length, 'workspace')
               }
               textMetadata={group.isDefault ? <Badge>Default</Badge> : undefined}
               onOpen={() => openGroupDetail(group.id)}

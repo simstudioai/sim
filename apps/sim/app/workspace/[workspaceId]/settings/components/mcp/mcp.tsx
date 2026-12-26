@@ -23,6 +23,7 @@ import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { getWorkflowStateContract } from '@/lib/api/contracts/workflows'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
   getIssueBadgeLabel,
@@ -307,7 +308,7 @@ export function MCP() {
       }
       toast.success(
         result.workflowsUpdated
-          ? `Tools refreshed in ${result.workflowsUpdated} workflow${result.workflowsUpdated === 1 ? '' : 's'}`
+          ? `Tools refreshed in ${countLabel(result.workflowsUpdated, 'workflow')}`
           : 'Tools refreshed'
       )
 

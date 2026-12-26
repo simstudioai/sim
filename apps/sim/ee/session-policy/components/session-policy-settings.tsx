@@ -21,6 +21,7 @@ import {
   MIN_SESSION_LIFETIME_HOURS,
 } from '@/lib/api/contracts/organization'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { SettingsUpgradeNotice } from '@/app/workspace/[workspaceId]/settings/components/settings-upgrade-notice'
 import {
   type SessionPolicyResponse,
@@ -154,9 +155,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
 
   async function handleConfirmRevoke() {
     const result = await revokeSessions.mutateAsync({ orgId: organizationId })
-    toast.success(
-      `${result.data.revokedSessions} session${result.data.revokedSessions === 1 ? '' : 's'} signed out`
-    )
+    toast.success(`${countLabel(result.data.revokedSessions, 'session')} signed out`)
   }
 
   const actions = sessionPolicyActions(

@@ -22,7 +22,7 @@ const LIGHT_SEGMENTS = ['chat', 'resume', 'f'] as const
  * anything portalled to `<body>` such as the cookie consent banner — matches
  * the page it sits on instead of contradicting it.
  */
-export const LIGHT_MODE_SEGMENTS: ReadonlySet<string> = new Set(LIGHT_SEGMENTS)
+const LIGHT_MODE_SEGMENTS: ReadonlySet<string> = new Set(LIGHT_SEGMENTS)
 
 export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
   const pathname = usePathname()
