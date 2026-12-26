@@ -27,8 +27,8 @@ import { APP_ENTRY_PATH, LANDING_HREF } from '@/lib/navigation/paths'
 import { popSettingsReturnUrl } from '@/lib/navigation/settings-return'
 import { SidebarTooltip } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-tooltip'
 import {
-  SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-  SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
+  SIDEBAR_EDGE_PAD_ABOVE_CLASS,
+  SIDEBAR_EDGE_PAD_BELOW_CLASS,
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_RAIL_CHIP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
@@ -104,7 +104,7 @@ export function SettingsSidebar<SectionKey extends string>({
         className={cn(
           inAppSidebar && SIDEBAR_SECTION_GAP_CLASS,
           SIDEBAR_ITEM_GAP_CLASS,
-          SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
+          SIDEBAR_EDGE_PAD_ABOVE_CLASS,
           'flex shrink-0 flex-col px-2'
         )}
       >
@@ -135,8 +135,8 @@ export function SettingsSidebar<SectionKey extends string>({
       <div
         ref={isCollapsed ? undefined : scrollContainerRef}
         className={cn(
-          SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
-          SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
+          SIDEBAR_EDGE_PAD_BELOW_CLASS,
+          SIDEBAR_EDGE_PAD_ABOVE_CLASS,
           scrollFadeClass,
           // The fade starts below the top padding, so rows scrolled under Back never show a sliver.
           'flex flex-1 scroll-py-4 flex-col overflow-x-hidden overflow-y-auto [--scroll-fade-inset:0.625rem]'

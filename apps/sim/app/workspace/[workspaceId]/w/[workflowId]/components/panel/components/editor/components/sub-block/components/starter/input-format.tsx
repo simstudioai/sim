@@ -66,6 +66,9 @@ interface FieldFormatProps {
 /**
  * Type options for field type selection
  */
+/** A field whose text is drawn by the highlight overlay behind it, so only its caret shows. */
+const OVERLAY_INPUT_CLASS = '[letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
+
 const TYPE_OPTIONS: ComboboxOption[] = [
   { label: 'String', value: 'string' },
   { label: 'Number', value: 'number' },
@@ -335,10 +338,6 @@ function FieldFormat({
       (newValue) => updateField(field.id, 'name', newValue)
     )
 
-    const inputClassName = cn(
-      '[letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
-    )
-
     return (
       <>
         <Input
@@ -362,7 +361,10 @@ function FieldFormat({
           placeholder={placeholder}
           disabled={isReadOnly}
           autoComplete='off'
-          className={cn('allow-scroll w-full overflow-x-auto overflow-y-hidden', inputClassName)}
+          className={cn(
+            'allow-scroll w-full overflow-x-auto overflow-y-hidden',
+            OVERLAY_INPUT_CLASS
+          )}
         />
         <div
           ref={(el) => {
@@ -463,10 +465,6 @@ function FieldFormat({
     const tagSelectHandler = inputController.fieldHelpers.createTagSelectHandler(
       field.id,
       (newValue) => updateField(field.id, 'value', newValue)
-    )
-
-    const inputClassName = cn(
-      '[letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
     )
 
     const tagDropdown = fieldState.showTags && (
@@ -615,7 +613,10 @@ function FieldFormat({
           }
           disabled={isReadOnly}
           autoComplete='off'
-          className={cn('allow-scroll w-full overflow-x-auto overflow-y-hidden', inputClassName)}
+          className={cn(
+            'allow-scroll w-full overflow-x-auto overflow-y-hidden',
+            OVERLAY_INPUT_CLASS
+          )}
         />
         <div
           ref={(el) => {

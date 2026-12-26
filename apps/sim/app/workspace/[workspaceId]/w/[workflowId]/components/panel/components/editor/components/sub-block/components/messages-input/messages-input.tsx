@@ -26,9 +26,6 @@ import type { SubBlockConfig } from '@/blocks/types'
 const MIN_TEXTAREA_HEIGHT_PX = 80
 const MAX_TEXTAREA_HEIGHT_PX = 320
 
-/**
- * Interface for individual message in the messages array
- */
 const MESSAGE_ROLES = ['system', 'user', 'assistant'] as const
 type MessageRole = (typeof MESSAGE_ROLES)[number]
 

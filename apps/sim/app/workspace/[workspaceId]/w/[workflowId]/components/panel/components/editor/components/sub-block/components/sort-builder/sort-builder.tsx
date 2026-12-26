@@ -117,7 +117,7 @@ export function SortBuilder({
           columns={columns}
           directionOptions={directionOptions}
           isReadOnly={isReadOnly}
-          isPreview={isPreview}
+          rowEditing={rowEditing}
           blockId={blockId}
           subBlockId={subBlockId}
           onAdd={addRule}

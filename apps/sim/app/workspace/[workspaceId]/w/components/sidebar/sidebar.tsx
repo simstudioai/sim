@@ -42,7 +42,6 @@ import {
 import { createLogger } from '@sim/logger'
 import { useParams, usePathname, useRouter } from 'next/navigation'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
-import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { DesktopChatActivity } from '@/lib/api/contracts/desktop-executor'
 import { useSession } from '@/lib/auth/client'
@@ -101,15 +100,15 @@ import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sid
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
 import { DeleteModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/delete-modal/delete-modal'
 import {
-  SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
-  SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
+  SIDEBAR_EDGE_PAD_ABOVE_CLASS,
+  SIDEBAR_EDGE_PAD_BELOW_CLASS,
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import {
-  useChatSelection,
   useFolderOperations,
   useHoverMenu,
+  useSidebarChatActions,
   useWorkflowOperations,
   useWorkspaceManagement,
   useWorkspaceWorkflowsRoom,
@@ -127,16 +126,7 @@ import { useDesktopActivity, watchesDesktopActivity } from '@/hooks/queries/desk
 import { useFolderMap, useFolders } from '@/hooks/queries/folders'
 import { type LogFilters, useLogsList } from '@/hooks/queries/logs'
 import type { MothershipChatMetadata } from '@/hooks/queries/mothership-chats'
-import {
-  MothershipChatDeleteError,
-  useDeleteMothershipChat,
-  useDeleteMothershipChats,
-  useMarkMothershipChatRead,
-  useMarkMothershipChatUnread,
-  useMothershipChats,
-  useRenameMothershipChat,
-  useSetMothershipChatPinned,
-} from '@/hooks/queries/mothership-chats'
+import { useMothershipChats } from '@/hooks/queries/mothership-chats'
 import { isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
 import { useUpdateWorkflow } from '@/hooks/queries/workflows'
 import type { WorkspaceSummary } from '@/hooks/queries/workspace'
@@ -574,91 +564,9 @@ export const Sidebar = memo(function Sidebar({
     }
   }, [activeNavItemHref])
 
-  const deleteChatMutation = useDeleteMothershipChat(workspaceId)
-  const deleteChatsMutation = useDeleteMothershipChats(workspaceId)
-  const markChatReadMutation = useMarkMothershipChatRead(workspaceId)
-  const markChatUnreadMutation = useMarkMothershipChatUnread(workspaceId)
-  const renameChatMutation = useRenameMothershipChat(workspaceId)
-  const { mutate: setChatPinned } = useSetMothershipChatPinned(workspaceId)
-  const chatsHover = useHoverMenu()
   const workflowsHover = useHoverMenu()
   const tablesHover = useHoverMenu()
   const filesHover = useHoverMenu()
-
-  const {
-    isOpen: isChatContextMenuOpen,
-    position: chatContextMenuPosition,
-    menuRef: chatMenuRef,
-    handleContextMenu: handleChatContextMenuBase,
-    closeMenu: closeChatContextMenu,
-    preventDismiss: preventChatDismiss,
-  } = useContextMenu()
-
-  const contextMenuSelectionRef = useRef<{ chatIds: string[]; names: string[] }>({
-    chatIds: [],
-    names: [],
-  })
-  const [menuOpenChatId, setMenuOpenChatId] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!isChatContextMenuOpen) setMenuOpenChatId(null)
-  }, [isChatContextMenuOpen])
-
-  const captureChatSelection = useCallback((chatId: string) => {
-    const { selectedChats, selectChatOnly } = useFolderStore.getState()
-    if (selectedChats.size > 0 && selectedChats.has(chatId)) {
-      contextMenuSelectionRef.current = {
-        chatIds: Array.from(selectedChats),
-        names: [],
-      }
-    } else {
-      selectChatOnly(chatId)
-      contextMenuSelectionRef.current = { chatIds: [chatId], names: [] }
-    }
-  }, [])
-
-  const handleChatContextMenu = useCallback(
-    (e: React.MouseEvent, chatId: string) => {
-      captureChatSelection(chatId)
-      setMenuOpenChatId(chatId)
-      chatsHover.setLocked(true)
-      preventChatDismiss()
-      handleChatContextMenuBase(e)
-    },
-    [captureChatSelection, handleChatContextMenuBase, preventChatDismiss, chatsHover]
-  )
-
-  const handleChatMorePointerDown = useCallback(() => {
-    if (isChatContextMenuOpen) {
-      preventChatDismiss()
-    }
-  }, [isChatContextMenuOpen, preventChatDismiss])
-
-  const handleChatMoreClick = useCallback(
-    (e: React.MouseEvent<HTMLButtonElement>, chatId: string) => {
-      if (isChatContextMenuOpen) {
-        closeChatContextMenu()
-        return
-      }
-      chatsHover.setLocked(true)
-      captureChatSelection(chatId)
-      setMenuOpenChatId(chatId)
-      const rect = e.currentTarget.getBoundingClientRect()
-      handleChatContextMenuBase({
-        preventDefault: () => {},
-        stopPropagation: () => {},
-        clientX: rect.right,
-        clientY: rect.top,
-      } as React.MouseEvent)
-    },
-    [
-      isChatContextMenuOpen,
-      closeChatContextMenu,
-      captureChatSelection,
-      handleChatContextMenuBase,
-      chatsHover,
-    ]
-  )
 
   const searchModalWorkflows = useMemo(
     () =>
@@ -870,72 +778,21 @@ export const Sidebar = memo(function Sidebar({
     [fetchedChats, workspaceId, permissionConfig.hideCopilot, chatEnabled]
   )
 
-  const chatIds = useMemo(() => chats.map((t) => t.id), [chats])
-
-  const { selectedChats, handleChatClick } = useChatSelection({ chatIds })
-  const hasChatMultiSelection = selectedChats.size > 1
-
-  const isMultiChatContextMenu = contextMenuSelectionRef.current.chatIds.length > 1
-  const activeChatContextMenuItem =
-    !isMultiChatContextMenu && contextMenuSelectionRef.current.chatIds.length === 1
-      ? chats.find((chat) => chat.id === contextMenuSelectionRef.current.chatIds[0])
-      : null
-
-  const [isChatDeleteModalOpen, setIsChatDeleteModalOpen] = useState(false)
-
-  const handleDeleteChat = useCallback(() => {
-    const { chatIds: ids } = contextMenuSelectionRef.current
-    if (ids.length === 0) return
-    const names = ids.map((id) => chats.find((t) => t.id === id)?.name).filter(Boolean) as string[]
-    contextMenuSelectionRef.current = { chatIds: ids, names }
-    setIsChatDeleteModalOpen(true)
-  }, [chats])
-
-  const handleConfirmDeleteChats = () => {
-    const { chatIds: chatIdsToDelete } = contextMenuSelectionRef.current
-    if (chatIdsToDelete.length === 0) return
-
-    const currentPath = pathname ?? ''
-    const isViewingDeletedChat = chatIdsToDelete.some(
-      (id) => currentPath === `/workspace/${workspaceId}/chat/${id}`
-    )
-
-    const onDeleteSuccess = () => {
-      useFolderStore.getState().clearChatSelection()
-      if (isViewingDeletedChat) {
-        router.push(`/workspace/${workspaceId}/home`)
-      }
-    }
-
-    if (chatIdsToDelete.length === 1) {
-      deleteChatMutation.mutate(chatIdsToDelete[0], {
-        onSuccess: onDeleteSuccess,
-        onError: (error) => toastError("Couldn't delete chat", error),
-      })
-    } else {
-      deleteChatsMutation.mutate(chatIdsToDelete, {
-        onSuccess: onDeleteSuccess,
-        onError: (error) => {
-          if (
-            error instanceof MothershipChatDeleteError &&
-            error.deletedChatIds.some(
-              (id) => window.location.pathname === `/workspace/${workspaceId}/chat/${id}`
-            )
-          ) {
-            router.push(`/workspace/${workspaceId}/home`)
-          }
-          toastError("Couldn't delete chats", error)
-        },
-      })
-    }
-    setIsChatDeleteModalOpen(false)
-  }
-
-  const chatFlyoutRename = useInlineRename({
-    onSave: async (chatId, name) => {
-      await renameChatMutation.mutateAsync({ chatId: chatId, title: name })
-    },
+  const chatActions = useSidebarChatActions({
+    owner: workspaceId,
+    chats,
+    getDeleteRedirect: () => `/workspace/${workspaceId}/home`,
   })
+  const {
+    menu: chatMenu,
+    hover: chatsHover,
+    rename: chatFlyoutRename,
+    selectedChat: chatMenuChat,
+    selectedChats,
+    handleChatClick,
+    menuOpenChatId,
+  } = chatActions
+  const hasChatMultiSelection = selectedChats.size > 1
 
   const workflowFlyoutRename = useInlineRename({
     onSave: async (workflowIdToRename, name) => {
@@ -948,49 +805,8 @@ export const Sidebar = memo(function Sidebar({
   })
 
   useEffect(() => {
-    chatsHover.setLocked(isChatContextMenuOpen || !!chatFlyoutRename.editingId)
-  }, [isChatContextMenuOpen, chatFlyoutRename.editingId, chatsHover.setLocked])
-
-  useEffect(() => {
     workflowsHover.setLocked(!!workflowFlyoutRename.editingId)
   }, [workflowFlyoutRename.editingId, workflowsHover.setLocked])
-
-  const handleChatOpenInNewTab = useCallback(() => {
-    const { chatIds: ids } = contextMenuSelectionRef.current
-    if (ids.length !== 1) return
-    window.open(`/workspace/${workspaceId}/chat/${ids[0]}`, '_blank', 'noopener,noreferrer')
-  }, [workspaceId])
-
-  const handleMarkChatAsRead = useCallback(() => {
-    const { chatIds: ids } = contextMenuSelectionRef.current
-    if (ids.length !== 1) return
-    markChatReadMutation.mutate(ids[0])
-  }, [])
-
-  const handleMarkChatAsUnread = useCallback(() => {
-    const { chatIds: ids } = contextMenuSelectionRef.current
-    if (ids.length !== 1) return
-    markChatUnreadMutation.mutate(ids[0])
-  }, [])
-
-  const handleStartChatRename = useCallback(() => {
-    const { chatIds: ids } = contextMenuSelectionRef.current
-    if (ids.length !== 1) return
-    const chatId = ids[0]
-    const chat = chats.find((t) => t.id === chatId)
-    if (!chat) return
-    chatsHover.setLocked(true)
-    chatFlyoutRename.startRename(chatId, chat.name)
-  }, [chatFlyoutRename, chats, chatsHover])
-
-  const handleToggleChatPin = useCallback(() => {
-    const { chatIds: ids } = contextMenuSelectionRef.current
-    if (ids.length !== 1) return
-    const chatId = ids[0]
-    const chat = chats.find((t) => t.id === chatId)
-    if (!chat) return
-    setChatPinned({ chatId, pinned: !chat.isPinned })
-  }, [chats, setChatPinned])
 
   const handleCollapsedWorkflowOpenInNewTab = useCallback(
     (workflow: { id: string }) => {
@@ -1180,8 +996,6 @@ export const Sidebar = memo(function Sidebar({
     onSelect: handleCreateWorkflow,
     disabledReason: editPausedReason,
   }
-
-  const handleCloseChatDeleteModal = useCallback(() => setIsChatDeleteModalOpen(false), [])
 
   const handleOpenHelpFromMenu = () => setIsHelpModalOpen(true)
 
@@ -1392,7 +1206,7 @@ export const Sidebar = memo(function Sidebar({
                   className={cn(
                     SIDEBAR_SECTION_GAP_CLASS,
                     SIDEBAR_ITEM_GAP_CLASS,
-                    SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
+                    SIDEBAR_EDGE_PAD_ABOVE_CLASS,
                     'flex shrink-0 flex-col px-2'
                   )}
                 >
@@ -1410,8 +1224,8 @@ export const Sidebar = memo(function Sidebar({
                 <div
                   ref={isCollapsed ? undefined : scrollContainerRef}
                   className={cn(
-                    SIDEBAR_DIVIDER_PAD_BELOW_CLASS,
-                    SIDEBAR_DIVIDER_PAD_ABOVE_CLASS,
+                    SIDEBAR_EDGE_PAD_BELOW_CLASS,
+                    SIDEBAR_EDGE_PAD_ABOVE_CLASS,
                     scrollFadeClass,
                     'flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto'
                   )}
@@ -1650,9 +1464,9 @@ export const Sidebar = memo(function Sidebar({
                                     onEditValueChange={chatFlyoutRename.setEditValue}
                                     onEditKeyDown={chatFlyoutRename.handleKeyDown}
                                     onEditBlur={handleChatRenameBlur}
-                                    onContextMenu={handleChatContextMenu}
-                                    onMorePointerDown={handleChatMorePointerDown}
-                                    onMoreClick={handleChatMoreClick}
+                                    onContextMenu={chatActions.onContextMenu}
+                                    onMorePointerDown={chatActions.onMorePointerDown}
+                                    onMoreClick={chatActions.onMoreClick}
                                   />
                                 ))
                               )}
@@ -1711,9 +1525,9 @@ export const Sidebar = memo(function Sidebar({
                                       isMenuOpen={menuOpenChatId === chat.id}
                                       showCollapsedTooltips={showCollapsedTooltips}
                                       onMultiSelectClick={handleChatClick}
-                                      onContextMenu={handleChatContextMenu}
-                                      onMorePointerDown={handleChatMorePointerDown}
-                                      onMoreClick={handleChatMoreClick}
+                                      onContextMenu={chatActions.onContextMenu}
+                                      onMorePointerDown={chatActions.onMorePointerDown}
+                                      onMoreClick={chatActions.onMoreClick}
                                     />
                                   )
                                 })}
@@ -1735,39 +1549,35 @@ export const Sidebar = memo(function Sidebar({
                 />
 
                 <ContextMenu
-                  isOpen={isChatContextMenuOpen}
-                  position={chatContextMenuPosition}
-                  menuRef={chatMenuRef}
-                  onClose={closeChatContextMenu}
-                  onOpenInNewTab={handleChatOpenInNewTab}
-                  onMarkAsRead={handleMarkChatAsRead}
-                  onMarkAsUnread={handleMarkChatAsUnread}
-                  onTogglePin={handleToggleChatPin}
-                  onRename={handleStartChatRename}
-                  onDelete={handleDeleteChat}
-                  showOpenInNewTab={!isMultiChatContextMenu}
-                  showMarkAsRead={!isMultiChatContextMenu && !!activeChatContextMenuItem?.isUnread}
-                  showMarkAsUnread={
-                    !isMultiChatContextMenu &&
-                    !!activeChatContextMenuItem &&
-                    !activeChatContextMenuItem.isUnread
-                  }
-                  showPin={!isMultiChatContextMenu && !!activeChatContextMenuItem}
-                  isPinned={!!activeChatContextMenuItem?.isPinned}
-                  showRename={hasEditRole && !isMultiChatContextMenu}
-                  showDuplicate={false}
-                  showDelete={hasEditRole}
+                  isOpen={chatMenu.isOpen}
+                  position={chatMenu.position}
+                  menuRef={chatMenu.menuRef}
+                  onClose={chatMenu.closeMenu}
+                  onOpenInNewTab={chatActions.openInNewTab}
+                  onMarkAsRead={chatActions.markRead}
+                  onMarkAsUnread={chatActions.markUnread}
+                  onTogglePin={chatActions.togglePin}
+                  onRename={chatActions.startRename}
+                  renameInputRef={chatFlyoutRename.inputRef}
+                  onDelete={chatActions.startDelete}
+                  showOpenInNewTab={Boolean(chatMenuChat)}
+                  showMarkAsRead={Boolean(chatMenuChat?.isUnread)}
+                  showMarkAsUnread={Boolean(chatMenuChat) && !chatMenuChat?.isUnread}
+                  showPin={Boolean(chatMenuChat)}
+                  isPinned={Boolean(chatMenuChat?.isPinned)}
+                  showRename={hasEditRole && Boolean(chatMenuChat)}
+                  showDelete={hasEditRole && chatActions.selectedCount > 0}
                   editPausedReason={editPausedReason}
-                  selectedCount={contextMenuSelectionRef.current.chatIds.length}
+                  selectedCount={chatActions.selectedCount}
                 />
 
                 <DeleteModal
-                  isOpen={isChatDeleteModalOpen}
-                  onClose={handleCloseChatDeleteModal}
-                  onConfirm={handleConfirmDeleteChats}
-                  isDeleting={deleteChatMutation.isPending || deleteChatsMutation.isPending}
+                  isOpen={chatActions.chatsToDelete.length > 0}
+                  onClose={chatActions.cancelDelete}
+                  onConfirm={chatActions.confirmDelete}
+                  isDeleting={chatActions.isDeleting}
                   itemType='task'
-                  itemName={contextMenuSelectionRef.current.names}
+                  itemName={chatActions.chatsToDelete.map((chat) => chat.name)}
                 />
               </>
             )}

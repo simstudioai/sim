@@ -45,6 +45,7 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks'
 import {
   FLOATING_PANEL_CLASS,
+  FLOATING_PANEL_SHEET_CLASS,
   useFloatBoundarySync,
   useFloatDrag,
   useFloatLayout,
@@ -883,7 +884,8 @@ export function Chat({ canEditWorkflow }: ChatProps) {
       aria-label='Chat'
       className={cn(
         FLOATING_PANEL_CLASS,
-        'motion-reduce:transition-none max-md:absolute max-md:inset-0! max-md:size-auto! max-md:cursor-default! max-md:rounded-none max-md:border-0 max-md:pb-[max(8px,env(safe-area-inset-bottom))]'
+        FLOATING_PANEL_SHEET_CLASS,
+        'motion-reduce:transition-none'
       )}
       style={{
         left: `${actualPosition.x}px`,

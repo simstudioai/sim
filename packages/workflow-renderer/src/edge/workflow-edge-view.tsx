@@ -61,9 +61,7 @@ export interface WorkflowEdgeViewProps extends EdgeProps<WorkflowEdge> {
   /** Pre-resolved diff state (container reads the diff store). */
   diffStatus: EdgeDiffStatus
   /** Pre-resolved execution outcome (container reads the execution store). */
-  runStatus: EdgeRunStatus
-  /** Whether `runStatus` came from a preview run (drives success coloring). */
-  isPreviewRun: boolean
+  runStatus?: EdgeRunStatus
   /** Whether canvas execution is active, which suppresses per-edge success progression. */
   isWorkflowRunning?: boolean
   /** Whether the edge's target block is currently executing. */
@@ -99,7 +97,6 @@ export function WorkflowEdgeView({
   style,
   diffStatus,
   runStatus,
-  isPreviewRun,
   isWorkflowRunning = false,
   isTargetActive = false,
   isConnectedToSelection = false,
@@ -186,7 +183,7 @@ export function WorkflowEdgeView({
       if (runStatus === 'error' || isErrorEdge) {
         color = 'var(--text-error)'
       } else if (runStatus === 'success') {
-        color = isPreviewRun ? 'var(--brand-accent)' : 'var(--border-success)'
+        color = 'var(--border-success)'
       } else if (isConnectedToSelection) {
         color = 'var(--text-secondary)'
       }
@@ -211,7 +208,6 @@ export function WorkflowEdgeView({
     isErrorEdge,
     hasRunStatus,
     runStatus,
-    isPreviewRun,
     isWorkflowRunning,
     isConnectedToSelection,
   ])

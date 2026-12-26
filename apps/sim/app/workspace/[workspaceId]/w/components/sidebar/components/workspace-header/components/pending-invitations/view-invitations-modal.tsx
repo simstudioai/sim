@@ -19,7 +19,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { QueryLoadError } from '@/components/resource-states'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { MyInvitation } from '@/lib/api/contracts/invitations'
 import { describeInvitationAcceptance } from '@/lib/invitations/acceptance-notice'
 import { getInvitationErrorMessage } from '@/lib/invitations/error-messages'
@@ -69,7 +69,7 @@ interface ViewInvitationsModalProps {
 export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModalProps) {
   const invitationsQuery = useMyPendingInvitations(open)
   const invitationsBlocked = isBlockingQueryError(invitationsQuery)
-  const invitations = (invitationsBlocked ? undefined : invitationsQuery.data) ?? []
+  const invitations = readableData(invitationsQuery) ?? []
   const acceptInvitation = useAcceptMyInvitation()
   const declineInvitation = useDeclineMyInvitation()
   const router = useRouter()

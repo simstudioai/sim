@@ -1,8 +1,17 @@
 'use client'
 
-import { createContext, type RefObject, useContext, useMemo } from 'react'
+import { createContext, type RefObject, useCallback, useContext, useMemo } from 'react'
 import { noop } from '@sim/utils/helpers'
-import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders/move-options'
+import {
+  type MoveOptionNode,
+  parseMoveOptionValue,
+} from '@/app/workspace/[workspaceId]/components/folders/move-options'
+
+/** The workflows and folders a sidebar action applies to. */
+export interface SidebarSelection {
+  workflowIds: string[]
+  folderIds: string[]
+}
 
 interface SidebarListContextValue {
   /** Whether any drag operation is currently in progress */
@@ -26,10 +35,7 @@ interface SidebarListContextValue {
   /** The Move to destinations for a selection, leaving out the selected folders and their subtrees */
   getMoveOptions: (excludeFolderIds: readonly string[]) => MoveOptionNode[]
   /** Moves a selection into a folder, or to the root when `null` */
-  onMoveSelection: (
-    selection: { workflowIds: string[]; folderIds: string[] },
-    destinationFolderId: string | null
-  ) => void
+  onMoveSelection: (selection: SidebarSelection, destinationFolderId: string | null) => void
 }
 
 const noopActiveWorkflowIdRef: RefObject<string | undefined> = { current: undefined }
@@ -106,4 +112,31 @@ export function useSidebarListContextValue(
       onMoveSelection,
     ]
   )
+}
+
+/**
+ * Move to for a row's menu: the destinations, built only while the menu is open, and the handler
+ * for the selection captured when it opened. Both are `undefined` when the person cannot move.
+ */
+export function useRowMove(
+  capturedSelectionRef: RefObject<SidebarSelection | null>,
+  menuOpen: boolean,
+  canMove: boolean
+) {
+  const { getMoveOptions, onMoveSelection } = useSidebarListContext()
+  const moveOptions = useMemo(
+    () =>
+      menuOpen && canMove
+        ? getMoveOptions(capturedSelectionRef.current?.folderIds ?? [])
+        : undefined,
+    [menuOpen, canMove, getMoveOptions, capturedSelectionRef]
+  )
+  const onMove = useCallback(
+    (optionValue: string) => {
+      const selection = capturedSelectionRef.current
+      if (selection) onMoveSelection(selection, parseMoveOptionValue(optionValue))
+    },
+    [onMoveSelection, capturedSelectionRef]
+  )
+  return { moveOptions, onMove: canMove ? onMove : undefined }
 }

@@ -13,7 +13,7 @@ import type { SortRule } from '@/lib/table/query-builder/constants'
 import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
-import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
+import type { CardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 
 interface SortRuleRowProps {
@@ -22,7 +22,7 @@ interface SortRuleRowProps {
   columns: ComboboxOption[]
   directionOptions: ComboboxOption[]
   isReadOnly: boolean
-  isPreview: boolean
+  rowEditing: CardRowEditing
   blockId: string
   subBlockId: string
   onAdd: () => void
@@ -37,7 +37,7 @@ export function SortRuleRow({
   columns,
   directionOptions,
   isReadOnly,
-  isPreview,
+  rowEditing,
   blockId,
   subBlockId,
   onAdd,
@@ -45,7 +45,6 @@ export function SortRuleRow({
   onUpdate,
   onToggleCollapse,
 }: SortRuleRowProps) {
-  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
   const activeSearchTarget = useActiveSearchTarget()
   const getDirectionLabel = (value: string) => {
     const option = directionOptions.find((dir) => dir.value === value)

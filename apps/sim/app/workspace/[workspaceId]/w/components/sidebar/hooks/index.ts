@@ -7,9 +7,11 @@ export { useHoverMenu } from './use-hover-menu'
 export { useItemDrag } from './use-item-drag'
 export {
   SidebarListContext,
+  useRowMove,
   useSidebarListContext,
   useSidebarListContextValue,
 } from './use-sidebar-list-context'
+export { useSidebarChatActions } from './use-sidebar-chat-actions'
 export { useSidebarResize } from './use-sidebar-resize'
 export { useWorkflowOperations } from './use-workflow-operations'
 export { useWorkflowSelection } from './use-workflow-selection'

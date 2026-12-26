@@ -17,7 +17,6 @@ import {
 import { Redo, SelectAll, Undo } from '@sim/emcn/icons'
 import { useReactFlow } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
-import { useSession } from '@/lib/auth/client'
 import { formatShortcut } from '@/lib/core/utils/platform'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { createCommand } from '@/app/workspace/[workspaceId]/utils/commands'
@@ -25,8 +24,6 @@ import { useCanvasViewport } from '@/hooks/use-canvas-viewport'
 import { useCollaborativeWorkflow } from '@/hooks/use-collaborative-workflow'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useCanvasModeStore } from '@/stores/canvas-mode'
-import { useUndoRedoStore } from '@/stores/undo-redo'
-import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 
 interface ToolbarButtonProps {
   label: string
@@ -87,6 +84,8 @@ interface WorkflowControlsProps {
   canEdit: boolean
   /** Why Undo and Redo are paused while the connection is down. */
   pausedReason?: string
+  canUndo: boolean
+  canRedo: boolean
 }
 
 /**
@@ -95,6 +94,8 @@ interface WorkflowControlsProps {
 export const WorkflowControls = memo(function WorkflowControls({
   canEdit,
   pausedReason,
+  canUndo,
+  canRedo,
 }: WorkflowControlsProps) {
   const isMobile = useIsMobile()
   const reactFlowInstance = useReactFlow()
@@ -103,14 +104,6 @@ export const WorkflowControls = memo(function WorkflowControls({
     useShallow((s) => ({ mode: s.mode, setMode: s.setMode }))
   )
   const { undo, redo } = useCollaborativeWorkflow()
-  const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
-  const { data: session } = useSession()
-  const userId = session?.user?.id || 'unknown'
-  const stacks = useUndoRedoStore((s) => s.stacks)
-  const key = activeWorkflowId && userId ? `${activeWorkflowId}:${userId}` : ''
-  const stack = (key && stacks[key]) || { undo: [], redo: [] }
-  const canUndo = stack.undo.length > 0
-  const canRedo = stack.redo.length > 0
 
   const handleFitToView = () => {
     fitViewToBounds({ padding: 0.1, duration: 300 })

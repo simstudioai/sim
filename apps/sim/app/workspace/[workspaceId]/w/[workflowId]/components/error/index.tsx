@@ -23,27 +23,22 @@ function ErrorUI() {
   )
 }
 
-/**
- * React Error Boundary Component
- * Catches React rendering errors and displays ErrorUI fallback
- */
 interface ErrorBoundaryProps {
   children: ReactNode
-  fallback?: ReactNode
 }
 
 interface ErrorBoundaryState {
   hasError: boolean
-  error?: Error
 }
 
+/** Catches a render crash in the workflow editor, reports it, and shows {@link ErrorUI}. */
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   public state: ErrorBoundaryState = {
     hasError: false,
   }
 
-  public static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { hasError: true, error }
+  public static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true }
   }
 
   /**
@@ -89,7 +84,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   public render() {
     if (this.state.hasError) {
-      return this.props.fallback || <ErrorUI />
+      return <ErrorUI />
     }
 
     return this.props.children

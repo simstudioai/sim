@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
-import { organizationRoutes } from '@/lib/navigation/paths'
-import type { OrganizationChat } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chats'
-import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
 import { useChatSelection } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-chat-selection'
 import { useHoverMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks/use-hover-menu'
 import {
   MothershipChatDeleteError,
+  type MothershipChatOwner,
   useDeleteMothershipChat,
   useDeleteMothershipChats,
   useMarkMothershipChatRead,
@@ -19,17 +17,33 @@ import { useContextMenu } from '@/hooks/use-context-menu'
 import { useInlineRename } from '@/hooks/use-inline-rename'
 import { useFolderStore } from '@/stores/folders/store'
 
-interface UseOrganizationChatActionsProps {
-  organizationId: string
-  chats: OrganizationChat[]
+interface SidebarChat {
+  id: string
+  name: string
+  href: string
+  isUnread?: boolean
+  isPinned?: boolean
 }
 
-export function useOrganizationChatActions({
-  organizationId,
+interface UseSidebarChatActionsProps<T extends SidebarChat> {
+  /** Whose chats these are: a workspace id, or `{ organizationId }`. */
+  owner: MothershipChatOwner
+  chats: T[]
+  /** Where to go when the chat open in the page is deleted. */
+  getDeleteRedirect: (deletedChat: T) => string
+}
+
+/**
+ * The chat rows' menu for both sidebars: the selection it acts on, rename, pin, mark read or
+ * unread, open in a new tab, and delete (leaving the page when the open chat goes). Every failure
+ * toasts.
+ */
+export function useSidebarChatActions<T extends SidebarChat>({
+  owner,
   chats,
-}: UseOrganizationChatActionsProps) {
+  getDeleteRedirect,
+}: UseSidebarChatActionsProps<T>) {
   const router = useRouter()
-  const owner = { organizationId }
   const deleteChat = useDeleteMothershipChat(owner)
   const deleteChats = useDeleteMothershipChats(owner)
   const isDeleting = deleteChat.isPending || deleteChats.isPending
@@ -128,14 +142,7 @@ export function useOrganizationChatActions({
       const current = chats.find(
         (chat) => ids.includes(chat.id) && window.location.pathname === chat.href
       )
-      if (current) {
-        const routes = organizationRoutes(organizationId)
-        router.push(
-          current.href.startsWith(`${routes.searchChats}/`)
-            ? serializeOrganizationHome(routes.home, { mode: 'assistant' })
-            : routes.home
-        )
-      }
+      if (current) router.push(getDeleteRedirect(current))
     }
     const options = {
       onSuccess: () => {
@@ -169,8 +176,8 @@ export function useOrganizationChatActions({
     chatsToDelete,
     deleteChat.mutate,
     deleteChats.mutate,
+    getDeleteRedirect,
     isDeleting,
-    organizationId,
     router,
   ])
 

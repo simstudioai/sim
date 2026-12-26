@@ -3,10 +3,8 @@
 import { type ReactNode, useId } from 'react'
 import { ChipModal, ChipModalBody, ChipModalHeader } from '@sim/emcn'
 import { type LoadErrorQuery, QueryLoadError } from '@/components/resource-states'
-import {
-  WorkflowDiffLoading,
-  WorkflowDiffView,
-} from '@/app/workspace/[workspaceId]/w/components/workflow-diff/workflow-diff-view'
+import { LoadingStatus } from '@/components/ui/loading-status'
+import { WorkflowDiffView } from '@/app/workspace/[workspaceId]/w/components/workflow-diff/workflow-diff-view'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 interface WorkflowComparisonModalProps {
@@ -58,7 +56,9 @@ export function WorkflowComparisonModal({
             <QueryLoadError query={failedRead} fallback="Couldn't load versions" />
           </div>
         ) : isLoading || !baseState || !targetState ? (
-          <WorkflowDiffLoading />
+          <div className='flex h-full'>
+            <LoadingStatus>Loading comparison…</LoadingStatus>
+          </div>
         ) : (
           <WorkflowDiffView
             key={comparisonKey}

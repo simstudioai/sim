@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
-import { Button, Chip, Combobox, type ComboboxOption, Label } from '@sim/emcn'
+import { Chip, Combobox, type ComboboxOption, Label } from '@sim/emcn'
 import { ChevronDown, ChevronUp, Plus, Trash } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -25,6 +25,8 @@ import {
   removeFallbackRow,
 } from '@/lib/workflows/blocks/fallback-models'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { getModelOptions } from '@/blocks/utils'
 import { usePersonalEnvironment, useWorkspaceEnvironment } from '@/hooks/queries/environment'
@@ -76,6 +78,9 @@ interface FallbackRowProps {
   takenModels: ReadonlySet<string>
   envVarOptions: ComboboxOption[]
   readOnly: boolean
+  /** Hidden for a viewer and in a preview; otherwise the reason the controls are disabled. */
+  actionsHidden: boolean
+  actionsBlockedReason: string | undefined
   onChangeModel: (id: string, model: string) => void
   onChangeApiKey: (id: string, apiKey: string) => void
   onChangeTuning: (id: string, knob: FallbackTuningKnob, value: string) => void
@@ -94,6 +99,8 @@ const FallbackRow = memo(function FallbackRow({
   takenModels,
   envVarOptions,
   readOnly,
+  actionsHidden,
+  actionsBlockedReason,
   onChangeModel,
   onChangeApiKey,
   onChangeTuning,
@@ -129,42 +136,37 @@ const FallbackRow = memo(function FallbackRow({
     <div data-fallback-row-id={row.id} className='min-w-0 rounded-sm border border-[var(--border)]'>
       <div className='flex items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1'>
         <span className='text-control text-[var(--text-muted)]'>{ordinalChoiceLabel(index)}</span>
-        <div className='flex shrink-0 items-center gap-1'>
-          {canMove && (
-            <>
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-sm'
-                onClick={() => onMove(row.id, -1)}
-                disabled={readOnly || index === 0}
-                aria-label='Move up'
-              >
-                <ChevronUp className='size-3.5' />
-              </Button>
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-sm'
-                onClick={() => onMove(row.id, 1)}
-                disabled={readOnly || isLast}
-                aria-label='Move down'
-              >
-                <ChevronDown className='size-3.5' />
-              </Button>
-            </>
-          )}
-          <Button
-            type='button'
-            variant='ghost'
-            size='icon-sm'
-            onClick={() => onRemove(row.id)}
-            disabled={readOnly}
-            aria-label='Remove fallback model'
-          >
-            <Trash className='size-3.5' />
-          </Button>
-        </div>
+        {!actionsHidden && (
+          <div className='flex shrink-0 items-center gap-1'>
+            <CardRowActions
+              blockedReason={actionsBlockedReason}
+              actions={[
+                ...(canMove
+                  ? [
+                      {
+                        label: 'Move up',
+                        icon: ChevronUp,
+                        onClick: () => onMove(row.id, -1),
+                        disabled: index === 0,
+                      },
+                      {
+                        label: 'Move down',
+                        icon: ChevronDown,
+                        onClick: () => onMove(row.id, 1),
+                        disabled: isLast,
+                      },
+                    ]
+                  : []),
+                {
+                  label: 'Remove fallback model',
+                  icon: Trash,
+                  onClick: () => onRemove(row.id),
+                  destructive: true,
+                },
+              ]}
+            />
+          </div>
+        )}
       </div>
 
       <div className='flex flex-col gap-2.5 rounded-b-sm border-t border-[var(--border)] bg-[var(--surface-2)] p-2'>
@@ -250,6 +252,7 @@ export function ModelFallbackList({
   })
 
   const readOnly = isPreview || disabled
+  const rowEditing = useCardRowEditing(isPreview, readOnly)
   /** A preview shows another version's rows, so its gates read that version's primary, not the live one. */
   const primarySource = isPreview
     ? {
@@ -399,6 +402,8 @@ export function ModelFallbackList({
           takenModels={takenModels}
           envVarOptions={envVarOptions}
           readOnly={readOnly}
+          actionsHidden={rowEditing.hidden}
+          actionsBlockedReason={rowEditing.blockedReason}
           onChangeModel={handleChangeModel}
           onChangeApiKey={handleChangeApiKey}
           onChangeTuning={handleChangeTuning}
@@ -406,12 +411,13 @@ export function ModelFallbackList({
           onRemove={handleRemove}
         />
       ))}
-      {!readOnly && (
+      {!rowEditing.hidden && (
         <Chip
           leftIcon={Plus}
           className='self-start'
           onClick={handleAdd}
-          disabled={rows.length >= MAX_FALLBACK_MODELS}
+          disabled={Boolean(rowEditing.blockedReason) || rows.length >= MAX_FALLBACK_MODELS}
+          disabledReason={rowEditing.blockedReason}
         >
           Add fallback model
         </Chip>

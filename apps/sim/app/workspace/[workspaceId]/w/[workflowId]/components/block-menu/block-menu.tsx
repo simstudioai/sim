@@ -67,14 +67,12 @@ export interface BlockMenuProps {
   canRunFromBlock?: boolean
   /** Why Run from block is unavailable, when it is. */
   runFromBlockReason?: string
-  /** Why both run rows are paused while the connection is down. */
-  runPausedReason?: string
   /** Whether a selected block, or its container, is locked: the edit rows show, disabled. */
   disableEdit?: boolean
   /** Whether the viewer's role can edit the workflow; without it the edit rows are left out. */
   userCanEdit?: boolean
-  /** Why the edit rows are paused while the connection is down; they stay, disabled with it. */
-  editPausedReason?: string
+  /** Why the edit and run rows are paused while the connection is down; they stay, disabled with it. */
+  pausedReason?: string
   isExecuting?: boolean
   /** Whether the selected block is a trigger (has no incoming edges) */
   isPositionalTrigger?: boolean
@@ -112,10 +110,9 @@ export function BlockMenu({
   canRun = false,
   canRunFromBlock = false,
   runFromBlockReason,
-  runPausedReason,
   disableEdit = false,
   userCanEdit = true,
-  editPausedReason,
+  pausedReason,
   isExecuting = false,
   isPositionalTrigger = false,
   onToggleLocked,
@@ -153,13 +150,8 @@ export function BlockMenu({
   const showRunActions = canRun && isSingleBlock && !allNoteBlocks && !isInsideSubflow
 
   const editState = {
-    disabled: disableEdit || Boolean(editPausedReason),
-    disabledReason: editPausedReason ?? LOCKED_REASON,
-  }
-
-  const run = (action: () => void) => () => {
-    action()
-    onClose()
+    disabled: disableEdit || Boolean(pausedReason),
+    disabledReason: pausedReason ?? LOCKED_REASON,
   }
 
   return (
@@ -169,39 +161,38 @@ export function BlockMenu({
       onClose={onClose}
       ref={menuRef}
       actions={() => [
-        { label: 'Copy', icon: Duplicate, shortcut: formatShortcut('C'), onSelect: run(onCopy) },
+        { label: 'Copy', icon: Duplicate, shortcut: formatShortcut('C'), onSelect: onCopy },
         userCanEdit && {
           label: 'Cut',
           icon: Scissors,
           shortcut: formatShortcut('X'),
           ...editState,
-          onSelect: run(onCut),
+          onSelect: onCut,
         },
         userCanEdit && {
           label: 'Paste',
           icon: Clipboard,
           shortcut: formatShortcut('V'),
-          disabled: !hasClipboard || Boolean(editPausedReason),
-          disabledReason: editPausedReason,
-          onSelect: run(onPaste),
+          disabled: !hasClipboard || Boolean(pausedReason),
+          disabledReason: pausedReason,
+          onSelect: onPaste,
         },
         userCanEdit &&
           !hasSingletonBlock && {
             label: 'Duplicate',
             icon: Duplicate,
             ...editState,
-            onSelect: run(onDuplicate),
+            onSelect: onDuplicate,
           },
         userCanEdit &&
           !allNoteBlocks && {
             label: toggleEnabledLabel,
             icon: allEnabled ? Ban : Circle,
-            disabled: disableEdit || hasBlockWithDisabledParent || Boolean(editPausedReason),
+            disabled: disableEdit || hasBlockWithDisabledParent || Boolean(pausedReason),
             disabledReason:
-              editPausedReason ??
-              (hasBlockWithDisabledParent ? 'Parent is disabled' : LOCKED_REASON),
+              pausedReason ?? (hasBlockWithDisabledParent ? 'Parent is disabled' : LOCKED_REASON),
             separatorBefore: true,
-            onSelect: run(onToggleEnabled),
+            onSelect: onToggleEnabled,
           },
         userCanEdit &&
           canRemoveFromSubflow && {
@@ -209,17 +200,17 @@ export function BlockMenu({
             icon: LogOut,
             ...editState,
             separatorBefore: allNoteBlocks,
-            onSelect: run(onRemoveFromSubflow),
+            onSelect: onRemoveFromSubflow,
           },
         canAdmin &&
           onToggleLocked && {
             label: toggleLockedLabel,
             icon: allLocked ? Unlock : Lock,
-            disabled: hasBlockWithLockedParent || Boolean(editPausedReason),
+            disabled: hasBlockWithLockedParent || Boolean(pausedReason),
             disabledReason:
-              editPausedReason ?? (hasBlockWithLockedParent ? 'Parent is locked' : undefined),
+              pausedReason ?? (hasBlockWithLockedParent ? 'Parent is locked' : undefined),
             separatorBefore: !userCanEdit || (allNoteBlocks && !canRemoveFromSubflow),
-            onSelect: run(onToggleLocked),
+            onSelect: onToggleLocked,
           },
         userCanEdit &&
           isSingleBlock &&
@@ -228,7 +219,7 @@ export function BlockMenu({
             icon: Pencil,
             ...editState,
             separatorBefore: true,
-            onSelect: run(onRename),
+            onSelect: onRename,
           },
         userCanEdit &&
           isSingleBlock &&
@@ -236,7 +227,7 @@ export function BlockMenu({
             label: 'Add image',
             icon: ImageUp,
             ...editState,
-            onSelect: run(onAddImage),
+            onSelect: onAddImage,
           },
         // Not for a note: the panel editor renders nothing for one and clears it again.
         isSingleBlock &&
@@ -244,24 +235,24 @@ export function BlockMenu({
             label: 'Open editor',
             icon: ArrowUpRight,
             separatorBefore: isSubflow || !userCanEdit,
-            onSelect: run(onOpenEditor),
+            onSelect: onOpenEditor,
           },
         showRunActions && {
           label: 'Run from block',
           icon: Play,
-          disabled: !canRunFromBlock || isExecuting || Boolean(runPausedReason),
+          disabled: !canRunFromBlock || isExecuting || Boolean(pausedReason),
           disabledReason:
-            runPausedReason ?? (isExecuting ? 'Workflow is running' : runFromBlockReason),
+            pausedReason ?? (isExecuting ? 'Workflow is running' : runFromBlockReason),
           separatorBefore: true,
-          onSelect: run(() => onRunFromBlock?.()),
+          onSelect: () => onRunFromBlock?.(),
         },
         showRunActions &&
           !hasTriggerBlock && {
             label: 'Run until block',
             icon: SkipForward,
-            disabled: isExecuting || Boolean(runPausedReason),
-            disabledReason: runPausedReason ?? 'Workflow is running',
-            onSelect: run(() => onRunUntilBlock?.()),
+            disabled: isExecuting || Boolean(pausedReason),
+            disabledReason: pausedReason ?? 'Workflow is running',
+            onSelect: () => onRunUntilBlock?.(),
           },
         userCanEdit && {
           label: 'Delete',
@@ -269,7 +260,7 @@ export function BlockMenu({
           shortcut: formatShortcut('Delete', { primary: false }),
           destructive: true,
           ...editState,
-          onSelect: run(onDelete),
+          onSelect: onDelete,
         },
       ]}
     />

@@ -18,8 +18,6 @@ export function PreviewEdge(props: PreviewEdgeProps) {
       diffStatus={
         data?.diffStatus === 'added' ? 'new' : data?.diffStatus === 'removed' ? 'ghost' : null
       }
-      runStatus={undefined}
-      isPreviewRun={false}
       isConnectedToSelection={data?.isConnectedToSelection}
     />
   )

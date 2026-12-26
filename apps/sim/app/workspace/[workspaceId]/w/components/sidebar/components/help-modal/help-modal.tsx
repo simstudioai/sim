@@ -117,7 +117,6 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
   useEffect(() => {
     if (open) {
       setIsProcessing(false)
-      helpMutation.reset()
       reset({
         subject: '',
         message: '',
@@ -177,7 +176,7 @@ export function HelpModal({ open, onOpenChange, workflowId, workspaceId }: HelpM
       if (newImages.length > 0) setImages((prev) => [...prev, ...newImages])
       if (rejected > 0) {
         toast.error(rejected === 1 ? "Couldn't attach image" : "Couldn't attach images", {
-          description: 'Use PNG, JPEG, WebP or GIF under 20 MB',
+          description: `Use PNG, JPEG, WebP or GIF under ${MAX_FILE_SIZE / 1024 / 1024} MB`,
         })
       }
     } catch (error) {

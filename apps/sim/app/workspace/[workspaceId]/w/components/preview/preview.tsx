@@ -8,22 +8,22 @@ import {
   getLeftmostBlockId,
   PreviewWorkflow,
 } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow'
-import { PreviewScope } from '@/app/workspace/[workspaceId]/w/components/preview/preview-scope'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 interface PreviewProps {
   /** The workflow state to display */
   workflowState: WorkflowState
-  /** Whether to auto-select the leftmost block on mount */
-  autoSelectLeftmost?: boolean
 }
 
 const MIN_PANEL_WIDTH = 280
 const MAX_PANEL_WIDTH = 600
 const DEFAULT_PANEL_WIDTH = 320
 
-/** A read-only workflow canvas with a resizable detail panel for the selected block. */
-export function Preview({ workflowState, autoSelectLeftmost = true }: PreviewProps) {
+/**
+ * A read-only workflow canvas with a resizable detail panel for the selected block, opened on the
+ * leftmost block.
+ */
+export function Preview({ workflowState }: PreviewProps) {
   const [panelWidth, setPanelWidth] = useState(DEFAULT_PANEL_WIDTH)
   const panelWidthRef = useRef(DEFAULT_PANEL_WIDTH)
   panelWidthRef.current = panelWidth
@@ -64,7 +64,7 @@ export function Preview({ workflowState, autoSelectLeftmost = true }: PreviewPro
   }, [])
 
   const [pinnedBlockId, setPinnedBlockId] = useState<string | null>(() =>
-    autoSelectLeftmost ? getLeftmostBlockId(workflowState) : null
+    getLeftmostBlockId(workflowState)
   )
 
   function handleNodeClick(blockId: string) {
@@ -80,50 +80,46 @@ export function Preview({ workflowState, autoSelectLeftmost = true }: PreviewPro
   }
 
   return (
-    <PreviewScope>
-      <div className='relative flex size-full overflow-hidden'>
-        <div role='presentation' className='h-full flex-1'>
-          <PreviewWorkflow
-            workflowState={workflowState}
-            isPannable={true}
-            defaultPosition={{ x: 0, y: 0 }}
-            defaultZoom={0.8}
-            onNodeClick={handleNodeClick}
-            onPaneClick={handlePaneClick}
-            cursorStyle='pointer'
-            selectedBlockId={pinnedBlockId}
+    <div className='relative flex size-full overflow-hidden'>
+      <div role='presentation' className='h-full flex-1'>
+        <PreviewWorkflow
+          workflowState={workflowState}
+          defaultZoom={0.8}
+          onNodeClick={handleNodeClick}
+          onPaneClick={handlePaneClick}
+          cursorStyle='pointer'
+          selectedBlockId={pinnedBlockId}
+        />
+      </div>
+
+      {pinnedBlockId && workflowState.blocks[pinnedBlockId] && (
+        <div style={{ width: panelWidth }} className='relative h-full shrink-0'>
+          <PanelResizer
+            aria-label='Resize block details'
+            value={panelWidth}
+            aria-valuemin={MIN_PANEL_WIDTH}
+            aria-valuemax={MAX_PANEL_WIDTH}
+            onStep={(key) =>
+              setPanelWidth((width) =>
+                stepPanelSize(key, width, {
+                  min: MIN_PANEL_WIDTH,
+                  max: MAX_PANEL_WIDTH,
+                  grows: 'left',
+                })
+              )
+            }
+            onMouseDown={handleResizeMouseDown}
+            className='absolute top-0 bottom-0 left-0 z-10 w-1 transition-colors hover-hover:bg-[var(--border)]'
+          />
+          <PreviewEditor
+            block={workflowState.blocks[pinnedBlockId]}
+            workflowVariables={workflowState.variables}
+            loops={workflowState.loops}
+            parallels={workflowState.parallels}
+            onClose={handleEditorClose}
           />
         </div>
-
-        {pinnedBlockId && workflowState.blocks[pinnedBlockId] && (
-          <div style={{ width: panelWidth }} className='relative h-full shrink-0'>
-            <PanelResizer
-              aria-label='Resize block details'
-              value={panelWidth}
-              aria-valuemin={MIN_PANEL_WIDTH}
-              aria-valuemax={MAX_PANEL_WIDTH}
-              onStep={(key) =>
-                setPanelWidth((width) =>
-                  stepPanelSize(key, width, {
-                    min: MIN_PANEL_WIDTH,
-                    max: MAX_PANEL_WIDTH,
-                    grows: 'left',
-                  })
-                )
-              }
-              onMouseDown={handleResizeMouseDown}
-              className='absolute top-0 bottom-0 left-0 z-10 w-1 transition-colors hover-hover:bg-[var(--border)]'
-            />
-            <PreviewEditor
-              block={workflowState.blocks[pinnedBlockId]}
-              workflowVariables={workflowState.variables}
-              loops={workflowState.loops}
-              parallels={workflowState.parallels}
-              onClose={handleEditorClose}
-            />
-          </div>
-        )}
-      </div>
-    </PreviewScope>
+      )}
+    </div>
   )
 }

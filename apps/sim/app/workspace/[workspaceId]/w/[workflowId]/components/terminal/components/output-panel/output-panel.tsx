@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useMemo, useRef, useState } from 'react'
 import { Button, ChipSwitch, cn, Code, CopyButton, PanelResizer } from '@sim/emcn'
 import { ChevronLeft, Search, X } from '@sim/emcn/icons'
 import { AgentStreamThinkingChrome } from '@/components/agent-stream/agent-stream-chrome'
@@ -141,7 +141,6 @@ export const OutputPanel = React.memo(function OutputPanel({
   })
 
   // Context menu state for output panel
-  const [hasSelection, setHasSelection] = useState(false)
   const [storedSelectionText, setStoredSelectionText] = useState('')
   const {
     isOpen: isOutputMenuOpen,
@@ -156,7 +155,6 @@ export const OutputPanel = React.memo(function OutputPanel({
       const selection = window.getSelection()
       const selectionText = selection?.toString() || ''
       setStoredSelectionText(selectionText)
-      setHasSelection(selectionText.length > 0)
       handleOutputContextMenu(e)
     },
     [handleOutputContextMenu]
@@ -203,28 +201,7 @@ export const OutputPanel = React.memo(function OutputPanel({
     [handleHeaderClick]
   )
 
-  /**
-   * Track text selection state for context menu.
-   * Skip updates when the context menu is open to prevent the selection
-   * state from changing mid-click (which would disable the copy button).
-   */
-  useEffect(() => {
-    const handleSelectionChange = () => {
-      if (isOutputMenuOpen) return
-
-      const selection = window.getSelection()
-      setHasSelection(Boolean(selection && selection.toString().length > 0))
-    }
-
-    document.addEventListener('selectionchange', handleSelectionChange)
-    return () => document.removeEventListener('selectionchange', handleSelectionChange)
-  }, [isOutputMenuOpen])
-
-  // Memoize the search query for structured output to avoid re-renders
-  const structuredSearchQuery = useMemo(
-    () => (isOutputSearchActive ? outputSearchQuery : undefined),
-    [isOutputSearchActive, outputSearchQuery]
-  )
+  const structuredSearchQuery = isOutputSearchActive ? outputSearchQuery : undefined
 
   const outputDataStringified = useMemo(() => {
     if (
@@ -386,7 +363,7 @@ export const OutputPanel = React.memo(function OutputPanel({
         onCopySelection={handleCopySelection}
         onCopyAll={handleCopyAll}
         onSearch={activateOutputSearch}
-        hasSelection={hasSelection}
+        hasSelection={storedSelectionText.length > 0}
       />
     </>
   )

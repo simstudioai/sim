@@ -209,13 +209,13 @@ export function Versions({
               </div>
 
               <div className={cn(COLUMN_WIDTHS.DEPLOYED_BY, COLUMN_BASE_CLASS, 'min-w-0')}>
-                <span className={cn('block truncate text-[var(--text-muted)]', ROW_TEXT_CLASS)}>
+                <span className='block truncate text-caption text-[var(--text-muted)]'>
                   {v.deployedBy || 'Unknown'}
                 </span>
               </div>
 
               <div className={cn(COLUMN_WIDTHS.TIMESTAMP, 'min-w-0')}>
-                <span className={cn('block truncate text-[var(--text-muted)]', ROW_TEXT_CLASS)}>
+                <span className='block truncate text-caption text-[var(--text-muted)]'>
                   {formatRelativeTime(v.createdAt)}
                 </span>
               </div>

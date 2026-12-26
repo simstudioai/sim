@@ -1,19 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Button,
-  Chip,
-  cn,
-  FieldDivider,
-  focusRingClass,
-  Label,
-  OverflowText,
-  PanelResizer,
-  Spinner,
-  Tooltip,
-} from '@sim/emcn'
-import { ArrowUpRight, BookOpen, Check, ChevronUp, Lock, Pencil, Unlock } from '@sim/emcn/icons'
+import { Button, Chip, FieldDivider, Label, OverflowText, Spinner, Tooltip } from '@sim/emcn'
+import { ArrowUpRight, BookOpen, Check, Lock, Pencil, Unlock } from '@sim/emcn/icons'
 import {
   buildCanonicalIndex,
   evaluateSubBlockCondition,
@@ -42,12 +31,12 @@ import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/provide
 import { DisclosureToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/disclosure-toggle'
 import {
   ConnectionBlocks,
+  ConnectionsSection,
   RetrySettings,
   SubBlock,
   SubflowEditor,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
-import { EDITOR_SECTION_HEADER_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/utils'
 import {
   useBlockConnections,
   useConnectionsResize,
@@ -67,7 +56,6 @@ import { isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
 import { useWorkflowMap, useWorkflowState } from '@/hooks/queries/workflows'
 import { useCollaborativeWorkflow } from '@/hooks/use-collaborative-workflow'
 import { usePostHog } from '@/hooks/use-posthog'
-import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
 import { usePanelEditorSearchStore, usePanelEditorStore } from '@/stores/panel'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
@@ -571,7 +559,6 @@ export function Editor() {
                                 workflowState={childWorkflowState}
                                 height={160}
                                 width='100%'
-                                isPannable={true}
                                 defaultZoom={0.6}
                                 fitPadding={0.15}
                                 cursorStyle='grab'
@@ -769,58 +756,17 @@ export function Editor() {
               </div>
             </div>
 
-            {/* Connections Section - Only show when there are connections */}
             {hasIncomingConnections && (
-              <div
-                className={cn(
-                  'connections-section flex shrink-0 flex-col overflow-hidden border-t border-[var(--border)]',
-                  !isResizing && 'transition-[height] duration-100 ease-out'
-                )}
-                style={{ height: `${connectionsHeight}px` }}
+              <ConnectionsSection
+                height={connectionsHeight}
+                isResizing={isResizing}
+                isAtMinHeight={isConnectionsAtMinHeight}
+                onResizeMouseDown={handleConnectionsResizeMouseDown}
+                onResizeStep={handleConnectionsResizeStep}
+                onToggleCollapsed={toggleConnectionsCollapsed}
               >
-                <div className='relative'>
-                  <PanelResizer
-                    orientation='horizontal'
-                    aria-label='Resize connections'
-                    value={connectionsHeight}
-                    aria-valuemin={EDITOR_CONNECTIONS_HEIGHT.MIN}
-                    aria-valuemax={EDITOR_CONNECTIONS_HEIGHT.MAX}
-                    onStep={handleConnectionsResizeStep}
-                    onMouseDown={handleConnectionsResizeMouseDown}
-                    className='absolute -top-1 right-0 left-0 z-30 h-2'
-                  />
-                </div>
-
-                {/* Connections Header with Chevron */}
-                <div
-                  className={cn(EDITOR_SECTION_HEADER_CLASS, focusRingClass)}
-                  onClick={toggleConnectionsCollapsed}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      toggleConnectionsCollapsed()
-                    }
-                  }}
-                  role='button'
-                  tabIndex={0}
-                  aria-label={
-                    isConnectionsAtMinHeight ? 'Expand connections' : 'Collapse connections'
-                  }
-                >
-                  <ChevronUp
-                    className={cn(
-                      'size-3.5 transition-transform',
-                      !isConnectionsAtMinHeight && 'rotate-180'
-                    )}
-                  />
-                  <div className='text-control text-[var(--text-primary)]'>Connections</div>
-                </div>
-
-                {/* Connections Content - Always visible */}
-                <div className='flex-1 overflow-x-hidden overflow-y-auto px-1.5 pb-2'>
-                  <ConnectionBlocks connections={incomingConnections} />
-                </div>
-              </div>
+                <ConnectionBlocks connections={incomingConnections} />
+              </ConnectionsSection>
             )}
           </div>
         )}

@@ -528,11 +528,7 @@ function WorkspaceHeaderImpl({
                   <DisabledReasonTooltip reason={createWorkspaceDisabledReason}>
                     <DropdownMenuItem
                       size='lg'
-                      onSelect={(event) => {
-                        if (!canCreateWorkspace) {
-                          event.preventDefault()
-                          return
-                        }
+                      onSelect={() => {
                         setIsWorkspaceMenuOpen(false)
                         setIsCreateModalOpen(true)
                       }}

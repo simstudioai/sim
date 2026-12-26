@@ -61,13 +61,6 @@ const CONFIG = {
 } as const
 
 /**
- * One neutral tag for every value type. Per-type hues re-encoded a fact the tag
- * text and the value already state, and left red — the only signal that matters
- * — competing with decoration. Red stays; nothing else is coloured.
- */
-const VALUE_TYPE_BADGE_VARIANT = 'gray' as const
-
-/**
  * Styling constants for the output tree — the same chip as a log row.
  *
  * `row` overrides the pill's fixed `h-7.5` with `h-auto min-h-7.5`: a
@@ -412,7 +405,7 @@ const StructuredNode = memo(function StructuredNode({
     [displayValue, isPrimitiveValue]
   )
 
-  const badgeVariant = isError ? 'red' : VALUE_TYPE_BADGE_VARIANT
+  const badgeVariant = isError ? 'red' : undefined
   const valueText = isPrimitiveValue ? formatPrimitive(displayValue) : ''
   const matchIndices = searchContext?.pathToMatchIndices.get(path) ?? EMPTY_MATCH_INDICES
 
@@ -665,7 +658,7 @@ function VirtualizedRow({
   const paddingLeft = CONFIG.BASE_PADDING + row.depth * CONFIG.INDENT_PER_LEVEL
 
   if (row.type === 'header') {
-    const badgeVariant = row.isError ? 'red' : VALUE_TYPE_BADGE_VARIANT
+    const badgeVariant = row.isError ? 'red' : undefined
 
     return (
       <div style={{ paddingLeft }} data-row-index={index}>

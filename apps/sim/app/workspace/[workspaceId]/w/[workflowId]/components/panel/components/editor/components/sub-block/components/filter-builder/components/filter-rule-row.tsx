@@ -20,7 +20,7 @@ import {
   getActiveWorkflowSearchHighlight,
   getWorkflowSearchLabelHighlight,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
-import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
+import type { CardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import type { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
@@ -34,7 +34,7 @@ interface FilterRuleRowProps {
   comparisonOptions: ComboboxOption[]
   logicalOptions: ComboboxOption[]
   isReadOnly: boolean
-  isPreview: boolean
+  rowEditing: CardRowEditing
   disabled: boolean
   onAdd: () => void
   onRemove: (id: string) => void
@@ -52,14 +52,13 @@ export function FilterRuleRow({
   comparisonOptions,
   logicalOptions,
   isReadOnly,
-  isPreview,
+  rowEditing,
   onAdd,
   onRemove,
   onUpdate,
   onToggleCollapse,
   inputController,
 }: FilterRuleRowProps) {
-  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
   const activeSearchTarget = useActiveSearchTarget()
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
   const valueInputRef = useRef<HTMLInputElement>(null)

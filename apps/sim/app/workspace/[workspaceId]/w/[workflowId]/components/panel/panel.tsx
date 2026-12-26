@@ -51,7 +51,7 @@ import {
 } from '@/lib/mothership/events'
 import { captureEvent } from '@/lib/posthog/client'
 import { saveBlob } from '@/lib/uploads/client/download'
-import { generateWorkflowJson } from '@/lib/workflows/operations/import-export'
+import { generateWorkflowJson, sanitizePathSegment } from '@/lib/workflows/operations/import-export'
 import { ConversationListItem } from '@/app/workspace/[workspaceId]/components/conversation-list-item'
 import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { MothershipChat } from '@/app/workspace/[workspaceId]/home/components/mothership-chat'
@@ -75,7 +75,10 @@ import {
   useUsageLimits,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/hooks'
 import { Variables } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/variables/variables'
-import { useAutoLayout } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-auto-layout'
+import {
+  getAutoLayoutBlockedReason,
+  useAutoLayout,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-auto-layout'
 import { useWorkflowExecution } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-workflow-execution'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import { useCopilotChatSelection } from '@/hooks/queries/copilot-chat-selection'
@@ -320,13 +323,11 @@ export const Panel = memo(function Panel() {
   const workflowLocked = isWorkflowEffectivelyLocked(currentWorkflow, folders)
   /** Role-gated: offline editors keep the commands, disabled with `editPausedReason`. */
   const canEditWorkflow = userPermissions.hasEditRole && !workflowLocked
-  const autoLayoutBlockedReason =
-    userPermissions.editPausedReason ??
-    (hasLockedBlocks
-      ? 'Unlock blocks to use auto layout'
-      : isExecuting
-        ? 'Workflow is running'
-        : undefined)
+  const autoLayoutBlockedReason = getAutoLayoutBlockedReason({
+    hasLockedBlocks,
+    isExecuting,
+    editPausedReason: userPermissions.editPausedReason,
+  })
 
   const {
     chatId: copilotChatId,
@@ -551,9 +552,6 @@ export const Panel = memo(function Panel() {
     return () => window.clearTimeout(id)
   }, [activeTab])
 
-  /**
-   * Handles tab click events
-   */
   const panelTabOptions: { value: PanelTab; label: string }[] = [
     ...(isCopilotTabAvailable ? [{ value: 'copilot' as const, label: 'Chat' }] : []),
     { value: 'toolbar', label: 'Toolbar' },
@@ -564,26 +562,15 @@ export const Panel = memo(function Panel() {
    * Handles auto-layout of workflow blocks
    */
   const handleAutoLayout = useCallback(async () => {
-    if (isExecuting || !canEditWorkflow || autoLayoutBlockedReason || isAutoLayouting) {
-      return
-    }
+    if (!canEditWorkflow || autoLayoutBlockedReason || isAutoLayouting) return
 
     setIsAutoLayouting(true)
     try {
-      const result = await autoLayoutWithFitView()
-      if (!result.success && result.error) {
-        toast.error("Couldn't auto layout workflow", { description: result.error })
-      }
+      await autoLayoutWithFitView()
     } finally {
       setIsAutoLayouting(false)
     }
-  }, [
-    isExecuting,
-    canEditWorkflow,
-    autoLayoutBlockedReason,
-    isAutoLayouting,
-    autoLayoutWithFitView,
-  ])
+  }, [canEditWorkflow, autoLayoutBlockedReason, isAutoLayouting, autoLayoutWithFitView])
 
   /**
    * Handles exporting workflow as JSON
@@ -618,7 +605,7 @@ export const Panel = memo(function Panel() {
         })),
       })
 
-      const filename = `${currentWorkflow.name.replace(/[^a-z0-9]/gi, '-')}.json`
+      const filename = `${sanitizePathSegment(currentWorkflow.name)}.json`
       saveBlob(new Blob([jsonContent], { type: 'application/json' }), filename)
       logger.info('Workflow exported as JSON')
     } catch (error) {
@@ -640,7 +627,7 @@ export const Panel = memo(function Panel() {
         params: { id: activeWorkflowId },
         query: { functionCode: 'inline' },
       })
-      const filename = `${currentWorkflow.name.replace(/[^a-z0-9]/gi, '-')}.ts`
+      const filename = `${sanitizePathSegment(currentWorkflow.name)}.ts`
       saveBlob(
         new Blob([data.files[SOURCE_ENTRY_FILE] ?? ''], { type: 'text/typescript' }),
         filename
@@ -885,19 +872,11 @@ export const Panel = memo(function Panel() {
             </div>
           </div>
 
-          {/*
-            Tabs stay mounted once shown, hidden while inactive. Copilot mounts only when
-            isCopilotTabAvailable.
-          */}
           <div className={cn('flex-1 overflow-hidden pt-3', isSearchingEditor && 'max-md:pt-0')}>
             {isCopilotTabAvailable && (
               <div
                 className={
-                  _hasHydrated && activeTab === 'copilot'
-                    ? 'flex h-full flex-col'
-                    : _hasHydrated
-                      ? 'hidden'
-                      : 'flex h-full flex-col'
+                  !_hasHydrated || activeTab === 'copilot' ? 'flex h-full flex-col' : 'hidden'
                 }
                 data-tab-content='copilot'
               >
@@ -999,25 +978,13 @@ export const Panel = memo(function Panel() {
               </div>
             )}
             <div
-              className={
-                _hasHydrated && activeTab === 'editor'
-                  ? 'h-full'
-                  : _hasHydrated
-                    ? 'hidden'
-                    : 'h-full'
-              }
+              className={!_hasHydrated || activeTab === 'editor' ? 'h-full' : 'hidden'}
               data-tab-content='editor'
             >
               <Editor />
             </div>
             <div
-              className={
-                _hasHydrated && activeTab === 'toolbar'
-                  ? 'h-full'
-                  : _hasHydrated
-                    ? 'hidden'
-                    : 'h-full'
-              }
+              className={!_hasHydrated || activeTab === 'toolbar' ? 'h-full' : 'hidden'}
               data-tab-content='toolbar'
             >
               <Toolbar

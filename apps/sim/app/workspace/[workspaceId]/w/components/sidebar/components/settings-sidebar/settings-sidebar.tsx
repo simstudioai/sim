@@ -115,45 +115,11 @@ export function SettingsSidebar({
         return false
       }
 
+      const accessFeature = getSettingsPermissionConfigKey(item.id)
       if (
-        item.id === 'secrets' &&
-        permissionConfig.hideSecretsTab &&
-        !requestableFeatureKeys.has('hideSecretsTab')
-      ) {
-        return false
-      }
-      if (
-        item.id === 'apikeys' &&
-        permissionConfig.hideApiKeysTab &&
-        !requestableFeatureKeys.has('hideApiKeysTab')
-      ) {
-        return false
-      }
-      if (
-        item.id === 'inbox' &&
-        permissionConfig.hideInboxTab &&
-        !requestableFeatureKeys.has('hideInboxTab')
-      ) {
-        return false
-      }
-      if (
-        item.id === 'mcp' &&
-        permissionConfig.disableMcpTools &&
-        !requestableFeatureKeys.has('disableMcpTools')
-      ) {
-        return false
-      }
-      if (
-        item.id === 'custom-tools' &&
-        permissionConfig.disableCustomTools &&
-        !requestableFeatureKeys.has('disableCustomTools')
-      ) {
-        return false
-      }
-      if (
-        item.id === 'sandboxes' &&
-        permissionConfig.hideSandboxesTab &&
-        !requestableFeatureKeys.has('hideSandboxesTab')
+        accessFeature &&
+        permissionConfig[accessFeature] &&
+        !requestableFeatureKeys.has(accessFeature)
       ) {
         return false
       }
