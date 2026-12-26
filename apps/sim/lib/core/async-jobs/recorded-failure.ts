@@ -32,6 +32,8 @@ interface RecordedJobFailureResult {
   workflowId: string
   executionId: string
   error: string
+  /** Set only when Sim wrote `error`; see {@link getRecordedJobFailure}. */
+  writtenBySim?: true
   executedAt: string
 }
 
@@ -40,23 +42,31 @@ export function buildRecordedJobFailureResult(params: {
   workflowId: string
   executionId: string
   error: string
+  /** Sim wrote `error` before the run resolved any value, so readers may see it. */
+  writtenBySim?: boolean
 }): RecordedJobFailureResult {
   return {
     success: false,
     workflowId: params.workflowId,
     executionId: params.executionId,
     error: truncateUtf8(params.error, RECORDED_FAILURE_ERROR_MAX_BYTES),
+    ...(params.writtenBySim ? { writtenBySim: true } : {}),
     executedAt: new Date().toISOString(),
   }
 }
 
 /**
- * The error of a completed job whose output is a recorded failure, or
- * `undefined` for any other job. Queue read paths project such a job as failed
- * with this error and no output, so pollers see exactly what they saw when the
- * runner threw.
+ * The error of a completed job whose output is a recorded failure, or `undefined` for any other
+ * job. Queue read paths project such a job as failed with this error and no output, so pollers see
+ * exactly what they saw when the runner threw. Only an output Sim marked counts as written by Sim,
+ * so one stored before the mark existed fails closed. A run that succeeds completes with fixed
+ * top-level fields of Sim's own, so its data cannot carry the mark.
  */
-export function getRecordedJobFailureError(type: string, output: unknown): string | undefined {
+export function getRecordedJobFailure(
+  type: string,
+  output: unknown
+): { error: string; writtenBySim: boolean } | undefined {
   if (type !== RECORDED_FAILURE_JOB_TYPE || !isRecordLike(output)) return undefined
-  return output.success === false && typeof output.error === 'string' ? output.error : undefined
+  if (output.success !== false || typeof output.error !== 'string') return undefined
+  return { error: output.error, writtenBySim: output.writtenBySim === true }
 }

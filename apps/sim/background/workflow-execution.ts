@@ -150,10 +150,20 @@ function isNonFaultPreprocessingRejection(
 }
 
 /** Completes the job with a failure already in the execution log, keeping it on the run's span. */
-function completeWithRecordedFailure(workflowId: string, executionId: string, error: unknown) {
+function completeWithRecordedFailure(
+  workflowId: string,
+  executionId: string,
+  error: unknown,
+  options: { writtenBySim?: boolean } = {}
+) {
   const failure = toError(error)
   trace.getActiveSpan()?.recordException(failure)
-  return buildRecordedJobFailureResult({ workflowId, executionId, error: failure.message })
+  return buildRecordedJobFailureResult({
+    workflowId,
+    executionId,
+    error: failure.message,
+    ...options,
+  })
 }
 
 function requireLegacyWorkflowJobString(value: unknown, field: string): string {
@@ -438,7 +448,7 @@ export async function executeWorkflowJob(
           preprocessingRejection &&
           isNonFaultPreprocessingRejection(preprocessingRejection, loggingSession.hasCompleted())
         ) {
-          return completeWithRecordedFailure(workflowId, executionId, error)
+          return completeWithRecordedFailure(workflowId, executionId, error, { writtenBySim: true })
         }
 
         throw error

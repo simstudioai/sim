@@ -7,8 +7,8 @@ import { parseRequest } from '@/lib/api/server'
 import { checkHybridAuth } from '@/lib/auth/hybrid'
 import { userCredentialRefusal } from '@/lib/auth/user-credential-policy'
 import { getJobQueue } from '@/lib/core/async-jobs'
+import { readableJobError } from '@/lib/core/async-jobs/readable-error'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { readableJobError } from '@/lib/workflows/executor/resume-policy'
 import { createCodedErrorResponse } from '@/app/api/workflows/utils'
 
 const logger = createLogger('TaskStatusAPI')
@@ -83,6 +83,8 @@ export const GET = withRouteHandler(
         metadata: job.metadata,
       }
 
+      const executionId = job.metadata.correlation?.executionId
+      if (executionId) response.executionId = executionId
       if (job.output !== undefined) response.output = job.output
       const error = readableJobError(job)
       if (error !== undefined) response.error = error

@@ -1567,6 +1567,11 @@
               }
             }
           },
+          "executionId": {
+            "type": "string",
+            "description": "The workflow execution this job runs. Use it to read the execution's status and logs. A resume job reports the execution it continues.",
+            "example": "e4f8d2b6-9a1c-4e3d-8b7f-5c0a2d9e6f13"
+          },
           "output": {
             "description": "The workflow execution output. Present only when status is completed.",
             "type": "object",
@@ -1575,7 +1580,7 @@
             }
           },
           "error": {
-            "description": "Error details. Present only when status is failed.",
+            "description": "Why the job failed. Present only when status is failed or cancelled. A cancellation, a timeout, a job that was never picked up, and, for an asynchronous execution, some refusals Sim made before the run started (such as an undeployed workflow) read as written. Any other workflow error reads as a fixed message, and the execution's logs hold the details.",
             "type": "string",
             "example": null
           },

@@ -22,6 +22,7 @@ vi.mock('@/lib/core/execution-limits/metrics', () => ({
 vi.mock('@/lib/core/async-jobs/region', () => asyncJobsRegionMock)
 
 import { TriggerDevJobQueue } from '@/lib/core/async-jobs/backends/trigger-dev'
+import { readableJobError } from '@/lib/core/async-jobs/readable-error'
 import { buildRecordedJobFailureResult } from '@/lib/core/async-jobs/recorded-failure'
 import { AsyncJobEnqueueError, JOB_PENDING_RETENTION_HOURS } from '@/lib/core/async-jobs/types'
 
@@ -300,7 +301,8 @@ describe('TriggerDevJobQueue status mapping', () => {
       const recordedFailure = await queue.getJob('run_1')
 
       expect(failedRun).toMatchObject({ status: 'failed', error: 'No start block found' })
-      expect(recordedFailure).toStrictEqual(failedRun)
+      /** Plus whether Sim wrote the error, which a thrown error has nowhere to carry. */
+      expect(recordedFailure).toStrictEqual({ ...failedRun, errorWrittenBySim: false })
     })
 
     it.each([
@@ -335,6 +337,27 @@ describe('TriggerDevJobQueue status mapping', () => {
         error: undefined,
         output,
       })
+    })
+
+    /** A refusal has no run log to point to, so the backend must carry Sim's mark to readers. */
+    it('shows readers a refusal Sim wrote as it is', async () => {
+      mockRetrieve.mockResolvedValueOnce({
+        id: 'run_1',
+        payload,
+        status: 'COMPLETED',
+        taskIdentifier: 'workflow-execution',
+        output: buildRecordedJobFailureResult({
+          workflowId: 'workflow-1',
+          executionId: 'execution-1',
+          error: 'Workflow is not deployed',
+          writtenBySim: true,
+        }),
+        ...runTimes,
+      })
+
+      const job = await new TriggerDevJobQueue().getJob('run_1')
+
+      expect(job && readableJobError(job)).toBe('Workflow is not deployed')
     })
   })
 

@@ -492,7 +492,8 @@ describe('DatabaseJobQueue a workflow job that completed with a recorded failure
     const recordedFailure = await queue.getJob('workflow:1')
 
     expect(failedJob).toMatchObject({ status: 'failed', error: 'No start block found' })
-    expect(recordedFailure).toStrictEqual(failedJob)
+    /** Plus whether Sim wrote the error, which a thrown error has nowhere to carry. */
+    expect(recordedFailure).toStrictEqual({ ...failedJob, errorWrittenBySim: false })
   })
 
   it('leaves a completed webhook job that reported an unsuccessful execution completed', async () => {
