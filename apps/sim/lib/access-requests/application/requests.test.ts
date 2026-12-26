@@ -181,9 +181,12 @@ function record(row: StoredAccessRequest): AccessRequestRecord {
 beforeEach(() => {
   vi.resetAllMocks()
   resetDbChainMock()
-  permissionGroupsResolveMockFns.mockResolveDefaultGroup.mockImplementation((...args) =>
-    mocks.group(...args)
-  )
+  permissionGroupsResolveMockFns.mockLoadGroupAndGrants.mockImplementation(async () => ({
+    group: await mocks.group(),
+    grantItems: [],
+    exempt: false,
+    lifted: null,
+  }))
   mocks.authorize.mockResolvedValue(authorizedAs(context))
   mocks.membership.mockResolvedValue(null)
   mocks.enabled.mockResolvedValue(true)

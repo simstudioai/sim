@@ -1,4 +1,5 @@
 import type { Principal } from '@sim/auth/principal'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import {
   authorizeOrganizationOperation,
@@ -9,15 +10,16 @@ import type { OrganizationOperation } from '@/lib/core/application/organization-
 import { type OperationRefusal, recordOperationRefusal } from '@/lib/core/application/refusal-audit'
 
 /**
- * Runs the authorization of an attempt, recording a refusal exactly as it was thrown. A wrapper
- * that rewords its refusals authorizes inside this, so the entry keeps the real cause.
+ * Runs the authorization of an attempt, recording a refusal exactly as it was thrown, and any
+ * restriction only the caller's admin exemption let them past. A wrapper that rewords its refusals
+ * authorizes inside this, so the entry keeps the real cause.
  */
 export async function withRefusalAudit<T>(
   { target, ...attempt }: Omit<OperationRefusal, 'error'>,
   authorize: () => Promise<T>
 ): Promise<T> {
   try {
-    return await authorize()
+    return await withExemptionAudit(attempt, authorize)
   } catch (error) {
     /** A kind of credential is refused whatever it names, so that one belongs to its own tenant. */
     const isCredentialKind =

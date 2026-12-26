@@ -3,6 +3,7 @@ import type { Principal } from '@sim/auth/principal'
 import { requireAssistantToolAccess } from '@/lib/assistant-actions/catalog'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application'
 import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
@@ -71,10 +72,14 @@ export const resolveOrganizationPersonalToken = {
         'Select your own active connected account for this integration.'
       )
     }
-    await requireAssistantToolAccess(
-      { ...context, grants: principalHoldsGrants(principal, context.userId) },
-      binding.providerId,
-      input.toolId
+    await withExemptionAudit(
+      { principal, operation: organizationPersonalCredentialOperation },
+      () =>
+        requireAssistantToolAccess(
+          { ...context, grants: principalHoldsGrants(principal, context.userId) },
+          binding.providerId,
+          input.toolId
+        )
     )
     const owned = (
       await getOwnOrganizationManagedOAuthCredentials({

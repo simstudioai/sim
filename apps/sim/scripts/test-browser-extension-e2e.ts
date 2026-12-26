@@ -360,6 +360,11 @@ async function seedViewerOrganization() {
   await sql`insert into organization (id, name, slug, created_at) values (${organizationId}, 'Extension QA organization', ${organizationId}, now())`
   await sql`insert into member (id, user_id, organization_id, role) values (${generateId()}, ${userId}, ${organizationId}, 'owner')`
 }
+/** Permission groups govern members only, so a check that restricts the viewer first demotes them. */
+async function setViewerRole(role: 'owner' | 'member') {
+  assert(userId)
+  await sql`update member set role=${role} where organization_id=${organizationId} and user_id=${userId}`
+}
 async function seedOtherOrganization() {
   assert(userId)
   await sql`insert into organization (id, name, slug, created_at) values (${otherOrganizationId}, 'Other QA organization', ${otherOrganizationId}, now())`
@@ -2246,6 +2251,7 @@ try {
       assert(userId)
       const permissionGroupId = generateId()
       await shell.bringToFront()
+      await setViewerRole('member')
       await sql`insert into permission_group (id, organization_id, name, config, created_by, is_default)
         values (${permissionGroupId}, ${scope.organizationId}, 'Revoked Build access',
         ${sql.json({ disableWorkspaceCreation: true })}, ${userId}, true)`
@@ -2269,6 +2275,7 @@ try {
         await captureScreenshot('assistant-after-build-revocation')
       } finally {
         await sql`delete from permission_group where id=${permissionGroupId}`
+        await setViewerRole('owner')
       }
     }
     await navigate(`${scope.url}?chat=${chatId}`)
@@ -3184,6 +3191,7 @@ try {
       await input.fill('Keep this draft when Build access changes.')
       await attachFile()
       await shell.bringToFront()
+      await setViewerRole('member')
       await sql`insert into permission_group (id, organization_id, name, config, created_by, is_default)
       values (${generateId()}, ${organizationId}, 'Search only',
       ${sql.json({ disableWorkspaceCreation: true })}, ${userId}, true)`

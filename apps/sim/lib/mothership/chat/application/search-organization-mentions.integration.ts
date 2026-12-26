@@ -36,9 +36,10 @@ const organizationId = generateId()
 const otherOrganizationId = generateId()
 const adminId = generateId()
 const memberId = generateId()
+const grantedMemberId = generateId()
 const outsiderId = generateId()
 const ownerId = generateId()
-const userIds = [adminId, memberId, outsiderId, ownerId]
+const userIds = [adminId, memberId, grantedMemberId, outsiderId, ownerId]
 
 const granted = generateId()
 const restricted = generateId()
@@ -97,6 +98,7 @@ beforeAll(async () => {
   await db.insert(member).values([
     { id: generateId(), userId: adminId, organizationId, role: 'admin', createdAt: now },
     { id: generateId(), userId: memberId, organizationId, role: 'member', createdAt: now },
+    { id: generateId(), userId: grantedMemberId, organizationId, role: 'member', createdAt: now },
     { id: generateId(), userId: ownerId, organizationId, role: 'owner', createdAt: now },
   ])
   await insertWorkspaceFixture(
@@ -111,13 +113,15 @@ beforeAll(async () => {
     }))
   )
   await db.insert(permissions).values(
-    [granted, restricted, archived, foreign].map((entityId) => ({
-      id: generateId(),
-      userId: memberId,
-      entityType: 'workspace',
-      entityId,
-      permissionType: 'write' as const,
-    }))
+    [memberId, grantedMemberId].flatMap((userId) =>
+      [granted, restricted, archived, foreign].map((entityId) => ({
+        id: generateId(),
+        userId,
+        entityType: 'workspace',
+        entityId,
+        permissionType: 'write' as const,
+      }))
+    )
   )
 
   await db.insert(permissionGroup).values([
@@ -145,7 +149,7 @@ beforeAll(async () => {
   })
   await insertAccessGrantFixture(db, {
     organizationId,
-    userIds: [adminId],
+    userIds: [grantedMemberId],
     itemKeys: ['feature:hideTablesTab', 'integration:github_v3'],
     workspaceIds: [restricted],
   })
@@ -273,24 +277,26 @@ describe('searchOrganizationMentionsUseCase', () => {
 
   it('leaves out tables and their folders where the group withholds them and no grant lifts it', async () => {
     const forMember = await searchAs(memberId, 'fixture table')
-    const forAdmin = await searchAs(adminId, 'fixture table')
+    const forGranted = await searchAs(grantedMemberId, 'fixture table')
 
     expect(itemsOf(forMember, 'table').map(({ workspaceId }) => workspaceId)).toEqual([granted])
     expect(itemsOf(forMember, 'folder')).toEqual([])
-    expect(new Set(itemsOf(forAdmin, 'table').map(({ workspaceId }) => workspaceId))).toEqual(
+    expect(new Set(itemsOf(forGranted, 'table').map(({ workspaceId }) => workspaceId))).toEqual(
       new Set([granted, restricted])
     )
-    expect(itemsOf(forAdmin, 'folder')).toEqual([
+    expect(itemsOf(forGranted, 'folder')).toEqual([
       expect.objectContaining({ folderType: 'table', workspaceId: restricted }),
     ])
   })
 
-  it('offers only the integrations every workspace the caller can open allows', async () => {
+  it('offers only the integrations every workspace the caller can open allows, and an organization admin all of them', async () => {
     const forMember = await searchAs(memberId, '')
+    const forGranted = await searchAs(grantedMemberId, '')
     const forAdmin = await searchAs(adminId, '')
 
     expect(forMember.allowedIntegrations).toEqual(['slack_v2'])
-    expect(forAdmin.allowedIntegrations?.sort()).toEqual(['github_v3', 'slack_v2'])
+    expect(forGranted.allowedIntegrations?.sort()).toEqual(['github_v3', 'slack_v2'])
+    expect(forAdmin.allowedIntegrations).toBeNull()
   })
 
   it('ranks names starting with the query first, then the most recent, up to the limit', async () => {

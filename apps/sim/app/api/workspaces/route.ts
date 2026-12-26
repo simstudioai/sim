@@ -1,4 +1,5 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
+import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { workflow, type WorkspaceMode } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -12,10 +13,12 @@ import { parseRequest } from '@/lib/api/server'
 import { getSession } from '@/lib/auth'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { getUserOrganization } from '@/lib/billing/organizations/membership'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { resolveRolledOutOrganizationId } from '@/lib/navigation/resolve-app-entry'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
 import { captureServerEvent } from '@/lib/posthog/server'
+import { organizationWorkspaceOperations } from '@/lib/workspaces/application/organization-operations'
 import { createWorkspace, defaultWorkspaceName } from '@/lib/workspaces/create'
 import { listWorkspacesForViewer } from '@/lib/workspaces/list'
 import { ensureViewerMemberWorkspace } from '@/lib/workspaces/member-workspaces/provision'
@@ -162,12 +165,37 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
     if (!parsed.success) return parsed.response
     const { name, skipDefaultWorkflow } = parsed.data.body
     const activeOrganizationId = getActiveOrganizationId(session)
-    const creationPolicy = await getWorkspaceCreationPolicy({
+    const principal: Principal = {
+      kind: 'session',
       userId: session.user.id,
-      activeOrganizationId,
-    })
+      sessionId: session.session.id,
+    }
+    const { creationPolicy, newWorkspace } = await withExemptionAudit(
+      { principal, operation: organizationWorkspaceOperations.create },
+      async () => {
+        const creationPolicy = await getWorkspaceCreationPolicy({
+          userId: session.user.id,
+          grants: true,
+          activeOrganizationId,
+        })
+        if (!creationPolicy.canCreate) return { creationPolicy, newWorkspace: null }
+        const newWorkspace = await createWorkspace({
+          userId: session.user.id,
+          grants: true,
+          name,
+          skipDefaultWorkflow,
+          organizationId: creationPolicy.organizationId,
+          workspaceMode: creationPolicy.workspaceMode,
+          billedAccountUserId: creationPolicy.billedAccountUserId,
+          observedOrganizationId: creationPolicy.observedOrganizationId,
+          governingPermissionGroupOrganizationId:
+            creationPolicy.governingPermissionGroupOrganizationId,
+        })
+        return { creationPolicy, newWorkspace }
+      }
+    )
 
-    if (!creationPolicy.canCreate) {
+    if (!newWorkspace) {
       /**
        * The preflight refusal and the revocation-race refusal are the same
        * decision reached at two moments, so they must be the same body. Without
@@ -185,17 +213,6 @@ export const POST = withRouteHandler(async (req: NextRequest) => {
         { status: creationPolicy.status }
       )
     }
-
-    const newWorkspace = await createWorkspace({
-      userId: session.user.id,
-      name,
-      skipDefaultWorkflow,
-      organizationId: creationPolicy.organizationId,
-      workspaceMode: creationPolicy.workspaceMode,
-      billedAccountUserId: creationPolicy.billedAccountUserId,
-      observedOrganizationId: creationPolicy.observedOrganizationId,
-      governingPermissionGroupOrganizationId: creationPolicy.governingPermissionGroupOrganizationId,
-    })
 
     captureServerEvent(
       session.user.id,
@@ -280,6 +297,7 @@ async function createDefaultWorkspace(
 ) {
   return createWorkspace({
     userId,
+    grants: true,
     name: defaultWorkspaceName(userName),
     organizationId: creationPolicy.organizationId,
     workspaceMode: creationPolicy.workspaceMode,

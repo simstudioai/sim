@@ -102,6 +102,7 @@ export const POST = withRouteHandler(
     if (
       await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use', {
         grants: true,
+        attempt: 'inbox_senders.add',
       })
     ) {
       return capabilityRefusalResponse('inbox.use')
@@ -152,6 +153,7 @@ export const DELETE = withRouteHandler(
     if (
       await isWorkspaceCapabilityWithheld(session.user.id, workspaceId, 'inbox.use', {
         grants: true,
+        attempt: 'inbox_senders.remove',
       })
     ) {
       return capabilityRefusalResponse('inbox.use')

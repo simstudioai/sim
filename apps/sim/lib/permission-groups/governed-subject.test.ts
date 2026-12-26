@@ -78,6 +78,22 @@ describe('principalHoldsGrants', () => {
     )
   })
 
+  it('counts the realtime relay as the person whose socket it carries', () => {
+    const relay = {
+      kind: 'resource_delegated',
+      serviceId: 'realtime',
+      subjectUserId: 'user-1',
+      delegationId: 'delegation-1',
+      audience: 'sim:project-files',
+      issuedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+      scope: { kind: 'entity', entityType: 'project', entityId: 'project-1', fileId: 'file-1' },
+      invocation: { kind: 'realtime', connectionId: 'socket-1' },
+    } as const
+    expect(principalHoldsGrants(relay, 'user-1')).toBe(true)
+    expect(principalHoldsGrants(relay, 'user-2')).toBe(false)
+  })
+
   it('holds none for a principal that is nobody acting', () => {
     expect(principalHoldsGrants(createWorkspaceApiKeyPrincipal(), 'user-1')).toBe(false)
     expect(principalHoldsGrants(undefined, 'user-1')).toBe(false)

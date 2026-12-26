@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import {
+  auditLog,
   copilotAsyncToolCalls,
   copilotRuns,
   credential,
@@ -7,7 +8,7 @@ import {
   permissionGroup,
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import {
   readOrganizationToolPermissions,
@@ -33,8 +34,10 @@ import {
   registerToolPermissionsFixture,
   review,
   runId,
+  salesforceCredentialId,
   secondCredentialId,
 } from '@/lib/assistant-actions/tool-permissions.test-helpers'
+import { resolveOrganizationPersonalToken } from '@/lib/credentials/application/resolve-organization-personal-token'
 import {
   claimToolExecution,
   recordToolPermissionDecision,
@@ -53,6 +56,15 @@ vi.hoisted(() => {
 })
 
 registerToolPermissionsFixture()
+
+/** What the owner used an admin exemption for, as the audit log lists it. */
+async function exemptionMetadata() {
+  const rows = await db
+    .select({ metadata: auditLog.metadata })
+    .from(auditLog)
+    .where(and(eq(auditLog.actorId, ownerId), eq(auditLog.action, 'access.exemption_used')))
+  return rows.map(({ metadata }) => metadata)
+}
 
 describe('organization Assistant tool permissions', () => {
   it('does not let Assistant grant itself permission', async () => {
@@ -155,6 +167,89 @@ describe('organization Assistant tool permissions', () => {
       }
     }
   )
+
+  it('refuses a member automatic approval the group withholds, and records an admin using it', async () => {
+    const policyGroupId = generateId()
+    await db.insert(permissionGroup).values({
+      id: policyGroupId,
+      organizationId,
+      name: 'Approval required fixture',
+      createdBy: ownerId,
+      isDefault: true,
+      config: { disableToolAutoApproval: true },
+    })
+    try {
+      await expect(change(0, 'allow')).rejects.toThrow('Your organization requires tool approval.')
+      await db.update(member).set({ role: 'admin' }).where(eq(member.userId, ownerId))
+      await read()
+      await change(0, 'allow')
+      await vi.waitFor(async () =>
+        expect(await exemptionMetadata()).toEqual([
+          expect.objectContaining({
+            operation: 'assistant_actions.permissions.update',
+            restriction: 'copilot.tool_auto_approval',
+          }),
+        ])
+      )
+    } finally {
+      await db.update(member).set({ role: 'member' }).where(eq(member.userId, ownerId))
+      await db.delete(permissionGroup).where(eq(permissionGroup.id, policyGroupId))
+      await db.delete(auditLog).where(eq(auditLog.actorId, ownerId))
+    }
+  })
+
+  it('refuses a member a tool the group denies, and records an admin using it', async () => {
+    const toolId = 'salesforce_update_task'
+    const policyGroupId = generateId()
+    await db.insert(permissionGroup).values({
+      id: policyGroupId,
+      organizationId,
+      name: 'Denied tool fixture',
+      createdBy: ownerId,
+      isDefault: true,
+      config: { deniedTools: [toolId] },
+    })
+    const useTool = () =>
+      resolveOrganizationPersonalToken.execute({
+        principal: {
+          kind: 'organization_delegated',
+          serviceId: 'copilot',
+          userIsActing: true,
+          subjectUserId: ownerId,
+          organizationId,
+          delegationId: generateId(),
+          audience: 'sim:knowledge',
+          issuedAt: new Date(),
+          expiresAt: new Date(Date.now() + 60_000),
+          resourceScope: { chatId: generateId() },
+        },
+        input: {
+          organizationId,
+          credentialId: salesforceCredentialId,
+          expectedProviderId: 'salesforce',
+          requiredScopes: [],
+          toolId,
+        },
+      })
+    try {
+      await expect(useTool()).rejects.toThrow('This integration operation is unavailable.')
+      await db.update(member).set({ role: 'admin' }).where(eq(member.userId, ownerId))
+      /** Past the group, and stopped by the fixture account having no Salesforce site. */
+      await expect(useTool()).rejects.toThrow('account destination could not be verified')
+      await vi.waitFor(async () =>
+        expect(await exemptionMetadata()).toEqual([
+          expect.objectContaining({
+            operation: 'credentials.organization.personal.use',
+            restriction: `tool:${toolId}`,
+          }),
+        ])
+      )
+    } finally {
+      await db.update(member).set({ role: 'member' }).where(eq(member.userId, ownerId))
+      await db.delete(permissionGroup).where(eq(permissionGroup.id, policyGroupId))
+      await db.delete(auditLog).where(eq(auditLog.actorId, ownerId))
+    }
+  })
 
   it('refuses an unreviewed or unrelated operation', async () => {
     for (const toolId of ['gmail_delete_label', 'jira_get_project', 'unregistered_operation']) {

@@ -12,8 +12,10 @@ import { parseOptionalJsonBody, parseRequest } from '@/lib/api/server'
 import { OrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { withNamedAttempt } from '@/lib/permission-groups/exemption-audit'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { withWebhookTriggerAdmission } from '@/lib/workflows/application/deployments'
+import { workflowOperations } from '@/lib/workflows/application/operations'
 import { performFullDeploy, performFullUndeploy } from '@/lib/workflows/orchestration'
 import { createApiResponse, getUserLimits } from '@/app/api/v1/logs/meta'
 import {
@@ -64,19 +66,21 @@ export const POST = withRouteHandler(
       logger.info(`Deploying workflow ${id} via v1 API`, { userId })
 
       const principal = requireRateLimitPrincipal(rateLimit)
-      const result = await withWebhookTriggerAdmission(
-        principal,
-        { workflowId: id, workspaceId: target.workspaceId },
-        (admit) =>
-          performFullDeploy({
-            workflowId: id,
-            userId,
-            auditActor: resolvePrincipalAuditAttribution(principal),
-            versionName: body.data.name,
-            versionDescription: body.data.description ?? undefined,
-            requestId,
-            admitDraft: admit,
-          })
+      const result = await withNamedAttempt(workflowOperations.deploy.id, () =>
+        withWebhookTriggerAdmission(
+          principal,
+          { workflowId: id, workspaceId: target.workspaceId },
+          (admit) =>
+            performFullDeploy({
+              workflowId: id,
+              userId,
+              auditActor: resolvePrincipalAuditAttribution(principal),
+              versionName: body.data.name,
+              versionDescription: body.data.description ?? undefined,
+              requestId,
+              admitDraft: admit,
+            })
+        )
       )
 
       if (!result.success) {

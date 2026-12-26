@@ -58,6 +58,7 @@ import { listSavedSearchCredentials } from '@/lib/knowledge/live/accounts'
 export const organizationAccountOperations = {
   read: defineOrganizationOperation({
     id: 'organization_accounts.read',
+    pageRead: true,
     contentDelivery: 'none',
     minimumRole: 'member',
     principalKinds: ['session', 'organization_delegated'],

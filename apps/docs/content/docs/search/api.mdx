@@ -11,12 +11,12 @@ To get a written answer with citations instead of results, [ask the Assistant](#
 
 ## Give people access
 
-On the Enterprise plan, nobody can use Search with an API key until an organization owner or **Admin** allows it:
+On the Enterprise plan, organization owners and **Admins** can always use Search with an API key. Nobody else can until one of them allows it:
 
 - Turn on **Search API** in the **Default group** of your [permission groups](/platform/enterprise/access-control) to cover every organization member.
 - Or give specific people **Search API** with a [grant](/platform/enterprise/access-control#grants) that applies everywhere, including people your [identity provider](/platform/enterprise/scim) adds to a directory group on the grant.
 
-This is separate from the **API Keys** and **Personal API Keys** settings, so you can withhold personal keys from everyone and still approve a few people for Search. Owners and **Admins** need the permission too, and the default group, or a grant that applies everywhere, must allow **Knowledge Base** for Search and **Chat** for the Assistant. Removing the permission stops existing keys at their next request; the person can still see and delete them.
+This is separate from the **API Keys** and **Personal API Keys** settings, so you can withhold personal keys from everyone and still approve a few people for Search. For members, the default group, or a grant that applies everywhere, must also allow **Knowledge Base** for Search and **Chat** for the Assistant. Removing the permission stops existing keys at their next request; the person can still see and delete them.
 
 Deployments without permission groups allow every organization member.
 

@@ -33,7 +33,7 @@ const mocks = {
   role: workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission,
   config: permissionGroupScopeMockFns.mockResolvePermissionGroupConfig,
   regime: permissionGroupsResolveMockFns.mockIsOrganizationPermissionRegimeActive,
-  group: permissionGroupsResolveMockFns.mockResolveWorkspaceGroup,
+  group: permissionGroupsResolveMockFns.mockLoadGroupAndGrants,
   admin: permissionsMockFns.mockIsOrganizationAdminOrOwner,
 }
 
@@ -61,9 +61,14 @@ beforeEach(() => {
   mocks.regime.mockResolvedValue(true)
   mocks.admin.mockResolvedValue(false)
   mocks.group.mockResolvedValue({
-    permissionGroupId: 'group',
-    groupName: 'Readers',
-    config: DEFAULT_PERMISSION_GROUP_CONFIG,
+    group: {
+      permissionGroupId: 'group',
+      groupName: 'Readers',
+      config: DEFAULT_PERMISSION_GROUP_CONFIG,
+    },
+    grantItems: [],
+    exempt: false,
+    lifted: null,
   })
 })
 

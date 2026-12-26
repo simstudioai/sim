@@ -979,9 +979,9 @@ describe('personal API key scopes in PostgreSQL', () => {
       expect(read.status).toBe(200)
     })
 
-    it('does not exempt an organization owner', async () => {
+    it('exempts an organization owner, whom no permission group governs', async () => {
       const key = await seedKey(['search:read'], { owner: colleagueId })
-      expect((await search({ key })).status).toBe(403)
+      expect((await search({ key })).status).toBe(200)
     })
 
     it('stops at the next request once the grant is taken away', async () => {

@@ -45,6 +45,10 @@ const EVENTS: Readonly<Record<string, Partial<Record<Action, string>>>> = {
     PASSWORD_RESET: 'A password was reset.',
     ACCOUNT_DELETED: 'A person deleted their account.',
   },
+  'Admin exemptions': {
+    ACCESS_EXEMPTION_USED:
+      'An organization owner or Admin did something their permission group blocks for members. `metadata.restriction` names the restriction and the resource is the group.',
+  },
   'Refused access': {
     ACCESS_DENIED:
       'A signed-in person, an API key, or an app was refused an operation for lack of access. `metadata.operation` names the operation and `metadata.reason` the reason.',

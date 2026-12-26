@@ -364,15 +364,25 @@ describe('reads bounded by accessible workspaces in PostgreSQL', () => {
       input: { sortBy: 'name', sortOrder: 'asc', limit: 1000, offset: MEMBER_WORKSPACES - 1000 },
     })
     const rows = await listAccessibleWorkspaceRowsForUser(bigAdminId, 'active')
-    const expected = rows.filter(
-      ({ workspace: row }) => row.allowPersonalApiKeys && row.id !== governedWorkspaceId
-    )
-    expect(expected).toHaveLength(MEMBER_WORKSPACES + 2)
+    const expected = rows.filter(({ workspace: row }) => row.allowPersonalApiKeys)
+    expect(expected).toHaveLength(MEMBER_WORKSPACES + 3)
     const allowed = new Set(expected.map(({ workspace: row }) => row.id))
     expect(workspaces.every(({ id }) => allowed.has(id))).toBe(true)
-    expect(workspaces.map(({ id }) => id)).not.toContain(governedWorkspaceId)
     expect(workspaces).toHaveLength(1000)
     expect(hasMore).toBe(true)
+  })
+
+  it('withholds a governed workspace from its member, not from an organization admin', async () => {
+    const listed = async (userId: string) => {
+      const { workspaces } = await listPublicWorkspaces.execute({
+        principal: createPersonalApiKeyPrincipal({ userId }),
+        input: { sortBy: 'name', sortOrder: 'asc', limit: 10, offset: 0 },
+      })
+      return workspaces.map(({ id }) => id)
+    }
+    expect(await listed(memberUserIds[0])).toEqual([])
+    expect(await listed(memberUserIds[1])).toEqual([memberWorkspaceIds[1]])
+    expect(await listed(bigAdminId)).toContain(governedWorkspaceId)
   })
 
   it.each([

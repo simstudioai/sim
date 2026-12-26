@@ -35,7 +35,7 @@ import type { DbOrTx } from '@/lib/db/types'
 import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
 import { isAccessItemRestricted, parseAccessItemKey } from '@/lib/permission-groups/access-items'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
-import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
+import { loadGroupAndGrants } from '@/lib/permission-groups/resolve.server'
 
 /**
  * Loads the deployment catalog a group-policy or credit-cap review evaluates against, before any
@@ -103,13 +103,13 @@ async function isAvailableToRequester(
   row: StoredAccessRequest,
   items: readonly ExpandedAccessGrantItem[]
 ): Promise<boolean> {
-  const [group, held] = await loadGroupAndGrants(
+  const { group, grantItems } = await loadGroupAndGrants(
     row.requesterId,
     row.organizationId,
     row.workspaceId,
     executor
   )
-  const config = applyAccessGrants(group?.config ?? null, held).config
+  const config = applyAccessGrants(group?.config ?? null, grantItems).config
   if (!config) return true
   return items.every((entry) => {
     const item = parseAccessItemKey(entry.key)

@@ -7,6 +7,7 @@ import type { BlockState } from '@sim/workflow-types/workflow'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { listWorkspaceMcpServers } from '@/lib/mcp/queries'
 import { createMcpToolId } from '@/lib/mcp/utils'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { judgeRubric, type JudgeVerdict } from '@/lib/workflow-tests/judge'
 import {
   createMockChannel,
@@ -688,9 +689,12 @@ export class WorkflowTestSession {
   }
 
   judge(args: { value: string; rubric: string }): Promise<JudgeVerdict> {
+    const { principal, workspaceId } = this.config
+    const actorUserId = requirePrincipalSubjectUserId(principal)
     return judgeRubric({
-      workspaceId: this.config.workspaceId,
-      actorUserId: requirePrincipalSubjectUserId(this.config.principal),
+      workspaceId,
+      actorUserId,
+      grants: principalHoldsGrants(principal, actorUserId),
       value: args.value,
       rubric: args.rubric,
       abortSignal: this.judgeAbort.signal,

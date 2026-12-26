@@ -108,6 +108,7 @@ export async function createMemberWorkspace({
     workspaceId = await db.transaction(async (tx) => {
       const created = await createWorkspaceInTransaction(tx, {
         userId,
+        grants: false,
         observedOrganizationId: organizationId,
         organizationId,
         name,

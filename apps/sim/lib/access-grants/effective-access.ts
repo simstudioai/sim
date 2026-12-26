@@ -24,8 +24,8 @@ import {
   type PermissionGroupConfig,
   type PermissionGroupConfigKey,
 } from '@/lib/permission-groups/fields'
-import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
 import {
+  loadGroupAndGrants,
   mergeEnvAllowlist,
   resolveDefaultGroup,
   type ResolvedPermissionGroup,
@@ -82,7 +82,11 @@ export async function readEffectiveAccess(
   workspaceId: string | null,
   executor: DbOrTx = db
 ): Promise<EffectiveAccess> {
-  const [group, items] = await loadGroupAndGrants(userId, organizationId, workspaceId, executor)
+  const {
+    group,
+    grantItems: items,
+    exempt,
+  } = await loadGroupAndGrants(userId, organizationId, workspaceId, executor)
   const applied = applyAccessGrants(group?.config ?? null, items)
   const config = mergeEnvAllowlist(applied.config)
   /** The deployment's `ALLOWED_INTEGRATIONS` still applies after a grant, as at the gates. */
@@ -118,7 +122,11 @@ export async function readEffectiveAccess(
       : null,
     grants: [...grants.values()],
     settings: settingsOf(
-      config ?? DEFAULT_PERMISSION_GROUP_CONFIG,
+      {
+        ...(config ?? DEFAULT_PERMISSION_GROUP_CONFIG),
+        /** Off unless given, and an exempt person always has it (`resolvePersonalKeyAccess`). */
+        ...(exempt ? { allowSearchApi: true } : {}),
+      },
       group ? 'group' : 'none',
       lifted.map(({ item }) => item)
     ),

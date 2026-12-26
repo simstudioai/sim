@@ -909,12 +909,17 @@ describe('Search-only members in PostgreSQL', () => {
     expect(
       await getWorkspaceCreationPolicy({
         userId: memberId,
+        grants: true,
         activeOrganizationId: organizationId,
         pinOrganization: true,
       })
     ).toMatchObject({ canCreate: false })
     expect(
-      await getWorkspaceCreationPolicy({ userId: memberId, activeOrganizationId: organizationId })
+      await getWorkspaceCreationPolicy({
+        userId: memberId,
+        grants: true,
+        activeOrganizationId: organizationId,
+      })
     ).toMatchObject({ canCreate: true, organizationId: null })
   })
 

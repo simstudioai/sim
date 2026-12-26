@@ -31,12 +31,12 @@ import {
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { refuseCapability } from '@/lib/permission-groups/capabilities'
-import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
+import { requireCapabilityAllowed } from '@/lib/permission-groups/capability-assertions'
+import { noteSearchApiExemption } from '@/lib/permission-groups/exemption-use.server'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
 import {
-  getUserPermissionConfigForOrganization,
+  getUserPermissionAccessForOrganization,
   resolvePersonalKeyAccess,
 } from '@/lib/permission-groups/resolve.server'
 
@@ -160,11 +160,11 @@ export async function requireOrganizationSubjectMembership(
     options.searchApi && userCredential?.kind === 'personal_api_key'
       ? await resolvePersonalKeyAccess(userId, organizationId, options.executor)
       : null
-  const config = searchApi
-    ? searchApi.config
+  const access = searchApi
+    ? { config: searchApi.config, lifted: searchApi.lifted }
     : capability === 'none' && !userCredential
-      ? null
-      : await getUserPermissionConfigForOrganization(
+      ? { config: null, lifted: null }
+      : await getUserPermissionAccessForOrganization(
           organizationId,
           grants ? userId : null,
           options.executor
@@ -172,19 +172,19 @@ export async function requireOrganizationSubjectMembership(
   if (userCredential?.kind === 'personal_api_key') {
     if (searchApi) {
       if (!searchApi.searchApiGranted) throw new SearchApiNotGrantedError()
-    } else if (capabilityDeniedBy('personal_api_key.use', config)) {
-      refuseCapability('personal_api_key.use')
+      if (searchApi.lifted) noteSearchApiExemption(searchApi.lifted)
+    } else {
+      requireCapabilityAllowed('personal_api_key.use', access)
     }
   }
   if (userCredential?.kind === 'oauth_access_token') {
     /** permission-group-enforced: oauth_apps.use — organization reads recheck existing grants after membership. */
-    if (capabilityDeniedBy('oauth_apps.use', config)) refuseCapability('oauth_apps.use')
-    if (userCredential.clientId === SIM_CLI_CLIENT_ID && capabilityDeniedBy('cli.use', config))
-      refuseCapability('cli.use')
+    requireCapabilityAllowed('oauth_apps.use', access)
+    if (userCredential.clientId === SIM_CLI_CLIENT_ID) requireCapabilityAllowed('cli.use', access)
     /** permission-group-enforced: oauth_apps.client — every request rechecks the app, so removing it ends existing grants. */
-    await assertOAuthClientAllowed(config, userCredential.clientId, options.executor)
+    await assertOAuthClientAllowed(access, userCredential.clientId, options.executor)
   }
-  if (capability !== 'none' && capabilityDeniedBy(capability, config)) refuseCapability(capability)
+  if (capability !== 'none') requireCapabilityAllowed(capability, access)
   return { organizationId, userId, role, seatClass, grants }
 }
 

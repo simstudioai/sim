@@ -83,6 +83,7 @@ async function resolveStreamRunContext({
 export const readChatStream = defineAuthorizedChatUseCase({
   operation: defineWorkspaceOperation({
     id: 'mothership.runs.reconnect',
+    pageRead: true,
     minimumRole: 'read',
     workspaceApiKey: 'deny',
     capability: 'copilot.use',
@@ -90,6 +91,7 @@ export const readChatStream = defineAuthorizedChatUseCase({
   }),
   organizationOperation: defineOrganizationOperation({
     id: 'mothership.runs.reconnect',
+    pageRead: true,
     minimumRole: 'member',
     capability: 'copilot.use',
     principalKinds: ['session'],

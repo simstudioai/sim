@@ -133,6 +133,7 @@ permissionGroupsResolveMockFns.mockResolveVerifiedUserAccessControlContext.mockI
     entitled: false,
     permissionGroup: null,
     config: (await mockPermissionConfig(args[0], args[1])) as Record<string, unknown> | null,
+    lifted: null,
   })
 )
 

@@ -5,6 +5,7 @@ import { loadOrganizationDatabricksSetup } from '@/lib/credential-groups/managed
 
 export const getOrganizationMcpSetupOperation = defineOrganizationOperation({
   id: 'organization_accounts.mcp.setup.read',
+  pageRead: true,
   minimumRole: 'admin',
   principalKinds: ['session'],
   capability: 'integrations.manage',

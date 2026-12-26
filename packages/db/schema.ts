@@ -8819,8 +8819,8 @@ export const pendingCredentialDraft = pgTable(
  * non-default group with no rows governs nothing. Being org-wide is definitionally
  * `isDefault` — there is no separate flag. Enforced by the API contracts/routes.
  *
- * A group governs everyone in its workspaces alike, external members included;
- * at most one non-default group lists a workspace. Named people get more through
+ * A group governs everyone in its workspaces alike, external members included, except the
+ * organization's owners and admins acting for themselves; at most one non-default group lists a workspace. Named people get more through
  * `access_grant`, never through a group.
  */
 export const permissionGroup = pgTable(

@@ -11,9 +11,11 @@ import {
   type UserProfileApiUser,
 } from '@/lib/api/contracts/user'
 import type { OperationUseCase } from '@/lib/core/application'
+import { withExemptionAudit } from '@/lib/core/application/exemption-audit'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { invalidateSuperUserGate } from '@/lib/mothership/server/agent-url'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { userAccountOperations } from '@/lib/users/application/operations'
 import { authorizeAccountPreferences } from '@/lib/users/application/preferences-authorization'
@@ -48,34 +50,41 @@ export const updateCurrentUserPreferences: OperationUseCase<
 > = {
   operation: userAccountOperations.updateSettings,
   async execute({ principal, input }) {
-    const userId = await authorizeAccountPreferences(
-      principal,
-      userAccountOperations.updateSettings
+    return withExemptionAudit(
+      { principal, operation: userAccountOperations.updateSettings },
+      async () => {
+        const userId = await authorizeAccountPreferences(
+          principal,
+          userAccountOperations.updateSettings
+        )
+        const changes = validatePreferenceInput(principal, input)
+        if (
+          changes.telemetryEnabled === true &&
+          // permission-group-enforced: telemetry.browser — a member cannot turn back on what their organization turned off
+          (await isCapabilityWithheldForUser(userId, 'telemetry.browser', {
+            grants: principalHoldsGrants(principal, userId),
+          }))
+        ) {
+          refuseCapability('telemetry.browser')
+        }
+        await db
+          .insert(settings)
+          .values({
+            id: generateShortId(),
+            userId,
+            // A first narrow update must preserve the same defaults exposed before a row exists.
+            ...defaultUserSettings,
+            ...changes,
+            updatedAt: new Date(),
+          })
+          .onConflictDoUpdate({
+            target: [settings.userId],
+            set: { ...changes, updatedAt: new Date() },
+          })
+        if ('superUserModeEnabled' in changes) invalidateSuperUserGate(userId)
+        return { success: true }
+      }
     )
-    const changes = validatePreferenceInput(principal, input)
-    if (
-      changes.telemetryEnabled === true &&
-      // permission-group-enforced: telemetry.browser — a member cannot turn back on what their organization turned off
-      (await isCapabilityWithheldForUser(userId, 'telemetry.browser', { grants: true }))
-    ) {
-      refuseCapability('telemetry.browser')
-    }
-    await db
-      .insert(settings)
-      .values({
-        id: generateShortId(),
-        userId,
-        // A first narrow update must preserve the same defaults exposed before a row exists.
-        ...defaultUserSettings,
-        ...changes,
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: [settings.userId],
-        set: { ...changes, updatedAt: new Date() },
-      })
-    if ('superUserModeEnabled' in changes) invalidateSuperUserGate(userId)
-    return { success: true }
   },
 }
 

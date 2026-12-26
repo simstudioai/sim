@@ -4,6 +4,7 @@
 export const AuditAction = {
   /** A signed-in person or a key was refused something. Repeats are merged: see `recordAccessDenied`. */
   ACCESS_DENIED: 'access.denied',
+  ACCESS_EXEMPTION_USED: 'access.exemption_used',
 
   ACCOUNT_DELETED: 'account.deleted',
   AUTH_LOGIN_SUCCEEDED: 'auth.login_succeeded',

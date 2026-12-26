@@ -79,7 +79,9 @@ export const userPermissionConfigSchema = z.object({
   permissionGroupId: z
     .string()
     .nullable()
-    .describe('Identifier of the group governing the caller; null when no group applies.'),
+    .describe(
+      'Identifier of the group governing the caller; null when no group applies, as for an organization owner or admin.'
+    ),
   groupName: z.string().nullable().describe('Name of the governing permission group.'),
   config: permissionGroupFullConfigSchema
     .nullable()
@@ -104,7 +106,7 @@ export const userPermissionConfigSchema = z.object({
     .enum(['none', 'required', 'unavailable'])
     .optional()
     .describe(
-      'How the caller’s group’s invitation approval applies to their invitations to this workspace: `required` when it applies here (an organization owner or admin still adds members directly), `unavailable` when it applies and they are not an owner or admin while the organization has access requests turned off, so their invitations fail, and `none` otherwise, including in a member workspace.'
+      'How the caller’s group’s invitation approval applies to their invitations to this workspace: `required` when it applies here, `unavailable` when it applies while the organization has access requests turned off, so their invitations fail, and `none` otherwise, including in a member workspace and for an organization owner or admin acting for themselves.'
     ),
 })
 export type UserPermissionConfig = z.output<typeof userPermissionConfigSchema>

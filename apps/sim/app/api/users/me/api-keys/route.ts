@@ -62,7 +62,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     const { name, access, expiresAt } = parsed.data.body
     const scopes = parsed.data.body.scopes ?? [access === 'read' ? 'api:read' : 'api:write']
 
-    const refusal = await personalKeyScopesRefusal(userId, scopes)
+    const refusal = await personalKeyScopesRefusal(userId, scopes, 'api_keys.personal.create')
     if (refusal) return NextResponse.json({ error: refusal }, { status: 403 })
 
     const result = await performCreatePersonalApiKey({

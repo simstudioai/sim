@@ -196,7 +196,9 @@ export const v2GetMemberEffectiveAccessContract = defineRouteContract({
             .omit({ resolution: true })
             .extend({ isDefaultGroup: v2IsDefaultGroupSchema })
             .nullable()
-            .describe('The permission group that governs the member there; null when none does.'),
+            .describe(
+              'The permission group that governs the member there; null when none does, as for organization owners and admins.'
+            ),
         })
         .meta({
           id: 'V2EffectiveAccess',

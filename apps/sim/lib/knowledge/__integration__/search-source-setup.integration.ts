@@ -136,6 +136,7 @@ describe('Search source identity and concurrent creation', () => {
     const created = await db.transaction((tx) =>
       createWorkspaceInTransaction(tx, {
         userId: ids.aliceId,
+        grants: true,
         observedOrganizationId: null,
         governingPermissionGroupOrganizationId: null,
         name: 'Workspace atomic fixture',
@@ -200,6 +201,7 @@ describe('Search source identity and concurrent creation', () => {
       db.transaction(async (tx) => {
         const created = await createWorkspaceInTransaction(tx, {
           userId: ids.aliceId,
+          grants: true,
           observedOrganizationId: null,
           governingPermissionGroupOrganizationId: null,
           name: 'Workspace rollback fixture',

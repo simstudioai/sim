@@ -942,7 +942,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2CreatePermissionGroupContract,
     summary: 'Create permission group',
     description:
-      'Create a permission group. A non-default group requires a workspaceIds list, which may be empty, and governs everyone in the workspaces it names. Creating a default group demotes the previous default to an inactive group until it is assigned workspaces. A workspace another non-default group already lists returns a conflict. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Create a permission group. A non-default group requires a workspaceIds list, which may be empty, and governs everyone in those workspaces except organization owners and admins acting for themselves. Creating a default group makes the previous default inactive until it is assigned workspaces. A workspace another non-default group lists returns a conflict. Requires organization Admin or owner access and active Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/permission-groups/route').then(

@@ -261,7 +261,9 @@ export const effectiveAccessSchema = z.object({
       resolution: groupResolutionSchema,
     })
     .nullable()
-    .describe('The permission group that governs the member there; null when none does.'),
+    .describe(
+      'The permission group that governs the member there; null when none does, as for organization owners and admins.'
+    ),
   settings: z
     .array(
       z.object({

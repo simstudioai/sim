@@ -38,6 +38,7 @@ import type {
   IntegrationCatalogResponse,
 } from '@/lib/mothership/generated/integration-catalog'
 import { buildMcpToolSchemas } from '@/lib/mothership/mcp-tools'
+import { withoutExemptionListener } from '@/lib/permission-groups/exemption-use.server'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import {
   assertPermissionsAllowed,
@@ -375,12 +376,14 @@ const catalogUseCase = defineAuthorizedChatUseCase({
       return projectIntegrationCatalog(tools, input, { connectedProviderIds })
     }
     try {
-      await assertPermissionsAllowed({
-        userId: context.userId,
-        workspaceId,
-        toolKind: 'mcp',
-        grants: principalHoldsGrants(principal, context.userId),
-      })
+      await withoutExemptionListener(() =>
+        assertPermissionsAllowed({
+          userId: context.userId,
+          workspaceId,
+          toolKind: 'mcp',
+          grants: principalHoldsGrants(principal, context.userId),
+        })
+      )
     } catch (error) {
       if (selectionScoped || targeted || !(error instanceof McpToolsNotAllowedError)) throw error
       return projectIntegrationCatalog(tools, input, { connectedProviderIds })

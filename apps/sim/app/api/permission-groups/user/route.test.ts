@@ -25,7 +25,12 @@ vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/permission-groups/resolve.server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/permission-groups/resolve.server')>()),
-  resolveWorkspaceGroup: mocks.group,
+  loadGroupAndGrants: async () => ({
+    group: await mocks.group(),
+    grantItems: [],
+    exempt: false,
+    lifted: null,
+  }),
 }))
 
 import { readUserPermissionConfig } from '@/lib/permission-groups/application/read-user-config'
@@ -93,14 +98,13 @@ describe('user permission policy shared read', () => {
         isAccessControlEnabled: accessControl,
         isBillingEnabled: false,
       })
-      mockIsOrgAdmin.mockResolvedValue(true)
       const group = {
         permissionGroupId: 'group',
         groupName: 'Restricted',
         config: { ...DEFAULT_PERMISSION_GROUP_CONFIG, hideCopilot: true },
       }
       mocks.group.mockResolvedValue(group)
-      const expected = { ...unrestricted, ...(entitled ? group : {}), entitled, isOrgAdmin: true }
+      const expected = { ...unrestricted, ...(entitled ? group : {}), entitled }
       expect(await (await get()).json()).toEqual(expected)
       expect(
         await readUserPermissionConfig.execute({ principal, input: { workspaceId: 'workspace' } })

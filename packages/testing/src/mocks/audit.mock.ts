@@ -8,6 +8,7 @@ import { vi } from 'vitest'
  */
 const AuditAction = {
   ACCESS_DENIED: 'access.denied',
+  ACCESS_EXEMPTION_USED: 'access.exemption_used',
   ACCOUNT_DELETED: 'account.deleted',
   AUTH_LOGIN_SUCCEEDED: 'auth.login_succeeded',
   AUTH_LOGIN_FAILED: 'auth.login_failed',
@@ -380,6 +381,7 @@ export const auditMockFns = {
   mockRecordAuditOnce: vi.fn(async (_id: string, _params: unknown): Promise<void> => undefined),
   mockRecordAuditRollup: vi.fn(),
   mockRecordAccessDenied: vi.fn(),
+  mockRecordExemptedAccess: vi.fn(),
   mockWithAuditRollupScope: vi.fn(<T>(work: () => Promise<T>): Promise<T> => work()),
 }
 
@@ -398,6 +400,7 @@ export const auditMock = {
   recordAuditOnce: auditMockFns.mockRecordAuditOnce,
   recordAuditRollup: auditMockFns.mockRecordAuditRollup,
   recordAccessDenied: auditMockFns.mockRecordAccessDenied,
+  recordExemptedAccess: auditMockFns.mockRecordExemptedAccess,
   servedRequest: () => undefined,
   withAuditRollupScope: auditMockFns.mockWithAuditRollupScope,
   /**

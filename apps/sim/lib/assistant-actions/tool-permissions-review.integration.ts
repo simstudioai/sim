@@ -108,7 +108,7 @@ describe('Assistant account and tool discovery', () => {
     try {
       const [viewer] = await db.select({ role: user.role }).from(user).where(eq(user.id, ownerId))
       if (!viewer) throw new Error('Assistant fixture user is missing')
-      const scope = { organizationId, userId: ownerId }
+      const scope = { organizationId, userId: ownerId, grants: true }
       const before = await loadAssistantIntegrationTools(scope)
       expect(before.tools.some(({ toolId }) => toolId === 'gmail_list_labels_v2')).toBe(false)
 
