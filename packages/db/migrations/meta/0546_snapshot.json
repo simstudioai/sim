@@ -21225,6 +21225,12 @@
           "notNull": true,
           "default": "'custom'"
         },
+        "icon_url": {
+          "name": "icon_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "authorization_server": {
           "name": "authorization_server",
           "type": "text",
@@ -43415,6 +43421,7 @@
         "profile_picture",
         "workspace_logo",
         "organization_logo",
+        "search_source_icon",
         "mothership_attachment",
         "execution_attachment"
       ]

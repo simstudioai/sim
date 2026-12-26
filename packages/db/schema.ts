@@ -4838,6 +4838,7 @@ export const uploadSessionPurposeEnum = pgEnum('upload_session_purpose', [
   'profile_picture',
   'workspace_logo',
   'organization_logo',
+  'search_source_icon',
   'mothership_attachment',
   'execution_attachment',
 ])
@@ -7009,6 +7010,8 @@ export const organizationMcpSource = pgTable(
     mcpServerId: text('mcp_server_id').notNull(),
     organizationId: text('organization_id').notNull(),
     managedConnectorId: text('managed_connector_id').notNull().default('custom'),
+    /** Uploaded icon image URL, or null for the default icon. */
+    iconUrl: text('icon_url'),
     /** The authorization server an admin confirmed; client secrets are only ever sent there. */
     authorizationServer: text('authorization_server'),
     /** Null until an admin finishes setup, and no call runs before then. */

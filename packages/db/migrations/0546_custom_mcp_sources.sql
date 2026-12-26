@@ -19,6 +19,7 @@ BEGIN
 END $$;--> statement-breakpoint
 COMMIT;--> statement-breakpoint
 SET lock_timeout = 0;--> statement-breakpoint
+ALTER TYPE "public"."upload_session_purpose" ADD VALUE IF NOT EXISTS 'search_source_icon' BEFORE 'mothership_attachment';--> statement-breakpoint
 DROP INDEX CONCURRENTLY IF EXISTS "mcp_servers_credential_group_built_in_connector_unique_failed";--> statement-breakpoint
 DROP INDEX CONCURRENTLY IF EXISTS "mcp_servers_id_organization_connector_unique_failed";--> statement-breakpoint
 CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "mcp_servers_credential_group_built_in_connector_unique" ON "mcp_servers" USING btree ("credential_group_id","managed_connector_id") WHERE "mcp_servers"."credential_group_id" IS NOT NULL AND "mcp_servers"."managed_connector_id" IS NOT NULL AND "mcp_servers"."managed_connector_id" <> 'custom' AND "mcp_servers"."deleted_at" IS NULL;--> statement-breakpoint
@@ -38,6 +39,7 @@ CREATE TABLE IF NOT EXISTS "organization_mcp_source" (
 	"mcp_server_id" text NOT NULL,
 	"organization_id" text NOT NULL,
 	"managed_connector_id" text DEFAULT 'custom' NOT NULL,
+	"icon_url" text,
 	"authorization_server" text,
 	"setup_completed_at" timestamp,
 	"search_setup" jsonb,
