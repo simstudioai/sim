@@ -1362,7 +1362,8 @@ try {
         await sql`update copilot_messages set content = jsonb_set(jsonb_set(content, '{contexts}', ${sql.json(savedContexts)}), '{content}', ${sql.json('QA previous question. @Page')}) where chat_id = ${historyId} and role = 'user'`
         await expect(attachments()).toHaveCount(0)
         await expect(
-          frame().getByText('QA intentionally declines admission after observing the request.', {
+          // The failure is a toast, whose description drops the trailing period.
+          frame().getByText('QA intentionally declines admission after observing the request', {
             exact: false,
           })
         ).toBeVisible()
