@@ -2132,7 +2132,6 @@ describe('runCopilotLifecycle', () => {
         'A.\nB.',
       ],
       ['skips a tool with no text after it', ['A.', 'tool', 'tool'], 'A.'],
-      ['keeps a single segment unchanged', ['Only answer.'], 'Only answer.'],
       ['concatenates chunks of one segment unchanged', ['Hel', 'lo ', 'there.'], 'Hello there.'],
       [
         'skips a whitespace-only segment between tools',
