@@ -288,7 +288,7 @@ describe('an unattended turn with no browser attached', () => {
   })
 
   it('survives three Sim process deaths mid-run, finishing once as the same unattended run', async () => {
-    const chatId = await jobChat()
+    const chatId = await jobChat({ effort: 'xhigh' })
     const occurrenceId = generateId()
     const parts = ['Checked the queue. ', 'Two items triaged. ', 'One escalated. ', 'Done.']
     worker.legs.set(occurrenceId, [
@@ -353,6 +353,8 @@ describe('an unattended turn with no browser attached', () => {
       parts[0].length + parts[1].length + parts[2].length,
     ])
     expect(legs.every((leg) => leg.body.origin === 'job' && leg.body.chatId === chatId)).toBe(true)
+    /** Every leg, the recovered ones included, sends the chat's effort pick. */
+    expect(legs.map((leg) => leg.body.effort)).toEqual(['xhigh', 'xhigh', 'xhigh', 'xhigh'])
     expect(worker.requests.filter((r) => r.path === '/api/streams/explicit-abort')).toHaveLength(0)
 
     /** Every leg ran as it was admitted: nobody to prompt, and only the job's mounted secrets. */
@@ -389,7 +391,7 @@ describe('an unattended turn with no browser attached', () => {
   it.each([
     { pick: 'xhigh', sent: 'xhigh' },
     { pick: undefined, sent: 'medium' },
-  ])("sends the chat's next typed-turn effort ($sent) on every leg", async ({ pick, sent }) => {
+  ])("sends the chat's next typed-turn effort ($sent) and stores it", async ({ pick, sent }) => {
     const chatId = await jobChat(pick ? { effort: pick } : null)
     const occurrenceId = generateId()
     worker.legs.set(occurrenceId, [{ text: 'Done.', end: true }])
@@ -418,7 +420,6 @@ describe('an unattended turn with no browser attached', () => {
       ['agent', sent],
     ])
     expect(legsFor(occurrenceId)[0].body).not.toHaveProperty('modelSelection')
-    /** A recovered leg re-sends the stored request, so it keeps the same effort. */
     const recovery = toRecord(toRecord((await storedRun(occurrenceId)).requestContext).recovery)
     expect(toRecord(recovery.request).effort).toBe(sent)
   })
