@@ -587,7 +587,7 @@ function EmbeddedFile({
   previewContextKey,
   enableFind,
 }: EmbeddedFileProps) {
-  const { canEdit } = useUserPermissionsContext()
+  const { canEdit, hasEditRole } = useUserPermissionsContext()
   const [previewMode, setPreviewMode] = useState<PreviewMode>('preview')
   const { file, isResolving, error, retry } = useEmbeddedWorkspaceFile(
     workspaceId,
@@ -615,12 +615,11 @@ function EmbeddedFile({
   if (!file) return loadError ?? FILE_NOT_FOUND
 
   const viewOptions =
-    canEdit &&
     isPreviewable(file) &&
     !isMarkdownFile(file) &&
     !isCsvStreamOnly(file) &&
     file.type !== SIM_PAGE_CONTENT_TYPE
-      ? previewModeOptions({ canEdit: !isUpload, split: isTextEditable(file) })
+      ? previewModeOptions({ canEdit: hasEditRole && !isUpload, split: isTextEditable(file) })
       : null
 
   return (
