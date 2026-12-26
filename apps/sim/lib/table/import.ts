@@ -389,10 +389,17 @@ export function inferColumnType(values: unknown[]): InferredCsvColumnType {
   if (nonEmpty.length === 0) return 'string'
 
   // A leading zero before another digit marks a code (ZIP, phone, SKU), not a
-  // quantity: storing it as a number would drop the zero for good.
+  // quantity: storing it as a number would drop the zero for good. So does an
+  // integer past 2^53 (snowflake ids, long account numbers): a number
+  // column would round away its last digits.
   const allNumber = nonEmpty.every((v) => {
     const s = String(v).trim()
-    return s !== '' && !Number.isNaN(Number(s)) && !/^[+-]?0\d/.test(s)
+    return (
+      s !== '' &&
+      !Number.isNaN(Number(s)) &&
+      !/^[+-]?0\d/.test(s) &&
+      !(/^[+-]?\d+$/.test(s) && !Number.isSafeInteger(Number(s)))
+    )
   })
   if (allNumber) return 'number'
 
