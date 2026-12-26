@@ -770,7 +770,11 @@ export function useBrowserPanelOcclusion(
       const ready = await scheduleReconcile()
       if (!mountedRef.current || pendingOverlayRef.current !== overlay) return false
 
-      if (ready && nativeHiddenRef.current && desiredLayer() === 'popover') {
+      // The tab can switch to a page Sim draws while the frame is captured. Nothing native is
+      // left to cover then, so the in-app popover opens as it would have from the start.
+      const rendererPageNow =
+        panelVisibleRef.current && !screenOcclusionPresentRef.current && !nativePageShownRef.current
+      if (rendererPageNow || (ready && nativeHiddenRef.current && desiredLayer() === 'popover')) {
         pendingOverlayRef.current = null
         activeOverlayRef.current = overlay
         activeOverlayOwnershipLostRef.current = onOwnershipLost ?? null

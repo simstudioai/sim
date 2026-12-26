@@ -48,10 +48,17 @@ const TERMINAL_BASE_FONT_SIZE = 12
 const TERMINAL_ZOOM_BOUNDS = { min: 50, max: 300 } as const
 const TERMINAL_DEFAULT_ZOOM = 100
 
-/** Fits xterm to its current host while preserving the addon's method binding. */
-function fitTerminal(addon: FitAddon): void {
+/**
+ * Fits xterm to its current host. A narrower fit reflows long lines into more
+ * rows, which leaves a view that was following the prompt short of the bottom,
+ * so one that was at the bottom is put back there.
+ */
+function fitTerminal(terminal: Terminal, addon: FitAddon): void {
+  const buffer = terminal.buffer.active
+  const wasAtBottom = buffer.viewportY >= buffer.baseY
   const fitToHost = addon.fit.bind(addon)
   fitToHost()
+  if (wasAtBottom) terminal.scrollToBottom()
 }
 
 /**
@@ -399,7 +406,7 @@ const TerminalView = memo(function TerminalView({
         // not that it shrank. Fitting to that would resize the pty to nonsense.
         if (!onscreenRef.current || host.clientWidth <= 0 || host.clientHeight <= 0) return
         try {
-          fitTerminal(fitAddon)
+          fitTerminal(terminal, fitAddon)
         } catch {
           // Zero-sized while animating; the next observation refits.
         }
@@ -446,7 +453,7 @@ const TerminalView = memo(function TerminalView({
       if (host.clientWidth <= 0 || host.clientHeight <= 0) return
       try {
         const fitAddon = fitRef.current
-        if (fitAddon) fitTerminal(fitAddon)
+        if (fitAddon) fitTerminal(terminal, fitAddon)
       } catch {
         // Panel still animating; the ResizeObserver refits.
       }

@@ -49,7 +49,10 @@ export const reactFlowStyles = [
 ].join(' ')
 
 export const reactFlowFitViewOptions = { padding: 0.6, maxZoom: 1.0 } as const
-/** The chat panel's canvas: a long flow stays readable and pans rather than shrinking to fit. */
-export const embeddedFitViewOptions = { padding: 0.15, maxZoom: 0.85, minZoom: 0.5 } as const
+/**
+ * The chat panel's canvas opens at one readable zoom centred on the flow, whatever its size: a
+ * long flow pans (or pinch-zooms) rather than shrinking to fit.
+ */
+export const embeddedFitViewOptions = { minZoom: 0.8, maxZoom: 0.8 } as const
 export const embeddedResizeFitViewOptions = { ...embeddedFitViewOptions, duration: 0 } as const
 export const reactFlowProOptions = { hideAttribution: true } as const
