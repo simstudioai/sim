@@ -151,6 +151,7 @@ elif action == 'init':
 elif action == 'stop':
     with locked() as state:
         state['closed'] = True
+        outputs = state.pop('outputs', None)
         save(state)
         pid = state.get('pid')
         if pid:
@@ -177,7 +178,7 @@ elif action == 'stop':
                 finally:
                     os.close(descriptor)
     print(json.dumps({'settled': True, 'cli': state.get('cli'), 'output': state.get('output'),
-        'outputs': state.get('outputs')}))
+        'outputs': outputs}))
 else:
     raise ValueError('Invalid command action')
 `

@@ -23921,7 +23921,7 @@ export const V2_OPERATIONS = {
       effort: {
         kind: 'enum',
         values: ['low', 'medium', 'high', 'xhigh', 'max'] as const,
-        describe: 'Model effort for this turn; defaults to the deployment default (high).',
+        describe: 'Model effort for this turn; defaults to the deployment default.',
       },
     },
   },

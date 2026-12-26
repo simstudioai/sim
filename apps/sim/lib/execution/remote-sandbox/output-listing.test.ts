@@ -106,16 +106,20 @@ describe('launcher output listing', () => {
     expect(await listOutputs(directory, refuse)).toBeNull()
   })
 
-  it('reports nothing when the command user cannot read a subdirectory, as the provider listing failed', async () => {
-    await mkdir(join(directory, 'locked'))
-    await writeFile(join(directory, 'locked', 'hidden.txt'), 'x')
-    await chmod(join(directory, 'locked'), 0o000)
-    try {
-      expect(await listOutputs(directory)).toBeNull()
-    } finally {
-      await chmod(join(directory, 'locked'), 0o755)
+  // Root ignores mode bits, so the unreadable directory is readable when the suite runs as uid 0.
+  it.skipIf(process.getuid?.() === 0)(
+    'reports nothing when the command user cannot read a subdirectory, as the provider listing failed',
+    async () => {
+      await mkdir(join(directory, 'locked'))
+      await writeFile(join(directory, 'locked', 'hidden.txt'), 'x')
+      await chmod(join(directory, 'locked'), 0o000)
+      try {
+        expect(await listOutputs(directory)).toBeNull()
+      } finally {
+        await chmod(join(directory, 'locked'), 0o755)
+      }
     }
-  })
+  )
 
   it('reports nothing for a listing larger than the receipt allows', async () => {
     await Promise.all(
