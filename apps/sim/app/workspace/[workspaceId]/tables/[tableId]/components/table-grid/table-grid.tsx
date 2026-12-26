@@ -10,6 +10,7 @@ import { formatCount } from '@sim/utils/formatting'
 import { assessTextPaste, formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useParams } from 'next/navigation'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -4703,7 +4704,11 @@ export function TableGrid({
   ])
 
   if (isTableNotFound) {
-    return <ErrorShell title='Table not found' />
+    return embedded ? (
+      <EmptyState inset='page' title='Table not found' />
+    ) : (
+      <ErrorShell title='Table not found' />
+    )
   }
 
   const tableLoadError = tableError && (

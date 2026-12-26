@@ -593,7 +593,13 @@ const ResourceTable = memo(function ResourceTable({
                     withDisabledReason(
                       <Checkbox
                         size='sm'
-                        checked={selectable.isAllSelected}
+                        checked={
+                          selectable.isAllSelected
+                            ? true
+                            : selectable.selectedIds.size > 0
+                              ? 'indeterminate'
+                              : false
+                        }
                         onCheckedChange={handleSelectAll}
                         disabled={selectable.disabled}
                         aria-label='Select all'

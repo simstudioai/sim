@@ -265,7 +265,7 @@ export function ZoomablePreview({
           label: `${Math.round(zoom * 100)}%`,
           canZoomOut: zoom > PREVIEW_ZOOM_MIN,
           canZoomIn: zoom < PREVIEW_ZOOM_MAX,
-          onReset: fitToView,
+          onFit: fitToView,
           onZoomOut: zoomOut,
           onZoomIn: zoomIn,
         }}
@@ -281,7 +281,8 @@ export function ZoomablePreview({
         onPointerCancel={handlePointerEnd}
         onLostPointerCapture={handlePointerEnd}
       >
-        <div className='pointer-events-none absolute inset-0 flex items-center justify-center'>
+        {/* Inset as a document's pages are: the block gap below the bar, the page gutter at the sides. */}
+        <div className='pointer-events-none absolute inset-x-4 inset-y-6 flex items-center justify-center md:inset-x-page-inline'>
           <div
             ref={contentRef}
             className={cn(

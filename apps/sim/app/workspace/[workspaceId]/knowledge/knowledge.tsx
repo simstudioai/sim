@@ -1514,11 +1514,7 @@ function KnowledgeContent() {
           rows={rows}
           emptyState={
             listState === 'empty' ? (
-              currentFolderId ? (
-                'This folder is empty'
-              ) : (
-                'No knowledge bases yet'
-              )
+              'No knowledge bases yet'
             ) : listState === 'no-results' ? (
               <ResourceNoResults
                 noun='knowledge bases'

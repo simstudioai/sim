@@ -643,7 +643,7 @@ export default function Logs() {
   const sidebarOverlay = (
     <>
       {effectiveSidebarOpen && selectedDetailQuery.error && (
-        <QueryLoadError query={selectedDetailQuery} fallback="Couldn't load the log" />
+        <QueryLoadError query={selectedDetailQuery} fallback="Couldn't load log" />
       )}
       <LogDetails
         log={selectedLog}

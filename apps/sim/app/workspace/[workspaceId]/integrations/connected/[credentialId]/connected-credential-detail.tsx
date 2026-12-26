@@ -309,7 +309,7 @@ export function ConnectedCredentialDetail({
   }
 
   const loadError = credentialsQuery.error && (
-    <QueryLoadError query={credentialsQuery} fallback="Couldn't load credential" />
+    <QueryLoadError query={credentialsQuery} fallback="Couldn't load account" />
   )
 
   if (!credential && loadError) {
@@ -319,7 +319,7 @@ export function ConnectedCredentialDetail({
   if (!credential) {
     return (
       <DetailsPage {...header}>
-        <EmptyState inset='none' title='Credential not found' />
+        <EmptyState inset='none' title='Account not found' />
       </DetailsPage>
     )
   }

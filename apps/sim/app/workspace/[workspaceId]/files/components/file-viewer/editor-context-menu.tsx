@@ -65,14 +65,11 @@ export function EditorContextMenu({
         Copy all
       </DropdownMenuItem>
       {canEdit && (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={onPaste}>
-            <Clipboard />
-            Paste
-            <DropdownMenuShortcut>{formatShortcut('V')}</DropdownMenuShortcut>
-          </DropdownMenuItem>
-        </>
+        <DropdownMenuItem onSelect={onPaste}>
+          <Clipboard />
+          Paste
+          <DropdownMenuShortcut>{formatShortcut('V')}</DropdownMenuShortcut>
+        </DropdownMenuItem>
       )}
       <DropdownMenuSeparator />
       <DropdownMenuItem onSelect={onSelectAll}>

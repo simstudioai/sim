@@ -1369,11 +1369,7 @@ function TablesContent() {
           rows={rows}
           emptyState={
             listState === 'empty' ? (
-              currentFolderId ? (
-                'This folder is empty'
-              ) : (
-                'No tables yet'
-              )
+              'No tables yet'
             ) : listState === 'no-results' ? (
               <ResourceNoResults
                 noun='tables'

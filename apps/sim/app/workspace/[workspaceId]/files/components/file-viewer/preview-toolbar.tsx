@@ -1,7 +1,15 @@
 'use client'
 
-import { Chip, cn } from '@sim/emcn'
-import { ChevronLeft, ChevronRight, RefreshCw, ZoomIn, ZoomOut } from '@sim/emcn/icons'
+import {
+  Chip,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@sim/emcn'
+import { ChevronDown, ChevronLeft, ChevronRight } from '@sim/emcn/icons'
 import {
   FileControls,
   useFileControlsHosted,
@@ -14,8 +22,6 @@ interface PreviewNavigationControls {
   label: string
   onPrevious: () => void
   onNext: () => void
-  canPrevious?: boolean
-  canNext?: boolean
 }
 
 interface PreviewZoomControls {
@@ -24,7 +30,8 @@ interface PreviewZoomControls {
   onZoomIn: () => void
   canZoomOut?: boolean
   canZoomIn?: boolean
-  onReset?: () => void
+  /** Scales the file back to fit its pane. */
+  onFit: () => void
 }
 
 interface PreviewToolbarProps {
@@ -39,12 +46,16 @@ interface PreviewToolbarProps {
 export function PreviewToolbar({ onFind, navigation, zoom, className }: PreviewToolbarProps) {
   const hosted = useFileControlsHosted()
   const find = onFind && <FindChip onOpen={onFind} />
+  /** A single page or slide has nowhere to go, so it draws no page controls. */
+  const pageNavigation = navigation && navigation.total > 1 && (
+    <PreviewNavigationControls {...navigation} />
+  )
   if (hosted) {
     return (
       <FileControls>
         {find}
-        {navigation && <PreviewNavigationControls {...navigation} />}
-        {zoom && <PreviewZoomControls {...zoom} />}
+        {pageNavigation}
+        {zoom && <PreviewZoomMenu {...zoom} />}
       </FileControls>
     )
   }
@@ -57,10 +68,10 @@ export function PreviewToolbar({ onFind, navigation, zoom, className }: PreviewT
     >
       <div className='flex items-center gap-1'>
         {find}
-        {navigation && <PreviewNavigationControls {...navigation} />}
+        {pageNavigation}
       </div>
       <div className='flex items-center gap-1 max-md:ml-auto'>
-        {zoom && <PreviewZoomControls {...zoom} />}
+        {zoom && <PreviewZoomMenu {...zoom} />}
       </div>
     </div>
   )
@@ -72,50 +83,69 @@ function PreviewNavigationControls({
   label,
   onPrevious,
   onNext,
-  canPrevious = current > 1,
-  canNext = current < total,
 }: PreviewNavigationControls) {
   return (
     <>
       <Chip
         leftIcon={ChevronLeft}
         onClick={onPrevious}
-        disabled={!canPrevious}
+        disabled={current <= 1}
         aria-label={`Previous ${label}`}
       />
       <span className='min-w-[4.5rem] text-center text-sm text-[var(--text-primary)]'>
-        {total > 0 ? `${current} / ${total}` : '0 / 0'}
+        {current} / {total}
       </span>
       <Chip
         leftIcon={ChevronRight}
         onClick={onNext}
-        disabled={!canNext}
+        disabled={current >= total}
         aria-label={`Next ${label}`}
       />
     </>
   )
 }
 
-function PreviewZoomControls({
+/**
+ * The zoom as one chip naming its level, opening Zoom in, Zoom out and Fit. Stepping keeps the menu
+ * open, so the level can be walked without reopening it.
+ */
+function PreviewZoomMenu({
   label,
   onZoomOut,
   onZoomIn,
   canZoomOut = true,
   canZoomIn = true,
-  onReset,
+  onFit,
 }: PreviewZoomControls) {
   return (
-    <>
-      {onReset && (
-        <Chip leftIcon={RefreshCw} mobileIconOnly onClick={onReset} aria-label='Reset zoom'>
-          Reset
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Chip rightIcon={ChevronDown} aria-label={`Zoom, ${label}`}>
+          {label}
         </Chip>
-      )}
-      <Chip leftIcon={ZoomOut} onClick={onZoomOut} disabled={!canZoomOut} aria-label='Zoom out' />
-      <span className='min-w-[3.25rem] text-center text-sm text-[var(--text-primary)]'>
-        {label}
-      </span>
-      <Chip leftIcon={ZoomIn} onClick={onZoomIn} disabled={!canZoomIn} aria-label='Zoom in' />
-    </>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' width='menu'>
+        <DropdownMenuItem
+          disabled={!canZoomIn}
+          onSelect={(event) => {
+            event.preventDefault()
+            onZoomIn()
+          }}
+        >
+          Zoom in
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={!canZoomOut}
+          onSelect={(event) => {
+            event.preventDefault()
+            onZoomOut()
+          }}
+        >
+          Zoom out
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onFit}>Fit</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

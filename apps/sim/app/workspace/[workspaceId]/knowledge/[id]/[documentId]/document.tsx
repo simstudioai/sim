@@ -1,7 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Chip, ChipConfirmModal, chipContentLabelClass, ChipDropdown, cn } from '@sim/emcn'
+import {
+  Chip,
+  ChipConfirmModal,
+  chipContentLabelClass,
+  ChipDropdown,
+  cn,
+  OverflowText,
+} from '@sim/emcn'
 import { ChevronDown, ChevronUp, FileText, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
@@ -1021,9 +1028,12 @@ export function Document({
         cells: {
           content: {
             content: (
-              <span className={cn('block', chipContentLabelClass, 'text-control')}>
+              <OverflowText
+                label={previewContent}
+                className='block text-control text-[var(--text-body)]'
+              >
                 <SearchHighlight text={previewContent} searchQuery={searchQuery} />
-              </span>
+              </OverflowText>
             ),
           },
           index: {

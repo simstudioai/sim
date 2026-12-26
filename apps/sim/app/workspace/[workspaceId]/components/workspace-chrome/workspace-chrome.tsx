@@ -391,7 +391,6 @@ export function WorkspaceChrome({
             : 'max-lg:[--mobile-navigation-reserve:3.5rem]')
       )}
       data-sidebar-collapsed={sidebarAway || undefined}
-      data-navigation-bar={(!isFullscreen && !tabletSidebarOpen) || undefined}
     >
       {!isFullscreen && (
         <div

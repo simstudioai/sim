@@ -57,10 +57,10 @@ function describeUnresolved(result: SimLinkResolution, validName: boolean, name:
   if (result.kind === 'missing_values') {
     const example = Array.from({ length: result.required }, () => 'value').join('/')
     const needed = result.required === 1 ? 'a value' : `${result.required} values`
-    return `This link needs ${needed}, like sim/${name}/${example}.`
+    return `This link needs ${needed}, like sim/${name}/${example}`
   }
-  if (result.kind === 'invalid_values') return "Links can't open . or .. as a value."
-  return validName ? "This link doesn't exist yet." : "That isn't a valid link name."
+  if (result.kind === 'invalid_values') return "Links can't open . or .. as a value"
+  return validName ? "This link doesn't exist yet" : "That isn't a valid link name"
 }
 
 /**

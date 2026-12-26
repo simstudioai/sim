@@ -35,6 +35,7 @@ import {
 import { RunStatusText } from '@/app/workspace/[workspaceId]/logs/utils'
 import { BlockTile } from '@/blocks/block-tile'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
+import { getBlockDisplay } from '@/blocks/display'
 
 /**
  * Why a custom block's steps are not shown under it. `granted` is deliberately absent —
@@ -485,7 +486,9 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
   const metaEntries: { label: string; value: string }[] = []
   metaEntries.push({
     label: 'Type',
-    value: isCustomBlockType(span.type) ? 'custom block' : span.type,
+    value: isCustomBlockType(span.type)
+      ? 'custom block'
+      : (getBlockDisplay(span.type)?.name ?? span.type),
   })
   // A custom block runs in another workspace, and its steps are joined in only when its
   // publisher opted that block into consumer traces. Say why they are absent — otherwise a
@@ -495,7 +498,6 @@ const TraceDetailPane = memo(function TraceDetailPane({ span }: { span: TraceSpa
   const childRunState = span.childTraceAccess ?? (span.childTraceDisabled ? 'disabled' : undefined)
   const childRunLabel = childRunState ? CHILD_TRACE_ACCESS_LABEL[childRunState] : undefined
   if (childRunLabel) metaEntries.push({ label: 'Child run', value: childRunLabel })
-  metaEntries.push({ label: 'Duration', value: formatDuration(duration, { precision: 2 }) || '—' })
   if (span.tries !== undefined) metaEntries.push({ label: 'Tries', value: String(span.tries) })
   if (span.provider) metaEntries.push({ label: 'Provider', value: span.provider })
   if (span.model) metaEntries.push({ label: 'Model', value: span.model })

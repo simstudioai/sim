@@ -22,7 +22,7 @@ export function ViewInvitationsMenuItem({ onOpen }: ViewInvitationsMenuItemProps
   }
 
   return (
-    <DropdownMenuItem size='lg' onSelect={onOpen}>
+    <DropdownMenuItem onSelect={onOpen}>
       <Eye />
       View invitations
     </DropdownMenuItem>

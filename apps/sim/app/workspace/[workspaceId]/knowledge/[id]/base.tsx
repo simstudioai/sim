@@ -2,11 +2,8 @@
 
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  cellIconNodeClass,
   Chip,
   ChipConfirmModal,
-  chipContentGap,
-  chipContentLabelClass,
   ChipDatePicker,
   ChipDropdown,
   type ChipDropdownOption,
@@ -54,7 +51,6 @@ import {
   folderedResourceListHref,
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
-import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   FilterTag,
@@ -80,7 +76,6 @@ import {
   renameAction,
   tagsAction,
 } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
 import { DocumentTagsModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components'
 import {
   AddConnectorModal,
@@ -1188,19 +1183,9 @@ export function KnowledgeBase({
           id: doc.id,
           cells: {
             name: {
-              content: (
-                <span className={cn('flex min-w-0 items-center', chipContentGap)}>
-                  <span className={cellIconNodeClass}>
-                    <DocIcon className='size-3.5' />
-                  </span>
-                  <FloatingOverflowText
-                    label={doc.filename}
-                    className={cn('block', chipContentLabelClass, 'text-control')}
-                  >
-                    <SearchHighlight text={doc.filename} searchQuery={highlightQuery} />
-                  </FloatingOverflowText>
-                </span>
-              ),
+              icon: <DocIcon className='size-3.5' />,
+              label: doc.filename,
+              highlight: highlightQuery,
             },
             size: { label: formatFileSize(doc.fileSize) },
             tokens: {
@@ -1253,7 +1238,7 @@ export function KnowledgeBase({
 
   if (isKnowledgeBaseNotFound) {
     return embedded ? (
-      <EmptyState title='Knowledge base not found' />
+      <EmptyState inset='page' title='Knowledge base not found' />
     ) : (
       <ErrorShell title='Knowledge base not found' />
     )

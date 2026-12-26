@@ -22,8 +22,7 @@
 
 import * as React from 'react'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
-import { cva, type VariantProps } from 'class-variance-authority'
-import { chipGeometryClass, focusRingClass, forcedColorsSelectedClass } from '#chip-chrome'
+import { focusRingClass, forcedColorsSelectedClass } from '#chip-chrome'
 import { MENU_STYLES } from '#menu-styles'
 import { OverlayPresence } from '../../hooks/use-overlay-presence'
 import { Check, ChevronRight, Circle, Minus, Search } from '../../icons'
@@ -260,25 +259,31 @@ interface DropdownMenuContentProps extends React.ComponentPropsWithoutRef<
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   DropdownMenuContentProps
->(({ className, sideOffset = 6, width = 'auto', children, ...props }, ref) => (
-  <DropdownMenuPrimitive.Portal>
-    <DropdownMenuPrimitive.Content
-      ref={ref}
-      sideOffset={sideOffset}
-      className={cn(
-        POPOVER_ANIMATION_CLASSES,
-        CONTENT_BASE_CLASSES,
-        width === 'menu' ? MENU_STYLES.width : 'max-w-[220px]',
-        className
-      )}
-      {...props}
-      data-native-surface-overlay=''
-    >
-      <OverlayPresence />
-      {children}
-    </DropdownMenuPrimitive.Content>
-  </DropdownMenuPrimitive.Portal>
-))
+>(
+  (
+    { className, sideOffset = 6, collisionPadding = 8, width = 'auto', children, ...props },
+    ref
+  ) => (
+    <DropdownMenuPrimitive.Portal>
+      <DropdownMenuPrimitive.Content
+        ref={ref}
+        sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
+        className={cn(
+          POPOVER_ANIMATION_CLASSES,
+          CONTENT_BASE_CLASSES,
+          width === 'menu' ? MENU_STYLES.width : 'max-w-[220px]',
+          className
+        )}
+        {...props}
+        data-native-surface-overlay=''
+      >
+        <OverlayPresence />
+        {children}
+      </DropdownMenuPrimitive.Content>
+    </DropdownMenuPrimitive.Portal>
+  )
+)
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
 
 /**
@@ -294,47 +299,37 @@ DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
  */
 export const dropdownMenuRowClass = `relative ${MENU_STYLES.rowLayout} ${MENU_STYLES.sizes.md.className} cursor-pointer select-none text-[var(--text-body)] ${MENU_ROW_FORCED_COLORS_CLASS} ${MENU_ROW_TRANSITION_CLASS} data-[disabled]:pointer-events-none data-[disabled]:opacity-40 ${MENU_ROW_SINGLE_LINE_CLASS} [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-[var(--text-icon)]`
 
-/** Large rows match the sidebar's chip geometry without changing menu behavior. */
-const dropdownMenuItemVariants = cva(dropdownMenuRowClass, {
-  variants: {
-    size: { default: '', lg: chipGeometryClass },
-  },
-  defaultVariants: { size: 'default' },
-})
-
 const DropdownMenuItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> &
-    VariantProps<typeof dropdownMenuItemVariants> & {
-      /**
-       * Renders the row as selected — the current route, the checked value, the row
-       * whose own menu is open. Selected is a state the row *holds*, so it keeps
-       * `--surface-active` through hover rather than dimming to the hover fill.
-       *
-       * Not for a pointer/keyboard cursor: that is the row highlight, which the row
-       * already paints on its own. A menu that marks its cursor row `active` puts two
-       * selections on screen.
-       */
-      active?: boolean
-      /**
-       * Optional inline action rendered on the right edge of the item — e.g. a
-       * "more" icon button. Reveals on hover/focus of the row, and the row stays
-       * highlighted while the cursor is over the action. ArrowRight moves from
-       * the row to its action; ArrowLeft returns to the row.
-       */
-      action?: React.ReactNode
-      /** Keeps the action visible while its portaled menu is open. */
-      actionOpen?: boolean
-      /** Idle indicator sharing the action slot on hover-capable devices. */
-      actionIndicator?: React.ReactNode
-      /** `destructive` (Delete, Remove) rows recolor when highlighted. */
-      variant?: keyof typeof MENU_ROW_INTENT_CLASS
-    }
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & {
+    /**
+     * Renders the row as selected — the current route, the checked value, the row
+     * whose own menu is open. Selected is a state the row *holds*, so it keeps
+     * `--surface-active` through hover rather than dimming to the hover fill.
+     *
+     * Not for a pointer/keyboard cursor: that is the row highlight, which the row
+     * already paints on its own. A menu that marks its cursor row `active` puts two
+     * selections on screen.
+     */
+    active?: boolean
+    /**
+     * Optional inline action rendered on the right edge of the item — e.g. a
+     * "more" icon button. Reveals on hover/focus of the row, and the row stays
+     * highlighted while the cursor is over the action. ArrowRight moves from
+     * the row to its action; ArrowLeft returns to the row.
+     */
+    action?: React.ReactNode
+    /** Keeps the action visible while its portaled menu is open. */
+    actionOpen?: boolean
+    /** Idle indicator sharing the action slot on hover-capable devices. */
+    actionIndicator?: React.ReactNode
+    /** `destructive` (Delete, Remove) rows recolor when highlighted. */
+    variant?: keyof typeof MENU_ROW_INTENT_CLASS
+  }
 >(
   (
     {
       className,
-      size,
       active,
       action,
       actionOpen,
@@ -387,7 +382,7 @@ const DropdownMenuItem = React.forwardRef<
           <DropdownMenuPrimitive.Item
             ref={ref}
             className={cn(
-              dropdownMenuItemVariants({ size }),
+              dropdownMenuRowClass,
               stateClasses,
               actionIndicator || actionOpen
                 ? 'pr-[28px]'
@@ -416,7 +411,7 @@ const DropdownMenuItem = React.forwardRef<
     return (
       <DropdownMenuPrimitive.Item
         ref={ref}
-        className={cn(dropdownMenuItemVariants({ size }), stateClasses, className)}
+        className={cn(dropdownMenuRowClass, stateClasses, className)}
         asChild={asChild}
         {...props}
       >

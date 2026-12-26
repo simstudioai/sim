@@ -28,7 +28,7 @@ import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import { isBlockingQueryError, isNotFoundRead, readableData } from '@/lib/api/client/errors'
 import { useLimitUpgradeToast } from '@/lib/billing/client'
 import { captureEvent } from '@/lib/posthog/client'
 import {
@@ -49,6 +49,7 @@ import {
   isFileBrowserType,
 } from '@/lib/workspace-files/browser'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
+import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { FindBar, useFindShortcut } from '@/app/workspace/[workspaceId]/components/find-bar'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
 import {
@@ -2048,6 +2049,7 @@ function FilesContent() {
   )
 
   if (routedFile === 'failed') {
+    if (isNotFoundRead(selectedFileRecord)) return <ErrorShell title='File not found' />
     return (
       <Resource>
         <Resource.Header breadcrumbs={loadingBreadcrumbs} />
@@ -2197,11 +2199,7 @@ function FilesContent() {
             fileListLoadError ? (
               fileListLoadError
             ) : listState === 'empty' ? (
-              currentFolderId ? (
-                'This folder is empty'
-              ) : (
-                'No files yet'
-              )
+              'No files yet'
             ) : listState === 'no-results' ? (
               <ResourceNoResults
                 noun='files'
