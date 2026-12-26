@@ -19,7 +19,7 @@ import {
   isOverlayOpen,
   Redo,
 } from '@sim/emcn'
-import { ChevronUp, Workflow, Wrench, X } from '@sim/emcn/icons'
+import { ChevronDown, ChevronUp, Workflow, Wrench, X } from '@sim/emcn/icons'
 import { formatDuration } from '@sim/utils/formatting'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -40,10 +40,10 @@ import { formatDayTime } from '@/lib/core/utils/date-display'
 import { filterHiddenOutputKeys } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { isTerminalWorkflowExecutionStatus, type TraceSpan } from '@/lib/logs/types'
 import { sendMothershipMessage } from '@/lib/mothership/events'
+import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
 import { FileCards } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/file-download'
 import { SearchableCodeViewer } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/searchable-code-viewer'
 import { TraceView } from '@/app/workspace/[workspaceId]/logs/components/log-details/components/trace-view'
-import { useLogDetailsResize } from '@/app/workspace/[workspaceId]/logs/hooks'
 import {
   logDetailsTabParam,
   logDetailsTabUrlKeys,
@@ -51,6 +51,7 @@ import {
 import {
   getDisplayStatus,
   getLogWorkflowLabel,
+  isRetryableLog,
   resolveLogWorkflowId,
   RunStatusText,
   TriggerLabel,
@@ -83,10 +84,7 @@ const WorkflowOutputSection = memo(
     const jsonString = useMemo(() => JSON.stringify(output, null, 2), [output])
     return (
       <div className='relative flex min-w-0 flex-col overflow-hidden'>
-        <SearchableCodeViewer
-          code={jsonString}
-          className='max-h-[300px] min-h-0 max-w-full rounded-md border-0 bg-[var(--surface-code)]! [word-break:break-all]'
-        />
+        <SearchableCodeViewer code={jsonString} className='max-h-[300px] min-h-0' />
       </div>
     )
   },
@@ -521,7 +519,7 @@ export const LogDetails = memo(function LogDetails({
   editPausedReason,
   onActiveTabChange,
 }: LogDetailsProps) {
-  const { width, resize } = useLogDetailsResize()
+  const { width, resize } = useDetailsPanelResize()
 
   /**
    * Escape closes the panel unless something above it (a menu, a dialog, a field's own Escape)
@@ -550,21 +548,18 @@ export const LogDetails = memo(function LogDetails({
             log={log}
             panelControls={
               <>
-                {onRetryExecution &&
-                  log.status === 'failed' &&
-                  (log.workflow?.id || log.workflowId) &&
-                  log.trigger !== 'mothership' && (
-                    <Button
-                      variant='ghost'
-                      size='icon-sm'
-                      onClick={onRetryExecution}
-                      disabled={Boolean(editPausedReason) || isRetryPending}
-                      disabledReason={editPausedReason}
-                      aria-label='Run again'
-                    >
-                      <Redo className='size-3.5' />
-                    </Button>
-                  )}
+                {onRetryExecution && isRetryableLog(log) && (
+                  <Button
+                    variant='ghost'
+                    size='icon-sm'
+                    onClick={onRetryExecution}
+                    disabled={Boolean(editPausedReason) || isRetryPending}
+                    disabledReason={editPausedReason}
+                    aria-label='Run again'
+                  >
+                    <Redo className='size-3.5' />
+                  </Button>
+                )}
                 <Button
                   variant='ghost'
                   size='icon-sm'
@@ -581,7 +576,7 @@ export const LogDetails = memo(function LogDetails({
                   disabled={!hasNext}
                   aria-label='Next log'
                 >
-                  <ChevronUp className='size-3.5 rotate-180' />
+                  <ChevronDown className='size-3.5' />
                 </Button>
                 <Button variant='ghost' size='icon-sm' onClick={onClose} aria-label='Close'>
                   <X className='size-3.5' />

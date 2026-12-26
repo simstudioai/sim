@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Chip, ChipConfirmModal, chipContentLabelClass, ChipDropdown, cn } from '@sim/emcn'
-import { ChevronDown, ChevronUp, FileText, Pencil, Plus, TagIcon, Trash } from '@sim/emcn/icons'
+import { ChevronDown, ChevronUp, FileText, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
 import { truncate } from '@sim/utils/string'
@@ -13,7 +13,11 @@ import { ResourceLoadError, ResourceNoResults } from '@/components/resource-stat
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
 import type { ChunkData } from '@/lib/knowledge/types'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
@@ -40,9 +44,18 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
-import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  copyWithToast,
+  deleteAction,
+  disabledBy,
+  renameAction,
+  tagsAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
-import { CHUNK_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/chunk-columns'
+import {
+  CHUNK_COLUMNS,
+  CHUNKS_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/chunk-columns'
 import {
   ChunkContextMenu,
   DeleteChunkModal,
@@ -259,7 +272,7 @@ export function Document({
     refetch: refetchSearch,
   } = chunkSearch
   const isSearchBlocked = isBlockingQueryError(chunkSearch)
-  const searchData = isSearchBlocked ? undefined : chunkSearch.data
+  const searchData = readableData(chunkSearch)
 
   const searchResults = searchData ?? []
 
@@ -625,33 +638,21 @@ export function Document({
     ]
   )
 
-  const trailActions = useMemo<SettingsAction[]>(
-    () =>
-      userPermissions.hasEditRole
-        ? [
-            { label: 'Rename', icon: Pencil, onSelect: handleStartDocRename },
-            { label: 'Tags', icon: TagIcon, onSelect: handleShowTags },
-            {
-              id: 'delete',
-              label: 'Delete',
-              icon: Trash,
-              destructive: true,
-              onSelect: handleShowDeleteDoc,
-            },
-          ].map((action) => ({
-            ...action,
-            disabled: Boolean(editPausedReason),
-            disabledReason: editPausedReason,
-          }))
-        : [],
-    [
-      userPermissions.hasEditRole,
-      editPausedReason,
-      handleStartDocRename,
-      handleShowTags,
-      handleShowDeleteDoc,
+  const trailActions = useMemo((): SettingsAction[] => {
+    if (!userPermissions.hasEditRole) return []
+    const paused = disabledBy(editPausedReason)
+    return [
+      renameAction(handleStartDocRename, paused),
+      tagsAction(handleShowTags, paused),
+      deleteAction(handleShowDeleteDoc, paused),
     ]
-  )
+  }, [
+    userPermissions.hasEditRole,
+    editPausedReason,
+    handleStartDocRename,
+    handleShowTags,
+    handleShowDeleteDoc,
+  ])
 
   const handleNewChunk = useCallback(() => {
     guardDirtyAction(() => {
@@ -699,7 +700,7 @@ export function Document({
     ? {
         value: searchQuery,
         onChange: handleSearchChange,
-        placeholder: 'Search chunks…',
+        placeholder: CHUNKS_SEARCH_PLACEHOLDER,
       }
     : undefined
 
@@ -1313,8 +1314,8 @@ export function Document({
           selection={
             <KnowledgeSelectionActions
               selectedCount={selectedChunks.size}
-              onEnable={disabledCount > 0 && !isConnectorDocument ? handleBulkEnable : undefined}
-              onDisable={enabledCount > 0 && !isConnectorDocument ? handleBulkDisable : undefined}
+              onEnable={!isConnectorDocument ? handleBulkEnable : undefined}
+              onDisable={!isConnectorDocument ? handleBulkDisable : undefined}
               onDelete={!isConnectorDocument ? handleBulkDelete : undefined}
               enabledCount={enabledCount}
               disabledCount={disabledCount}

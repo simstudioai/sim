@@ -1,6 +1,7 @@
 import { cn } from '@sim/emcn'
 import { RefreshCw } from '@sim/emcn/icons'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { countLabel } from '@/lib/core/utils/count-label'
 
 interface RefreshIconProps {
   className?: string
@@ -40,7 +41,7 @@ export function getLogsRefreshAction({
   return {
     id: 'refresh',
     label: hasNewLogs
-      ? `${newLogCount} new ${newLogCount === 1 ? 'log' : 'logs'}`
+      ? countLabel(newLogCount, 'new log')
       : hasUpdates
         ? 'Updates available'
         : 'Refresh',

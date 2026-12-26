@@ -22,7 +22,7 @@ import {
   Tooltip,
   useFloatingTooltip,
 } from '@sim/emcn'
-import { FileText, OperatorGlyph, Pencil, Plus, TagIcon, Trash, Upload, X } from '@sim/emcn/icons'
+import { FileText, OperatorGlyph, Plus, Upload, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount, formatDate } from '@sim/utils/formatting'
@@ -73,7 +73,13 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
-import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  copyRecordId,
+  deleteAction,
+  disabledBy,
+  renameAction,
+  tagsAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SearchHighlight } from '@/app/workspace/[workspaceId]/components/search-highlight/search-highlight'
 import { DocumentTagsModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/components'
 import {
@@ -84,7 +90,10 @@ import {
   DocumentContextMenu,
   KnowledgeSelectionActions,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/components'
-import { DOCUMENT_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/[id]/document-columns'
+import {
+  DOCUMENT_COLUMNS,
+  DOCUMENTS_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/knowledge/[id]/document-columns'
 import {
   addConnectorParam,
   documentFiltersParsers,
@@ -437,10 +446,7 @@ export function KnowledgeBase({
     canAdmin: userPermissions.hasAdminRole,
   })
   const { editPausedReason } = userPermissions
-  const editPaused = useMemo(
-    () => ({ disabled: Boolean(editPausedReason), disabledReason: editPausedReason }),
-    [editPausedReason]
-  )
+  const editPaused = useMemo(() => disabledBy(editPausedReason), [editPausedReason])
 
   const connectorsQuery = useConnectorList(id)
   const restorableConnectorsQuery = useRestorableConnectorList(id)
@@ -928,38 +934,17 @@ export function KnowledgeBase({
     () => [
       ...(userPermissions.hasEditRole
         ? [
-            {
-              label: 'Rename',
-              icon: Pencil,
-              onSelect: () => kbRename.startRename(id, knowledgeBaseName),
-              ...editPaused,
-            },
+            renameAction(() => kbRename.startRename(id, knowledgeBaseName), editPaused),
             {
               label: 'Description',
               icon: FileText,
               onSelect: () => setShowDescriptionModal(true),
               ...editPaused,
             },
-            {
-              label: 'Tags',
-              icon: TagIcon,
-              onSelect: () => setShowTagsModal(true),
-              ...editPaused,
-            },
+            tagsAction(() => setShowTagsModal(true), editPaused),
           ]
         : []),
-      ...(showDeleteBase
-        ? [
-            {
-              id: 'delete',
-              label: 'Delete',
-              icon: Trash,
-              destructive: true,
-              onSelect: () => setShowDeleteDialog(true),
-              ...editPaused,
-            },
-          ]
-        : []),
+      ...(showDeleteBase ? [deleteAction(() => setShowDeleteDialog(true), editPaused)] : []),
     ],
     [
       userPermissions.hasEditRole,
@@ -1283,7 +1268,7 @@ export function KnowledgeBase({
           search={{
             value: searchQuery,
             onChange: handleSearchChange,
-            placeholder: 'Search documents…',
+            placeholder: DOCUMENTS_SEARCH_PLACEHOLDER,
           }}
           sort={sortConfig}
           filter={filterContent ? { content: filterContent } : undefined}
@@ -1292,8 +1277,8 @@ export function KnowledgeBase({
           selection={
             <KnowledgeSelectionActions
               selectedCount={selectedDocumentsList.length}
-              onEnable={disabledCount > 0 ? handleBulkEnable : undefined}
-              onDisable={enabledCount > 0 ? handleBulkDisable : undefined}
+              onEnable={handleBulkEnable}
+              onDisable={handleBulkDisable}
               onDelete={handleBulkDelete}
               enabledCount={enabledCount}
               disabledCount={disabledCount}

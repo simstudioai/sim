@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useRef, useState } from 'react'
+import { memo, useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
@@ -45,9 +45,9 @@ export const EditKnowledgeBaseModal = memo(function EditKnowledgeBaseModal({
    * Seed the field only on the closed → open transition (render-phase reset),
    * so a prop change while the modal is open never clobbers in-progress edits.
    */
-  const prevOpenRef = useRef(open)
-  if (prevOpenRef.current !== open) {
-    prevOpenRef.current = open
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (prevOpen !== open) {
+    setPrevOpen(open)
     if (open) {
       setDescription(initialDescription)
       setError(null)

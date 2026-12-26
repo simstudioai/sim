@@ -8,29 +8,23 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
   MenuActionItems,
-  type MenuIcon,
+  type MenuCommand,
   Trash,
 } from '@sim/emcn'
 import { Download, FolderInput } from '@sim/emcn/icons'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
 import { moveDestinationActions } from '@/app/workspace/[workspaceId]/components/folders'
 
-interface SelectionAction {
-  id: string
-  icon: MenuIcon
-  label: string
-  onClick: () => void
-  disabled?: boolean
-  disabledReason?: string
-}
-
 interface ResourceSelectionActionsProps {
   /** The group renders only while this is above zero. */
   selectedCount: number
   /** Replaces the default `N selected` line, for a selection that names itself differently. */
   label?: ReactNode
-  /** Actions particular to this list, shown before the shared Download, Move to and Delete. */
-  actions?: SelectionAction[]
+  /**
+   * Actions particular to this list, shown before the shared Download, Move to and Delete. Built
+   * like row-menu commands, so a verb (`toggleEnabledAction`) reads the same in both places.
+   */
+  actions?: MenuCommand[]
   /** Omit on lists with nothing to download (tables, knowledge bases). */
   onDownload?: () => void
   /** Both `onMove` and `moveOptions` are required for the move menu to appear. */
@@ -91,10 +85,10 @@ export function ResourceSelectionActions({
       </span>
       {actions?.map((action) => (
         <Chip
-          key={action.id}
+          key={action.label}
           leftIcon={action.icon}
           mobileIconOnly
-          onClick={action.onClick}
+          onClick={action.onSelect}
           disabled={actionsDisabled || action.disabled}
           disabledReason={action.disabledReason}
         >

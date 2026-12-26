@@ -6,7 +6,10 @@ import {
   type ChromeActionSpec,
   ResourceChromeFallback,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
-import { KNOWLEDGE_BASE_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/knowledge-base-columns'
+import {
+  KNOWLEDGE_BASE_COLUMNS,
+  KNOWLEDGE_BASES_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/knowledge/knowledge-base-columns'
 
 const KNOWLEDGE_HEADER = FOLDERED_RESOURCE_HEADERS.knowledge_base
 
@@ -21,7 +24,7 @@ export default function KnowledgeLoading() {
       title={KNOWLEDGE_HEADER.rootLabel}
       columns={KNOWLEDGE_BASE_COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search knowledge bases…'
+      searchPlaceholder={KNOWLEDGE_BASES_SEARCH_PLACEHOLDER}
       hasSort
       hasFilter
     />

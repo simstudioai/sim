@@ -15,6 +15,12 @@ type SkillDraftErrors = Partial<Record<keyof SkillDraft, string>>
 
 const EMPTY_DRAFT: SkillDraft = { name: '', description: '', content: '' }
 
+/** Why a skill's fields can't be edited: built-ins never change, others need editor access. */
+export function skillReadOnlyReason(builtin: boolean, canEdit: boolean): string | null {
+  if (builtin) return 'Built-in skills are read-only'
+  return canEdit ? null : 'Only skill editors can edit this skill'
+}
+
 /**
  * The draft every skill editor holds: the three fields, their errors, and a seed that remounts the
  * seed-once Content editor whenever the fields are set programmatically (a load, an import, a
@@ -58,6 +64,15 @@ export function useSkillDraft() {
     return true
   }
 
+  /** The fields the draft changed from `saved`: empty when it matches. */
+  const changedFrom = (saved: SkillDraft): Partial<SkillDraft> => {
+    const changes: Partial<SkillDraft> = {}
+    if (draft.name !== saved.name) changes.name = draft.name
+    if (draft.description !== saved.description) changes.description = draft.description
+    if (draft.content !== saved.content) changes.content = draft.content
+    return changes
+  }
+
   /** A taken name lands on the Name field; anything else is a "Couldn't …" toast. */
   const failSave = (error: unknown, toastTitle: string) => {
     if (isSkillNameConflictError(error)) {
@@ -67,7 +82,7 @@ export function useSkillDraft() {
     }
   }
 
-  return { draft, errors, contentSeed, seed, edit, validate, pasteContent, failSave }
+  return { draft, errors, contentSeed, seed, edit, validate, pasteContent, changedFrom, failSave }
 }
 
 export type SkillDraftState = ReturnType<typeof useSkillDraft>

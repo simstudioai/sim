@@ -48,7 +48,6 @@ vi.mock('@/hooks/use-add-to-chat', () => ({ useAddToChat: () => vi.fn() }))
 vi.mock('@/hooks/use-file-content-source', () => ({
   useFileContentSource: () => ({ resolveImageSrc: (src: string) => src }),
 }))
-vi.mock('@/app/workspace/[workspaceId]/components', () => ({ FindBar: () => null }))
 vi.mock(
   '@/app/workspace/[workspaceId]/files/components/file-viewer/use-editable-file-content',
   () => ({ useEditableFileContent: editableFileContent })

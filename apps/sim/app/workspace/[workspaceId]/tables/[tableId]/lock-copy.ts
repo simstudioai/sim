@@ -8,7 +8,7 @@
  * action being "disabled", never as a separate "locked" state.
  */
 
-import type { TableLockKind, TableLocks } from '@/lib/table/types'
+import { TABLE_LOCK_FLAGS, type TableLockKind, type TableLocks } from '@/lib/table/types'
 
 export interface LockField {
   /** The `TableLocks` flag this row controls. */
@@ -61,6 +61,19 @@ export const LOCK_TOOLTIPS: Record<TableLockKind, string> = {
   update: 'Updating rows is disabled in Table security',
   delete: 'Deleting rows is disabled in Table security',
   schema: 'Changing the table schema is disabled in Table security',
+}
+
+/**
+ * Why a table action is unavailable: a paused edit first, then the table's own lock; nothing when
+ * it is allowed. The one place that ranks the pause over the lock, so a tooltip never names a lock
+ * while the real block is the pause.
+ */
+export function blockedReason(
+  kind: TableLockKind,
+  locks: TableLocks | null | undefined,
+  pausedReason: string | undefined
+): string | undefined {
+  return pausedReason ?? (locks?.[TABLE_LOCK_FLAGS[kind]] ? LOCK_TOOLTIPS[kind] : undefined)
 }
 
 /** The denied actions' nouns, in display order. Empty when everything is allowed. */

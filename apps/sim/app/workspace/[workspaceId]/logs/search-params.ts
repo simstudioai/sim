@@ -36,6 +36,9 @@ const TIME_RANGE_TO_TOKEN: Record<TimeRange, string> = {
   'Custom range': 'custom',
 }
 
+/** Every time range, in the order the picker lists them. */
+export const TIME_RANGES = Object.keys(TIME_RANGE_TO_TOKEN) as TimeRange[]
+
 const TOKEN_TO_TIME_RANGE: Record<string, TimeRange> = Object.fromEntries(
   Object.entries(TIME_RANGE_TO_TOKEN).map(([label, token]) => [token, label as TimeRange])
 ) as Record<string, TimeRange>

@@ -8,7 +8,10 @@ import {
   ResourceChromeFallback,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
-import { CHUNK_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/chunk-columns'
+import {
+  CHUNK_COLUMNS,
+  CHUNKS_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/chunk-columns'
 
 const KNOWLEDGE_HEADER = FOLDERED_RESOURCE_HEADERS.knowledge_base
 
@@ -26,7 +29,7 @@ export default function DocumentLoading() {
       breadcrumbs={BREADCRUMBS}
       columns={CHUNK_COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search chunks…'
+      searchPlaceholder={CHUNKS_SEARCH_PLACEHOLDER}
       hasSort
       hasFilter
     />

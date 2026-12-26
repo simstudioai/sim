@@ -3,13 +3,11 @@
 import { useState } from 'react'
 import {
   Badge,
-  Chip,
   ChipCombobox,
   ChipInput,
   CollapsibleCard,
   EmptyLine,
   FieldDivider,
-  FieldError,
   Label,
   Switch,
   toast,
@@ -20,7 +18,11 @@ import type { AddWorkflowGroupBodyInput } from '@/lib/api/contracts/tables'
 import type { ColumnDefinition, WorkflowGroup, WorkflowGroupOutput } from '@/lib/table'
 import { columnMatchesRef, getColumnId } from '@/lib/table/column-keys'
 import { deriveOutputColumnName } from '@/lib/table/column-naming'
-import { SidebarHeader } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
+import {
+  SidebarFieldError,
+  SidebarFooter,
+  SidebarHeader,
+} from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import type { EnrichmentConfig as EnrichmentDef } from '@/enrichments/types'
 import {
   useAddWorkflowGroup,
@@ -144,13 +146,6 @@ export function EnrichmentConfig({
     return dup ? 'Duplicate name' : null
   }
   const outputsInvalid = enrichment.outputs.some((o) => outputNameError(o.id) !== null)
-  const saveDisabled =
-    addWorkflowGroup.isPending ||
-    updateWorkflowGroup.isPending ||
-    updateColumn.isPending ||
-    (showValidation && missingRequired) ||
-    !depsValid ||
-    outputsInvalid
 
   async function handleSave() {
     if (missingRequired || (autoRun && deps.length === 0) || outputsInvalid) {
@@ -267,7 +262,7 @@ export function EnrichmentConfig({
                     }
                   />
                   {showValidation && input.required && !inputMappings[input.id] && (
-                    <FieldError className='pl-0.5'>Required</FieldError>
+                    <SidebarFieldError>Required</SidebarFieldError>
                   )}
                 </CollapsibleCard>
               ))}
@@ -305,7 +300,7 @@ export function EnrichmentConfig({
                     autoComplete='off'
                     error={Boolean(outErr)}
                   />
-                  {outErr && <FieldError className='pl-0.5'>{outErr}</FieldError>}
+                  <SidebarFieldError>{outErr}</SidebarFieldError>
                 </CollapsibleCard>
               )
             })}
@@ -335,23 +330,14 @@ export function EnrichmentConfig({
         )}
       </div>
 
-      <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-2 py-3'>
-        <Chip
-          size='md'
-          onClick={onClose}
-          className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
-        >
-          Cancel
-        </Chip>
-        <Chip
-          variant='primary'
-          onClick={handleSave}
-          disabled={saveDisabled}
-          className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
-        >
-          Save
-        </Chip>
-      </div>
+      <SidebarFooter
+        onCancel={onClose}
+        onSave={handleSave}
+        saving={
+          addWorkflowGroup.isPending || updateWorkflowGroup.isPending || updateColumn.isPending
+        }
+        disabled={(showValidation && missingRequired) || !depsValid || outputsInvalid}
+      />
     </div>
   )
 }

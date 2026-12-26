@@ -1,8 +1,9 @@
 'use client'
 
-import { ChipCombobox, FieldError, Label } from '@sim/emcn'
+import { ChipCombobox, Label } from '@sim/emcn'
 import type { ColumnDefinition } from '@/lib/table'
 import { getColumnId } from '@/lib/table/column-keys'
+import { SidebarFieldError } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 
 interface RunSettingsSectionProps {
   /** All columns the group can depend on (left-of-current scalar + workflow
@@ -50,7 +51,7 @@ export function RunSettingsSection({
           </span>
         }
       />
-      <FieldError className='pl-0.5'>{error}</FieldError>
+      <SidebarFieldError>{error}</SidebarFieldError>
     </div>
   )
 }

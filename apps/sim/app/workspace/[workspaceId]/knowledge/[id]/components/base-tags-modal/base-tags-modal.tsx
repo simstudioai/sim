@@ -29,6 +29,7 @@ import {
   readableData,
 } from '@/lib/api/client/errors'
 import type { TagUsageData } from '@/lib/api/contracts/knowledge'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   FIELD_TYPE_LABELS,
   KNOWLEDGE_TAG_DISPLAY_NAME_MAX_LENGTH,
@@ -101,7 +102,7 @@ interface BaseTagsModalProps {
 export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsModalProps) {
   const tagDefinitionsQuery = useTagDefinitionsQuery(knowledgeBaseId)
   const tagDefinitionsFailed = isBlockingQueryError(tagDefinitionsQuery)
-  const kbTagDefinitions = ((tagDefinitionsFailed ? undefined : tagDefinitionsQuery.data) ??
+  const kbTagDefinitions = (readableData(tagDefinitionsQuery) ??
     EMPTY_TAG_DEFINITIONS) as TagDefinition[]
 
   const createTagMutation = useCreateTagDefinition()
@@ -278,8 +279,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                       textMetadata={
                         <span className='flex min-w-0 items-center gap-2'>
                           <Badge>{FIELD_TYPE_LABELS[tag.fieldType] || tag.fieldType}</Badge>
-                          {usage &&
-                            `${formatCount(usage.documentCount)} document${usage.documentCount !== 1 ? 's' : ''}`}
+                          {usage && countLabel(usage.documentCount, 'document')}
                         </span>
                       }
                       actions={
@@ -407,7 +407,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
         title={`Delete ${selectedTag?.displayName ?? 'tag'}`}
         text={
           selectedTagUsage && selectedTagUsage.documentCount > 0
-            ? `It is removed from ${formatCount(selectedTagUsage.documentCount)} ${selectedTagUsage.documentCount === 1 ? 'document' : 'documents'}. This cannot be undone`
+            ? `It is removed from ${countLabel(selectedTagUsage.documentCount, 'document')}. This cannot be undone`
             : 'This cannot be undone'
         }
         confirm={{
@@ -444,8 +444,8 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
             {selectedTagUsage && (
               <>
                 <p className='text-[var(--text-muted)]'>
-                  {formatCount(selectedTagUsage.documentCount)} document
-                  {selectedTagUsage.documentCount !== 1 ? 's use' : ' uses'} this tag
+                  {countLabel(selectedTagUsage.documentCount, 'document')}{' '}
+                  {selectedTagUsage.documentCount === 1 ? 'uses' : 'use'} this tag
                 </p>
                 {selectedTagUsage.documentCount > 0 && (
                   <DocumentList

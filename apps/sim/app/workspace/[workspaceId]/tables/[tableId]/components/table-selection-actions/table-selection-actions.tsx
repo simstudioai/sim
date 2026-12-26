@@ -3,6 +3,14 @@
 import { Eye, PlayOutline, RefreshCw, Square } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
+import { disabledBy } from '@/app/workspace/[workspaceId]/components/row-actions'
+
+/** Stop's label wherever a table stops its running workflows: the selection bar and the cell menu. */
+export function stopRunningLabel(runningCount: number): string {
+  return runningCount === 1
+    ? 'Stop running workflow'
+    : `Stop ${formatCount(runningCount)} running workflows`
+}
 
 interface TableSelectionActionsProps {
   /** Number of (row × group) cells the run/stop buttons would target. Drives
@@ -55,15 +63,11 @@ export function TableSelectionActions({
   isLoading = false,
   runPausedReason,
 }: TableSelectionActionsProps) {
-  const paused = { disabled: Boolean(runPausedReason), disabledReason: runPausedReason }
+  const paused = disabledBy(runPausedReason)
   const visible =
     hasWorkflowColumns &&
     selectedCellCount > 0 &&
     (showPlay || showRefresh || runningCount > 0 || Boolean(onViewExecution))
-  const stopLabel =
-    runningCount === 1
-      ? 'Stop running workflow'
-      : `Stop ${formatCount(runningCount)} running workflows`
   const playLabel =
     selectedCellCount === 1
       ? 'Run cell'
@@ -77,16 +81,24 @@ export function TableSelectionActions({
       isLoading={isLoading}
       actions={[
         ...(showPlay
-          ? [{ id: 'run', icon: PlayOutline, label: playLabel, onClick: onPlay, ...paused }]
+          ? [{ id: 'run', icon: PlayOutline, label: playLabel, onSelect: onPlay, ...paused }]
           : []),
         ...(showRefresh
-          ? [{ id: 'rerun', icon: RefreshCw, label: refreshLabel, onClick: onRefresh, ...paused }]
+          ? [{ id: 'rerun', icon: RefreshCw, label: refreshLabel, onSelect: onRefresh, ...paused }]
           : []),
         ...(runningCount > 0
-          ? [{ id: 'stop', icon: Square, label: stopLabel, onClick: onStopWorkflows, ...paused }]
+          ? [
+              {
+                id: 'stop',
+                icon: Square,
+                label: stopRunningLabel(runningCount),
+                onSelect: onStopWorkflows,
+                ...paused,
+              },
+            ]
           : []),
         ...(onViewExecution
-          ? [{ id: 'view', icon: Eye, label: 'View execution', onClick: onViewExecution }]
+          ? [{ id: 'view', icon: Eye, label: 'View execution', onSelect: onViewExecution }]
           : []),
       ]}
     />

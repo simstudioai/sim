@@ -10,13 +10,12 @@ import {
   ChipSwitch,
   Folder,
   FolderPlus,
-  Pencil,
   Plus,
+  PositionedMenu,
   toast,
-  Trash,
   Upload,
 } from '@sim/emcn'
-import { Download, UserPlus } from '@sim/emcn/icons'
+import { Download } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
@@ -27,7 +26,6 @@ import { PermissionAccessBoundary } from '@/components/access-requests/permissio
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
-import { LoadingStatus } from '@/components/ui/loading-status'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
@@ -72,6 +70,7 @@ import {
   useFolderRowDragDrop,
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
+import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   FilterTag,
@@ -93,7 +92,15 @@ import { Resource } from '@/app/workspace/[workspaceId]/components/resource/reso
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { selectionLabel } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/components/resource/use-resource-row-selection'
-import { copyRecordId, copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  copyRecordId,
+  copyWithToast,
+  deleteAction,
+  disabledBy,
+  type PageAction,
+  renameAction,
+  shareAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { DeleteConfirmModal } from '@/app/workspace/[workspaceId]/files/components/delete-confirm-modal'
 import { FileRowContextMenu } from '@/app/workspace/[workspaceId]/files/components/file-row-context-menu'
 import {
@@ -110,14 +117,16 @@ import {
 import { previewModeOptions } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-mode-options'
 import { FileDocAvatars } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-avatars'
 import { FileDocRoomProvider } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-room-context'
-import { FilesListContextMenu } from '@/app/workspace/[workspaceId]/files/components/files-list-context-menu'
 import { PENDING_DOWNLOAD_CHIP } from '@/app/workspace/[workspaceId]/files/components/pending-download-chip/pending-download-chip'
 import {
   canOpenFileShare,
   ShareModal,
   useCanOpenFileShare,
 } from '@/app/workspace/[workspaceId]/files/components/share-modal'
-import { FILE_COLUMNS } from '@/app/workspace/[workspaceId]/files/file-columns'
+import {
+  FILE_COLUMNS,
+  FILES_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/files/file-columns'
 import { useWorkspaceFilesRoom } from '@/app/workspace/[workspaceId]/files/hooks/use-workspace-files-room'
 import { mergeFileListEntries } from '@/app/workspace/[workspaceId]/files/list-entries'
 import FilesLoading from '@/app/workspace/[workspaceId]/files/loading'
@@ -205,7 +214,6 @@ const FILE_ROW_DRAG_MIME = 'application/x-sim-workspace-file-rows'
 
 const FILES_HEADER = FOLDERED_RESOURCE_HEADERS.file
 
-/** The control bar's Download while the file is still being read, so the bar doesn't move. */
 const FOLDER_ICON = <Folder className='size-3.5' />
 
 /** Folders' value in the `type` column — also their sort key when that column is active. */
@@ -303,10 +311,7 @@ function FilesContent() {
   const userPermissions = useUserPermissionsContext()
   const canEdit = userPermissions.canEdit === true
   const { hasEditRole, editPausedReason } = userPermissions
-  const editPaused = useMemo(
-    () => ({ disabled: Boolean(editPausedReason), disabledReason: editPausedReason }),
-    [editPausedReason]
-  )
+  const editPaused = useMemo(() => disabledBy(editPausedReason), [editPausedReason])
   const { isCapabilityAllowed } = usePermissionConfig()
   const canDownloadArchive = isCapabilityAllowed('files.bulk_download')
 
@@ -527,7 +532,7 @@ function FilesContent() {
     logger.error('Failed to load files:', error)
   }
   const fileListBlocked = isBlockingQueryError(fileList)
-  const fileListData = fileListBlocked ? undefined : fileList.data
+  const fileListData = readableData(fileList)
   const pagedFiles = fileListData?.files ?? EMPTY_WORKSPACE_FILES
 
   /**
@@ -1334,18 +1339,9 @@ function FilesContent() {
     (): SettingsAction[] =>
       hasEditRole
         ? [
-            { label: 'Rename', icon: Pencil, onSelect: handleStartHeaderRename, ...editPaused },
-            ...(canShareSelected
-              ? [{ label: 'Share', icon: UserPlus, onSelect: handleShareSelected, ...editPaused }]
-              : []),
-            {
-              id: 'delete',
-              label: 'Delete',
-              icon: Trash,
-              destructive: true,
-              onSelect: handleDeleteSelected,
-              ...editPaused,
-            },
+            renameAction(handleStartHeaderRename, editPaused),
+            ...(canShareSelected ? [shareAction(handleShareSelected, editPaused)] : []),
+            deleteAction(handleDeleteSelected, editPaused),
           ]
         : [],
     [
@@ -1465,14 +1461,12 @@ function FilesContent() {
           ? `/workspace/${workspaceId}/files/${item.file.id}?folderId=${item.file.folderId}`
           : `/workspace/${workspaceId}/files/${item.file.id}`
     window.open(href, '_blank')
-    closeContextMenu()
-  }, [closeContextMenu, workspaceId])
+  }, [workspaceId])
 
   const handleContextMenuCopyId = useCallback(() => {
     const item = contextMenuItemRef.current
     if (item) copyRecordId(item.id)
-    closeContextMenu()
-  }, [closeContextMenu])
+  }, [])
 
   const handleContextMenuDownload = useCallback(() => {
     const item = contextMenuItemRef.current
@@ -1480,18 +1474,14 @@ function FilesContent() {
     const rowId = item.kind === 'file' ? item.file.id : folderRowId(item.folder.id)
     if (selectedRowIds.has(rowId) && selectedRowIds.size > 1) {
       void handleBulkDownload()
-      closeContextMenu()
       return
     }
     if (item.kind === 'folder') {
-      const folderId = item.folder.id
-      closeContextMenu()
-      void downloadArchive({ folderIds: [folderId] })
+      void downloadArchive({ folderIds: [item.folder.id] })
       return
     }
     handleDownload(item.file)
-    closeContextMenu()
-  }, [selectedRowIds, handleBulkDownload, closeContextMenu, downloadArchive, handleDownload])
+  }, [selectedRowIds, handleBulkDownload, downloadArchive, handleDownload])
 
   const handleContextMenuCopyLink = useCallback(() => {
     const item = contextMenuItemRef.current
@@ -1501,22 +1491,19 @@ function FilesContent() {
         'link'
       )
     }
-    closeContextMenu()
-  }, [closeContextMenu, workspaceId])
+  }, [workspaceId])
 
   const handleContextMenuRename = useCallback(() => {
     const item = contextMenuItemRef.current
     if (item?.kind === 'file') listRename.startRename(item.file.id, item.file.name)
     if (item?.kind === 'folder')
       listRename.startRename(folderRowId(item.folder.id), item.folder.name)
-    closeContextMenu()
-  }, [listRename.startRename, closeContextMenu])
+  }, [listRename.startRename])
 
   const handleContextMenuShare = useCallback(() => {
     const item = contextMenuItemRef.current
     if (item?.kind === 'file') setShareFileId(item.file.id)
-    closeContextMenu()
-  }, [closeContextMenu])
+  }, [])
 
   const handleContextMenuDelete = useCallback(() => {
     const item = contextMenuItemRef.current
@@ -1524,7 +1511,6 @@ function FilesContent() {
     const rowId = item.kind === 'file' ? item.file.id : folderRowId(item.folder.id)
     if (selectedRowIds.has(rowId) && selectedRowIds.size > 1) {
       handleBulkDelete()
-      closeContextMenu()
       return
     }
     setDeleteTarget(
@@ -1533,8 +1519,7 @@ function FilesContent() {
         : { fileIds: [], folderIds: [item.folder.id], name: item.folder.name }
     )
     setShowDeleteConfirm(true)
-    closeContextMenu()
-  }, [selectedRowIds, handleBulkDelete, closeContextMenu])
+  }, [selectedRowIds, handleBulkDelete])
 
   const handleContextMenuTogglePin = useCallback(() => {
     const item = contextMenuItemRef.current
@@ -1544,8 +1529,7 @@ function FilesContent() {
       item.kind === 'folder' ? pinnedFolderIds.has(item.id) : pinnedFileIds.has(item.id)
     const mutation = pinned ? unpinItem : pinItem
     mutation.mutate({ workspaceId, resourceType, resourceId: item.id })
-    closeContextMenu()
-  }, [workspaceId, pinnedFolderIds, pinnedFileIds, closeContextMenu])
+  }, [workspaceId, pinnedFolderIds, pinnedFileIds])
 
   const handleContextMenuMove = useCallback(
     async (optionValue: string) => {
@@ -1580,12 +1564,6 @@ function FilesContent() {
     },
     [hasEditRole, handleListContextMenu]
   )
-
-  const handleListUploadFile = useCallback(() => {
-    if (!canEdit || uploading) return
-    fileInputRef.current?.click()
-    closeListContextMenu()
-  }, [canEdit, uploading, closeListContextMenu])
 
   /**
    * Tracks the route target whose preview mode has been applied. Starts at
@@ -1724,8 +1702,7 @@ function FilesContent() {
     () => ({
       value: urlSearchTerm,
       onChange: setSearchTerm,
-      onClearAll: () => setSearchTerm(''),
-      placeholder: 'Search files…',
+      placeholder: FILES_SEARCH_PLACEHOLDER,
     }),
     [urlSearchTerm, setSearchTerm]
   )
@@ -1736,7 +1713,7 @@ function FilesContent() {
       : `${uploadProgress.completed}/${uploadProgress.total}`
     : 'Upload'
 
-  const pageActions = useMemo<SettingsAction[]>(
+  const pageActions = useMemo<PageAction[]>(
     () =>
       hasEditRole
         ? [
@@ -1841,27 +1818,18 @@ function FilesContent() {
     (): SettingsAction[] | undefined =>
       openListFolder && hasEditRole
         ? [
-            {
-              label: 'Rename',
-              icon: Pencil,
-              onSelect: () => breadcrumbRename.startRename(openListFolder.id, openListFolder.name),
-              ...editPaused,
-            },
-            {
-              id: 'delete',
-              label: 'Delete',
-              icon: Trash,
-              destructive: true,
-              onSelect: () => {
-                setDeleteTarget({
-                  fileIds: [],
-                  folderIds: [openListFolder.id],
-                  name: openListFolder.name,
-                })
-                setShowDeleteConfirm(true)
-              },
-              ...editPaused,
-            },
+            renameAction(
+              () => breadcrumbRename.startRename(openListFolder.id, openListFolder.name),
+              editPaused
+            ),
+            deleteAction(() => {
+              setDeleteTarget({
+                fileIds: [],
+                folderIds: [openListFolder.id],
+                name: openListFolder.name,
+              })
+              setShowDeleteConfirm(true)
+            }, editPaused),
           ]
         : undefined,
     [openListFolder, hasEditRole, editPaused, breadcrumbRename.startRename]
@@ -2067,11 +2035,11 @@ function FilesContent() {
 
   if (fileIdFromRoute && !selectedFile && selectedFileRecord.isPending) {
     return (
-      <Resource>
-        <Resource.Header breadcrumbs={loadingBreadcrumbs} />
-        <Resource.Options inert trailing={PENDING_DOWNLOAD_CHIP} />
-        <LoadingStatus>Loading file…</LoadingStatus>
-      </Resource>
+      <ResourceChromeFallback
+        breadcrumbs={loadingBreadcrumbs}
+        loadingLabel='Loading file…'
+        optionsTrailing={PENDING_DOWNLOAD_CHIP}
+      />
     )
   }
 
@@ -2261,7 +2229,6 @@ function FilesContent() {
                   count={findMatchIds.length}
                   currentIndex={Math.min(findIndex, Math.max(0, findMatchIds.length - 1))}
                   truncated={false}
-                  isLoading={false}
                   inputRef={findInputRef}
                 />
               )}
@@ -2280,17 +2247,11 @@ function FilesContent() {
         ) : null}
       </Resource>
 
-      <FilesListContextMenu
-        isOpen={isListContextMenuOpen}
+      <PositionedMenu
+        open={isListContextMenuOpen}
         position={listContextMenuPosition}
         onClose={closeListContextMenu}
-        onCreateFile={handleCreateFile}
-        onCreateFolder={handleCreateFolder}
-        onUploadFile={handleListUploadFile}
-        disableCreate={uploading || creatingFile}
-        disableCreateFolder={createFolder.isPending}
-        disableUpload={uploading}
-        editPausedReason={editPausedReason}
+        actions={pageActions}
       />
 
       <FileRowContextMenu

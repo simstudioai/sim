@@ -3,7 +3,10 @@
 import { ChipDropdown } from '@sim/emcn'
 import { noop } from '@sim/utils/helpers'
 import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
-import { LOG_COLUMNS } from '@/app/workspace/[workspaceId]/logs/constants'
+import {
+  LOG_COLUMNS,
+  LOGS_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/logs/log-columns'
 
 const NO_VALUES: string[] = []
 
@@ -47,7 +50,7 @@ export default function LogsLoading() {
     <ResourceChromeFallback
       title='Logs'
       columns={LOG_COLUMNS}
-      searchPlaceholder='Search logs…'
+      searchPlaceholder={LOGS_SEARCH_PLACEHOLDER}
       aside={scopeControls}
       hasSort
       hasFilter

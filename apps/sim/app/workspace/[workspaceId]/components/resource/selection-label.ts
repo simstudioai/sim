@@ -1,4 +1,5 @@
 import { formatCount } from '@sim/utils/formatting'
+import { countLabel } from '@/lib/core/utils/count-label'
 
 /**
  * The one delete-dialog title: `Delete {name}` for one item, `Delete N {nouns}` for several. The
@@ -28,7 +29,7 @@ export function selectionActionLabel(
 }
 
 function countedSelectionActionLabel(action: string, count: number): string {
-  return `${action} ${count} ${count === 1 ? 'item' : 'items'}`
+  return `${action} ${countLabel(count, 'item')}`
 }
 
 interface SelectionToggleOptions {

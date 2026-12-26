@@ -28,7 +28,9 @@ import {
 } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import type { RunLimit, RunMode } from '@/lib/api/contracts/tables'
+import { countLabel } from '@/lib/core/utils/count-label'
 import type { SortDirection, WorkflowGroupType } from '@/lib/table'
+import { disabledBy } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { HeaderLabel } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/table-grid/headers/header-label'
 import { prefetchWorkflowSidebarBody } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar'
 import { getEnrichment } from '@/enrichments/registry'
@@ -78,7 +80,7 @@ function runMenuActions(
       ? [
           {
             id: 'run-selected',
-            label: `Run ${formatCount(selectedCount)} selected ${selectedCount === 1 ? 'row' : 'rows'}`,
+            label: `Run ${countLabel(selectedCount, 'selected row')}`,
             icon: PlayOutline,
             onSelect: onRunSelected,
           },
@@ -198,10 +200,6 @@ export function ColumnOptionsMenu({
   const destructiveReason =
     deleteLabel === 'Hide column' ? editPausedReason : (schemaLockedReason ?? deleteLockedReason)
   const showRunActions = Boolean(onRunColumnAll && onRunColumnIncomplete)
-  const locked = (reason: string | undefined) => ({
-    disabled: Boolean(reason),
-    disabledReason: reason,
-  })
   const hides = deleteLabel === 'Hide column'
   return (
     <PositionedMenu
@@ -215,7 +213,7 @@ export function ColumnOptionsMenu({
           id: 'run',
           label: 'Run',
           icon: PlayOutline,
-          ...locked(editPausedReason),
+          ...disabledBy(editPausedReason),
           children: runMenuActions(hasActiveFilter, {
             selectedCount: selectedRowCount,
             onRunSelected: onRunColumnSelected,
@@ -252,14 +250,14 @@ export function ColumnOptionsMenu({
           label: 'Edit column',
           icon: Pencil,
           onSelect: () => onOpenConfig(column.key),
-          ...locked(schemaLockedReason),
+          ...disabledBy(schemaLockedReason),
         },
         onPinToggle && {
           id: 'pin',
           label: isPinned ? 'Unpin column' : 'Pin column',
           icon: isPinned ? PinOff : Pin,
           onSelect: () => onPinToggle(column.key),
-          ...locked(editPausedReason),
+          ...disabledBy(editPausedReason),
         },
         // A rule where the rows stop acting on this column and start creating siblings.
         {
@@ -268,14 +266,14 @@ export function ColumnOptionsMenu({
           icon: ArrowLeft,
           onSelect: () => onInsertLeft(column.key),
           separatorBefore: true,
-          ...locked(schemaLockedReason),
+          ...disabledBy(schemaLockedReason),
         },
         {
           id: 'insert-right',
           label: 'Insert column right',
           icon: ArrowRight,
           onSelect: () => onInsertRight(column.key),
-          ...locked(schemaLockedReason),
+          ...disabledBy(schemaLockedReason),
         },
         {
           id: 'delete',
@@ -284,7 +282,7 @@ export function ColumnOptionsMenu({
           onSelect: () => (onDeleteGroup ? onDeleteGroup() : onDeleteColumn(column.key)),
           destructive: !hides,
           separatorBefore: hides,
-          ...locked(destructiveReason),
+          ...disabledBy(destructiveReason),
         },
       ]}
     />

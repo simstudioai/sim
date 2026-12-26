@@ -8,7 +8,10 @@ import {
   ResourceChromeFallback,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
-import { DOCUMENT_COLUMNS } from '@/app/workspace/[workspaceId]/knowledge/[id]/document-columns'
+import {
+  DOCUMENT_COLUMNS,
+  DOCUMENTS_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/knowledge/[id]/document-columns'
 
 const KNOWLEDGE_HEADER = FOLDERED_RESOURCE_HEADERS.knowledge_base
 
@@ -28,7 +31,7 @@ export default function KnowledgeBaseLoading() {
       breadcrumbs={BREADCRUMBS}
       columns={DOCUMENT_COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search documents…'
+      searchPlaceholder={DOCUMENTS_SEARCH_PLACEHOLDER}
       hasSort
       hasFilter
     />

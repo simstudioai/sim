@@ -62,16 +62,12 @@ export function Skills() {
    */
   const setSearchTerm = useDebouncedSearchSetter(setSearchTermParam)
 
-  const filteredSkills = skills.filter((s) => {
-    if (!searchTerm.trim()) return true
-    const searchLower = searchTerm.trim().toLowerCase()
-    return (
-      s.name.toLowerCase().includes(searchLower) ||
-      s.description.toLowerCase().includes(searchLower)
-    )
-  })
-
-  const showNoResults = searchTerm.trim() && filteredSkills.length === 0
+  const term = searchTerm.trim().toLowerCase()
+  const filteredSkills = term
+    ? skills.filter(
+        (s) => s.name.toLowerCase().includes(term) || s.description.toLowerCase().includes(term)
+      )
+    : skills
 
   return (
     <Resource>
@@ -107,7 +103,7 @@ export function Skills() {
               />
             ))}
           </IntegrationSection>
-        ) : showNoResults ? (
+        ) : term ? (
           <EmptyLine>
             <ResourceNoResults
               noun='skills'
@@ -116,9 +112,9 @@ export function Skills() {
               onClear={() => void setSearchTermParam('')}
             />
           </EmptyLine>
-        ) : skills.length === 0 ? (
+        ) : (
           <EmptyLine>No skills yet</EmptyLine>
-        ) : null}
+        )}
       </Resource.Body>
     </Resource>
   )

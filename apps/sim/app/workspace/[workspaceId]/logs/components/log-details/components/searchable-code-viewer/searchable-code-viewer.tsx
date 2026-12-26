@@ -4,6 +4,7 @@ import type React from 'react'
 import { useRef, useState } from 'react'
 import {
   Chip,
+  cn,
   Code,
   CopyButton,
   DropdownMenuItem,
@@ -21,8 +22,8 @@ import { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
 interface SearchableCodeViewerProps {
   /** The JSON text to show. */
   code: string
-  /** Classes for the `Code.Viewer`. */
-  className: string
+  /** Extra classes for the `Code.Viewer`, such as a height cap. */
+  className?: string
 }
 
 /**
@@ -71,7 +72,10 @@ export function SearchableCodeViewer({ code, className }: SearchableCodeViewerPr
         <Code.Viewer
           code={code}
           language='json'
-          className={className}
+          className={cn(
+            'max-w-full rounded-md border-0 bg-[var(--surface-code)]! [word-break:break-all]',
+            className
+          )}
           wrapText
           searchQuery={isSearchActive ? searchQuery : undefined}
           currentMatchIndex={currentMatchIndex}
@@ -107,7 +111,6 @@ export function SearchableCodeViewer({ code, className }: SearchableCodeViewerPr
             count={matchCount}
             currentIndex={currentMatchIndex}
             truncated={false}
-            isLoading={false}
             inputRef={searchInputRef}
           />
         </div>

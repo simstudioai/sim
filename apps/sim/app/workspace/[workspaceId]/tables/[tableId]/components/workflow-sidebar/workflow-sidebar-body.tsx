@@ -7,7 +7,6 @@ import {
   ChipInput,
   type ComboboxOptionGroup,
   FieldDivider,
-  FieldError,
   Label,
   Spinner,
   Switch,
@@ -40,6 +39,8 @@ import { TriggerUtils } from '@/lib/workflows/triggers/triggers'
 import type { InputFormatField } from '@/lib/workflows/types'
 import {
   RequiredLabel,
+  SidebarFieldError,
+  SidebarFooter,
   SidebarHeader,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
 import { InputMappingSection } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/workflow-sidebar/input-mapping-section'
@@ -188,6 +189,8 @@ export function WorkflowSidebarBody({
   )
   const [showValidation, setShowValidation] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
+  const nameMessage =
+    showValidation && !columnNameInput.trim() ? 'Column name is required' : nameError
 
   const workflowState = useDeployedWorkflowState(selectedWorkflowId || null)
 
@@ -523,7 +526,6 @@ export function WorkflowSidebarBody({
   // eligibility predicate would never fire the workflow. Block Save and
   // surface an inline error so the user picks a column.
   const depsValid = !autoRun || deps.length > 0
-  const saveDisabled = addWorkflowGroup.isPending || updateWorkflowGroup.isPending || !depsValid
   const title = workflowSidebarTitle(config)
   const showBackButton = isEnrichment && Boolean(onBack)
 
@@ -550,17 +552,10 @@ export function WorkflowSidebarBody({
                 }}
                 spellCheck={false}
                 autoComplete='off'
-                error={Boolean((showValidation && !columnNameInput.trim()) || nameError)}
-                aria-invalid={
-                  (showValidation && !columnNameInput.trim()) || nameError ? true : undefined
-                }
+                error={Boolean(nameMessage)}
+                aria-invalid={nameMessage ? true : undefined}
               />
-              {showValidation && !columnNameInput.trim() && (
-                <FieldError className='pl-0.5'>Column name is required</FieldError>
-              )}
-              {nameError && !(showValidation && !columnNameInput.trim()) && (
-                <FieldError className='pl-0.5'>{nameError}</FieldError>
-              )}
+              <SidebarFieldError>{nameMessage}</SidebarFieldError>
             </div>
             <FieldDivider />
           </>
@@ -638,7 +633,7 @@ export function WorkflowSidebarBody({
             searchPlaceholder='Search workflows…'
           />
           {showValidation && !selectedWorkflowId && (
-            <FieldError className='pl-0.5'>No workflow selected</FieldError>
+            <SidebarFieldError>No workflow selected</SidebarFieldError>
           )}
         </div>
 
@@ -677,9 +672,9 @@ export function WorkflowSidebarBody({
                 })}
           />
           {showValidation && selectedWorkflowId && selectedOutputs.length === 0 && (
-            <FieldError className='pl-0.5'>
+            <SidebarFieldError>
               {isEditOutputMode ? 'Select an output' : 'Select at least one output column'}
-            </FieldError>
+            </SidebarFieldError>
           )}
         </div>
 
@@ -720,23 +715,12 @@ export function WorkflowSidebarBody({
         )}
       </div>
 
-      <div className='flex items-center justify-end gap-2 border-t border-[var(--border)] px-2 py-3'>
-        <Chip
-          size='md'
-          onClick={onClose}
-          className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
-        >
-          Cancel
-        </Chip>
-        <Chip
-          variant='primary'
-          onClick={handleSave}
-          disabled={saveDisabled}
-          className='max-md:pointer-coarse:min-h-11 max-md:pointer-coarse:min-w-11'
-        >
-          {saveDisabled ? 'Saving…' : 'Save'}
-        </Chip>
-      </div>
+      <SidebarFooter
+        onCancel={onClose}
+        onSave={handleSave}
+        saving={addWorkflowGroup.isPending || updateWorkflowGroup.isPending}
+        disabled={!depsValid}
+      />
     </div>
   )
 }

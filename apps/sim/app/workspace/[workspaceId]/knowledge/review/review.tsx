@@ -8,7 +8,7 @@ import { SettingsListPagination } from '@/components/settings/settings-list-pagi
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { ReviewDocumentData } from '@/lib/api/contracts/knowledge/document-review'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import DocumentReviewLoading from '@/app/workspace/[workspaceId]/knowledge/review/loading'
@@ -90,7 +90,7 @@ function ReviewSection({
   answers,
 }: ReviewSectionProps) {
   const blocked = isBlockingQueryError(query)
-  const data = blocked ? undefined : query.data
+  const data = readableData(query)
   const documents = data?.pages.flatMap((page) => page.documents) ?? []
   const loadFailed = query.error && (blocked || !query.isFetchNextPageError)
   return (

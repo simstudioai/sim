@@ -6,6 +6,7 @@ import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/fo
 import {
   copyIdAction,
   deleteAction,
+  disabledBy,
   moveToAction,
   openInNewTabAction,
   pinAction,
@@ -64,7 +65,7 @@ export const FolderContextMenu = memo(function FolderContextMenu({
   selectedCount,
 }: FolderContextMenuProps) {
   const single = selectedCount <= 1
-  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
+  const paused = disabledBy(editPausedReason)
   return (
     <PositionedMenu
       open={isOpen}
@@ -80,8 +81,7 @@ export const FolderContextMenu = memo(function FolderContextMenu({
           canDelete &&
           deleteAction(onDelete, {
             count: selectedCount,
-            disabled: Boolean(editPausedReason ?? deleteDisabledReason),
-            disabledReason: editPausedReason ?? deleteDisabledReason,
+            ...disabledBy(editPausedReason ?? deleteDisabledReason),
           }),
       ]}
     />

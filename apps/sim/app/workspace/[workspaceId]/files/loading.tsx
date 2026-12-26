@@ -5,7 +5,10 @@ import {
   type ChromeActionSpec,
   ResourceChromeFallback,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
-import { FILE_COLUMNS } from '@/app/workspace/[workspaceId]/files/file-columns'
+import {
+  FILE_COLUMNS,
+  FILES_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/files/file-columns'
 
 const ACTIONS: ChromeActionSpec[] = [
   { label: 'Upload', icon: Upload },
@@ -19,7 +22,7 @@ export default function FilesLoading() {
       title='Files'
       columns={FILE_COLUMNS}
       actions={ACTIONS}
-      searchPlaceholder='Search files…'
+      searchPlaceholder={FILES_SEARCH_PLACEHOLDER}
       hasSort
       hasFilter
     />

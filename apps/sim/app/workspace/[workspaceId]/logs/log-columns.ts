@@ -9,3 +9,5 @@ export const LOG_COLUMNS: readonly ResourceColumn[] = [
   { id: 'cost', header: 'Cost', align: 'end', dropOrder: 2 },
   { id: 'date', header: 'Started', align: 'end', dropOrder: 4 },
 ]
+
+export const LOGS_SEARCH_PLACEHOLDER = 'Search logs…'

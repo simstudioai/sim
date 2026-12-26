@@ -50,8 +50,11 @@ import {
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
 import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { getLogsRefreshAction } from '@/app/workspace/[workspaceId]/logs/components/log-refresh-action'
-import { LOG_COLUMNS } from '@/app/workspace/[workspaceId]/logs/constants'
 import { useLogFilters } from '@/app/workspace/[workspaceId]/logs/hooks/use-log-filters'
+import {
+  LOG_COLUMNS,
+  LOGS_SEARCH_PLACEHOLDER,
+} from '@/app/workspace/[workspaceId]/logs/log-columns'
 import {
   executionIdParam,
   executionIdWriteOptions,
@@ -59,10 +62,11 @@ import {
   logDetailsTabUrlKeys,
   logFilterUrlKeys,
   logSortParams,
+  TIME_RANGES,
 } from '@/app/workspace/[workspaceId]/logs/search-params'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
-import { useFolderMap, useFolders } from '@/hooks/queries/folders'
+import { useFolderMap } from '@/hooks/queries/folders'
 import {
   prefetchLogDetail,
   useCancelExecution,
@@ -84,7 +88,7 @@ import {
   getLogWorkflowLabel,
   getTriggerIcon,
   type LogStatus,
-  parseDuration,
+  parseDurationMs,
   resolveLogWorkflowId,
   RunStatusText,
   STATUS_CONFIG,
@@ -146,35 +150,18 @@ function logSelectionReducer(
   }
 }
 
-const TIME_RANGE_OPTIONS: ComboboxOption[] = [
-  { value: 'All time', label: 'All time' },
-  { value: 'Past 30 minutes', label: 'Past 30 minutes' },
-  { value: 'Past hour', label: 'Past hour' },
-  { value: 'Past 6 hours', label: 'Past 6 hours' },
-  { value: 'Past 12 hours', label: 'Past 12 hours' },
-  { value: 'Past 24 hours', label: 'Past 24 hours' },
-  { value: 'Past 3 days', label: 'Past 3 days' },
-  { value: 'Past 7 days', label: 'Past 7 days' },
-  { value: 'Past 14 days', label: 'Past 14 days' },
-  { value: 'Past 30 days', label: 'Past 30 days' },
-  { value: 'Custom range', label: 'Custom range' },
-] as const
+const TIME_RANGE_OPTIONS: ComboboxOption[] = TIME_RANGES.map((value) => ({ value, label: value }))
 
-const colorIconCache = new Map<string, React.ComponentType<{ className?: string }>>()
-
-function getColorIcon(color: string): React.ComponentType<{ className?: string }> {
-  const cached = colorIconCache.get(color)
-  if (cached) return cached
-
-  const ColorIcon = ({ className }: { className?: string }) => (
-    <div
-      className={cn(className, 'size-2 shrink-0 rounded-xs')}
-      style={{ backgroundColor: color }}
-    />
-  )
-  ColorIcon.displayName = `ColorIcon(${color})`
-  colorIconCache.set(color, ColorIcon)
-  return ColorIcon
+/** A status option's colored dot; built once per tone at module scope. */
+function colorDot(color: string) {
+  return function ColorDot({ className }: { className?: string }) {
+    return (
+      <div
+        className={cn(className, 'size-2 shrink-0 rounded-xs')}
+        style={{ backgroundColor: color }}
+      />
+    )
+  }
 }
 
 function WorkflowOptionIcon({ className }: { className?: string }) {
@@ -349,8 +336,6 @@ export default function Logs() {
     []
   )
 
-  useFolders(workspaceId)
-
   logsRef.current = logs
   selectedLogIndexRef.current = selectedLogIndex
   selectedLogIdRef.current = selectedLogId
@@ -487,14 +472,6 @@ export default function Logs() {
     const wfId = contextMenuLog ? resolveLogWorkflowId(contextMenuLog) : null
     if (wfId) window.open(workflowEditorPath(workspaceId, wfId), '_blank')
   }, [contextMenuLog, workspaceId])
-
-  /**
-   * `resetFilters()` already clears `search` (sets it to null), so no separate
-   * search reset is needed here.
-   */
-  const handleClearAllFilters = useCallback(() => {
-    resetFilters()
-  }, [resetFilters])
 
   const cancelExecution = useCancelExecution(workspaceId)
   const retryExecution = useRetryExecution()
@@ -638,7 +615,7 @@ export default function Logs() {
         const displayStatus = getDisplayStatus(log.status)
         const workflowName = getLogWorkflowLabel(log)
 
-        const durationMs = parseDuration({ duration: log.duration ?? undefined })
+        const durationMs = parseDurationMs(log.duration)
         const durationText =
           durationMs != null ? formatDuration(durationMs, { precision: 2 }) : null
 
@@ -741,7 +718,7 @@ export default function Logs() {
     () => ({
       value: urlSearchQuery,
       onChange: setUrlSearchQuery,
-      placeholder: 'Search logs…',
+      placeholder: LOGS_SEARCH_PLACEHOLDER,
     }),
     [urlSearchQuery, setUrlSearchQuery]
   )
@@ -763,12 +740,7 @@ export default function Logs() {
           trailing={refreshAction && <SettingsActionChip action={refreshAction} />}
           sort={sortConfig}
           filter={{
-            content: (
-              <LogsFilterPanel
-                searchQuery={urlSearchQuery}
-                onSearchQueryChange={setUrlSearchQuery}
-              />
-            ),
+            content: <LogsFilterPanel />,
           }}
           filterTags={panelFilterTags}
         />
@@ -787,7 +759,7 @@ export default function Logs() {
                 noun='logs'
                 search={debouncedSearchQuery}
                 filterCount={filterCount}
-                onClear={handleClearAllFilters}
+                onClear={resetFilters}
               />
             ) : undefined
           }
@@ -909,16 +881,11 @@ const STATUS_FILTER_OPTIONS = (Object.keys(STATUS_CONFIG) as LogStatus[])
     icon:
       STATUS_CONFIG[status].tone === 'settled'
         ? undefined
-        : getColorIcon(STATUS_TONE_COLOR[STATUS_CONFIG[status].tone]),
+        : colorDot(STATUS_TONE_COLOR[STATUS_CONFIG[status].tone]),
   }))
 
-interface LogsFilterPanelProps {
-  searchQuery: string
-  onSearchQueryChange: (query: string) => void
-}
-
 /** The narrower filters behind the Filter button (folder, trigger) and the one clear. */
-function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelProps) {
+function LogsFilterPanel() {
   const params = useParams()
   const workspaceId = params.workspaceId as string
 
@@ -930,6 +897,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
     triggers,
     setTriggers,
     timeRange,
+    searchQuery,
     resetFilters,
   } = useLogFilters()
 
@@ -974,11 +942,6 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
     searchQuery,
   })
 
-  const handleClearFilters = () => {
-    resetFilters()
-    onSearchQueryChange('')
-  }
-
   return (
     <ResourceFilterPanel>
       <ResourceFilterSection label='Folder'>
@@ -1012,7 +975,7 @@ function LogsFilterPanel({ searchQuery, onSearchQueryChange }: LogsFilterPanelPr
         />
       </ResourceFilterSection>
       {filtersActive && (
-        <Chip fullWidth className='justify-center' onClick={handleClearFilters}>
+        <Chip fullWidth className='justify-center' onClick={resetFilters}>
           Clear filters
         </Chip>
       )}

@@ -6,13 +6,17 @@ import {
   Duplicate,
   Eye,
   ListFilter,
-  Pencil,
   PlayOutline,
   RefreshCw,
   Square,
-  Trash,
 } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
+import {
+  deleteAction,
+  disabledBy,
+  editAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
+import { stopRunningLabel } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/table-selection-actions'
 import type { ContextMenuState } from '../../types'
 
 /**
@@ -134,10 +138,6 @@ export function ContextMenu({
     : selectedRowCount > 1
       ? `Re-run all cells on ${count} rows`
       : 'Re-run all cells'
-  const stopLabel =
-    runningInSelectionCount === 1
-      ? 'Stop running workflow'
-      : `Stop ${formatCount(runningInSelectionCount)} running workflows`
   const duplicateBlockedReason =
     insertLockedReason ?? (selectedRowCount > 1 ? 'Select one row to duplicate' : undefined)
   const addToChatRows = addToChatRowCount ?? selectedRowCount
@@ -146,11 +146,6 @@ export function ContextMenu({
     : addToChatRows > 1
       ? `Add ${formatCount(addToChatRows)} rows to chat`
       : 'Add row to chat'
-
-  const locked = (reason: string | undefined) => ({
-    disabled: Boolean(reason),
-    disabledReason: reason,
-  })
 
   return (
     <PositionedMenu
@@ -167,13 +162,8 @@ export function ContextMenu({
         },
         canEdit &&
           Boolean(contextMenu.columnName) &&
-          canEditCell && {
-            id: 'edit-cell',
-            label: 'Edit cell',
-            icon: Pencil,
-            onSelect: onEditCell,
-            ...locked(updateLockedReason),
-          },
+          canEditCell &&
+          editAction(onEditCell, disabledBy(updateLockedReason), 'Edit cell'),
         // A read action every viewer can take, cell-scoped like Edit cell; the grid supplies the
         // handler only for a cell that has a filter to offer.
         onFilterByCellValue && {
@@ -190,7 +180,7 @@ export function ContextMenu({
             label: runLabel,
             icon: PlayOutline,
             onSelect: onRunWorkflows,
-            ...locked(runPausedReason),
+            ...disabledBy(runPausedReason),
           },
         hasWorkflowColumns &&
           onRefreshWorkflows && {
@@ -198,16 +188,16 @@ export function ContextMenu({
             label: refreshLabel,
             icon: RefreshCw,
             onSelect: onRefreshWorkflows,
-            ...locked(runPausedReason),
+            ...disabledBy(runPausedReason),
           },
         hasWorkflowColumns &&
           onStopWorkflows &&
           runningInSelectionCount > 0 && {
             id: 'stop',
-            label: stopLabel,
+            label: stopRunningLabel(runningInSelectionCount),
             icon: Square,
             onSelect: onStopWorkflows,
-            ...locked(runPausedReason),
+            ...disabledBy(runPausedReason),
           },
         canViewExecution &&
           onViewExecution && {
@@ -223,30 +213,24 @@ export function ContextMenu({
           icon: ArrowUp,
           onSelect: onInsertAbove,
           separatorBefore: true,
-          ...locked(insertLockedReason),
+          ...disabledBy(insertLockedReason),
         },
         canEdit && {
           id: 'insert-below',
           label: 'Insert row below',
           icon: ArrowDown,
           onSelect: onInsertBelow,
-          ...locked(insertLockedReason),
+          ...disabledBy(insertLockedReason),
         },
         canEdit && {
           id: 'duplicate',
           label: 'Duplicate row',
           icon: Duplicate,
           onSelect: onDuplicate,
-          ...locked(duplicateBlockedReason),
+          ...disabledBy(duplicateBlockedReason),
         },
-        canEdit && {
-          id: 'delete',
-          label: deleteLabel,
-          icon: Trash,
-          onSelect: onDelete,
-          destructive: true,
-          ...locked(deleteLockedReason),
-        },
+        canEdit &&
+          deleteAction(onDelete, { label: deleteLabel, ...disabledBy(deleteLockedReason) }),
       ]}
     />
   )

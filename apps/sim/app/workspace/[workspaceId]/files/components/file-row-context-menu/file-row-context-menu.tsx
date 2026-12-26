@@ -7,6 +7,7 @@ import {
   copyIdAction,
   copyLinkAction,
   deleteAction,
+  disabledBy,
   downloadAction,
   moveToAction,
   openInNewTabAction,
@@ -58,7 +59,7 @@ export const FileRowContextMenu = memo(function FileRowContextMenu({
   selectedCount,
 }: FileRowContextMenuProps) {
   const single = selectedCount <= 1
-  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
+  const paused = disabledBy(editPausedReason)
   return (
     <PositionedMenu
       open={isOpen}

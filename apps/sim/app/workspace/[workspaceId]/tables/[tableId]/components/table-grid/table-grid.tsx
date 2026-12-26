@@ -39,7 +39,10 @@ import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/provide
 import { getTimezoneEditBlockedMessage } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
 import type { RemoteTableSelection } from '@/app/workspace/[workspaceId]/tables/[tableId]/hooks/use-table-room'
 import type { BlockedTableAction } from '@/app/workspace/[workspaceId]/tables/[tableId]/lock-copy'
-import { LOCK_TOOLTIPS } from '@/app/workspace/[workspaceId]/tables/[tableId]/lock-copy'
+import {
+  blockedReason,
+  LOCK_TOOLTIPS,
+} from '@/app/workspace/[workspaceId]/tables/[tableId]/lock-copy'
 import { useTimezoneState } from '@/hooks/queries/general-settings'
 import {
   useAddTableColumn,
@@ -374,7 +377,7 @@ function writeLoadedRowsWithChip(opts: {
     rows.map((row) => opts.buildCells(row).join('\t')).join('\n')
   )
   attachSelectionContextToClipboard(opts.clipboardData, context, opts.workspaceId)
-  toast.success(`${rows.length} ${rows.length === 1 ? 'row' : 'rows'} copied`)
+  toast.success(`${countLabel(rows.length, 'row')} copied`)
   return true
 }
 
@@ -717,10 +720,8 @@ export function TableGrid({
   const canEditCell = userPermissions.canEdit && !locks?.updateLocked
   const canMutateSchema = userPermissions.canEdit && !locks?.schemaLocked
   /** Why the column commands are disabled: editing paused, then the table's own locks. */
-  const schemaLockedReason =
-    userPermissions.editPausedReason ?? (locks?.schemaLocked ? LOCK_TOOLTIPS.schema : undefined)
-  const deleteLockedReason =
-    userPermissions.editPausedReason ?? (locks?.deleteLocked ? LOCK_TOOLTIPS.delete : undefined)
+  const schemaLockedReason = blockedReason('schema', locks, userPermissions.editPausedReason)
+  const deleteLockedReason = blockedReason('delete', locks, userPermissions.editPausedReason)
   // Dropping or retyping a column rewrites every row's data, so `assertColumnDestructive`
   // requires the delete lock clear too — mirror that here or the affordance
   // stays live on an append-only table and only fails on click.
@@ -4717,6 +4718,9 @@ export function TableGrid({
     return tableLoadError || null
   }
 
+  const rowsPending = isLoadingTable || isLoadingRows
+  const rowsHidden = rowsPending || rowsBlocked
+
   return (
     <div
       ref={containerRef}
@@ -4724,7 +4728,7 @@ export function TableGrid({
       className='flex h-full flex-col overflow-hidden'
     >
       <div className='relative flex min-h-0 flex-1'>
-        {(isLoadingTable || isLoadingRows) && (
+        {rowsPending && (
           <div className='pointer-events-none absolute inset-0 flex'>
             <LoadingStatus>Loading table…</LoadingStatus>
           </div>
@@ -4999,7 +5003,7 @@ export function TableGrid({
                 )}
               </thead>
               <tbody ref={tbodyRef}>
-                {isLoadingTable || isLoadingRows || rowsBlocked
+                {rowsHidden
                   ? null
                   : (() => {
                       const virtualItems = rowVirtualizer.getVirtualItems()
@@ -5084,7 +5088,11 @@ export function TableGrid({
                           )}
                           {isFetchingNextPage && (
                             <tr>
-                              <td colSpan={displayColumns.length + 1} className='h-[35px] p-0'>
+                              <td
+                                colSpan={displayColumns.length + 1}
+                                className='p-0'
+                                style={{ height: rowHeight }}
+                              >
                                 <div className='flex items-center justify-center'>
                                   <Spinner />
                                 </div>
@@ -5136,7 +5144,7 @@ export function TableGrid({
               onRetry={refetchRows}
             />
           )}
-          {!isLoadingTable && !isLoadingRows && !rowsBlocked && userPermissions.hasEditRole && (
+          {!rowsHidden && userPermissions.hasEditRole && (
             <AddRowButton
               onClick={handleAddRowClick}
               blockedReason={locks?.insertLocked ? LOCK_TOOLTIPS.insert : undefined}
@@ -5188,18 +5196,9 @@ export function TableGrid({
         hasWorkflowColumns={hasWorkflowColumns}
         workflowCellScoped={Boolean(contextMenuGroupId)}
         canEdit={userPermissions.hasEditRole}
-        updateLockedReason={
-          userPermissions.editPausedReason ??
-          (locks?.updateLocked ? LOCK_TOOLTIPS.update : undefined)
-        }
-        insertLockedReason={
-          userPermissions.editPausedReason ??
-          (locks?.insertLocked ? LOCK_TOOLTIPS.insert : undefined)
-        }
-        deleteLockedReason={
-          userPermissions.editPausedReason ??
-          (locks?.deleteLocked ? LOCK_TOOLTIPS.delete : undefined)
-        }
+        updateLockedReason={blockedReason('update', locks, userPermissions.editPausedReason)}
+        insertLockedReason={blockedReason('insert', locks, userPermissions.editPausedReason)}
+        deleteLockedReason={deleteLockedReason}
         onAddToChat={addToChatRowIds.length > 0 ? handleAddSelectionToChat : undefined}
         addToChatCellScoped={Boolean(contextMenuColumnIds)}
         addToChatRowCount={chipRowCount(

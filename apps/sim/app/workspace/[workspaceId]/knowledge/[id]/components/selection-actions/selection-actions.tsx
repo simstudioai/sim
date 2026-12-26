@@ -1,9 +1,12 @@
 'use client'
 
 import { cn, focusRingOutsetClass } from '@sim/emcn'
-import { Ban, Circle } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
+import {
+  disabledBy,
+  toggleEnabledAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 
 interface KnowledgeSelectionActionsProps {
@@ -36,7 +39,7 @@ export function KnowledgeSelectionActions({
   onClearSelectAll,
 }: KnowledgeSelectionActionsProps) {
   const { hasEditRole, editPausedReason } = useUserPermissionsContext()
-  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
+  const paused = disabledBy(editPausedReason)
   const showSelectAllOption =
     isAllPageSelected && !isAllSelected && totalCount > selectedCount && onSelectAll
   const count = isAllSelected ? totalCount : selectedCount
@@ -82,10 +85,10 @@ export function KnowledgeSelectionActions({
       }
       actions={[
         ...(disabledCount > 0 && onEnable && hasEditRole
-          ? [{ id: 'enable', icon: Circle, label: 'Enable', onClick: onEnable, ...paused }]
+          ? [toggleEnabledAction({ enable: true }, onEnable, paused)]
           : []),
         ...(enabledCount > 0 && onDisable && hasEditRole
-          ? [{ id: 'disable', icon: Ban, label: 'Disable', onClick: onDisable, ...paused }]
+          ? [toggleEnabledAction({ enable: false }, onDisable, paused)]
           : []),
       ]}
       onDelete={hasEditRole ? onDelete : undefined}

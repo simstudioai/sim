@@ -1,4 +1,4 @@
-import React, { type ComponentType, type SVGProps } from 'react'
+import type { ComponentType, SVGProps } from 'react'
 import { cn } from '@sim/emcn'
 import {
   Blimp,
@@ -55,6 +55,23 @@ export function getLogWorkflowLabel(log: {
   return log.workflow?.id || log.workflowId
     ? log.workflow?.name || 'Unknown'
     : DELETED_WORKFLOW_LABEL
+}
+
+/**
+ * Whether a run can be run again: it failed, it belongs to a workflow (even an archived one), and
+ * it is not a Sim agent job. The row menu and the details panel both ask this.
+ */
+export function isRetryableLog(log: {
+  status?: string | null
+  trigger?: string | null
+  workflowId?: string | null
+  workflow?: { id?: string } | null
+}): boolean {
+  return (
+    log.status === 'failed' &&
+    Boolean(log.workflow?.id || log.workflowId) &&
+    log.trigger !== 'mothership'
+  )
 }
 
 /** Path to a workflow in the editor. */
@@ -162,16 +179,16 @@ export function TriggerLabel({ trigger, className }: TriggerLabelProps) {
   const metadata = getIntegrationMetadata(trigger)
   const IconComponent = getTriggerIcon(trigger)
 
-  return React.createElement(
-    'span',
-    {
-      className: cn(
+  return (
+    <span
+      className={cn(
         'inline-flex min-w-0 items-center gap-2 whitespace-nowrap text-[var(--text-muted)]',
         className
-      ),
-    },
-    IconComponent ? React.createElement(IconComponent, { className: 'size-4 shrink-0' }) : null,
-    React.createElement('span', { className: 'truncate' }, metadata.label)
+      )}
+    >
+      {IconComponent && <IconComponent className='size-4 shrink-0' />}
+      <span className='truncate'>{metadata.label}</span>
+    </span>
   )
 }
 
@@ -179,29 +196,9 @@ function isCoreTrigger(trigger: string): trigger is CoreTriggerType {
   return (CORE_TRIGGER_TYPES as readonly string[]).includes(trigger)
 }
 
-interface LogWithDuration {
-  totalDurationMs?: number | string
-  duration?: number | string
-}
-
-/**
- * Parse duration from various log data formats.
- * Handles both numeric and string duration values.
- * @param log - Log object containing duration information
- * @returns Duration in milliseconds or null if not available
- */
-export function parseDuration(log: LogWithDuration): number | null {
-  let durationCandidate: number | null = null
-
-  if (typeof log.totalDurationMs === 'number') {
-    durationCandidate = log.totalDurationMs
-  } else if (typeof log.duration === 'number') {
-    durationCandidate = log.duration
-  } else if (typeof log.totalDurationMs === 'string') {
-    durationCandidate = Number.parseInt(String(log.totalDurationMs).replace(/[^0-9]/g, ''), 10)
-  } else if (typeof log.duration === 'string') {
-    durationCandidate = Number.parseInt(String(log.duration).replace(/[^0-9]/g, ''), 10)
-  }
-
-  return Number.isFinite(durationCandidate) ? durationCandidate : null
+/** A summary row's duration string (`"1234ms"`) as milliseconds, or null. */
+export function parseDurationMs(duration: string | null): number | null {
+  if (!duration) return null
+  const ms = Number.parseInt(duration.replace(/[^0-9]/g, ''), 10)
+  return Number.isFinite(ms) ? ms : null
 }
