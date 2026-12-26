@@ -76,7 +76,7 @@ export function SettingsIdentitySection({
                     {logo}
                     <div
                       className={cn(
-                        'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity',
+                        'absolute inset-0 flex items-center justify-center bg-[var(--scrim)] transition-opacity',
                         isUploadingLogo ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       )}
                     >

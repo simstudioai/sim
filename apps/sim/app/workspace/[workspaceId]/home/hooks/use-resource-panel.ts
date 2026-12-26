@@ -227,6 +227,8 @@ export function useResourcePanelController({
     panelFits,
     panelFitsRef,
     chatAreaRef,
+    /** Whether this conversation is the one on screen (a hidden mode's panel is not). */
+    ownsUrl,
     onResourceEvent: handleResourceEvent,
     onDesktopTabEvent: handleDesktopTabEvent,
   }
@@ -359,7 +361,7 @@ export function useChatResourcePanel(
     selectResource: selectResourceFromUser,
     showResource: showResourceFromUser,
     onResourceEvent: onDesktopTabEvent,
-    receivesLinks: ownsUrl,
+    receivesLinks: controller.ownsUrl,
   }
 
   const addResourceFromUser = useCallback(

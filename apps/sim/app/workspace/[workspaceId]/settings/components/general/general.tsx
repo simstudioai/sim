@@ -270,7 +270,7 @@ export function General() {
               />
               <div
                 className={cn(
-                  'absolute inset-0 flex items-center justify-center rounded-full bg-black/50 transition-opacity',
+                  'absolute inset-0 flex items-center justify-center rounded-full bg-[var(--scrim)] transition-opacity',
                   isUploadingProfilePicture ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                 )}
               >
