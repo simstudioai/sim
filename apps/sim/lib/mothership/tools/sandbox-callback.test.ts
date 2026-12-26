@@ -71,9 +71,9 @@ describe('code calling Sim from the sandbox', () => {
     ])
     workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('write')
     permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockImplementation(
-      async (_userId, _workspaceId, _organizationId, { grants }) => ({
+      async (subject) => ({
         ...DEFAULT_PERMISSION_GROUP_CONFIG,
-        hideCopilot: !grants,
+        hideCopilot: !subject.isActing,
       })
     )
 

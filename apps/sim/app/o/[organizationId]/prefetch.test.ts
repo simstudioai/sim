@@ -19,6 +19,7 @@ vi.mock('@/lib/workspaces/list', () => ({
 vi.mock('@/lib/users/queries', () => usersQueriesMock)
 vi.mock('@sim/emcn', () => emcnMock)
 
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { prefetchOrganizationSidebar } from '@/app/o/[organizationId]/prefetch'
 import { userProfileKeys } from '@/hooks/queries/current-user-data'
 import { mothershipChatKeys } from '@/hooks/queries/mothership-chats'
@@ -80,7 +81,7 @@ describe('organization sidebar hydration', () => {
       input: { organizationId: 'route-org', scope: 'active' },
     })
     expect(mockListWorkspacesForViewer).toHaveBeenCalledWith({
-      userId: 'viewer',
+      viewer: authenticatedPerson('viewer'),
       activeOrganizationId: 'active-org',
       scope: 'active',
     })

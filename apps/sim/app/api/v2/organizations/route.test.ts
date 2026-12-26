@@ -42,6 +42,7 @@ import {
 } from '@/lib/api/server/routes/organizations'
 import { InvitationNotPendingError } from '@/lib/invitations/errors'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { POST } from '@/app/api/v2/organizations/[organizationId]/invitations/[invitationId]/resend/route'
 
 const { mockGetInvitationById } = invitationsCoreMockFns
@@ -116,7 +117,10 @@ describe('organization invitation API and MCP', () => {
       expect(payload).toMatchObject({ data: { id: 'invite', organizationId: 'org' } })
       expect(payload.data).not.toHaveProperty('token')
       expect(mocks.resend).toHaveBeenCalledWith(
-        expect.objectContaining({ actorUserId: 'actor', assertedOrganizationId: 'org' })
+        expect.objectContaining({
+          actor: authenticatedPerson('actor'),
+          assertedOrganizationId: 'org',
+        })
       )
     }
   )

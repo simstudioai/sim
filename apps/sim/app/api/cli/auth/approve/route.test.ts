@@ -30,6 +30,7 @@ vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { POST } from '@/app/api/cli/auth/approve/route'
 
 const approve = (request: Parameters<typeof POST>[0]) => POST(request, createRouteContext({}))
@@ -167,7 +168,10 @@ describe('POST /api/cli/auth/approve', () => {
 
       expect(response.status).toBe(403)
       await expect(response.json()).resolves.toEqual({ error: REFUSAL })
-      expect(mockResolvePersonalKeyAccess).toHaveBeenCalledWith('user-1', 'org-1')
+      expect(mockResolvePersonalKeyAccess).toHaveBeenCalledWith(
+        authenticatedPerson('user-1'),
+        'org-1'
+      )
       expect(mockCreateApproval).not.toHaveBeenCalled()
     })
 

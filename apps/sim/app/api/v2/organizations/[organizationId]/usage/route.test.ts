@@ -51,6 +51,7 @@ vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
 
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { decodeCursor, encodeCursor } from '@/app/api/v2/lib/response'
 import {
   GET as getLimit,
@@ -249,7 +250,7 @@ describe('organization credit-limit API', () => {
       expect(response.status).toBe(403)
       expect(
         permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
-      ).toHaveBeenLastCalledWith('org', 'actor', db)
+      ).toHaveBeenLastCalledWith('org', authenticatedPerson('actor'), db)
       expect(mockSetOrgMemberUsageLimit).not.toHaveBeenCalled()
       expect(mockRecordAudit).not.toHaveBeenCalled()
     }

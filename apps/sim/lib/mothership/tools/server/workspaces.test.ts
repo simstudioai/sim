@@ -26,6 +26,7 @@ import { ResourceChanges } from '@/lib/mothership/generated/resources'
 import type { ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
 import { routeExecution } from '@/lib/mothership/tools/server/router'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
+import { authenticatedPerson } from '@/lib/permission-groups/governed-subject'
 import { createOrganizationWorkspace } from '@/lib/workspaces/application/create-organization-workspace'
 import * as policy from '@/lib/workspaces/policy'
 
@@ -37,6 +38,7 @@ const mocks = {
 
 const context: ServerToolContext = {
   userId: 'actor',
+  userIsActing: true,
   organizationId: 'org',
   chatId: 'chat',
   toolCallId: 'call',
@@ -116,14 +118,14 @@ describe('organization workspace creation through the real tool router', () => {
         ]),
       })
       expect(readPolicy).toHaveBeenCalledExactlyOnceWith({
-        userId: 'actor',
+        subject: authenticatedPerson('actor'),
         activeOrganizationId: 'org',
         pinOrganization: true,
       })
       expect(mocks.create).toHaveBeenCalledExactlyOnceWith({
         name: 'Research',
         skipDefaultWorkflow: skipDefaultWorkflow ?? false,
-        userId: 'actor',
+        subject: authenticatedPerson('actor'),
         organizationId: 'org',
         workspaceMode: 'organization',
         billedAccountUserId: 'billing-owner',
