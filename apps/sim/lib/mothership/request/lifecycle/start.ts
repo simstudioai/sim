@@ -423,6 +423,7 @@ export function createSSEStream(params: StreamingOrchestrationParams): ReadableS
                 !publisher.clientDisconnected || (await hasStreamViewer(streamId)),
               executionId,
               runId,
+              controllerToken: publisher.controllerToken,
               simRequestId: requestId,
               otelContext,
               abortSignal: abortController.signal,
