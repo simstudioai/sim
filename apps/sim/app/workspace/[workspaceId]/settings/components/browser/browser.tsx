@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { BROWSER_DATA_KINDS, type BrowserDataKind } from '@sim/browser-protocol'
 import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
 import { Chip, ChipConfirmModal, OverflowText, Switch, toast } from '@sim/emcn'
-import { FolderOpen, Trash } from '@sim/emcn/icons'
+import { Trash } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -78,14 +78,7 @@ export function Browser() {
   const openImport = importParam === '1'
   const showPasswords =
     passwordsSubview.id === PASSWORDS_VIEW || openImport || passwordParam !== null
-  /** `?browserClear=1` (from the Clear browsing data command) opens Clear all; closing drops it. */
-  const [clearParam, setClearParam] = useQueryState('browserClear')
-  const [confirmingRow, setConfirmingRow] = useState<DataRow | 'all' | null>(null)
-  const confirming = confirmingRow ?? (clearParam === '1' ? 'all' : null)
-  const setConfirming = (next: DataRow | 'all' | null) => {
-    setConfirmingRow(next)
-    if (next === null) void setClearParam(null, { history: 'replace' })
-  }
+  const [confirming, setConfirming] = useState<DataRow | 'all' | null>(null)
   const [clearPending, setClearPending] = useState(false)
 
   // A cancelled chooser resolves without preferences, which the hook skips.
@@ -212,7 +205,6 @@ export function Browser() {
           >
             <Chip
               variant='border-shadow'
-              leftIcon={FolderOpen}
               disabled={downloadDirectoryPending}
               onClick={() => void chooseDownloadDirectory()}
             >
@@ -236,7 +228,7 @@ export function Browser() {
               disabled={clearPending}
               onClick={() => setConfirming('all')}
             >
-              Clear all
+              Delete all
             </Chip>
           }
         >
@@ -260,7 +252,7 @@ export function Browser() {
       <ChipConfirmModal
         open={confirming !== null}
         onOpenChange={(open) => !open && setConfirming(null)}
-        title={target ? target.action : 'Clear all browsing data'}
+        title={target ? target.action : 'Delete all browsing data'}
         defaultAction={target?.kind === 'cache' ? 'confirm' : 'dismiss'}
         text={[
           'This ',
@@ -273,7 +265,7 @@ export function Browser() {
           '. Your Sim account and saved passwords are not affected',
         ]}
         confirm={{
-          label: target ? target.action : 'Clear all',
+          label: target ? target.action : 'Delete all',
           pending: clearPending,
           pendingLabel: 'Deleting…',
           onClick: () => void clear(target ? [target.kind] : BROWSER_DATA_KINDS),

@@ -6,6 +6,7 @@ import { Plus, RefreshCw, Search, Upload } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -392,21 +393,16 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
 
   const body = () => {
     if (screen === 'unavailable') {
-      return <EmptyLine>Importing from Glean isn't set up for your organization yet</EmptyLine>
+      return <SettingsList empty="Importing from Glean isn't set up for your organization yet" />
     }
     if (screen === 'off') {
-      const off = (
-        <EmptyLine>
-          Importing from Glean is off
-          {tabs ? ' — turn it on in Setup' : ' — an admin can turn it on'}
-        </EmptyLine>
-      )
+      const off = `Importing from Glean is off${tabs ? ' — turn it on in Setup' : ' — an admin can turn it on'}`
       return account ? (
         <SettingsSection label='Your import' actions={account}>
-          {off}
+          <EmptyLine>{off}</EmptyLine>
         </SettingsSection>
       ) : (
-        off
+        <SettingsList empty={off} />
       )
     }
     if (screen === 'connect' || screen === 'start') {

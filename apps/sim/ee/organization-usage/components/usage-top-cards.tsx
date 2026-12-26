@@ -72,9 +72,11 @@ export function UsageTopCards({
         dimension='model'
         title='Top models'
         actions={
-          <Chip leftIcon={Eye} onClick={() => onViewAll('model')}>
-            View all
-          </Chip>
+          models.data?.rows.length ? (
+            <Chip leftIcon={Eye} onClick={() => onViewAll('model')}>
+              View all
+            </Chip>
+          ) : undefined
         }
         breakdown={
           models.data
@@ -90,9 +92,11 @@ export function UsageTopCards({
         dimension='member'
         title='Top members'
         actions={
-          <Chip leftIcon={Eye} onClick={() => onViewAll('member')}>
-            View all
-          </Chip>
+          overview?.members.rows.length ? (
+            <Chip leftIcon={Eye} onClick={() => onViewAll('member')}>
+              View all
+            </Chip>
+          ) : undefined
         }
         breakdown={overview?.members}
         error={overviewError}

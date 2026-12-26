@@ -165,7 +165,6 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
             existingProvider={selectedProvider}
             active={tab === 'sign-in'}
             tabs={tabs}
-            onOpenDomains={() => void setParams({ tab: 'domains' })}
             onSaved={providerView.showCreated}
             onBack={providerList.length > 0 ? showList : undefined}
             onDelete={

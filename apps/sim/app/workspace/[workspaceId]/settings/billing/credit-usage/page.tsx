@@ -37,7 +37,7 @@ export default async function CreditUsagePage({ params }: CreditUsagePageProps) 
 
   return (
     <Suspense fallback={<CreditUsageLoading />}>
-      <CreditUsageView backHref={`/workspace/${workspaceId}/settings/billing`} />
+      <CreditUsageView />
     </Suspense>
   )
 }

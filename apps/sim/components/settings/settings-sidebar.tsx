@@ -13,7 +13,7 @@ import {
   SimWordmark,
   useScrollEdges,
 } from '@sim/emcn'
-import { ChevronLeft } from '@sim/emcn/icons'
+import { ArrowLeft } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import {
   SETTINGS_PLANE_CHROME,
@@ -126,7 +126,7 @@ export function SettingsSidebar<SectionKey extends string>({
           <SidebarTooltip label='Back' enabled={showCollapsedTooltips}>
             <Chip
               fullWidth
-              leftIcon={ChevronLeft}
+              leftIcon={ArrowLeft}
               className={SIDEBAR_RAIL_CHIP_CLASS}
               onClick={() => requestLeave(() => router.push(popSettingsReturnUrl(backHref)))}
             >

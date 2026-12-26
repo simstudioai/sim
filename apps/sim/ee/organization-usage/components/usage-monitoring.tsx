@@ -281,7 +281,7 @@ export function UsageMonitoring({
               ]
             : []),
           {
-            label: 'All events',
+            label: 'Usage events',
             icon: List,
             onSelect: () => router.push(eventsHref),
             onPrefetch: () => router.prefetch(eventsHref),

@@ -167,9 +167,10 @@ export function People({ organizationId }: PeopleProps) {
           query &&
           people &&
           !searchesServer && (
+            // On a narrow bar the aside takes its own row, outset for a chip's inset: undo that.
             <span
               role='status'
-              className='text-sm whitespace-nowrap text-[var(--text-muted)] @max-4xl/options:sr-only'
+              className='text-sm whitespace-nowrap text-[var(--text-muted)] @max-4xl/options:ml-2'
             >
               {matches.length
                 ? countLabel(matches.length, 'person', 'people')

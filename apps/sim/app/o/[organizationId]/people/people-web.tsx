@@ -514,9 +514,9 @@ function createWebView(
         for (let node = 0; node < x.length; node++)
           if (tree.parent[node] === -1 && layout.listed[node]) last = Math.max(last, y[node])
         if ((last - unmanaged.y + 2 * MARGIN) * zoom <= height)
-          return at(x[index] + shift, (unmanaged.y + last) / 2, zoom)
+          return clearOfLeftEdge(at(x[index] + shift, (unmanaged.y + last) / 2, zoom), index, area)
       }
-      return at(x[index] + shift, y[index], zoom)
+      return clearOfLeftEdge(at(x[index] + shift, y[index], zoom), index, area)
     }
     let minX = x[index]
     let maxX = x[index]
@@ -535,6 +535,41 @@ function createWebView(
     if (teamWidth * zoom <= width && teamHeight * zoom <= height)
       return at((minX + maxX) / 2, (y[index] + maxY) / 2, zoom)
     return at(x[index], y[index] + (height / 2 - MARGIN) / zoom, zoom)
+  }
+
+  /**
+   * Moves a camera framed on a list row right by as little as it takes for no one to open cut by the
+   * clear area's left edge, while the framed row still ends inside the area; otherwise leaves it.
+   */
+  function clearOfLeftEdge(target: Camera, index: number, area: Area): Camera {
+    if (!state) return target
+    const { people, layout } = state
+    const { x, y, listed } = layout
+    const { zoom } = target
+    const edge = area.left + OPENING_SIDE
+    const boxes: (readonly [number, number])[] = []
+    let ownRight = Number.NEGATIVE_INFINITY
+    for (let node = 0; node < x.length; node++) {
+      if (Number.isNaN(x[node])) continue
+      const centreY = (y[node] - target.y) * zoom + host.clientHeight / 2
+      if (centreY < area.top || centreY > area.bottom) continue
+      const name = Math.min(WIDTH_MD, nameWidth(people, node))
+      const half = listed[node] ? MARK / 2 : Math.max(MARK / 2, Math.min(WIDTH_SM, name) / 2)
+      const centreX = (x[node] - target.x) * zoom + host.clientWidth / 2
+      const right = centreX + (listed[node] ? half + GAP_ICON + name : half)
+      boxes.push([centreX - half, right])
+      if (node === index) ownRight = right
+    }
+    const room = area.right - OPENING_SIDE - ownRight
+    const cut = (shift: number) =>
+      boxes.some(([left, right]) => left + shift < edge && right + shift > edge)
+    if (!cut(0)) return target
+    const shift = boxes
+      .map(([left]) => edge - left)
+      .filter((candidate) => candidate > 0 && candidate <= room)
+      .sort((a, b) => a - b)
+      .find((candidate) => !cut(candidate))
+    return shift === undefined ? target : { ...target, x: target.x - shift / zoom }
   }
 
   /** Eases the camera to frame someone (or, with -1, the opening); reduced motion jumps there. */

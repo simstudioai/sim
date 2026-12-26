@@ -93,7 +93,9 @@ export function ApiKeys({ scope }: ApiKeysProps) {
   const personalScopes = (apiKeysData?.availableScopes ?? []).filter(
     (keyScope) => generalApiUsable || !isGeneralApiScope(keyScope)
   )
-  const canCreate = isWorkspaceScope ? canManageWorkspaceKeys : personalScopes.length > 0
+  const canCreate = isWorkspaceScope
+    ? canManageWorkspaceKeys && !permissionConfigQuery.isLoading
+    : personalScopes.length > 0
 
   /** An organization member manages personal keys in the organization's Account group. */
   const personalKeysHref =
@@ -115,22 +117,24 @@ export function ApiKeys({ scope }: ApiKeysProps) {
     }
   }
 
-  /** Create appears once the keys have loaded, and only for a viewer who may create one. */
-  const actions: SettingsAction[] =
-    apiKeysData !== undefined && canCreate
-      ? [
-          {
-            label: 'New API key',
-            icon: Plus,
-            variant: 'primary',
-            ...(isWorkspaceScope && {
-              disabled: Boolean(workspacePermissions.editPausedReason),
-              disabledReason: workspacePermissions.editPausedReason,
-            }),
-            onSelect: () => setIsCreateDialogOpen(true),
-          },
-        ]
-      : []
+  /**
+   * Create shows to a viewer who may create a key without waiting for the list, like every
+   * settings page's create; personal keys wait for the account's scopes, which the read returns.
+   */
+  const actions: SettingsAction[] = canCreate
+    ? [
+        {
+          label: 'New API key',
+          icon: Plus,
+          variant: 'primary',
+          ...(isWorkspaceScope && {
+            disabled: Boolean(workspacePermissions.editPausedReason),
+            disabledReason: workspacePermissions.editPausedReason,
+          }),
+          onSelect: () => setIsCreateDialogOpen(true),
+        },
+      ]
+    : []
 
   return (
     <>

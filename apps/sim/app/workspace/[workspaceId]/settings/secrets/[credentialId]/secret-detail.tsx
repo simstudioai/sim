@@ -238,7 +238,11 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
         {loadErrorState}
         <SettingsSection label='Details'>
           <SettingsField label='Key'>
-            <ChipCopyInput value={credential.envKey || ''} copyLabel='Copy key' />
+            <ChipCopyInput
+              value={credential.envKey || ''}
+              copyLabel='Copy key'
+              inputClassName='font-mono'
+            />
           </SettingsField>
           <SettingsField label='Value'>
             <SecretValueField
@@ -271,7 +275,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
             <SettingsRow
               htmlFor='secret-unredacted'
               label='Show value in logs and Chat'
-              description="Anyone who can see this workspace's runs can read the value in logs, Chat, the API, and shared log links"
+              description="Visible to anyone who can see this workspace's runs"
             >
               <Switch
                 id='secret-unredacted'

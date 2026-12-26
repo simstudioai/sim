@@ -333,7 +333,7 @@ export function MCP() {
       }
     } catch (error) {
       logger.error('Failed to refresh MCP server:', error)
-      toastError("Couldn't refresh MCP server", error)
+      toastError("Couldn't refresh MCP connection", error)
     }
   }
 
@@ -405,7 +405,7 @@ export function MCP() {
       onOpenChange={(open) => {
         if (!open) setServerToDeleteId(null)
       }}
-      title={`Delete ${servers.find((s) => s.id === serverToDeleteId)?.name || 'MCP server'}`}
+      title={`Delete ${servers.find((s) => s.id === serverToDeleteId)?.name || 'MCP connection'}`}
       text='Its tools stop working in every workflow that uses them. This cannot be undone'
       confirm={{ label: 'Delete', onClick: confirmDeleteServer }}
     />
@@ -444,7 +444,7 @@ export function MCP() {
         }
       >
         {serversError && (
-          <QueryLoadError query={serversQuery} fallback="Couldn't load MCP servers" />
+          <QueryLoadError query={serversQuery} fallback="Couldn't load MCP connections" />
         )}
         {storedToolsQuery.error && (
           <QueryLoadError
@@ -622,13 +622,13 @@ export function MCP() {
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search servers…',
+          placeholder: 'Search connections…',
         }}
         actions={
-          canEdit && !serversLoading && serversData !== undefined
+          canEdit
             ? [
                 {
-                  label: 'Add server',
+                  label: 'Add connection',
                   icon: Plus,
                   variant: 'primary',
                   ...paused,
@@ -639,10 +639,12 @@ export function MCP() {
         }
       >
         {serversError && (
-          <QueryLoadError query={serversQuery} fallback="Couldn't load MCP servers" />
+          <QueryLoadError query={serversQuery} fallback="Couldn't load MCP connections" />
         )}
         {!serversData || serversLoading ? null : (
-          <SettingsList empty={showNoResults ? 'No matching servers' : 'No MCP servers yet'}>
+          <SettingsList
+            empty={showNoResults ? 'No matching connections' : 'No MCP connections yet'}
+          >
             {filteredServers.map((server) => {
               if (!server?.id) return null
               const tools = toolsByServer[server.id] || []

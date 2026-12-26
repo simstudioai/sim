@@ -23,7 +23,7 @@ export const GENERIC_SECRETS_SOURCE_TYPE = 'generic-secrets'
  * as the other rows on their Connect page.
  */
 export function genericSecretSourceDetail(mode: SecretSourceMode, admin: boolean) {
-  if (admin) return mode === 'organization' ? 'Organization' : 'Member'
+  if (admin) return mode === 'organization' ? 'Organization secrets' : 'Member secrets'
   return mode === 'organization' ? 'Organization managed' : 'Personal'
 }
 

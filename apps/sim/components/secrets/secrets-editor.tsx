@@ -1,12 +1,21 @@
 'use client'
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ChipInput, cn, EmptyLine, type MenuAction, RowActionsMenu, toast } from '@sim/emcn'
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import {
+  ChipInput,
+  cn,
+  EmptyLine,
+  type MenuAction,
+  RowActionsMenu,
+  SearchField,
+  toast,
+} from '@sim/emcn'
 import { Eye } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatCount } from '@sim/utils/formatting'
 import { countPasteRows } from '@sim/utils/paste'
 import { useRouter } from 'next/navigation'
+import { DetailsPage } from '@/components/details-header/details-header'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -365,9 +374,17 @@ export interface SecretRowAccess {
   detailsHref?: string
 }
 
+/** The subject row of a member's own Generic secrets page, a details page under Connect. */
+export interface SecretsDetailsSubject {
+  leading: ReactNode
+  detail: string
+}
+
 interface SecretsEditorProps {
   /** Where Back goes; set, the editor is its own page titled Generic secrets. */
   backHref?: string
+  /** With `backHref`, lays the page out as an integration's details page instead of settings. */
+  details?: SecretsDetailsSubject
   sectionLabel: string
   variables?: Record<string, string>
   canCreate: boolean
@@ -384,6 +401,7 @@ interface SecretsEditorProps {
 
 export function SecretsEditor({
   backHref,
+  details,
   sectionLabel,
   variables,
   canCreate: canCreateWorkspaceSecret,
@@ -958,6 +976,116 @@ export function SecretsEditor({
     )
   }
 
+  const actions = saveDiscardActions({
+    dirty: hasChanges,
+    saving: isListSaving,
+    onSave: handleSave,
+    onDiscard: resetToSaved,
+    saveDisabled: !isLoaded || hasConflicts || hasInvalidKeys || hasIncompleteRows,
+    saveTooltip: hasConflicts
+      ? 'Resolve all conflicts before saving'
+      : hasInvalidKeys
+        ? 'Fix invalid secret names before saving'
+        : hasIncompleteRows
+          ? 'Enter both a name and value for each secret'
+          : undefined,
+  })
+  const searchPlaceholder = 'Search secrets…'
+  const content = isLoaded && (
+    <>
+      {(!searchTerm.trim() ||
+        filteredWorkspaceEntries.length > 0 ||
+        filteredNewWorkspaceRows.length > 0) && (
+        <SettingsSection label={details ? undefined : sectionLabel}>
+          <div className={GRID_COLS}>
+            {(searchTerm.trim() ? filteredWorkspaceEntries : Object.entries(workspaceVars)).map(
+              ([key, value]) => {
+                const access = rowAccess?.get(key)
+                const canEditRow = canCreateWorkspaceSecret && (access?.canEdit ?? true)
+                const canRevealRow = access?.canReveal ?? true
+                return (
+                  <WorkspaceVariableRow
+                    key={key}
+                    envKey={key}
+                    value={value}
+                    renamingKey={renamingKey}
+                    pendingKeyValue={pendingKeyValue}
+                    hasCredential={Boolean(access?.detailsHref)}
+                    canEdit={canEditRow}
+                    canReveal={canRevealRow}
+                    canRename={canCreateWorkspaceSecret && canEditRow}
+                    onRenameStart={setRenamingKey}
+                    onPendingKeyChange={setPendingKeyValue}
+                    onRenameEnd={handleWorkspaceKeyRename}
+                    onValueChange={handleWorkspaceValueChange}
+                    onDelete={handleDeleteWorkspaceVar}
+                    onViewDetails={access?.detailsHref ? handleViewDetails : undefined}
+                  />
+                )
+              }
+            )}
+            {canCreateWorkspaceSecret &&
+              (searchTerm.trim()
+                ? filteredNewWorkspaceRows
+                : newWorkspaceRows.map((row, index) => ({ row, originalIndex: index }))
+              ).map(({ row, originalIndex }) => (
+                <NewWorkspaceVariableRow
+                  key={row.id || originalIndex}
+                  envVar={row}
+                  index={originalIndex}
+                  onUpdate={updateNewWorkspaceRow}
+                  onPaste={handleWorkspacePaste}
+                />
+              ))}
+          </div>
+        </SettingsSection>
+      )}
+
+      {personal && (!searchTerm.trim() || filteredEnvVars.length > 0) && (
+        <SettingsSection label='Personal'>
+          <div className={GRID_COLS}>
+            {filteredEnvVars.map(({ envVar, originalIndex }) => (
+              <div key={envVar.id || originalIndex} className='contents'>
+                {renderEnvVarRow(envVar, originalIndex)}
+              </div>
+            ))}
+          </div>
+        </SettingsSection>
+      )}
+      {searchTerm.trim() &&
+        filteredEnvVars.length === 0 &&
+        filteredWorkspaceEntries.length === 0 &&
+        filteredNewWorkspaceRows.length === 0 &&
+        (envVars.length > 0 ||
+          Object.keys(workspaceVars).length > 0 ||
+          newWorkspaceRows.length > 0) && <EmptyLine>No matching secrets</EmptyLine>}
+    </>
+  )
+
+  if (backHref && details) {
+    return (
+      <>
+        <AutofillDecoy />
+        <DetailsPage
+          backHref={backHref}
+          onBack={(event) => {
+            event.preventDefault()
+            guard.guardBack(() => router.push(backHref))
+          }}
+          subject={{ title: 'Generic secrets', ...details, actions }}
+          scrollRef={scrollContainerRef}
+        >
+          <SearchField
+            value={searchTerm}
+            onChange={setSearchTerm}
+            placeholder={searchPlaceholder}
+          />
+          {content}
+        </DetailsPage>
+      </>
+    )
+  }
+
   return (
     <>
       <AutofillDecoy />
@@ -973,94 +1101,11 @@ export function SecretsEditor({
         search={{
           value: searchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search secrets…',
+          placeholder: searchPlaceholder,
         }}
-        actions={saveDiscardActions({
-          dirty: hasChanges,
-          saving: isListSaving,
-          onSave: handleSave,
-          onDiscard: resetToSaved,
-          saveDisabled: !isLoaded || hasConflicts || hasInvalidKeys || hasIncompleteRows,
-          saveTooltip: hasConflicts
-            ? 'Resolve all conflicts before saving'
-            : hasInvalidKeys
-              ? 'Fix invalid secret names before saving'
-              : hasIncompleteRows
-                ? 'Enter both a name and value for each secret'
-                : undefined,
-        })}
+        actions={actions}
       >
-        {isLoaded && (
-          <>
-            {(!searchTerm.trim() ||
-              filteredWorkspaceEntries.length > 0 ||
-              filteredNewWorkspaceRows.length > 0) && (
-              <SettingsSection label={sectionLabel}>
-                <div className={GRID_COLS}>
-                  {(searchTerm.trim()
-                    ? filteredWorkspaceEntries
-                    : Object.entries(workspaceVars)
-                  ).map(([key, value]) => {
-                    const access = rowAccess?.get(key)
-                    const canEditRow = canCreateWorkspaceSecret && (access?.canEdit ?? true)
-                    const canRevealRow = access?.canReveal ?? true
-                    return (
-                      <WorkspaceVariableRow
-                        key={key}
-                        envKey={key}
-                        value={value}
-                        renamingKey={renamingKey}
-                        pendingKeyValue={pendingKeyValue}
-                        hasCredential={Boolean(access?.detailsHref)}
-                        canEdit={canEditRow}
-                        canReveal={canRevealRow}
-                        canRename={canCreateWorkspaceSecret && canEditRow}
-                        onRenameStart={setRenamingKey}
-                        onPendingKeyChange={setPendingKeyValue}
-                        onRenameEnd={handleWorkspaceKeyRename}
-                        onValueChange={handleWorkspaceValueChange}
-                        onDelete={handleDeleteWorkspaceVar}
-                        onViewDetails={access?.detailsHref ? handleViewDetails : undefined}
-                      />
-                    )
-                  })}
-                  {canCreateWorkspaceSecret &&
-                    (searchTerm.trim()
-                      ? filteredNewWorkspaceRows
-                      : newWorkspaceRows.map((row, index) => ({ row, originalIndex: index }))
-                    ).map(({ row, originalIndex }) => (
-                      <NewWorkspaceVariableRow
-                        key={row.id || originalIndex}
-                        envVar={row}
-                        index={originalIndex}
-                        onUpdate={updateNewWorkspaceRow}
-                        onPaste={handleWorkspacePaste}
-                      />
-                    ))}
-                </div>
-              </SettingsSection>
-            )}
-
-            {personal && (!searchTerm.trim() || filteredEnvVars.length > 0) && (
-              <SettingsSection label='Personal'>
-                <div className={GRID_COLS}>
-                  {filteredEnvVars.map(({ envVar, originalIndex }) => (
-                    <div key={envVar.id || originalIndex} className='contents'>
-                      {renderEnvVarRow(envVar, originalIndex)}
-                    </div>
-                  ))}
-                </div>
-              </SettingsSection>
-            )}
-            {searchTerm.trim() &&
-              filteredEnvVars.length === 0 &&
-              filteredWorkspaceEntries.length === 0 &&
-              filteredNewWorkspaceRows.length === 0 &&
-              (envVars.length > 0 ||
-                Object.keys(workspaceVars).length > 0 ||
-                newWorkspaceRows.length > 0) && <EmptyLine>No matching secrets</EmptyLine>}
-          </>
-        )}
+        {content}
       </SettingsPanel>
     </>
   )

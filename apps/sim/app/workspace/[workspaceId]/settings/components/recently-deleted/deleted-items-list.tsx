@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentProps } from 'react'
-import { ActivityRow, ChipTabs, cn, EmptyLine } from '@sim/emcn'
+import { ActivityRow, ChipTabs, cn } from '@sim/emcn'
 import { Undo } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { ResourceLoadError } from '@/components/resource-states'
@@ -195,11 +195,9 @@ export function DeletedItemsList({
           onRetry={onRetry}
         />
       ) : null}
-      {loadBlocked || (isLoading && items.length === 0) ? null : showNoResults ? (
-        <EmptyLine>{`No matching ${noun}`}</EmptyLine>
-      ) : (
+      {loadBlocked || (isLoading && items.length === 0) ? null : (
         <div className={cn(isPlaceholderData && 'opacity-50 transition-opacity')}>
-          <SettingsList empty={`No deleted ${noun} yet`}>
+          <SettingsList empty={showNoResults ? `No matching ${noun}` : `No deleted ${noun} yet`}>
             {items.map((resource) => {
               const isRestoring = restoringIds.has(resource.id)
               const isRestored = restoredIds.has(resource.id)
@@ -208,9 +206,14 @@ export function DeletedItemsList({
               const shared = {
                 leading: <ResourceIcon resource={resource} />,
                 title: resource.name,
-                detail: resource.deletedAt
-                  ? `${TYPE_LABEL[resource.type]} \u00b7 Deleted ${formatDate(resource.deletedAt)}`
-                  : TYPE_LABEL[resource.type],
+                /** The type names the row only where the page lists more than one. */
+                detail:
+                  [
+                    tabs ? TYPE_LABEL[resource.type] : null,
+                    resource.deletedAt ? `Deleted ${formatDate(resource.deletedAt)}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' \u00b7 ') || undefined,
               }
 
               if (restorable && isRestored && !isRestoring)
