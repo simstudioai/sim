@@ -2,12 +2,14 @@ import { createLogger } from '@sim/logger'
 import { z } from 'zod'
 import { listMyActivityInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
+import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import { activityCitationId } from '@/lib/knowledge/search/citation'
 import {
   executeCopilotOrganizationKnowledgeUseCase,
   messageForCopilotKnowledgeError,
 } from '@/lib/mothership/application/execute-knowledge-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
+import { attributeKnowledgeFailure } from '@/lib/mothership/tools/server/knowledge/failure'
 
 const logger = createLogger('ListMyActivityTool')
 
@@ -64,7 +66,9 @@ export const listMyActivityServerTool: BaseServerTool = {
           success: false,
           message: getValidationErrorMessage(error, 'Invalid activity arguments'),
         }
-      logger.error('Activity listing failed', { error })
+      logFailureOnce(logger, 'Activity listing failed', attributeKnowledgeFailure(error), {
+        metadata: { error },
+      })
       return { success: false, message: messageForCopilotKnowledgeError(error) }
     }
   },

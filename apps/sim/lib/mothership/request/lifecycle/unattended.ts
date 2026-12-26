@@ -131,7 +131,7 @@ export async function startUnattendedTurn(
       runController: { id: admission.run.id, token: lease.value },
     }
     const stream = createSSEStream({
-      requestPayload: request,
+      requestPayload: { ...request, effort: admission.effort },
       admittedRun: admission.run,
       userId,
       streamId: messageId,

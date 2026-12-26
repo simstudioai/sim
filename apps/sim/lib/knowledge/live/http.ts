@@ -78,6 +78,20 @@ export class NativeRefusal extends NativeSearchError {
   }
 }
 
+/**
+ * Google's refusal to export or download a file whose owner, shared drive or data-loss policy
+ * disabled downloading for this user, with the provider's HTTP status when Google itself refused.
+ */
+export function googleDownloadRefusal(httpStatus?: number): NativeSearchError {
+  return new NativeSearchError(
+    'unavailable',
+    'The file owner has disabled downloading for viewers. Open the source.',
+    undefined,
+    httpStatus,
+    'provider_policy'
+  )
+}
+
 /** Provider requests one native search may make, including discovery and verification. */
 export const NATIVE_SEARCH_REQUEST_BUDGET = 30
 /**
@@ -129,10 +143,25 @@ export function createNativeClient(input: {
   requestBudget?: number
 }): NativeClient {
   let requests = 0
+  const budget = input.requestBudget ?? NATIVE_SEARCH_REQUEST_BUDGET
+  const charge = () => {
+    if (++requests > budget)
+      throw new NativeSearchError(
+        'unavailable',
+        'Request budget reached. Narrow the query.',
+        undefined,
+        undefined,
+        'request_budget_exceeded'
+      )
+  }
   async function request<T>(
     path: string,
     options:
-      | (NativeRequestOptions & { query?: Record<string, string | string[]>; body?: unknown })
+      | (NativeRequestOptions & {
+          query?: Record<string, string | string[]>
+          body?: unknown
+          uncharged?: boolean
+        })
       | undefined,
     read: (response: Awaited<ReturnType<typeof secureFetchWithValidation>>) => Promise<T>
   ) {
@@ -141,14 +170,7 @@ export function createNativeClient(input: {
       { transport: 'native_http', method: options?.body ? 'POST' : 'GET' },
       async (record) => {
         signal.throwIfAborted()
-        if (++requests > (input.requestBudget ?? NATIVE_SEARCH_REQUEST_BUDGET))
-          throw new NativeSearchError(
-            'unavailable',
-            'Request budget reached. Narrow the query.',
-            undefined,
-            undefined,
-            'request_budget_exceeded'
-          )
+        if (!options?.uncharged) charge()
         const url = new URL(input.origin)
         const service = options?.service ? NATIVE_SERVICES[options.service] : undefined
         if (service) {
@@ -237,14 +259,7 @@ export function createNativeClient(input: {
               'provider_rate_limited'
             )
           }
-          if (downloadRestricted)
-            throw new NativeSearchError(
-              'unavailable',
-              'The file owner has disabled downloading for viewers. Open the source.',
-              undefined,
-              response.status,
-              'provider_policy'
-            )
+          if (downloadRestricted) throw googleDownloadRefusal(response.status)
           if (response.status === 401 || response.status === 403)
             throw new NativeSearchError(
               'reconnect',
@@ -271,6 +286,8 @@ export function createNativeClient(input: {
     )
   }
   return withJsonMemo({
+    charge,
+    remaining: () => Math.max(0, budget - requests),
     async json(path, options) {
       return request(path, options, (response) => response.json())
     },
@@ -298,6 +315,8 @@ export function createNativeClient(input: {
 export function withRequestSignal(client: NativeClient, signal: AbortSignal): NativeClient {
   const scoped = (own?: AbortSignal) => (own ? AbortSignal.any([own, signal]) : signal)
   return {
+    ...(client.charge ? { charge: client.charge } : {}),
+    ...(client.remaining ? { remaining: client.remaining } : {}),
     json: (path, options) =>
       client.json(
         path,

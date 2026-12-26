@@ -1,8 +1,8 @@
 import type { AssistantActionBinding } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage, toError } from '@sim/utils/errors'
 import { prepareOrganizationAssistantAction } from '@/lib/assistant-actions/application/admission'
 import { resolveAssistantActionBinding } from '@/lib/assistant-actions/binding'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { withinDeadline } from '@/lib/core/utils/deadline'
 import { ringDesktopInbox } from '@/lib/desktop/executor/doorbell'
@@ -424,7 +424,7 @@ export async function prePersistClientExecutableToolCall(
       execContext.resolvedSecretTraceRegistry.markIncomplete('client-tool-seal-failed')
       logger.warn('Failed to seal client tool provenance', {
         toolCallId: data.toolCallId,
-        error: getErrorMessage(error),
+        error: getSafeErrorDiagnostics(error),
       })
     }
   }
@@ -472,7 +472,7 @@ export async function prePersistClientExecutableToolCall(
     logger.warn('Failed to pre-persist async tool row before forwarding call frame', {
       toolCallId: data.toolCallId,
       toolName: data.toolName,
-      error: getErrorMessage(err),
+      error: getSafeErrorDiagnostics(err),
     })
   })
   if (assistantRefusal && execContext) {
@@ -544,6 +544,8 @@ export async function handleToolEvent(
     return
   }
 
+  if (!parentToolCallId && !context.answerBreaks.has(event.payload.toolCallId))
+    context.answerBreaks.set(event.payload.toolCallId, context.accumulatedContent.length)
   if (!parentToolCallId && !event.payload.replay) {
     context.sawMainToolCall = true
     context.finalAssistantContent = ''
@@ -675,7 +677,7 @@ async function adoptRecordedToolDeadline(toolCall: ToolCallState): Promise<void>
   } catch (error) {
     logger.warn('Could not read a tool call deadline; treating it as spent', {
       toolCallId: toolCall.id,
-      error: getErrorMessage(error),
+      error: getSafeErrorDiagnostics(error),
     })
     toolCall.deadlineAt = Date.now()
   }
@@ -1009,7 +1011,7 @@ async function dispatchToolExecution(
       logger.error(`Parallel ${scopeLabel}tool execution failed`, {
         toolCallId,
         toolName,
-        error: toError(err).message,
+        error: getSafeErrorDiagnostics(err),
       })
       return errorCompletion('Tool execution failed')
     })
@@ -1294,7 +1296,7 @@ async function dispatchToolExecution(
         toolCallId,
         toolName,
         durationMs: Date.now() - waitStartedAt,
-        error: toError(err).message,
+        error: getSafeErrorDiagnostics(err),
       })
       return errorCompletion('Tool wait failed')
     })

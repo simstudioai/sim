@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { createServiceAccountCredentialUseCase } from '@/lib/credentials/application/service-account'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { executeCopilotCredentialUseCase } from '@/lib/mothership/application/execute-credential-use-case'
@@ -42,7 +43,7 @@ export const executeConnectSlackBot: ToolHandler = async (params, context) => {
       },
     }
   } catch (error) {
-    logger.error('Slack bot connection failed', { error })
+    logger.error('Slack bot connection failed', { error: getSafeErrorDiagnostics(error) })
     return {
       success: false,
       error: messageForCopilotApplicationError(error, 'Could not connect Slack bot'),

@@ -65,13 +65,14 @@ export const prepareTaskWake = defineAuthorizedChatUseCase({
   },
 })
 
-const readWakeMode = defineAuthorizedChatUseCase({
+const readWakeChat = defineAuthorizedChatUseCase({
   ...wakeDefinition,
   async execute({ context }) {
-    return context.mode
+    return { mode: context.mode, effort: context.effort }
   },
 })
 
+/** Rechecks the wake's access and reads the conversation mode and effort pick its turn runs with. */
 export async function authorizeTaskWake(input: Parameters<typeof prepareTaskWake.execute>[0]) {
-  return readWakeMode.execute(input)
+  return readWakeChat.execute(input)
 }

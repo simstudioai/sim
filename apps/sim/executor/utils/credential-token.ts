@@ -36,8 +36,8 @@ export interface ResolveExecutorCredentialTokenParams {
   impersonateEmail?: string
   /** Asserts the acting user alongside the credential lookup, mirroring the HTTP surface. */
   enforceCredentialAccess?: boolean
-  /** Chat's own tool call (`canChatUseCredential`). */
-  viaChat?: boolean
+  /** Applies the direct-use rule (`canUseCredentialDirectly`): Chat's and the tool API's calls. */
+  direct?: boolean
   /** Proves managed-credential delegations in-process when the run carries one. */
   executorDelegationOrigin?: ExecutorDelegationOrigin
   /**
@@ -127,7 +127,7 @@ export async function resolveExecutorCredentialToken(
     scopes: params.scopes,
     impersonateEmail: params.impersonateEmail,
     callerUserId: userId && params.enforceCredentialAccess ? userId : undefined,
-    viaChat: params.viaChat,
+    direct: params.direct,
     userId,
     auditAttribution: params.auditContext && resolveToolCallAuditAttribution(params.auditContext),
     resolveManagedPrincipal,

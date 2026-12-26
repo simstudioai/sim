@@ -494,6 +494,30 @@ describe('search authority and completeness', () => {
     expect(result.stderr).toContain('broken')
   })
 
+  it('succeeds with the matches it found when another file cannot be read', async () => {
+    const runtime = runtimeWith({
+      '/api/v2/files': {
+        data: [
+          { id: 'broken', name: 'broken.txt' },
+          { id: 'notes', name: 'notes.txt' },
+        ],
+        nextCursor: null,
+      },
+      '/api/v2/files/notes/text': { data: { text: 'needle', degraded: false } },
+    })
+    const found = await runEngine('grep', ['needle'], runtime, { scope: 'files' })
+    expect(found.exitCode).toBe(0)
+    expect(found.stdout).toBe('files/notes.txt (notes):1: needle')
+    expect(found.stderr).toContain('Could not read text from 1 file.')
+    expect(found.stderr).toContain('files/broken.txt (broken): could not read text')
+
+    const missing = await runEngine('grep', ['absent'], runtime, { scope: 'files' })
+    expect(missing.exitCode).toBe(1)
+    expect(missing.stderr).toMatch(/^Search incomplete \(1 issue\)/)
+    const counted = await runEngine('grep', ['needle'], runtime, { scope: 'files', count: true })
+    expect(counted).toMatchObject({ exitCode: 1, stdout: '1 (files=1)' })
+  })
+
   it('skips files with no text extractor without fetching them or failing the search', async () => {
     const requested: string[] = []
     const result = await runEngine(
@@ -609,7 +633,7 @@ describe('search authority and completeness', () => {
     expect(result).toMatchObject({ exitCode: 0, stdout: '1 (files=1)' })
   })
 
-  it('reports truncated extraction even when a returned prefix has a match', async () => {
+  it("returns a truncated prefix's matches with the truncation on stderr", async () => {
     const result = await runEngine(
       'grep',
       ['needle'],
@@ -620,7 +644,7 @@ describe('search authority and completeness', () => {
       { scope: 'files' }
     )
     expect(result.stdout).toContain('needle')
-    expect(result.exitCode).toBe(1)
+    expect(result.exitCode).toBe(0)
     expect(result.stderr).toMatch(/truncated|incomplete/i)
   })
 

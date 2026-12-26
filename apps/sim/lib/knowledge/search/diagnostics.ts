@@ -1,8 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { isRecordLike, toRecord } from '@sim/utils/object'
-import { compareStrings } from '@sim/utils/string'
+import { toRecord } from '@sim/utils/object'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type {
   GitLabSearchKind,
@@ -274,6 +273,8 @@ type SearchProviderSignal =
   | 'gitlab.rows_granted'
   /** Of those, rows the viewer may see: no confidential or source-filtered issues. Group searches only. */
   | 'gitlab.rows_visible'
+  /** Rows a GitLab page took beyond a collection's share, from rows its search already fetched and checked. */
+  | 'gitlab.rows_filled'
   /** Rows a GitLab session's page returned, before the search verifies them. */
   | 'gitlab.rows_page'
   /** Group sources a combined GitLab search covered. */
@@ -412,37 +413,6 @@ interface ProviderTrace {
   requestCount: number
   failedRequestCount: number
   signals: Partial<Record<SearchProviderSignal, number>>
-  responseShapes: ProviderResponseShape[]
-}
-
-const MAX_RESPONSE_SHAPES = 4
-
-/**
- * Key names of one provider search response, never its values. Temporary diagnostic, removed once
- * Zoom's undocumented `search_meetings` shape is known (SIM-2003).
- */
-interface ProviderResponseShape {
-  queryIndex?: number
-  /** The allowed envelope keys the response had. */
-  envelopeKeys: string[]
-  rowCount: number
-  /** The allowed row keys any row had. */
-  rowKeys: string[]
-  /** Distinct keys outside the allowed names, counted and never named. */
-  droppedKeyCount: number
-  /** Allowed row keys that held an `https://` string: `true` when none of those strings had `pwd=`. */
-  linkKeys: Record<string, boolean>
-  /** Whether any row had each category the caller expects. */
-  knownCategories: Record<string, boolean>
-  /** Rows whose category is none of the expected ones. */
-  otherCategoryCount: number
-}
-
-/** The allowed keys among `keys`, sorted, and how many distinct others there were. */
-function allowedKeys(keys: Iterable<string>, allowed: readonly string[]) {
-  const seen = new Set(keys)
-  const kept = allowed.filter((key) => seen.has(key)).sort(compareStrings)
-  return { kept, dropped: seen.size - kept.length }
 }
 
 /**
@@ -563,7 +533,6 @@ export async function withSearchProviderDiagnostics<T>(
     requestCount: 0,
     failedRequestCount: 0,
     signals: {},
-    responseShapes: [],
   }
   return providers.run(provider, async () => {
     let failure: ReturnType<typeof describeFailure> | undefined
@@ -594,7 +563,6 @@ export async function withSearchProviderDiagnostics<T>(
         pendingRequestCount: provider.pendingRequestCount,
         omittedRequestCount: provider.requestCount - provider.requests.length,
         ...(Object.keys(provider.signals).length ? { signals: provider.signals } : {}),
-        ...(provider.responseShapes.length ? { responseShapes: provider.responseShapes } : {}),
       })
     }
   })
@@ -612,55 +580,6 @@ export function recordSearchProviderResult(result: ProviderResult, error?: unkno
 export function recordSearchProviderSignal(signal: SearchProviderSignal, count = 1): void {
   const provider = providers.getStore()
   if (provider) provider.signals[signal] = (provider.signals[signal] ?? 0) + count
-}
-
-/**
- * Records which of the allowed key names a search response and its rows had, once per call, on the
- * provider summary. Only names from the caller's fixed lists are ever logged, never values: whether
- * an allowed key held a password-free `https://` link, and which of `knownCategories` appeared
- * under `categoryKey`. Temporary (SIM-2003).
- */
-export function recordSearchProviderResponseShape(
-  envelope: Record<string, unknown>,
-  rows: readonly unknown[],
-  shape: {
-    envelopeKeys: readonly string[]
-    rowKeys: readonly string[]
-    categoryKey: string
-    knownCategories: readonly string[]
-  }
-): void {
-  const provider = providers.getStore()
-  if (!provider || provider.responseShapes.length >= MAX_RESPONSE_SHAPES) return
-  const records = rows.slice(0, 300).filter(isRecordLike)
-  const envelopeKeys = allowedKeys(Object.keys(envelope), shape.envelopeKeys)
-  const rowKeys = allowedKeys(
-    records.flatMap((row) => Object.keys(row)),
-    shape.rowKeys
-  )
-  const linkKeys: Record<string, boolean> = {}
-  for (const row of records)
-    for (const key of shape.rowKeys) {
-      const value = row[key]
-      if (typeof value === 'string' && value.startsWith('https://'))
-        linkKeys[key] = (linkKeys[key] ?? true) && !value.includes('pwd=')
-    }
-  const categories = records.map((row) => row[shape.categoryKey])
-  const queryIndex = currentQueries.getStore()
-  provider.responseShapes.push({
-    ...(queryIndex === undefined ? {} : { queryIndex }),
-    envelopeKeys: envelopeKeys.kept,
-    rowCount: rows.length,
-    rowKeys: rowKeys.kept,
-    droppedKeyCount: envelopeKeys.dropped + rowKeys.dropped,
-    linkKeys,
-    knownCategories: Object.fromEntries(
-      shape.knownCategories.map((known) => [known, categories.includes(known)])
-    ),
-    otherCategoryCount: categories.filter(
-      (category) => typeof category !== 'string' || !shape.knownCategories.includes(category)
-    ).length,
-  })
 }
 
 /** Native query ordinals distinguish parallel requests without retaining their query text. */

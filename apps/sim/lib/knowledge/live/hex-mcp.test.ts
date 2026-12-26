@@ -1,3 +1,4 @@
+import { createDeferred } from '@sim/testing'
 import { toRecord } from '@sim/utils/object'
 import { describe, expect, it } from 'vitest'
 import { readHexMcp, searchHexMcp } from '@/lib/knowledge/live/hex-mcp'
@@ -188,6 +189,27 @@ describe('Hex source retrieval', () => {
       } else await expect(result).rejects.toBe(error)
     }
   )
+
+  it('sends the workspace and project search together, and still refuses a search from another workspace', async () => {
+    const identity = createDeferred<unknown>()
+    const search = createDeferred<unknown>()
+    const started: string[] = []
+    const result = searchHexMcp(
+      {
+        serverUrl: 'https://app.hex.tech/mcp',
+        call(name) {
+          started.push(name)
+          return name === 'get_me' ? identity.promise : search.promise
+        },
+      },
+      { query: 'deployment', limit: 10, scopes: [] }
+    )
+    await Promise.resolve()
+    expect(started).toEqual(['get_me', 'search_projects'])
+    search.resolve({ orgId: WORKSPACE, baseUrl: 'https://app.hex.tech', projects: [] })
+    identity.resolve({ org: { id: OTHER } })
+    await expect(result).rejects.toThrow(/unsupported search response or a different workspace/)
+  })
 
   it.each(['', '*'])('refuses unbounded search terms', async (query) => {
     await expect(searchHexMcp(client(), { query, limit: 10, scopes: [] })).rejects.toThrow()

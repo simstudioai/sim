@@ -1,17 +1,28 @@
+import { flushAuditRollups } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { account, credential, credentialMember, permissions, user, workspace } from '@sim/db/schema'
+import {
+  account,
+  auditLog,
+  credential,
+  credentialMember,
+  permissions,
+  user,
+  workspace,
+} from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import {
   createDelegatedPrincipal,
+  createOAuthAccessTokenPrincipal,
+  createPersonalApiKeyPrincipal,
   createSessionPrincipal,
 } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   authorizeCredentialUseForAuth,
-  CHAT_CREDENTIAL_NOT_SHARED,
+  NOT_A_CONNECTION_MEMBER,
 } from '@/lib/auth/credential-access'
 import { listCredentialsVisibleTo } from '@/lib/credentials/application/list-workspace-credentials'
 import { getAccessibleOAuthCredentials } from '@/lib/credentials/environment'
@@ -23,12 +34,14 @@ import { SelectorConnectionUnavailableError } from '@/lib/selectors/server/error
 import { createSelectorProtectedValues } from '@/lib/selectors/server/protected-values'
 import { TOOL_EXECUTION_DELEGATION_AUDIENCE } from '@/lib/tool-execution/application/authorization'
 import { executeToolForCaller } from '@/lib/tool-execution/application/execute-tool'
+import { resolveExecutorCredentialToken } from '@/executor/utils/credential-token'
 import { executeTool } from '@/tools'
 
 /**
- * Chat uses a person's OAuth connection only for its credential members: a workspace admin's
- * derived credential admin role manages the connection but does not let Chat act through it.
- * Everything outside Chat, and every non-OAuth credential, keeps the derived admin rule.
+ * A person's OAuth connection is used directly only by its credential members: a tool or model call
+ * outside a workflow (from Chat or the tool API), and Chat browsing, listing or connecting it. A
+ * workspace admin's derived credential admin role manages the connection but does not let them act
+ * through it there. Workflows, other setup, and every non-OAuth credential keep the admin rule.
  */
 const ownerId = generateId()
 const adminId = generateId()
@@ -41,11 +54,15 @@ const serviceAccountCredentialId = generateId()
 
 const chatPrincipal = (userId: string) =>
   createDelegatedPrincipal({ subjectUserId: userId, workspaceId })
+const aiClientPrincipal = (userId: string) =>
+  createOAuthAccessTokenPrincipal({ userId, tokenId: generateId() })
+const apiKeyPrincipal = (userId: string) => createPersonalApiKeyPrincipal({ userId })
+const sessionPrincipal = (userId: string) => createSessionPrincipal({ userId })
 
-async function authorize(userId: string, credentialId: string, viaChat: boolean) {
+async function authorize(userId: string, credentialId: string, direct: boolean) {
   const result = await authorizeCredentialUseForAuth(
     { success: true, userId },
-    { credentialId, workspaceId, viaChat }
+    { credentialId, workspaceId, direct }
   )
   return result.ok
 }
@@ -65,7 +82,7 @@ beforeAll(async () => {
     userIds.map((id) => ({
       id,
       name: id,
-      email: `${id}@chat-credential-use.invalid`,
+      email: `${id}@direct-credential-use.invalid`,
       emailVerified: true,
       createdAt: now,
       updatedAt: now,
@@ -73,7 +90,7 @@ beforeAll(async () => {
   )
   await insertWorkspaceFixture(db, {
     id: workspaceId,
-    name: 'Chat credential use',
+    name: 'Direct credential use',
     ownerId,
     billedAccountUserId: ownerId,
   })
@@ -138,33 +155,25 @@ afterAll(async () => {
   await db.delete(user).where(inArray(user.id, userIds))
 })
 
-describe('credential use from Chat', () => {
-  it("refuses Chat a teammate's OAuth connection for a workspace admin who is not its member", async () => {
-    expect(await authorize(adminId, oauthCredentialId, true)).toBe(false)
-  })
-
-  it("keeps a workspace admin's use of the connection outside Chat", async () => {
-    expect(await authorize(adminId, oauthCredentialId, false)).toBe(true)
-  })
-
-  it('lets Chat use the connection for its owner and an added member', async () => {
+describe('direct credential use', () => {
+  it('allows direct use for its owner and an added member', async () => {
     expect(await authorize(ownerId, oauthCredentialId, true)).toBe(true)
     expect(await authorize(memberAdminId, oauthCredentialId, true)).toBe(true)
   })
 
-  it('keeps the derived admin rule for a service account in Chat', async () => {
+  it('keeps the derived admin rule for a service account used directly', async () => {
     expect(await authorize(adminId, serviceAccountCredentialId, true)).toBe(true)
   })
 
-  it('refuses the token itself when Chat resolves it for the admin', async () => {
-    const chat = await resolveCredentialAccessToken({
-      requestId: 'chat-use',
+  it("refuses a teammate's OAuth connection to a workspace admin who is not its member, used directly", async () => {
+    const direct = await resolveCredentialAccessToken({
+      requestId: 'direct-use',
       credentialId: oauthCredentialId,
       userId: adminId,
       callerUserId: adminId,
-      viaChat: true,
+      direct: true,
     })
-    expect(chat.ok ? undefined : chat.error).toBe(CHAT_CREDENTIAL_NOT_SHARED)
+    expect(direct.ok ? undefined : direct.error).toBe(NOT_A_CONNECTION_MEMBER)
   })
 
   it("refuses Chat's own integration tool call before any request leaves Sim", async () => {
@@ -175,17 +184,38 @@ describe('credential use from Chat', () => {
       { operationContext: { ...context, workflowId: '' } }
     )
     expect(result.success).toBe(false)
-    expect(result.error).toContain(CHAT_CREDENTIAL_NOT_SHARED)
+    expect(result.error).toContain(NOT_A_CONNECTION_MEMBER)
   })
 
-  it("refuses a tool call Chat makes through Sim's own tool API", async () => {
+  it("refuses the token when Sim's tool API reaches the executor for a direct caller", async () => {
+    const context = { userId: adminId, workspaceId }
+    const result = await executeTool(
+      'airtable_list_bases',
+      { credential: oauthCredentialId, _context: { ...context, enforceCredentialAccess: true } },
+      {
+        operationContext: { ...context, workflowId: '', callerPrincipal: apiKeyPrincipal(adminId) },
+      }
+    )
+    expect(result.success).toBe(false)
+    expect(result.error).toContain(NOT_A_CONNECTION_MEMBER)
+  })
+
+  it.each([
+    [
+      'Chat',
+      createDelegatedPrincipal({
+        subjectUserId: adminId,
+        workspaceId,
+        audience: TOOL_EXECUTION_DELEGATION_AUDIENCE,
+      }),
+    ],
+    ['an outside AI client', aiClientPrincipal(adminId)],
+    ['a personal API key', apiKeyPrincipal(adminId)],
+    ['a signed-in person', sessionPrincipal(adminId)],
+  ] as const)("refuses a direct tool call from %s through Sim's tool API", async (_, principal) => {
     await expect(
       executeToolForCaller.execute({
-        principal: createDelegatedPrincipal({
-          subjectUserId: adminId,
-          workspaceId,
-          audience: TOOL_EXECUTION_DELEGATION_AUDIENCE,
-        }),
+        principal,
         input: {
           workspaceId,
           toolId: 'airtable_list_bases',
@@ -193,7 +223,7 @@ describe('credential use from Chat', () => {
           input: {},
         },
       })
-    ).rejects.toThrow(CHAT_CREDENTIAL_NOT_SHARED)
+    ).rejects.toThrow(NOT_A_CONNECTION_MEMBER)
   })
 
   it('refuses Chat a Vertex model call through the connection', async () => {
@@ -204,14 +234,24 @@ describe('credential use from Chat', () => {
           actorUserId: adminId,
           grants: true,
           headers: new Headers(),
-          requestId: 'chat-use',
+          requestId: 'direct-use',
           auditContext: { userId: adminId, copilotToolExecution: true },
         }
       )
-    ).rejects.toThrow(CHAT_CREDENTIAL_NOT_SHARED)
+    ).rejects.toThrow(NOT_A_CONNECTION_MEMBER)
   })
 
-  it("refuses Chat browsing a service's options with the connection", async () => {
+  it("still resolves the teammate's token for the admin in a workflow", async () => {
+    const workflow = await resolveCredentialAccessToken({
+      requestId: 'workflow-use',
+      credentialId: oauthCredentialId,
+      userId: adminId,
+      callerUserId: adminId,
+    })
+    expect(workflow.ok && workflow.token.accessToken).toBe('owner-airtable-token')
+  })
+
+  it("refuses Chat browsing, listing or connecting the teammate's connection, but not Sim's app", async () => {
     const browse = (principal: Parameters<typeof authorizeSelectorCredential>[0]['principal']) =>
       authorizeSelectorCredential({
         principal,
@@ -222,29 +262,28 @@ describe('credential use from Chat', () => {
         protectedValues: createSelectorProtectedValues(),
         references: new Map(),
       })
+    const attach = (principal: Principal) =>
+      requireConnectorCredential({
+        principal,
+        credentialId: oauthCredentialId,
+        scope: { kind: 'workspace', workspaceId },
+        actingUserId: adminId,
+        requestId: 'direct-use',
+      })
     await expect(browse(chatPrincipal(adminId))).rejects.toBeInstanceOf(
       SelectorConnectionUnavailableError
     )
-    await expect(
-      browse({ kind: 'session', userId: adminId, sessionId: generateId() })
-    ).resolves.toMatchObject({ suppliedId: oauthCredentialId })
-  })
-
-  it("still resolves the owner's token for the admin outside Chat", async () => {
-    const workflow = await resolveCredentialAccessToken({
-      requestId: 'workflow-use',
-      credentialId: oauthCredentialId,
-      userId: adminId,
-      callerUserId: adminId,
-    })
-    expect(workflow.ok && workflow.token.accessToken).toBe('owner-airtable-token')
-  })
-
-  it("leaves the teammate's connection out of the list Chat is given, but not the admin's own list", async () => {
     expect(await visibleIds(chatPrincipal(adminId))).toEqual([serviceAccountCredentialId])
-    expect(await visibleIds(createSessionPrincipal({ userId: adminId }))).toEqual(
+    await expect(attach(chatPrincipal(adminId))).rejects.toThrow('not available to you')
+    await expect(browse(sessionPrincipal(adminId))).resolves.toMatchObject({
+      suppliedId: oauthCredentialId,
+    })
+    expect(await visibleIds(sessionPrincipal(adminId))).toEqual(
       [oauthCredentialId, serviceAccountCredentialId].sort()
     )
+    await expect(attach(sessionPrincipal(adminId))).resolves.toMatchObject({
+      id: oauthCredentialId,
+    })
   })
 
   it("ranks Chat's integrations only by connections it can use", async () => {
@@ -254,18 +293,36 @@ describe('credential use from Chat', () => {
     expect(await usableIds(ownerId)).toEqual([oauthCredentialId, serviceAccountCredentialId].sort())
   })
 
-  it("refuses Chat attaching the teammate's connection to a knowledge connector", async () => {
-    const attach = (principal: Principal) =>
-      requireConnectorCredential({
-        principal,
-        credentialId: oauthCredentialId,
-        scope: { kind: 'workspace', workspaceId },
-        actingUserId: adminId,
-        requestId: 'chat-use',
-      })
-    await expect(attach(chatPrincipal(adminId))).rejects.toThrow('not available to you')
-    await expect(attach(createSessionPrincipal({ userId: adminId }))).resolves.toMatchObject({
-      id: oauthCredentialId,
+  it("names the direct caller's kind in the audit entry for the token it used", async () => {
+    const tokenId = generateId()
+    await resolveExecutorCredentialToken({
+      requestId: 'direct-use',
+      credentialId: oauthCredentialId,
+      userId: ownerId,
+      enforceCredentialAccess: true,
+      auditContext: {
+        userId: ownerId,
+        callerPrincipal: createOAuthAccessTokenPrincipal({ userId: ownerId, tokenId }),
+      },
     })
+    await flushAuditRollups()
+    const rows = await db
+      .select({ actorId: auditLog.actorId, metadata: auditLog.metadata })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.workspaceId, workspaceId),
+          eq(auditLog.action, 'credential.accessed'),
+          eq(auditLog.resourceId, oauthCredentialId)
+        )
+      )
+    expect(rows).toContainEqual(
+      expect.objectContaining({
+        actorId: ownerId,
+        metadata: expect.objectContaining({
+          actor: expect.objectContaining({ kind: 'oauth_access_token', tokenId }),
+        }),
+      })
+    )
   })
 })

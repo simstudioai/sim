@@ -3,7 +3,11 @@ import { createDeferred } from '@sim/testing/helpers/deferred'
 import { describe, expect, it, vi } from 'vitest'
 import { readGitHub, searchGitHub } from '@/lib/knowledge/live/github'
 import { searchCalendar, searchDrive, searchGmail } from '@/lib/knowledge/live/google'
-import { NATIVE_SEARCH_REQUEST_BUDGET } from '@/lib/knowledge/live/http'
+import {
+  NATIVE_SEARCH_REQUEST_BUDGET,
+  NativeSearchError,
+  withJsonMemo,
+} from '@/lib/knowledge/live/http'
 import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import { filtersByPerson } from '@/lib/knowledge/live/providers'
 import { searchSlack } from '@/lib/knowledge/live/slack'
@@ -299,6 +303,130 @@ describe('native search endpoints', () => {
     events.resolve({ items: [] })
     await expect(search).resolves.toMatchObject({ documents: [], partial: false })
   })
+  it('lists the calendars once for concurrent queries of one search', async () => {
+    const api = client()
+    api.json.mockImplementation(async (path) =>
+      path.endsWith('/calendarList') ? { items: [{ id: 'cal@example.com' }] } : { items: [] }
+    )
+    const shared = withJsonMemo(api)
+    await Promise.all([searchCalendar(shared, input), searchCalendar(shared, input)])
+    expect(api.json.mock.calls.filter(([path]) => path.endsWith('/calendarList'))).toHaveLength(1)
+  })
+  describe('starting from the calendars a connection listed recently', () => {
+    /**
+     * A Calendar API whose calendar list is held until released, each calendar answering one
+     * launch meeting named for it, plus the calendars each request searched.
+     */
+    function calendarApi(list: Record<string, unknown>[]) {
+      const api = {
+        ...client(),
+        charge: vi.fn<NonNullable<NativeClient['charge']>>(),
+        remaining: () => NATIVE_SEARCH_REQUEST_BUDGET,
+      }
+      const listed = createDeferred<unknown>()
+      const searched: { calendar: string; signal?: AbortSignal }[] = []
+      api.json.mockImplementation(async (path, options) => {
+        if (path.endsWith('/calendarList')) return listed.promise
+        const calendar = decodeURIComponent(path.split('/')[4] ?? '')
+        searched.push({ calendar, signal: options?.signal })
+        return {
+          items: [
+            {
+              id: `launch-${calendar}`,
+              iCalUID: `launch-${calendar}`,
+              summary: `Launch ${calendar}`,
+              start: { dateTime: '2026-09-24T09:00:00Z' },
+            },
+          ],
+        }
+      })
+      return {
+        api,
+        searched,
+        release: () => listed.resolve({ items: list }),
+        fail: (error: unknown) => listed.reject(error),
+      }
+    }
+    /** Fills the recent list of `accountId` with these calendars. */
+    async function listRecently(accountId: string, list: Record<string, unknown>[]) {
+      const earlier = calendarApi(list)
+      earlier.release()
+      await searchCalendar(earlier.api, { ...input, accountId })
+    }
+
+    it('searches the recent calendars before the current list arrives', async () => {
+      await listRecently('recent-early', [{ id: 'a@example.com' }, { id: 'b@example.com' }])
+      const now = calendarApi([{ id: 'a@example.com' }, { id: 'b@example.com' }])
+      const search = searchCalendar(now.api, { ...input, accountId: 'recent-early' })
+      await flushMacrotask()
+      expect(now.searched.map(({ calendar }) => calendar)).toEqual([
+        'a@example.com',
+        'b@example.com',
+      ])
+      now.release()
+      await search
+      expect(now.searched).toHaveLength(2)
+    })
+    it("never starts from another connection's recent calendars", async () => {
+      await listRecently('recent-other', [{ id: 'a@example.com' }])
+      const now = calendarApi([{ id: 'b@example.com' }])
+      const search = searchCalendar(now.api, { ...input, accountId: 'recent-mine' })
+      await flushMacrotask()
+      expect(now.searched).toEqual([])
+      now.release()
+      expect((await search).documents.map(({ container }) => container)).toEqual(['b@example.com'])
+    })
+    it('searches a calendar added since the recent list', async () => {
+      await listRecently('recent-added', [{ id: 'a@example.com' }])
+      const now = calendarApi([{ id: 'a@example.com' }, { id: 'new@example.com' }])
+      const search = searchCalendar(now.api, { ...input, accountId: 'recent-added' })
+      now.release()
+      expect((await search).documents.map(({ container }) => container)).toEqual([
+        'a@example.com',
+        'new@example.com',
+      ])
+    })
+    it('leaves out and cancels a calendar removed since the recent list', async () => {
+      await listRecently('recent-removed', [{ id: 'a@example.com' }, { id: 'gone@example.com' }])
+      const now = calendarApi([{ id: 'a@example.com' }])
+      const search = searchCalendar(now.api, { ...input, accountId: 'recent-removed' })
+      now.release()
+      const result = await search
+      expect(result.documents.map(({ container }) => container)).toEqual(['a@example.com'])
+      expect(result.partial).toBe(false)
+      const gone = now.searched.find(({ calendar }) => calendar === 'gone@example.com')
+      expect(gone?.signal?.aborted).toBe(true)
+    })
+    it("answers exactly as a search without the recent list, in the current list's order", async () => {
+      await listRecently('recent-same', [
+        { id: 'old-primary@example.com', primary: true },
+        { id: 'b@example.com' },
+        { id: 'gone@example.com' },
+      ])
+      const current = [
+        { id: 'b@example.com', timeZone: 'America/New_York' },
+        { id: 'new@example.com' },
+        { id: 'primary@example.com', primary: true },
+      ]
+      const cold = calendarApi(current)
+      cold.release()
+      const expected = await searchCalendar(cold.api, input)
+      const now = calendarApi(current)
+      const search = searchCalendar(now.api, { ...input, accountId: 'recent-same' })
+      now.release()
+      expect(await search).toEqual(expected)
+    })
+    it('fails with the calendar list error even when the recent calendars answered', async () => {
+      await listRecently('recent-failed', [{ id: 'a@example.com' }])
+      const now = calendarApi([])
+      const listFailure = new NativeSearchError('rate_limited', 'Provider rate limit reached.')
+      const search = searchCalendar(now.api, { ...input, accountId: 'recent-failed' })
+      await flushMacrotask()
+      now.fail(listFailure)
+      await expect(search).rejects.toBe(listFailure)
+      expect(now.searched.map(({ calendar }) => calendar)).toEqual(['a@example.com'])
+    })
+  })
   it('reads the account address for `me` while the calendar list is still loading', async () => {
     const api = client()
     const me = 'member@example.com'
@@ -471,6 +599,24 @@ describe('Slack RTS pages', () => {
     expect(api.json).toHaveBeenCalledTimes(2)
     expect(result.documents).toHaveLength(25)
     expect(result.nextCursor).toBeUndefined()
+  })
+
+  it('reads past a page that repeats earlier results to fill the limit with distinct ones', async () => {
+    const api = client()
+    api.json
+      .mockResolvedValueOnce(slackPage(1, 20, 'page-2'))
+      .mockResolvedValueOnce(slackPage(11, 20, 'page-3'))
+      .mockResolvedValueOnce(slackPage(31, 20))
+    const result = await searchSlack(api, {
+      ...input,
+      limit: 40,
+      scopes,
+      filters: { source: 'slack' },
+    })
+    expect(api.json).toHaveBeenCalledTimes(3)
+    const urls = result.documents.map(({ url }) => url)
+    expect(new Set(urls).size).toBe(urls.length)
+    expect(urls.length).toBeGreaterThanOrEqual(40)
   })
 
   it('reads one page for a search across every source, whatever its limit', async () => {

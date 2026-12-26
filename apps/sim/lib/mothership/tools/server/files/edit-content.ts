@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { truncate } from '@sim/utils/string'
 import { isDocSandboxEnabled } from '@/lib/core/config/env-flags'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { executeCopilotFileUseCase } from '@/lib/mothership/application/execute-file-use-case'
 import {
   messageForCopilotFileError,
@@ -272,11 +272,10 @@ export const editContentServerTool: BaseServerTool<EditContentArgs, EditContentR
       }
     } catch (error) {
       const safeMessage = messageForCopilotFileError(error, 'Failed to edit file content')
-      const errorMessage = getErrorMessage(error, 'Unknown error occurred')
       logger.error('Error in apply_file_edit tool', {
         operation: intent.operation,
         fileId: intent.fileId,
-        error: errorMessage,
+        error: getSafeErrorDiagnostics(error),
         userId: context.userId,
       })
       return {

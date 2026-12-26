@@ -2311,7 +2311,9 @@ async function executeToolImplementation(
               scopes: providerScopes,
               impersonateEmail,
               enforceCredentialAccess,
-              viaChat: scope.copilotToolExecution === true,
+              direct:
+                scope.copilotToolExecution === true ||
+                operationContext?.callerPrincipal !== undefined,
               executorDelegationOrigin: executionContext?.executorDelegationOrigin,
               auditContext: operationContext,
               ...(operationContext?.copilotToolExecution

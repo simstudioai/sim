@@ -1,6 +1,7 @@
+import { createDeferred, type Deferred, flushMacrotask } from '@sim/testing'
 import { describe, expect, it, vi } from 'vitest'
 import { previewConfluence, readAtlassian, searchAtlassian } from '@/lib/knowledge/live/atlassian'
-import { NativeSearchError } from '@/lib/knowledge/live/http'
+import { NATIVE_SEARCH_REQUEST_BUDGET, NativeSearchError } from '@/lib/knowledge/live/http'
 import { createPolicyVerifier } from '@/lib/knowledge/live/policy'
 import { defaultLiveSearchPolicy } from '@/lib/knowledge/live/policy-schema'
 import type { NativeClient } from '@/lib/knowledge/live/types'
@@ -555,5 +556,207 @@ describe('Atlassian site coverage', () => {
     await expect(
       searchAtlassian(grant([OTHER]), 'confluence', { ...newest, policy })
     ).rejects.toThrow('no site this source allows (acme.atlassian.net)')
+  })
+})
+
+describe('Atlassian document reads', () => {
+  const issuePath = '/ex/jira/cloud/rest/api/3/issue/ENG-1'
+  /** Holds each request open until the test settles it, recording the signal it was sent with. */
+  function held() {
+    const pending = new Map<string, Deferred<unknown>>()
+    const signals = new Map<string, AbortSignal | undefined>()
+    const api: NativeClient = {
+      json: vi.fn((path: string, options?: { signal?: AbortSignal }) => {
+        const request = createDeferred<unknown>()
+        pending.set(path, request)
+        signals.set(path, options?.signal)
+        return request.promise
+      }) as NativeClient['json'],
+      text: vi.fn(),
+      bytes: vi.fn(),
+    }
+    return { api, pending, signals }
+  }
+
+  it('reads the issue while the site lookup runs, and links it to the site', async () => {
+    const { api, pending } = held()
+    const read = readAtlassian(api, 'jira', 'ENG-1', 'cloud')
+    await Promise.resolve()
+    expect([...pending.keys()]).toEqual(['/oauth/token/accessible-resources', issuePath])
+    pending.get(issuePath)?.resolve({ key: 'ENG-1', fields: { summary: 'Launch' } })
+    pending.get('/oauth/token/accessible-resources')?.resolve([SITE])
+    await expect(read).resolves.toMatchObject({
+      id: 'ENG-1',
+      title: 'ENG-1: Launch',
+      url: 'https://acme.atlassian.net/browse/ENG-1',
+    })
+  })
+
+  it('names the lost site and stops the read when the grant no longer reaches it', async () => {
+    const { api, pending, signals } = held()
+    const read = readAtlassian(api, 'jira', 'ENG-1', 'cloud')
+    await Promise.resolve()
+    pending.get('/oauth/token/accessible-resources')?.resolve([{ id: 'other', url: SITE.url }])
+    await expect(read).rejects.toMatchObject({
+      status: 'reconnect',
+      diagnosticCode: 'no_accessible_site',
+      message: expect.stringContaining('no longer reaches'),
+    })
+    expect(signals.get(issuePath)?.aborted).toBe(true)
+
+    const failed = held()
+    const failedRead = readAtlassian(failed.api, 'confluence', '123', 'cloud', 'page')
+    await Promise.resolve()
+    failed.pending.get(`${v2}/pages/123`)?.reject(new Error('Not found'))
+    failed.pending.get('/oauth/token/accessible-resources')?.resolve([])
+    await expect(failedRead).rejects.toMatchObject({
+      status: 'reconnect',
+      diagnosticCode: 'no_accessible_site',
+      message: expect.stringContaining('no longer reaches'),
+    })
+  })
+})
+
+describe('Atlassian searches from the sites a connection listed recently', () => {
+  const A = { id: 'a', url: 'https://a.atlassian.net' }
+  const B = { id: 'b', url: 'https://b.atlassian.net' }
+  const input = { query: 'launch plan', limit: 10, scopes: [] }
+  const accessible = '/oauth/token/accessible-resources'
+
+  /**
+   * An Atlassian API with a request budget like the native client's, whose site list is held until
+   * released. Each site answers one match named for it, and Confluence a next page, so a plain
+   * search also runs its relevance search.
+   */
+  function atlassianApi(budget = NATIVE_SEARCH_REQUEST_BUDGET) {
+    let charged = 0
+    const charge = () => {
+      if (++charged > budget)
+        throw new NativeSearchError('unavailable', 'Request budget reached. Narrow the query.')
+    }
+    const listed = createDeferred<unknown>()
+    const searched: { cloudId: string; signal?: AbortSignal }[] = []
+    const api: NativeClient = {
+      charge,
+      remaining: () => Math.max(0, budget - charged),
+      json: vi.fn(async (path: string, options?: { signal?: AbortSignal; uncharged?: boolean }) => {
+        if (!options?.uncharged) charge()
+        if (path === accessible) return listed.promise
+        const cloudId = path.split('/')[3] ?? ''
+        searched.push({ cloudId, signal: options?.signal })
+        return path.includes('/jira/')
+          ? { issues: [{ key: `${cloudId}-1`, fields: { summary: `Launch ${cloudId}` } }] }
+          : {
+              results: [{ content: { id: cloudId, type: 'page', title: `Launch ${cloudId}` } }],
+              _links: { next: '/wiki/rest/api/search?cursor=more' },
+            }
+      }),
+      text: vi.fn(),
+      bytes: vi.fn(),
+    }
+    return {
+      api,
+      searched,
+      charged: () => charged,
+      release: (rows: unknown[]) => listed.resolve(rows),
+      fail: (error: unknown) => listed.reject(error),
+    }
+  }
+  /** Fills the recent site list of `accountId` with these sites. */
+  async function listRecently(accountId: string, rows: unknown[]) {
+    const earlier = atlassianApi()
+    earlier.release(rows)
+    await searchAtlassian(earlier.api, 'jira', { ...input, accountId })
+  }
+
+  it.each(['jira', 'confluence'] as const)(
+    'starts %s searches of the recent sites before the current list arrives',
+    async (provider) => {
+      await listRecently(`early-${provider}`, [A, B])
+      const now = atlassianApi()
+      const search = searchAtlassian(now.api, provider, {
+        ...input,
+        accountId: `early-${provider}`,
+      })
+      await flushMacrotask()
+      expect(now.searched.map(({ cloudId }) => cloudId)).toEqual(['a', 'b'])
+      now.release([A, B])
+      await search
+    }
+  )
+
+  it('leaves out, cancels and never charges a site removed since the recent list', async () => {
+    await listRecently('removed', [A, B])
+    const now = atlassianApi()
+    const search = searchAtlassian(now.api, 'jira', { ...input, accountId: 'removed' })
+    await flushMacrotask()
+    now.release([A])
+    const result = await search
+    expect(result.documents.map(({ container }) => container)).toEqual(['a'])
+    expect(now.searched.find(({ cloudId }) => cloudId === 'b')?.signal?.aborted).toBe(true)
+    expect(now.charged()).toBe(2)
+  })
+
+  it('searches a site added since the recent list', async () => {
+    await listRecently('added', [A])
+    const now = atlassianApi()
+    const search = searchAtlassian(now.api, 'jira', { ...input, accountId: 'added' })
+    now.release([A, B])
+    expect((await search).documents.map(({ container }) => container)).toEqual(['a', 'b'])
+  })
+
+  it.each(['jira', 'confluence'] as const)(
+    'answers %s exactly as a search without the recent list, spending the same budget',
+    async (provider) => {
+      const moved = { ...A, url: 'https://moved.atlassian.net' }
+      const current = [B, { id: 'new', url: 'https://new.atlassian.net' }, A]
+      await listRecently(`same-${provider}`, [moved, { id: 'gone', url: 'https://gone.net' }, B])
+      const cold = atlassianApi()
+      cold.release(current)
+      const expected = await searchAtlassian(cold.api, provider, input)
+      const now = atlassianApi()
+      const search = searchAtlassian(now.api, provider, { ...input, accountId: `same-${provider}` })
+      await flushMacrotask()
+      now.release(current)
+      expect(await search).toEqual(expected)
+      expect(now.charged()).toBe(cold.charged())
+    }
+  )
+
+  it('fails with the site list error and cancels the recent sites', async () => {
+    await listRecently('failed', [A])
+    const now = atlassianApi()
+    const failure = new NativeSearchError('rate_limited', 'Provider rate limit reached.')
+    const search = searchAtlassian(now.api, 'jira', { ...input, accountId: 'failed' })
+    await flushMacrotask()
+    now.fail(failure)
+    await expect(search).rejects.toBe(failure)
+    expect(now.searched.map(({ cloudId, signal }) => [cloudId, signal?.aborted])).toEqual([
+      ['a', true],
+    ])
+  })
+
+  it('starts nothing early for a person filter, whose clause needs the current sites', async () => {
+    await listRecently('person', [A])
+    const now = atlassianApi()
+    const search = searchAtlassian(now.api, 'jira', {
+      ...input,
+      involving: 'me',
+      accountId: 'person',
+    })
+    await flushMacrotask()
+    expect(now.searched).toEqual([])
+    now.release([A])
+    await search
+  })
+
+  it('starts nothing early when the budget could not charge every recent site', async () => {
+    await listRecently('spent', [A, B])
+    const now = atlassianApi(2)
+    const search = searchAtlassian(now.api, 'jira', { ...input, accountId: 'spent' })
+    await flushMacrotask()
+    expect(now.searched).toEqual([])
+    now.release([A, B])
+    await expect(search).rejects.toThrow('Request budget reached')
   })
 })

@@ -1,9 +1,9 @@
 import { createLogger } from '@sim/logger'
 import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
-import { toError } from '@sim/utils/errors'
 import { openResourceInputSchema } from '@/lib/api/contracts/mothership-resource-tools'
 import { observeContentDelivery } from '@/lib/core/application'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
 import { isNonIntegrationTool } from '@/lib/integrations/tool-catalog'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
@@ -14,7 +14,6 @@ import { isToolAllowed, TOOL_NOT_ALLOWED_MESSAGE } from '@/lib/mothership/chat/p
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
 import { isOwnerScopedFile } from '@/lib/mothership/file-owners'
-import { projectToolErrorMessageForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import { recordSecretUsage } from '@/lib/secrets/usage/record'
 import { recordToolRefusal, type ToolRefusalReason } from '@/lib/tool-execution/refusal-audit'
 import { executeTool as executeAppTool } from '@/tools'
@@ -170,10 +169,7 @@ export async function executeTool(
     } catch (error) {
       logger.error('Workspace-targeted tool execution failed', {
         toolId,
-        error: projectToolErrorMessageForCopilot(
-          toError(error).message,
-          context.resolvedSecretTraceRegistry
-        ),
+        error: getSafeErrorDiagnostics(error),
       })
       return { success: false, error: messageForCopilotApplicationError(error) }
     }
@@ -325,10 +321,7 @@ async function executeGatedTool(
     } catch (error) {
       logger.error('Tool execution failed', {
         toolId,
-        error: projectToolErrorMessageForCopilot(
-          toError(error).message,
-          context.resolvedSecretTraceRegistry
-        ),
+        error: getSafeErrorDiagnostics(error),
         abortSignalAborted: context.abortSignal?.aborted ?? false,
       })
       return { success: false, error: messageForCopilotApplicationError(error) }
