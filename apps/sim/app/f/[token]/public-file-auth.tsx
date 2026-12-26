@@ -38,7 +38,7 @@ export function PublicFileAuth({ token }: PublicFileAuthProps) {
   }
 
   return (
-    <PublicFileAuthShell title='Password required'>
+    <PublicFileAuthShell title='Password required' subtitle='This file is password-protected.'>
       <form
         onSubmit={(event) => {
           event.preventDefault()
