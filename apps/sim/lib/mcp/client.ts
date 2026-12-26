@@ -253,7 +253,8 @@ export class McpClient {
       if (options.signal?.aborted || options.isCancelled?.()) {
         this.closing = true
         await this.client.close().catch((error) => {
-          logger.warn(`Error closing cancelled connection to ${this.config.name}`, {
+          logger.warn('Error closing cancelled MCP connection', {
+            serverName: this.config.name,
             error: getSafeErrorDiagnostics(error),
           })
         })
@@ -321,7 +322,8 @@ export class McpClient {
     try {
       await this.client.close()
     } catch (error) {
-      logger.warn(`Error during disconnect from ${this.config.name}`, {
+      logger.warn('Error during MCP disconnect', {
+        serverName: this.config.name,
         error: getSafeErrorDiagnostics(error),
       })
     }
@@ -347,7 +349,8 @@ export class McpClient {
     try {
       await close()
     } catch (error) {
-      logger.warn(`Error closing pinned transport for ${this.config.name}`, {
+      logger.warn('Error closing pinned MCP transport', {
+        serverName: this.config.name,
         error: getSafeErrorDiagnostics(error),
       })
     }
@@ -418,7 +421,7 @@ export class McpClient {
         pagesFetched++
 
         if (!result.tools || !Array.isArray(result.tools)) {
-          logger.warn(`Invalid tools response from server ${this.config.name}`)
+          logger.warn('Invalid MCP tools response', { serverName: this.config.name })
           reachedEnd = true
           break
         }

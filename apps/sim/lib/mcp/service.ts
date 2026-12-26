@@ -824,10 +824,12 @@ class McpService {
         // before the tool runs, so retrying on a fresh connection is safe and recovers
         // the request. Timeouts/resets are NOT retried — the tool may have executed.
         if ((this.isSessionError(error) || isAuthError(error)) && attempt < maxRetries - 1) {
-          logger.warn(
-            `Retryable connection error executing tool ${toolCall.name}, retrying (attempt ${attempt + 1})`,
-            { requestId, error: getSafeErrorDiagnostics(error) }
-          )
+          logger.warn('Retryable MCP connection error executing tool, retrying', {
+            requestId,
+            toolName: toolCall.name,
+            attempt: attempt + 1,
+            error: getSafeErrorDiagnostics(error),
+          })
           await interruptibleSleep(100, options.signal)
           options.signal?.throwIfAborted()
           continue
@@ -1190,8 +1192,9 @@ class McpService {
               )
               await manager.connect(resolvedConfig, userId, workspaceId)
             } catch (err) {
-              logger.warn(`Persistent connection failed for ${config.name}`, {
+              logger.warn('Persistent MCP connection failed', {
                 requestId,
+                serverName: config.name,
                 error: getSafeErrorDiagnostics(err),
               })
             }
@@ -1205,8 +1208,9 @@ class McpService {
       )
       return allTools
     } catch (error) {
-      logger.error(`Failed to discover MCP tools for user ${userId}`, {
+      logger.error('Failed to discover MCP tools', {
         requestId,
+        userId,
         error: getSafeErrorDiagnostics(error),
       })
       throw error
@@ -1353,10 +1357,12 @@ class McpService {
       } catch (error) {
         signal?.throwIfAborted()
         if (isRetryableDiscoveryError(error) && attempt < maxRetries - 1) {
-          logger.warn(
-            `Transient error discovering tools from server ${serverId}, retrying (attempt ${attempt + 1})`,
-            { requestId, error: getSafeErrorDiagnostics(error) }
-          )
+          logger.warn('Transient error discovering MCP tools, retrying', {
+            requestId,
+            serverId,
+            attempt: attempt + 1,
+            error: getSafeErrorDiagnostics(error),
+          })
           await interruptibleSleep(
             backoffWithJitter(attempt + 1, null, { baseMs: 250, maxMs: 2000 }),
             signal
