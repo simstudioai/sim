@@ -404,7 +404,7 @@ export function ResourceOpenAction({
   const { file } = useEmbeddedWorkspaceFile(
     workspaceId,
     resource.type === 'file' ? resource.id : '',
-    resource.type === 'file' ? resource.path : undefined
+    resource.type === 'file' ? (resource.path ?? undefined) : undefined
   )
   const { data: log } = useLogDetail(
     resource.type === 'log' && !resource.executionId ? resource.id : undefined,
