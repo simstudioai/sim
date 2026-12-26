@@ -44,9 +44,12 @@ export function normalizeIpAddress(value: string): string | null {
 /**
  * Groups an IP from {@link ClientIpResolver} by the network one client controls:
  * IPv4 as is, IPv6 as its /64, inside which a single host can use any address.
+ * A wider IPv6 prefix, such as the /48 a single site is often given, groups more.
  */
-export function clientNetwork(ip: string): string {
-  return ipaddr.IPv6.isValid(ip) ? ipaddr.IPv6.networkAddressFromCIDR(`${ip}/64`).toString() : ip
+export function clientNetwork(ip: string, ipv6PrefixLength = 64): string {
+  return ipaddr.IPv6.isValid(ip)
+    ? ipaddr.IPv6.networkAddressFromCIDR(`${ip}/${ipv6PrefixLength}`).toString()
+    : ip
 }
 
 function parseTrustedNetwork(value: string): TrustedNetwork {

@@ -168,6 +168,15 @@ describe('auth catch-all route endpoints Sim does not serve', () => {
     ['POST', 'request-password-reset'],
     ['POST', 'email-otp/request-password-reset'],
     ['POST', 'forget-password/email-otp'],
+    /**
+     * The email OTP plugin's other endpoints that send or check codes, which
+     * `verificationCodeLimitsPlugin` does not limit.
+     */
+    ['POST', 'email-otp/check-verification-otp'],
+    ['POST', 'email-otp/reset-password'],
+    ['POST', 'email-otp/change-email'],
+    ['POST', 'email-otp/request-email-change'],
+    ['POST', 'sign-in/email-otp'],
     ['POST', 'organization/create'],
     ['POST', 'organization/accept-invitation'],
     ['POST', 'sso/update-provider'],

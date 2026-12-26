@@ -31,7 +31,7 @@ The app stops at boot on an invalid `REDIS_URL` (including a `rediss://` IPv4 ad
 | `REDIS_TLS_SERVERNAME` | TLS server name for a `rediss://` `REDIS_URL` with an IPv4 address. Required then, on the app and realtime. See [TLS to an IP address](/platform/self-hosting/storage#tls-to-an-ip-address) |
 | `NEXT_PUBLIC_SOCKET_URL` | Public WebSocket URL. Proxied deployments default to the page origin; a localhost page uses port 3002. Set it for a separate realtime host |
 | `TRUSTED_ORIGINS` | Comma-separated additional origins (apex + `www`, alias domains) that auth and realtime trust. Pages on these origins can also use a visitor's access to a protected chat. Each must be a full `http://` or `https://` origin; other entries are ignored with a warning |
-| `AUTH_TRUSTED_PROXIES` | Comma-separated reverse-proxy IPs/CIDRs so the client IP cannot be forged through `X-Forwarded-For` |
+| `AUTH_TRUSTED_PROXIES` | Comma-separated reverse-proxy IPs/CIDRs so the client IP cannot be forged through `X-Forwarded-For`, and visitors do not share one address's sign-in limits. See [Behind a load balancer](/platform/self-hosting/authentication#behind-a-load-balancer) |
 | `INTERNAL_API_BASE_URL` | Internal URL for server-side self-calls, such as `http://sim-app.simstudio.svc.cluster.local:3000`. Defaults to the public base URL |
 | `SOCKET_SERVER_URL` | Internal URL the app uses to reach realtime. Compose sets `http://realtime:3002` and Helm sets the realtime Service |
 | `INTERNAL_JWT_SECRET` | Separate signing key for the app's internal tokens, at least 32 characters. Falls back to `INTERNAL_API_SECRET` |

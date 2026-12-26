@@ -100,6 +100,12 @@ import {
   needsTwoFactorSetup,
 } from '@/lib/auth/two-factor/policy'
 import {
+  countCodeMail,
+  countSignUpNotice,
+  uncountCodeMail,
+  verificationCodeLimitsPlugin,
+} from '@/lib/auth/verification-code-limits'
+import {
   assertPersonalCheckoutAllowed,
   assertSelfServeCheckoutRequest,
   authorizeSubscriptionReference,
@@ -379,6 +385,16 @@ export const auth = betterAuth({
    * password is not a second factor.
    */
   disabledPaths: ['/two-factor/get-totp-uri', '/two-factor/send-otp', '/two-factor/verify-otp'],
+  /**
+   * Better Auth's limit for ordinary endpoints, per network address in each process, which refuses
+   * a flood before anything is looked up. `verificationCodeLimitsPlugin` limits codes per person.
+   */
+  rateLimit: {
+    customRules: {
+      '/email-otp/send-verification-otp': { window: 10, max: 100 },
+      '/email-otp/verify-email': { window: 10, max: 100 },
+    },
+  },
   session: {
     /**
      * Off, so every session read checks the session row. A cached session is a signed cookie that
@@ -1026,6 +1042,7 @@ export const auth = betterAuth({
      */
     onExistingUserSignUp: async ({ user }: { user: User }) => {
       try {
+        if (!(await countSignUpNotice(user.email))) return
         const html = await renderExistingAccountEmail(user.name || '')
         const result = await sendEmail({
           to: user.email,
@@ -1576,12 +1593,15 @@ export const auth = betterAuth({
       user,
       session,
     })),
+    verificationCodeLimitsPlugin(),
     emailOTP({
-      sendVerificationOTP: async (data) => {
+      sendVerificationOTP: async (data, ctx) => {
         if (!isEmailVerificationEnabled) {
           logger.info('Skipping email verification')
           return
         }
+        const { mail, counted } = await countCodeMail(data.email, ctx?.context)
+        if (!mail) return
         try {
           if (!data.email) {
             throw new Error('Email is required')
@@ -1614,6 +1634,7 @@ export const auth = betterAuth({
             throw new Error(`Failed to send verification code: ${result.message}`)
           }
         } catch (error) {
+          if (counted) await uncountCodeMail(data.email)
           logger.error('Error sending verification code:', {
             error,
             email: data.email,
@@ -1632,6 +1653,8 @@ export const auth = betterAuth({
        */
       disableSignUp: !isEmailSignupAllowed,
       sendVerificationOnSignUp: false,
+      /** Asking again renews the code instead of replacing it, for an hour at most. */
+      resendStrategy: 'reuse',
       otpLength: 6, // Explicitly set the OTP length
       expiresIn: 15 * 60, // 15 minutes in seconds
       overrideDefaultEmailVerification: true,
