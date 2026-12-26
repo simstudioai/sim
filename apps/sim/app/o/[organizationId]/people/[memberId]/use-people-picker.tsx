@@ -6,7 +6,7 @@ import { usePeople } from '@/hooks/queries/people'
 import { useDebounce } from '@/hooks/use-debounce'
 
 /** Paginated search over the organization's members, for choosing a person's manager. */
-export function usePeoplePicker(organizationId: string, excludeMemberId?: string) {
+export function usePeoplePicker(organizationId: string, excludeMemberId: string) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
   const term = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
@@ -19,7 +19,6 @@ export function usePeoplePicker(organizationId: string, excludeMemberId?: string
           page.people.filter((person) => person.memberId !== excludeMemberId)
         )
   return {
-    search,
     people,
     pickerProps: {
       searchable: true,

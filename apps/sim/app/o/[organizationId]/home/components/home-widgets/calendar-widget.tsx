@@ -13,7 +13,7 @@ import {
   OverflowText,
 } from '@sim/emcn'
 import { ChevronLeft, ChevronRight } from '@sim/emcn/icons'
-import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
+import { addCalendarDays, getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
 import { isRefusedReadError, readableData } from '@/lib/api/client/errors'
 import type { HomeWidgetAccount } from '@/lib/api/contracts/organization-home'
 import { formatWeekday } from '@/lib/core/utils/date-display'
@@ -30,17 +30,10 @@ import { useOrganizationHomeStore } from '@/stores/organization-home/store'
 
 const NO_PICKS: Readonly<Record<string, string>> = {}
 
-/** Whole days added to a `YYYY-MM-DD` date; noon UTC keeps the arithmetic off DST edges. */
-function addDays(date: string, days: number) {
-  const next = new Date(`${date}T12:00:00Z`)
-  next.setUTCDate(next.getUTCDate() + days)
-  return next.toISOString().slice(0, 10)
-}
-
 function dayLabel(date: string, today: string) {
   if (date === today) return 'Today'
-  if (date === addDays(today, 1)) return 'Tomorrow'
-  if (date === addDays(today, -1)) return 'Yesterday'
+  if (date === addCalendarDays(today, 1)) return 'Tomorrow'
+  if (date === addCalendarDays(today, -1)) return 'Yesterday'
   return formatWeekday(date)
 }
 
@@ -131,7 +124,7 @@ export function CalendarWidget({
   const [menuOpen, setMenuOpen] = useState(false)
   const today = zonedWallClock(new Date(), timeZone).slice(0, 10)
   const [offset, setOffset] = useState(0)
-  const date = addDays(today, offset)
+  const date = addCalendarDays(today, offset)
   const viewerKey = `${userId}:${organizationId}`
   const stored = useOrganizationHomeStore((state) => state.calendarPicks[viewerKey]) ?? NO_PICKS
   // Only the accounts still connected, so a pick left by a disconnected account is never sent.

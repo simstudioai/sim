@@ -19,7 +19,7 @@ import { ResourceLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
-import { organizationRoutes } from '@/lib/navigation/paths'
+import { organizationChatHref } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
   SourceIcon,
@@ -151,11 +151,9 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
   // sections under it never move.
   if (reads.some((query) => query.isPending)) {
     return (
-      <div className='mt-8'>
-        <Section label='Recents' empty={null}>
-          <div aria-hidden className='h-7.5' />
-        </Section>
-      </div>
+      <Section label='Recents' empty={null}>
+        <div aria-hidden className='h-7.5' />
+      </Section>
     )
   }
   const failed = reads.find((query) => query.error)
@@ -180,59 +178,56 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
   const chatHref = (chat: MothershipChatMetadata) => {
     if (workspaceId)
       return `/workspace/${encodeURIComponent(workspaceId)}/chat/${encodeURIComponent(chat.id)}`
-    const routes = organizationRoutes(organizationId ?? '')
-    return chat.mode === 'assistant' ? routes.searchChat(chat.id) : routes.chat(chat.id)
+    return organizationChatHref(organizationId ?? '', chat)
   }
   return (
-    <div className='mt-8'>
-      <Section label='Recents' empty='Nothing opened yet'>
-        {failed && (
-          <ResourceLoadError
-            message="Couldn't load recents"
-            isRetrying={failed.isFetching}
-            onRetry={() => void failed.refetch()}
-          />
-        )}
-        {recents.length > 0 && (
-          <div
-            ref={setRow}
-            className={cn('flex gap-0.5 overflow-x-auto', scrollFadeXClass)}
-            {...scrollFadeAttributes(edges)}
-          >
-            {recents.map((recent) =>
-              recent.kind === 'source' ? (
-                <RecentSourceLink
-                  key={`source:${recent.recent.source.url}`}
-                  recent={recent.recent}
-                  onRemove={() =>
-                    remove.mutate(recent.recent.urls, {
-                      onError: (error) => toastError("Couldn't remove from Recents", error),
-                    })
-                  }
-                />
-              ) : onOpenChat ? (
-                <Chip
-                  key={`chat:${recent.chat.id}`}
-                  leftIcon={MessageSquareText}
-                  className={RECENT_CLASS}
-                  onClick={() => onOpenChat(recent.chat.id)}
-                >
-                  {recent.chat.name}
-                </Chip>
-              ) : (
-                <ChipLink
-                  key={`chat:${recent.chat.id}`}
-                  href={chatHref(recent.chat)}
-                  leftIcon={MessageSquareText}
-                  className={RECENT_CLASS}
-                >
-                  {recent.chat.name}
-                </ChipLink>
-              )
-            )}
-          </div>
-        )}
-      </Section>
-    </div>
+    <Section label='Recents' empty='Nothing opened yet'>
+      {failed && (
+        <ResourceLoadError
+          message="Couldn't load recents"
+          isRetrying={failed.isFetching}
+          onRetry={() => void failed.refetch()}
+        />
+      )}
+      {recents.length > 0 && (
+        <div
+          ref={setRow}
+          className={cn('flex gap-0.5 overflow-x-auto', scrollFadeXClass)}
+          {...scrollFadeAttributes(edges)}
+        >
+          {recents.map((recent) =>
+            recent.kind === 'source' ? (
+              <RecentSourceLink
+                key={`source:${recent.recent.source.url}`}
+                recent={recent.recent}
+                onRemove={() =>
+                  remove.mutate(recent.recent.urls, {
+                    onError: (error) => toastError("Couldn't remove from Recents", error),
+                  })
+                }
+              />
+            ) : onOpenChat ? (
+              <Chip
+                key={`chat:${recent.chat.id}`}
+                leftIcon={MessageSquareText}
+                className={RECENT_CLASS}
+                onClick={() => onOpenChat(recent.chat.id)}
+              >
+                {recent.chat.name}
+              </Chip>
+            ) : (
+              <ChipLink
+                key={`chat:${recent.chat.id}`}
+                href={chatHref(recent.chat)}
+                leftIcon={MessageSquareText}
+                className={RECENT_CLASS}
+              >
+                {recent.chat.name}
+              </ChipLink>
+            )
+          )}
+        </div>
+      )}
+    </Section>
   )
 }

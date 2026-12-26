@@ -1,7 +1,7 @@
 import { Globe, Plus } from '@sim/emcn/icons'
 import type { ResourceColumn } from '@/app/workspace/[workspaceId]/components/resource/resource'
 
-/** Shared by the page and its loading chrome so the skeleton matches the table. */
+/** Shared by the page and its loading chrome, so the chrome matches the table. */
 export const SIM_LINK_COLUMNS = [
   { id: 'name', header: 'Name' },
   { id: 'destination', header: 'Destination', widthMultiplier: 2, dropOrder: 5 },

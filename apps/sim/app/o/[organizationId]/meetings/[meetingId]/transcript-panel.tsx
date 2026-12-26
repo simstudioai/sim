@@ -5,7 +5,7 @@ import { Button, cn, EmptyLine, SearchField, toast, useCopyToClipboard } from '@
 import { Check, Duplicate, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { Meeting, TranscriptLine } from '@/lib/api/contracts/meetings'
@@ -83,7 +83,7 @@ export function TranscriptPanel({
   heard,
 }: TranscriptPanelProps) {
   const transcript = useMeetingTranscript(organizationId, meeting)
-  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage, refetch } = transcript
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = transcript
   const loadBlocked = isBlockingQueryError(transcript)
   const data = loadBlocked ? undefined : transcript.data
   const [search, setSearch] = useState('')
@@ -212,11 +212,7 @@ export function TranscriptPanel({
       )}
       {refetchError && (
         <div className='px-4'>
-          <ResourceLoadError
-            message={getUserFacingErrorMessage(refetchError, "Couldn't load the transcript")}
-            onRetry={() => void refetch()}
-            isRetrying={isFetching}
-          />
+          <QueryLoadError query={transcript} fallback="Couldn't load the transcript" />
         </div>
       )}
       {meeting.transcriptUnavailable ? (

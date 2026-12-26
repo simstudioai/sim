@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, Avatar, ChipLink, Section } from '@sim/emcn'
+import { Avatar, ChipLink, Section } from '@sim/emcn'
 import { Eye, Settings } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
 import { DetailsPage } from '@/components/details-header/details-header'
@@ -11,7 +11,7 @@ import { LoadingStatus } from '@/components/ui'
 import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PersonModal } from '@/app/o/[organizationId]/people/[memberId]/person-modal'
-import { PersonDetails } from '@/app/o/[organizationId]/people/person-details'
+import { PersonDetails, PersonRow } from '@/app/o/[organizationId]/people/person-details'
 import { peopleParsers, serializePeopleView } from '@/app/o/[organizationId]/people/search-params'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { editAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -36,13 +36,13 @@ export function Person({ organizationId, memberId }: PersonProps) {
   const refused = isApiClientError(query.error) && query.error.status === 403
   // A transient refresh failure keeps the loaded profile and any edit open on it; a refusal does not.
   const data = readableData(query)
-  const profileHref = (id: string) =>
-    `${routes.person(id)}${serializePeopleView({ focus: focus || memberId, search })}`
-  const chartHref = serializePeopleView(routes.people, { focus: data?.person.memberId ?? memberId })
+  const view = { focus: focus || memberId, search }
+  const profileHref = (id: string) => `${routes.person(id)}${serializePeopleView(view)}`
+  const chartHref = serializePeopleView(routes.people, { focus: memberId })
 
   return (
     <DetailsPage
-      backHref={serializePeopleView(routes.people, { focus: focus || memberId, search })}
+      backHref={serializePeopleView(routes.people, view)}
       subject={
         data && {
           title: data.person.name || data.person.email,
@@ -102,18 +102,9 @@ export function Person({ organizationId, memberId }: PersonProps) {
             }
           >
             {data.reports.map((report) => (
-              <ActivityRow
+              <PersonRow
                 key={report.memberId}
-                leading={
-                  <Avatar
-                    size='sm'
-                    name={report.name || report.email}
-                    src={report.image}
-                    aria-hidden
-                  />
-                }
-                title={report.name || report.email}
-                detail={report.title || report.email}
+                person={report}
                 href={profileHref(report.memberId)}
               />
             ))}

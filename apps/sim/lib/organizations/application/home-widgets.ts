@@ -1,7 +1,7 @@
 import { type Principal, resolvePrincipalAuditAttribution } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { compareStrings, truncateAtCodePoint } from '@sim/utils/string'
-import { zonedWallClockToUtc } from '@sim/utils/timezone'
+import { addCalendarDays, zonedWallClockToUtc } from '@sim/utils/timezone'
 import type {
   HomeWidgetAccount,
   OrganizationHomeCalendar,
@@ -322,13 +322,11 @@ export const readOrganizationHomeEmail = defineOrganizationAccountsUseCase({
   },
 })
 
-/** The day's bounds in the viewer's zone. The next date is taken at noon UTC, clear of any DST edge. */
+/** The day's bounds in the viewer's zone. */
 function dayWindow(date: string, timeZone: string): HomeCalendarWindow {
-  const next = new Date(`${date}T12:00:00Z`)
-  next.setUTCDate(next.getUTCDate() + 1)
   return {
     startAt: zonedWallClockToUtc(`${date}T00:00`, timeZone).toISOString(),
-    endAt: zonedWallClockToUtc(`${next.toISOString().slice(0, 10)}T00:00`, timeZone).toISOString(),
+    endAt: zonedWallClockToUtc(`${addCalendarDays(date, 1)}T00:00`, timeZone).toISOString(),
   }
 }
 

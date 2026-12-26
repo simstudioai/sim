@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import {
@@ -27,6 +27,7 @@ import {
   recentlyDeletedSortParams,
   recentlyDeletedUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/components/recently-deleted/search-params'
+import { useRestoreTracking } from '@/app/workspace/[workspaceId]/settings/components/recently-deleted/use-restore-tracking'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useFolders, useRestoreFolder } from '@/hooks/queries/folders'
 import { useRestoreKnowledgeBase } from '@/hooks/queries/kb/knowledge'
@@ -117,8 +118,12 @@ export function RecentlyDeleted() {
   const [urlSearchTerm, setSearchTerm] = useSettingsSearch()
   const debouncedSearch = useSearchFilterValue(urlSearchTerm, SEARCH_DEBOUNCE_MS).trim()
 
-  const [restoringIds, setRestoringIds] = useState<Set<string>>(new Set())
-  const [restoredItems, setRestoredItems] = useState<Map<string, RestoredResourceEntry>>(new Map())
+  const {
+    restoringIds,
+    restored: restoredItems,
+    restoredIds,
+    track,
+  } = useRestoreTracking<RestoredResourceEntry>()
 
   const deletedQuery = useRecentlyDeletedItems({
     workspaceId,
@@ -176,7 +181,6 @@ export function RecentlyDeleted() {
   }, [deletedQuery.data, debouncedSearch, activeTab, restoredItems])
 
   const showNoResults = debouncedSearch !== '' && filtered.length === 0
-  const restoredIdSet = useMemo(() => new Set(restoredItems.keys()), [restoredItems])
 
   function handleView(resource: DeletedResource) {
     if (resource.type === 'folder') {
@@ -196,68 +200,58 @@ export function RecentlyDeleted() {
     router.push(href)
   }
 
-  async function handleRestore(resource: DeletedResource) {
+  /** Table, file and file-folder restores toast their own failures; the rest report here. */
+  async function restore(resource: DeletedResource) {
+    const reportFailure = {
+      onError: (error: unknown) => toastError(`Couldn't restore ${resource.name}`, error),
+    }
+    switch (resource.type) {
+      case 'workflow':
+        await restoreWorkflow.mutateAsync({ workflowId: resource.id, workspaceId }, reportFailure)
+        break
+      case 'folder':
+        await restoreFolder.mutateAsync({ folderId: resource.id, workspaceId }, reportFailure)
+        break
+      case 'table':
+        await restoreTable.mutateAsync(resource.id)
+        break
+      case 'knowledge':
+        await restoreKnowledgeBase.mutateAsync(resource.id, reportFailure)
+        break
+      case 'file':
+        await restoreWorkspaceFile.mutateAsync({
+          workspaceId,
+          fileId: resource.id,
+        })
+        break
+      case 'workspace_folder':
+        await restoreWorkspaceFileFolder.mutateAsync({
+          workspaceId,
+          folderId: resource.id,
+        })
+        break
+      case 'knowledge_folder':
+      case 'table_folder': {
+        const tree = FOLDERED_RESOURCE_TREES.find((entry) => entry.type === resource.type)
+        if (!tree) break
+        await restoreFolder.mutateAsync(
+          { folderId: resource.id, workspaceId, resourceType: tree.resourceType },
+          reportFailure
+        )
+        break
+      }
+      case 'chat':
+        await restoreChat.mutateAsync(resource.id, reportFailure)
+        break
+    }
+  }
+
+  function handleRestore(resource: DeletedResource) {
     const displayIndex = Math.max(
       0,
       filtered.findIndex((item) => item.id === resource.id)
     )
-    setRestoringIds((prev) => new Set(prev).add(resource.id))
-    /** Table, file and file-folder restores toast their own failures; the rest report here. */
-    const reportFailure = {
-      onError: (error: unknown) => toastError(`Couldn't restore ${resource.name}`, error),
-    }
-
-    try {
-      switch (resource.type) {
-        case 'workflow':
-          await restoreWorkflow.mutateAsync({ workflowId: resource.id, workspaceId }, reportFailure)
-          break
-        case 'folder':
-          await restoreFolder.mutateAsync({ folderId: resource.id, workspaceId }, reportFailure)
-          break
-        case 'table':
-          await restoreTable.mutateAsync(resource.id)
-          break
-        case 'knowledge':
-          await restoreKnowledgeBase.mutateAsync(resource.id, reportFailure)
-          break
-        case 'file':
-          await restoreWorkspaceFile.mutateAsync({
-            workspaceId,
-            fileId: resource.id,
-          })
-          break
-        case 'workspace_folder':
-          await restoreWorkspaceFileFolder.mutateAsync({
-            workspaceId,
-            folderId: resource.id,
-          })
-          break
-        case 'knowledge_folder':
-        case 'table_folder': {
-          const tree = FOLDERED_RESOURCE_TREES.find((entry) => entry.type === resource.type)
-          if (!tree) break
-          await restoreFolder.mutateAsync(
-            { folderId: resource.id, workspaceId, resourceType: tree.resourceType },
-            reportFailure
-          )
-          break
-        }
-        case 'chat':
-          await restoreChat.mutateAsync(resource.id, reportFailure)
-          break
-      }
-
-      setRestoredItems((prev) => new Map(prev).set(resource.id, { resource, displayIndex }))
-    } catch {
-      return
-    } finally {
-      setRestoringIds((prev) => {
-        const next = new Set(prev)
-        next.delete(resource.id)
-        return next
-      })
-    }
+    void track(resource.id, { resource, displayIndex }, () => restore(resource))
   }
 
   return (
@@ -285,13 +279,13 @@ export function RecentlyDeleted() {
         fetchNextPage,
       }}
       restoringIds={restoringIds}
-      restoredIds={restoredIdSet}
+      restoredIds={restoredIds}
       // Chats are per-user (the archived list and restore are scoped to the viewer's own rows),
       // so chat restore skips the workspace edit gate — mirroring that any member can delete
       // their own chats.
       canRestore={(resource) => resource.type === 'chat' || canEdit}
       restorePausedReason={(resource) => (resource.type === 'chat' ? undefined : editPausedReason)}
-      onRestore={(resource) => void handleRestore(resource)}
+      onRestore={handleRestore}
       onView={handleView}
     />
   )

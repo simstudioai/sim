@@ -1,9 +1,10 @@
 'use client'
 
 import { type ReactNode, useEffect } from 'react'
-import { Chip, pageHeadingClassName } from '@sim/emcn'
+import { Chip, ChipLink, pageHeadingClassName } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
+import { useCanGoBack } from '@/hooks/use-can-go-back'
 import { useReportBoundaryError } from '@/hooks/use-report-boundary-error'
 
 /** Props shape required by Next.js error boundary files (`error.tsx`). */
@@ -57,6 +58,36 @@ export function ErrorShell({
         </div>
       </div>
     </div>
+  )
+}
+
+interface NotFoundStateProps {
+  /** Where Back to Sim leads. */
+  homeHref: string
+}
+
+/**
+ * The shell 404 for a `not-found.tsx`: Back when there is history to go back
+ * to, and Back to Sim to `homeHref`.
+ */
+export function NotFoundState({ homeHref }: NotFoundStateProps) {
+  const canGoBack = useCanGoBack()
+
+  return (
+    <ErrorShell
+      headingLevel='h1'
+      title='Page not found'
+      description="This page doesn't exist or has been moved"
+    >
+      {canGoBack && (
+        <Chip size='md' onClick={() => window.history.back()}>
+          Back
+        </Chip>
+      )}
+      <ChipLink href={homeHref} variant='primary'>
+        Back to Sim
+      </ChipLink>
+    </ErrorShell>
   )
 }
 

@@ -122,8 +122,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
         ]
       : []
   const needsSlackSetup =
-    connectorType === 'slack' &&
-    (option?.provider !== 'slack' || option.configurationStatus !== 'ready')
+    connectorType === 'slack' && (!option || option.configurationStatus !== 'ready')
   const pending =
     overview.isPending || overviewBlocked || !availability.isIntegrationAvailabilityReady
   const connectorAllowed = !allowlistDenies(viewer.allowedKnowledgeConnectors, connectorType)
@@ -149,9 +148,9 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
               },
             ]
           : []),
+        ...removalActions,
       ]
-    : []
-  actions.push(...removalActions)
+    : removalActions
   if (overviewBlocked)
     return (
       <SettingsPanel {...panel}>
@@ -165,60 +164,57 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
       (source) =>
         source.accessMode === 'admin' || (connectorType === 'github' && source.isGitHubInstallation)
     ) ?? []
-  const renderSources = () => (
-    <SettingsPanel {...panel} actions={actions}>
-      {overview.error && <QueryLoadError query={overview} fallback="Couldn't load integration" />}
-      {availability.integrationAvailabilityError && (
-        <ResourceLoadError
-          message={getUserFacingErrorMessage(
-            availability.integrationAvailabilityError,
-            "Couldn't load connection availability"
-          )}
-          isRetrying={availability.isIntegrationAvailabilityFetching}
-          onRetry={() => void availability.refetchIntegrationAvailability()}
-        />
-      )}
-      {connectorType === 'slack' && accounts.isError && (
-        <QueryLoadError query={accounts} fallback="Couldn't load account connections" />
-      )}
-      {sources.error && (sourcesBlocked || !sources.isFetchNextPageError) && (
-        <QueryLoadError query={sources} fallback="Couldn't load connections" />
-      )}
-      {!sources.isPending &&
-        !sourcesBlocked &&
-        (sourceSearch && connections.length === 0 && !sources.hasNextPage && !sources.isError ? (
-          <EmptyLine>No matching connections</EmptyLine>
-        ) : (
-          <SettingsList
-            title='Connections'
-            empty={
-              sources.hasNextPage
-                ? undefined
-                : unavailable
-                  ? 'Unavailable in this deployment'
-                  : !approved
-                    ? 'Integration not activated'
-                    : labels.empty
-            }
-          >
-            {connections.map((source) => (
-              <ActivityRow
-                key={source.connectorId}
-                title={source.sourceDescription || meta.name}
-                detail={!approved ? 'Unavailable' : !source.enabled ? 'Paused' : undefined}
-                href={organizationRoutes(organization.id).searchSource(source.connectorId)}
-              />
-            ))}
-          </SettingsList>
-        ))}
-      {!sources.isPending && !sourcesBlocked && (
-        <SettingsListPagination {...sources} fallback="Couldn't load more connections" />
-      )}
-    </SettingsPanel>
-  )
   return (
     <>
-      {renderSources()}
+      <SettingsPanel {...panel} actions={actions}>
+        {overview.error && <QueryLoadError query={overview} fallback="Couldn't load integration" />}
+        {availability.integrationAvailabilityError && (
+          <ResourceLoadError
+            message={getUserFacingErrorMessage(
+              availability.integrationAvailabilityError,
+              "Couldn't load connection availability"
+            )}
+            isRetrying={availability.isIntegrationAvailabilityFetching}
+            onRetry={() => void availability.refetchIntegrationAvailability()}
+          />
+        )}
+        {connectorType === 'slack' && accounts.isError && (
+          <QueryLoadError query={accounts} fallback="Couldn't load account connections" />
+        )}
+        {sources.error && (sourcesBlocked || !sources.isFetchNextPageError) && (
+          <QueryLoadError query={sources} fallback="Couldn't load connections" />
+        )}
+        {!sources.isPending &&
+          !sourcesBlocked &&
+          (sourceSearch && connections.length === 0 && !sources.hasNextPage && !sources.isError ? (
+            <EmptyLine>No matching connections</EmptyLine>
+          ) : (
+            <SettingsList
+              title='Connections'
+              empty={
+                sources.hasNextPage
+                  ? undefined
+                  : unavailable
+                    ? 'Unavailable in this deployment'
+                    : !approved
+                      ? 'Integration not activated'
+                      : labels.empty
+              }
+            >
+              {connections.map((source) => (
+                <ActivityRow
+                  key={source.connectorId}
+                  title={source.sourceDescription || meta.name}
+                  detail={!approved ? 'Unavailable' : !source.enabled ? 'Paused' : undefined}
+                  href={organizationRoutes(organization.id).searchSource(source.connectorId)}
+                />
+              ))}
+            </SettingsList>
+          ))}
+        {!sources.isPending && !sourcesBlocked && (
+          <SettingsListPagination {...sources} fallback="Couldn't load more connections" />
+        )}
+      </SettingsPanel>
       <SearchSourceSetup
         scope={scope}
         canAdmin={viewer.isAdmin}

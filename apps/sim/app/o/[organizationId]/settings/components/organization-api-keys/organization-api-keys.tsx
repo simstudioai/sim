@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -28,8 +27,6 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
   const deleteKey = useDeleteOrganizationApiKey()
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const term = searchTerm.trim().toLowerCase()
-  const matching = (data ?? []).filter((apiKey) => apiKey.name.toLowerCase().includes(term))
 
   return (
     <>
@@ -53,23 +50,20 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
         ) : !data ? null : (
           <>
             {keys.isError && <QueryLoadError query={keys} fallback="Couldn't refresh API keys" />}
-            {term && matching.length === 0 ? (
-              <EmptyLine>No matching API keys</EmptyLine>
-            ) : (
-              <KeysList
-                noun='API key'
-                empty='No API keys yet'
-                keys={matching.map((apiKey) => ({
-                  ...apiKey,
-                  tags: apiKey.scopes.map((scope) => ORGANIZATION_API_KEY_SCOPE_LABELS[scope]),
-                }))}
-                onRevoke={(apiKey) =>
-                  deleteKey
-                    .mutateAsync({ organizationId, keyId: apiKey.id })
-                    .catch((error) => toastError("Couldn't revoke API key", error))
-                }
-              />
-            )}
+            <KeysList
+              noun='API key'
+              search={searchTerm}
+              empty='No API keys yet'
+              keys={data.map((apiKey) => ({
+                ...apiKey,
+                tags: apiKey.scopes.map((scope) => ORGANIZATION_API_KEY_SCOPE_LABELS[scope]),
+              }))}
+              onRevoke={(apiKey) =>
+                deleteKey
+                  .mutateAsync({ organizationId, keyId: apiKey.id })
+                  .catch((error) => toastError("Couldn't revoke API key", error))
+              }
+            />
           </>
         )}
       </SettingsPanel>

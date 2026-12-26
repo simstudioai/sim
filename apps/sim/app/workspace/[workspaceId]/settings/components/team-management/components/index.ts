@@ -1,5 +1,10 @@
 export { OrganizationMemberDirectory } from './organization-member-directory'
-export { MemberRemovalDialog, type MemberRemovalTarget } from './remove-member-dialog'
+export {
+  MemberRemovalDialog,
+  type MemberRemovalTarget,
+  WorkspaceRemovalDialog,
+  type WorkspaceRemovalTarget,
+} from './remove-member-dialog'
 export {
   InvitationGrantControl,
   OrganizationRoleControl,

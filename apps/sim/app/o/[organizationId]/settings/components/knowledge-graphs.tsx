@@ -4,7 +4,6 @@ import { useState } from 'react'
 import {
   ActivityRow,
   Badge,
-  ChipInput,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -31,7 +30,6 @@ interface KnowledgeGraphsProps {
 
 export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
   const spaces = useMemorySpaces(organizationId)
-  const { error, isFetching, refetch } = spaces
   const data = readableData(spaces)
   const select = useSelectMemorySpace(organizationId)
   const [creating, setCreating] = useState(false)
@@ -50,12 +48,7 @@ export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
           : []
       }
     >
-      {error && (
-        <QueryLoadError
-          query={{ error, isFetching, refetch }}
-          fallback="Couldn't load knowledge graphs"
-        />
-      )}
+      {spaces.error && <QueryLoadError query={spaces} fallback="Couldn't load knowledge graphs" />}
       {!data ? null : (
         <SettingsList empty='No knowledge graphs yet'>
           {data.spaces.map((space) => {
@@ -119,18 +112,14 @@ function CreateKnowledgeGraph({ organizationId, onClose }: CreateKnowledgeGraphP
       <ChipModalHeader onClose={onClose}>Create knowledge graph</ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
-          type='custom'
+          type='input'
           title='Name'
           hint='Starts empty and is used for new chats. Your other graphs are kept'
-        >
-          <ChipInput
-            aria-label='Graph name'
-            value={name}
-            maxLength={100}
-            disabled={create.isPending}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </ChipModalField>
+          value={name}
+          onChange={setName}
+          maxLength={100}
+          disabled={create.isPending}
+        />
         <ChipModalError>{create.error?.message}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

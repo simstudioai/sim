@@ -68,7 +68,7 @@ const CHART_FADE_X_CLASS =
 const CHART_FADE_Y_CLASS =
   '[mask-image:linear-gradient(to_bottom,transparent,black_48px,black_calc(100%_-_48px),transparent)]'
 const MAX_ZOOM = 1.5
-/** The farthest out the camera goes, for an organization of thousands. */
+/** The camera can always zoom out at least this far; a chart too large to fit here can go further. */
 const MIN_ZOOM = 0.04
 /** The farthest out a focus frames its team: names still read and clear the line under their lead. */
 const LEGIBLE_ZOOM = 0.75
@@ -681,9 +681,9 @@ function createWebView(
     if (event.cancelable) event.preventDefault()
   }
   /** Frames the camera's aim again after the chart or the room around it changed. */
-  function reframe() {
+  function reframe(flying = flight !== null) {
     if (!aim) return
-    if (flight !== null) head(aim.index, aim.keepZoom)
+    if (flying) head(aim.index, aim.keepZoom)
     else camera = framing(aim.index, aim.keepZoom)
   }
 
@@ -765,11 +765,8 @@ function createWebView(
       )
         // No one picked any more: back to where the chart rests.
         head(next.homeIndex, false)
-      else if (relaid && aim) {
-        // The chart reflowed under the camera: frame its aim again, finishing a flight cut short.
-        if (flying) head(aim.index, aim.keepZoom)
-        else camera = framing(aim.index, aim.keepZoom)
-      }
+      // The chart reflowed under the camera: frame its aim again, finishing a flight cut short.
+      else if (relaid) reframe(flying)
       schedule()
     },
     show(index: number) {
@@ -962,13 +959,15 @@ export function PeopleWeb({
     const path = new Set<number>()
     for (let node = focusIndex; node !== -1 && !path.has(node); node = tree.parent[node])
       path.add(node)
-    const tops = Array.from(tree.order).filter((node) => tree.parent[node] === -1)
     const anchors =
       focusIndex >= 0
         ? [tree.parent[focusIndex], ...reportsOf(tree, focusIndex)]
         : homeIndex >= 0
           ? [homeIndex, tree.parent[homeIndex], ...reportsOf(tree, homeIndex)]
-          : [...tops, ...tops.flatMap((top) => Array.from(reportsOf(tree, top)))]
+          : [
+              ...tree.tops,
+              ...Array.from(tree.tops).flatMap((top) => Array.from(reportsOf(tree, top))),
+            ]
     return {
       people,
       tree,
@@ -1011,10 +1010,7 @@ export function PeopleWeb({
       if (key === 'ArrowUp') target = lead
       else if (key === 'ArrowDown') target = reportsOf(tree, index)[0] ?? -1
       else if (key === 'ArrowLeft' || key === 'ArrowRight') {
-        const team =
-          lead === -1
-            ? Array.from(tree.order).filter((node) => tree.parent[node] === -1)
-            : Array.from(reportsOf(tree, lead))
+        const team = lead === -1 ? Array.from(tree.tops) : Array.from(reportsOf(tree, lead))
         const at = team.indexOf(index)
         target = team[(at + (key === 'ArrowRight' ? 1 : team.length - 1)) % team.length]
       } else return false

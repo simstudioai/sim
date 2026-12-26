@@ -34,13 +34,3 @@ export function grantRow(grant: AccessGrant, onOpen: (grantId: string) => void) 
     />
   )
 }
-
-interface GrantRowsProps {
-  grants: AccessGrant[]
-  onOpen: (grantId: string) => void
-}
-
-/** Grants as selectable list rows, for free pages that load this module on demand. */
-export function GrantRows({ grants, onOpen }: GrantRowsProps) {
-  return <>{grants.map((grant) => grantRow(grant, onOpen))}</>
-}

@@ -32,37 +32,35 @@ interface SiteTilesProps {
 function SiteTiles({ label, sites, target, onOpen }: SiteTilesProps) {
   if (sites.length === 0) return null
   return (
-    <div className='mt-8'>
-      <Section label={label} empty={null}>
-        <div className='grid grid-cols-4 gap-1 sm:grid-cols-8'>
-          {sites.map((site) => (
-            <a
-              key={site.url}
-              href={site.url}
-              target={target}
-              rel='noopener noreferrer'
-              onClick={onOpen && ((event) => onOpen(event, site.url))}
-              className={cn(
-                'flex min-w-0 flex-col items-center gap-2 rounded-lg px-1 py-3 transition-colors hover-hover:bg-[var(--surface-hover)]',
-                focusRingClass
-              )}
-            >
-              <span className='flex size-10 items-center justify-center rounded-full bg-[var(--surface-tile)]'>
-                <Favicon
-                  host={externalLinkHostname(site.url)}
-                  className='size-5'
-                  fallback={<Globe aria-hidden className='size-5 text-[var(--text-icon)]' />}
-                />
-              </span>
-              <OverflowText
-                label={site.name}
-                className='w-full text-center text-caption text-[var(--text-muted)]'
+    <Section label={label} empty={null}>
+      <div className='grid grid-cols-4 gap-1 sm:grid-cols-8'>
+        {sites.map((site) => (
+          <a
+            key={site.url}
+            href={site.url}
+            target={target}
+            rel='noopener noreferrer'
+            onClick={onOpen && ((event) => onOpen(event, site.url))}
+            className={cn(
+              'flex min-w-0 flex-col items-center gap-2 rounded-lg px-1 py-3 transition-colors hover-hover:bg-[var(--surface-hover)]',
+              focusRingClass
+            )}
+          >
+            <span className='flex size-10 items-center justify-center rounded-full bg-[var(--surface-tile)]'>
+              <Favicon
+                host={externalLinkHostname(site.url)}
+                className='size-5'
+                fallback={<Globe aria-hidden className='size-5 text-[var(--text-icon)]' />}
               />
-            </a>
-          ))}
-        </div>
-      </Section>
-    </div>
+            </span>
+            <OverflowText
+              label={site.name}
+              className='w-full text-center text-caption text-[var(--text-muted)]'
+            />
+          </a>
+        ))}
+      </div>
+    </Section>
   )
 }
 

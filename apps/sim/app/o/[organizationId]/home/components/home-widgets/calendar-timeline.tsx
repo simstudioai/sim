@@ -118,9 +118,10 @@ interface CalendarTimelineProps {
 }
 
 /**
- * One day as the platform draws it, in a 200px viewport that scrolls through the hours: all-day events in a row on top, then an hour rail with each
- * meeting placed by its start and length, overlapping meetings side by side, and a line at the
- * current time on today. The rail opens centered on now, else on the day's first meeting.
+ * One day as the platform draws it, in a 200px viewport that scrolls through the hours: all-day
+ * events in a row on top, then an hour rail with each meeting placed by its start and length,
+ * overlapping meetings side by side, and a line at the current time on today. The rail opens
+ * centered on now, else on the day's first meeting.
  */
 export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) {
   const viewport = useRef<HTMLDivElement>(null)
@@ -147,7 +148,7 @@ export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) 
   const centeredOn = `${calendar.window.startAt}:${firstMinute ?? ''}`
   useLayoutEffect(() => {
     const root = viewport.current
-    if (!root || !centeredOn) return
+    if (!root) return
     const marker =
       root.querySelector<HTMLElement>('[data-now]') ??
       root.querySelector<HTMLElement>('[data-first-meeting]') ??

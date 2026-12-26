@@ -161,38 +161,36 @@ export function GetStarted() {
   const target = useSettingsNavigationTarget()
   if (!steps?.length) return null
   return (
-    <div className='mt-8'>
-      <Section label='Get started' empty={null}>
-        {steps.map((step) => {
-          const Mark = step.complete ? CircleCheck : Circle
-          return (
-            <ActivityRow
-              key={step.id}
-              density='compact'
-              leading={
-                <Mark aria-hidden className={cn(step.complete && 'text-[var(--brand-blue)]')} />
-              }
-              title={
-                step.complete ? (
-                  <span className='text-[var(--text-muted)]'>
-                    {step.label}
-                    <span className='sr-only'> (done)</span>
-                  </span>
-                ) : (
-                  step.label
-                )
-              }
-              render={
-                <SettingsGuardedLink
-                  href={step.href}
-                  target={target}
-                  rel={target === '_blank' ? 'noopener noreferrer' : undefined}
-                />
-              }
-            />
-          )
-        })}
-      </Section>
-    </div>
+    <Section label='Get started' empty={null}>
+      {steps.map((step) => {
+        const Mark = step.complete ? CircleCheck : Circle
+        return (
+          <ActivityRow
+            key={step.id}
+            density='compact'
+            leading={
+              <Mark aria-hidden className={cn(step.complete && 'text-[var(--brand-blue)]')} />
+            }
+            title={
+              step.complete ? (
+                <span className='text-[var(--text-muted)]'>
+                  {step.label}
+                  <span className='sr-only'> (done)</span>
+                </span>
+              ) : (
+                step.label
+              )
+            }
+            render={
+              <SettingsGuardedLink
+                href={step.href}
+                target={target}
+                rel={target === '_blank' ? 'noopener noreferrer' : undefined}
+              />
+            }
+          />
+        )
+      })}
+    </Section>
   )
 }

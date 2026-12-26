@@ -37,8 +37,9 @@ const logger = createLogger('OrganizationLayout')
 /**
  * The organization surface: the viewer's own view of one organization, outside
  * any workspace. Requires membership; non-members get an explicit denial. Each
- * feature (Home, Search, Meetings, People, Links) appears only where it is on, so
- * an organization with none of them is its workspaces and settings.
+ * feature (Home with its Agent, Assistant and Search modes, Meetings, People,
+ * Links) appears only where it is on, so an organization with none of them is its
+ * workspaces and settings.
  */
 export default async function OrganizationLayout({
   children,

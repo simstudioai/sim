@@ -51,6 +51,29 @@ export function assistantAccountOptions(data: OrganizationAccountsSettings, sear
   return { providers, configured, visible }
 }
 
+/**
+ * Whether a member can connect an account through this Assistant option now: the group and the
+ * option are on and configured, the provider is offered (`providers`, from
+ * `assistantAccountOptions`), and an app that searches has its Search policy approved.
+ */
+export function isAssistantOptionReady(
+  data: OrganizationAccountsSettings,
+  providers: readonly string[],
+  option: CredentialGroupOption,
+  policies: SearchIntegrationStatus[] | undefined
+): boolean {
+  const source = assistantSearchSourceForProvider(getCredentialGroupProviderId(option.provider))
+  const policy = source ? policies?.find((entry) => entry.connectorType === source) : undefined
+  return (
+    data.credentialGroup?.status === 'active' &&
+    option.status === 'active' &&
+    option.configurationStatus === 'ready' &&
+    providers.includes(option.provider) &&
+    data.availableProviders.includes(option.provider) &&
+    (!source || (policy?.approved === true && policy.available !== false))
+  )
+}
+
 export interface MemberIntegration {
   id: string
   provider: string
@@ -267,15 +290,8 @@ export function memberIntegrationEntries(
       options.some((option) => option.id === account.optionId)
     )
     const source = assistantSearchSourceForProvider(getCredentialGroupProviderId(provider))
-    const policy = source ? approvals.get(source) : undefined
-    const readyOptions = options.filter(
-      (option) =>
-        group?.status === 'active' &&
-        option.status === 'active' &&
-        option.configurationStatus === 'ready' &&
-        providers.includes(provider) &&
-        data.availableProviders.includes(provider) &&
-        (!source || (policy?.approved === true && policy.available !== false))
+    const readyOptions = options.filter((option) =>
+      isAssistantOptionReady(data, providers, option, policies)
     )
     const target = readyOptions.find(
       (option) =>

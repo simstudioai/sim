@@ -18,26 +18,16 @@ interface ThreadRowProps {
 function ThreadRow({ thread, now }: ThreadRowProps) {
   const title =
     thread.messageCount === undefined ? thread.sender : `${thread.sender} (${thread.messageCount})`
-  const leading = <Avatar size='sm' name={thread.sender} aria-hidden />
-  const textMetadata = (
-    <span className='tabular-nums'>{formatReceivedAt(thread.receivedAt, now)}</span>
-  )
+  const row = {
+    leading: <Avatar size='sm' name={thread.sender} aria-hidden />,
+    title,
+    detail: thread.subject,
+    textMetadata: <span className='tabular-nums'>{formatReceivedAt(thread.receivedAt, now)}</span>,
+  }
   return thread.url.startsWith('https://') ? (
-    <ActivityRow
-      leading={leading}
-      title={title}
-      detail={thread.subject}
-      textMetadata={textMetadata}
-      href={thread.url}
-    />
+    <ActivityRow {...row} href={thread.url} />
   ) : (
-    <ActivityRow
-      leading={leading}
-      title={title}
-      detail={thread.subject}
-      textMetadata={textMetadata}
-      readOnly
-    />
+    <ActivityRow {...row} readOnly />
   )
 }
 

@@ -1,7 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { isGeneralApiScope, type PersonalApiKeyScope } from '@sim/db/personal-api-key-scopes'
+import { useState } from 'react'
+import { isGeneralApiScope } from '@sim/db/personal-api-key-scopes'
 import { ChipLink, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -32,16 +32,6 @@ import { useUserPermissionConfig } from '@/hooks/queries/permission-groups'
 import { CreateApiKeyModal } from './components'
 
 const logger = createLogger('ApiKeys')
-
-/** Stable empty references so memoized derivations don't re-run while data loads. */
-const EMPTY_KEYS: ApiKey[] = []
-const EMPTY_SCOPES: PersonalApiKeyScope[] = []
-
-/** The keys whose name contains the search term. */
-function filterByName(keys: ApiKey[], searchTerm: string): ApiKey[] {
-  const term = searchTerm.trim().toLowerCase()
-  return term === '' ? keys : keys.filter((key) => key.name.toLowerCase().includes(term))
-}
 
 interface ApiKeysProps {
   /**
@@ -84,8 +74,7 @@ export function ApiKeys({ scope }: ApiKeysProps) {
   const apiKeysData = keysFailed ? undefined : apiKeysQuery.data
   const deleteApiKeyMutation = useDeleteApiKey()
 
-  const keys =
-    (isWorkspaceScope ? apiKeysData?.workspaceKeys : apiKeysData?.personalKeys) ?? EMPTY_KEYS
+  const keys = (isWorkspaceScope ? apiKeysData?.workspaceKeys : apiKeysData?.personalKeys) ?? []
   const isLoading = isLoadingKeys || (isWorkspaceScope && permissionConfigQuery.isLoading)
 
   /**
@@ -101,7 +90,7 @@ export function ApiKeys({ scope }: ApiKeysProps) {
    * to the organization, so they stay.
    */
   const generalApiUsable = apiKeysData?.generalApiUsable ?? true
-  const personalScopes = (apiKeysData?.availableScopes ?? EMPTY_SCOPES).filter(
+  const personalScopes = (apiKeysData?.availableScopes ?? []).filter(
     (keyScope) => generalApiUsable || !isGeneralApiScope(keyScope)
   )
   const canCreate = isWorkspaceScope ? canManageWorkspaceKeys : personalScopes.length > 0
@@ -114,8 +103,6 @@ export function ApiKeys({ scope }: ApiKeysProps) {
 
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-
-  const filteredKeys = useMemo(() => filterByName(keys, searchTerm), [keys, searchTerm])
 
   const revokeKey = async (key: ApiKey) => {
     if (!userId) return
@@ -158,16 +145,13 @@ export function ApiKeys({ scope }: ApiKeysProps) {
         {!workspaceKeysDenied && apiKeysError && (
           <QueryLoadError query={apiKeysQuery} fallback="Couldn't load API keys" />
         )}
-        {workspaceKeysDenied || keysFailed ? null : isLoading ? null : searchTerm.trim() &&
-          filteredKeys.length === 0 &&
-          keys.length > 0 ? (
-          <EmptyLine>No matching API keys</EmptyLine>
-        ) : (
+        {workspaceKeysDenied || keysFailed || isLoading ? null : (
           <KeysList
             title={isWorkspaceScope ? 'Workspace' : undefined}
             noun='API key'
+            search={searchTerm}
             empty={isWorkspaceScope ? 'No workspace API keys yet' : 'No personal API keys yet'}
-            keys={filteredKeys.map((key) => ({
+            keys={keys.map((key) => ({
               ...key,
               tags: apiKeyTags(key),
               canRevoke: !isWorkspaceScope || canManageWorkspaceKeys,

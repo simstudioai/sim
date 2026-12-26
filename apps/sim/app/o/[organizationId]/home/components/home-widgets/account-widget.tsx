@@ -261,7 +261,7 @@ interface AccountWidgetRead {
 }
 
 interface AccountWidgetFrameProps {
-  label: 'Email' | 'Calendar'
+  label: AccountWidget
   /** The widget's subject in its one-line states: "email", "calendar". */
   noun: string
   connection: AccountWidgetConnection

@@ -13,8 +13,11 @@ import {
   memberIntegrationEntries,
 } from '@/lib/credential-groups/member-integrations'
 import { organizationRoutes } from '@/lib/navigation/paths'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { IntegrationDetail } from '@/app/o/[organizationId]/integrations/integration-detail'
 import {
+  connectionsSearchParsers,
+  connectionsSearchUrlKeys,
   integrationViewParsers,
   serializeIntegrationView,
 } from '@/app/o/[organizationId]/integrations/search-params'
@@ -33,17 +36,11 @@ import { BrandIcon } from '@/blocks/brand-icon'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
+import { useDebounce } from '@/hooks/use-debounce'
+import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 
 interface LiveMemberIntegrationsProps {
   organizationId: string
-  search: string
-  navigationSearch: string
-  onSearchChange: (value: string) => void
-  /** The category filter: an `IntegrationType`, or `ALL_CATEGORY`. */
-  category: string
-  onCategoryChange: (category: string) => void
-  /** Clears the search and the category together. */
-  onClearFilters: () => void
   intro?: ReactNode
   /** A page action that is not a plain chip (Slack onboarding's), at the end of the control bar. */
   action?: ReactNode
@@ -81,23 +78,27 @@ function needsReconnect(entry: MemberIntegration) {
  */
 export function LiveMemberIntegrations({
   organizationId,
-  search,
-  navigationSearch,
-  onSearchChange,
-  category,
-  onCategoryChange,
-  onClearFilters,
   intro,
   action,
 }: LiveMemberIntegrationsProps) {
   const [{ integration, account }] = useQueryStates(integrationViewParsers)
+  /** `category` is an `IntegrationType`, or `ALL_CATEGORY`. */
+  const [{ search, category }, setFilters] = useQueryStates(
+    connectionsSearchParsers,
+    connectionsSearchUrlKeys
+  )
+  const setSearch = useDebouncedSearchSetter((value, options) =>
+    setFilters({ search: value }, options)
+  )
+  const filterSearch = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
+  const clearFilters = () => void setFilters({ search: '', category: null })
   const inventory = useOrganizationAccounts(organizationId)
   const policies = useSearchIntegrations(organizationId)
   const secrets = useOrganizationSecretSource(organizationId)
   const routes = organizationRoutes(organizationId)
   const href = (selected: string | null, selectedAccount: string | null = null) =>
     serializeIntegrationView(routes.integrations, {
-      search: navigationSearch,
+      search,
       category,
       integration: selected,
       account: selectedAccount,
@@ -149,7 +150,7 @@ export function LiveMemberIntegrations({
       </DetailsPage>
     )
   }
-  const query = search.trim().toLowerCase()
+  const query = filterSearch.toLowerCase()
   const categoryOptions = integrationCategoryOptions(entries.map((entry) => entry.category))
   /** A category no app here files under, or a stale link to one, falls back to All. */
   const selectedCategory = categoryOptions.includes(category) ? category : ALL_CATEGORY
@@ -157,7 +158,7 @@ export function LiveMemberIntegrations({
   const categoryFilter = integrationCategoryFilter({
     categories: categoryOptions,
     value: selectedCategory,
-    onChange: onCategoryChange,
+    onChange: (next) => void setFilters({ category: next }),
   })
   const visible = entries.filter(
     (entry) =>
@@ -189,7 +190,7 @@ export function LiveMemberIntegrations({
         title={GENERIC_SECRETS_META.name}
         detail={genericSecretSourceDetail('member', false)}
         href={serializeIntegrationView(routes.memberSecrets, {
-          search: navigationSearch,
+          search,
           category,
         })}
       />
@@ -219,9 +220,9 @@ export function LiveMemberIntegrations({
       <Resource.Header title='Connect' />
       <Resource.Options
         search={{
-          value: navigationSearch,
-          onChange: onSearchChange,
-          onClearAll: onClearFilters,
+          value: search,
+          onChange: setSearch,
+          onClearAll: clearFilters,
           placeholder: 'Search integrations…',
         }}
         filter={categoryFilter.filter}
@@ -256,9 +257,9 @@ export function LiveMemberIntegrations({
                 {filtered ? (
                   <ResourceNoResults
                     noun='integrations'
-                    search={navigationSearch}
+                    search={search}
                     filterCount={isAllCategories ? 0 : 1}
-                    onClear={onClearFilters}
+                    onClear={clearFilters}
                   />
                 ) : (
                   'No integrations available'

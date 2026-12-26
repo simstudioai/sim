@@ -96,6 +96,15 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
           menu.openMenuAt({ x: rect.right, y: rect.top })
         }
 
+        const pinnedIndicator = isPinned ? (
+          <Pin
+            role='img'
+            aria-label='Pinned'
+            aria-hidden={false}
+            className='size-4 text-[var(--text-icon)]'
+          />
+        ) : undefined
+
         if (flyout) {
           return (
             <DropdownMenuItem
@@ -106,16 +115,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
               onPointerMove={(event) => {
                 if (menu.isOpen) event.preventDefault()
               }}
-              actionIndicator={
-                isPinned ? (
-                  <Pin
-                    aria-hidden={false}
-                    className='size-4 text-[var(--text-icon)]'
-                    aria-label='Pinned'
-                    role='img'
-                  />
-                ) : undefined
-              }
+              actionIndicator={pinnedIndicator}
               action={
                 <DropdownMenuItemAction
                   aria-label={`Actions for ${workspace.name}`}
@@ -149,19 +149,7 @@ export function WorkspaceList({ organizationId, pathname, flyout }: WorkspaceLis
             onContextMenu={(event) => openMenu(event, workspace.id)}
           >
             {label}
-            <RowActions
-              open={isMenuOpen}
-              indicator={
-                isPinned ? (
-                  <Pin
-                    role='img'
-                    aria-label='Pinned'
-                    aria-hidden={false}
-                    className='size-4 text-[var(--text-icon)]'
-                  />
-                ) : undefined
-              }
-            >
+            <RowActions open={isMenuOpen} indicator={pinnedIndicator}>
               <SidebarRowAction
                 aria-label={`Actions for ${workspace.name}`}
                 onPointerDown={() => menu.preventDismiss()}

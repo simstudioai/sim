@@ -126,16 +126,8 @@ export function RetiredWorkspaceReport({
 }: RetiredWorkspaceReportProps) {
   const report = useRetiredWorkspaceReport(organizationId, workspaceId)
   const items = useRetiredWorkspaceItems(organizationId, workspaceId, kind)
-  const {
-    error,
-    hasNextPage,
-    isFetching,
-    isFetchingNextPage,
-    isFetchNextPageError,
-    isPending,
-    fetchNextPage,
-    refetch,
-  } = items
+  const { error, hasNextPage, isFetchingNextPage, isFetchNextPageError, isPending, fetchNextPage } =
+    items
   const itemsBlocked = isBlockingQueryError(items)
   const data = itemsBlocked ? undefined : items.data
   const rows = data?.pages.flatMap((page) => page.items) ?? []
@@ -226,17 +218,11 @@ export function RetiredWorkspaceReport({
         ) : (
           <>
             {itemsBlocked ? (
-              <QueryLoadError
-                query={{ error, isFetching, refetch }}
-                fallback="Couldn't load items"
-              />
+              <QueryLoadError query={items} fallback="Couldn't load items" />
             ) : isPending ? null : (
               <>
                 {error && !isFetchNextPageError && (
-                  <QueryLoadError
-                    query={{ error, isFetching, refetch }}
-                    fallback="Couldn't refresh items"
-                  />
+                  <QueryLoadError query={items} fallback="Couldn't refresh items" />
                 )}
                 <SettingsList empty={`No ${KIND_LABELS[kind].toLowerCase()}`}>
                   {rows.map((item) => (

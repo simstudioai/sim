@@ -3,13 +3,12 @@
 import { useState } from 'react'
 import { ChartFrame, ChipDropdown, LineChart } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
-import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
+import { addCalendarDays, getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
 import { ResourceLoadError } from '@/components/resource-states'
 import { isBlockingQueryError, isRefusedReadError, readableData } from '@/lib/api/client/errors'
 import { Widget } from '@/app/o/[organizationId]/home/components/home-widgets/widget'
 import { useOrganizationActivitySummary } from '@/hooks/queries/organization-activity'
 
-const DAY_MS = 24 * 60 * 60 * 1000
 const RANGE_DAYS = [7, 30, 90] as const
 type RangeDays = (typeof RANGE_DAYS)[number]
 const RANGE_OPTIONS = RANGE_DAYS.map((days) => ({
@@ -20,11 +19,6 @@ const RANGE_OPTIONS = RANGE_DAYS.map((days) => ({
 const READ_DAYS = RANGE_DAYS[RANGE_DAYS.length - 1]
 const CHART_HEIGHT = 166
 
-/** The calendar date `days` before `date`, both `YYYY-MM-DD`; noon UTC keeps the arithmetic off DST edges. */
-function daysBefore(date: string, days: number): string {
-  return new Date(Date.parse(`${date}T12:00:00Z`) - days * DAY_MS).toISOString().slice(0, 10)
-}
-
 /**
  * The daily run buckets behind Tasks run. Home's widget choices read the same query, so a viewer
  * whom usage tracking refuses (403/404), though they looked eligible, is never offered the widget.
@@ -34,7 +28,7 @@ export function useTasksRunSummary(organizationId: string, enabled = true) {
   const endDate = zonedWallClock(new Date(), timezone).slice(0, 10)
   const summary = useOrganizationActivitySummary(
     organizationId,
-    { preset: 'custom', startDate: daysBefore(endDate, READ_DAYS - 1), endDate, timezone },
+    { preset: 'custom', startDate: addCalendarDays(endDate, -(READ_DAYS - 1)), endDate, timezone },
     { enabled }
   )
   return { summary, refused: isRefusedReadError(summary.error, { includeSignedOut: false }) }
