@@ -31,6 +31,7 @@ import {
   getCredentialGroupEnrollmentLinkOptionId,
   hashInvitationToken,
 } from '@/lib/credential-groups/links'
+import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   completeCredentialGroupMcpOAuth,
   startCredentialGroupMcpOAuth,
@@ -489,7 +490,9 @@ export const completePublicCredentialGroupMcpOAuth =
           credentialType: 'managed_mcp',
         },
       })
-      if (context.organizationId)
+      const { connectorId } = context.oauth.server
+      /** Custom sources belong to Search alone, so no workflow hears about their accounts. */
+      if (context.organizationId && connectorId !== CUSTOM_MCP_CONNECTOR_ID)
         await fireCredentialGroupTrigger({
           event: completion.created ? 'credential_added' : 'credential_reconnected',
           organizationId: context.organizationId,
@@ -502,8 +505,8 @@ export const completePublicCredentialGroupMcpOAuth =
             credentialId: completion.connectionId,
             credentialGroupOptionId: null,
             mcpServerId: completion.mcpServerId,
-            provider: context.oauth.server.connectorId,
-            providerId: context.oauth.server.connectorId,
+            provider: connectorId,
+            providerId: connectorId,
             displayName: completion.displayName,
           },
         })

@@ -52,6 +52,7 @@ import {
   listViewerOrganizationAccounts,
   listViewerOrganizationMcpAccounts,
 } from '@/lib/credential-groups/viewer-accounts'
+import { connectableCustomMcpServerIds } from '@/lib/custom-mcp/account'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
 import { listSavedSearchCredentials } from '@/lib/knowledge/live/accounts'
 
@@ -299,7 +300,12 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
     if (!group || group.status !== 'active')
       throw new OrchestrationError('not_found', 'Ask an organization admin to set up this source')
     if ('mcpServerId' in input) {
-      if (!group.mcpServers.some((server) => server.id === input.mcpServerId && server.enabled))
+      if (
+        !group.mcpServers.some((server) => server.id === input.mcpServerId && server.enabled) &&
+        !(await connectableCustomMcpServerIds(context.userId, [input.mcpServerId])).has(
+          input.mcpServerId
+        )
+      )
         throw new OrchestrationError('not_found', 'This account provider is no longer available')
       if (input.oauthCompletionId) {
         return startViewerCredentialGroupMcpOAuth({

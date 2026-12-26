@@ -9,6 +9,8 @@ interface AccountConnectionActionsProps {
   organizationId: string
   integrationName: string
   account: { credentialId: string; displayName: string }
+  /** Whether workflows can use the account too, which a custom source's never can. */
+  usedByWorkflows: boolean
   /** A saved credential (Jama, Flow) is removed through Search, not the managed-account route. */
   saved: boolean
   onReconnect: () => void
@@ -21,6 +23,7 @@ export function AccountConnectionActions({
   organizationId,
   integrationName,
   account,
+  usedByWorkflows,
   saved,
   onReconnect,
   canReconnect,
@@ -58,7 +61,11 @@ export function AccountConnectionActions({
           if (!disconnect.isPending) setConfirming(open)
         }}
         title={`Disconnect ${integrationName}`}
-        text={`Disconnect ${account.displayName} from all ${integrationName} connections in this organization. Workflows using this account will also lose access. You can reconnect later.`}
+        text={
+          usedByWorkflows
+            ? `Disconnect ${account.displayName} from all ${integrationName} connections in this organization. Workflows using this account will also lose access. You can reconnect later.`
+            : `Search and Assistant stop using ${account.displayName}. You can connect again later.`
+        }
         confirm={{
           label: 'Disconnect',
           pendingLabel: 'Disconnecting',

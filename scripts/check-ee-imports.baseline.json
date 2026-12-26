@@ -34,6 +34,18 @@
   "apps/sim/app/api/organizations/[id]/scim/mappings/route.ts": ["scim"],
   "apps/sim/app/api/organizations/[id]/scim/reconcile/route.ts": ["scim"],
   "apps/sim/app/api/organizations/[id]/scim/route.ts": ["scim"],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/on/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/route.ts": ["sim-search"],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/tools/refresh/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/tools/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/inspect/route.ts": ["sim-search"],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/route.ts": ["sim-search"],
   "apps/sim/app/api/organizations/[id]/search/history/route.ts": ["sim-search"],
   "apps/sim/app/api/organizations/[id]/search/opens/route.ts": ["sim-search"],
   "apps/sim/app/api/organizations/[id]/usage/activity/breakdown/route.ts": ["organization-usage"],
@@ -143,6 +155,9 @@
   ],
   "apps/sim/app/o/[organizationId]/settings/components/integrations/slack-account-setup.tsx": [
     "credential-groups"
+  ],
+  "apps/sim/app/o/[organizationId]/settings/integrations/custom/[sourceId]/page.tsx": [
+    "sim-search"
   ],
   "apps/sim/app/o/[organizationId]/settings/integrations/providers/[connectorType]/provider-detail.tsx": [
     "sim-search"

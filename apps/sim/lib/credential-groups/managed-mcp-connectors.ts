@@ -23,6 +23,11 @@ export type ManagedMcpConnectorId = (typeof MANAGED_MCP_CONNECTOR_IDS)[number]
  */
 export const CUSTOM_MCP_CONNECTOR_ID = 'custom'
 
+/** Starts the key that names a custom source where a built-in one is named by its type. */
+export const CUSTOM_MCP_SOURCE_PREFIX = 'custom_mcp:'
+
+export type ManagedMcpServerConnectorId = ManagedMcpConnectorId | typeof CUSTOM_MCP_CONNECTOR_ID
+
 interface ManagedMcpConnectorMetadata {
   name: string
   description: string
@@ -213,6 +218,13 @@ export function getManagedMcpConnector(connectorId: string): ManagedMcpConnector
     throw new Error(`Unsupported managed MCP connector: ${connectorId}`)
   }
   return MANAGED_MCP_CONNECTORS[connectorId]
+}
+
+/** The stored connector of any server people sign in to; throws for one Sim does not know. */
+export function managedMcpServerConnectorId(connectorId: string): ManagedMcpServerConnectorId {
+  return connectorId === CUSTOM_MCP_CONNECTOR_ID
+    ? CUSTOM_MCP_CONNECTOR_ID
+    : getManagedMcpConnector(connectorId).id
 }
 
 type ImportOnlyManagedMcpConnectorId = {

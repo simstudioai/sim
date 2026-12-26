@@ -10,12 +10,62 @@ import {
   organizationSearchIntegration,
   user,
 } from '@sim/db/schema'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
 import { customMcpSourceKey, type SortedCustomMcpTool } from '@/lib/custom-mcp/tool-policy'
 import type { DbOrTx } from '@/lib/db/types'
+
+/** The approval row that turns this source on. */
+const approvalJoin = and(
+  eq(organizationSearchIntegration.organizationId, organizationMcpSource.organizationId),
+  eq(
+    organizationSearchIntegration.connectorType,
+    sql`${customMcpSourceKey('')} || ${organizationMcpSource.id}`
+  )
+)
+
+/**
+ * The custom servers among these that the person may sign in to now: ones an admin turned on, and
+ * for an organization admin also ones still being set up.
+ */
+export async function connectableCustomMcpServerIds(
+  userId: string,
+  serverIds: string[],
+  executor: DbOrTx = db
+): Promise<ReadonlySet<string>> {
+  if (serverIds.length === 0) return new Set()
+  const rows = await executor
+    .select({ id: mcpServers.id })
+    .from(mcpServers)
+    .innerJoin(organizationMcpSource, eq(organizationMcpSource.mcpServerId, mcpServers.id))
+    .innerJoin(
+      member,
+      and(
+        eq(member.organizationId, organizationMcpSource.organizationId),
+        eq(member.userId, userId)
+      )
+    )
+    .leftJoin(organizationSearchIntegration, approvalJoin)
+    .where(
+      and(
+        inArray(mcpServers.id, serverIds),
+        eq(mcpServers.managedConnectorId, CUSTOM_MCP_CONNECTOR_ID),
+        eq(mcpServers.enabled, true),
+        isNull(mcpServers.deletedAt),
+        isNotNull(organizationMcpSource.authorizationServer),
+        or(
+          inArray(member.role, ['owner', 'admin']),
+          and(
+            eq(organizationSearchIntegration.approved, true),
+            isNotNull(organizationMcpSource.setupCompletedAt)
+          )
+        )
+      )
+    )
+  return new Set(rows.map((row) => row.id))
+}
 
 /**
  * A current member's own connection to a custom source, found through their enrollment because an
@@ -59,16 +109,7 @@ export async function loadCustomMcpAccount(
     )
     .innerJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
     .innerJoin(organizationMcpSource, eq(organizationMcpSource.mcpServerId, mcpServers.id))
-    .leftJoin(
-      organizationSearchIntegration,
-      and(
-        eq(organizationSearchIntegration.organizationId, organizationMcpSource.organizationId),
-        eq(
-          organizationSearchIntegration.connectorType,
-          sql`${customMcpSourceKey('')} || ${organizationMcpSource.id}`
-        )
-      )
-    )
+    .leftJoin(organizationSearchIntegration, approvalJoin)
     .where(
       and(
         eq(credential.id, scope.credentialId),

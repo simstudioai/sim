@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Chip, ChipConfirmModal, toast } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
+import { McpIcon } from '@/components/icons'
 import type { PersonalOrganizationAccount } from '@/lib/api/contracts/organization-accounts'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
@@ -41,7 +42,8 @@ interface OrganizationAccountsProps {
 
 function accountService(account: PersonalOrganizationAccount) {
   if (account.kind === 'mcp') {
-    if (!isManagedMcpConnectorId(account.providerId)) return null
+    if (!isManagedMcpConnectorId(account.providerId))
+      return account.providerName ? { name: account.providerName, icon: McpIcon } : null
     return {
       name: getManagedMcpConnector(account.providerId).name,
       icon: getManagedMcpConnectorIcon(account.providerId),
@@ -185,7 +187,11 @@ export function OrganizationAccounts({ onBack }: OrganizationAccountsProps) {
           ' removes it from ',
           { text: pendingDisconnect?.organizationName ?? 'the organization', bold: true },
           '. ',
-          { text: 'Workflows using this account will lose access.', error: true },
+          /** Only a custom source's account carries its own name, and no workflow can use one. */
+          !pendingDisconnect?.providerName && {
+            text: 'Workflows using this account will lose access.',
+            error: true,
+          },
         ]}
         confirm={{
           label: 'Disconnect',

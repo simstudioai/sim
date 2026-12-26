@@ -5,8 +5,10 @@ import { Chip, ChipConfirmModal, ChipLink, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
+import { McpIcon } from '@/components/icons'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
+import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
 import { assistantAccountOptions } from '@/lib/credential-groups/member-integrations'
 import { hasSlackSearchUserScopes } from '@/lib/credential-groups/slack-managed-user-scopes'
 import {
@@ -43,7 +45,10 @@ import {
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
+import { CustomSourceConnectionModal } from '@/ee/sim-search/components/custom-sources/connection-modal'
+import { CustomSourceRow } from '@/ee/sim-search/components/custom-sources/source-row'
 import { LiveSearchPolicyModal } from '@/ee/sim-search/components/integrations/live-search-policy-modal'
+import { useCustomSources } from '@/ee/sim-search/hooks/custom-sources'
 import {
   useSearchIntegrations,
   useUpdateSearchIntegration,
@@ -52,10 +57,13 @@ import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 
+const CUSTOM_SOURCE_META = { name: 'Custom MCP server', icon: McpIcon }
+
 export function LiveSearchSettings() {
   const { organization, viewer, searchAccess } = useOrganizationContext()
   const policies = useSearchIntegrations(organization.id)
   const secrets = useOrganizationSecretSource(organization.id)
+  const customSources = useCustomSources(viewer.isAdmin ? organization.id : '')
   const accounts = useOrganizationAccounts(viewer.isAdmin ? organization.id : undefined)
   const update = useUpdateSearchIntegration()
   const availability = usePermissionConfig()
@@ -65,6 +73,7 @@ export function LiveSearchSettings() {
   const [removing, setRemoving] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [addingSecrets, setAddingSecrets] = useState(false)
+  const [addingCustom, setAddingCustom] = useState(false)
   const [, setConnectedAccounts] = useQueryState(
     connectedAccountsParam.key,
     connectedAccountsParam.parser
@@ -83,7 +92,16 @@ export function LiveSearchSettings() {
   const secretSource = secrets.data?.source
   const showSecrets =
     secretSource && GENERIC_SECRETS_META.name.toLowerCase().includes(search.toLowerCase())
+  const visibleCustom =
+    customSources.data?.filter((source) =>
+      source.name.toLowerCase().includes(search.toLowerCase())
+    ) ?? []
   const availableToAdd = [
+    {
+      type: CUSTOM_MCP_CONNECTOR_ID,
+      meta: CUSTOM_SOURCE_META,
+      access: { admin: false, members: true },
+    },
     ...LIVE_SEARCH_SOURCE_TYPES.filter(
       ([type]) =>
         (type !== 'zoom' ||
@@ -126,7 +144,7 @@ export function LiveSearchSettings() {
           text: 'Add source',
           icon: Plus,
           variant: 'primary',
-          disabled: !policies.data || !secrets.data || !availableToAdd.length || update.isPending,
+          disabled: !policies.data || !secrets.data || update.isPending,
           onSelect: () => setAdding(true),
         },
       ]}
@@ -139,6 +157,15 @@ export function LiveSearchSettings() {
           data={accounts.data}
           policies={policies.error ? undefined : policies.data}
           admin
+        />
+      )}
+      {customSources.error && (
+        <SettingsQueryErrorState
+          error={customSources.error}
+          fallback='Could not load custom sources'
+          isRetrying={customSources.isFetching}
+          onRetry={() => void customSources.refetch()}
+          variant='inline'
         />
       )}
       {policies.error || secrets.error ? (
@@ -156,6 +183,7 @@ export function LiveSearchSettings() {
         <SettingsEmptyState variant='inline'>Loading sources</SettingsEmptyState>
       ) : added.length === 0 &&
         !secretSource &&
+        customSources.data?.length === 0 &&
         !search &&
         !(accounts.data && assistantAccountOptions(accounts.data, search).visible.length) ? (
         <SettingsEmptyState>No sources yet</SettingsEmptyState>
@@ -169,6 +197,13 @@ export function LiveSearchSettings() {
                 admin
               />
             )}
+            {visibleCustom.map((source) => (
+              <CustomSourceRow
+                key={source.sourceId}
+                organizationId={organization.id}
+                source={source}
+              />
+            ))}
             {visible.map((integration) => {
               const [type, meta] = LIVE_SEARCH_SOURCE_TYPES.find(
                 ([sourceType]) => sourceType === integration.connectorType
@@ -279,6 +314,8 @@ export function LiveSearchSettings() {
           {search &&
             visible.length === 0 &&
             !showSecrets &&
+            customSources.isSuccess &&
+            visibleCustom.length === 0 &&
             !(accounts.data && assistantAccountOptions(accounts.data, search).visible.length) && (
               <SettingsEmptyState variant='inline'>No matching sources</SettingsEmptyState>
             )}
@@ -298,6 +335,17 @@ export function LiveSearchSettings() {
           organizationId={organization.id}
           source={null}
           onClose={() => setAddingSecrets(false)}
+        />
+      )}
+      {addingCustom && (
+        <CustomSourceConnectionModal
+          organizationId={organization.id}
+          source={null}
+          onClose={() => setAddingCustom(false)}
+          onSaved={({ sourceId }) => {
+            setAddingCustom(false)
+            router.push(routes.customSource(sourceId))
+          }}
         />
       )}
       <ChipConfirmModal
@@ -356,6 +404,11 @@ export function LiveSearchSettings() {
           }
           onClose={() => setAdding(false)}
           onSelect={(type, mode) => {
+            if (type === CUSTOM_MCP_CONNECTOR_ID) {
+              setAdding(false)
+              setAddingCustom(true)
+              return
+            }
             if (type === GENERIC_SECRETS_SOURCE_TYPE) {
               setAdding(false)
               setAddingSecrets(true)

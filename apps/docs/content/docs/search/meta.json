@@ -33,6 +33,7 @@
     "zoom",
     "mcp",
     "api",
+    "custom-mcp",
     "generic-secrets"
   ]
 }

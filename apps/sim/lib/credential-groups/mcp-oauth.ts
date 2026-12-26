@@ -25,12 +25,12 @@ import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth
 import {
   assertSafeOauthServerUrl,
   getOrCreateOauthRow,
-  loadPreregisteredClient,
   mcpAuthGuarded,
   McpOauthRedirectRequired,
   withMcpOauthRefreshLock,
 } from '@/lib/mcp/oauth'
 import { ManagedMcpOauthProvider } from '@/lib/mcp/oauth/managed-provider'
+import { loadManagedMcpRegistration } from '@/lib/mcp/oauth/managed-registration'
 import { mcpService } from '@/lib/mcp/service'
 import { toManagedMcpToolSnapshots } from '@/lib/mcp/tool-snapshot'
 
@@ -51,11 +51,14 @@ export async function startCredentialGroupMcpOAuth(
       mcpServerId: context.server.id,
       ...resourceScopeFields(resourceScopeFromOwner(context)),
     })
-    const preregistered = await loadPreregisteredClient(context.server.id)
+    const { preregistered, authorizationServer } = await loadManagedMcpRegistration(
+      context.server.id
+    )
     const provider = new ManagedMcpOauthProvider({
       clientRow,
       serverUrl: context.server.url,
       preregistered,
+      authorizationServer,
       async onSaveTokens() {
         throw new Error('Managed MCP OAuth start cannot persist grant tokens')
       },
@@ -155,7 +158,7 @@ export async function completeCredentialGroupMcpOAuth(
     mcpServerId: context.server.id,
     ...resourceScopeFields(resourceScopeFromOwner(context)),
   })
-  const preregistered = await loadPreregisteredClient(context.server.id)
+  const { preregistered, authorizationServer } = await loadManagedMcpRegistration(context.server.id)
   if (expectedConfigurationFingerprint !== preregistered?.configurationFingerprint)
     throw new OrchestrationError('conflict', 'MCP setup changed. Start authorization again.')
   let grantedTokens: OAuthTokens | undefined
@@ -163,6 +166,7 @@ export async function completeCredentialGroupMcpOAuth(
     clientRow,
     serverUrl: context.server.url,
     preregistered,
+    authorizationServer,
     codeVerifier,
     async onSaveTokens(tokens) {
       if (!tokens) {
