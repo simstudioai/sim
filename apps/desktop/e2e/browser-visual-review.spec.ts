@@ -534,6 +534,13 @@ async function captureTheme(
     await browser.act({ action: 'switch-tab', tabId: failed.tabId })
     await expect(shell.getByRole('button', { name: 'Try again', exact: true })).toBeVisible()
     await browser.capture(`${theme}-page-issue`, { page: false })
+    // No native page is showing to stand a captured frame in for, so the menu is Sim's own, not the shell's.
+    await shell.getByRole('button', { name: 'Browser menu' }).click()
+    try {
+      await expect(shell.getByRole('menuitem', { name: 'Browser settings' })).toBeVisible()
+    } finally {
+      await shell.keyboard.press('Escape')
+    }
   })
 }
 
