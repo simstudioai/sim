@@ -253,7 +253,9 @@ export class McpClient {
       if (options.signal?.aborted || options.isCancelled?.()) {
         this.closing = true
         await this.client.close().catch((error) => {
-          logger.warn(`Error closing cancelled connection to ${this.config.name}:`, error)
+          logger.warn(`Error closing cancelled connection to ${this.config.name}`, {
+            error: getSafeErrorDiagnostics(error),
+          })
         })
         // The Agent is released by the shared catch below, which this throw enters.
         throw new McpConnectionError('Connection attempt cancelled', this.config.name)
@@ -319,7 +321,9 @@ export class McpClient {
     try {
       await this.client.close()
     } catch (error) {
-      logger.warn(`Error during disconnect from ${this.config.name}:`, error)
+      logger.warn(`Error during disconnect from ${this.config.name}`, {
+        error: getSafeErrorDiagnostics(error),
+      })
     }
 
     await this.closeTransportAgent()
@@ -343,7 +347,9 @@ export class McpClient {
     try {
       await close()
     } catch (error) {
-      logger.warn(`Error closing pinned transport for ${this.config.name}:`, error)
+      logger.warn(`Error closing pinned transport for ${this.config.name}`, {
+        error: getSafeErrorDiagnostics(error),
+      })
     }
   }
 
@@ -573,7 +579,10 @@ export class McpClient {
       logger.info('Ping successful', { serverName: this.config.name })
       return response
     } catch (error) {
-      logger.warn('Ping failed:', error, { serverName: this.config.name })
+      logger.warn('Ping failed', {
+        serverName: this.config.name,
+        error: getSafeErrorDiagnostics(error),
+      })
       throw error
     }
   }

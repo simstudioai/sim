@@ -58,4 +58,28 @@ describe('Copilot application error projection', () => {
       expect(`${exception.message}${exception.stack}`).not.toContain('secret-row-value')
     }
   )
+
+  it('records a Postgres cause by its SQLSTATE, not the value its message quotes', () => {
+    const span = trace.getTracer('test').startSpan('test')
+    const record = vi.spyOn(span, 'recordException')
+    const active = vi.spyOn(trace, 'getActiveSpan').mockReturnValue(span)
+    const cause = Object.assign(
+      new Error('invalid input syntax for type uuid: "secret-row-value"'),
+      {
+        name: 'PostgresError',
+        code: '22P02',
+        severity: 'ERROR',
+        constraint_name: 'workspace_files_pkey',
+      }
+    )
+    messageForCopilotApplicationError(
+      new Error('Failed query: select * from workspace_files where id = $1', { cause })
+    )
+    active.mockRestore()
+    const exception = record.mock.calls[0]?.[0]
+    expect(exception).toBeInstanceOf(Error)
+    if (!(exception instanceof Error)) return
+    expect(exception.message).toContain('PostgresError 22P02 (workspace_files_pkey)')
+    expect(`${exception.message}${exception.stack}`).not.toContain('secret-row-value')
+  })
 })

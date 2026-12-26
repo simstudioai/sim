@@ -1140,7 +1140,7 @@ describe('executeToolAndReport provenance isolation', () => {
     executeTool.mockImplementationOnce(run)
     const toolCall: ToolCallState = {
       ...buildPendingToolCall(),
-      params: { query: 'customer-param-text' },
+      params: { customerArgName: 'customer-param-text' },
     }
 
     await executeToolAndReport(
@@ -1157,6 +1157,7 @@ describe('executeToolAndReport provenance isolation', () => {
     const logged = JSON.stringify(levels.map((level) => level?.mock.calls))
     expect(logged).toContain('test_tool')
     expect(logged).not.toContain('customer-param-text')
+    expect(logged).not.toContain('customerArgName')
     expect(logged).not.toContain('customer-output-text')
   })
 })

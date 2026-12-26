@@ -12,6 +12,7 @@ import { interruptibleSleep } from '@sim/utils/helpers'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
 import { and, eq, isNull, lte, or, sql } from 'drizzle-orm'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { generateRequestId } from '@/lib/core/utils/request'
@@ -824,9 +825,8 @@ class McpService {
         // the request. Timeouts/resets are NOT retried — the tool may have executed.
         if ((this.isSessionError(error) || isAuthError(error)) && attempt < maxRetries - 1) {
           logger.warn(
-            `Retryable connection error executing tool ${toolCall.name}, retrying (attempt ${attempt + 1}):`,
-            error,
-            { requestId }
+            `Retryable connection error executing tool ${toolCall.name}, retrying (attempt ${attempt + 1})`,
+            { requestId, error: getSafeErrorDiagnostics(error) }
           )
           await interruptibleSleep(100, options.signal)
           options.signal?.throwIfAborted()
