@@ -31,10 +31,11 @@ import { useSidebarStore } from '@/stores/sidebar/store'
 const FULLSCREEN_SUFFIXES = ['/upgrade'] as const
 
 /**
- * A chat names itself in its own top bar, and Home greets the viewer instead of a title and keeps
- * its panel toggle in the same top band, so the phone and tablet header leaves both pages to them.
+ * A chat names itself in its own top bar, and a workspace or organization Home greets the viewer
+ * instead of a title and keeps its mode tabs and panel toggle in the same top band, so the phone
+ * and tablet header leaves these pages to them.
  */
-const CHAT_PATH = /\/(?:search\/)?chat\/[^/]+$|^\/workspace\/[^/]+\/home$/
+const CHAT_PATH = /\/(?:search\/)?chat\/[^/]+$|^\/(?:workspace|o)\/[^/]+\/home$/
 
 const TITLE_SUFFIX = ' | Sim'
 

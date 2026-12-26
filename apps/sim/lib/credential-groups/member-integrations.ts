@@ -227,9 +227,11 @@ export function memberIntegrationEntries(
           (account) => 'mcpServerId' in account && account.mcpServerId === candidate.id
         ).length < managedMcpAccountLimit(candidate.managedConnectorId)
     )
+    const providerAvailable =
+      mcp !== null || (memberProvider !== null && data.availableProviders.includes(memberProvider))
     const ready =
       allowed &&
-      (mcp || (memberProvider !== null && data.availableProviders.includes(memberProvider))) &&
+      providerAvailable &&
       group?.status === 'active' &&
       (options.length > 0 || servers.length > 0)
     const availability =
@@ -243,11 +245,13 @@ export function memberIntegrationEntries(
               ? 'Disabled by your organization'
               : group && group.status !== 'active'
                 ? 'Connections are paused by your organization'
-                : !ready
-                  ? 'Not configured'
-                  : approval.policy?.accessMode === 'service_account'
-                    ? 'Selected resources you can access'
-                    : 'All accessible content'
+                : !providerAvailable
+                  ? 'Currently unavailable'
+                  : !ready
+                    ? 'Not set up by your organization'
+                    : approval.policy?.accessMode === 'service_account'
+                      ? 'Selected resources you can access'
+                      : 'All accessible content'
     entries.push({
       id: `source:${provider}`,
       provider,

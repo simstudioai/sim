@@ -139,7 +139,11 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
                 disabled={requestOtp.isPending}
               />
             </AuthField>
-            <AuthSubmitButton loading={requestOtp.isPending} loadingLabel='Sending code…'>
+            <AuthSubmitButton
+              disabled={!email.trim()}
+              loading={requestOtp.isPending}
+              loadingLabel='Sending code…'
+            >
               Continue
             </AuthSubmitButton>
           </form>

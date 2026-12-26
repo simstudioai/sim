@@ -52,13 +52,13 @@ const CLIENTS: readonly ClientOption[] = [
     value: 'claude',
     label: 'Claude',
     callbacks: ['https://claude.ai/api/mcp/auth_callback'],
-    hint: 'In Claude web or Desktop, add a custom connector with this URL, then sign in to Sim. On Team or Enterprise, an owner adds the connector first',
+    hint: 'In Claude web or Desktop, add a custom connector with this URL, then sign in to Sim; on Team or Enterprise, an owner adds the connector first',
   },
   {
     value: 'chatgpt',
     label: 'ChatGPT',
     callbacks: ['https://chatgpt.com/connector_platform_oauth_redirect'],
-    hint: 'In ChatGPT, add a custom app with this URL and choose OAuth, then sign in to Sim. On Business or Enterprise, a workspace admin allows custom apps first',
+    hint: 'In ChatGPT, add a custom app with this URL and choose OAuth, then sign in to Sim; on Business or Enterprise, a workspace admin allows custom apps first',
   },
   webApp(
     'gemini',
@@ -158,7 +158,7 @@ const CLIENTS: readonly ClientOption[] = [
     value: 'devin',
     label: 'Devin',
     callbacks: ['https://api.devin.ai/mcp/oauth/callback'],
-    hint: 'In Devin, open Customize → MCPs and add a custom MCP with this URL. Choose HTTP, OAuth, and Personal access, then select Connect and sign in to Sim',
+    hint: 'In Devin, open Customize → MCPs and add a custom MCP with this URL using HTTP, OAuth and Personal access, then select Connect and sign in to Sim',
   },
   commandLineApp(
     'devin-cli',
@@ -190,7 +190,7 @@ const CLIENTS: readonly ClientOption[] = [
     value: 'other',
     label: 'Other',
     callbacks: [],
-    hint: 'Add this URL in an app that supports remote MCP with OAuth. Choose Streamable HTTP if asked, then sign in to Sim',
+    hint: 'Add this URL in an app that supports remote MCP with OAuth, choosing Streamable HTTP if asked, then sign in to Sim',
   },
 ]
 

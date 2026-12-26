@@ -6,9 +6,11 @@ import {
   cn,
   EmptyLine,
   type MenuAction,
+  overflowTextFadeClass,
   RowActionsMenu,
   SearchField,
   toast,
+  useIsOverflowing,
 } from '@sim/emcn'
 import { Eye } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -256,19 +258,28 @@ function WorkspaceVariableRow({
    * the server and browser bundles.
    */
   const autofillSalt = useId()
+  const renaming = renamingKey === envKey
+  const displayedKey = renaming ? pendingKeyValue : envKey
+  /** A long name fades at the field's edge, but not while it is being edited. */
+  const { ref: keyRef, isOverflowing: keyOverflows } =
+    useIsOverflowing<HTMLInputElement>(displayedKey)
 
   return (
     <div className='contents'>
       <ChipInput
+        ref={keyRef}
         className={cn(
           NAME_CELL,
           !canRename && 'cursor-text',
           !canEdit && LOCKED_SECRET_FIELD.field
         )}
-        inputClassName={canEdit ? undefined : LOCKED_SECRET_FIELD.text}
-        value={renamingKey === envKey ? pendingKeyValue : envKey}
+        inputClassName={cn(
+          !canEdit && LOCKED_SECRET_FIELD.text,
+          keyOverflows && !renaming && overflowTextFadeClass
+        )}
+        value={displayedKey}
         onChange={(e) => {
-          if (renamingKey !== envKey) onRenameStart(envKey)
+          if (!renaming) onRenameStart(envKey)
           onPendingKeyChange(e.target.value)
         }}
         onBlur={() => onRenameEnd(envKey, value)}

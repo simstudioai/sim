@@ -147,7 +147,12 @@ export function ApiKeys({ scope }: ApiKeysProps) {
         actions={actions}
       >
         {!workspaceKeysDenied && apiKeysError && (
-          <QueryLoadError query={apiKeysQuery} fallback="Couldn't load API keys" />
+          <QueryLoadError
+            query={apiKeysQuery}
+            fallback={
+              isWorkspaceScope ? "Couldn't load API keys" : "Couldn't load personal API keys"
+            }
+          />
         )}
         {workspaceKeysDenied || keysFailed || isLoading ? null : (
           <KeysList

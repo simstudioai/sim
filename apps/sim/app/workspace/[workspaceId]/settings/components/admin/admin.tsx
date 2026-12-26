@@ -344,7 +344,7 @@ export function Admin() {
               ? undefined
               : 'No matching users'
             : recentEmails.length === 0 || recentUsersQuery.isSuccess
-              ? 'No recent impersonations'
+              ? 'No impersonations yet'
               : undefined
         }
         status={listStatus}

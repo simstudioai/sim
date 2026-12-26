@@ -221,11 +221,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
       {provisioningAvailable && (
         <div hidden={tab !== 'provisioning'}>
           {tab === 'provisioning' && <SettingsPanel tabs={tabs} />}
-          <ScimSection
-            active={tab === 'provisioning'}
-            organizationId={organizationId}
-            onOpenDomains={() => void setParams({ tab: 'domains' })}
-          />
+          <ScimSection active={tab === 'provisioning'} organizationId={organizationId} />
         </div>
       )}
     </div>

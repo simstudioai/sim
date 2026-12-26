@@ -41,7 +41,7 @@ interface UsageEventsViewProps {
  */
 export function UsageEventsView({ organizationId, backHref }: UsageEventsViewProps) {
   const router = useRouter()
-  const { window } = useUsageWindow()
+  const { window, periodLabel } = useUsageWindow()
   const usageEvents = useOrganizationUsageEvents(organizationId, window)
   const {
     error,
@@ -61,6 +61,7 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
     <SettingsPanel
       back={{ onSelect: () => leaveToSettingsPage(router, backHref) }}
       title='Usage events'
+      meta={periodLabel}
     >
       {error && (loadBlocked || !isFetchNextPageError) && (
         <QueryLoadError query={usageEvents} fallback="Couldn't load usage events" />
