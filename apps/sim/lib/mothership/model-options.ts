@@ -33,15 +33,33 @@ export const MOTHERSHIP_SIMPLE_EFFORT_OPTIONS = MOTHERSHIP_EFFORT_OPTIONS.filter
 )
 
 /** Plan runs on Opus; Build leaves the model to the worker. */
-export const PLAN_MODEL_SELECTION: ModelSelection = { model: 'claude-opus-5-5', fastMode: false }
+const PLAN_MODEL_SELECTION: ModelSelection = { model: 'claude-opus-5-5', fastMode: false }
 
 /** The effort a chat runs at, shared by the effort control and server admission. */
 export function resolveMothershipEffort(
-  effortChoice: MothershipEffort | undefined,
+  effortChoice: MothershipEffort | null | undefined,
   plan = false
 ): MothershipEffort {
   const effort = effortChoice ?? DEFAULT_MOTHERSHIP_EFFORT
   // No served model reasons at `none`; a pick stored before it was retired runs at the nearest effort.
   if (effort === 'none') return 'low'
   return !plan && effort === 'max' ? 'xhigh' : effort
+}
+
+/**
+ * The effort and model a turn of a chat sends: Plan runs on its model, Build leaves the model to
+ * the worker, and Assistant sends neither. Typed and task-woken turns both resolve them here: they
+ * are part of the cached prompt prefix, so a turn that sends different ones cannot reuse the chat's
+ * prompt cache.
+ */
+export function resolveChatTurnModel(
+  mode: 'agent' | 'assistant' | 'build' | 'plan',
+  effortChoice: MothershipEffort | null | undefined
+): { effort?: MothershipEffort; modelSelection?: ModelSelection } {
+  if (mode === 'assistant') return {}
+  const plan = mode === 'plan'
+  return {
+    effort: resolveMothershipEffort(effortChoice, plan),
+    ...(plan ? { modelSelection: PLAN_MODEL_SELECTION } : {}),
+  }
 }

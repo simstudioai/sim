@@ -3813,8 +3813,15 @@
     {
       "idx": 545,
       "version": "7",
-      "when": 1798083902854,
-      "tag": "0545_custom_mcp_sources",
+      "when": 1798148445461,
+      "tag": "0545_foreign_key_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 546,
+      "version": "7",
+      "when": 1798267368375,
+      "tag": "0546_custom_mcp_sources",
       "breakpoints": true
     }
   ]

@@ -67,6 +67,7 @@ export async function runCodeAsProcess(
       signal: options.signal,
       atMostOnce: true,
       verifyCli: options.verifyCli,
+      outputDirectory: options.outputDirectory,
       envs: {
         ...options.envs,
         SIM_CODE_PATH: codePath,
@@ -94,7 +95,12 @@ export async function runCodeAsProcess(
       }
       return processCodeFailure(result)
     }
-    return { text: '', stdout: result.stdout, stderr: result.stderr }
+    return {
+      text: '',
+      stdout: result.stdout,
+      stderr: result.stderr,
+      ...(result.outputListing ? { outputListing: result.outputListing } : {}),
+    }
   } finally {
     const { removeFile } = io
     if (removeFile) {

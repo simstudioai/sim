@@ -5,7 +5,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import type { WorkspaceAuthorizationContext } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { conversationModeSelection } from '@/lib/mothership/chat/intent'
+import { chatEffortSelection, conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { isConversation } from '@/lib/mothership/chat/kind'
 import { authorizeChatWorkflowRead, isChatModeAvailable } from '@/lib/mothership/chat/lifecycle'
 import { isSubjectReadable } from '@/lib/mothership/chat/subject'
@@ -44,6 +44,7 @@ export async function resolveOwnedChatContext(
       workflowId: copilotChats.workflowId,
       type: copilotChats.type,
       mode: conversationModeSelection,
+      effort: chatEffortSelection,
       memorySpaceId: copilotChats.memorySpaceId,
       mark: sql<unknown>`${copilotChats.config}->'meeting'`,
     })
@@ -80,6 +81,8 @@ export async function resolveOwnedChatContext(
     workflowId: chat.workflowId,
     type: chat.type,
     mode: chat.mode,
+    /** The effort the owner picked for this chat, or null while it follows the default. */
+    effort: chat.effort,
     memorySpaceId: chat.memorySpaceId ?? null,
     /** What the chat is about, if it is about a meeting; see `chatPolicyOf`. */
     mark: chat.mark,

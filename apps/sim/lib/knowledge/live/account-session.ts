@@ -187,7 +187,7 @@ export async function openLiveAccountSession(
     return createManagedSearchMcpClient(owner, userId, account.id, provider, signal, {
       searches: input.searches,
       // Their arguments don't depend on the advertised schemas, and their adapters check every field used.
-      callWhileListing: provider === 'lucid' || provider === 'zoom',
+      callWhileListing: provider === 'hex' || provider === 'lucid' || provider === 'zoom',
     })
   }
   const memberPolicy = livePolicyFor(input.policies, provider)
@@ -292,12 +292,12 @@ export async function openLiveAccountSession(
         )
       }
       /** Providers see the session's cancellation, whatever its reason, on every request. */
-      const request = search.signal ? search : { ...search, signal }
+      const request = { ...search, signal: search.signal ?? signal, accountId: account.id }
       // Only the member's own connection, not a service account or an administrator's, is them.
       const identifiesSelf =
         search.contributors && client && !admin && MEMBER_ACCOUNT_TYPES.has(account.type)
       const lookupSelf = identifiesSelf
-        ? () => connectedUserId(provider, client, request.signal ?? signal)
+        ? () => connectedUserId(provider, client, request.signal)
         : undefined
       const searching =
         client && requiresEveryTerm(provider)

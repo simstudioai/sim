@@ -151,7 +151,7 @@ const MANAGED_MCP_ACCOUNT_IDENTITY_CALLS: Partial<
   granola: { name: 'get_account_info', arguments: {} },
   fireflies: { name: 'fireflies_get_user', arguments: {} },
   coda: { name: 'whoami', arguments: {} },
-  hubspot: { name: 'get_user_details', arguments: { include: ['TOOL_INFORMATION'] } },
+  hubspot: { name: 'get_user_details', arguments: {} },
 }
 
 export function managedMcpAccountIdentityCall(connectorId: string | null | undefined) {

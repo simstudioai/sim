@@ -10,6 +10,7 @@ boundary as JSON-ready dicts (`Span`), so the web process never loads Presidio.
 """
 
 import time
+from itertools import accumulate
 from typing import Any
 
 import regex as regex_module
@@ -47,10 +48,11 @@ from presidio_analyzer.predefined_recognizers import (
     UkNinoRecognizer,
 )
 from presidio_anonymizer import AnonymizerEngine
-from presidio_anonymizer.entities import OperatorConfig
+from presidio_anonymizer.entities import OperatorConfig, OperatorResult
 from spacy.tokenizer import Tokenizer
 from spacy.tokens import Doc
 
+import piecewise
 from pool import UnitRejected
 
 # Languages served. Each needs its spaCy model installed in the image; the
@@ -267,6 +269,28 @@ def _recognizer_results(spans: list[Span]) -> list[RecognizerResult]:
     ]
 
 
+def _anonymize(
+    text: str, spans: list[Span], operators: dict[str, OperatorConfig] | None
+) -> list[tuple[str, list[OperatorResult]]]:
+    """`text` anonymized a piece at a time (see piecewise.split): each piece's masked
+    text and what was replaced in it, listed from its end back. A piece without spans
+    stays as it is."""
+    masked: list[tuple[str, list[OperatorResult]]] = []
+    for piece, piece_spans in piecewise.split(text, spans):
+        if not piece_spans:
+            masked.append((piece, []))
+            continue
+        result = anonymizer.anonymize(
+            text=piece, analyzer_results=_recognizer_results(piece_spans), operators=operators
+        )
+        masked.append((result.text, result.items))
+    return masked
+
+
+def _masked_text(text: str, spans: list[Span], operators: dict[str, OperatorConfig] | None) -> str:
+    return "".join(piece for piece, _ in _anonymize(text, spans, operators))
+
+
 class _MatchBudget:
     """Custom-pattern matching seconds a unit has left, shared by its recognizers."""
 
@@ -450,9 +474,7 @@ def mask_texts(
     )
     built = build_operators(operators)
     masked = [
-        anonymizer.anonymize(text=text, analyzer_results=found, operators=built).text
-        if found
-        else text
+        _masked_text(text, [result.to_dict() for result in found], built) if found else text
         for text, found in zip(texts, results)
     ]
     return masked, sum(map(len, results))
@@ -510,12 +532,7 @@ def anonymize_texts(
 ) -> list[str]:
     """Masked text for each (text, spans) pair."""
     built = build_operators(operators)
-    return [
-        anonymizer.anonymize(
-            text=text, analyzer_results=_recognizer_results(spans), operators=built
-        ).text
-        for text, spans in items
-    ]
+    return [_masked_text(text, spans, built) for text, spans in items]
 
 
 def anonymize_with_items(
@@ -523,22 +540,23 @@ def anonymize_with_items(
     spans: list[Span],
     operators: dict[str, dict[str, Any]] | None,
 ) -> dict[str, Any]:
-    """/anonymize: mask one text from caller-supplied spans, with what was replaced."""
-    result = anonymizer.anonymize(
-        text=text,
-        analyzer_results=_recognizer_results(spans),
-        operators=build_operators(operators),
-    )
+    """/anonymize: mask one text from caller-supplied spans, a piece at a time (see
+    piecewise.split), with what was replaced at its place in the masked text."""
+    pieces = _anonymize(text, spans, build_operators(operators))
+    offsets = accumulate((len(piece) for piece, _ in pieces), initial=0)
+    placed = list(zip(pieces, offsets))
     return {
-        "text": result.text,
+        "text": "".join(piece for piece, _ in pieces),
+        # The anonymizer lists what it replaced from the end of its text back.
         "items": [
             {
                 "operator": item.operator,
                 "entity_type": item.entity_type,
-                "start": item.start,
-                "end": item.end,
+                "start": item.start + offset,
+                "end": item.end + offset,
                 "text": item.text,
             }
-            for item in result.items
+            for (_, items), offset in reversed(placed)
+            for item in items
         ],
     }

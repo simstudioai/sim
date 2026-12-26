@@ -66,7 +66,7 @@ describe('copilot task wake', () => {
     mockBuildIntegrationToolSchemas.mockResolvedValue([
       { name: 'gmail_search_v2', input_schema: { type: 'object' } },
     ])
-    mockAuthorizeTaskWake.mockResolvedValue('agent')
+    mockAuthorizeTaskWake.mockResolvedValue({ mode: 'agent', effort: null })
     mockCheckWorkspaceAccess.mockResolvedValue({ permission: 'admin' })
     mockAcquirePendingChatStream.mockResolvedValue(true)
     mockRunHeadlessCopilotLifecycle.mockResolvedValue({
@@ -130,7 +130,7 @@ describe('copilot task wake', () => {
 })
 
 it('preserves a Plan conversation when an explicitly requested task completes', async () => {
-  mockAuthorizeTaskWake.mockResolvedValue('plan')
+  mockAuthorizeTaskWake.mockResolvedValue({ mode: 'plan', effort: null })
   await runWakeTurn({ ...WAKE, workspaceId: undefined, organizationId: 'org-plan' })
   expect(mockRunHeadlessCopilotLifecycle).toHaveBeenLastCalledWith(
     expect.objectContaining({ mode: 'plan', organizationId: 'org-plan' }),

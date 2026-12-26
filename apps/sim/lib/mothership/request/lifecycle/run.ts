@@ -278,10 +278,31 @@ function nonBlankString(value: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined
 }
 
+/**
+ * An interactive turn's answer text, with a blank line where a main-lane tool call, shown or
+ * hidden, live or replayed on resume, split it. Segments are cut from `accumulatedContent` in
+ * order, dropping only whitespace-only ones; `accumulatedContent` stays unjoined because stream
+ * reconciliation relies on its length.
+ */
+function segmentedAnswerContent(context: StreamingContext): string {
+  const text = context.accumulatedContent
+  let joined = ''
+  let start = 0
+  for (const end of [...context.answerBreaks.values(), text.length]) {
+    const segment = text.slice(start, end)
+    start = Math.max(start, end)
+    if (!segment.trim()) continue
+    const direct = !joined || joined.endsWith('\n') || segment.startsWith('\n')
+    joined += direct ? segment : `\n\n${segment}`
+  }
+  return joined || text
+}
+
 function resultContent(context: StreamingContext, options: CopilotLifecycleOptions): string {
   if (options.interactive === false && context.sawMainToolCall) {
     return context.finalAssistantContent
   }
+  if (options.interactive === true) return segmentedAnswerContent(context)
   return context.accumulatedContent
 }
 
@@ -762,7 +783,10 @@ export async function runCopilotLifecycle(
       const result: OrchestratorResult = {
         success: false,
         cancelled: wasCancelled,
-        content: context.accumulatedContent,
+        content:
+          lifecycleOptions.interactive === true
+            ? segmentedAnswerContent(context)
+            : context.accumulatedContent,
         contentBlocks: context.contentBlocks,
         toolCalls: buildToolCallSummaries(context),
         chatId: context.chatId,

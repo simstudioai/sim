@@ -12,9 +12,9 @@ import { isSealed } from '@sim/security/encryption'
 import { isPrivateIp } from '@sim/security/ssrf'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import { captureOutboundScopeFallback } from '@/lib/core/network/context.server'
-import { getMcpSafeErrorDiagnostics } from '@/lib/mcp/error-diagnostics'
 import { McpOauthRedirectRequired } from '@/lib/mcp/oauth'
 import {
   createCoordinatedMcpOauthFetch,
@@ -191,7 +191,7 @@ export class McpClient {
         serverId: this.config.id,
         phase: 'transport',
         sessionIdPresent: Boolean(this.transport.sessionId),
-        error: getMcpSafeErrorDiagnostics(error),
+        error: getSafeErrorDiagnostics(error),
       }
       // Closing the session ends its streams; that is not a fault.
       if (this.closing) {
@@ -290,7 +290,7 @@ export class McpClient {
       const fields = {
         ...diagnostics,
         durationMs: Date.now() - startedAt,
-        error: getMcpSafeErrorDiagnostics(error),
+        error: getSafeErrorDiagnostics(error),
         outcome: (aborted ? 'cancelled' : outcome) satisfies ConnectionOutcome,
       }
       // A caller-aborted connect is not a server fault.
@@ -484,7 +484,7 @@ export class McpClient {
         pagesFetched,
         toolsCollected: tools.length,
         sessionIdPresent: Boolean(this.transport.sessionId),
-        error: getMcpSafeErrorDiagnostics(error),
+        error: getSafeErrorDiagnostics(error),
       })
       if (options.requireComplete) throw error
 
@@ -545,10 +545,14 @@ export class McpClient {
         logger.debug('MCP tool call aborted by caller', {
           serverId: this.config.id,
           toolName: toolCall.name,
-          error: getMcpSafeErrorDiagnostics(error),
+          error: getSafeErrorDiagnostics(error),
         })
       } else {
-        logger.error(`Failed to call tool ${toolCall.name} on server ${this.config.name}:`, error)
+        logger.error('MCP tool call failed', {
+          serverId: this.config.id,
+          toolName: toolCall.name,
+          error: getSafeErrorDiagnostics(error),
+        })
       }
       throw error
     }

@@ -112,8 +112,8 @@ interface ResolveCredentialTokenInput {
   impersonateEmail?: string
   /** Acting user whose credential access is enforced; absent when access is not enforced. */
   callerUserId?: string
-  /** Chat is using it (`canChatUseCredential`). */
-  viaChat?: boolean
+  /** Used directly, outside a workflow (`canUseCredentialDirectly`). */
+  direct?: boolean
   /**
    * User the server-side execution runs as, authorizing non-managed credentials.
    * Managed OAuth credentials authenticate through delegation instead.
@@ -451,7 +451,7 @@ async function resolveCredentialToken(
         credentialId,
         workflowId,
         callerUserId,
-        viaChat: input.viaChat,
+        direct: input.direct,
       }
     )
 
@@ -700,7 +700,7 @@ export async function resolveCredentialAccessToken(
       // The executor forwards raw subblock state, where an untouched field is '': treated as absent.
       impersonateEmail: input.impersonateEmail || undefined,
       callerUserId: input.callerUserId,
-      viaChat: input.viaChat,
+      direct: input.direct,
       userId: input.userId,
       auditAttribution: input.auditAttribution,
       resolvedCredential: resolved,

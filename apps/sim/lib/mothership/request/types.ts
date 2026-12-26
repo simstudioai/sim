@@ -177,6 +177,11 @@ export interface StreamingContext {
   accumulatedContent: string
   receivedActivity?: StreamActivityReceipt
   finalAssistantContent: string
+  /**
+   * Where each main-lane tool call split the answer text, as an offset into `accumulatedContent`,
+   * by tool call ID: a retransmitted call keeps its first offset.
+   */
+  answerBreaks: Map<string, number>
   sawMainToolCall: boolean
   contentBlocks: ContentBlock[]
   toolCalls: Map<string, ToolCallState>

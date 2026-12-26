@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { trace } from '@opentelemetry/api'
+import { describe, expect, it, vi } from 'vitest'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE,
@@ -31,4 +32,30 @@ describe('Copilot application error projection', () => {
       )
     ).toBe('File operation failed. Please retry.')
   })
+
+  it.each([
+    { cause: new Error('duplicate key value violates unique constraint') },
+    { cause: undefined },
+  ])(
+    'records the swallowed failure on the span without the query values a driver appends',
+    ({ cause }) => {
+      // A Drizzle failure ends its message with the bound values, which are customer data; one that
+      // looks like a stack frame must not end the redaction early.
+      const span = trace.getTracer('test').startSpan('test')
+      const record = vi.spyOn(span, 'recordException')
+      const active = vi.spyOn(trace, 'getActiveSpan').mockReturnValue(span)
+      const failure = new Error(
+        'Failed query: insert into workspace_files\nparams: 42,\n    at secret-row-value',
+        { cause }
+      )
+      messageForCopilotApplicationError(failure)
+      active.mockRestore()
+      const exception = record.mock.calls[0]?.[0]
+      expect(exception).toBeInstanceOf(Error)
+      if (!(exception instanceof Error)) return
+      expect(exception.message).toContain('Failed query: insert into workspace_files')
+      if (cause) expect(exception.message).toContain(cause.message)
+      expect(`${exception.message}${exception.stack}`).not.toContain('secret-row-value')
+    }
+  )
 })

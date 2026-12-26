@@ -17,6 +17,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } fro
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { isManagedCredentialGroupBindingLive } from '@/lib/credential-groups/credentials'
 import { lockPersonalEnvMap } from '@/lib/credentials/env-locks'
+import { credentialAccessClause, credentialMembershipJoin } from '@/lib/credentials/queries'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   getEffectiveWorkspacePermission,
@@ -1054,7 +1055,7 @@ export async function getEnrolledManagedOAuthCredentials(
 /**
  * The OAuth connections and service accounts Chat can use for `userId` in a workspace: those they
  * are a member of and, for a workspace admin, every service account. A workspace admin's derived
- * role never covers a teammate's OAuth connection here (`canChatUseCredential`).
+ * role never covers a teammate's OAuth connection here (`canUseCredentialDirectly`).
  */
 export async function getAccessibleOAuthCredentials(
   workspaceId: string,
@@ -1071,22 +1072,12 @@ export async function getAccessibleOAuthCredentials(
       updatedAt: credential.updatedAt,
     })
     .from(credential)
-    .leftJoin(
-      credentialMember,
-      and(
-        eq(credentialMember.credentialId, credential.id),
-        eq(credentialMember.userId, userId),
-        eq(credentialMember.status, 'active')
-      )
-    )
+    .leftJoin(credentialMember, credentialMembershipJoin(userId))
     .where(
       and(
         eq(credential.workspaceId, workspaceId),
         inArray(credential.type, ['oauth', 'service_account']),
-        or(
-          isNotNull(credentialMember.id),
-          isWorkspaceAdmin ? eq(credential.type, 'service_account') : undefined
-        )
+        credentialAccessClause(userId, isWorkspaceAdmin, { direct: true })
       )
     )
 

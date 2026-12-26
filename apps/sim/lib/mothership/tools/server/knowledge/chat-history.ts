@@ -2,9 +2,11 @@ import { createLogger } from '@sim/logger'
 import { z } from 'zod'
 import { listMyChatHistoryInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
+import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { executeCopilotChatHistoryRead } from '@/lib/mothership/application/execute-chat-history-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
+import { attributeKnowledgeFailure } from '@/lib/mothership/tools/server/knowledge/failure'
 
 const logger = createLogger('ListMyChatHistoryTool')
 
@@ -30,7 +32,9 @@ export const listMyChatHistoryServerTool: BaseServerTool = {
           success: false,
           message: getValidationErrorMessage(error, 'Invalid chat history arguments'),
         }
-      logger.error('Chat history lookup failed', { error })
+      logFailureOnce(logger, 'Chat history lookup failed', attributeKnowledgeFailure(error), {
+        metadata: { error },
+      })
       return {
         success: false,
         message: messageForCopilotApplicationError(error, 'Chat history lookup failed'),

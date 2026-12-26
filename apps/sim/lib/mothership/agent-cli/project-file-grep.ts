@@ -76,8 +76,7 @@ export function grepProjectFiles(
           }
           if (selectedFiles.length >= MAX_GREP_FILES) {
             reportIncomplete(
-              `files: searched the first ${MAX_GREP_FILES} selected files; narrow with --in files/<name-or-id>.`,
-              { bounded: true }
+              `files: searched the first ${MAX_GREP_FILES} selected files; narrow with --in files/<name-or-id>.`
             )
             break inventory
           }
@@ -86,7 +85,7 @@ export function grepProjectFiles(
         if (!page.nextKeys) break
         after = page.nextKeys
         if (pageNumber === MAX_GREP_LIST_PAGES - 1)
-          reportIncomplete(grepListingStoppedMessage('files'), { bounded: true })
+          reportIncomplete(grepListingStoppedMessage('files'))
       }
       const searched = await mapGrepFileReads(
         selectedFiles,
@@ -111,10 +110,11 @@ export function grepProjectFiles(
                 ),
               context.signal
             )
-          } catch {
+          } catch (error) {
             context.signal?.throwIfAborted()
             reportIncomplete(
-              `files/${label} (${item.id}): could not read text; use files read to inspect the error.`
+              `files/${label} (${item.id}): could not read text; use files read to inspect the error.`,
+              { readError: error }
             )
             return { scope: 'files', id: item.id, label, text: null }
           }

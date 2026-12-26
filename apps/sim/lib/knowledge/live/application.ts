@@ -75,6 +75,7 @@ import {
   readFirstParty,
   searchFirstParty,
 } from '@/lib/knowledge/live/first-party'
+import { adminGitLabAccountsHolding } from '@/lib/knowledge/live/gitlab-admin'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { integrationOutcomes } from '@/lib/knowledge/live/integration-outcomes'
 import { type DocumentLink, LINKABLE_SOURCES, parseDocumentLinks } from '@/lib/knowledge/live/links'
@@ -1524,7 +1525,7 @@ async function readReferencedDocument(
   return { documentId: input.documentId, reference, ...read }
 }
 
-/** Accounts one link read tries, in listing order, until one of them reads the document. */
+/** The most accounts one link read tries before giving up. */
 const MAX_LINK_ACCOUNTS = 5
 
 /**
@@ -1532,7 +1533,9 @@ const MAX_LINK_ACCOUNTS = 5
  * it. The link only selects a location: each account resolves it within its own grant, and the
  * read crosses the same verification as a read by document ID, so a link never reaches a
  * document the reader's search could not return. The result is named by the document ID a search
- * of that account mints, so a continuation reads by ID.
+ * of that account mints, so a continuation reads by ID. Accounts are tried in listing order; when
+ * administrator GitLab sources imported the linked project, the reader's own GitLab accounts come
+ * first, then those sources, then the rest.
  */
 async function readLinkedDocument(
   input: LiveReadInput,
@@ -1560,7 +1563,31 @@ async function readLinkedDocument(
       links.some((link) => link.provider === account.provider) &&
       (!input.filters?.source || input.filters.source === account.provider)
   )
-  const candidates = matching.slice(0, MAX_LINK_ACCOUNTS)
+  const linkedProjects = links.flatMap((link) => {
+    if (link.provider !== 'gitlab' || !link.host) return []
+    const path = 'repository' in link ? link.repository : link.reference.container
+    return path ? [{ host: link.host, path }] : []
+  })
+  const holding =
+    matching.length > 1 && linkedProjects.length
+      ? await waitWithAbort(adminGitLabAccountsHolding(matching, linkedProjects), signal).catch(
+          (error: unknown) => {
+            throw input.signal?.aborted ? error : liveReadFailure(error, 'gitlab', signal)
+          }
+        )
+      : new Set<string>()
+  /** The reader's own GitLab accounts stay ahead of the sources moved forward. */
+  const personal = (account: LiveAccount) =>
+    account.provider === 'gitlab' && account.type !== 'admin_source'
+  const candidates = (
+    holding.size
+      ? [
+          ...matching.filter(personal),
+          ...matching.filter((account) => holding.has(account.id)),
+          ...matching.filter((account) => !personal(account) && !holding.has(account.id)),
+        ]
+      : matching
+  ).slice(0, MAX_LINK_ACCOUNTS)
   if (!candidates.length)
     throw new OrchestrationError(
       'not_found',

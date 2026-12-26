@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { interruptibleSleep, sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import type {
   AsyncCompletionSignal,
   AsyncTerminalCompletionSnapshot,
@@ -126,7 +126,7 @@ async function detachClientRunAfterWait(params: {
     }).catch((error) => {
       logger.warn('Could not settle a lapsed browser workflow wait as running; retrying', {
         toolCallId,
-        error: toError(error).message,
+        error: getSafeErrorDiagnostics(error),
       })
       return undefined
     })
@@ -187,7 +187,7 @@ export async function raceWorkflowToolClientPickup(
       logger.warn('Could not settle a lapsed browser workflow wait as running', {
         toolCallId,
         workflowId,
-        error: toError(error).message,
+        error: getSafeErrorDiagnostics(error),
       })
     })
   }
@@ -246,7 +246,7 @@ export async function raceWorkflowToolClientPickup(
     logger.warn('Failed to claim workflow tool execution for server fallback', {
       toolCallId,
       workflowId,
-      error: toError(error).message,
+      error: getSafeErrorDiagnostics(error),
     })
     return { winner: 'client', completion: await clientWait }
   }

@@ -1,4 +1,5 @@
 import { mapWithConcurrency } from '@sim/utils/concurrency'
+import { LRUCache } from 'lru-cache'
 import { collaboratorNames, oldestInstant } from '@/lib/knowledge/live/activity-page'
 import { dateSortDirection, nativeText } from '@/lib/knowledge/live/dates'
 import {
@@ -265,20 +266,27 @@ const allowedSites = (hosts: string[]) =>
     ? `${hosts.slice(0, 3).join(', ')} and ${hosts.length - 3} more`
     : hosts.join(', ')
 
+/** The sites among `granted` whose host the source settings allow. */
+function sitesAllowedBy<Site extends { url?: unknown }>(
+  granted: Site[],
+  policy: LiveSearchPolicy | undefined
+) {
+  return granted.filter(
+    (site) =>
+      !policy?.sites.length || policy.sites.includes(new URL(string(site.url)).host.toLowerCase())
+  )
+}
+
 /**
  * The grant's sites the source settings allow. When none remain, the error names the fix: the
  * grant reaches no site at all, or only sites outside the ones the source allows.
  */
-async function policySites(
-  client: NativeClient,
+function policySites(
+  granted: Record<string, unknown>[],
   provider: 'jira' | 'confluence',
   policy: LiveSearchPolicy | undefined
 ) {
-  const granted = await sites(client)
-  const allowed = granted.filter(
-    (site) =>
-      !policy?.sites.length || policy.sites.includes(new URL(string(site.url)).host.toLowerCase())
-  )
+  const allowed = sitesAllowedBy(granted, policy)
   if (allowed.length) return allowed
   const product = PRODUCT_NAMES[provider]
   throw noAccessibleSite(
@@ -298,6 +306,19 @@ function policyClause(
     : undefined
 }
 
+/** A site an Atlassian grant listed: what predicting a search's sites needs, never a token. */
+interface ListedSite {
+  id: string
+  url: string
+}
+
+/**
+ * The sites each connection's grant listed in the last few minutes, by connection ID, so its next
+ * search can start them while the current list loads. A hint only: results come only from the
+ * sites the current list selects, mapped with the current list's rows.
+ */
+const RECENT_SITES = new LRUCache<string, ListedSite[]>({ max: 10_000, ttl: 5 * 60_000 })
+
 export async function searchAtlassian(
   client: NativeClient,
   provider: 'jira' | 'confluence',
@@ -309,155 +330,250 @@ export async function searchAtlassian(
       ? confluenceTextClause(text, input.textMatch)
       : ''
   if (confluenceClause === undefined) return { documents: [] }
-  const allSites = await policySites(client, provider, input.policy)
-  const selected = input.native?.project
-    ? allSites.filter((site) => string(site.id) === input.native?.project)
-    : allSites.slice(0, 4)
-  if (!selected.length)
-    throw noAccessibleSite(
-      `No ${PRODUCT_NAMES[provider]} site this connection can search has this site ID. Set project to a cloud ID from an earlier result, or use a site this source allows.`
-    )
-  const single = selected.length === 1
+  const pick = <Site extends { id?: unknown }>(rows: Site[]) =>
+    input.native?.project
+      ? rows.filter((site) => string(site.id) === input.native?.project)
+      : rows.slice(0, 4)
   const policyScope = policyClause(provider, input.policy)
-  const dates = nativeDateBounds(input)
   const field = provider === 'jira' ? 'updated' : 'lastmodified'
-  const person = await atlassianPersonClause(client, provider, input.involving, selected)
-  const scope =
-    [policyScope, person, ...atlassianDateClauses(field, dates.start, dates.end)]
-      .filter(Boolean)
-      .join(' AND ') || undefined
+  const dateClauses = () => {
+    const dates = nativeDateBounds(input)
+    return atlassianDateClauses(field, dates.start, dates.end)
+  }
+  const scopeOf = (person: string | undefined, dated: string[]) =>
+    [policyScope, person, ...dated].filter(Boolean).join(' AND ') || undefined
   const direction = dateSortDirection(input.filters)
   const order = direction ? `${field} ${direction.toUpperCase()}` : undefined
-  // Jira's any-term JQL matches issues sharing two common words; like minimum-should-match,
-  // keep only issues holding at least half the terms.
-  const relevant = input.textMatch === 'any' && text ? holdsHalfTheTerms(text) : undefined
-  const pages = await Promise.all(
-    selected.map(async (site): Promise<SitePage> => {
-      const cloudId = string(site.id)
-      const origin = string(site.url).replace(/\/$/, '')
-      if (provider === 'jira') {
-        const data = object(
-          await client.json(`/ex/jira/${segment(cloudId)}/rest/api/3/search/jql`, {
-            body: {
-              jql: scopeAtlassianQuery(
-                input.native?.query || (text ? jiraTextClause(text, input.textMatch) : ''),
-                scope,
-                order
-              ),
-              maxResults: input.limit,
-              fields: [
-                'summary',
-                'description',
-                'updated',
-                'creator',
-                ...(input.contributors ? ['reporter', 'assignee'] : []),
-                'status',
-                'project',
-              ],
-              ...(input.native?.cursor && single ? { nextPageToken: input.native.cursor } : {}),
-            },
-            signal: input.signal,
-          })
+  const searchIssues = async (
+    cloudId: string,
+    single: boolean,
+    scope?: string,
+    early?: AbortSignal
+  ) =>
+    object(
+      await client.json(`/ex/jira/${segment(cloudId)}/rest/api/3/search/jql`, {
+        body: {
+          jql: scopeAtlassianQuery(
+            input.native?.query || (text ? jiraTextClause(text, input.textMatch) : ''),
+            scope,
+            order
+          ),
+          maxResults: input.limit,
+          fields: [
+            'summary',
+            'description',
+            'updated',
+            'creator',
+            ...(input.contributors ? ['reporter', 'assignee'] : []),
+            'status',
+            'project',
+          ],
+          ...(input.native?.cursor && single ? { nextPageToken: input.native.cursor } : {}),
+        },
+        ...requestSignal(early),
+      })
+    )
+  const searchPages = async (
+    cloudId: string,
+    clause: string,
+    scope?: string,
+    cursor?: string,
+    early?: AbortSignal
+  ) =>
+    object(
+      await client.json(`/ex/confluence/${segment(cloudId)}/wiki/rest/api/search`, {
+        query: {
+          cql: scopeAtlassianQuery(
+            input.native?.query || `type IN (page, blogpost)${clause ? ` AND ${clause}` : ''}`,
+            scope,
+            order
+          ),
+          limit: String(input.limit),
+          expand: `content.version,content.space${input.contributors ? ',content.history' : ''}`,
+          ...(cursor ? { cursor } : {}),
+        },
+        ...requestSignal(early),
+      })
+    )
+  /** The first request a site's search sends, before any relevance search. */
+  const firstSearch = (cloudId: string, single: boolean, scope?: string, early?: AbortSignal) =>
+    provider === 'jira'
+      ? searchIssues(cloudId, single, scope, early)
+      : searchPages(
+          cloudId,
+          confluenceClause,
+          scope,
+          input.native?.cursor && single ? input.native.cursor : undefined,
+          early
         )
-        return {
-          documents: array(data.issues)
-            .filter((row) => {
-              const fields = object(row.fields)
-              return (
-                !relevant ||
-                relevant(`${string(fields.summary)}\n${textContent(fields.description)}`)
-              )
-            })
-            .map((row) => issue(row, cloudId, origin)),
-          excluded: false,
-          unreadable: false,
-          next: string(data.nextPageToken) || undefined,
-        }
-      }
-      const searchPages = async (clause: string, cursor?: string) => {
-        const data = object(
-          await client.json(`/ex/confluence/${segment(cloudId)}/wiki/rest/api/search`, {
-            query: {
-              cql: scopeAtlassianQuery(
-                input.native?.query || `type IN (page, blogpost)${clause ? ` AND ${clause}` : ''}`,
-                scope,
-                order
-              ),
-              limit: String(input.limit),
-              expand: `content.version,content.space${input.contributors ? ',content.history' : ''}`,
-              ...(cursor ? { cursor } : {}),
-            },
-            signal: input.signal,
-          })
-        )
-        const next = string(object(data._links).next)
-        const rows = array(data.results)
-        const documents = rows
-          .map((row) => page(row, cloudId, origin))
-          .filter((document) => document !== undefined)
-        const malformed = rows.filter(isMalformedPage).length
-        return {
-          documents,
-          excluded: documents.length + malformed < rows.length,
-          unreadable: malformed > 0,
-          next: next
-            ? (new URL(next, 'https://api.atlassian.com').searchParams.get('cursor') ?? undefined)
-            : undefined,
-        }
-      }
-      const exact = await searchPages(
-        confluenceClause,
-        input.native?.cursor && single ? input.native.cursor : undefined
+  /** An early request also stops with this search's own signal, as today's request would. */
+  function requestSignal(early: AbortSignal | undefined) {
+    if (!early) return { signal: input.signal }
+    return {
+      signal: input.signal ? AbortSignal.any([input.signal, early]) : early,
+      uncharged: true,
+    }
+  }
+  /**
+   * The first searches of the sites the connection listed recently start before the current list
+   * arrives, uncharged. Those the current list still selects are charged in its order, as today's
+   * requests would be, so the budget sees exactly the same spend; the rest are cancelled without
+   * ever counting. None start for a person filter, whose clause needs the current sites, nor
+   * unless the budget could charge them all.
+   */
+  const recent =
+    client.charge && client.remaining && input.accountId && !input.involving
+      ? RECENT_SITES.get(input.accountId)
+      : undefined
+  const unused = new AbortController()
+  try {
+    const listing = sites(client)
+    let predicted: ListedSite[] = []
+    let earlyScope: string | undefined
+    try {
+      predicted = recent ? pick(sitesAllowedBy(recent, input.policy)) : []
+      earlyScope = scopeOf(undefined, dateClauses())
+    } catch {
+      predicted = []
+    }
+    const predictedSingle = predicted.length === 1
+    const affordable = predicted.length <= (client.remaining?.() ?? 0)
+    const started = new Map(
+      (affordable ? predicted : []).map((site) => {
+        const request = firstSearch(site.id, predictedSingle, earlyScope, unused.signal)
+        request.catch(() => {})
+        return [site.id, request] as const
+      })
+    )
+    const granted = await listing
+    if (input.accountId)
+      RECENT_SITES.set(
+        input.accountId,
+        granted.map((site) => ({ id: string(site.id), url: string(site.url) }))
       )
-      const relevance = confluenceTextClause(text, 'any')
-      // An all-terms match larger than a page comes back by raw term matches; rank it by relevance.
-      if (!relevance || input.native || order || input.textMatch === 'any' || !exact.next)
-        return exact
+    const allSites = policySites(granted, provider, input.policy)
+    const selected = pick(allSites)
+    if (!selected.length)
+      throw noAccessibleSite(
+        `No ${PRODUCT_NAMES[provider]} site this connection can search has this site ID. Set project to a cloud ID from an earlier result, or use a site this source allows.`
+      )
+    const single = selected.length === 1
+    const dated = dateClauses()
+    const person = await atlassianPersonClause(client, provider, input.involving, selected)
+    const scope = scopeOf(person, dated)
+    /**
+     * A page cursor is sent only to a lone site, so an early request is reusable only when the
+     * recent and current selections agree on that.
+     */
+    const early = !input.native?.cursor || predictedSingle === single ? started : undefined
+    /**
+     * A site's first search: its early request, charged here as today's request would be or refused
+     * as it would be, else a new one.
+     */
+    const first = (cloudId: string) => {
+      const request = early?.get(cloudId)
+      early?.delete(cloudId)
+      if (!request) return firstSearch(cloudId, single, scope)
       try {
-        const ranked = await searchPages(relevance)
-        // A page the all-terms search returned but Sim could not open stays a miss after ranking.
-        return {
-          ...ranked,
-          unreadable: ranked.unreadable || exact.unreadable,
-          next: undefined,
-          ranking: 'relevance',
-        }
-      } catch {
-        // A cancelled search stops here; any other failure keeps the all-terms page.
-        input.signal?.throwIfAborted()
-        return { ...exact, ranking: 'unavailable' }
+        client.charge?.()
+        return request
+      } catch (error) {
+        return Promise.reject(error)
       }
+    }
+    // Jira's any-term JQL matches issues sharing two common words; like minimum-should-match,
+    // keep only issues holding at least half the terms.
+    const relevant = input.textMatch === 'any' && text ? holdsHalfTheTerms(text) : undefined
+    const pages = await Promise.all(
+      selected.map(async (site): Promise<SitePage> => {
+        const cloudId = string(site.id)
+        const origin = string(site.url).replace(/\/$/, '')
+        if (provider === 'jira') {
+          const data = await first(cloudId)
+          return {
+            documents: array(data.issues)
+              .filter((row) => {
+                const fields = object(row.fields)
+                return (
+                  !relevant ||
+                  relevant(`${string(fields.summary)}\n${textContent(fields.description)}`)
+                )
+              })
+              .map((row) => issue(row, cloudId, origin)),
+            excluded: false,
+            unreadable: false,
+            next: string(data.nextPageToken) || undefined,
+          }
+        }
+        const pageOf = (data: Record<string, unknown>) => {
+          const next = string(object(data._links).next)
+          const rows = array(data.results)
+          const documents = rows
+            .map((row) => page(row, cloudId, origin))
+            .filter((document) => document !== undefined)
+          const malformed = rows.filter(isMalformedPage).length
+          return {
+            documents,
+            excluded: documents.length + malformed < rows.length,
+            unreadable: malformed > 0,
+            next: next
+              ? (new URL(next, 'https://api.atlassian.com').searchParams.get('cursor') ?? undefined)
+              : undefined,
+          }
+        }
+        const exact = pageOf(await first(cloudId))
+        const relevance = confluenceTextClause(text, 'any')
+        // An all-terms match larger than a page comes back by raw term matches; rank it by relevance.
+        if (!relevance || input.native || order || input.textMatch === 'any' || !exact.next)
+          return exact
+        try {
+          const ranked = pageOf(await searchPages(cloudId, relevance, scope))
+          // A page the all-terms search returned but Sim could not open stays a miss after ranking.
+          return {
+            ...ranked,
+            unreadable: ranked.unreadable || exact.unreadable,
+            next: undefined,
+            ranking: 'relevance',
+          }
+        } catch {
+          // A cancelled search stops here; any other failure keeps the all-terms page.
+          input.signal?.throwIfAborted()
+          return { ...exact, ranking: 'unavailable' }
+        }
+      })
+    ).catch((error: unknown) => {
+      throw input.native?.query && error instanceof NativeSearchError
+        ? error.refusing(scopeAtlassianQuery(input.native.query, scope, order))
+        : error
     })
-  ).catch((error: unknown) => {
-    throw input.native?.query && error instanceof NativeSearchError
-      ? error.refusing(scopeAtlassianQuery(input.native.query, scope, order))
-      : error
-  })
-  const documents = interleaveByRank(pages.map((result) => result.documents))
-  const excluded = pages.some((result) => result.excluded)
-  const unreadable = pages.some((result) => result.unreadable)
-  return {
-    documents,
-    /** Excluded matches are kinds Sim cannot read, filtered out by design rather than missed. */
-    partial:
-      unreadable ||
-      pages.some((result) => result.ranking === 'unavailable') ||
-      (!input.native?.project && allSites.length > selected.length),
-    hasMore: pages.some((result) => Boolean(result.next) || result.ranking === 'relevance'),
-    nextCursor: single ? pages[0]?.next : undefined,
-    message: `Searches up to four accessible Atlassian sites. For a specific site and pagination, set project to its cloud ID.${
-      excluded
-        ? ' Matches other than pages, blog posts, and spaces (attachments, comments, whiteboards, folders, databases) were excluded because they cannot be read.'
-        : ''
-    }${
-      pages.some((result) => result.ranking === 'relevance')
-        ? ' More pages contained every word than fit on one page, so this page is ordered by Confluence relevance search; refine the query, or page with a native CQL query.'
-        : ''
-    }${
-      pages.some((result) => result.ranking === 'unavailable')
-        ? ' Relevance ranking was unavailable, so this page keeps the order of the all-terms search.'
-        : ''
-    }`,
+    const documents = interleaveByRank(pages.map((result) => result.documents))
+    const excluded = pages.some((result) => result.excluded)
+    const unreadable = pages.some((result) => result.unreadable)
+    return {
+      documents,
+      /** Excluded matches are kinds Sim cannot read, filtered out by design rather than missed. */
+      partial:
+        unreadable ||
+        pages.some((result) => result.ranking === 'unavailable') ||
+        (!input.native?.project && allSites.length > selected.length),
+      hasMore: pages.some((result) => Boolean(result.next) || result.ranking === 'relevance'),
+      nextCursor: single ? pages[0]?.next : undefined,
+      message: `Searches up to four accessible Atlassian sites. For a specific site and pagination, set project to its cloud ID.${
+        excluded
+          ? ' Matches other than pages, blog posts, and spaces (attachments, comments, whiteboards, folders, databases) were excluded because they cannot be read.'
+          : ''
+      }${
+        pages.some((result) => result.ranking === 'relevance')
+          ? ' More pages contained every word than fit on one page, so this page is ordered by Confluence relevance search; refine the query, or page with a native CQL query.'
+          : ''
+      }${
+        pages.some((result) => result.ranking === 'unavailable')
+          ? ' Relevance ranking was unavailable, so this page keeps the order of the all-terms search.'
+          : ''
+      }`,
+    }
+  } finally {
+    unused.abort()
   }
 }
 
@@ -1011,7 +1127,7 @@ export async function atlassianActivity(
   provider: 'jira' | 'confluence',
   input: NativeActivityInput
 ): Promise<NativeActivityPage> {
-  const allSites = await policySites(client, provider, input.policy)
+  const allSites = policySites(await sites(client), provider, input.policy)
   const selected = allSites.slice(0, MAX_ACTIVITY_SITES)
   const listings = (
     await Promise.all(
@@ -1053,22 +1169,32 @@ export async function readAtlassian(
   cloudId?: string,
   kind?: string
 ): Promise<NativeDocument> {
-  const site = (await sites(client)).find((row) => string(row.id) === cloudId)
-  if (!site || !cloudId)
+  /** The read needs only the cloud ID, so it runs beside the site lookup that supplies the link. */
+  const site = sites(client).then((rows) => rows.find((row) => string(row.id) === cloudId))
+  const reading = new AbortController()
+  const document = cloudId
+    ? provider === 'jira'
+      ? client
+          .json(`/ex/jira/${segment(cloudId)}/rest/api/3/issue/${segment(id)}`, {
+            query: { fields: 'summary,description,updated,creator,status,comment' },
+            signal: reading.signal,
+          })
+          .then((row) => (url: string) => issue(object(row), cloudId, url))
+      : readConfluence(client, cloudId, id, kind, reading.signal)
+    : undefined
+  document?.catch(() => {})
+  site.then(
+    (row) => {
+      if (!row) reading.abort()
+    },
+    () => reading.abort()
+  )
+  const reached = await site
+  if (!reached || !document)
     throw noAccessibleSite(
       `This ${PRODUCT_NAMES[provider]} connection no longer reaches this item's site.`
     )
-  if (provider === 'jira')
-    return issue(
-      object(
-        await client.json(`/ex/jira/${segment(cloudId)}/rest/api/3/issue/${segment(id)}`, {
-          query: { fields: 'summary,description,updated,creator,status,comment' },
-        })
-      ),
-      cloudId,
-      string(site.url)
-    )
-  return readConfluence(client, cloudId, string(site.url), id, kind)
+  return (await document)(string(reached.url))
 }
 
 /** Page and blog post text for a search preview: one v2 read, reusing the search's site list. */
@@ -1091,22 +1217,22 @@ export async function previewConfluence(
 /**
  * Reads through the v2 API, whose page, blog post, and space endpoints need only the granular
  * read scopes a Search connection grants; v1 content reads also need read:content-details.
- * A space is read as its homepage.
+ * A space is read as its homepage. The document is completed with the site URL once known.
  */
 async function readConfluence(
   client: NativeClient,
   cloudId: string,
-  site: string,
   id: string,
-  kind?: string
-): Promise<NativeDocument> {
+  kind: string | undefined,
+  signal: AbortSignal
+): Promise<(site: string) => NativeDocument> {
   const api = `/ex/confluence/${segment(cloudId)}/wiki/api/v2`
   let title: string | undefined
   let contentId = id
   let contentKind = kind === 'blogpost' ? 'blogpost' : 'page'
   if (kind === 'space') {
     const space = object(
-      array(object(await client.json(`${api}/spaces`, { query: { keys: id } })).results)[0]
+      array(object(await client.json(`${api}/spaces`, { query: { keys: id }, signal })).results)[0]
     )
     if (!string(space.homepageId))
       throw new NativeSearchError('unavailable', 'The Confluence space has no readable homepage.')
@@ -1118,6 +1244,7 @@ async function readConfluence(
     client.json(`${api}/${type}/${segment(contentId)}`, {
       query: { 'body-format': 'view' },
       timeoutMs: NATIVE_DOCUMENT_BODY_TIMEOUT_MS,
+      signal,
     })
   /** A reference issued before kinds were recorded may name a blog post; its page read is a 404. */
   const row = object(
@@ -1132,7 +1259,7 @@ async function readConfluence(
       : await content(contentKind === 'blogpost' ? 'blogposts' : 'pages')
   )
   const pageTitle = string(row.title)
-  return {
+  return (site) => ({
     id,
     kind: kind === 'space' ? 'space' : contentKind,
     container: cloudId,
@@ -1141,5 +1268,5 @@ async function readConfluence(
     content:
       providerText(string(object(object(row.body).view).value), 'html') || title || pageTitle,
     modifiedAt: string(object(row.version).createdAt) || string(row.createdAt),
-  }
+  })
 }

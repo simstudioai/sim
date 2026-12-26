@@ -4,7 +4,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import {
   authorizeCredentialUseForAuth,
-  CHAT_CREDENTIAL_NOT_SHARED,
+  NOT_A_CONNECTION_MEMBER,
 } from '@/lib/auth/credential-access'
 import { resolveBillingAttribution, toBillingContext } from '@/lib/billing/core/attribution'
 import { checkExecutionUsageLimits } from '@/lib/billing/core/usage-gate-cache'
@@ -21,7 +21,6 @@ import {
 import {
   admitWrittenContent,
   defineAuthorizedWorkspaceUseCase,
-  isCopilotPrincipal,
   mustClassifyContent,
 } from '@/lib/core/application'
 import { copilotInvocationSecretAuthority } from '@/lib/core/application/copilot-workspace-invocation'
@@ -415,14 +414,14 @@ export const executeToolForCaller = defineAuthorizedWorkspaceUseCase({
         {
           credentialId: input.credentialId,
           workspaceId: context.workspaceId,
-          viaChat: isCopilotPrincipal(principal),
+          direct: true,
         }
       )
       if (!access.ok) {
         throw new OrchestrationError(
           'forbidden',
-          access.error === CHAT_CREDENTIAL_NOT_SHARED
-            ? CHAT_CREDENTIAL_NOT_SHARED
+          access.error === NOT_A_CONNECTION_MEMBER
+            ? NOT_A_CONNECTION_MEMBER
             : 'credentialId is not a credential you can use in this workspace'
         )
       }

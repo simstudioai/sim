@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { toRecordOrNull } from '@sim/utils/object'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { ringDesktopInbox } from '@/lib/desktop/executor/doorbell'
 import { isDesktopPresent } from '@/lib/desktop/executor/presence'
 import {
@@ -215,7 +215,7 @@ async function readDesktopPresence(deviceId: string): Promise<boolean | null> {
   } catch (error) {
     logger.warn('Could not read desktop presence; enforcing the pickup window alone', {
       deviceId,
-      error: toError(error).message,
+      error: getSafeErrorDiagnostics(error),
     })
     return null
   }
@@ -291,7 +291,7 @@ export async function settleAbandonedDesktopToolCalls(
     } catch (error) {
       logger.warn('Could not settle an abandoned desktop tool call; the next sweep retries it', {
         toolCallId,
-        error: toError(error).message,
+        error: getSafeErrorDiagnostics(error),
       })
     }
   }

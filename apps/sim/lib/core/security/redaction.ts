@@ -499,7 +499,7 @@ export function redactApiKeys(obj: any): any {
 }
 
 /**
- * Sanitizes a string for safe logging by truncating and redacting sensitive patterns
+ * Sanitizes a string for safe logging by redacting sensitive patterns, then truncating
  *
  * @param value - The string to sanitize
  * @param maxLength - Maximum length of the output (default: 100)
@@ -507,12 +507,8 @@ export function redactApiKeys(obj: any): any {
  */
 export function sanitizeForLogging(value: string, maxLength = 100): string {
   if (!value) return ''
-
-  let sanitized = value.substring(0, maxLength)
-
-  sanitized = redactSensitiveValues(sanitized)
-
-  return sanitized
+  // Redact before cutting: a credential cut at the boundary no longer matches its pattern.
+  return redactSensitiveValues(value).substring(0, maxLength)
 }
 
 /**

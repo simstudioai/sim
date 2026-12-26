@@ -1,5 +1,5 @@
 {
-  "id": "b891134f-75f0-4f38-8fdb-8fec360c85ff",
+  "id": "eed6d9a0-6a21-4e3c-8350-d8c28fc7c053",
   "prevId": "0ffa40d9-6fd7-4c29-bf20-a5db8a189c64",
   "version": "7",
   "dialect": "postgresql",
@@ -3113,6 +3113,51 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "changelog_change_workflow_idx": {
+          "name": "changelog_change_workflow_idx",
+          "columns": [
+            {
+              "expression": "workflow_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "changelog_change_deployment_version_idx": {
+          "name": "changelog_change_deployment_version_idx",
+          "columns": [
+            {
+              "expression": "deployment_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "changelog_change_chat_idx": {
+          "name": "changelog_change_chat_idx",
+          "columns": [
+            {
+              "expression": "chat_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -16775,8 +16820,8 @@
           "method": "btree",
           "with": {}
         },
-        "mcp_servers_credential_group_built_in_connector_unique": {
-          "name": "mcp_servers_credential_group_built_in_connector_unique",
+        "mcp_servers_credential_group_managed_connector_unique": {
+          "name": "mcp_servers_credential_group_managed_connector_unique",
           "columns": [
             {
               "expression": "credential_group_id",
@@ -16792,7 +16837,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"mcp_servers\".\"credential_group_id\" IS NOT NULL AND \"mcp_servers\".\"managed_connector_id\" IS NOT NULL AND \"mcp_servers\".\"managed_connector_id\" <> 'custom' AND \"mcp_servers\".\"deleted_at\" IS NULL",
+          "where": "\"mcp_servers\".\"credential_group_id\" IS NOT NULL AND \"mcp_servers\".\"managed_connector_id\" IS NOT NULL AND \"mcp_servers\".\"deleted_at\" IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -16875,17 +16920,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "mcp_servers_id_organization_connector_unique": {
-          "name": "mcp_servers_id_organization_connector_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "organization_id",
-            "managed_connector_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "mcp_servers_owner_check": {
@@ -19307,6 +19342,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "inbox_task_chat_id_idx": {
+          "name": "inbox_task_chat_id_idx",
+          "columns": [
+            {
+              "expression": "chat_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -21134,300 +21184,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.organization_mcp_source": {
-      "name": "organization_mcp_source",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "mcp_server_id": {
-          "name": "mcp_server_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "managed_connector_id": {
-          "name": "managed_connector_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'custom'"
-        },
-        "authorization_server": {
-          "name": "authorization_server",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "setup_completed_at": {
-          "name": "setup_completed_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "search_setup": {
-          "name": "search_setup",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "search_setup_revision": {
-          "name": "search_setup_revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "search_setup_broken_at": {
-          "name": "search_setup_broken_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "search_setup_broken_reason": {
-          "name": "search_setup_broken_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_tool_revision": {
-          "name": "last_tool_revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "organization_mcp_source_server_unique": {
-          "name": "organization_mcp_source_server_unique",
-          "columns": [
-            {
-              "expression": "mcp_server_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "organization_mcp_source_organization_idx": {
-          "name": "organization_mcp_source_organization_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "organization_mcp_source_server_fk": {
-          "name": "organization_mcp_source_server_fk",
-          "tableFrom": "organization_mcp_source",
-          "tableTo": "mcp_servers",
-          "columnsFrom": [
-            "mcp_server_id",
-            "organization_id",
-            "managed_connector_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organization_id",
-            "managed_connector_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "organization_mcp_source_connector_check": {
-          "name": "organization_mcp_source_connector_check",
-          "value": "\"organization_mcp_source\".\"managed_connector_id\" = 'custom'"
-        },
-        "organization_mcp_source_setup_check": {
-          "name": "organization_mcp_source_setup_check",
-          "value": "\"organization_mcp_source\".\"setup_completed_at\" IS NULL OR \"organization_mcp_source\".\"authorization_server\" IS NOT NULL"
-        },
-        "organization_mcp_source_search_setup_check": {
-          "name": "organization_mcp_source_search_setup_check",
-          "value": "\"organization_mcp_source\".\"search_setup_revision\" >= 0 AND (\"organization_mcp_source\".\"search_setup\" IS NULL OR \"organization_mcp_source\".\"search_setup_revision\" > 0)"
-        },
-        "organization_mcp_source_broken_check": {
-          "name": "organization_mcp_source_broken_check",
-          "value": "(\"organization_mcp_source\".\"search_setup_broken_at\" IS NULL) = (\"organization_mcp_source\".\"search_setup_broken_reason\" IS NULL) AND (\"organization_mcp_source\".\"search_setup_broken_at\" IS NULL OR \"organization_mcp_source\".\"search_setup\" IS NOT NULL) AND (\"organization_mcp_source\".\"search_setup_broken_reason\" IS NULL OR \"organization_mcp_source\".\"search_setup_broken_reason\" IN ('input_rejected', 'result_fields_missing'))"
-        },
-        "organization_mcp_source_tool_revision_check": {
-          "name": "organization_mcp_source_tool_revision_check",
-          "value": "\"organization_mcp_source\".\"last_tool_revision\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.organization_mcp_tool": {
-      "name": "organization_mcp_tool",
-      "schema": "",
-      "columns": {
-        "source_id": {
-          "name": "source_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "effect": {
-          "name": "effect",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "default_policy": {
-          "name": "default_policy",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revision": {
-          "name": "revision",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "definition_hash": {
-          "name": "definition_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "declared_read_only": {
-          "name": "declared_read_only",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "organization_mcp_tool_revision_unique": {
-          "name": "organization_mcp_tool_revision_unique",
-          "columns": [
-            {
-              "expression": "source_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "revision",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"organization_mcp_tool\".\"revision\" > 0",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "organization_mcp_tool_source_id_organization_mcp_source_id_fk": {
-          "name": "organization_mcp_tool_source_id_organization_mcp_source_id_fk",
-          "tableFrom": "organization_mcp_tool",
-          "tableTo": "organization_mcp_source",
-          "columnsFrom": [
-            "source_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "organization_mcp_tool_source_id_name_pk": {
-          "name": "organization_mcp_tool_source_id_name_pk",
-          "columns": [
-            "source_id",
-            "name"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "organization_mcp_tool_name_check": {
-          "name": "organization_mcp_tool_name_check",
-          "value": "char_length(\"organization_mcp_tool\".\"name\") BETWEEN 1 AND 128"
-        },
-        "organization_mcp_tool_values_check": {
-          "name": "organization_mcp_tool_values_check",
-          "value": "(\"organization_mcp_tool\".\"effect\" IS NULL OR \"organization_mcp_tool\".\"effect\" IN ('read', 'write')) AND (\"organization_mcp_tool\".\"default_policy\" IS NULL OR \"organization_mcp_tool\".\"default_policy\" IN ('allow', 'ask', 'block'))"
-        },
-        "organization_mcp_tool_sorted_check": {
-          "name": "organization_mcp_tool_sorted_check",
-          "value": "\"organization_mcp_tool\".\"revision\" >= 0 AND num_nonnulls(\"organization_mcp_tool\".\"effect\", \"organization_mcp_tool\".\"default_policy\", \"organization_mcp_tool\".\"definition_hash\") = CASE WHEN \"organization_mcp_tool\".\"revision\" > 0 THEN 3 ELSE 0 END"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.organization_member_activity_daily": {
@@ -23646,6 +23402,21 @@
           "columns": [
             {
               "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pending_draft_credential_id_idx": {
+          "name": "pending_draft_credential_id_idx",
+          "columns": [
+            {
+              "expression": "credential_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -26549,6 +26320,21 @@
           "columns": [
             {
               "expression": "new_execution_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "resume_queue_paused_execution_idx": {
+          "name": "resume_queue_paused_execution_idx",
+          "columns": [
+            {
+              "expression": "paused_execution_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -34691,6 +34477,21 @@
           "method": "btree",
           "with": {}
         },
+        "webhook_deployment_version_idx": {
+          "name": "webhook_deployment_version_idx",
+          "columns": [
+            {
+              "expression": "deployment_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "webhook_workflow_deployment_idx": {
           "name": "webhook_workflow_deployment_idx",
           "columns": [
@@ -36115,6 +35916,21 @@
             },
             {
               "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "workflow_deployment_operation_prev_active_version_idx": {
+          "name": "workflow_deployment_operation_prev_active_version_idx",
+          "columns": [
+            {
+              "expression": "previous_active_version_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -37791,6 +37607,36 @@
           ],
           "isUnique": true,
           "where": "\"workflow_schedule\".\"archived_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "workflow_schedule_deployment_version_idx": {
+          "name": "workflow_schedule_deployment_version_idx",
+          "columns": [
+            {
+              "expression": "deployment_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "workflow_schedule_deployment_operation_idx": {
+          "name": "workflow_schedule_deployment_operation_idx",
+          "columns": [
+            {
+              "expression": "deployment_operation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

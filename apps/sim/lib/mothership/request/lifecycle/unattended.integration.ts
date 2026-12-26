@@ -149,12 +149,17 @@ const payer = () => resolveBillingAttribution({ actorUserId: userId, workspaceId
 const chatIds: string[] = []
 const JOB_SECRETS = { secretScope: 'selected' as const, mountedSecrets: ['REPORT_TOKEN'] }
 
-async function jobChat() {
+async function jobChat(config: Record<string, unknown> | null = null) {
   const chatId = generateId()
   chatIds.push(chatId)
-  await db
-    .insert(copilotChats)
-    .values({ id: chatId, userId, workspaceId, type: 'mothership', title: 'Nightly triage' })
+  await db.insert(copilotChats).values({
+    id: chatId,
+    userId,
+    workspaceId,
+    type: 'mothership',
+    title: 'Nightly triage',
+    config,
+  })
   return chatId
 }
 
@@ -380,6 +385,43 @@ describe('an unattended turn with no browser attached', () => {
     expect(await start()).toBe('duplicate')
     expect(legsFor(occurrenceId)).toHaveLength(4)
   }, 120_000)
+
+  it.each([
+    { pick: 'xhigh', sent: 'xhigh' },
+    { pick: undefined, sent: 'medium' },
+  ])("sends the chat's next typed-turn effort ($sent) on every leg", async ({ pick, sent }) => {
+    const chatId = await jobChat(pick ? { effort: pick } : null)
+    const occurrenceId = generateId()
+    worker.legs.set(occurrenceId, [{ text: 'Done.', end: true }])
+    expect(
+      await startUnattendedTurn({
+        userId,
+        workspaceId,
+        chatId,
+        messageId: occurrenceId,
+        message: 'Triage the overnight queue.',
+        origin: 'job',
+        billingAttribution: await payer(),
+        secretAuthority: {
+          secretMountPolicy: JOB_SECRETS,
+          secretActorUserId: userId,
+          userIsActing: true,
+        },
+      })
+    ).toBe('started')
+    await waitFor(
+      async () => (await storedRun(occurrenceId))?.status === 'complete',
+      'the run to complete'
+    )
+
+    expect(legsFor(occurrenceId).map((leg) => [leg.body.mode, leg.body.effort])).toEqual([
+      ['agent', sent],
+    ])
+    expect(legsFor(occurrenceId)[0].body).not.toHaveProperty('modelSelection')
+    /** A recovered leg re-sends the stored request, so it keeps the same effort. */
+    const recovery = toRecord(toRecord((await storedRun(occurrenceId)).requestContext).recovery)
+    expect(toRecord(recovery.request).effort).toBe(sent)
+  })
 
   it('answers busy, admitting nothing, while another turn holds the chat', async () => {
     const chatId = await jobChat()

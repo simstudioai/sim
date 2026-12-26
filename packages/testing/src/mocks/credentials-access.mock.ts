@@ -35,7 +35,7 @@ function canUseCredential(access: MockCredentialUseAccess): boolean {
  * The pure helpers port the real logic: `mockIsManagedCredentialType`,
  * `mockRequireOrdinaryCredentialType` (throws for managed types, else returns the type),
  * `mockIsSharedCredentialType`, `mockDeriveCredentialAdmin`, `mockCanUseCredential`
- * (`hasWorkspaceAccess && (member || isAdmin)`) and `mockCanChatUseCredential` (an OAuth
+ * (`hasWorkspaceAccess && (member || isAdmin)`) and `mockCanUseCredentialDirectly` (an OAuth
  * credential needs `member`). The loaders `mockGetCredentialActorContext`,
  * `mockResolveCredentialTokenIdentity`, `mockLockCredentialForAdminWrite` and
  * `mockRevokeWorkspaceCredentialMembershipsTx` are bare.
@@ -69,7 +69,7 @@ export const credentialsAccessMockFns = {
       (isSharedCredentialType(params.credentialType) && params.workspaceCanAdmin)
   ),
   mockCanUseCredential: vi.fn(canUseCredential),
-  mockCanChatUseCredential: vi.fn((access: MockCredentialUseAccess): boolean =>
+  mockCanUseCredentialDirectly: vi.fn((access: MockCredentialUseAccess): boolean =>
     access.credential?.type === 'oauth'
       ? access.hasWorkspaceAccess && Boolean(access.member)
       : canUseCredential(access)
@@ -98,7 +98,7 @@ export const credentialsAccessMock = {
   isSharedCredentialType: credentialsAccessMockFns.mockIsSharedCredentialType,
   deriveCredentialAdmin: credentialsAccessMockFns.mockDeriveCredentialAdmin,
   canUseCredential: credentialsAccessMockFns.mockCanUseCredential,
-  canChatUseCredential: credentialsAccessMockFns.mockCanChatUseCredential,
+  canUseCredentialDirectly: credentialsAccessMockFns.mockCanUseCredentialDirectly,
   getCredentialActorContext: credentialsAccessMockFns.mockGetCredentialActorContext,
   lockCredentialForAdminWrite: credentialsAccessMockFns.mockLockCredentialForAdminWrite,
   revokeWorkspaceCredentialMembershipsTx:
