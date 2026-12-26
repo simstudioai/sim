@@ -24,6 +24,7 @@ import {
 import { resolveVertexAccessToken } from '@/lib/internal/llm/credentials'
 import { LlmOperationError } from '@/lib/internal/llm/errors'
 import type { LlmProviderOperationInput } from '@/lib/internal/llm/input'
+import { isDirectCredentialUse } from '@/lib/internal/tool-operations/direct-use'
 import { prepareCopilotEnvironmentContext } from '@/lib/mothership/environment-context'
 import {
   assertPermissionsAllowed,
@@ -77,7 +78,7 @@ async function authorizeVertexCredential(
     credentialId: input.vertexCredential,
     workflowId: input.workflowId || undefined,
     callerUserId: context.actorUserId,
-    direct: context.auditContext?.copilotToolExecution === true,
+    direct: isDirectCredentialUse(context.auditContext),
   })
   if (!access.ok) {
     logger.warn('Vertex credential access denied', {
