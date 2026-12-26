@@ -35,7 +35,5 @@ export const PROSE_LINK_CLASS = `rounded-sm ${focusRingOutsetClass}`
  */
 export function handleExternalLinkClick(event: MouseEvent<HTMLAnchorElement>, href: string): void {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
-  if (!shouldOpenInBrowserPanel(href)) return
-  event.preventDefault()
-  openInBrowserPanel(href)
+  if (shouldOpenInBrowserPanel(href) && openInBrowserPanel(href)) event.preventDefault()
 }

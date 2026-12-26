@@ -359,6 +359,7 @@ export function useChatResourcePanel(
     selectResource: selectResourceFromUser,
     showResource: showResourceFromUser,
     onResourceEvent: onDesktopTabEvent,
+    receivesLinks: ownsUrl,
   }
 
   const addResourceFromUser = useCallback(
