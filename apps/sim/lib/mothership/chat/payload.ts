@@ -30,9 +30,11 @@ import {
   isAssistantIntegrationParameter,
   isAssistantIntegrationTool,
 } from '@/lib/mothership/assistant/tool-policy'
+import { createTrustedOrganizationCopilotPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { getBlockVisibilityForCopilot } from '@/lib/mothership/block-visibility'
 import type { AssistantImageContent } from '@/lib/mothership/chat/assistant-images'
 import { ASSISTANT_CONTEXT_KINDS } from '@/lib/mothership/chat/context-limits'
+import { readOrganizationName } from '@/lib/mothership/chat/organization-name'
 import { buildUploadedFileContext } from '@/lib/mothership/chat/upload-context'
 import { buildWorkspaceInventory } from '@/lib/mothership/chat/workspace-inventory'
 import { computeEntitlements } from '@/lib/mothership/entitlements'
@@ -531,12 +533,35 @@ export async function buildCopilotRequestPayload(params: BuildPayloadParams): Pr
     !isAssistant && params.principal && params.workspaceId
       ? await buildWorkspaceInventory(params.principal, params.workspaceId)
       : undefined
-  const entitlements = await computeEntitlements({
-    principal: params.principal,
-    workspaceId: params.workspaceId,
-    organizationId: params.organizationId,
-    assistant: isAssistant,
-  })
+  const [entitlements, organizationName] = await Promise.all([
+    computeEntitlements({
+      principal: params.principal,
+      workspaceId: params.workspaceId,
+      organizationId: params.organizationId,
+      assistant: isAssistant,
+    }),
+    params.organizationId && chatId
+      ? readOrganizationName(
+          createTrustedOrganizationCopilotPrincipal(
+            {
+              userId,
+              userIsActing: params.userIsActing,
+              organizationId: params.organizationId,
+              chatId,
+              delegationId: `chat-organization:${userMessageId}`,
+            },
+            { audience: 'sim:settings', ttlMs: 60_000 }
+          ),
+          params.organizationId
+        )
+      : undefined,
+  ])
+  /** Quoted as JSON, so a name made of quotes and line breaks still reads as one name. */
+  if (organizationName)
+    allContexts.push({
+      type: 'organization',
+      content: `This conversation belongs to the organization ${JSON.stringify(organizationName)}.`,
+    })
   return {
     entitlements,
     message,
