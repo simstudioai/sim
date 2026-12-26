@@ -1190,7 +1190,10 @@ class McpService {
               )
               await manager.connect(resolvedConfig, userId, workspaceId)
             } catch (err) {
-              logger.warn(`Persistent connection failed for ${config.name}:`, err, { requestId })
+              logger.warn(`Persistent connection failed for ${config.name}`, {
+                requestId,
+                error: getSafeErrorDiagnostics(err),
+              })
             }
           })()
         }
@@ -1202,7 +1205,10 @@ class McpService {
       )
       return allTools
     } catch (error) {
-      logger.error(`Failed to discover MCP tools for user ${userId}:`, error, { requestId })
+      logger.error(`Failed to discover MCP tools for user ${userId}`, {
+        requestId,
+        error: getSafeErrorDiagnostics(error),
+      })
       throw error
     }
   }
@@ -1348,9 +1354,8 @@ class McpService {
         signal?.throwIfAborted()
         if (isRetryableDiscoveryError(error) && attempt < maxRetries - 1) {
           logger.warn(
-            `Transient error discovering tools from server ${serverId}, retrying (attempt ${attempt + 1}):`,
-            error,
-            { requestId }
+            `Transient error discovering tools from server ${serverId}, retrying (attempt ${attempt + 1})`,
+            { requestId, error: getSafeErrorDiagnostics(error) }
           )
           await interruptibleSleep(
             backoffWithJitter(attempt + 1, null, { baseMs: 250, maxMs: 2000 }),

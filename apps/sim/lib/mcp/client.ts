@@ -418,7 +418,7 @@ export class McpClient {
         pagesFetched++
 
         if (!result.tools || !Array.isArray(result.tools)) {
-          logger.warn(`Invalid tools response from server ${this.config.name}:`, result)
+          logger.warn(`Invalid tools response from server ${this.config.name}`)
           reachedEnd = true
           break
         }
