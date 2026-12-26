@@ -97,12 +97,12 @@ export function sortObjectKeysDeep(value: unknown): unknown {
   }
   if (value !== null && typeof value === 'object') {
     const obj = value as Record<string, unknown>
-    return Object.keys(obj)
-      .sort()
-      .reduce((result: Record<string, unknown>, key: string) => {
-        result[key] = sortObjectKeysDeep(obj[key])
-        return result
-      }, {})
+    // fromEntries keeps a key named `__proto__`, which assignment would silently drop.
+    return Object.fromEntries(
+      Object.keys(obj)
+        .sort()
+        .map((key) => [key, sortObjectKeysDeep(obj[key])])
+    )
   }
   return value
 }

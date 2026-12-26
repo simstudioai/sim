@@ -1,10 +1,18 @@
 import { z } from 'zod'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { ASSISTANT_REVIEW_FIELD_MAX_CHARS } from '@/lib/assistant-actions/limits'
+import {
+  ASSISTANT_REVIEW_FIELD_MAX_CHARS,
+  ASSISTANT_TOOL_DESCRIPTION_MAX_CHARS,
+} from '@/lib/assistant-actions/limits'
 
 const policySchema = z.enum(['allow', 'ask', 'block'])
 const toolIdSchema = z.string().min(1).max(256)
+/** Custom sources only: identifies the tools as shown, so a choice cannot land on changed ones. */
+const toolsVersionSchema = z
+  .string()
+  .regex(/^[a-f0-9]{64}$/)
+  .optional()
 const permissionParamsSchema = z.object({
   id: organizationIdSchema,
   credentialId: z.string().min(1).max(128),
@@ -30,12 +38,13 @@ export const readAssistantToolPermissionsContract = defineRouteContract({
       readPolicy: policySchema,
       writePolicy: policySchema,
       canAutoApprove: z.boolean(),
+      toolsVersion: toolsVersionSchema,
       tools: z
         .array(
           z.object({
             toolId: toolIdSchema,
             name: z.string().min(1).max(512),
-            description: z.string().max(20_000),
+            description: z.string().max(ASSISTANT_TOOL_DESCRIPTION_MAX_CHARS),
             effect: z.enum(['read', 'write']),
             version: z.number().int().positive(),
             policy: policySchema,
@@ -50,6 +59,7 @@ export const readAssistantToolPermissionsContract = defineRouteContract({
 const updatePermissionBodySchema = z
   .object({
     revision: z.number().int().nonnegative().max(2_147_483_646),
+    toolsVersion: toolsVersionSchema,
     change: z.discriminatedUnion('kind', [
       z
         .object({

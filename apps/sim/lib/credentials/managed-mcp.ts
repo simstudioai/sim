@@ -24,6 +24,7 @@ import type { OrganizationCredentialType } from '@/lib/credential-groups/credent
 import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
 import { liveEnrollmentLinkCondition } from '@/lib/credential-groups/links'
 import {
+  CUSTOM_MCP_CONNECTOR_ID,
   getManagedMcpConnector,
   managedMcpAccountLimit,
   requireManagedMcpConnectorUrl,
@@ -181,6 +182,7 @@ export async function loadManagedMcpCredentialApplicationContext(
   if (!row.managedConnectorId) {
     throw new Error(`Managed MCP server ${row.mcpServerId} has no connector ID`)
   }
+  if (row.managedConnectorId === CUSTOM_MCP_CONNECTOR_ID) return null
   const connector = getManagedMcpConnector(row.managedConnectorId)
   const workspaceContext = await loadActiveWorkspaceApplicationContext(workspaceId)
   if (
@@ -269,6 +271,9 @@ export async function loadScopedManagedMcpRuntimeCredential(
   if (!row) throw new ManagedMcpCredentialError('Managed MCP credential not found', 404)
   if (!row.managedConnectorId) {
     throw new ManagedMcpCredentialError('Managed MCP connector metadata is missing', 500)
+  }
+  if (row.managedConnectorId === CUSTOM_MCP_CONNECTOR_ID) {
+    throw new ManagedMcpCredentialError('Custom MCP servers are not available here', 403)
   }
   const connector = getManagedMcpConnector(row.managedConnectorId)
   if (connector.id === 'zoom' && !(await isSearchProviderEnabled('zoom', scope)))
@@ -388,6 +393,7 @@ export async function persistManagedMcpCredential(params: {
     if (
       !source ||
       !source.managedConnectorId ||
+      source.managedConnectorId === CUSTOM_MCP_CONNECTOR_ID ||
       source.groupStatus !== 'active' ||
       source.linkedCredentialGroupId !== source.credentialGroupId
     ) {

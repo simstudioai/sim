@@ -19,6 +19,7 @@ import {
 } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { decodeCredentialGroupWorkflowAccessPolicy } from '@/lib/credential-groups/application/workflow-access-policy'
+import { builtInMcpServerCondition } from '@/lib/credential-groups/built-in-mcp-servers'
 import { getManagedMcpConnector } from '@/lib/credential-groups/managed-mcp-connectors'
 import { requireOrganizationAccountsSetup } from '@/lib/credential-groups/organization-setup'
 import {
@@ -67,7 +68,13 @@ async function listLinkedMcpServers(
       managedConnectorId: mcpServers.managedConnectorId,
     })
     .from(mcpServers)
-    .where(and(eq(mcpServers.credentialGroupId, credentialGroupId), isNull(mcpServers.deletedAt)))
+    .where(
+      and(
+        eq(mcpServers.credentialGroupId, credentialGroupId),
+        builtInMcpServerCondition(),
+        isNull(mcpServers.deletedAt)
+      )
+    )
     .orderBy(asc(mcpServers.name), asc(mcpServers.id))
   return rows.map((row) => {
     if (!row.managedConnectorId) {

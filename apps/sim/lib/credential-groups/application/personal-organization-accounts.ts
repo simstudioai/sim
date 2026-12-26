@@ -16,6 +16,7 @@ import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { buildCredentialGroupOAuthStartUrl } from '@/lib/credential-groups/connect-url'
 import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
 import { revokeCredentialGroupEnrollmentLinks } from '@/lib/credential-groups/links'
+import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { createViewerCredentialGroupEnrollment } from '@/lib/credential-groups/self-enrollment'
 import {
@@ -117,7 +118,10 @@ export const listPersonalOrganizationAccounts = defineAuthorizedCredentialUserUs
           organizationId: row.organizationId,
           organizationName: row.organizationName,
           enrollmentStatus: row.enrollmentStatus,
-          canReconnect: row.groupStatus === 'active' && row.enrollmentStatus !== 'revoked',
+          canReconnect:
+            row.groupStatus === 'active' &&
+            row.enrollmentStatus !== 'revoked' &&
+            row.mcpProvider !== CUSTOM_MCP_CONNECTOR_ID,
         }
       }),
       nextCursor: rows.length > 50 ? page.at(-1)!.credentialId : null,
@@ -136,6 +140,8 @@ export const reconnectPersonalOrganizationAccount = defineAuthorizedCredentialUs
   }) {
     const [account] = await ownAccounts(principal.userId, input)
     if (!account) throw new OrchestrationError('not_found', 'Connected account not found')
+    if (account.mcpProvider === CUSTOM_MCP_CONNECTOR_ID)
+      throw new OrchestrationError('validation', 'This account cannot be reconnected here')
     if (account.groupStatus !== 'active' || account.enrollmentStatus === 'revoked')
       throw new OrchestrationError(
         'forbidden',
