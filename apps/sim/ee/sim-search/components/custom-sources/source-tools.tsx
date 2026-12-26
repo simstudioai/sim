@@ -23,14 +23,14 @@ const TOOL_GROUPS = [
   { effect: 'write', label: 'Write tools' },
 ] as const
 
-type ListedTool = CustomSourceTool & { definitionHash: string }
+type ListedTool = CustomSourceTool & { version: string }
 
 function isListed(tool: CustomSourceTool): tool is ListedTool {
-  return tool.definitionHash !== null
+  return tool.version !== null
 }
 
 function add(tool: ListedTool, effect: 'read' | 'write') {
-  return { name: tool.name, definitionHash: tool.definitionHash, effect }
+  return { name: tool.name, version: tool.version, effect }
 }
 
 function matches(tool: CustomSourceTool, query: string) {
@@ -113,9 +113,9 @@ interface OffToolsProps {
 }
 
 function OffTools({ tools, query, pending, onSave }: OffToolsProps) {
-  /** Keyed by definition, so a choice made for an older version of a tool is dropped. */
+  /** Keyed by version, so a choice made for an older version of a tool is dropped. */
   const [effects, setEffects] = useState<Readonly<Record<string, 'read' | 'write'>>>({})
-  const effectOf = (tool: ListedTool) => effects[tool.definitionHash] ?? tool.suggestedEffect
+  const effectOf = (tool: ListedTool) => effects[tool.version] ?? tool.suggestedEffect
   const visible = tools.filter((tool) => matches(tool, query))
   return (
     <SettingsSection
@@ -142,7 +142,7 @@ function OffTools({ tools, query, pending, onSave }: OffToolsProps) {
               disabled={pending}
               aria-label={`${tool.name} type`}
               onChange={(effect) =>
-                setEffects((current) => ({ ...current, [tool.definitionHash]: effect }))
+                setEffects((current) => ({ ...current, [tool.version]: effect }))
               }
             />
             <Chip

@@ -57,7 +57,7 @@ const sourceToolSchema = z.object({
   name: z.string().min(1).max(128),
   description: z.string().max(ASSISTANT_TOOL_DESCRIPTION_MAX_CHARS),
   /** Null for an added tool the server no longer lists: it can only be turned off. */
-  definitionHash: z.string().nullable(),
+  version: z.string().nullable(),
   suggestedEffect: toolEffectSchema,
   /** Null while the tool is off: nobody can use it until an admin adds it. */
   effect: toolEffectSchema.nullable(),
@@ -161,7 +161,7 @@ export const sortCustomSourceToolsContract = defineRouteContract({
               .object({
                 name: z.string().min(1).max(128),
                 effect: toolEffectSchema,
-                definitionHash: z.string().min(1).max(128),
+                version: z.string().min(1).max(128),
               })
               .strict(),
             /** Turns the tool off. */

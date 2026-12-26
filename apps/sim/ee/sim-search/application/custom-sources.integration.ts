@@ -262,7 +262,7 @@ async function sort(sourceId: string, effect?: 'read' | 'write') {
       tools: listed.map((tool) => ({
         name: tool.name,
         effect: effect ?? tool.suggestedEffect,
-        definitionHash: tool.definitionHash ?? '',
+        version: tool.version ?? '',
       })),
     },
   })
@@ -465,7 +465,7 @@ describe('sorting tools and turning a source on', () => {
             {
               name: 'update_contract',
               effect: 'write',
-              definitionHash: stale?.definitionHash ?? '',
+              version: stale?.version ?? '',
             },
           ],
         },
@@ -476,6 +476,26 @@ describe('sorting tools and turning a source on', () => {
       { name: 'update_contract', effect: 'write' },
       { name: 'zoom', effect: null },
     ])
+  })
+
+  it('refuses a read decision made before the server said the tool can write', async () => {
+    const { sourceId, serverId } = await create()
+    await connect(ids.owner, serverId)
+    const [seen] = (await read(sourceId)).tools
+    tools = [{ ...READ_TOOL, annotations: { readOnlyHint: false } }, WRITE_TOOL]
+    await refreshOrganizationCustomSourceTools.execute({
+      principal: as(ids.owner),
+      input: input(sourceId),
+    })
+    await expect(
+      sortOrganizationCustomSourceTools.execute({
+        principal: as(ids.owner),
+        input: {
+          ...input(sourceId),
+          tools: [{ name: 'find_contract', effect: 'read', version: seen?.version ?? '' }],
+        },
+      })
+    ).rejects.toMatchObject({ code: 'conflict' })
   })
 
   it('keeps people’s saved settings unless a decision really changed', async () => {
@@ -522,7 +542,7 @@ describe('turning a tool off', () => {
     })
     expect((await read(sourceId)).tools).toMatchObject([
       { name: 'find_contract' },
-      { name: 'update_contract', effect: 'write', definitionHash: null },
+      { name: 'update_contract', effect: 'write', version: null },
     ])
     await sortOrganizationCustomSourceTools.execute({
       principal: as(ids.owner),

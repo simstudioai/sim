@@ -6,6 +6,7 @@ import {
   organizationMcpSource,
   organizationMcpTool,
 } from '@sim/db/schema'
+import { sha256Hex } from '@sim/security/hash'
 import { compareStrings } from '@sim/utils/string'
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import { ASSISTANT_TOOL_DESCRIPTION_MAX_CHARS } from '@/lib/assistant-actions/limits'
@@ -22,10 +23,17 @@ export type CustomSourceToolDecision =
   | {
       name: string
       effect: 'read' | 'write'
-      /** The definition the admin was looking at. */
-      definitionHash: string
+      /** The tool as the admin saw it. */
+      version: string
     }
   | { name: string; effect: null }
+
+/** Covers everything a read or write decision rests on, including what the server says about it. */
+function toolVersion(tool: ManagedMcpToolSnapshot) {
+  return sha256Hex(
+    JSON.stringify([tool.name, customMcpDefinitionHash(tool), tool.declaredReadOnly ?? null])
+  )
+}
 
 /** The tools the source listed when people last connected, the admin's own list first. */
 async function loadListedTools(serverId: string, userId: string, executor: DbOrTx) {
@@ -70,7 +78,7 @@ export async function listCustomSourceTools(
     return {
       name: tool.name,
       description: (tool.description ?? '').slice(0, ASSISTANT_TOOL_DESCRIPTION_MAX_CHARS),
-      definitionHash: customMcpDefinitionHash(tool),
+      version: toolVersion(tool),
       suggestedEffect: tool.declaredReadOnly === true ? ('read' as const) : ('write' as const),
       effect: decision && !needsNewDecision(decision, tool) ? decision.effect : null,
     }
@@ -81,7 +89,7 @@ export async function listCustomSourceTools(
     .map(({ name, effect }) => ({
       name,
       description: '',
-      definitionHash: null,
+      version: null,
       suggestedEffect: effect,
       effect,
     }))
@@ -117,7 +125,7 @@ export async function saveCustomSourceTools(
       continue
     }
     const tool = listed.get(next.name)
-    if (!tool || customMcpDefinitionHash(tool) !== next.definitionHash)
+    if (!tool || toolVersion(tool) !== next.version)
       throw new OrchestrationError(
         'conflict',
         `The ${next.name} tool changed. Reload the page and review it again.`
