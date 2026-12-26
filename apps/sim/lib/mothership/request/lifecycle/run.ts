@@ -279,10 +279,9 @@ function nonBlankString(value: unknown): string | undefined {
 }
 
 /**
- * An interactive turn's answer text, with a blank line where a main-lane tool call, shown or
- * hidden, live or replayed on resume, split it. Segments are cut from `accumulatedContent` in
- * order, dropping only whitespace-only ones; `accumulatedContent` stays unjoined because stream
- * reconciliation relies on its length.
+ * An interactive turn's answer text, with a blank line where a main-lane tool call split it (none
+ * where either side already breaks the line). Whitespace-only segments are dropped;
+ * `accumulatedContent` stays unjoined because stream reconciliation relies on its length.
  */
 function segmentedAnswerContent(context: StreamingContext): string {
   const text = context.accumulatedContent
@@ -290,7 +289,7 @@ function segmentedAnswerContent(context: StreamingContext): string {
   let start = 0
   for (const end of [...context.answerBreaks.values(), text.length]) {
     const segment = text.slice(start, end)
-    start = Math.max(start, end)
+    start = end
     if (!segment.trim()) continue
     const direct = !joined || joined.endsWith('\n') || segment.startsWith('\n')
     joined += direct ? segment : `\n\n${segment}`

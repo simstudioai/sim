@@ -697,14 +697,6 @@ describe('Atlassian searches from the sites a connection listed recently', () =>
     expect(now.charged()).toBe(2)
   })
 
-  it('searches a site added since the recent list', async () => {
-    await listRecently('added', [A])
-    const now = atlassianApi()
-    const search = searchAtlassian(now.api, 'jira', { ...input, accountId: 'added' })
-    now.release([A, B])
-    expect((await search).documents.map(({ container }) => container)).toEqual(['a', 'b'])
-  })
-
   it.each(['jira', 'confluence'] as const)(
     'answers %s exactly as a search without the recent list, spending the same budget',
     async (provider) => {

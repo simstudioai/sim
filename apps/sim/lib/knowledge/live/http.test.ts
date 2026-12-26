@@ -426,8 +426,7 @@ describe('Calendar searches started from the recent calendar list', () => {
     }
     await listRecently('budget-gone', ['a@example.com'])
     serveCalendars(['a@example.com'])
-    const expected = searchCalendar(await spentClient(), search).catch((error: unknown) => error)
-    const today = await expected
+    const today = await searchCalendar(await spentClient(), search).catch((error: unknown) => error)
     inputValidationMockFns.mockSecureFetchWithValidation.mockClear()
     const page = await searchCalendar(await spentClient(), {
       ...search,

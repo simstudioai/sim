@@ -259,7 +259,10 @@ export async function searchSlack(
   const pages = input.native || input.filters?.source === 'slack' ? MAX_SLACK_SEARCH_PAGES : 1
   const person = await slackPersonModifier(client, input)
   const first = await searchSlackPage(client, input, input.native?.cursor, input.limit, person)
-  /** The key the org merge dedupes on, so a later page's repeats never count toward the limit. */
+  /**
+   * The key results are deduped on here and in the org merge, so a later page's repeats never
+   * count toward the limit.
+   */
   const seen = new Set<string>()
   const documents: NativeDocument[] = []
   const addNew = (page: NativeDocument[]) => {

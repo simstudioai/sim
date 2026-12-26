@@ -784,6 +784,37 @@ describe('sse-handlers tool lifecycle', () => {
     expect([...context.answerBreaks.values()]).toEqual([2, 4])
   })
 
+  it('records no answer break for a subagent tool call', async () => {
+    await sseHandlers.text(
+      {
+        type: MothershipStreamV1EventType.text,
+        payload: { channel: MothershipStreamV1TextChannel.assistant, text: 'A.' },
+      } satisfies StreamEvent,
+      context,
+      execContext,
+      { interactive: true }
+    )
+    await subAgentHandlers.tool(
+      {
+        type: MothershipStreamV1EventType.tool,
+        scope: { lane: 'subagent', parentToolCallId: 'parent', agentId: 'task' },
+        payload: {
+          toolCallId: 'tool-subagent',
+          toolName: ReadTool.id,
+          arguments: {},
+          executor: MothershipStreamV1ToolExecutor.sim,
+          mode: MothershipStreamV1ToolMode.async,
+          phase: MothershipStreamV1ToolPhase.call,
+        },
+      } satisfies StreamEvent,
+      context,
+      execContext,
+      { interactive: true, autoExecuteTools: false }
+    )
+
+    expect(context.answerBreaks.size).toBe(0)
+  })
+
   describe('the deadline a frame names', () => {
     /** A call frame naming `deadlineMs`; `client` makes it one a browser or desktop runs. */
     const deadlineFrame = (
