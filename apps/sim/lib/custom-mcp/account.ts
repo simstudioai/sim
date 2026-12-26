@@ -11,7 +11,7 @@ import {
   user,
 } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { CustomSearchProblem } from '@/lib/api/contracts/custom-search-setup'
 import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
@@ -69,16 +69,21 @@ export async function connectableCustomMcpServerIds(
   return new Set(rows.map((row) => row.id))
 }
 
+/** Far more connections than one person has; each source allows one. */
+const ACCOUNT_LIMIT = 100
+
+export type CustomMcpAccount = Awaited<ReturnType<typeof ownAccounts>>[number]
+
 /**
- * A current member's own connection to a custom source, found through their enrollment because an
- * MCP connection records no creator. Returns disconnected accounts too, so their settings stay
- * readable; callers that run a tool check `sourceOn` and `connected`.
+ * A current member's own connections to custom sources, found through their enrollment because an
+ * MCP connection records no creator.
  */
-export async function loadCustomMcpAccount(
-  scope: AssistantToolPermissionScope,
-  executor: DbOrTx = db
+async function ownAccounts(
+  scope: Pick<AssistantToolPermissionScope, 'organizationId' | 'userId'>,
+  only: SQL | undefined,
+  executor: DbOrTx
 ) {
-  const [row] = await executor
+  const rows = await executor
     .select({
       credentialId: credential.id,
       displayName: credential.displayName,
@@ -117,7 +122,7 @@ export async function loadCustomMcpAccount(
     .leftJoin(organizationSearchIntegration, approvalJoin)
     .where(
       and(
-        eq(credential.id, scope.credentialId),
+        only,
         eq(credential.organizationId, scope.organizationId),
         eq(credential.type, 'managed_mcp'),
         eq(credentialGroupEnrollment.userId, scope.userId),
@@ -128,36 +133,67 @@ export async function loadCustomMcpAccount(
         sameResourceScopeCondition(credential, mcpServers)
       )
     )
-    .limit(1)
-  if (!row?.status) return null
-  return {
-    credentialId: row.credentialId,
-    displayName: row.displayName,
-    status: row.status,
-    serverId: row.serverId,
-    sourceId: row.sourceId,
-    sourceName: row.sourceName,
-    sourceIconUrl: row.sourceIconUrl,
-    oauthConfigVersion: row.oauthConfigVersion,
-    grantedAt: row.grantedAt,
-    searchSetup: row.searchSetup,
-    searchSetupRevision: row.searchSetupRevision,
-    /** An organization admin may try a source's tools while setting it up. */
-    adminCanTry: isOrgAdminRole(row.role) && row.serverEnabled && !row.serverDeletedAt,
-    /** Admins switch a source with its approval row; a source with no row was never turned on. */
-    sourceOn:
-      row.approved === true &&
-      row.setupCompletedAt !== null &&
-      row.serverEnabled &&
-      !row.serverDeletedAt,
-    connected:
-      row.status === 'active' &&
-      !row.revokedAt &&
-      row.grantedAt !== null &&
-      row.groupStatus === 'active' &&
-      ['in_progress', 'completed'].includes(row.enrollmentStatus) &&
-      row.oauthConfigVersion === row.serverOauthConfigVersion,
-  }
+    .orderBy(asc(credential.id))
+    .limit(ACCOUNT_LIMIT)
+  return rows.flatMap(({ status, ...row }) => {
+    if (!status) return []
+    return [
+      {
+        credentialId: row.credentialId,
+        displayName: row.displayName,
+        status,
+        serverId: row.serverId,
+        sourceId: row.sourceId,
+        sourceName: row.sourceName,
+        sourceIconUrl: row.sourceIconUrl,
+        oauthConfigVersion: row.oauthConfigVersion,
+        grantedAt: row.grantedAt,
+        searchSetup: row.searchSetup,
+        searchSetupRevision: row.searchSetupRevision,
+        /** An organization admin may try a source's tools while setting it up. */
+        adminCanTry: isOrgAdminRole(row.role) && row.serverEnabled && !row.serverDeletedAt,
+        /** Admins switch a source with its approval row; a source with no row was never turned on. */
+        sourceOn:
+          row.approved === true &&
+          row.setupCompletedAt !== null &&
+          row.serverEnabled &&
+          !row.serverDeletedAt,
+        connected:
+          status === 'active' &&
+          !row.revokedAt &&
+          row.grantedAt !== null &&
+          row.groupStatus === 'active' &&
+          ['in_progress', 'completed'].includes(row.enrollmentStatus) &&
+          row.oauthConfigVersion === row.serverOauthConfigVersion,
+      },
+    ]
+  })
+}
+
+/**
+ * One of the person's own connections. Returns disconnected accounts too, so their settings stay
+ * readable; callers that run a tool check `sourceOn` and `connected`.
+ */
+export async function loadCustomMcpAccount(
+  scope: AssistantToolPermissionScope,
+  executor: DbOrTx = db
+): Promise<CustomMcpAccount | null> {
+  const [account] = await ownAccounts(scope, eq(credential.id, scope.credentialId), executor)
+  return account ?? null
+}
+
+/** The person's own connections to sources an admin approved and set up for Search. */
+export async function listSearchableCustomMcpAccounts(organizationId: string, userId: string) {
+  return ownAccounts(
+    { organizationId, userId },
+    and(
+      inArray(credential.managedOauthStatus, ['active', 'needs_reauth']),
+      isNull(credential.revokedAt),
+      isNotNull(organizationMcpSource.searchSetup),
+      eq(organizationSearchIntegration.approved, true)
+    ),
+    db
+  )
 }
 
 /** The tools an admin has added, by name. A tool that is absent allows nothing. */

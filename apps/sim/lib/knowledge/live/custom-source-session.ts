@@ -1,14 +1,5 @@
-import { db } from '@sim/db'
-import {
-  credential,
-  credentialGroupEnrollment,
-  mcpServers,
-  organizationMcpSource,
-} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
-import { mapWithConcurrency } from '@sim/utils/concurrency'
-import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import {
   type CustomSearchProblem,
   customSearchSetupSchema,
@@ -16,7 +7,12 @@ import {
 import type { ResourceOwner } from '@/lib/core/resource-scope'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
-import { loadCustomMcpAccount, reportBrokenSearchSetup } from '@/lib/custom-mcp/account'
+import {
+  type CustomMcpAccount,
+  listSearchableCustomMcpAccounts,
+  loadCustomMcpAccount,
+  reportBrokenSearchSetup,
+} from '@/lib/custom-mcp/account'
 import { readCustomSource, searchCustomSource } from '@/lib/custom-mcp/search-engine'
 import { openCustomMcpSearchSession } from '@/lib/custom-mcp/search-session'
 import type { LiveAccountSession } from '@/lib/knowledge/live/account-session'
@@ -28,18 +24,10 @@ const logger = createLogger('CustomSourceSession')
 
 /** Ends slow searches before the account's own deadline, so finished ones are still returned. */
 const SEARCH_DEADLINE_MS = 9000
-/** Far more connections than one person has; each source allows one. */
-const ACCOUNT_LIMIT = 100
-const ACCOUNTS_AT_ONCE = 5
 
-/** The person's account with one custom source, when an admin turned it on and set up Search. */
-async function loadCustomSearchAccount(
-  organizationId: string,
-  userId: string,
-  credentialId: string
-): Promise<CustomLiveAccount | null> {
-  const account = await loadCustomMcpAccount({ organizationId, userId, credentialId })
-  if (!account?.sourceOn || !account.searchSetup) return null
+/** The account as Search uses it; null while its source is off or has no setup Search can read. */
+function toLiveAccount(account: CustomMcpAccount): CustomLiveAccount | null {
+  if (!account.sourceOn || !account.searchSetup) return null
   const setup = customSearchSetupSchema.safeParse(account.searchSetup)
   if (!setup.success) {
     logger.error('Saved Search setup is unreadable', { sourceId: account.sourceId })
@@ -74,32 +62,8 @@ export async function listCustomSearchAccounts(
   organizationId: string,
   userId: string
 ): Promise<CustomLiveAccount[]> {
-  const rows = await db
-    .select({ id: credential.id })
-    .from(credential)
-    .innerJoin(
-      credentialGroupEnrollment,
-      eq(credentialGroupEnrollment.id, credential.credentialGroupEnrollmentId)
-    )
-    .innerJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
-    .innerJoin(organizationMcpSource, eq(organizationMcpSource.mcpServerId, mcpServers.id))
-    .where(
-      and(
-        eq(credential.organizationId, organizationId),
-        eq(credential.type, 'managed_mcp'),
-        inArray(credential.managedOauthStatus, ['active', 'needs_reauth']),
-        isNull(credential.revokedAt),
-        eq(credentialGroupEnrollment.userId, userId),
-        eq(mcpServers.managedConnectorId, CUSTOM_MCP_CONNECTOR_ID),
-        isNotNull(organizationMcpSource.searchSetup)
-      )
-    )
-    .orderBy(asc(credential.id))
-    .limit(ACCOUNT_LIMIT)
-  const accounts = await mapWithConcurrency(rows, ACCOUNTS_AT_ONCE, ({ id }) =>
-    loadCustomSearchAccount(organizationId, userId, id)
-  )
-  return accounts.filter((account) => account !== null)
+  const accounts = await listSearchableCustomMcpAccounts(organizationId, userId)
+  return accounts.map(toLiveAccount).filter((account) => account !== null)
 }
 
 /**
@@ -173,7 +137,12 @@ export async function openCustomSourceSession(input: {
     sharesHost: () => false,
     previewText: async () => undefined,
     async verifyCurrent() {
-      const current = await loadCustomSearchAccount(scope.organizationId, userId, account.id)
+      const loaded = await loadCustomMcpAccount({
+        organizationId: scope.organizationId,
+        userId,
+        credentialId: account.id,
+      })
+      const current = loaded && toLiveAccount(loaded)
       return current?.customSource.connected === true && current.customSource.binding === binding
     },
   }
