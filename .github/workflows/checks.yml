@@ -341,9 +341,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.http == 'true'
     runs-on: ubuntu-24.04
-    # Wait 9 + suite 11 + about 4 for setup (p95 1.3), download (p99 1.1) and teardown. Measured:
-    # p95 9.0 min, slowest 13.3 apart from the stalled download.
-    timeout-minutes: 24
+    # Wait 9 + suite 11 (13 for the visual tours) + about 4 for setup (p95 1.3), download (p99 1.1)
+    # and teardown. Measured: p95 9.0 min, slowest 13.3 apart from the stalled download.
+    timeout-minutes: ${{ startsWith(matrix.group, 'visual-tour') && 28 || 24 }}
     permissions:
       contents: read
       actions: read
@@ -467,10 +467,11 @@ jobs:
         if: matrix.group == 'scim'
         run: printf '127.0.0.1 scim-e2e.sim.ai\n' | sudo tee -a /etc/hosts
 
-      # p95 5.9 min, slowest 8.1, browser installs included.
+      # p95 5.9 min, slowest 8.1, browser installs included. The visual tours' own budgets are 11
+      # and 10 minutes (test-visual-tour-e2e.ts), plus app start, seeding and cleanup.
       # Cut short, it fails the step, so the report and server-log uploads below still run.
       - name: Run end-to-end suites
-        timeout-minutes: 11
+        timeout-minutes: ${{ startsWith(matrix.group, 'visual-tour') && 15 || 11 }}
         working-directory: apps/sim
         run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}"
 
