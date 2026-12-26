@@ -555,7 +555,7 @@ it('blocks duplicate SSO submissions and changes while provider configuration is
       return Promise.resolve(jsonResponse({ providers: [] }))
     })
   )
-  await render(<SsoProviderSettings organizationId='org-a' active onOpenDomains={() => {}} />)
+  await render(<SsoProviderSettings organizationId='org-a' active />)
   expectLeave(true)
   edit('#sso-provider-id', 'example')
   edit('#sso-issuer', 'https://identity.example.com')

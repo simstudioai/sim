@@ -375,7 +375,7 @@ export interface SecretRowAccess {
 }
 
 /** The subject row of a member's own Generic secrets page, a details page under Connect. */
-export interface SecretsDetailsSubject {
+interface SecretsDetailsSubject {
   leading: ReactNode
   detail: string
 }
