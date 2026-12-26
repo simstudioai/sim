@@ -55,7 +55,7 @@ export function PublicFileSSOAuth({ token }: PublicFileSSOAuthProps) {
   }
 
   return (
-    <PublicFileAuthShell title='SSO required'>
+    <PublicFileAuthShell title='SSO required' subtitle='This file requires single sign-on.'>
       <form
         onSubmit={(e) => {
           e.preventDefault()
