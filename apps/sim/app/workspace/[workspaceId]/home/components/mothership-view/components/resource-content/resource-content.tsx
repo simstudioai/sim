@@ -404,7 +404,7 @@ export function ResourceOpenAction({
   const { file } = useEmbeddedWorkspaceFile(
     workspaceId,
     resource.type === 'file' ? resource.id : '',
-    resource.type === 'file' ? (resource.path ?? undefined) : undefined
+    resource.type === 'file' ? resource.path : undefined
   )
   const { data: log } = useLogDetail(
     resource.type === 'log' && !resource.executionId ? resource.id : undefined,
@@ -412,7 +412,7 @@ export function ResourceOpenAction({
   )
   const path = resourcePagePath(resource, {
     fileId: file && file.vfsNamespace !== 'uploads' ? file.id : undefined,
-    executionId: resource.executionId ?? log?.executionId,
+    executionId: resource.executionId ?? log?.executionId ?? undefined,
     dashboardsEnabled,
     testsEnabled,
   })
