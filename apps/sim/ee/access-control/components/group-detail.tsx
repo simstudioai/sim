@@ -1,20 +1,12 @@
 'use client'
 
 import { useCallback, useMemo, useRef, useState } from 'react'
-import {
-  ChipConfirmModal,
-  ChipDropdown,
-  ChipInput,
-  ChipTabs,
-  EmptyLine,
-  FieldError,
-  Label,
-  Switch,
-} from '@sim/emcn'
+import { ChipConfirmModal, ChipDropdown, ChipInput, ChipTabs, EmptyLine, Switch } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
+import { SettingsField } from '@/components/settings/settings-field'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -77,6 +69,13 @@ import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 const logger = createLogger('AccessControlGroupDetail')
 
 type ConfigTab = 'general' | 'providers' | 'blocks' | 'platform'
+
+const GROUP_TABS: { value: ConfigTab; label: string }[] = [
+  { value: 'general', label: 'General' },
+  { value: 'providers', label: 'Model providers' },
+  { value: 'blocks', label: 'Blocks' },
+  { value: 'platform', label: 'Platform' },
+]
 
 type StatusFilter = 'all' | 'enabled' | 'disabled' | 'requestable' | 'unavailable'
 
@@ -519,30 +518,27 @@ export function GroupDetail({
     [viewingGroup, organizationId, updatePermissionGroup]
   )
 
-  const handleToggleDefault = useCallback(
-    async (enabled: boolean) => {
-      const seq = ++scopeWriteSeqRef.current
-      try {
-        const result = await updatePermissionGroup.mutateAsync({
-          id: viewingGroup.id,
-          organizationId,
-          isDefault: enabled,
-        })
-        if (seq !== scopeWriteSeqRef.current) return
-        setViewingGroup((prev) => ({
-          ...prev,
-          isDefault: result.permissionGroup.isDefault,
-          workspaces: result.permissionGroup.isDefault
-            ? []
-            : prev.workspaces.filter((ws) => result.permissionGroup.workspaceIds.includes(ws.id)),
-        }))
-      } catch (error) {
-        logger.error('Failed to toggle default group', error)
-        toastError("Couldn't update the default group", error)
-      }
-    },
-    [viewingGroup.id, organizationId, updatePermissionGroup]
-  )
+  const handleToggleDefault = async (enabled: boolean) => {
+    const seq = ++scopeWriteSeqRef.current
+    try {
+      const result = await updatePermissionGroup.mutateAsync({
+        id: viewingGroup.id,
+        organizationId,
+        isDefault: enabled,
+      })
+      if (seq !== scopeWriteSeqRef.current) return
+      setViewingGroup((prev) => ({
+        ...prev,
+        isDefault: result.permissionGroup.isDefault,
+        workspaces: result.permissionGroup.isDefault
+          ? []
+          : prev.workspaces.filter((ws) => result.permissionGroup.workspaceIds.includes(ws.id)),
+      }))
+    } catch (error) {
+      logger.error('Failed to toggle default group', error)
+      toastError("Couldn't update the default group", error)
+    }
+  }
 
   const confirmDelete = useCallback(async () => {
     await deletePermissionGroup.mutateAsync({
@@ -551,16 +547,6 @@ export function GroupDetail({
     })
     onDeleted()
   }, [viewingGroup.id, organizationId, deletePermissionGroup, onDeleted])
-
-  const tabs = useMemo(
-    () => [
-      { value: 'general' as const, label: 'General' },
-      { value: 'providers' as const, label: 'Model providers' },
-      { value: 'blocks' as const, label: 'Blocks' },
-      { value: 'platform' as const, label: 'Platform' },
-    ],
-    []
-  )
 
   const editablePlatformFeatures = filteredPlatformFeatures.filter(
     (feature) => !isInherited({ kind: 'feature', configKey: feature.configKey })
@@ -629,7 +615,7 @@ export function GroupDetail({
         tabs={
           <ChipTabs
             aria-label='Permission group views'
-            options={tabs}
+            options={GROUP_TABS}
             value={configTab}
             onChange={handleTabChange}
           />
@@ -638,10 +624,11 @@ export function GroupDetail({
         {configTab === 'general' && (
           <>
             <SettingsSection label='Details'>
-              <div className='flex flex-col gap-2'>
-                <Label htmlFor='permission-group-name' className='leading-5'>
-                  Name
-                </Label>
+              <SettingsField
+                label='Name'
+                htmlFor='permission-group-name'
+                error={trimmedName ? undefined : 'Name is required'}
+              >
                 <ChipInput
                   id='permission-group-name'
                   value={editingName}
@@ -649,19 +636,15 @@ export function GroupDetail({
                   maxLength={100}
                   error={!trimmedName}
                 />
-                {!trimmedName && <FieldError>Name is required</FieldError>}
-              </div>
-              <div className='flex flex-col gap-2'>
-                <Label htmlFor='permission-group-description' className='leading-5'>
-                  Description
-                </Label>
+              </SettingsField>
+              <SettingsField label='Description' htmlFor='permission-group-description'>
                 <ChipInput
                   id='permission-group-description'
                   value={editingDescription}
                   onChange={(e) => setEditingDescription(e.target.value)}
                   maxLength={500}
                 />
-              </div>
+              </SettingsField>
             </SettingsSection>
 
             <SettingsSection label='Default group'>
@@ -673,7 +656,7 @@ export function GroupDetail({
                 <Switch
                   id='permission-group-default'
                   checked={viewingGroup.isDefault}
-                  onCheckedChange={(checked) => handleToggleDefault(checked)}
+                  onCheckedChange={handleToggleDefault}
                   disabled={updatePermissionGroup.isPending}
                 />
               </SettingsRow>

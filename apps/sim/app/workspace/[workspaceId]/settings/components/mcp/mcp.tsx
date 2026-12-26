@@ -1,16 +1,7 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import {
-  ActivityRow,
-  Badge,
-  Chip,
-  ChipConfirmModal,
-  cn,
-  EmptyLine,
-  toast,
-  Tooltip,
-} from '@sim/emcn'
+import { ActivityRow, Badge, Chip, ChipConfirmModal, cn, toast, Tooltip } from '@sim/emcn'
 import { Eye, EyeOff, Plus, RefreshCw } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -649,10 +640,8 @@ export function MCP() {
         {serversError && (
           <QueryLoadError query={serversQuery} fallback="Couldn't load MCP servers" />
         )}
-        {!serversData || serversLoading ? null : showNoResults ? (
-          <EmptyLine>No matching servers</EmptyLine>
-        ) : (
-          <SettingsList empty='No MCP servers yet'>
+        {!serversData || serversLoading ? null : (
+          <SettingsList empty={showNoResults ? 'No matching servers' : 'No MCP servers yet'}>
             {filteredServers.map((server) => {
               if (!server?.id) return null
               const tools = toolsByServer[server.id] || []

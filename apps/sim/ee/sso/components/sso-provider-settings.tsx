@@ -638,7 +638,7 @@ export function SsoProviderSettings({
           <SettingsPanel tabs={tabs} actions={formActions} />
         ))}
 
-      <fieldset disabled={configureSSOMutation.isPending} className='flex min-w-0 flex-col gap-6'>
+      <fieldset disabled={configureSSOMutation.isPending} className='contents'>
         {awaitsOwnerApproval && (
           <SettingsSection label='Owner approval'>
             <p className='text-caption text-[var(--text-muted)]'>

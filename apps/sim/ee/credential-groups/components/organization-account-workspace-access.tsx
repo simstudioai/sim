@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { ActivityRow, EmptyLine, toast } from '@sim/emcn'
+import { ActivityRow, toast } from '@sim/emcn'
 import { Plus, Workspaces } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import { useQueryState } from 'nuqs'
@@ -145,34 +145,37 @@ function WorkspaceAccessForm({ organizationId, access, search, tabs }: Workspace
         },
       ]}
     >
-      {normalizedSearch && visibleGrants.length === 0 ? (
-        <EmptyLine>No matching workspaces</EmptyLine>
-      ) : (
-        <SettingsList title='Workspaces' empty='No workspaces have access yet'>
-          {visibleGrants.map(({ workspace, grant }) => {
-            return (
-              <ActivityRow
-                key={workspace.id}
-                leading={<Workspaces aria-hidden />}
-                title={workspace.name}
-                detail={
-                  grant.access.mode === 'all'
-                    ? 'All integrations'
-                    : grant.access.credentialTypes
-                        .map((type) => typesById.get(type) ?? type)
-                        .sort((a, b) => a.localeCompare(b))
-                        .join(', ')
-                }
-                disabled={update.isPending}
-                onOpen={() => {
-                  update.reset()
-                  setEditor({ mode: 'edit', grant, revision: access.revision })
-                }}
-              />
-            )
-          })}
-        </SettingsList>
-      )}
+      <SettingsList
+        title='Workspaces'
+        empty={
+          normalizedSearch && visibleGrants.length === 0
+            ? 'No matching workspaces'
+            : 'No workspaces have access yet'
+        }
+      >
+        {visibleGrants.map(({ workspace, grant }) => {
+          return (
+            <ActivityRow
+              key={workspace.id}
+              leading={<Workspaces aria-hidden />}
+              title={workspace.name}
+              detail={
+                grant.access.mode === 'all'
+                  ? 'All integrations'
+                  : grant.access.credentialTypes
+                      .map((type) => typesById.get(type) ?? type)
+                      .sort((a, b) => a.localeCompare(b))
+                      .join(', ')
+              }
+              disabled={update.isPending}
+              onOpen={() => {
+                update.reset()
+                setEditor({ mode: 'edit', grant, revision: access.revision })
+              }}
+            />
+          )
+        })}
+      </SettingsList>
       <OrganizationConnectionRequests organizationId={organizationId} />
       {editor && (
         <OrganizationWorkspaceGrantModal

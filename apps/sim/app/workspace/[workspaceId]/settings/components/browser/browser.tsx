@@ -17,8 +17,11 @@ import {
   browserViewParam,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { PasswordsView } from '@/app/workspace/[workspaceId]/settings/components/browser/components/passwords-view/passwords-view'
+import {
+  useDesktopPreferences,
+  useSetDesktopPreferences,
+} from '@/hooks/queries/desktop-preferences'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
-import { useDesktopPreferences } from '@/hooks/use-desktop-preferences'
 
 interface DataRow {
   kind: BrowserDataKind
@@ -65,7 +68,8 @@ const DATA_ROWS: DataRow[] = [
 
 export function Browser() {
   const desktopPreferences = useDesktopPreferences()
-  const { preferences, setPreferences } = desktopPreferences
+  const preferences = desktopPreferences.data
+  const setPreferences = useSetDesktopPreferences()
   const [credentials, setCredentials] = useState<BrowserCredentialMetadata[]>([])
   /** The desktop app deep-links `?browserView=passwords` and `?browserImport=1`; keep both keys. */
   const passwordsSubview = useSettingsSubview({ idParam: browserViewParam.key })

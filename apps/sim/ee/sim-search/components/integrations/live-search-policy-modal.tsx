@@ -7,7 +7,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
 import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
 import {
@@ -196,7 +196,7 @@ function ServiceAccountSource({
     { connectorType: provider }
   )
   const sourcesBlocked = isBlockingQueryError(sources)
-  const options = ((sourcesBlocked ? undefined : sources.data) ?? [])
+  const options = (readableData(sources) ?? [])
     .filter((source) => source.accessMode === 'admin')
     .map((source) => ({
       value: source.connectorId,

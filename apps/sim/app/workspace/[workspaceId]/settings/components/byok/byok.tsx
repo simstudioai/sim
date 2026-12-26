@@ -58,6 +58,7 @@ import { ThinkingMachinesIcon } from '@/components/icons/thinking-machines'
 import { QueryLoadError } from '@/components/resource-states'
 import {
   canMutateWorkspaceSettingsSection,
+  getSelfHostSettingsHref,
   workspaceRoleCapabilities,
 } from '@/components/settings/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -418,7 +419,7 @@ function isUsedSelfHosted(providerId: string): boolean {
 }
 
 /** A self-hosted deployment's Chat keys are issued by the managed service, not by the deployment. */
-const CHAT_KEYS_HREF = `${SITE_URL}/selfhost/settings/chat-keys`
+const CHAT_KEYS_HREF = `${SITE_URL}${getSelfHostSettingsHref('chat-keys')}`
 
 const SCOPE_TABS = [
   { value: 'workspace', label: 'Workspace' },
@@ -464,7 +465,7 @@ export function BYOK() {
 
   const activeQuery = isOrganizationScope ? organizationKeys : workspaceKeys
   const keysBlocked = isBlockingQueryError(activeQuery)
-  const activeQueryData = keysBlocked ? undefined : activeQuery.data
+  const activeQueryData = readableData(activeQuery)
   const organizationKeysData = readableData(organizationKeys)
   const inheritedStatusData = readableData(inheritedStatus)
   const activeKeys = activeQueryData?.keys

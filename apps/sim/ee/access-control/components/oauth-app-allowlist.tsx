@@ -1,7 +1,8 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { CheckboxRow, ChipDropdown, FieldError, TagInput } from '@sim/emcn'
+import { CheckboxRow, ChipDropdown, TagInput } from '@sim/emcn'
+import { SettingsField } from '@/components/settings/settings-field'
 import {
   COMMAND_LINE_APP_IDS,
   isCommandLineAppId,
@@ -122,22 +123,24 @@ export function OAuthAppAllowlist({
             disabled={disabled}
             onChange={(allowed) => setCommandLineApps(value, allowed)}
           />
-          <label htmlFor={`${idPrefix}-origins`} className='text-sm text-[var(--text-primary)]'>
-            Other apps by web address
-          </label>
-          <TagInput
-            id={`${idPrefix}-origins`}
-            items={origins.map((origin) => ({ value: origin, isValid: true }))}
-            disabled={disabled}
-            placeholder='https://example.com'
-            placeholderWithTags='Add address…'
-            triggerKeys={['Enter', ',']}
-            onAdd={(input) => addOrigins([input])}
-            onAddMany={addOrigins}
-            onRemove={(origin) => update(value.filter((entry) => entry !== origin))}
-            onInputChange={() => setError(null)}
-          />
-          {error && !disabled && <FieldError>{error}</FieldError>}
+          <SettingsField
+            label='Other apps by web address'
+            htmlFor={`${idPrefix}-origins`}
+            error={error && !disabled ? error : undefined}
+          >
+            <TagInput
+              id={`${idPrefix}-origins`}
+              items={origins.map((origin) => ({ value: origin, isValid: true }))}
+              disabled={disabled}
+              placeholder='https://example.com'
+              placeholderWithTags='Add address…'
+              triggerKeys={['Enter', ',']}
+              onAdd={(input) => addOrigins([input])}
+              onAddMany={addOrigins}
+              onRemove={(origin) => update(value.filter((entry) => entry !== origin))}
+              onInputChange={() => setError(null)}
+            />
+          </SettingsField>
           {personalApiKeysAllowed && (
             <p className='text-caption text-[var(--text-muted)]'>
               Members can still connect other apps with a personal API key. To prevent this, set

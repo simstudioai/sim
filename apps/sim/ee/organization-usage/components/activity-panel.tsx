@@ -5,7 +5,7 @@ import { ArrowLeft } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsSection } from '@/components/settings/settings-section'
-import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { isApiClientError, isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { ActivitySummary } from '@/ee/organization-usage/components/activity-summary'
 import { ActivityTable } from '@/ee/organization-usage/components/activity-table'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
@@ -43,7 +43,7 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
     options
   )
   const breakdownBlocked = isBlockingQueryError(breakdown)
-  const rows = breakdownBlocked ? undefined : breakdown.data?.pages.flatMap((page) => page.rows)
+  const rows = readableData(breakdown)?.pages.flatMap((page) => page.rows)
   const missing = isApiClientError(summary.error) && summary.error.status === 404
   const backRow = workspace ? (
     <div className='flex flex-wrap items-center gap-2'>

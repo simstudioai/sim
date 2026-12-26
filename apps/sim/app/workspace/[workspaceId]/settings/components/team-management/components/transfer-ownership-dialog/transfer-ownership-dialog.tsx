@@ -12,7 +12,7 @@ import {
 } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
@@ -67,7 +67,7 @@ export function TransferOwnershipDialog({
   })
   const waiting = search.trim() !== searchTerm || searched.isPlaceholderData
   const everyoneBlocked = isBlockingQueryError(everyone)
-  const everyoneData = everyoneBlocked ? undefined : everyone.data
+  const everyoneData = readableData(everyone)
   const members = (waiting || searched.isRefetchError ? undefined : searched.data)?.members ?? []
   const isLoadingMembers = everyone.isPending
 

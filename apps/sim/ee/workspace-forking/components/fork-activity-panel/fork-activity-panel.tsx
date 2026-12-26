@@ -7,7 +7,7 @@ import { truncate } from '@sim/utils/string'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsSection } from '@/components/settings/settings-section'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { BackgroundWorkItem, BackgroundWorkMetadata } from '@/lib/api/contracts/workspace-fork'
 import {
   ActivityLog,
@@ -342,18 +342,10 @@ interface ForkActivityPanelProps {
  */
 export function ForkActivityPanel({ workspaceId, workspaceNames }: ForkActivityPanelProps) {
   const backgroundWork = useWorkspaceBackgroundWork(workspaceId)
-  const {
-    error,
-    isPending,
-    isFetching,
-    hasNextPage,
-    fetchNextPage,
-    isFetchingNextPage,
-    isFetchNextPageError,
-    refetch,
-  } = backgroundWork
+  const { error, isPending, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError } =
+    backgroundWork
   const loadBlocked = isBlockingQueryError(backgroundWork)
-  const data = loadBlocked ? undefined : backgroundWork.data
+  const data = readableData(backgroundWork)
   const view: ActivityView = { workspaceId, workspaceNames }
 
   const jobs = useMemo(() => {
@@ -363,9 +355,7 @@ export function ForkActivityPanel({ workspaceId, workspaceNames }: ForkActivityP
 
   if (isPending) return null
 
-  const loadError = (
-    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load activity" />
-  )
+  const loadError = <QueryLoadError query={backgroundWork} fallback="Couldn't load activity" />
 
   return (
     <div className='flex flex-col gap-2'>

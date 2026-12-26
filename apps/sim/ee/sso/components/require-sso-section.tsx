@@ -36,17 +36,13 @@ interface RequireSsoSectionProps {
  */
 export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
   const policy = useOrganizationSsoPolicy(organizationId)
-  const { error, isFetching, refetch } = policy
   const data = readableData(policy)
   const updatePolicy = useUpdateOrganizationSsoPolicy()
   const [showEnableConfirm, setShowEnableConfirm] = useState(false)
 
   /** A failed read must say so rather than leaving the requirement looking absent. */
-  const errorState = error && (
-    <QueryLoadError
-      query={{ error, isFetching, refetch }}
-      fallback="Couldn't load the sign-in requirement"
-    />
+  const errorState = policy.error && (
+    <QueryLoadError query={policy} fallback="Couldn't load the sign-in requirement" />
   )
 
   if (!data) return errorState

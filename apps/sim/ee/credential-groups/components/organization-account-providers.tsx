@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { ActivityRow, Badge, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
+import { ActivityRow, Badge, ChipConfirmModal, toast } from '@sim/emcn'
 import { Plus, RefreshCw } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
@@ -34,6 +34,7 @@ import {
 import { DatabricksMcpConnectorModal } from '@/ee/credential-groups/components/databricks-mcp-connector-modal'
 import { HexMcpConnectorModal } from '@/ee/credential-groups/components/hex-mcp-connector-modal'
 import {
+  managedMcpConnectorLabel,
   type OrganizationAccountProviderAddChoice,
   OrganizationAccountProviderCatalog,
   type OrganizationAccountProviderChoice,
@@ -172,10 +173,7 @@ export function OrganizationAccountProviders({
       .filter((server) => server.managedConnectorId !== 'databricks' || server.enabled)
       .map((server) => ({
         id: server.id,
-        name:
-          server.managedConnectorId === 'hubspot' || server.managedConnectorId === 'zoom'
-            ? `${MANAGED_MCP_CONNECTORS[server.managedConnectorId].name} (member access)`
-            : MANAGED_MCP_CONNECTORS[server.managedConnectorId].name,
+        name: managedMcpConnectorLabel(server.managedConnectorId),
         icon: getManagedMcpConnectorIcon(server.managedConnectorId),
         configure:
           server.managedConnectorId === 'databricks'
@@ -227,41 +225,43 @@ export function OrganizationAccountProviders({
       search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search integrations…' }}
       actions={panelActions}
     >
-      {normalizedSearch && visibleRows.length === 0 ? (
-        <EmptyLine>No matching integrations</EmptyLine>
-      ) : (
-        <SettingsList empty='No integrations yet'>
-          {visibleRows.map(({ id, name, icon: Icon, configure, copyLink, choice }) => {
-            const reconnectCount = needsReconnectCounts?.[id] ?? 0
-            const rowActions: RowAction[] = [
-              deleteAction(() => setRemoving(choice), { label: 'Remove', disabled: pending }),
-              ...(copyLink ? [copyLinkAction(copyLink)] : []),
-            ]
-            const shared = {
-              leading: <Icon />,
-              title: name,
-              textMetadata:
-                reconnectCount > 0 ? (
-                  <Badge variant='amber' dot>
-                    {reconnectCount} {reconnectCount === 1 ? 'needs' : 'need'} reconnect
-                  </Badge>
-                ) : undefined,
-              actions: <SettingsRowActions subject={name} actions={rowActions} />,
-            }
-            return configure ? (
-              <ActivityRow
-                key={id}
-                {...shared}
-                onOpen={() => {
-                  if (!pending) configure()
-                }}
-              />
-            ) : (
-              <ActivityRow key={id} readOnly {...shared} />
-            )
-          })}
-        </SettingsList>
-      )}
+      <SettingsList
+        empty={
+          normalizedSearch && visibleRows.length === 0
+            ? 'No matching integrations'
+            : 'No integrations yet'
+        }
+      >
+        {visibleRows.map(({ id, name, icon: Icon, configure, copyLink, choice }) => {
+          const reconnectCount = needsReconnectCounts?.[id] ?? 0
+          const rowActions: RowAction[] = [
+            deleteAction(() => setRemoving(choice), { label: 'Remove', disabled: pending }),
+            ...(copyLink ? [copyLinkAction(copyLink)] : []),
+          ]
+          const shared = {
+            leading: <Icon />,
+            title: name,
+            textMetadata:
+              reconnectCount > 0 ? (
+                <Badge variant='amber' dot>
+                  {reconnectCount} {reconnectCount === 1 ? 'needs' : 'need'} reconnect
+                </Badge>
+              ) : undefined,
+            actions: <SettingsRowActions subject={name} actions={rowActions} />,
+          }
+          return configure ? (
+            <ActivityRow
+              key={id}
+              {...shared}
+              onOpen={() => {
+                if (!pending) configure()
+              }}
+            />
+          ) : (
+            <ActivityRow key={id} readOnly {...shared} />
+          )
+        })}
+      </SettingsList>
       {catalogOpen && (
         <OrganizationAccountProviderCatalog
           group={group}

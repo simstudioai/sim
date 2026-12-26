@@ -81,7 +81,8 @@ function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage:
  * themselves can turn it on, so an admin cannot lock themselves out.
  */
 function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySettingsProps) {
-  const { data, error, isFetching, refetch } = useOrganizationTwoFactorPolicy(organizationId)
+  const policy = useOrganizationTwoFactorPolicy(organizationId)
+  const { data, error } = policy
   const summary = useOrganizationSummary(organizationId)
   const canManage = isOrgAdminRole(summary.data?.userRole)
   const updatePolicy = useUpdateOrganizationTwoFactorPolicy()
@@ -89,10 +90,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
 
   if (!data) {
     return error ? (
-      <QueryLoadError
-        query={{ error, isFetching, refetch }}
-        fallback="Couldn't load the two-factor requirement"
-      />
+      <QueryLoadError query={policy} fallback="Couldn't load the two-factor requirement" />
     ) : null
   }
 
@@ -172,14 +170,9 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
 
 function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySettingsProps) {
   const network = useOrganizationNetwork(organizationId)
-  const { error, isPending, isFetching, refetch } = network
+  const { error, isPending } = network
   if (isPending) return null
-  const loadError = (
-    <QueryLoadError
-      query={{ error, isFetching, refetch }}
-      fallback="Couldn't load network settings"
-    />
-  )
+  const loadError = <QueryLoadError query={network} fallback="Couldn't load network settings" />
   const data = readableData(network)
   if (!data || data.mode === 'unavailable') return loadError
 

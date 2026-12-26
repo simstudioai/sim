@@ -73,14 +73,14 @@ export function SecretReferencesPanel({
   shadowed,
 }: SecretReferencesPanelProps) {
   const references = useSecretReferences({ workspaceId, name: secretName }, !shadowed)
-  const { data, isError, error, isFetching, refetch } = references
+  const { data, isError } = references
 
   if (shadowed) {
     return <EmptyLine>Overridden by a workspace secret</EmptyLine>
   }
 
   const loadError = isError && (
-    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load references" />
+    <QueryLoadError query={references} fallback="Couldn't load references" />
   )
 
   if (isBlockingQueryError(references) || !data) return loadError || null

@@ -8,16 +8,12 @@ import {
   ChipConfirmModal,
   ChipDropdown,
   ChipLink,
-  ChipModal,
-  ChipModalBody,
   ChipModalError,
-  ChipModalField,
-  ChipModalFooter,
-  ChipModalHeader,
   cn,
   OverflowText,
   Spinner,
   Switch,
+  toast,
 } from '@sim/emcn'
 import { ArrowUpRight, Camera, LogOut, Pencil, Trash } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -26,12 +22,17 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { ResourceLoadError } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
+import { RenameModal } from '@/components/settings/settings-identity-section'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { toastError } from '@/lib/api/client/error-toast'
-import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -108,8 +109,8 @@ export function General() {
 
   const profileBlocked = isBlockingQueryError(profileQuery)
   const settingsBlocked = isBlockingQueryError(settingsQuery)
-  const profile = profileBlocked ? undefined : profileQuery.data
-  const settings = settingsBlocked ? undefined : settingsQuery.data
+  const profile = readableData(profileQuery)
+  const settings = readableData(settingsQuery)
   const isLoading = profileQuery.isLoading || settingsQuery.isLoading
 
   const isAuthDisabled = session?.user?.id === ANONYMOUS_USER_ID
@@ -122,8 +123,6 @@ export function General() {
 
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false)
 
-  const [uploadError, setUploadError] = useState<string | null>(null)
-
   const snapToGridValue = settings?.snapToGridSize ?? 0
 
   const {
@@ -135,23 +134,18 @@ export function General() {
   } = useProfilePictureUpload({
     currentImage: profile?.image || null,
     onUpload: (url: string | null) => {
-      updateProfile
-        .mutateAsync({ image: url })
-        .then(() => {
-          setUploadError(null)
-        })
-        .catch(() => {
-          setUploadError(
-            url
-              ? "Couldn't update profile picture. Try again"
-              : "Couldn't remove profile picture. Try again"
-          )
-        })
+      updateProfile.mutate(
+        { image: url },
+        {
+          onError: (error) =>
+            toastError(
+              url ? "Couldn't update profile picture" : "Couldn't remove profile picture",
+              error
+            ),
+        }
+      )
     },
-    onError: (error: string) => {
-      setUploadError(error)
-      setTimeout(() => setUploadError(null), 5000)
-    },
+    onError: (message: string) => toast.error(message),
   })
 
   const handleResetPasswordConfirm = () => {
@@ -261,14 +255,7 @@ export function General() {
       <SettingsPanel actions={actions}>
         {loadNotice}
         <SettingsSection label='Profile'>
-          <SettingsRow
-            label='Picture'
-            description={
-              uploadError ? (
-                <span className='text-[var(--text-error)]'>{uploadError}</span>
-              ) : undefined
-            }
-          >
+          <SettingsRow label='Picture'>
             <button
               type='button'
               aria-label='Change profile picture'
@@ -476,10 +463,13 @@ export function General() {
         </ChipModalError>
       </ChipConfirmModal>
 
-      <EditNameModal
+      <RenameModal
+        title='Edit name'
+        errorFallback="Couldn't save your name"
         open={showNameModal}
         onOpenChange={setShowNameModal}
-        initialName={profile?.name ?? ''}
+        currentName={profile?.name ?? ''}
+        onSave={(name) => updateProfile.mutateAsync({ name })}
       />
 
       <DeleteAccountModal
@@ -488,74 +478,5 @@ export function General() {
         email={profile?.email || ''}
       />
     </>
-  )
-}
-
-interface EditNameModalProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  initialName: string
-}
-
-/** Edits the signed-in person's display name; a failed save keeps the dialog open with the error. */
-function EditNameModal({ open, onOpenChange, initialName }: EditNameModalProps) {
-  const updateProfile = useUpdateUserProfile()
-  const [name, setName] = useState(initialName)
-  const [error, setError] = useState<string | null>(null)
-  // Seed on each open: the modal stays mounted between opens.
-  const [prevOpen, setPrevOpen] = useState(open)
-  if (prevOpen !== open) {
-    setPrevOpen(open)
-    if (open) {
-      setName(initialName)
-      setError(null)
-    }
-  }
-
-  const trimmed = name.trim()
-  const close = () => onOpenChange(false)
-
-  const handleSave = () => {
-    if (!trimmed || updateProfile.isPending) return
-    if (trimmed === initialName) {
-      close()
-      return
-    }
-    setError(null)
-    updateProfile.mutate(
-      { name: trimmed },
-      {
-        onSuccess: close,
-        onError: (err) => setError(getUserFacingErrorMessage(err, "Couldn't save your name")),
-      }
-    )
-  }
-
-  return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Edit name'>
-      <ChipModalHeader onClose={close}>Edit name</ChipModalHeader>
-      <ChipModalBody>
-        <ChipModalField
-          type='input'
-          title='Name'
-          value={name}
-          onChange={setName}
-          maxLength={100}
-          autoComplete='off'
-          disabled={updateProfile.isPending}
-          required
-        />
-        <ChipModalError>{error}</ChipModalError>
-      </ChipModalBody>
-      <ChipModalFooter
-        onCancel={close}
-        cancelDisabled={updateProfile.isPending}
-        primaryAction={{
-          label: updateProfile.isPending ? 'Saving…' : 'Save',
-          onClick: handleSave,
-          disabled: !trimmed || updateProfile.isPending,
-        }}
-      />
-    </ChipModal>
   )
 }

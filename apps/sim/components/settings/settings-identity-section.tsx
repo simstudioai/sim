@@ -130,7 +130,8 @@ export function SettingsIdentitySection({
 
       {canManage && (
         <RenameModal
-          noun={noun}
+          title={`Rename ${noun}`}
+          errorFallback={`Couldn't rename ${noun}`}
           open={isRenameOpen}
           onOpenChange={setIsRenameOpen}
           currentName={shownName}
@@ -145,15 +146,24 @@ export function SettingsIdentitySection({
 }
 
 interface RenameModalProps {
-  noun: SettingsIdentitySectionProps['noun']
+  title: string
+  /** The error line when a failed save gives no reason of its own. */
+  errorFallback: string
   open: boolean
   onOpenChange: (open: boolean) => void
   currentName: string
-  onSave: (name: string) => Promise<void>
+  onSave: (name: string) => Promise<unknown>
 }
 
-/** Renames the workspace or organization; a failed save keeps the dialog open with the error. */
-function RenameModal({ noun, open, onOpenChange, currentName, onSave }: RenameModalProps) {
+/** A name dialog; a failed save keeps it open with the error. */
+export function RenameModal({
+  title,
+  errorFallback,
+  open,
+  onOpenChange,
+  currentName,
+  onSave,
+}: RenameModalProps) {
   const [name, setName] = useState(currentName)
   // Seed on each open: the modal stays mounted between opens.
   const [prevOpen, setPrevOpen] = useState(open)
@@ -165,8 +175,8 @@ function RenameModal({ noun, open, onOpenChange, currentName, onSave }: RenameMo
   const trimmed = name.trim()
 
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={`Rename ${noun}`}>
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Rename {noun}</ChipModalHeader>
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle={title}>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>{title}</ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
           type='input'
@@ -183,7 +193,7 @@ function RenameModal({ noun, open, onOpenChange, currentName, onSave }: RenameMo
         primaryAction={{
           label: 'Save',
           pendingLabel: 'Saving…',
-          errorFallback: `Couldn't rename ${noun}`,
+          errorFallback,
           disabled: !trimmed,
           onClick: () => (trimmed === currentName ? onOpenChange(false) : onSave(trimmed)),
         }}

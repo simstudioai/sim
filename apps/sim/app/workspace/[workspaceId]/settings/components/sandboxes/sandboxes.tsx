@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { ActivityRow, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
+import { ActivityRow, ChipConfirmModal, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
 import { CodeIcon } from '@/components/icons'
@@ -65,7 +65,7 @@ export function Sandboxes() {
   const selectedId = subview.id
 
   const sandboxesQuery = useSandboxes(workspaceId)
-  const { isLoading, isFetching, error, refetch } = sandboxesQuery
+  const { isLoading, error } = sandboxesQuery
   const data = readableData(sandboxesQuery)
   const createSandbox = useCreateSandbox()
   const updateSandbox = useUpdateSandbox()
@@ -248,7 +248,7 @@ export function Sandboxes() {
   }
 
   const loadError = error && (
-    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load sandboxes" />
+    <QueryLoadError query={sandboxesQuery} fallback="Couldn't load sandboxes" />
   )
 
   if (error && data === undefined) {
@@ -354,26 +354,22 @@ export function Sandboxes() {
       }
     >
       {loadError}
-      {filtered.length === 0 && searchTerm.trim() ? (
-        <EmptyLine>No matching sandboxes</EmptyLine>
-      ) : (
-        <SettingsList empty='No sandboxes yet'>
-          {filtered.map((sandbox) => (
-            <ActivityRow
-              key={sandbox.id}
-              leading={<CodeIcon />}
-              title={sandbox.name}
-              detail={[
-                sandbox.language === 'python' ? 'Python' : 'JavaScript',
-                sandboxContentsSummary(sandbox),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              onOpen={() => subview.open(sandbox.id)}
-            />
-          ))}
-        </SettingsList>
-      )}
+      <SettingsList empty={searchTerm.trim() ? 'No matching sandboxes' : 'No sandboxes yet'}>
+        {filtered.map((sandbox) => (
+          <ActivityRow
+            key={sandbox.id}
+            leading={<CodeIcon />}
+            title={sandbox.name}
+            detail={[
+              sandbox.language === 'python' ? 'Python' : 'JavaScript',
+              sandboxContentsSummary(sandbox),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            onOpen={() => subview.open(sandbox.id)}
+          />
+        ))}
+      </SettingsList>
     </SettingsPanel>
   )
 }

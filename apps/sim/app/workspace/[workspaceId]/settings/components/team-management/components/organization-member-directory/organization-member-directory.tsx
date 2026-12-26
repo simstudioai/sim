@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentProps } from 'react'
-import { Badge, EmptyLine } from '@sim/emcn'
+import { Badge } from '@sim/emcn'
 import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
@@ -135,14 +135,10 @@ export function OrganizationMemberDirectory({
 
   return (
     <>
-      {members.length + invitations.length === 0 && isActiveSearch ? (
-        <EmptyLine>No matching members</EmptyLine>
-      ) : (
-        <SettingsList title={title} empty='No members yet'>
-          {members.map(renderMemberRow)}
-          {invitations.map(renderInviteRow)}
-        </SettingsList>
-      )}
+      <SettingsList title={title} empty={isActiveSearch ? 'No matching members' : 'No members yet'}>
+        {members.map(renderMemberRow)}
+        {invitations.map(renderInviteRow)}
+      </SettingsList>
       <SettingsListPagination {...pagination} fallback="Couldn't load more members" />
       {invitationActions.dialog}
     </>

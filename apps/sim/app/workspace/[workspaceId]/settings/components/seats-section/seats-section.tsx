@@ -10,7 +10,6 @@ import { SegmentedMeter } from '@/app/workspace/[workspaceId]/settings/component
 interface SeatUsage {
   billingHref?: string
   subscription: { plan: string; status: string } | null
-  isLoadingSubscription: boolean
   totalSeats: number
   /** Seats consumed by actual members. Pending invites are not counted here. */
   usedSeats: number
@@ -125,7 +124,6 @@ function SeatUsageRows({
  * quarter, or the month on a monthly contract), which the next true-up bills.
  */
 export function SeatsSection({ usage, contract }: SeatsSectionProps) {
-  if (usage?.isLoadingSubscription) return null
   /** A team plan's seat count arrives after its subscription; show nothing until it does. */
   const usagePending =
     usage?.subscription && !checkEnterprisePlan(usage.subscription) && usage.totalSeats === 0

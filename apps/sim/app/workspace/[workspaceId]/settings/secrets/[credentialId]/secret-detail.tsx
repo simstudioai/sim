@@ -55,7 +55,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
   const router = useRouter()
 
   const credentialQuery = useWorkspaceCredential(credentialId)
-  const { isPending, error, isFetching, refetch } = credentialQuery
+  const { isPending, error } = credentialQuery
   const credential = readableData(credentialQuery) ?? null
   const isAdmin = credential?.role === 'admin'
   const isPersonal = credential?.type === 'env_personal'
@@ -171,10 +171,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
       errorStatus === 403 ? (
         <EmptyLine>You do not have access to this secret</EmptyLine>
       ) : (
-        <QueryLoadError
-          query={{ error, isFetching, refetch }}
-          fallback="Couldn't load this secret"
-        />
+        <QueryLoadError query={credentialQuery} fallback="Couldn't load this secret" />
       )
     ) : null
 

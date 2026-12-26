@@ -1,6 +1,6 @@
 'use client'
 
-import { ActivityRow, EmptyLine } from '@sim/emcn'
+import { ActivityRow } from '@sim/emcn'
 import { Plus, Wrench } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
 import { useParams } from 'next/navigation'
@@ -46,7 +46,7 @@ export function CustomTools() {
   const { editPausedReason } = workspacePermissions
 
   const customTools = useCustomTools(workspaceId)
-  const { isPending, isPlaceholderData, isFetching, error, refetch } = customTools
+  const { isPending, isPlaceholderData, error } = customTools
   const data = readableData(customTools)
   const tools = data ?? []
   // Placeholder data is another workspace's tools reading as success — treat it as
@@ -119,13 +119,9 @@ export function CustomTools() {
       }}
       actions={actions}
     >
-      {error && (
-        <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load tools" />
-      )}
-      {!data || isLoading ? null : showNoResults ? (
-        <EmptyLine>No matching tools</EmptyLine>
-      ) : (
-        <SettingsList empty='No custom tools yet'>
+      {error && <QueryLoadError query={customTools} fallback="Couldn't load tools" />}
+      {!data || isLoading ? null : (
+        <SettingsList empty={showNoResults ? 'No matching tools' : 'No custom tools yet'}>
           {filteredTools.map((tool) => (
             <ActivityRow
               key={tool.id}

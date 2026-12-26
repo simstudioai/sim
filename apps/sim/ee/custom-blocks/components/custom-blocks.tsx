@@ -1,6 +1,5 @@
 'use client'
 
-import { useMemo } from 'react'
 import { ActivityRow, Badge, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useParams } from 'next/navigation'
@@ -42,17 +41,11 @@ export function CustomBlocks() {
   const { data: workspaces = [] } = useWorkspacesQuery()
 
   /** Publishing requires admin on a source workspace; viewing remains workspace-scoped. */
-  const currentOrgId = useMemo(
-    () => workspaces.find((w) => w.id === workspaceId)?.organizationId ?? null,
-    [workspaces, workspaceId]
-  )
-  const canCreate = useMemo(
-    () =>
-      !!currentOrgId &&
-      canAdmin &&
-      workspaces.some((w) => w.organizationId === currentOrgId && w.permissions === 'admin'),
-    [canAdmin, workspaces, currentOrgId]
-  )
+  const currentOrgId = workspaces.find((w) => w.id === workspaceId)?.organizationId ?? null
+  const canCreate =
+    !!currentOrgId &&
+    canAdmin &&
+    workspaces.some((w) => w.organizationId === currentOrgId && w.permissions === 'admin')
 
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const subview = useSettingsSubview({
@@ -62,11 +55,9 @@ export function CustomBlocks() {
   const isCreating = subview.creating && canCreate
 
   const query = searchTerm.trim()
-  const filtered = useMemo(() => {
-    if (!query) return blocks
-    const q = query.toLowerCase()
-    return blocks.filter((b) => b.name.toLowerCase().includes(q))
-  }, [blocks, query])
+  const filtered = query
+    ? blocks.filter((b) => b.name.toLowerCase().includes(query.toLowerCase()))
+    : blocks
 
   /** Open the detail only once the deep-linked id resolves to a loaded block. */
   const selectedBlock = subview.id ? blocks.find((b) => b.id === subview.id) : undefined
@@ -138,26 +129,28 @@ export function CustomBlocks() {
       }
     >
       {refreshErrorState}
-      {query && filtered.length === 0 && blocks.length > 0 ? (
-        <EmptyLine>No matching blocks</EmptyLine>
-      ) : (
-        <SettingsList empty='No custom blocks yet'>
-          {filtered.map((cb) => {
-            const Icon = getCustomBlockIcon(cb.iconUrl)
-            const rowProps = {
-              leading: <Icon />,
-              title: cb.name,
-              detail: cb.description || undefined,
-              textMetadata: !cb.enabled ? <Badge>Disabled</Badge> : undefined,
-            }
-            return canAdmin ? (
-              <ActivityRow key={cb.id} {...rowProps} onOpen={() => subview.open(cb.id)} />
-            ) : (
-              <ActivityRow key={cb.id} {...rowProps} readOnly />
-            )
-          })}
-        </SettingsList>
-      )}
+      <SettingsList
+        empty={
+          query && filtered.length === 0 && blocks.length > 0
+            ? 'No matching blocks'
+            : 'No custom blocks yet'
+        }
+      >
+        {filtered.map((cb) => {
+          const Icon = getCustomBlockIcon(cb.iconUrl)
+          const rowProps = {
+            leading: <Icon />,
+            title: cb.name,
+            detail: cb.description || undefined,
+            textMetadata: !cb.enabled ? <Badge>Disabled</Badge> : undefined,
+          }
+          return canAdmin ? (
+            <ActivityRow key={cb.id} {...rowProps} onOpen={() => subview.open(cb.id)} />
+          ) : (
+            <ActivityRow key={cb.id} {...rowProps} readOnly />
+          )
+        })}
+      </SettingsList>
     </SettingsPanel>
   )
 }

@@ -13,7 +13,6 @@ import { useAllowedFolderAction, useAllowedFolders } from '@/hooks/queries/deskt
 /** The folders Sim may read on this computer: add one, show one in the file manager, or forget it. */
 export function LocalFolders() {
   const foldersQuery = useAllowedFolders()
-  const { error, isFetching, refetch } = foldersQuery
   const folders = readableData(foldersQuery)
   const action = useAllowedFolderAction()
   const pending = action.isPending
@@ -35,14 +34,11 @@ export function LocalFolders() {
       run({ operation: 'forget_mount', uri: folder.uri }, "Couldn't forget the folder"),
   })
 
-  if (!folders) {
-    return error ? (
-      <QueryLoadError
-        query={{ error, isFetching, refetch }}
-        fallback="Couldn't load allowed folders"
-      />
-    ) : null
-  }
+  const loadError = foldersQuery.error ? (
+    <QueryLoadError query={foldersQuery} fallback="Couldn't load allowed folders" />
+  ) : undefined
+
+  if (!folders) return loadError ?? null
 
   return (
     <SettingsList
@@ -57,14 +53,7 @@ export function LocalFolders() {
           Add folder
         </Chip>
       }
-      status={
-        error ? (
-          <QueryLoadError
-            query={{ error, isFetching, refetch }}
-            fallback="Couldn't load allowed folders"
-          />
-        ) : undefined
-      }
+      status={loadError}
     >
       {folders.available.map((folder) => (
         <ActivityRow

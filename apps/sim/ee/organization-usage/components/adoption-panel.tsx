@@ -25,7 +25,7 @@ import { formatCount } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsSection } from '@/components/settings/settings-section'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import {
   ADOPTION_MAX_PAGE,
   ADOPTION_SURFACE_LABELS,
@@ -89,7 +89,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
   const summary = useOrganizationAdoptionSummary(organizationId, window)
   const members = useOrganizationAdoptionMembers(organizationId, window, adoptionSort)
   const membersBlocked = isBlockingQueryError(members)
-  const membersData = membersBlocked ? undefined : members.data
+  const membersData = readableData(members)
   const memberRows = membersData?.pages.flatMap((page) => page.rows)
   /** The server stops after its last page, which the CSV export shares. */
   const atMemberCap =
@@ -97,7 +97,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
   const breakdown = useOrganizationAdoptionBreakdown(organizationId, window, adoptionDimension)
 
   const summaryBlocked = isBlockingQueryError(summary)
-  const data = summaryBlocked ? undefined : summary.data
+  const data = readableData(summary)
   const metrics = [
     {
       label: 'Active, last day',

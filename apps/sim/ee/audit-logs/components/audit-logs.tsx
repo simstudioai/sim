@@ -21,7 +21,7 @@ import { SettingsListPagination } from '@/components/settings/settings-list-pagi
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { AuditLogPage } from '@/lib/api/contracts/audit-logs'
 import { saveBlob } from '@/lib/uploads/client/download'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -369,7 +369,6 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
   const {
     error,
     isLoading,
-    isFetching,
     isPlaceholderData,
     isFetchingNextPage,
     isFetchNextPageError,
@@ -378,7 +377,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
     refetch,
   } = auditLogs
   const loadBlocked = isBlockingQueryError(auditLogs)
-  const data = loadBlocked ? undefined : auditLogs.data
+  const data = readableData(auditLogs)
 
   const allEntries = useMemo(
     () => presentableAuditEntries(data?.pages, isScopeAnswerable),
@@ -474,21 +473,14 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
               matchTriggerWidth={false}
             />
             {workspaceScope && (
-              /*
-                A deep-linked scope, not a picker: the organization can hold hundreds of
-                workspaces, so this narrows the feed only when a link asks it to and
-                offers exactly one action — take it back off. Trailing `X` and a bounded
-                width, matching the app's other removable filter chips; the label names
-                the dimension because a bare workspace name gives no clue what it scopes.
-              */
+              /* Deep-linked scope only: the organization may hold hundreds of workspaces. */
               <Chip
                 rightIcon={X}
                 onClick={() => void setUrlFilters({ workspace: null })}
                 aria-label='Clear the workspace filter'
                 className='max-w-70 shrink-0'
               >
-                {/* Rendered for an unresolved scope too, or a bad link would leave the
-                    feed closed with no control to reopen it. */}
+                {/* Rendered for an unresolved scope too, so a bad link can still be cleared. */}
                 <OverflowText
                   label={`Workspace: ${scopedWorkspace?.name ?? (isWorkspaceScopeUnavailable ? 'unavailable' : 'not found')}`}
                   className='block min-w-0'
@@ -527,10 +519,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
       }}
     >
       {error && (loadBlocked || !isFetchNextPageError) && (
-        <QueryLoadError
-          query={{ error, isFetching, refetch }}
-          fallback="Couldn't load audit logs"
-        />
+        <QueryLoadError query={auditLogs} fallback="Couldn't load audit logs" />
       )}
       {loadBlocked ? null : isWorkspaceScopeUnavailable ? (
         <QueryLoadError query={scopedWorkspaceQuery} fallback="Couldn't load that workspace" />

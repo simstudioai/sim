@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { InviteDialog } from '@/app/workspace/[workspaceId]/components/invite-modal/invite-dialog'
@@ -20,10 +20,10 @@ export function OrganizationAccountInviteModal({
   const [deliveryError, setDeliveryError] = useState<string | null>(null)
   const canSubmit = emails.length > 0 && !invite.isPending
 
-  const handleEmailsChange = useCallback((next: string[]) => {
+  const handleEmailsChange = (next: string[]) => {
     setEmails(next)
     setDeliveryError(null)
-  }, [])
+  }
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (invite.isPending) return

@@ -73,7 +73,6 @@ export function VerifiedDomainsSection({
   active = true,
 }: VerifiedDomainsSectionProps) {
   const domainsQuery = useOrganizationDomains(organizationId, { enabled: active })
-  const { error, isFetching, refetch } = domainsQuery
   const data = readableData(domainsQuery)
   const addDomain = useAddOrganizationDomain()
   const removeDomain = useRemoveOrganizationDomain()
@@ -133,11 +132,8 @@ export function VerifiedDomainsSection({
   return (
     <>
       <div className='flex flex-col gap-6'>
-        {error && (
-          <QueryLoadError
-            query={{ error, isFetching, refetch }}
-            fallback="Couldn't load verified domains"
-          />
+        {domainsQuery.error && (
+          <QueryLoadError query={domainsQuery} fallback="Couldn't load verified domains" />
         )}
         {data && (
           <>

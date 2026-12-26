@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
   Avatar,
   CheckboxRow,
@@ -85,18 +85,15 @@ export function AddMembersModal({
   const waiting = searchTerm.trim() !== term || roster.isPlaceholderData
   const rosterFailed = isBlockingQueryError(roster)
 
-  const filteredMembers = useMemo<OrganizationMemberOption[]>(
-    () =>
-      waiting || rosterFailed
-        ? []
-        : (roster.data?.members ?? [])
-            .filter((m) => m.role !== 'external' && !existingMemberUserIds.has(m.userId))
-            .map((m) => ({
-              userId: m.userId,
-              user: { name: m.name, email: m.email, image: m.image },
-            })),
-    [waiting, rosterFailed, roster.data, existingMemberUserIds]
-  )
+  const filteredMembers: OrganizationMemberOption[] =
+    waiting || rosterFailed
+      ? []
+      : (roster.data?.members ?? [])
+          .filter((m) => m.role !== 'external' && !existingMemberUserIds.has(m.userId))
+          .map((m) => ({
+            userId: m.userId,
+            user: { name: m.name, email: m.email, image: m.image },
+          }))
   const everyoneAdded =
     !rosterFailed &&
     !term &&

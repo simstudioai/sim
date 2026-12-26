@@ -53,7 +53,7 @@ function usedBy(entry: SecretUsageEntryPayload): string {
  */
 export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsagePanelProps) {
   const usage = useSecretUsage({ workspaceId, name: secretName, scope })
-  const { data, isPending, isError, error, isFetching, refetch } = usage
+  const { data, isPending, isError } = usage
 
   const entries = useMemo<ActivityLogEntry[]>(
     () =>
@@ -96,9 +96,7 @@ export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsage
     [data?.entries, workspaceId]
   )
 
-  const loadError = isError && (
-    <QueryLoadError query={{ error, isFetching, refetch }} fallback="Couldn't load usage" />
-  )
+  const loadError = isError && <QueryLoadError query={usage} fallback="Couldn't load usage" />
 
   if (isBlockingQueryError(usage)) return loadError
   if (isPending) return null

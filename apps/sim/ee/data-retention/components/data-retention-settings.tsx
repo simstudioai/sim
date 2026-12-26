@@ -522,7 +522,7 @@ function PolicyDetail({
             : []),
         ]}
       >
-        <fieldset disabled={isSaving} className='flex min-w-0 flex-col gap-6'>
+        <fieldset disabled={isSaving} className='contents'>
           {!isOrg && (
             <SettingsSection label='Workspaces'>
               <SettingsRow label='Applies to'>
@@ -940,10 +940,14 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
     }
   }
 
-  function closeEditing() {
+  function resetEditor() {
     setDraftEdit(null)
-    policyView.close()
     void setRetentionStage(null)
+  }
+
+  function closeEditing() {
+    resetEditor()
+    policyView.close()
   }
 
   function handleDiscard() {
@@ -1034,8 +1038,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
       icon: Plus,
       variant: 'primary' as const,
       onSelect: () => {
-        setDraftEdit(null)
-        void setRetentionStage(null)
+        resetEditor()
         policyView.create()
       },
       disabled: freeWorkspaces.length === 0,
@@ -1048,61 +1051,55 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
     },
   ]
 
-  return (
-    <>
-      {editing ? (
-        <PolicyDetail
-          key={editing.key}
-          draft={editing.draft}
-          original={editing.original}
-          isNew={editing.isNew}
-          changed={editingChanged}
-          isSaving={updateMutation.isPending}
-          canRemove={!editing.draft.isOrgDefault && !editing.isNew}
-          workspaceOptions={workspacePickerOptions(editing.draft)}
-          onChange={(draft) => {
-            if (!updateMutation.isPending) setDraftEdit({ key: editing.key, draft })
+  return editing ? (
+    <PolicyDetail
+      key={editing.key}
+      draft={editing.draft}
+      original={editing.original}
+      isNew={editing.isNew}
+      changed={editingChanged}
+      isSaving={updateMutation.isPending}
+      canRemove={!editing.draft.isOrgDefault && !editing.isNew}
+      workspaceOptions={workspacePickerOptions(editing.draft)}
+      onChange={(draft) => {
+        if (!updateMutation.isPending) setDraftEdit({ key: editing.key, draft })
+      }}
+      onBack={() => guard.guardBack(closeEditing)}
+      onDiscard={handleDiscard}
+      onSave={savePolicy}
+      onRemove={removeCurrentOverride}
+    />
+  ) : (
+    <SettingsPanel actions={listActions}>
+      <SettingsList>
+        <ActivityRow
+          title='Organization'
+          detail={orgRowSummary()}
+          textMetadata={<Badge>Default</Badge>}
+          onOpen={() => {
+            resetEditor()
+            policyView.open(ORGANIZATION_POLICY_ID)
           }}
-          onBack={() => guard.guardBack(closeEditing)}
-          onDiscard={handleDiscard}
-          onSave={savePolicy}
-          onRemove={removeCurrentOverride}
         />
-      ) : (
-        <SettingsPanel actions={listActions}>
-          <SettingsList>
-            <ActivityRow
-              title='Organization'
-              detail={orgRowSummary()}
-              textMetadata={<Badge>Default</Badge>}
-              onOpen={() => {
-                setDraftEdit(null)
-                void setRetentionStage(null)
-                policyView.open(ORGANIZATION_POLICY_ID)
-              }}
-            />
-            {overrideWorkspaceIds.map((workspaceId) => (
-              <ActivityRow
-                key={workspaceId}
-                title={workspaceName(workspaceId)}
-                detail={overrideRowSummary(workspaceId)}
-                onOpen={() => {
-                  setDraftEdit(null)
-                  void setRetentionStage(null)
-                  policyView.open(workspaceId)
-                }}
-              />
-            ))}
-          </SettingsList>
-        </SettingsPanel>
-      )}
-    </>
+        {overrideWorkspaceIds.map((workspaceId) => (
+          <ActivityRow
+            key={workspaceId}
+            title={workspaceName(workspaceId)}
+            detail={overrideRowSummary(workspaceId)}
+            onOpen={() => {
+              resetEditor()
+              policyView.open(workspaceId)
+            }}
+          />
+        ))}
+      </SettingsList>
+    </SettingsPanel>
   )
 }
 
 export function DataRetentionSettings({ organizationId: orgId }: DataRetentionSettingsProps) {
   const retention = useOrganizationRetention(orgId)
-  const { error, isLoading, isFetching, refetch } = retention
+  const { error, isLoading } = retention
   const data = readableData(retention)
   const workspaces = useWorkspacesQuery(Boolean(orgId))
   const { billingEnabled } = useDeploymentShape()
@@ -1112,10 +1109,7 @@ export function DataRetentionSettings({ organizationId: orgId }: DataRetentionSe
   const errorState = (
     <>
       {error && (
-        <QueryLoadError
-          query={{ error, isFetching, refetch }}
-          fallback="Couldn't load data retention settings"
-        />
+        <QueryLoadError query={retention} fallback="Couldn't load data retention settings" />
       )}
       {workspaces.error && (
         <QueryLoadError query={workspaces} fallback="Couldn't load workspaces" />

@@ -1,14 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
+import { ActivityRow, ChipConfirmModal, toast } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { summarizeOAuthAccess } from '@/lib/auth/oauth-provider'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state/constants'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -33,7 +33,7 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
   const [pendingRevokeClientId, setPendingRevokeClientId] = useState<string | null>(null)
 
   const loadBlocked = isBlockingQueryError(apps)
-  const list = (loadBlocked ? undefined : apps.data)?.pages.flatMap((page) => page.apps) ?? []
+  const list = readableData(apps)?.pages.flatMap((page) => page.apps) ?? []
   const pendingRevoke = list.find((app) => app.clientId === pendingRevokeClientId) ?? null
 
   const confirmRevoke = async () => {
@@ -62,11 +62,9 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
         {apps.error && (loadBlocked || !apps.isFetchNextPageError) && (
           <QueryLoadError query={apps} fallback="Couldn't load authorized apps" />
         )}
-        {loadBlocked || apps.isPending ? null : list.length === 0 && search ? (
-          <EmptyLine>No matching apps</EmptyLine>
-        ) : (
+        {loadBlocked || apps.isPending ? null : (
           <>
-            <SettingsList empty='No authorized apps yet'>
+            <SettingsList empty={search ? 'No matching apps' : 'No authorized apps yet'}>
               {list.map((app) => (
                 <ActivityRow
                   key={app.clientId}
@@ -87,14 +85,7 @@ export function AuthorizedApps({ onBack }: AuthorizedAppsProps) {
                 />
               ))}
             </SettingsList>
-            <SettingsListPagination
-              hasNextPage={apps.hasNextPage}
-              isFetchingNextPage={apps.isFetchingNextPage}
-              isFetchNextPageError={apps.isFetchNextPageError}
-              error={apps.error}
-              fetchNextPage={apps.fetchNextPage}
-              fallback="Couldn't load more authorized apps"
-            />
+            <SettingsListPagination {...apps} fallback="Couldn't load more authorized apps" />
           </>
         )}
       </SettingsPanel>

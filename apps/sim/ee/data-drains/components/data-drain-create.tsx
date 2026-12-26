@@ -102,79 +102,73 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
   })
 
   return (
-    <>
-      <SettingsPanel
-        back={{ onSelect: () => guard.guardBack(onBack) }}
-        title='New drain'
-        actions={actions}
-      >
-        <fieldset disabled={createDrain.isPending} className='min-w-0'>
-          <div className='flex flex-col gap-6'>
-            <SettingsSection label='Drain'>
-              <SettingsField label='Name' htmlFor='data-drain-name'>
-                <ChipInput
-                  id='data-drain-name'
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </SettingsField>
-              <SettingsRow label='Source'>
-                <div className='w-45'>
-                  <ChipDropdown
-                    disabled={createDrain.isPending}
-                    aria-label='Source'
-                    value={source}
-                    onChange={(v) => setSource(v as (typeof SOURCE_TYPES)[number])}
-                    options={SOURCE_OPTIONS}
-                    align='start'
-                    fullWidth
-                    matchTriggerWidth={false}
-                  />
-                </div>
-              </SettingsRow>
-              <SettingsRow label='Cadence'>
-                <div className='w-45'>
-                  <ChipDropdown
-                    disabled={createDrain.isPending}
-                    aria-label='Cadence'
-                    value={cadence}
-                    onChange={(v) => setCadence(v as (typeof CADENCE_TYPES)[number])}
-                    options={CADENCE_OPTIONS}
-                    align='start'
-                    fullWidth
-                    matchTriggerWidth={false}
-                  />
-                </div>
-              </SettingsRow>
-            </SettingsSection>
-
-            <SettingsSection label='Destination'>
-              <SettingsRow label='Type'>
-                <div className='w-45'>
-                  <ChipDropdown
-                    disabled={createDrain.isPending}
-                    aria-label='Destination type'
-                    value={destinationType}
-                    onChange={(v) =>
-                      handleDestinationChange(v as (typeof DESTINATION_TYPES)[number])
-                    }
-                    options={DESTINATION_OPTIONS}
-                    align='start'
-                    fullWidth
-                    matchTriggerWidth={false}
-                  />
-                </div>
-              </SettingsRow>
-              <spec.FormFields
-                state={destState}
-                setState={(state) => {
-                  if (!createDrain.isPending) setDestState(state)
-                }}
+    <SettingsPanel
+      back={{ onSelect: () => guard.guardBack(onBack) }}
+      title='New drain'
+      actions={actions}
+    >
+      <fieldset disabled={createDrain.isPending} className='contents'>
+        <SettingsSection label='Drain'>
+          <SettingsField label='Name' htmlFor='data-drain-name'>
+            <ChipInput
+              id='data-drain-name'
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </SettingsField>
+          <SettingsRow label='Source'>
+            <div className='w-45'>
+              <ChipDropdown
+                disabled={createDrain.isPending}
+                aria-label='Source'
+                value={source}
+                onChange={(v) => setSource(v as (typeof SOURCE_TYPES)[number])}
+                options={SOURCE_OPTIONS}
+                align='start'
+                fullWidth
+                matchTriggerWidth={false}
               />
-            </SettingsSection>
-          </div>
-        </fieldset>
-      </SettingsPanel>
-    </>
+            </div>
+          </SettingsRow>
+          <SettingsRow label='Cadence'>
+            <div className='w-45'>
+              <ChipDropdown
+                disabled={createDrain.isPending}
+                aria-label='Cadence'
+                value={cadence}
+                onChange={(v) => setCadence(v as (typeof CADENCE_TYPES)[number])}
+                options={CADENCE_OPTIONS}
+                align='start'
+                fullWidth
+                matchTriggerWidth={false}
+              />
+            </div>
+          </SettingsRow>
+        </SettingsSection>
+
+        <SettingsSection label='Destination'>
+          <SettingsRow label='Type'>
+            <div className='w-45'>
+              <ChipDropdown
+                disabled={createDrain.isPending}
+                aria-label='Destination type'
+                value={destinationType}
+                onChange={(v) => handleDestinationChange(v as (typeof DESTINATION_TYPES)[number])}
+                options={DESTINATION_OPTIONS}
+                align='start'
+                fullWidth
+                matchTriggerWidth={false}
+              />
+            </div>
+          </SettingsRow>
+          <spec.FormFields
+            state={destState}
+            setState={(state) => {
+              if (!createDrain.isPending) setDestState(state)
+            }}
+          />
+        </SettingsSection>
+      </fieldset>
+    </SettingsPanel>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { ActivityRow, Badge, EmptyLine, OverflowText } from '@sim/emcn'
+import { ActivityRow, Badge, OverflowText } from '@sim/emcn'
 import { Paperclip } from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import Link from 'next/link'
@@ -10,7 +10,7 @@ import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import {
   inboxTaskParsers,
   inboxTaskUrlKeys,
@@ -39,9 +39,9 @@ export function InboxTaskList() {
 
   const { data: config } = useInboxConfig(workspaceId)
   const tasksQuery = useInboxTasks(workspaceId, { status: statusFilter })
-  const { isLoading, error, isFetching, refetch } = tasksQuery
+  const { isLoading, error } = tasksQuery
   const loadBlocked = isBlockingQueryError(tasksQuery)
-  const tasksData = loadBlocked ? undefined : tasksQuery.data
+  const tasksData = readableData(tasksQuery)
 
   const filteredTasks = useMemo(() => {
     const tasks = tasksData?.pages.flatMap((page) => page.tasks) ?? []
@@ -61,20 +61,17 @@ export function InboxTaskList() {
   return (
     <>
       {error && (loadBlocked || !tasksQuery.isFetchNextPageError) && (
-        <QueryLoadError
-          query={{ error, isFetching, refetch }}
-          fallback="Couldn't load email tasks"
-        />
+        <QueryLoadError query={tasksQuery} fallback="Couldn't load email tasks" />
       )}
-      {!tasksData ? null : filteredTasks.length === 0 && isFiltered ? (
-        <EmptyLine>No matching tasks</EmptyLine>
-      ) : (
+      {tasksData && (
         <SettingsList
           title='Tasks'
           empty={
-            config?.address
-              ? `No email tasks yet; email ${config.address} to start one`
-              : 'No email tasks yet'
+            isFiltered
+              ? 'No matching tasks'
+              : config?.address
+                ? `No email tasks yet; email ${config.address} to start one`
+                : 'No email tasks yet'
           }
         >
           {filteredTasks.map((task) => {
@@ -135,14 +132,7 @@ export function InboxTaskList() {
         </SettingsList>
       )}
       {tasksData && (
-        <SettingsListPagination
-          hasNextPage={tasksQuery.hasNextPage}
-          isFetchingNextPage={tasksQuery.isFetchingNextPage}
-          isFetchNextPageError={tasksQuery.isFetchNextPageError}
-          error={error}
-          fetchNextPage={tasksQuery.fetchNextPage}
-          fallback="Couldn't load more email tasks"
-        />
+        <SettingsListPagination {...tasksQuery} fallback="Couldn't load more email tasks" />
       )}
     </>
   )

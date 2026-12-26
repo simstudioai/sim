@@ -19,8 +19,11 @@ import { ComputerUseSettings } from '@/app/workspace/[workspaceId]/settings/comp
 import { LocalFolders } from '@/app/workspace/[workspaceId]/settings/components/desktop/local-folders'
 import { ShortcutRow } from '@/app/workspace/[workspaceId]/settings/components/desktop/shortcut-row'
 import { TerminalSettings } from '@/app/workspace/[workspaceId]/settings/components/desktop/terminal-settings'
+import {
+  useDesktopPreferences,
+  useSetDesktopPreferences,
+} from '@/hooks/queries/desktop-preferences'
 import { useDesktopPreferenceMutation } from '@/hooks/use-desktop-preference-mutation'
-import { useDesktopPreferences } from '@/hooks/use-desktop-preferences'
 import { useDesktopUpdateState } from '@/hooks/use-desktop-update-state'
 
 const MEETING_SHORTCUT_ROWS: {
@@ -42,7 +45,8 @@ const MEETING_SHORTCUT_ROWS: {
 
 export function Desktop() {
   const desktopPreferences = useDesktopPreferences()
-  const { preferences, setPreferences } = desktopPreferences
+  const preferences = desktopPreferences.data
+  const setPreferences = useSetDesktopPreferences()
   const [pendingPreference, setPendingPreference] = useState<DesktopPreferenceKey | null>(null)
   /** Whether Sim runs chats on this device in the background; only then can sleep matter. */
   const [runsInBackground, setRunsInBackground] = useState(false)
@@ -105,11 +109,13 @@ export function Desktop() {
     )
 
   if (!preferences) {
-    return desktopPreferences.error ? (
+    return (
       <SettingsPanel>
-        <QueryLoadError query={desktopPreferences} fallback="Couldn't load desktop settings" />
+        {desktopPreferences.error && (
+          <QueryLoadError query={desktopPreferences} fallback="Couldn't load desktop settings" />
+        )}
       </SettingsPanel>
-    ) : null
+    )
   }
 
   const bridge = getDesktopBridge()
