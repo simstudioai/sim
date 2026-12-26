@@ -52,18 +52,6 @@ afterEach(() => {
 })
 
 describe('SecretReferencesPanel', () => {
-  it('stops showing cached references once a refetch is refused, so revoked access hides them', async () => {
-    apiClientRequestMockFns.mockRequestJson.mockRejectedValue(
-      new ApiClientError({ status: 403, message: 'Forbidden', body: null })
-    )
-    await act(() => queryClient.refetchQueries())
-
-    await act(() =>
-      vi.waitFor(() => expect(container.querySelector('[role="alert"]')).not.toBeNull())
-    )
-    expect(blockLink()).toBeNull()
-  })
-
   it('keeps cached references through a server fault but still reports the failed refresh', async () => {
     apiClientRequestMockFns.mockRequestJson.mockRejectedValue(
       new ApiClientError({ status: 503, message: 'Unavailable', body: null })

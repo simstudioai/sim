@@ -602,14 +602,8 @@ export function useCreateTable(workspaceId: string) {
         body: { ...params, workspaceId },
       })
     },
-    // Unlike row writes, table naming has no inline validation surface — the
-    // issue message (e.g. the NAME_PATTERN rule) must reach the user as a toast.
     onError: (error) => {
-      toast.error("Couldn't create table", {
-        description:
-          extractValidationIssues(error)[0]?.message ?? getUserFacingErrorMessage(error, ''),
-        duration: 5000,
-      })
+      toastWithValidationIssue("Couldn't create table", error)
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: tableKeys.lists() })
@@ -654,14 +648,8 @@ export function useRenameTable(workspaceId: string) {
         body: { workspaceId, name },
       })
     },
-    // Inline rename reverts the field on failure with no message of its own, so
-    // the validation issue (e.g. the NAME_PATTERN rule) must surface as a toast.
     onError: (error) => {
-      toast.error("Couldn't rename table", {
-        description:
-          extractValidationIssues(error)[0]?.message ?? getUserFacingErrorMessage(error, ''),
-        duration: 5000,
-      })
+      toastWithValidationIssue("Couldn't rename table", error)
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: tableKeys.detail(variables.tableId) })
@@ -779,6 +767,18 @@ export function useDeleteTable(workspaceId: string) {
       queryClient.removeQueries({ queryKey: tableKeys.detail(tableId) })
       queryClient.removeQueries({ queryKey: tableKeys.rowsRoot(tableId) })
     },
+  })
+}
+
+/**
+ * Toasts a failed table naming or import with its first validation issue as the detail.
+ * Unlike row writes, these have no inline validation surface (inline rename reverts the
+ * field with no message of its own), so a rule such as `NAME_PATTERN` must reach the user here.
+ */
+function toastWithValidationIssue(title: string, error: unknown): void {
+  toast.error(title, {
+    description: extractValidationIssues(error)[0]?.message ?? getUserFacingErrorMessage(error, ''),
+    duration: 5000,
   })
 }
 
@@ -1977,11 +1977,7 @@ export function useImportCsv() {
     },
     onError: (error) => {
       logger.error('Failed to start CSV import:', error)
-      toast.error("Couldn't import CSV", {
-        description:
-          extractValidationIssues(error)[0]?.message ?? getUserFacingErrorMessage(error, ''),
-        duration: 5000,
-      })
+      toastWithValidationIssue("Couldn't import CSV", error)
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: tableKeys.lists() })
@@ -2025,11 +2021,7 @@ export function useImportFileAsTable() {
     },
     onError: (error) => {
       logger.error('Failed to start import from file:', error)
-      toast.error("Couldn't import file", {
-        description:
-          extractValidationIssues(error)[0]?.message ?? getUserFacingErrorMessage(error, ''),
-        duration: 5000,
-      })
+      toastWithValidationIssue("Couldn't import file", error)
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: tableKeys.lists() })
@@ -2086,11 +2078,7 @@ export function useImportCsvIntoTable() {
     onError: (error, variables) => {
       if (handleTableLockRejection(error, queryClient, variables.tableId)) return
       logger.error('Failed to start CSV import:', error)
-      toast.error("Couldn't import CSV", {
-        description:
-          extractValidationIssues(error)[0]?.message ?? getUserFacingErrorMessage(error, ''),
-        duration: 5000,
-      })
+      toastWithValidationIssue("Couldn't import CSV", error)
     },
     onSettled: (_data, _error, variables) => {
       invalidateRowCount(queryClient, variables.tableId)

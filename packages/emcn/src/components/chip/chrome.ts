@@ -170,9 +170,7 @@ export const chipDropTargetSurfaceClass = `${chipActiveSurfaceClass} outline out
  * body expands on so the chevron and what it reveals read as one gesture. Opacity
  * is in the property list for the consumers that also fade the chevron in.
  *
- * Single source for the sidebar section headers and the two sidebar trees. Other
- * collapsible surfaces still carry their own literals at 8-12px and 100-200ms;
- * migrating them onto this token is the remaining half of the consolidation.
+ * Single source for the sidebar section headers and the two sidebar trees.
  */
 export const disclosureChevronClass =
   'size-3.5 shrink-0 text-[var(--text-icon)] transition-[opacity,transform] duration-150'

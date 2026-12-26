@@ -4,6 +4,7 @@ import {
   getUserFacingErrorMessage,
   isBlockingQueryError,
   isNotFoundRead,
+  readableData,
 } from '@/lib/api/client/errors'
 import type { DocumentSortField, SortOrder } from '@/lib/knowledge/documents/types'
 import type { ChunkData, DocumentData } from '@/lib/knowledge/types'
@@ -37,10 +38,8 @@ export function useKnowledgeBase(id: string) {
     })
   }, [queryClient, id])
 
-  const blocked = isBlockingQueryError(query)
-
   return {
-    knowledgeBase: (blocked ? undefined : query.data) ?? null,
+    knowledgeBase: readableData(query) ?? null,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     error: query.error,
@@ -55,10 +54,8 @@ export function useKnowledgeBase(id: string) {
  */
 export function useDocument(knowledgeBaseId: string, documentId: string) {
   const query = useDocumentQuery(knowledgeBaseId, documentId)
-  const blocked = isBlockingQueryError(query)
-
   return {
-    document: (blocked ? undefined : query.data) ?? null,
+    document: readableData(query) ?? null,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     error: query.error,
@@ -147,7 +144,7 @@ export function useKnowledgeBaseDocuments(
   )
 
   const blocked = isBlockingQueryError(query)
-  const data = blocked ? undefined : query.data
+  const data = readableData(query)
   const documents = data?.documents ?? EMPTY_DOCUMENTS
   const pagination = data?.pagination ?? {
     total: 0,
@@ -199,7 +196,7 @@ export function useKnowledgeBasesList(workspaceId?: string, options?: { includeC
   const blocked = isBlockingQueryError(query)
 
   return {
-    knowledgeBases: (blocked ? undefined : query.data) ?? [],
+    knowledgeBases: readableData(query) ?? [],
     isBlocked: blocked,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
@@ -246,7 +243,7 @@ export function useDocumentChunks(
   )
 
   const chunksBlocked = isBlockingQueryError(chunkQuery)
-  const chunkData = chunksBlocked ? undefined : chunkQuery.data
+  const chunkData = readableData(chunkQuery)
   const chunks = chunkData?.chunks ?? []
   const pagination = chunkData?.pagination ?? {
     total: 0,

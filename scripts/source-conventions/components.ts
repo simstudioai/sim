@@ -34,8 +34,6 @@
  *   checkbox row is emcn's `CheckboxRow`, which owns the hit area, hover tint and spacing.
  * - `menu-width` (`sim-styling.md` "Never"): a `DropdownMenuContent` whose `className` sets
  *   `w-[…]` or `min-w-[…]`. A wide menu is `width='menu'`; the default fits its rows.
- * - `info-hint` (`sim-ui-copy.md` "Tooltip"): an info icon (`CircleInfo`) inside a tooltip
- *   trigger. Help beside a label is emcn's `<Info>`, or the field's `hint`.
  * - `native-control` (`sim-styling.md` "The sanctioned forms"): a JSX `<select>`, or an `<input>`
  *   whose literal `type` is one emcn draws (`checkbox`, `radio`, `date`, `time`, `range`, `color`, …).
  *   emcn's own source implements them and is not in scope.
@@ -49,7 +47,7 @@
  *   `components/resource-states/`, which implements the load-failure part.
  * - `loading-state` (`sim-styling.md` "The sanctioned forms"; no skeletons): an `animate-pulse`
  *   class, a JSX element whose name ends in `Skeleton`, or a DOM element whose own text opens
- *   `Loading` and is not `sr-only`. Loading is one `LoadingStatus` line or a `Spinner`.
+ *   `Loading` and is not `sr-only`. Loading is `LoadingStatus` or a `Spinner`.
  * - `hover-open` (`sim-styling.md` "States"): an inline `onMouseEnter`/`onPointerEnter` (or `…Over`)
  *   handler that calls `set…Open(true)`, `setOpen(true)` or `onOpenChange(true)`. Menus and
  *   popovers open on click; a handler declared elsewhere is left to review.
@@ -106,8 +104,6 @@ const FIXES = {
     'Render the labelled checkbox as emcn `CheckboxRow` (`id`, the label as children, `trailing`), which owns the hit area, hover tint and spacing (.claude/rules/sim-styling.md "The sanctioned forms").',
   'menu-width':
     'Size the menu with `width=\'menu\'` (or leave the default, which fits its rows); never an arbitrary `w-[…]`/`min-w-[…]` on `DropdownMenuContent` (.claude/rules/sim-styling.md "Never").',
-  'info-hint':
-    'Help beside a label is emcn `<Info>{text}</Info>` (or the field\'s `hint`), never a hand-built `Tooltip` around a `CircleInfo` icon (.claude/rules/sim-ui-copy.md "Tooltip").',
   'native-control':
     'Use the emcn control: `Checkbox`/`CheckboxRow` for a checkbox, `ChipSwitch` for a choice of a few values, `ChipDropdown` for a select, `ChipDatePicker`/`ChipTimePicker` for a date or time, `Slider` for a range (.claude/rules/sim-styling.md "The sanctioned forms").',
   'chip-chrome':
@@ -115,11 +111,11 @@ const FIXES = {
   'alert-owner':
     "Announce the failure through the part that owns `role='alert'`: `ChipModalError` in a dialog (or return the rejected promise from `confirm.onClick` / `primaryAction.onClick`), emcn `FieldError` or the field's `error` beside a field, `ResourceLoadError` (`inline` to paint it in place) for a failed read, a toast for a failed action. A note that is not a failure takes `role='status'` (.claude/rules/sim-styling.md \"The sanctioned forms\").",
   'loading-state':
-    'Show loading as one `LoadingStatus` line (`@/components/resource-states`), a `Spinner`, or the shared `ResourceChromeFallback`, never a skeleton or `animate-pulse` placeholder; an unworded busy region keeps its text in `sr-only` (.claude/rules/sim-styling.md "The sanctioned forms").',
+    'Show loading as `LoadingStatus` (`@/components/ui`), a `Spinner`, or the shared `ResourceChromeFallback`, never a skeleton or `animate-pulse` placeholder; an unworded busy region keeps its text in `sr-only` (.claude/rules/sim-styling.md "The sanctioned forms").',
   'hover-open':
     'Open menus, popovers and panels on click (`DropdownMenu`, `Popover`); hover only shows a `Tooltip`. The chat source preview is the one hover card (.claude/rules/sim-styling.md "States").',
   'action-icon':
-    'Give the verb or place its one mark, the one the `…/components/row-actions` builders use: Delete/Remove/Revoke → `Trash` (Remove from → `LogOut`), Rename/Edit → `Pencil`, Copy link → `Link`, Copy/Duplicate → `Duplicate`, Share/Invite/Add members → `UserPlus`, Open in new tab → `ArrowUpRight`, Download/Export → `Download`, Pin/Unpin → `Pin`/`PinOff`, Move to → `FolderInput`, New folder → `FolderPlus`, Retry/Try again/Reconnect/Sync → `RefreshCw`, Restore/Undo → `Undo`, Resend/Re-invite → `Send`, Stop → `Square`, Leave/Sign out → `LogOut`, View → `Eye`, Disconnect → `Unlink`, Upload/Import → `Upload`; a place (Workflows, Tables, Files, Knowledge bases, Integrations, Tests, Logs, Dashboards) its sidebar mark (`NAME_ICONS`); or build it with the row-actions builder (.claude/rules/sim-ui-copy.md "Action verbs").',
+    'Use the mark the detail line names: one per verb or place (`VERB_ICONS`/`NAME_ICONS` in scripts/source-conventions/components.ts; .claude/rules/sim-styling.md "One mark per verb"), or build the row with the `…/components/row-actions` builder.',
   'labelled-button':
     "A labelled action is a `Chip` (`size='sm'` for the 24px control, `leftIcon` for its mark, `edge='start'` to line a bare one up with the content edge); emcn `Button` outside the workflow canvas is the icon-only toolbar button (`size='icon'`, `'icon-sm'` or `iconPadding`, with `aria-label`) (.claude/rules/sim-styling.md \"The sanctioned forms\").",
   'destructive-item':
@@ -273,6 +269,9 @@ function findNativeTitles(file: string, program: Node): Violation[] {
   return violations
 }
 
+/** The sizes that make emcn's `Button` the icon-only toolbar button. */
+const ICON_BUTTON_SIZES = new Set(['icon', 'icon-sm'])
+
 function findUnlabelledIconControls(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
@@ -287,7 +286,7 @@ function findUnlabelledIconControls(file: string, program: Node): Violation[] {
     const iconSized =
       name.name === 'Button' &&
       size !== undefined &&
-      jsxAttributeTexts(size).some((text) => /^icon(?:-sm)?$/.test(text))
+      jsxAttributeTexts(size).some((text) => ICON_BUTTON_SIZES.has(text))
     const iconOnly = byName.get('iconOnly')
     const iconOnlyChip =
       (name.name === 'Chip' || name.name === 'ChipLink') &&
@@ -322,11 +321,7 @@ function containsElement(root: Node, matches: (name: string) => boolean): boolea
 
 const MENU_WIDTH = /^(?:min-)?w-\[/
 
-const TOOLTIP_TRIGGERS = new Set(['Tooltip.Trigger', 'TooltipTrigger'])
-
-const INFO_ICONS = new Set(['CircleInfo', 'InfoIcon'])
-
-/** `checkbox-row`, `menu-width` and `info-hint`: hand-built versions of an emcn part. */
+/** `checkbox-row` and `menu-width`: hand-built versions of an emcn part. */
 function findHandBuiltParts(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
@@ -334,10 +329,6 @@ function findHandBuiltParts(file: string, program: Node): Violation[] {
     const name = jsxElementName(node)
     if (name === 'label' && containsElement(node, (child) => child === 'Checkbox')) {
       violations.push({ rule: 'checkbox-row', file, line: lineOf(node), detail: '<label>' })
-    } else if (name && TOOLTIP_TRIGGERS.has(name)) {
-      if (containsElement(node, (child) => INFO_ICONS.has(child))) {
-        violations.push({ rule: 'info-hint', file, line: lineOf(node), detail: `<${name}>` })
-      }
     } else if (name === 'DropdownMenuContent') {
       const className = ((node.openingElement as Node).attributes as Node[]).find(
         (attribute) => jsxAttributeName(attribute) === 'className'
@@ -669,9 +660,6 @@ function findActionIcons(file: string, program: Node): Violation[] {
   return violations
 }
 
-/** The sizes and padding that make emcn's `Button` the icon-only toolbar button. */
-const ICON_BUTTON_SIZES = new Set(['icon', 'icon-sm'])
-
 /**
  * An emcn `Button` (by its imported name) that is not icon-only: no `size='icon' | 'icon-sm'` and
  * no `iconPadding`. A spread or a computed `size` may make it one, so it is not counted; nor is a
@@ -716,7 +704,11 @@ function findDestructiveItems(file: string, program: Node): Violation[] {
       const variant = ((node.openingElement as Node).attributes as Node[]).find(
         (attribute) => jsxAttributeName(attribute) === 'variant'
       )
-      if (variant && !jsxAttributeTexts(variant).every((value) => value !== 'destructive')) return
+      if (variant) {
+        // A computed variant may well be `'destructive'`, so only a literal other variant counts.
+        const values = jsxAttributeTexts(variant)
+        if (!values.length || values.includes('destructive')) return
+      }
       violations.push({ rule: 'destructive-item', file, line: lineOf(node), detail: text })
     } else if (node.type === 'ObjectExpression') {
       const keys = new Map<string, Node>()
@@ -839,10 +831,7 @@ const CHECKS: Array<Check<ComponentsRule>> = [
     find: (f, program) => findUnlabelledIconControls(f.path, program),
   },
   {
-    wants: (f) =>
-      f.ui &&
-      f.tsx &&
-      /<label\b|Tooltip\.Trigger|TooltipTrigger|<DropdownMenuContent/.test(f.source),
+    wants: (f) => f.ui && f.tsx && /<label\b|<DropdownMenuContent/.test(f.source),
     find: (f, program) => findHandBuiltParts(f.path, program),
   },
   {
@@ -872,7 +861,7 @@ const CHECKS: Array<Check<ComponentsRule>> = [
     find: (f, program) => findHoverOpens(f.path, program),
   },
   {
-    wants: (f) => f.chrome && /\bicon|@sim\/emcn\/icons/.test(f.source),
+    wants: (f) => f.chrome && /\bicon|Icon=|@sim\/emcn\/icons/.test(f.source),
     find: (f, program) => findActionIcons(f.path, program),
   },
   {

@@ -461,6 +461,16 @@ describe('indexWorkflowSearchMatches', () => {
     expect(basicMatches).toHaveLength(1)
     expect(basicMatches[0].subBlockId).toBe('basicOnly')
 
+    // A standalone basic field still follows the block's stored advanced mode, as in the editor.
+    workflow.blocks['mode-1'].advancedMode = true
+    const storedAdvancedMatches = (query: string) =>
+      indexWorkflowSearchMatches({ workflow, query, mode: 'text', blockConfigs })
+        .filter((match) => match.blockId === 'mode-1')
+        .map((match) => match.subBlockId)
+    expect(storedAdvancedMatches('visible-basic')).toEqual([])
+    expect(storedAdvancedMatches('visible-advanced')).toEqual(['advancedOnly'])
+    workflow.blocks['mode-1'].advancedMode = false
+
     workflow.blocks['mode-1'].triggerMode = true
     const triggerMatches = indexWorkflowSearchMatches({
       workflow,

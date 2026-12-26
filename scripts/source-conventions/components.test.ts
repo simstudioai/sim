@@ -180,26 +180,6 @@ describe('menu-width', () => {
   })
 })
 
-describe('info-hint', () => {
-  const COMPONENT = 'apps/sim/components/ui/field.tsx'
-
-  it('flags an info icon inside a tooltip trigger', () => {
-    const source = [
-      'const a = <Tooltip.Trigger asChild><CircleInfo className="size-3.5" /></Tooltip.Trigger>',
-      'const b = <TooltipTrigger><span><InfoIcon /></span></TooltipTrigger>',
-    ].join('\n')
-    expect(lines(COMPONENT, source, 'info-hint')).toEqual([1, 2])
-  })
-
-  it('leaves the shared Info and other trigger content alone', () => {
-    const source = [
-      "const a = <Info label='Scopes'>Events that start a workflow</Info>",
-      "const b = <Tooltip.Trigger asChild><Button aria-label='Copy' /></Tooltip.Trigger>",
-    ].join('\n')
-    expect(hits(COMPONENT, source, 'info-hint')).toEqual([])
-  })
-})
-
 describe('loading-state', () => {
   const COMPONENT = 'apps/sim/components/ui/list.tsx'
 
@@ -377,25 +357,6 @@ describe('action-icon', () => {
     expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([])
   })
 
-  it('holds the verbs the doc names to their mark: Remove, Share, View, Stop, Restore, Resend', () => {
-    const source = [
-      "const a = { label: 'Remove', icon: X, onSelect: remove }",
-      "const b = { label: 'Share', icon: Share, onSelect: share }",
-      "const c = { label: 'View usage', icon: Clock, onSelect: open }",
-      'const d = <Chip leftIcon={CircleStop}>Stop</Chip>',
-      "const e = { label: 'Restore', icon: RefreshCw, onSelect: restore }",
-      "const f = { label: 'Resend invite', icon: RefreshCw, onSelect: resend }",
-    ].join('\n')
-    expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([
-      "'Remove' with X → Trash",
-      "'Share' with Share → UserPlus",
-      "'View usage' with Clock → Eye",
-      "'Stop' with CircleStop → Square",
-      "'Restore' with RefreshCw → Undo",
-      "'Resend invite' with RefreshCw → Send",
-    ])
-  })
-
   it('holds a place to its sidebar mark wherever a label and icon pair, command or not', () => {
     const source = [
       "const a = { type: 'file', label: 'Files', icon: File }",
@@ -462,7 +423,7 @@ describe('destructive-item', () => {
     expect(lines(COMPONENT, source, 'destructive-item')).toEqual([1, 2, 3])
   })
 
-  it('leaves marked rows, spread objects and other labels alone', () => {
+  it('leaves marked rows, computed variants, spread objects and other labels alone', () => {
     const source = [
       "const a = <DropdownMenuItem variant='destructive'>Delete</DropdownMenuItem>",
       "const b = [{ label: 'Delete', icon: Trash, destructive: true, onSelect: remove }]",
@@ -470,6 +431,7 @@ describe('destructive-item', () => {
       "const d = { label: 'Delete', onSelect: remove, ...state }",
       "const e = { label: 'Delete', value: 'delete' }",
       'const f = <DropdownMenuItem>Rename</DropdownMenuItem>',
+      'const g = <DropdownMenuItem variant={variant}>Delete</DropdownMenuItem>',
     ].join('\n')
     expect(hits(COMPONENT, source, 'destructive-item')).toEqual([])
   })

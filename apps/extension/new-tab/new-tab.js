@@ -32,11 +32,15 @@ function topSite({ url, title }) {
   return { url, title: typeof title === 'string' ? title.slice(0, 512) : '' }
 }
 
+let topSitesRequest = 0
+
 async function sendTopSites() {
-  if (!homeWantsTopSites) return
+  const request = ++topSitesRequest
+  // Home letting go, or a newer request (a request, a permission change), supersedes this one.
+  const current = () => homeWantsTopSites && request === topSitesRequest
+  if (!current()) return
   const granted = await chrome.permissions.contains(MOST_VISITED).catch(() => false)
-  // Home may have let go while the permission was read.
-  if (!homeWantsTopSites) return
+  if (!current()) return
   showMostVisited.hidden = granted
   const sites = granted
     ? (await chrome.topSites.get().catch(() => []))
@@ -44,10 +48,7 @@ async function sendTopSites() {
         .filter(Boolean)
         .slice(0, TOP_SITES_MAX)
     : []
-  // Home may have let go, or the permission been revoked, while the sites were read.
-  if (!homeWantsTopSites) return
-  if (granted && !(await chrome.permissions.contains(MOST_VISITED).catch(() => false))) return
-  if (!homeWantsTopSites) return
+  if (!current()) return
   frame.contentWindow?.postMessage(
     { channel: 'sim-extension', version: 1, type: 'top-sites', sites },
     home.origin

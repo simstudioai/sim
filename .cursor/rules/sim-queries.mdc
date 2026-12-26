@@ -7,7 +7,7 @@ globs: ["apps/sim/hooks/queries/**/*.ts","apps/sim/ee/*/hooks/**/*.ts"]
 
 # React Query Patterns
 
-React Query hooks live in `hooks/queries/`, or in an enterprise feature's `ee/<feature>/hooks/`; a component or another hook calls them and never imports `useQuery`, `useQueries`, `useInfiniteQuery`, `useSuspenseQuery` or `useMutation` itself (`check:react-query` `query-hook-location`; `useQueryClient` is fine anywhere). Shareable client view-state goes in the URL instead (`.claude/rules/sim-url-state.md`). Hooks import named type aliases from `@/lib/api/contracts/**` and call `requestJson`; the raw-`fetch` exceptions are in `.claude/rules/sim-api-contracts.md`.
+React Query hooks live in `hooks/queries/`, or in an enterprise feature's `ee/<feature>/hooks/`; a component or another hook calls them and never imports a query or mutation hook (`useQuery`, `useMutation`, and their `Queries`/`Infinite`/`Suspense` forms) itself (`check:react-query` `query-hook-location`; `useQueryClient` is fine anywhere). Shareable client view-state goes in the URL instead (`.claude/rules/sim-url-state.md`). Hooks import named type aliases from `@/lib/api/contracts/**` and call `requestJson`; the raw-`fetch` exceptions are in `.claude/rules/sim-api-contracts.md`.
 
 ## Query Key Factory
 
@@ -167,4 +167,4 @@ Keep prefetch imports light. A page prefetch's imports land in that route's serv
 
 ## Enforcement
 
-`bun run check:react-query` enforces the key factory (with its `all` root), `staleTime`, `signal`, key/fetch-arg agreement (`key-fetch-arg-drift`), a terminal bound on an inline status-keyed `refetchInterval` (`unbounded-status-poll`; a named poll function is not inspected), a reason on `'always'` refetches (`eager-refetch`), and one request per org rather than per workspace (`workspace-query-fanout`, see `sim-react-performance.md`). For a genuine exception, put `// rq-lint-allow: <reason>` on the line directly above the flagged construct.
+`bun run check:react-query` enforces the key factory (with its `all` root), `staleTime`, `signal`, key/fetch-arg agreement (`key-fetch-arg-drift`), a terminal bound on an inline status-keyed `refetchInterval` (`unbounded-status-poll`; a named poll function is not inspected), a reason on `'always'` refetches (`eager-refetch`), one request per org rather than per workspace (`workspace-query-fanout`, see `sim-react-performance.md`), query hooks only in the query layer (`query-hook-location`), and no `isLoadingError` reads (`loading-error-flag`, see `sim-settings-pages.md`). For a genuine exception, put `// rq-lint-allow: <reason>` on the line directly above the flagged construct.

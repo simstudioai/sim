@@ -142,7 +142,6 @@
         "@lydell/node-pty-darwin-arm64",
         "@lydell/node-pty-darwin-x64",
         "@tailwindcss/postcss",
-        "@tailwindcss/typography",
         "tw-animate-css"
       ]
     },

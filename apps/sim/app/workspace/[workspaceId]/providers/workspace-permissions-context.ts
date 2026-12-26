@@ -34,20 +34,10 @@ export const WorkspacePermissionsContext = createContext<WorkspacePermissionsCon
 })
 
 /**
- * Accesses workspace permissions data and operations from context.
- * Must be used within a WorkspacePermissionsProvider.
+ * Accesses workspace permissions from context. Outside a WorkspacePermissionsProvider it returns
+ * the all-false default, so a surface that also renders outside a workspace reads no access.
  */
 export function useWorkspacePermissionsContext(): WorkspacePermissionsContextType {
-  const context = useContext(WorkspacePermissionsContext)
-  if (!context) {
-    throw new Error(
-      'useWorkspacePermissionsContext must be used within a WorkspacePermissionsProvider'
-    )
-  }
-  return context
-}
-
-export function useOptionalWorkspacePermissionsContext(): WorkspacePermissionsContextType | null {
   return useContext(WorkspacePermissionsContext)
 }
 

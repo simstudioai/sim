@@ -168472,35 +168472,8 @@
         }
       ],
       "explicitIds": [],
-      "imports": [
-        {
-          "source": "@/components/ui/image",
-          "names": [
-            {
-              "local": "Image",
-              "imported": "Image"
-            }
-          ]
-        }
-      ],
-      "components": [
-        {
-          "name": "Image",
-          "attributes": {
-            "src": "/static/docs-captures/logs.webp",
-            "alt": "Workspace Logs list with workflow, date, status, credits, trigger, and duration columns",
-            "width": {
-              "expression": "2400"
-            },
-            "height": {
-              "expression": "482"
-            },
-            "variant": "overview",
-            "background": "canyon"
-          },
-          "line": 16
-        }
-      ],
+      "imports": [],
+      "components": [],
       "expressions": [],
       "codeFences": [],
       "links": [
@@ -168513,21 +168486,7 @@
         "/platform/costs",
         "/api-reference/getting-started"
       ],
-      "media": [
-        {
-          "type": "Image",
-          "src": "/static/docs-captures/logs.webp",
-          "alt": "Workspace Logs list with workflow, date, status, credits, trigger, and duration columns",
-          "width": {
-            "expression": "2400"
-          },
-          "height": {
-            "expression": "482"
-          },
-          "variant": "overview",
-          "background": "canyon"
-        }
-      ]
+      "media": []
     },
     {
       "source": "mcp/authentication.mdx",
@@ -230334,11 +230293,6 @@
       "path": "static/docs-captures/log-trace.webp",
       "bytes": 28450,
       "sha256": "1ce05c19abfef214cbfe9a2029f333daddec65f799d8afe7c66e1e6e82dbd503"
-    },
-    {
-      "path": "static/docs-captures/logs.webp",
-      "bytes": 15320,
-      "sha256": "11d66fcb0b7ef0b3b35543942c97778e07a23305c44f2c1672fc2a2d2c398efa"
     },
     {
       "path": "static/docs-captures/tables.webp",

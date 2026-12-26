@@ -251,7 +251,7 @@ describe('workspace update operations', () => {
       await db.update(workspace).set({ name: ORIGINAL_NAME }).where(eq(workspace.id, workspaceId))
     })
 
-    it('never changes the personal-key policy, which only permission groups govern now', async () => {
+    it('refuses to change the personal-key column, which stays enforced as stored while permission groups govern new limits', async () => {
       signIn(adminId)
       const response = await patchWorkspace(workspaceId, { allowPersonalApiKeys: false })
       expect(response.status).toBe(400)

@@ -89,7 +89,7 @@ import type {
   QueuedMessage,
   WorkspaceResourceRef,
 } from '@/app/workspace/[workspaceId]/home/types'
-import { useOptionalWorkspacePermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { COMPOSER_PROMPT_PLACEHOLDER } from '@/hooks/use-animated-placeholder'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
@@ -407,8 +407,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow({
 }: AssistantMessageRowProps) {
   const hasActionReview = useHasAssistantActionReview()
   useCustomBlockOverlayVersion()
-  const permissions = useOptionalWorkspacePermissionsContext()
-  const hasEditRole = permissions?.userPermissions.hasEditRole ?? false
+  const { hasEditRole } = useUserPermissionsContext()
   const blocks = message.contentBlocks ?? EMPTY_BLOCKS
   const hasAnyBlocks = blocks.length > 0
   const trimmedContent = message.content?.trim() ?? ''

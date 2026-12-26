@@ -1,7 +1,14 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { ActivityRow, Badge, ChipDropdown, EmptyLine, Switch } from '@sim/emcn'
+import {
+  ActivityRow,
+  Badge,
+  ChipDropdown,
+  type ChipDropdownOption,
+  EmptyLine,
+  Switch,
+} from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
 import { AccessRequestReview } from '@/components/access-requests/access-request-review'
@@ -22,6 +29,7 @@ import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { ACCESS_REQUEST_MAX_SEARCH_LENGTH } from '@/lib/access-requests/constants'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
+import type { AccessRequestStatus } from '@/lib/api/contracts/access-requests'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   useAccessRequestSettings,
@@ -38,12 +46,11 @@ interface OrganizationAccessRequestsProps {
   tabs?: ReactNode
 }
 
-const STATUS_OPTIONS = [
-  { value: 'pending', label: 'Pending' },
-  { value: 'fulfilled', label: ACCESS_REQUEST_STATUS_LABELS.fulfilled },
-  { value: 'declined', label: 'Declined' },
-  { value: 'cancelled', label: 'Cancelled' },
-  { value: 'closed', label: 'Closed' },
+const STATUS_OPTIONS: ChipDropdownOption<AccessRequestStatus | 'all'>[] = [
+  ...(Object.keys(ACCESS_REQUEST_STATUS_LABELS) as AccessRequestStatus[]).map((value) => ({
+    value,
+    label: ACCESS_REQUEST_STATUS_LABELS[value],
+  })),
   { value: 'all', label: 'All requests' },
 ]
 
@@ -83,9 +90,7 @@ export function OrganizationAccessRequests({
         trailing: (
           <ChipDropdown
             value={status}
-            onChange={(value) =>
-              void setParams({ 'request-status': value as (typeof params)['request-status'] })
-            }
+            onChange={(value) => void setParams({ 'request-status': value })}
             options={STATUS_OPTIONS}
             aria-label='Filter request status'
             variant='ghost'

@@ -55,7 +55,6 @@ const RESTRICTIONS = {
   allowedKnowledgeConnectors: ['notion'],
   allowedModelProviders: ['anthropic'],
   disableTableCreation: true,
-  disableLogExport: true,
   hideCostInfo: true,
 }
 
@@ -293,9 +292,7 @@ async function run() {
 
       await check(`${viewer}: log cost`, async () => {
         await visit(page, workspaceId, '/logs')
-        await expect(page.getByRole('button', { name: 'Dashboard' })).toBeVisible({
-          timeout: 180_000,
-        })
+        await expect(page.getByPlaceholder('Search logs…')).toBeVisible({ timeout: 180_000 })
         await expect(page.getByText('Cost', { exact: true })).toHaveCount(offered)
       })
 

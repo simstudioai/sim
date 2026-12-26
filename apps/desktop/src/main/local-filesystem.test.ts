@@ -503,7 +503,7 @@ describe('LocalFilesystemService', () => {
 
     await expect(pendingMount).resolves.toMatchObject({ ok: false, code: 'CANCELLED' })
     expect(grantStore.grants).toEqual([])
-    expect(dataOf(await pendingService.handle({ operation: 'list_mounts' }))).toMatchObject({
+    expect(dataOf(await pendingService.handle({ operation: 'list_mounts' }))).toEqual({
       mounts: [],
     })
   })
@@ -553,9 +553,7 @@ describe('LocalFilesystemService', () => {
 
     const nextLaunch = new LocalFilesystemService({ grantStore })
     await nextLaunch.initialize()
-    expect(dataOf(await nextLaunch.handle({ operation: 'list_mounts' }))).toMatchObject({
-      mounts: [],
-    })
+    expect(dataOf(await nextLaunch.handle({ operation: 'list_mounts' }))).toEqual({ mounts: [] })
   })
 
   it('keeps a grant whose folder is missing at launch and restores it once the folder is back', async () => {
@@ -817,7 +815,7 @@ describe('LocalFilesystemService', () => {
 
     const restarted = new LocalFilesystemService({ grantStore })
     await restarted.initialize()
-    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toMatchObject({
+    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({
       mounts: [],
     })
     expect(grantStore.grants).toEqual([])

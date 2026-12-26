@@ -183,21 +183,28 @@ async function readViewerAccounts<T>(
     ])
   )
 
-  const isReadable = ({ offered, providerId, status, credentialId }: (typeof candidates)[number]) =>
-    offered &&
-    readable.get(providerId) === true &&
-    status !== 'needs_reauth' &&
-    ownedIds.has(credentialId)
+  /** Why an account may not be read, or `null` when it may: the one per-account gate. */
+  const refusal = ({
+    offered,
+    providerId,
+    status,
+    credentialId,
+  }: (typeof candidates)[number]): HomeWidgetAccount['state'] | null => {
+    if (!offered || readable.get(providerId) !== true) return 'not_offered'
+    if (status === 'needs_reauth') return 'needs_reauth'
+    if (!ownedIds.has(credentialId)) return 'not_offered'
+    return null
+  }
   const toRead = new Set(
     candidates
-      .filter(isReadable)
+      .filter((candidate) => refusal(candidate) === null)
       .slice(0, HOME_WIDGET_ACCOUNT_LIMIT)
       .map((candidate) => candidate.credentialId)
   )
 
   const results = await Promise.all(
     candidates.map(async (candidate) => {
-      const { credentialId, displayName, offered, providerId, status, read } = candidate
+      const { credentialId, displayName, providerId, read } = candidate
       const settled = (state: HomeWidgetAccount['state'], rows: T[] = []) => ({
         account: {
           credentialId,
@@ -206,9 +213,8 @@ async function readViewerAccounts<T>(
         },
         rows: rows.map((row) => ({ ...row, credentialId })),
       })
-      if (!offered || !readable.get(providerId)) return settled('not_offered')
-      if (status === 'needs_reauth') return settled('needs_reauth')
-      if (!ownedIds.has(credentialId)) return settled('not_offered')
+      const refused = refusal(candidate)
+      if (refused) return settled(refused)
       if (!toRead.has(credentialId)) return settled('not_read')
       try {
         const tokenInput = { context, attribution, credentialId, providerId }

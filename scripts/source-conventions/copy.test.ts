@@ -215,7 +215,7 @@ describe('locale-format in emcn and the shells', () => {
 describe('ui-copy product wording', () => {
   const COMPONENT = 'apps/sim/components/ui/notice.tsx'
 
-  it('flags exclamation marks, successfully, Are you sure, Go back, See and Delete selected', () => {
+  it('flags exclamation marks, successfully, Are you sure, Go back, See, Create new and Delete selected', () => {
     const source = [
       "toast.success('Saved!')",
       'toast.success(`Successfully saved ${name}`)',

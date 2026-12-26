@@ -121,14 +121,13 @@ export const workspaceUpdateOperations = {
     delegatedServices: ['copilot'],
   }),
   /**
-   * Name and logo, the same fields as {@link workspaceUpdateOperations.update},
-   * which only a signed-in session reaches; this narrower operation is the one
-   * Copilot and the public API get.
+   * Name and logo, the same fields as {@link workspaceUpdateOperations.update}, for the
+   * callers that operation refuses: Copilot, personal API keys and OAuth apps.
    *
    * Workspace API keys stay denied: renaming needs Admin, above a workspace
    * key's write ceiling.
    */
-  // permission-group-exempt: same admin-role gate as the full workspace update, narrowed to presentation fields
+  // permission-group-exempt: same admin-role gate as the full workspace update, for non-session callers
   updateIdentity: defineWorkspaceOperation({
     id: 'workspaces.identity.update',
     minimumRole: 'admin',

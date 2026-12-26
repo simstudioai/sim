@@ -1,22 +1,8 @@
 import { createParser, parseAsStringLiteral } from 'nuqs/server'
 import {
-  ACCESS_REQUEST_LIST_PAGE_SIZE,
   ACCESS_REQUEST_MAX_ID_LENGTH,
-  ACCESS_REQUEST_MAX_OFFSET,
   ACCESS_REQUEST_MAX_SEARCH_LENGTH,
 } from '@/lib/access-requests/constants'
-
-const accessRequestPageParser = createParser({
-  parse(value) {
-    if (!/^\d+$/.test(value)) return null
-    const page = Number(value)
-    return Number.isSafeInteger(page) &&
-      page <= Math.floor(ACCESS_REQUEST_MAX_OFFSET / ACCESS_REQUEST_LIST_PAGE_SIZE)
-      ? page
-      : null
-  },
-  serialize: String,
-}).withDefault(0)
 
 const accessRequestSearchParser = createParser({
   parse: (value) => (value.length <= ACCESS_REQUEST_MAX_SEARCH_LENGTH ? value : null),
@@ -34,7 +20,6 @@ const accessRequestSearchParams = {
   view: parseAsStringLiteral(['requests', 'catalog'] as const).withDefault('requests'),
   search: accessRequestSearchParser,
   requestId: accessRequestIdParser,
-  page: accessRequestPageParser,
 } as const
 
 /** An omitted view preserves the review landing page for administrators. */
@@ -50,7 +35,6 @@ export const accessReviewSearchParams = {
   'access-view': parseAsStringLiteral(['groups', 'requests'] as const).withDefault('groups'),
   'request-id': accessRequestIdParser,
   'request-search': accessRequestSearchParser,
-  'request-page': accessRequestPageParser,
   'request-status': parseAsStringLiteral([
     'pending',
     'fulfilled',
@@ -74,7 +58,6 @@ export const accessRequestEntrySearchParams = {
     'requests'
   ),
   'request-id': accessReviewSearchParams['request-id'],
-  'request-page': accessReviewSearchParams['request-page'],
   'request-search': accessReviewSearchParams['request-search'],
   'request-status': accessReviewSearchParams['request-status'],
 } as const
