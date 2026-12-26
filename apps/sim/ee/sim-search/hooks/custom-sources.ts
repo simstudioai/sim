@@ -8,11 +8,14 @@ import {
   listCustomSourcesContract,
   refreshCustomSourceToolsContract,
   removeCustomSourceContract,
+  removeCustomSourceIconContract,
   setCustomSourceOnContract,
   type SortCustomSourceToolsBody,
   sortCustomSourceToolsContract,
   updateCustomSourceContract,
 } from '@/lib/api/contracts/custom-search-sources'
+import { validateLogoFile } from '@/lib/uploads/client/logo-file'
+import { uploadInternalFileSession } from '@/lib/uploads/client/session-upload'
 import { assistantActionKeys } from '@/hooks/queries/assistant-actions'
 import {
   CUSTOM_SOURCES_STALE_TIME,
@@ -93,6 +96,32 @@ export function useSaveCustomSource(organizationId: string) {
       return { sourceId: existing.sourceId, reconnect }
     },
     /** A refusal can mean someone else changed the source, so it is read again either way. */
+    onSettled: () => refreshCustomSources(queryClient, organizationId),
+  })
+}
+
+export function useUploadCustomSourceIcon(organizationId: string, sourceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (file: File) => {
+      const validationError = validateLogoFile(file)
+      if (validationError) throw new Error(validationError)
+      return uploadInternalFileSession({
+        purpose: 'search_source_icon',
+        organizationId,
+        sourceId,
+        file,
+      })
+    },
+    onSettled: () => refreshCustomSources(queryClient, organizationId),
+  })
+}
+
+export function useRemoveCustomSourceIcon(organizationId: string, sourceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      requestJson(removeCustomSourceIconContract, { params: { id: organizationId, sourceId } }),
     onSettled: () => refreshCustomSources(queryClient, organizationId),
   })
 }

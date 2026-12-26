@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { Chip, ChipConfirmModal, toast } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
-import { McpIcon } from '@/components/icons'
 import type { PersonalOrganizationAccount } from '@/lib/api/contracts/organization-accounts'
+import { getCustomSourceIcon } from '@/lib/credential-groups/custom-source-icon'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import {
   getManagedMcpConnector,
@@ -43,7 +43,9 @@ interface OrganizationAccountsProps {
 function accountService(account: PersonalOrganizationAccount) {
   if (account.kind === 'mcp') {
     if (!isManagedMcpConnectorId(account.providerId))
-      return account.providerName ? { name: account.providerName, icon: McpIcon } : null
+      return account.providerName
+        ? { name: account.providerName, icon: getCustomSourceIcon(account.providerIconUrl) }
+        : null
     return {
       name: getManagedMcpConnector(account.providerId).name,
       icon: getManagedMcpConnectorIcon(account.providerId),

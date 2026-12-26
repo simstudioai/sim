@@ -8,6 +8,7 @@
   "apps/sim/app/api/audit-logs/route.ts": ["audit-logs"],
   "apps/sim/app/api/cron/run-data-drains/route.ts": ["data-drains"],
   "apps/sim/app/api/cron/scim-reconcile/route.ts": ["scim"],
+  "apps/sim/app/api/files/uploads/finalizers.ts": ["sim-search (on demand)"],
   "apps/sim/app/api/knowledge/sim-search/index/route.ts": ["sim-search"],
   "apps/sim/app/api/knowledge/sim-search/integrations/route.ts": ["sim-search"],
   "apps/sim/app/api/knowledge/sim-search/personal-integrations/route.ts": ["sim-search"],
@@ -34,6 +35,9 @@
   "apps/sim/app/api/organizations/[id]/scim/mappings/route.ts": ["scim"],
   "apps/sim/app/api/organizations/[id]/scim/reconcile/route.ts": ["scim"],
   "apps/sim/app/api/organizations/[id]/scim/route.ts": ["scim"],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/icon/route.ts": [
+    "sim-search"
+  ],
   "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/on/route.ts": [
     "sim-search"
   ],
@@ -227,6 +231,7 @@
   "apps/sim/lib/organizations/member-activity/backfill.ts": ["sim-search"],
   "apps/sim/lib/people/application/use-cases.ts": ["scim (on demand)"],
   "apps/sim/lib/people/sync/runner.ts": ["scim (on demand)"],
+  "apps/sim/lib/uploads/upload-session/application.ts": ["sim-search (on demand)"],
   "apps/sim/lib/workspace-forking/application/authorized-fork-use-case.ts": [
     "workspace-forking (on demand)"
   ]

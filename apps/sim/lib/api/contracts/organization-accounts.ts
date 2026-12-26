@@ -469,6 +469,7 @@ const personalOrganizationAccountSchema = z.object({
   providerId: z.string().min(1),
   /** A source an organization added itself, whose name no catalog holds. */
   providerName: z.string().optional(),
+  providerIconUrl: z.string().nullable().optional(),
   kind: z.enum(['oauth', 'mcp']),
   status: z.enum(['active', 'needs_reauth', 'revoked']),
   organizationId: organizationIdSchema,

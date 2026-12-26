@@ -5,7 +5,7 @@ import {
   requirePrincipalSubjectUserId,
 } from '@sim/auth/principal'
 import { db, dbFor } from '@sim/db'
-import { organization, uploadSession, user } from '@sim/db/schema'
+import { organization, organizationMcpSource, uploadSession, user } from '@sim/db/schema'
 import { safeCompare } from '@sim/security/compare'
 import { sha256Hex } from '@sim/security/hash'
 import { generateSecureToken } from '@sim/security/tokens'
@@ -23,6 +23,7 @@ import { generateUniqueExecutionFileKey } from '@/lib/uploads/contexts/execution
 import { generateKnowledgeBaseFileKey } from '@/lib/uploads/contexts/knowledge-base/file-manager'
 import { assertOrganizationAttachmentControlBinding } from '@/lib/uploads/contexts/organization-assistant/binding'
 import { assertOrganizationLogoControlBinding } from '@/lib/uploads/contexts/organization-logo/binding'
+import { assertSearchSourceIconBinding } from '@/lib/uploads/contexts/search-source-icon/binding'
 import { generateWorkspaceFileKey } from '@/lib/uploads/contexts/workspace'
 import type { WorkspaceFileSecretProvenance } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { buildStorageKeySegment } from '@/lib/uploads/core/storage-key'
@@ -241,6 +242,13 @@ export type CreateUploadSessionParams = CreateUploadSessionBaseParams &
         principal: Principal
         workspaceId?: never
       }
+    | {
+        purpose: 'search_source_icon'
+        organizationId: string
+        sourceId: string
+        principal: Principal
+        workspaceId?: never
+      }
     | { purpose: 'workspace_logo' | 'mothership_attachment'; workspaceId: string }
     | {
         purpose: 'mothership_attachment'
@@ -383,6 +391,16 @@ export async function createUploadSession(
       organizationId: params.organizationId,
       expectedLogo: params.expectedLogo,
       userId: params.userId,
+      sessionId: params.principal.sessionId,
+    }
+  }
+  if (params.purpose === 'search_source_icon') {
+    if (params.principal.kind !== 'session' || params.principal.userId !== params.userId) {
+      throw new UploadSessionError('forbidden', 'Source icons require the uploading session')
+    }
+    metadata.searchSourceIcon = {
+      organizationId: params.organizationId,
+      sourceId: params.sourceId,
       sessionId: params.principal.sessionId,
     }
   }
@@ -750,6 +768,10 @@ export function assertUploadSessionAuthBinding(
   }
   if (session.purpose === 'organization_logo') {
     assertOrganizationLogoControlBinding(session, principal)
+    return
+  }
+  if (session.purpose === 'search_source_icon') {
+    assertSearchSourceIconBinding(session, principal)
     return
   }
   if (session.purpose === 'mothership_attachment' && session.workspaceId === null) {
@@ -1208,6 +1230,16 @@ export async function cleanupExpiredUploadSessions(): Promise<{
               AND ${organization.logo} = ${uploadSession.metadata}->>'organizationLogoPath'
           )
         )`,
+        /** A source's current icon is kept the same way. */
+        sql`NOT (
+          ${uploadSession.status} = 'completed'
+          AND ${uploadSession.purpose} = 'search_source_icon'
+          AND EXISTS (
+            SELECT 1 FROM ${organizationMcpSource}
+            WHERE ${organizationMcpSource.id} = ${uploadSession.metadata}->'searchSourceIcon'->>'sourceId'
+              AND ${organizationMcpSource.iconUrl} = ${uploadSession.metadata}->>'searchSourceIconPath'
+          )
+        )`,
         /** Keep private images while both their uploader and organization exist. */
         sql`NOT (
           ${uploadSession.status} = 'completed'
@@ -1244,6 +1276,7 @@ export async function cleanupExpiredUploadSessions(): Promise<{
         claimed.status === 'aborted' ||
         claimed.status === 'expired' ||
         claimed.purpose === 'organization_logo' ||
+        claimed.purpose === 'search_source_icon' ||
         (claimed.purpose === 'mothership_attachment' && claimed.workspaceId === null)
       ) {
         await deleteOwnedFinalObject(claimed)
@@ -1561,6 +1594,14 @@ function validateFile(params: CreateUploadSessionParams): void {
       'Organization logos must be image files with an organizationId'
     )
   }
+  if (
+    params.purpose === 'search_source_icon' &&
+    (!params.organizationId.trim() ||
+      !params.sourceId.trim() ||
+      !isImageFileType(params.contentType))
+  ) {
+    throw new UploadSessionError('validation', 'Source icons must be image files')
+  }
   const organizationAttachment =
     params.purpose === 'mothership_attachment' && 'organizationId' in params
   if (
@@ -1579,6 +1620,7 @@ function validateFile(params: CreateUploadSessionParams): void {
     params.purpose !== 'profile_picture' &&
     params.purpose !== 'project_file' &&
     params.purpose !== 'organization_logo' &&
+    params.purpose !== 'search_source_icon' &&
     !organizationAttachment &&
     !params.workspaceId?.trim()
   ) {
@@ -1602,7 +1644,8 @@ function maximumFileSize(purpose: UploadSessionPurpose): number {
   if (
     purpose === 'profile_picture' ||
     purpose === 'workspace_logo' ||
-    purpose === 'organization_logo'
+    purpose === 'organization_logo' ||
+    purpose === 'search_source_icon'
   ) {
     return UPLOAD_SESSION_ASSET_MAX_BYTES
   }
@@ -1629,7 +1672,8 @@ function isPrincipalBoundUploadPurpose(purpose: UploadSessionPurpose): boolean {
     purpose === 'table_import' ||
     purpose === 'knowledge_import' ||
     purpose === 'mothership_attachment' ||
-    purpose === 'organization_logo'
+    purpose === 'organization_logo' ||
+    purpose === 'search_source_icon'
   )
 }
 
@@ -1672,6 +1716,11 @@ function resolveUploadStorage(
       return {
         storageContext: 'organization-logos',
         finalKey: `organization-logos/${params.organizationId}/${buildStorageKeySegment(`${id}-`, params.fileName)}`,
+      }
+    case 'search_source_icon':
+      return {
+        storageContext: 'organization-logos',
+        finalKey: `organization-logos/${params.organizationId}/sources/${params.sourceId}/${buildStorageKeySegment(`${id}-`, params.fileName)}`,
       }
     case 'workspace_logo':
       return {

@@ -64,6 +64,9 @@ export interface InternalUploadSessionControlInput extends UploadSessionControlI
   partNumbers?: number[]
 }
 
+/** Loaded on use, because only an organization with Sim Search uploads a source icon. */
+const loadCustomSourceIcon = () => import('@/ee/sim-search/application/custom-source-icon')
+
 /** Creates a workspace-file session after current principal authorization. */
 async function createWorkspaceFileUploadSession(
   principal: Principal,
@@ -94,6 +97,10 @@ export async function createInternalPurposeUploadSession(
   if (body.purpose === 'organization_logo') {
     return createOrganizationLogoUpload(principal, { ...body, localOrigin: requestOrigin(request) })
   }
+  if (body.purpose === 'search_source_icon') {
+    const { createCustomSourceIconUpload } = await loadCustomSourceIcon()
+    return createCustomSourceIconUpload(principal, { ...body, localOrigin: requestOrigin(request) })
+  }
   if (body.purpose === 'mothership_attachment' && body.organizationId) {
     return createOrganizationAssistantAttachment(principal, {
       ...body,
@@ -115,7 +122,11 @@ async function loadAuthorizedInternalUploadSession(
     uploadToken: input.uploadToken,
     userId: principalUserId(principal),
   })
-  if (session.purpose === 'workspace_file' || session.purpose === 'organization_logo')
+  if (
+    session.purpose === 'workspace_file' ||
+    session.purpose === 'organization_logo' ||
+    session.purpose === 'search_source_icon'
+  )
     assertUploadSessionAuthBinding(session, principal)
   if (session.purpose === 'mothership_attachment' && session.workspaceId === null) {
     assertUploadSessionAuthBinding(session, principal)
@@ -133,6 +144,8 @@ export async function issueInternalUploadPartUrls(
     await reauthorizeWorkspaceUploadPurpose(principal, session, fileOperations.uploadParts)
   } else if (session.purpose === 'organization_logo') {
     await authorizeOrganizationLogoControl(principal, session)
+  } else if (session.purpose === 'search_source_icon') {
+    await (await loadCustomSourceIcon()).authorizeCustomSourceIconControl(principal, session)
   } else if (session.purpose === 'mothership_attachment' && session.workspaceId === null) {
     await authorizeOrganizationAttachmentControl(principal, session)
   } else {
@@ -156,6 +169,8 @@ export async function abortInternalUploadSession(
     await reauthorizeWorkspaceUploadPurpose(principal, session, fileOperations.uploadCancel)
   } else if (session.purpose === 'organization_logo') {
     await authorizeOrganizationLogoControl(principal, session)
+  } else if (session.purpose === 'search_source_icon') {
+    await (await loadCustomSourceIcon()).authorizeCustomSourceIconControl(principal, session)
   } else if (session.purpose === 'mothership_attachment' && session.workspaceId === null) {
     await authorizeOrganizationAttachmentControl(principal, session)
   } else {
@@ -179,6 +194,8 @@ export async function completeInternalUploadSession(
       await reauthorizeWorkspaceUploadPurpose(principal, claimed, fileOperations.uploadComplete)
     } else if (claimed.purpose === 'organization_logo') {
       await authorizeOrganizationLogoControl(principal, claimed)
+    } else if (claimed.purpose === 'search_source_icon') {
+      await (await loadCustomSourceIcon()).authorizeCustomSourceIconControl(principal, claimed)
     } else if (claimed.purpose === 'mothership_attachment' && claimed.workspaceId === null) {
       await authorizeOrganizationAttachmentControl(principal, claimed)
     } else {

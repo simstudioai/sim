@@ -3,15 +3,12 @@
 import { ChipInput, ChipLink, ChipSelect, ChipSwitch, Info, toast } from '@sim/emcn'
 import { ArrowLeft, Search } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
-import { McpIcon } from '@/components/icons'
 import type {
   AssistantToolPermissionsResponse,
   UpdateAssistantToolPermissionsBody,
 } from '@/lib/api/contracts/assistant-actions'
-import {
-  CUSTOM_MCP_CONNECTOR_ID,
-  CUSTOM_MCP_SOURCE_PREFIX,
-} from '@/lib/credential-groups/managed-mcp-connectors'
+import { getCustomSourceIcon } from '@/lib/credential-groups/custom-source-icon'
+import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { integrationViewParsers } from '@/app/o/[organizationId]/integrations/search-params'
@@ -85,8 +82,12 @@ export function AccountToolPermissionsContent({
   const data = query.data
   const display = !data
     ? undefined
-    : data.account.providerId.startsWith(CUSTOM_MCP_SOURCE_PREFIX)
-      ? { detailTitle: 'Custom MCP server', blockType: CUSTOM_MCP_CONNECTOR_ID, icon: McpIcon }
+    : data.account.customSource
+      ? {
+          detailTitle: data.account.customSource.name,
+          blockType: CUSTOM_MCP_CONNECTOR_ID,
+          icon: getCustomSourceIcon(data.account.customSource.iconUrl),
+        }
       : resolveCredentialDisplay({ ...data.account, type: 'managed_oauth' })
   const save = (change: UpdateAssistantToolPermissionsBody['change']) => {
     if (!data || update.isPending) return

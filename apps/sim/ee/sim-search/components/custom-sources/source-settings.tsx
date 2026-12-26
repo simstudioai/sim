@@ -16,6 +16,7 @@ import { SettingsField } from '@/app/workspace/[workspaceId]/settings/components
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { CustomSourceConnectionModal } from '@/ee/sim-search/components/custom-sources/connection-modal'
 import { RemoveCustomSourceModal } from '@/ee/sim-search/components/custom-sources/remove-modal'
+import { CustomSourceIconSection } from '@/ee/sim-search/components/custom-sources/source-icon'
 import { CUSTOM_SOURCE_STATUS_LABELS } from '@/ee/sim-search/components/custom-sources/source-row'
 import { CustomSourceTools } from '@/ee/sim-search/components/custom-sources/source-tools'
 import {
@@ -141,6 +142,7 @@ export function CustomSourceSettings({ sourceId }: CustomSourceSettingsProps) {
           {account?.status === 'active' && source.tools.length === 0 && (
             <SettingsEmptyState variant='inline'>This server lists no tools</SettingsEmptyState>
           )}
+          <CustomSourceIconSection organizationId={organization.id} source={source} />
           <SettingsSection
             label='Connection'
             action={<Chip onClick={() => setDialog('connection')}>Edit</Chip>}

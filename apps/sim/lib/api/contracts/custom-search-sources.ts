@@ -47,6 +47,7 @@ const sourceSummarySchema = z.object({
   sourceId: idSchema,
   serverId: idSchema,
   name: z.string(),
+  iconUrl: z.string().nullable(),
   status: sourceStatusSchema,
   /** The viewer's own connection. */
   account: accountSchema.nullable(),
@@ -129,6 +130,13 @@ export const updateCustomSourceContract = defineRouteContract({
 export const removeCustomSourceContract = defineRouteContract({
   method: 'DELETE',
   path: '/api/organizations/[id]/search/custom-sources/[sourceId]',
+  params: sourceParamsSchema,
+  response: { mode: 'json', schema: successSchema },
+})
+
+export const removeCustomSourceIconContract = defineRouteContract({
+  method: 'DELETE',
+  path: '/api/organizations/[id]/search/custom-sources/[sourceId]/icon',
   params: sourceParamsSchema,
   response: { mode: 'json', schema: successSchema },
 })

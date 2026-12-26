@@ -16,6 +16,7 @@ import {
   organizationMcpTool,
   organizationSearchIntegration,
   outboxEvent,
+  uploadSession,
   user,
 } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
@@ -36,6 +37,12 @@ import { completeCredentialGroupMcpOAuth } from '@/lib/credential-groups/mcp-oau
 import { consumeCredentialGroupMcpOAuthAttempt } from '@/lib/credential-groups/mcp-oauth-state'
 import { customMcpOutboxHandlers } from '@/lib/custom-mcp/disconnect'
 import { CUSTOM_MCP_DISCONNECT_EVENT } from '@/lib/custom-mcp/disconnect-event'
+import { cleanupExpiredUploadSessions } from '@/lib/uploads/upload-session/service'
+import {
+  createCustomSourceIconUpload,
+  finalizeCustomSourceIconUpload,
+  removeOrganizationCustomSourceIcon,
+} from '@/ee/sim-search/application/custom-source-icon'
 import {
   createOrganizationCustomSource,
   getOrganizationCustomSource,
@@ -47,6 +54,22 @@ import {
   sortOrganizationCustomSourceTools,
   updateOrganizationCustomSource,
 } from '@/ee/sim-search/application/custom-sources'
+
+/** Stands in for file storage, which no test here reaches. */
+const storage = vi.hoisted(() => ({ head: vi.fn(), remove: vi.fn() }))
+vi.mock('@/lib/uploads/upload-session/cleanup', () => ({
+  maybeCleanupLocalUploadArtifacts: async () => ({ scanned: 0, removed: 0 }),
+}))
+vi.mock('@/lib/uploads/upload-session/provider', async (original) => ({
+  ...(await original<typeof import('@/lib/uploads/upload-session/provider')>()),
+  createPutProviderTransfer: async () => ({
+    method: 'put',
+    url: 'http://localhost/upload',
+    headers: {},
+  }),
+  headProviderObject: storage.head,
+  deleteProviderObjectVersion: storage.remove,
+}))
 
 /** The plan checks read billing, which a self-hosted test database does not have. */
 vi.mock('@/lib/credential-groups/scoped-availability', () => ({
@@ -703,5 +726,96 @@ describe('disconnecting and removing', () => {
         .where(eq(organizationSearchIntegration.organizationId, ids.organization))
     ).toEqual([])
     await create()
+  })
+})
+
+describe('the icon', () => {
+  const request = { headers: new Headers() }
+  async function startUpload(sourceId: string, principal = as(ids.owner)) {
+    const session = await createCustomSourceIconUpload(principal, {
+      ...input(sourceId),
+      name: 'icon.png',
+      contentType: 'image/png',
+      size: 100,
+      localOrigin: 'http://localhost',
+    })
+    await db
+      .update(uploadSession)
+      .set({ status: 'finalizing' })
+      .where(eq(uploadSession.id, session.id))
+    return { session, finish: () => finalizeCustomSourceIconUpload(principal, session, request) }
+  }
+  /** Runs the upload cleanup as if every upload had finished eight days ago. */
+  async function cleanUpLater() {
+    await db
+      .update(uploadSession)
+      .set({ status: 'completed', completedAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) })
+      .where(eq(uploadSession.userId, ids.owner))
+    storage.remove.mockClear()
+    await cleanupExpiredUploadSessions()
+    return storage.remove.mock.calls.map(([object]) => object.key)
+  }
+
+  beforeEach(() => {
+    storage.head.mockImplementation(async ({ key }: { key: string }) => {
+      const [session] = await db.select().from(uploadSession).where(eq(uploadSession.finalKey, key))
+      return (
+        session && {
+          size: session.fileSize,
+          contentType: session.contentType,
+          uploadId: session.id,
+          version: 'v1',
+        }
+      )
+    })
+  })
+
+  it('can be changed only by an admin, in the session that started the upload', async () => {
+    const { sourceId } = await create()
+    await expect(startUpload(sourceId, as(ids.person))).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(
+      removeOrganizationCustomSourceIcon.execute({
+        principal: as(ids.person),
+        input: input(sourceId),
+      })
+    ).rejects.toMatchObject({ code: 'forbidden' })
+    const principal = as(ids.admin)
+    const { session, finish } = await startUpload(sourceId, principal)
+    await expect(
+      finalizeCustomSourceIconUpload(as(ids.admin), session, request)
+    ).rejects.toMatchObject({ code: 'not_found' })
+    await db.update(member).set({ role: 'member' }).where(eq(member.userId, ids.admin))
+    await expect(finish()).rejects.toMatchObject({ code: 'forbidden' })
+    expect((await read(sourceId)).iconUrl).toBeNull()
+  })
+
+  it('stays the newest one when an older upload is retried, and only old files are deleted', async () => {
+    const { sourceId } = await create()
+    const first = await startUpload(sourceId)
+    await first.finish()
+    const second = await startUpload(sourceId)
+    const { value } = await second.finish()
+    await first.finish()
+    expect((await read(sourceId)).iconUrl).toBe(value.path)
+    expect(await cleanUpLater()).toEqual([first.session.finalKey])
+
+    await removeOrganizationCustomSource.execute({
+      principal: as(ids.owner),
+      input: input(sourceId),
+    })
+    expect(await cleanUpLater()).toEqual([second.session.finalKey])
+  })
+
+  it('goes back to the default when removed, and its file is deleted', async () => {
+    const { sourceId } = await create()
+    const { session, finish } = await startUpload(sourceId)
+    await finish()
+    await removeOrganizationCustomSourceIcon.execute({
+      principal: as(ids.owner),
+      input: input(sourceId),
+    })
+    await finish()
+    expect((await read(sourceId)).iconUrl).toBeNull()
+    expect(await cleanUpLater()).toEqual([session.finalKey])
   })
 })

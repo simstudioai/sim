@@ -72,6 +72,15 @@ export const createInternalFileUploadBodySchema = z.discriminatedUnion('purpose'
     .strict(),
   z
     .object({
+      purpose: z.literal('search_source_icon'),
+      ...internalFileUploadBaseShape,
+      size: z.number().int().min(1).max(MAX_ASSET_FILE_SIZE),
+      organizationId: organizationIdSchema,
+      sourceId: z.string().min(1).max(128),
+    })
+    .strict(),
+  z
+    .object({
       purpose: z.literal('mothership_attachment'),
       requestMode: z.enum(['agent', 'assistant', 'plan']).optional(),
       ...internalFileUploadBaseShape,
@@ -178,6 +187,14 @@ export const internalFileUploadSessionSchema = z.discriminatedUnion('purpose', [
     .object({
       ...internalFileUploadSessionBaseShape,
       purpose: z.literal('organization_logo'),
+      size: z.number().int().positive(),
+      result: internalUploadedAssetSchema.nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      ...internalFileUploadSessionBaseShape,
+      purpose: z.literal('search_source_icon'),
       size: z.number().int().positive(),
       result: internalUploadedAssetSchema.nullable(),
     })

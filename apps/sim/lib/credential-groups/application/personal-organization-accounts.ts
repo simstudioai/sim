@@ -7,6 +7,7 @@ import {
   credentialGroupEnrollment,
   mcpServers,
   organization,
+  organizationMcpSource,
 } from '@sim/db/schema'
 import { and, asc, eq, gt, inArray, isNotNull } from 'drizzle-orm'
 import { defineOperation } from '@/lib/core/application'
@@ -83,6 +84,7 @@ function ownAccounts(
       mcpProvider: mcpServers.managedConnectorId,
       mcpServerId: credential.mcpServerId,
       mcpServerName: mcpServers.name,
+      sourceIconUrl: organizationMcpSource.iconUrl,
     })
     .from(credential)
     .innerJoin(
@@ -92,6 +94,7 @@ function ownAccounts(
     .innerJoin(credentialGroup, eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId))
     .innerJoin(organization, eq(organization.id, credentialGroup.organizationId))
     .leftJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
+    .leftJoin(organizationMcpSource, eq(organizationMcpSource.mcpServerId, mcpServers.id))
     .where(
       and(
         eq(credentialGroupEnrollment.userId, userId),
@@ -127,7 +130,7 @@ export const listPersonalOrganizationAccounts = defineAuthorizedCredentialUserUs
           displayName: row.displayName,
           providerId,
           ...(row.mcpProvider === CUSTOM_MCP_CONNECTOR_ID && row.mcpServerName
-            ? { providerName: row.mcpServerName }
+            ? { providerName: row.mcpServerName, providerIconUrl: row.sourceIconUrl }
             : {}),
           kind: row.type === 'managed_mcp' ? ('mcp' as const) : ('oauth' as const),
           status: row.status,

@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { ChipLink } from '@sim/emcn'
-import { McpIcon } from '@/components/icons'
 import type { CustomSourceSummary } from '@/lib/api/contracts/custom-search-sources'
+import { getCustomSourceIcon } from '@/lib/credential-groups/custom-source-icon'
 import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { IntegrationTile } from '@/app/workspace/[workspaceId]/integrations/components/integrations-showcase'
@@ -28,7 +28,12 @@ export function CustomSourceRow({ organizationId, source }: CustomSourceRowProps
     <>
       <SettingsResourceRow
         iconVariant='custom'
-        icon={<IntegrationTile blockType={CUSTOM_MCP_CONNECTOR_ID} icon={McpIcon} />}
+        icon={
+          <IntegrationTile
+            blockType={CUSTOM_MCP_CONNECTOR_ID}
+            icon={getCustomSourceIcon(source.iconUrl)}
+          />
+        }
         title={source.name}
         description={CUSTOM_SOURCE_STATUS_LABELS[source.status]}
         trailing={

@@ -73,6 +73,12 @@ export const customSourceOperations = {
     principalKinds: ['session'],
     capability: 'integrations.manage',
   }),
+  setIcon: defineOrganizationOperation({
+    id: 'custom_search_sources.set_icon',
+    minimumRole: 'admin',
+    principalKinds: ['session'],
+    capability: 'integrations.manage',
+  }),
   setOn: defineOrganizationOperation({
     id: 'custom_search_sources.set_on',
     minimumRole: 'admin',
@@ -99,7 +105,10 @@ interface Execution<I> {
 }
 
 /** Audited against the connected accounts, which hold the source's sign-in and people's grants. */
-const audit = (source: { groupId: string | null; name: string }, description: string) =>
+export const auditCustomSource = (
+  source: { groupId: string | null; name: string },
+  description: string
+) =>
   source.groupId
     ? { resourceId: source.groupId, resourceName: 'Connected accounts', description }
     : null
@@ -131,7 +140,7 @@ export const createOrganizationCustomSource = defineOrganizationAccountsUseCase(
     context,
   }: Execution<OrganizationInput & CustomSourceConnectionInput>) =>
     createCustomSource(context.organizationId, context.userId, connection),
-  projectAudit: (source) => audit(source, `Added the custom source ${source.name}`),
+  projectAudit: (source) => auditCustomSource(source, `Added the custom source ${source.name}`),
 })
 
 export const getOrganizationCustomSource = defineOrganizationAccountsUseCase({
@@ -147,6 +156,7 @@ export const getOrganizationCustomSource = defineOrganizationAccountsUseCase({
         sourceId: source.id,
         serverId: source.serverId,
         name: source.name,
+        iconUrl: source.iconUrl,
         status: source.status,
         url: source.url ?? '',
         authorizationServer: source.authorizationServer ?? '',
@@ -169,7 +179,7 @@ export const updateOrganizationCustomSource = defineOrganizationAccountsUseCase(
   }: Execution<SourceInput & CustomSourceConnectionInput & { configVersion: number }>) =>
     updateCustomSource(context.organizationId, sourceId, connection),
   projectAudit: (source) =>
-    audit(
+    auditCustomSource(
       source,
       source.reconnect
         ? `Changed how the custom source ${source.name} connects, so everyone reconnects`
@@ -248,7 +258,10 @@ export const sortOrganizationCustomSourceTools = defineOrganizationAccountsUseCa
     })),
   projectAudit: (result) =>
     result.changed > 0
-      ? audit(result, `Changed ${result.changed} tools of the custom source ${result.name}`)
+      ? auditCustomSource(
+          result,
+          `Changed ${result.changed} tools of the custom source ${result.name}`
+        )
       : null,
 })
 
@@ -278,7 +291,10 @@ export const setOrganizationCustomSourceOn = defineOrganizationAccountsUseCase({
     }),
   projectAudit: (result) =>
     result.changed
-      ? audit(result, `Turned the custom source ${result.name} ${result.on ? 'on' : 'off'}`)
+      ? auditCustomSource(
+          result,
+          `Turned the custom source ${result.name} ${result.on ? 'on' : 'off'}`
+        )
       : null,
 })
 
@@ -286,7 +302,7 @@ export const removeOrganizationCustomSource = defineOrganizationAccountsUseCase(
   operation: customSourceOperations.remove,
   execute: ({ input, context }: Execution<SourceInput>) =>
     removeCustomSource(context.organizationId, input.sourceId),
-  projectAudit: (source) => audit(source, `Removed the custom source ${source.name}`),
+  projectAudit: (source) => auditCustomSource(source, `Removed the custom source ${source.name}`),
   afterSuccess: ({ result }) =>
     evictReconfiguredMcpServers({
       resetMcpServerIds: [result.serverId],

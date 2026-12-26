@@ -1,9 +1,9 @@
 import type { ComponentType } from 'react'
-import { McpIcon } from '@/components/icons'
 import type { CustomSourceSummary } from '@/lib/api/contracts/custom-search-sources'
 import type { SearchIntegrationStatus } from '@/lib/api/contracts/knowledge/search-integrations'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
+import { getCustomSourceIcon } from '@/lib/credential-groups/custom-source-icon'
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
 import {
   CUSTOM_MCP_CONNECTOR_ID,
@@ -81,14 +81,14 @@ type MemberIntegrationAccount =
 export function customSourceEntries(sources: CustomSourceSummary[]): MemberIntegration[] {
   return sources
     .filter((source) => source.status === 'on' || source.account)
-    .map(({ sourceId, serverId, name, status, account }) => {
+    .map(({ sourceId, serverId, name, iconUrl, status, account }) => {
       const ready = status === 'on'
       const accountIds = ready && account ? [account.credentialId] : []
       return {
         id: `custom:${sourceId}`,
         provider: CUSTOM_MCP_CONNECTOR_ID,
         name,
-        icon: McpIcon,
+        icon: getCustomSourceIcon(iconUrl),
         accounts: account ? [account] : [],
         ready,
         description: ready

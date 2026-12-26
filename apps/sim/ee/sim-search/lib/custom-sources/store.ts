@@ -62,6 +62,7 @@ function sourceRows(organizationId: string, executor: DbOrTx, sourceId?: string)
       oauthClientId: mcpServers.oauthClientId,
       oauthClientSecret: mcpServers.oauthClientSecret,
       oauthConfigVersion: mcpServers.oauthConfigVersion,
+      iconUrl: organizationMcpSource.iconUrl,
       authorizationServer: organizationMcpSource.authorizationServer,
       setupCompletedAt: organizationMcpSource.setupCompletedAt,
       lastToolRevision: organizationMcpSource.lastToolRevision,
@@ -377,6 +378,11 @@ export function removeCustomSource(organizationId: string, sourceId: string) {
       .update(mcpServers)
       .set({ enabled: false, deletedAt: now, updatedAt: now })
       .where(eq(mcpServers.id, source.serverId))
+    /** Lets the upload cleanup delete the file. */
+    await tx
+      .update(organizationMcpSource)
+      .set({ iconUrl: null, updatedAt: now })
+      .where(eq(organizationMcpSource.id, sourceId))
     await tx
       .delete(organizationSearchIntegration)
       .where(
@@ -431,6 +437,7 @@ export async function listCustomSources(organizationId: string, userId: string) 
       sourceId: source.id,
       serverId: source.serverId,
       name: source.name,
+      iconUrl: source.iconUrl,
       status: customSourceStatus(source),
       account: account
         ? {

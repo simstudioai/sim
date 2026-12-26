@@ -54,6 +54,7 @@ export async function loadCustomMcpToolSettings(
       providerId: customMcpSourceKey(loaded.sourceId),
       status: loaded.status,
       active: loaded.sourceOn && loaded.connected,
+      customSource: { name: loaded.sourceName, iconUrl: loaded.sourceIconUrl },
     },
     tools,
     toolsVersion: sha256Hex(
