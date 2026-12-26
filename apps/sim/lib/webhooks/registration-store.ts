@@ -10,7 +10,11 @@ import { isPlainRecord, toRecord } from '@sim/utils/object'
 import type { DbOrTx } from '@sim/workflow-persistence/types'
 import { and, eq, exists, gt, inArray, isNull, lt, lte, notExists, sql } from 'drizzle-orm'
 import { claimWebhookPath, WebhookPathClaimConflictError } from '@/lib/webhooks/path-claims'
-import { projectDesiredWebhookProviderConfig } from '@/lib/webhooks/provider-subscriptions'
+import { mergedProviderConfigSql } from '@/lib/webhooks/provider-config-merge'
+import {
+  getReplacedSubscriptionSecrets,
+  projectDesiredWebhookProviderConfig,
+} from '@/lib/webhooks/provider-subscriptions'
 import {
   fingerprintDesiredWebhookRegistration,
   normalizeWebhookRegistrationPath,
@@ -19,6 +23,7 @@ import {
   fingerprintMatches,
   planWebhookRegistrationReconciliation,
 } from '@/lib/webhooks/registration-reconciliation'
+import type { ReplacedRegistration } from '@/lib/webhooks/replaced-registration'
 import { findConflictingWebhookPathOwner } from '@/lib/webhooks/utils.server'
 import { normalizedStringify } from '@/lib/workflows/comparison/normalize'
 import type { DeploymentOperationStatus } from '@/lib/workflows/deployment-lifecycle'
@@ -519,7 +524,9 @@ export async function checkpointWebhookCandidate(input: {
 }
 
 /**
- * Atomically promotes prepared candidates, repoints reused rows, and retires superseded rows.
+ * Atomically promotes prepared candidates, repoints reused rows, and retires superseded rows. A
+ * promoted row keeps the signing secret of the one it replaces for a short time, so events the old
+ * subscription already sent are still accepted (`replaced-registration`).
  *
  * This is designed to be passed directly to a v2 deployment operation's activation transaction.
  */
@@ -559,6 +566,30 @@ export async function activateWebhookRegistrations(
   if (newerRows.length > 0) throw new StaleWebhookRegistrationOperationError()
 
   /**
+   * Only rows of the version this operation replaces: after an undeploy there is none, although its
+   * rows stay active until their cleanup runs.
+   */
+  const replacedRows = await tx
+    .select()
+    .from(webhook)
+    .where(
+      and(
+        eq(webhook.workflowId, fence.workflowId),
+        eq(webhook.registrationStatus, 'active'),
+        eq(webhook.isActive, true),
+        isNull(webhook.archivedAt),
+        lt(webhook.registrationGeneration, fence.generation),
+        inArray(
+          webhook.deploymentVersionId,
+          tx
+            .select({ id: workflowDeploymentOperation.previousActiveVersionId })
+            .from(workflowDeploymentOperation)
+            .where(eq(workflowDeploymentOperation.id, fence.operationId))
+        )
+      )
+    )
+
+  /**
    * Retire (generation < fence) and repoint (generation = fence) touch
    * disjoint subsets of the active rows, so they fold into one statement.
    * Promotion of candidates stays a SEPARATE statement below: promoting a
@@ -587,7 +618,7 @@ export async function activateWebhookRegistrations(
       )
     )
 
-  await tx
+  const promotedRows = await tx
     .update(webhook)
     .set({
       registrationStatus: 'active',
@@ -603,6 +634,47 @@ export async function activateWebhookRegistrations(
         eq(webhook.registrationGeneration, fence.generation)
       )
     )
+    .returning()
+
+  /** A reused row was itself a replacement once; this deploy ended that, so its old secret goes. */
+  await tx
+    .update(webhook)
+    .set({ providerConfig: mergedProviderConfigSql({ previousSubscription: undefined }) })
+    .where(
+      and(
+        eq(webhook.workflowId, fence.workflowId),
+        eq(webhook.registrationStatus, 'active'),
+        eq(webhook.registrationGeneration, fence.generation),
+        // Only entries written below: cleanup still needs the older kind, which has no generation.
+        sql`${webhook.providerConfig} #> '{previousSubscription,generation}' IS NOT NULL`
+      )
+    )
+
+  for (const replaced of replacedRows) {
+    const successor = promotedRows.find(
+      (row) =>
+        row.blockId === replaced.blockId &&
+        row.provider === replaced.provider &&
+        row.path === replaced.path
+    )
+    if (!successor?.provider) continue
+    const secrets = getReplacedSubscriptionSecrets(
+      successor.provider,
+      rowProviderConfig(replaced),
+      rowProviderConfig(successor)
+    )
+    if (!secrets) continue
+    const previousSubscription: ReplacedRegistration = {
+      webhookId: replaced.id,
+      generation: fence.generation,
+      replacedAt: now.getTime(),
+      providerConfig: secrets,
+    }
+    await tx
+      .update(webhook)
+      .set({ providerConfig: mergedProviderConfigSql({ previousSubscription }) })
+      .where(eq(webhook.id, successor.id))
+  }
 }
 
 /** Lists retired rows only while the supplied activation is still the current generation. */

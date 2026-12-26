@@ -197,6 +197,23 @@ export interface WebhookProviderHandler {
   extractIdempotencyId?(body: unknown): string | null
 
   /**
+   * Lets events a subscription already sent still run for a few minutes after a redeploy replaces
+   * it. Omit it when nothing in the body shows that two subscriptions sent the same event.
+   */
+  subscriptionHandover?: {
+    /**
+     * The settings that decide whose events the subscription receives, such as the project or the
+     * account. The replaced subscription's events are refused once any of them changes.
+     */
+    scopeFields: readonly string[]
+    /**
+     * An id both subscriptions' copies of one event share, and no other event has. An id that also
+     * matches another event would make a delivery look like a copy and drop it.
+     */
+    getEventId(body: unknown): string | null
+  }
+
+  /**
    * Deliveries carry no identifier unless the user configures one (e.g. a generic webhook's
    * idempotency field), so a delivery without a header or body id is expected, not anomalous.
    */

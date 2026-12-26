@@ -167,11 +167,11 @@ describe('activateWebhookRegistrations', () => {
   })
 
   it('retires older actives, repoints reused rows, and promotes candidates atomically', async () => {
-    const { tx, updates } = createTx([[{ id: 'workflow-1' }], [], []])
+    const { tx, updates } = createTx([[{ id: 'workflow-1' }], [], [], [], []])
 
     await activateWebhookRegistrations(tx, FENCE)
 
-    expect(updates).toHaveLength(2)
+    expect(updates).toHaveLength(3)
     /**
      * Retire + repoint fold into one generation-conditional statement over
      * the active rows: every mutated column is a CASE keyed on the fence
@@ -375,7 +375,7 @@ describe('redeploys racing within seconds', () => {
       })
     )
 
-    const activation = createTx([[{ id: 'workflow-1' }], [], []])
+    const activation = createTx([[{ id: 'workflow-1' }], [], [], [], []])
     await activateWebhookRegistrations(activation.tx, NEXT_FENCE)
 
     expect(activation.updates[1].payload).toEqual(

@@ -336,6 +336,7 @@ vi.mock('@/lib/webhooks/processor', () => ({
       }
     }
   ),
+  verifyReplacedRegistration: vi.fn().mockResolvedValue(null),
   verifyProviderAuth: vi
     .fn()
     .mockImplementation(
