@@ -440,7 +440,7 @@ const WorkflowContent = React.memo(
 
     const { blocks, edges, lastSaved } = currentWorkflow
     const workflowMetadata = workflows[workflowIdParam]
-    useRecordTitle(workflowMetadata?.name)
+    useRecordTitle(embedded ? undefined : workflowMetadata?.name)
     const workflowRowLocked = !!workflowMetadata?.locked
     const workflowFolderLocked = isFolderOrAncestorLocked(workflowMetadata?.folderId, folders)
 

@@ -3,12 +3,14 @@
 import { Badge, cn, type ComboboxOption, EmptyLine, toast } from '@sim/emcn'
 import { Download } from '@sim/emcn/icons'
 import { formatDateTime } from '@sim/utils/formatting'
+import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { UsageLogPeriod } from '@/lib/api/contracts/user'
 import { formatApportionedCreditCost, formatCreditsLabel } from '@/lib/billing/credits/conversion'
@@ -30,7 +32,12 @@ const PERIOD_OPTIONS: ComboboxOption[] = [
   { value: 'custom', label: 'Custom range' },
 ]
 
-export function CreditUsageView() {
+interface CreditUsageViewProps {
+  backHref?: string
+}
+
+export function CreditUsageView({ backHref = '/account/settings/billing' }: CreditUsageViewProps) {
+  const router = useRouter()
   const [{ period, startDate, endDate }, setFilters] = useQueryStates(
     creditUsageParsers,
     creditUsageUrlKeys
@@ -82,6 +89,7 @@ export function CreditUsageView() {
 
   return (
     <SettingsPanel
+      back={{ onSelect: () => leaveToSettingsPage(router, backHref) }}
       actions={[
         {
           label: 'Export',
