@@ -31,6 +31,10 @@ import {
 } from '@/lib/api/contracts/v2/workflows'
 import { createWorkspaceFileContract } from '@/lib/api/contracts/workspace-files'
 import { getCredentialGroupProviderId } from '@/lib/credential-groups/providers'
+import {
+  getChatResourceSelectionId,
+  type MothershipResource,
+} from '@/lib/mothership/resources/types'
 import { nKeysBetween } from '@/lib/table/order-key'
 import { LIGHT_MODE_SEGMENTS } from '@/app/_shell/providers/theme-provider'
 import { TABLE_LIST_STALE_TIME } from '@/hooks/queries/utils/table-keys'
@@ -72,7 +76,14 @@ import { requestOnOwnConnection } from '@/scripts/e2e-api-request'
  * sidebar's menus and collapsed rail, more dialogs, the auth pages past sign-in, and the deployed
  * chat and invite on a phone. Captures are named `<area>-<page>-<state>-<theme>-<width>`.
  *
- * VISUAL_TOUR_E2E_BUDGET_MS (default 11 minutes, 10 for the stress tour) bounds the tour; pages past
+ * It also opens the chat resource panel in Home chat and organization chat with each kind of tab
+ * (workflow, table, every file viewer, knowledge base, folder, log, test), expanded, closed, its +
+ * menu, loading, failed, missing records, a record out of reach and long titles, at 1440, at
+ * 1024 (too narrow to split) and on a phone; the deployed chat with its owner's logo, each sign-in
+ * gate and switched off; the deploy dialog's tabs and the editor panel's other tabs; the sidebar's
+ * and each list's row menus; and the pages only a link or another app opens, wherever they land.
+ *
+ * VISUAL_TOUR_E2E_BUDGET_MS (default 16 minutes, 10 for the stress tour) bounds the tour; pages past
  * it are skipped, which fails the run for a required page.
  *
  * VISUAL_TOUR_E2E_SUITE=stress runs the stress tour instead: the core pages at 390, 768 and 2560 px,
@@ -115,7 +126,7 @@ const artifactDirectory = `${reportPath}.artifacts`
 const suite = process.env.VISUAL_TOUR_E2E_SUITE ?? 'pages'
 assert(suite === 'pages' || suite === 'stress', 'VISUAL_TOUR_E2E_SUITE must be pages or stress')
 const budgetMs = Number(
-  process.env.VISUAL_TOUR_E2E_BUDGET_MS ?? (suite === 'stress' ? 10 : 11) * 60_000
+  process.env.VISUAL_TOUR_E2E_BUDGET_MS ?? (suite === 'stress' ? 10 : 16) * 60_000
 )
 assert(Number.isFinite(budgetMs) && budgetMs > 0, 'VISUAL_TOUR_E2E_BUDGET_MS must be positive')
 const deadline = Date.now() + budgetMs
@@ -175,6 +186,28 @@ const credentialGroupPublicId = generateId()
 const CUSTOM_BLOCK_NAME = 'Enrich account'
 const publicChatIdentifier = `visual-tour-${generateId()}`
 const publicChatWelcome = 'Hi, I can answer questions about Northwind orders.'
+/** The deployed chat's other faces: an owner's logo, each sign-in gate, and switched off. */
+const deployedChatIdentifiers = {
+  branded: `${publicChatIdentifier}-branded`,
+  password: `${publicChatIdentifier}-password`,
+  email: `${publicChatIdentifier}-email`,
+  sso: `${publicChatIdentifier}-sso`,
+  off: `${publicChatIdentifier}-off`,
+} as const
+/**
+ * Chats whose resource panel the pages tour opens: one tab of every kind, long titles, records
+ * that no longer exist, and an organization chat over the workspace's records.
+ */
+const resourceChatIds = {
+  every: generateId(),
+  longTitles: generateId(),
+  missing: generateId(),
+  organization: generateId(),
+}
+/** A workflow folder holding one workflow, for the panel's folder tab and the sidebar's folder row. */
+const workflowFolderId = generateId()
+const WORKFLOW_FOLDER_NAME = 'Finance automations'
+const FOLDER_WORKFLOW_NAME = 'Quarterly close'
 const fileShareToken = generateShortId()
 /** A plain-text file the pages tour opens in the source editor, set once seeding creates it. */
 let textFileId: string | undefined
@@ -191,8 +224,11 @@ const inviterId = generateId()
 const invitationToken = generateShortId()
 /** The shared markdown file, uploaded through the app in {@link seedThroughApp}. */
 let sharedFileId: string | undefined
-/** A PDF, a Word document and an image the pages tour opens in their viewers, set once seeded. */
-const viewerFileIds: Partial<Record<'pdf' | 'docx' | 'image', string>> = {}
+/**
+ * A PDF, a Word document and an image the pages tour opens in their viewers, and a CSV and a
+ * source file its chat panel opens, set once seeded.
+ */
+const viewerFileIds: Partial<Record<'pdf' | 'docx' | 'image' | 'csv' | 'code', string>> = {}
 /** The text every seeded document carries, so Find has something to match. */
 const VIEWER_FIND_TEXT = 'renewal'
 /** The workflow test the pages tour opens, created through the app in {@link seedThroughApp}. */
@@ -1774,6 +1810,27 @@ async function seedPublicPages(tx: postgres.TransactionSql, ownerEmail: string) 
   await tx`insert into chat (id, workflow_id, user_id, identifier, title, customizations)
     values (${generateId()}, ${workflowIds[0]}, ${ownerId}, ${publicChatIdentifier}, 'Northwind support',
       ${tx.json({ welcomeMessage: publicChatWelcome })})`
+  // The gates render before any password or code is checked, so they need none stored.
+  for (const [identifier, authType, active, customizations] of [
+    [
+      deployedChatIdentifiers.branded,
+      'public',
+      true,
+      {
+        welcomeMessage: publicChatWelcome,
+        headerText: 'Northwind order help',
+        imageUrl: '/brandbook/logo/large.png',
+      },
+    ],
+    [deployedChatIdentifiers.password, 'password', true, {}],
+    [deployedChatIdentifiers.email, 'email', true, {}],
+    [deployedChatIdentifiers.sso, 'sso', true, {}],
+    [deployedChatIdentifiers.off, 'public', false, {}],
+  ] as const) {
+    await tx`insert into chat (id, workflow_id, user_id, identifier, title, customizations, auth_type, allowed_emails, is_active)
+      values (${generateId()}, ${workflowIds[0]}, ${ownerId}, ${identifier}, 'Northwind support',
+        ${tx.json(customizations)}, ${authType}, ${tx.json(authType === 'public' ? [] : [`@${fixtureDomain}`])}, ${active})`
+  }
   const contextId = 'approval'
   await tx`insert into paused_executions (id, workflow_id, execution_id, execution_snapshot, pause_points, total_pause_count)
     values (${generateId()}, ${workflowIds[0]}, ${pausedExecutionId}, ${tx.json({})},
@@ -2308,6 +2365,8 @@ async function seedThroughApp(cookie: string): Promise<string | undefined> {
           'image/png',
           () => readFile(resolve('public/brandbook/logo/large.png')),
         ],
+        ['csv', 'renewals.csv', 'text/csv', () => Buffer.from(RENEWALS_CSV)],
+        ['code', 'route-ticket.ts', 'text/plain', () => Buffer.from(ROUTE_TICKET_SOURCE)],
       ] as const
       for (const [kind, name, contentType, bytes] of viewerFiles) {
         try {
@@ -2395,6 +2454,13 @@ async function seedThroughApp(cookie: string): Promise<string | undefined> {
     } catch (error) {
       seedingNotes.push(`editor workflow: ${truncate(getErrorMessage(error), 500)}`)
     }
+    if (suite === 'pages') {
+      try {
+        await seedResourceChats(editorWorkflowId)
+      } catch (error) {
+        seedingNotes.push(`resource chats: ${truncate(getErrorMessage(error), 500)}`)
+      }
+    }
 
     // Every settings section the signed-in owner can open, as their sidebars link them.
     for (const [path, prefix, into] of suite === 'stress'
@@ -2424,6 +2490,223 @@ async function seedThroughApp(cookie: string): Promise<string | undefined> {
     await context.close()
   }
   return editorWorkflowId
+}
+
+const RENEWALS_CSV = [
+  'Account,Seats,Renews',
+  'Acme Corporation,120,2027-01-31',
+  'Globex,45,2027-03-15',
+  'Initech,8,2027-06-30',
+].join('\n')
+const ROUTE_TICKET_SOURCE = [
+  'export function routeTicket(priority: number): string {',
+  "  return priority > 3 ? 'escalations' : 'support'",
+  '}',
+  '',
+].join('\n')
+
+/** A chat's two seeded turns, the question and the long answer {@link chatReady} waits for. */
+async function insertSeededTurns(tx: postgres.TransactionSql, chatId: string) {
+  for (const [seq, role, content] of [
+    [1, 'user', 'Where does the launch stand, and what is still at risk?'],
+    [2, 'assistant', LONG_ANSWER],
+  ] as const) {
+    const messageId = generateId()
+    await tx`insert into copilot_messages (id, chat_id, message_id, role, content, seq)
+      values (${generateId()}, ${chatId}, ${messageId}, ${role},
+        ${tx.json({ id: messageId, role, content, timestamp: new Date().toISOString() })}, ${seq})`
+  }
+}
+
+/** A chat resource panel tab, with what its content shows once loaded. */
+interface PanelTab {
+  kind: string
+  resource: MothershipResource
+  /** The tab's content has loaded, inside the panel. */
+  loaded?: (panel: Locator) => Promise<void>
+}
+
+const visibleIn = (locator: Locator) => expect(locator.first()).toBeVisible({ timeout: 60_000 })
+
+/**
+ * One tab of every kind a workspace chat's panel opens, over the seeded records: the workflow,
+ * a table, each file viewer (markdown, PDF, Word, image, CSV, source and plain text), a knowledge
+ * base, a workflow folder, a run's log and a workflow test. A record seeding missed has no tab.
+ */
+function everyKindTabs(editorWorkflowId: string | undefined, workspace?: string): PanelTab[] {
+  const scope = workspace ? { workspaceId: workspace } : {}
+  const file = (kind: string, id: string | undefined, title: string, loaded: PanelTab['loaded']) =>
+    id ? [{ kind, resource: { type: 'file' as const, id, title, ...scope }, loaded }] : []
+  return [
+    ...(editorWorkflowId
+      ? [
+          {
+            kind: 'workflow',
+            resource: {
+              type: 'workflow' as const,
+              id: editorWorkflowId,
+              title: 'Support triage',
+              ...scope,
+            },
+            loaded: (panel: Locator) =>
+              visibleIn(panel.locator('.react-flow__node').filter({ hasText: 'Score ticket' })),
+          },
+        ]
+      : []),
+    {
+      kind: 'table',
+      resource: { type: 'table', id: tableIds[0], title: 'Customer accounts', ...scope },
+      loaded: (panel) => visibleIn(panel.getByText('Acme Corporation')),
+    },
+    ...file('file-markdown', sharedFileId, 'launch-brief.md', (panel) =>
+      visibleIn(panel.getByText(MARKDOWN_SAMPLE_END))
+    ),
+    ...file('file-pdf', viewerFileIds.pdf, 'renewal-terms.pdf', (panel) =>
+      visibleIn(panel.locator('[data-page]'))
+    ),
+    ...file('file-docx', viewerFileIds.docx, 'renewal-terms.docx', (panel) =>
+      visibleIn(panel.locator('[data-page]'))
+    ),
+    ...file('file-image', viewerFileIds.image, 'brand-logo.png', (panel) =>
+      visibleIn(panel.getByRole('img', { name: 'brand-logo.png' }))
+    ),
+    ...file('file-csv', viewerFileIds.csv, 'renewals.csv', (panel) =>
+      visibleIn(panel.getByText('Globex'))
+    ),
+    ...file('file-code', viewerFileIds.code, 'route-ticket.ts', (panel) =>
+      visibleIn(panel.getByText(/routeTicket/))
+    ),
+    ...file('file-text', textFileId, textFileName, (panel) =>
+      visibleIn(panel.getByText('Wednesday: 50%'))
+    ),
+    {
+      kind: 'knowledge-base',
+      resource: {
+        type: 'knowledgebase',
+        id: taggedKnowledgeBaseId,
+        title: 'Support playbook',
+        ...scope,
+      },
+      loaded: (panel) => visibleIn(panel.getByText('refund-policy')),
+    },
+    {
+      kind: 'folder',
+      resource: { type: 'folder', id: workflowFolderId, title: WORKFLOW_FOLDER_NAME, ...scope },
+      loaded: (panel) => visibleIn(panel.getByText(FOLDER_WORKFLOW_NAME)),
+    },
+    {
+      kind: 'log',
+      resource: {
+        type: 'log',
+        id: tracedExecutionId,
+        executionId: tracedExecutionId,
+        title: 'Customer onboarding run',
+        ...scope,
+      },
+      loaded: (panel) => visibleIn(panel.getByText('Customer onboarding')),
+    },
+    {
+      kind: 'test',
+      resource: { type: 'test', id: WORKFLOW_TEST_NAME, title: WORKFLOW_TEST_TITLE, ...scope },
+    },
+  ]
+}
+
+/** Tabs whose records are gone: each kind's "not found" in the panel. */
+function missingTabs(): PanelTab[] {
+  const gone = (text: string) => (panel: Locator) => visibleIn(panel.getByText(text))
+  return [
+    {
+      kind: 'workflow',
+      resource: {
+        type: 'workflow',
+        id: generateIdFor('missing-workflow'),
+        title: 'Retired intake',
+      },
+      loaded: gone('Workflow not found'),
+    },
+    {
+      kind: 'file',
+      resource: { type: 'file', id: generateIdFor('missing-file'), title: 'old-contract.pdf' },
+      loaded: gone('File not found'),
+    },
+    {
+      kind: 'folder',
+      resource: { type: 'folder', id: generateIdFor('missing-folder'), title: 'Old automations' },
+      loaded: gone('Folder not found'),
+    },
+    {
+      kind: 'log',
+      resource: {
+        type: 'log',
+        id: generateIdFor('missing-log'),
+        executionId: generateIdFor('missing-log'),
+        title: 'Deleted run',
+      },
+      loaded: gone('Log not found'),
+    },
+  ]
+}
+
+/** One stable id per name, so seeding and the steps agree on a missing record's id. */
+const missingIds = new Map<string, string>()
+function generateIdFor(name: string) {
+  const id = missingIds.get(name) ?? generateId()
+  missingIds.set(name, id)
+  return id
+}
+
+/** The organization chat's tabs: workspace records it reaches, and one in a workspace it cannot. */
+function organizationTabs(editorWorkflowId: string | undefined): PanelTab[] {
+  const reached = everyKindTabs(editorWorkflowId, workspaceId).filter((tab) =>
+    ['workflow', 'table', 'file-markdown', 'knowledge-base'].includes(tab.kind)
+  )
+  return [
+    ...reached,
+    {
+      kind: 'no-access',
+      resource: {
+        type: 'table',
+        id: generateIdFor('no-access-table'),
+        title: 'Partner pipeline',
+        workspaceId: emptyWorkspaceId,
+      },
+      loaded: (panel) => visibleIn(panel.getByText(/unavailable/)),
+    },
+  ]
+}
+
+/**
+ * The panel chats, with a workflow folder for the folder tab: run after {@link seedThroughApp}
+ * has created the files and the editor workflow their tabs point at.
+ */
+async function seedResourceChats(editorWorkflowId: string | undefined) {
+  const resources = (tabs: PanelTab[]) => tabs.map((tab) => tab.resource)
+  await sql.begin(async (tx) => {
+    await tx`insert into folder (id, resource_type, name, user_id, workspace_id)
+      values (${workflowFolderId}, 'workflow', ${WORKFLOW_FOLDER_NAME}, ${ownerId}, ${workspaceId})`
+    await tx`insert into workflow (id, user_id, workspace_id, folder_id, name, last_synced, created_at, updated_at)
+      values (${generateId()}, ${ownerId}, ${workspaceId}, ${workflowFolderId}, ${FOLDER_WORKFLOW_NAME}, now(), now(), now())`
+    const longTitles: MothershipResource[] = [
+      { type: 'table', id: tableIds[1], title: LONG_NAME },
+      { type: 'workflow', id: workflowIds[2], title: LONG_NAME },
+      { type: 'table', id: tableIds[0], title: ONE_WORD },
+    ]
+    for (const [id, title, tabs] of [
+      [resourceChatIds.every, 'Launch records', resources(everyKindTabs(editorWorkflowId))],
+      [resourceChatIds.longTitles, LONG_NAME, longTitles],
+      [resourceChatIds.missing, 'Cleanup review', resources(missingTabs())],
+    ] as const) {
+      await tx`insert into copilot_chats (id, user_id, workspace_id, type, title, resources)
+        values (${id}, ${ownerId}, ${workspaceId}, 'mothership', ${title}, ${JSON.stringify(tabs)}::jsonb)`
+      await insertSeededTurns(tx, id)
+    }
+    await tx`insert into copilot_chats (id, user_id, organization_id, type, title, config, resources)
+      values (${resourceChatIds.organization}, ${ownerId}, ${organizationId}, 'mothership',
+        'Launch records review', ${tx.json({ conversationMode: 'agent' })},
+        ${JSON.stringify(resources(organizationTabs(editorWorkflowId)))}::jsonb)`
+    await insertSeededTurns(tx, resourceChatIds.organization)
+  })
 }
 
 /** Settings sections from the catalog, so one the sidebar hides is still tried and reported. */
@@ -2607,6 +2890,29 @@ function workflowEditorSteps(editorWorkflowId: string | undefined): {
           .click()
         await expect(page.getByRole('dialog').filter({ visible: true }).first()).toBeVisible()
       }),
+      ...(['API', 'MCP', 'Chat'] as const).map((tab) =>
+        step(
+          `workflow-editor-deploy-${tab.toLowerCase()}`,
+          async (page) => {
+            await panel(page)
+              .getByRole('button', { name: /^(Deploy|Update|Live)$/ })
+              .click()
+            const dialog = page.getByRole('dialog', { name: 'Workflow deployment' })
+            await expect(dialog).toBeVisible()
+            await dialog.getByRole('radio', { name: tab, exact: true }).click()
+            await expect(dialog.getByRole('radio', { name: tab, exact: true })).toBeChecked()
+          },
+          { optional: true }
+        )
+      ),
+      step(
+        'workflow-editor-actions-menu',
+        async (page) => {
+          await panel(page).getByRole('button', { name: 'Workflow actions', exact: true }).click()
+          await menuOpen(page)
+        },
+        { optional: true }
+      ),
       // Late: a run writes a log the other lanes' Logs captures could pick up.
       step(
         'workflow-editor-terminal',
@@ -2624,6 +2930,25 @@ function workflowEditorSteps(editorWorkflowId: string | undefined): {
         await panel(page).getByRole('button', { name: 'Open test chat', exact: true }).click()
         await expect(page.getByRole('dialog', { name: 'Chat', exact: true })).toBeVisible()
       }),
+      // Last: the panel keeps its chosen tab for the steps after it in the same browser.
+      step(
+        'workflow-editor-toolbar',
+        async (page) => {
+          await panel(page).getByRole('radio', { name: 'Toolbar', exact: true }).click()
+          await expect(
+            panel(page).getByRole('radio', { name: 'Toolbar', exact: true })
+          ).toBeChecked()
+        },
+        { optional: true }
+      ),
+      step(
+        'workflow-editor-copilot',
+        async (page) => {
+          await panel(page).getByRole('radio', { name: 'Chat', exact: true }).click()
+          await expect(panel(page).getByRole('radio', { name: 'Chat', exact: true })).toBeChecked()
+        },
+        { optional: true }
+      ),
     ],
     phone: [
       {
@@ -3476,6 +3801,53 @@ function buildSteps(editorWorkflowId: string | undefined) {
         state: 'data',
         path: `${org}/settings/usage/events`,
       },
+      ...(
+        [
+          ['workflow', `a[href="${ws}/w/${workflowIds[0]}"]`, 'Customer onboarding'],
+          ['chat', `a[href="${ws}/chat/${workspaceChatId}"]`, 'Launch readiness summary'],
+        ] as const
+      ).map(([kind, row, name]) => ({
+        area: 'state',
+        page: `menu-sidebar-${kind}`,
+        path: `${ws}/home`,
+        ready: composerReady,
+        act: async (page: Page) => {
+          // The row reveals its ⋯ on hover, as a pointer user sees it.
+          await page.locator(SIDEBAR).locator(row).first().hover()
+          await sidebarButton(page, `Actions for ${name}`).click()
+          await menuOpen(page)
+        },
+      })),
+      {
+        area: 'state',
+        page: 'menu-sidebar-folder',
+        path: `${ws}/home`,
+        ready: composerReady,
+        act: async (page) => {
+          await sidebarButton(page, new RegExp(`^${WORKFLOW_FOLDER_NAME} folder`)).hover()
+          await sidebarButton(page, `Actions for ${WORKFLOW_FOLDER_NAME}`).click()
+          await menuOpen(page)
+        },
+      },
+      ...(
+        [
+          ['tables', `${ws}/tables`, 'Customer accounts'],
+          ['knowledge', `${ws}/knowledge`, 'Product handbook'],
+          ['documents', `${ws}/knowledge/${taggedKnowledgeBaseId}`, 'refund-policy.md'],
+          ['files', `${ws}/files`, 'Contracts'],
+          ['logs', `${ws}/logs`, 'Customer onboarding'],
+          ['skills', `${ws}/skills`, SKILL_NAME],
+          ['people', `${org}/people`, 'Jordan Lee'],
+          ['meetings', `${org}/meetings`, 'Launch review'],
+          ['links', `${org}/links`, 'roadmap'],
+        ] as const
+      ).map(([list, path, content]) => ({
+        area: 'state',
+        page: `row-menu-${list}`,
+        path,
+        ready: shows(content),
+        act: rightClickFirstRow,
+      })),
       // The owner connected Drive through this link, so it says so and writes nothing.
       {
         area: 'public',
@@ -3604,6 +3976,24 @@ function buildSteps(editorWorkflowId: string | undefined) {
     ...selectionSteps().filter((step) => step.page === 'files-selection'),
   ]
 
+  /** The deployed chat with its owner's logo, behind each sign-in gate, and switched off. */
+  const deployedChatSteps: Step[] = (
+    [
+      ['chat-branded', deployedChatIdentifiers.branded, publicChatWelcome],
+      ['chat-password', deployedChatIdentifiers.password, 'Password required'],
+      ['chat-email', deployedChatIdentifiers.email, 'Email verification'],
+      ['chat-sso', deployedChatIdentifiers.sso, undefined],
+      ['chat-unavailable', deployedChatIdentifiers.off, undefined],
+    ] as const
+  ).map(([page, identifier, text]) => ({
+    area: 'public',
+    page,
+    path: `/chat/${identifier}`,
+    signedOut: true,
+    optional: true,
+    ready: text ? shows(text) : undefined,
+  }))
+
   const signedOut: Step[] = [
     { area: 'auth', page: 'sign-in', path: '/login', signedOut: true },
     { area: 'auth', page: 'sign-up', path: '/signup', signedOut: true },
@@ -3613,7 +4003,6 @@ function buildSteps(editorWorkflowId: string | undefined) {
       path: `/chat/${publicChatIdentifier}`,
       signedOut: true,
       ready: shows(publicChatWelcome),
-      act: pinGitHubStars,
     },
     {
       area: 'public',
@@ -3627,7 +4016,6 @@ function buildSteps(editorWorkflowId: string | undefined) {
         await page.keyboard.press('Enter')
         await shows(MARKDOWN_SAMPLE_END)(page)
         await assertProseGap(page, MARKDOWN_SAMPLE_PARAGRAPHS, 12)
-        await pinGitHubStars(page)
       },
     },
     {
@@ -3638,6 +4026,7 @@ function buildSteps(editorWorkflowId: string | undefined) {
       ready: shows(MARKDOWN_SAMPLE_END),
       act: (page) => assertProseGap(page, MARKDOWN_SAMPLE_PARAGRAPHS, 16),
     },
+    ...deployedChatSteps,
   ]
 
   /** The settings only Sim Desktop offers, in a lane that opens every page as the desktop app. */
@@ -3697,13 +4086,18 @@ function buildSteps(editorWorkflowId: string | undefined) {
 
   return {
     pages: [...inState('data', [...workspace, ...organization]), ...states, ...errors],
+    panel: panelSteps(editorWorkflowId),
+    elsewhere: elsewhereSteps(),
     settings: inState('data', [...settings, ...organizationSettings]),
     records: [...records, ...coverage],
     collapsed,
     auth,
     /** The deployed chat and the invite on a phone: the first signed out, the second signed in. */
     phone: {
-      signedOut: signedOut.filter((step) => step.area === 'public' && step.page === 'chat'),
+      signedOut: signedOut.filter(
+        (step) =>
+          step.area === 'public' && ['chat', 'chat-branded', 'chat-password'].includes(step.page)
+      ),
       signedIn: standalone.filter((step) => step.page === 'invite'),
     },
     empty: emptySteps(),
@@ -3834,6 +4228,306 @@ function fileSteps(fileId: string): Step[] {
   ]
 }
 
+/** The chat's resource panel, open or closed. */
+function resourcePanel(page: Page) {
+  return page.locator('[data-mothership-panel]')
+}
+
+/** The closed panel's opener in the chat header, marked when the agent touched a resource. */
+function panelOpener(page: Page) {
+  return page.getByRole('button', { name: /^Open panel/ })
+}
+
+/** Where a chat opens with `tab` selected in its panel. */
+function panelPath(base: string, tab: PanelTab) {
+  return `${base}?resource=${encodeURIComponent(getChatResourceSelectionId(tab.resource))}`
+}
+
+/** The chat's turns have rendered, its panel shows `tab` selected, and the tab's content loaded. */
+function panelTabReady(tab: PanelTab) {
+  return async (page: Page) => {
+    await chatReady(page)
+    const panel = resourcePanel(page)
+    await expect(panel).toBeVisible({ timeout: 60_000 })
+    await expect(panel.getByRole('tab', { name: tab.resource.title }).first()).toHaveAttribute(
+      'aria-selected',
+      'true',
+      { timeout: 60_000 }
+    )
+    await tab.loaded?.(panel)
+  }
+}
+
+/** The panel takes the whole chat area: wider than any half of it. */
+async function panelFillsChat(page: Page, atLeast: number) {
+  await expect
+    .poll(async () => (await resourcePanel(page).boundingBox())?.width ?? 0, {
+      message: 'the panel never took the whole chat area',
+    })
+    .toBeGreaterThan(atLeast)
+}
+
+/**
+ * The chat resource panel, in Home chat and organization chat: each kind of tab open (the
+ * workflow, a table, every file viewer, a knowledge base, a folder, a log, a test), expanded to
+ * the whole chat and closed, its + menu, loading, a failed load, records that no longer exist, a
+ * record the viewer cannot reach, long titles, and Home before a chat with the empty panel. At
+ * 1024 px the chat area is too narrow to split, so the panel opens whole; on a phone it covers the
+ * chat. Optional until a CI run has captured each.
+ */
+function panelSteps(editorWorkflowId: string | undefined): {
+  wide: Step[]
+  narrow: Step[]
+  phone: Step[]
+} {
+  const every = everyKindTabs(editorWorkflowId)
+  const table = every.find((tab) => tab.kind === 'table')
+  assert(table, 'Every panel chat has the table tab')
+  const everyChat = `${ws}/chat/${resourceChatIds.every}`
+  const missingChat = `${ws}/chat/${resourceChatIds.missing}`
+  const organizationChat = `${org}/chat/${resourceChatIds.organization}`
+  const organization = organizationTabs(editorWorkflowId)
+  const organizationTable = organization.find((tab) => tab.kind === 'table')
+  assert(organizationTable, 'The organization panel chat has the table tab')
+  const menuOpen = (page: Page) =>
+    expect(page.getByRole('menu').filter({ visible: true }).first()).toBeVisible()
+  const closedReady = async (page: Page) => {
+    await chatReady(page)
+    await expect(panelOpener(page)).toBeVisible()
+  }
+  const openWhole = async (page: Page) => {
+    await panelOpener(page).click()
+    await expect(resourcePanel(page)).toBeVisible()
+    await panelFillsChat(page, page.viewportSize()?.width === 390 ? 380 : 700)
+  }
+  const wide: Step[] = [
+    ...every.map((tab) => ({
+      area: 'workspace',
+      page: `chat-panel-${tab.kind}`,
+      state: 'data',
+      path: panelPath(everyChat, tab),
+      ready: panelTabReady(tab),
+    })),
+    {
+      area: 'workspace',
+      page: 'chat-panel-table',
+      state: 'expanded',
+      path: panelPath(everyChat, table),
+      ready: panelTabReady(table),
+      act: async (page) => {
+        await resourcePanel(page).getByRole('button', { name: 'Expand panel', exact: true }).click()
+        await panelFillsChat(page, 900)
+      },
+    },
+    {
+      area: 'workspace',
+      page: 'chat-panel-table',
+      state: 'closed',
+      path: panelPath(everyChat, table),
+      ready: panelTabReady(table),
+      act: async (page) => {
+        await resourcePanel(page).getByRole('button', { name: 'Close panel', exact: true }).click()
+        await expect(panelOpener(page)).toBeVisible()
+        await expect(resourcePanel(page)).toBeHidden()
+      },
+    },
+    {
+      area: 'workspace',
+      page: 'chat-panel-add-resource',
+      state: 'data',
+      path: panelPath(everyChat, table),
+      ready: panelTabReady(table),
+      act: async (page) => {
+        await resourcePanel(page).getByRole('button', { name: 'Add resource', exact: true }).click()
+        await menuOpen(page)
+      },
+    },
+    {
+      area: 'workspace',
+      page: 'chat-panel-open-hover',
+      state: 'data',
+      path: panelPath(everyChat, table),
+      ready: panelTabReady(table),
+      act: async (page) => {
+        const open = resourcePanel(page).getByRole('link', { name: /^Open / })
+        await open
+          .or(resourcePanel(page).getByRole('button', { name: /^Open / }))
+          .first()
+          .hover()
+      },
+    },
+    {
+      area: 'workspace',
+      page: 'chat-panel-table',
+      state: 'loading',
+      path: panelPath(everyChat, table),
+      setup: stalled(READS.tableRows),
+      loading: true,
+      ready: async (page) => {
+        await chatReady(page)
+        await expect(resourcePanel(page)).toBeVisible({ timeout: 60_000 })
+        await stalledRequestPending(page)
+      },
+    },
+    {
+      area: 'workspace',
+      page: 'chat-panel-table',
+      state: 'error',
+      path: panelPath(everyChat, table),
+      setup: failing(READS.tableRows),
+      expectedServerErrors: serverErrorsOn(READS.tableRows),
+      ready: async (page) => {
+        await chatReady(page)
+        await expect(resourcePanel(page)).toBeVisible({ timeout: 60_000 })
+        await visibleIn(page.getByText(/Couldn't load/))
+      },
+    },
+    ...missingTabs().map((tab) => ({
+      area: 'workspace',
+      page: `chat-panel-${tab.kind}`,
+      state: 'not-found',
+      path: panelPath(missingChat, tab),
+      ready: panelTabReady(tab),
+    })),
+    {
+      area: 'workspace',
+      page: 'chat-panel',
+      state: 'long-titles',
+      path: `${ws}/chat/${resourceChatIds.longTitles}`,
+      ready: async (page) => {
+        await chatReady(page)
+        await expect(resourcePanel(page)).toBeVisible({ timeout: 60_000 })
+        await visibleIn(resourcePanel(page).getByText('Acme Corporation'))
+      },
+    },
+    {
+      area: 'workspace',
+      page: 'home-panel',
+      state: 'empty',
+      path: `${ws}/home`,
+      ready: composerReady,
+      act: async (page) => {
+        await panelOpener(page).click()
+        await visibleIn(resourcePanel(page).getByText('No resource open'))
+      },
+    },
+    {
+      area: 'workspace',
+      page: 'home-panel-add-resource',
+      state: 'empty',
+      path: `${ws}/home`,
+      ready: composerReady,
+      act: async (page) => {
+        await panelOpener(page).click()
+        await resourcePanel(page).getByRole('button', { name: 'Add resource', exact: true }).click()
+        await menuOpen(page)
+      },
+    },
+    ...organization.map((tab) => ({
+      area: 'org',
+      page: `chat-panel-${tab.kind}`,
+      state: 'data',
+      path: panelPath(organizationChat, tab),
+      ready: panelTabReady(tab),
+    })),
+    {
+      area: 'org',
+      page: 'chat-panel-table',
+      state: 'expanded',
+      path: panelPath(organizationChat, organizationTable),
+      ready: panelTabReady(organizationTable),
+      act: async (page) => {
+        await resourcePanel(page).getByRole('button', { name: 'Expand panel', exact: true }).click()
+        await panelFillsChat(page, 900)
+      },
+    },
+  ]
+  const narrowSteps = (area: string, base: string, tab: PanelTab): Step[] => [
+    {
+      area,
+      page: 'chat-panel-table',
+      state: 'closed',
+      path: panelPath(base, tab),
+      ready: closedReady,
+    },
+    {
+      area,
+      page: 'chat-panel-table',
+      state: 'open',
+      path: panelPath(base, tab),
+      ready: closedReady,
+      act: async (page) => {
+        await openWhole(page)
+        await tab.loaded?.(resourcePanel(page))
+      },
+    },
+  ]
+  return {
+    wide: wide.map((step) => ({ ...step, optional: true })),
+    narrow: [
+      ...narrowSteps('workspace', everyChat, table),
+      ...narrowSteps('org', organizationChat, organizationTable),
+    ].map((step) => ({ ...step, optional: true })),
+    phone: narrowSteps('workspace', everyChat, table).map((step) => ({ ...step, optional: true })),
+  }
+}
+
+/**
+ * Pages only a link, a redirect or another app opens, captured wherever each lands: optional,
+ * since several redirect away or answer only with the right handoff parameters.
+ */
+function elsewhereSteps(): { signedIn: Step[]; signedOut: Step[] } {
+  const signedIn: [string, string][] = [
+    ['root-home', '/home'],
+    ['root-organization', '/o'],
+    ['root-workspace', '/workspace'],
+    ['workspace-root', ws],
+    ['workflows-root', `${ws}/w`],
+    ['changelog', `${ws}/changelog`],
+    ['dashboards', `${ws}/dashboards`],
+    ['knowledge-review', `${ws}/knowledge/review`],
+    ['workspace-access-requests', `${ws}/access-requests`],
+    ['organization-access-requests', `${org}/access-requests`],
+    ['access-requests', '/access-requests'],
+    ['organization-root', org],
+    ['organization-search', `${org}/search?q=Launch%20readiness`],
+    ['organization-settings-secrets', `${org}/settings/integrations/secrets`],
+    ['account-credit-usage', '/account/settings/billing/credit-usage'],
+    ['workspace-credit-usage', `${ws}/settings/billing/credit-usage`],
+    ['selfhost-settings', '/selfhost/settings'],
+    ['sim-link-missing', '/sim/visual-tour-missing'],
+    ['cli-auth', '/cli/auth'],
+    ['desktop-auth', '/desktop/auth'],
+    ['desktop-connect', '/desktop/connect'],
+    ['extension', '/extension'],
+    ['extension-create-link', '/extension/create-link'],
+    ['credential-connected', '/oauth/credential-connected?result=connected'],
+    ['credential-groups-complete', '/credential-groups/complete'],
+    ...(sharedFileId
+      ? ([['file-view', `${ws}/files/${sharedFileId}/view`]] as [string, string][])
+      : []),
+  ]
+  const signedOut: [string, string][] = [
+    ['sso', '/sso'],
+    ['verify', '/verify'],
+    ['oauth-error', '/oauth-error'],
+    ['unsubscribe', '/unsubscribe'],
+    ['desktop-done', '/desktop/done'],
+  ]
+  const step = ([page, path]: [string, string]): Step => ({
+    area: 'route',
+    page,
+    path,
+    bare: true,
+    landAnywhere: true,
+    optional: true,
+  })
+  return {
+    signedIn: signedIn.map(step),
+    signedOut: signedOut.map((entry) => ({ ...step(entry), area: 'auth', signedOut: true })),
+  }
+}
+
 /**
  * Scrolls the page's tallest scrolling region `fraction` of the way down, to show its fades. The
  * sidebar is skipped: with the stress fixture's chats and workflows it outgrows the page. A
@@ -3891,20 +4585,6 @@ function answerDeployedChat(page: Page) {
       contentType: 'text/event-stream',
       body: frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(''),
     })
-  })
-}
-
-/**
- * The deployed chat's header streams in GitHub's live star count, rendered on the server where the
- * tour cannot route it, so the capture pins one count. Below 768 px the link is attached but hidden.
- */
-async function pinGitHubStars(page: Page) {
-  const link = page.locator('a[href="https://github.com/simstudioai/sim"]')
-  await expect(link).toBeAttached({ timeout: 15_000 })
-  await link.evaluate((element) => {
-    element.setAttribute('aria-label', 'GitHub repository, 28.9k stars')
-    const count = element.querySelector('span')
-    if (count) count.textContent = '28.9k'
   })
 }
 
@@ -4922,6 +5602,11 @@ async function runPagesTour(
         { lane: { theme, width: 1440, cookie: null }, steps: steps.auth },
         { lane: { theme, width: 390, cookie: null }, steps: steps.phone.signedOut },
         { lane: { theme, width: 390, cookie }, steps: steps.phone.signedIn },
+        { lane: { theme, width: 1440, cookie }, steps: steps.panel.wide },
+        { lane: { theme, width: 1024, cookie }, steps: steps.panel.narrow },
+        { lane: { theme, width: 390, cookie }, steps: steps.panel.phone },
+        { lane: { theme, width: 1440, cookie }, steps: steps.elsewhere.signedIn },
+        { lane: { theme, width: 1440, cookie: null }, steps: steps.elsewhere.signedOut },
       ]
       const queue = runs.flatMap(({ lane, steps: laneSteps }) =>
         Array.from({ length: Math.ceil(laneSteps.length / PAGES_BATCH_SIZE) }, (_, index) => ({
