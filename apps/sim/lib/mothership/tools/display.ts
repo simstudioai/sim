@@ -139,8 +139,6 @@ function splitTableTitle(name: string, args: ToolArgs): string {
             approve: 'Updating',
           } as Record<string, string>
         )[action] ?? 'Checking'
-      const custom = CUSTOM_SOURCE_TITLES[action]
-      if (custom) return custom
       return `${verb} ${subject ? `${subject} ` : ''}search ${action === 'providers' ? 'providers' : action === 'setup' ? 'setup' : 'sources'}`
     }
     case 'table_manage':

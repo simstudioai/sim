@@ -12,6 +12,7 @@ import {
 } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import type { CustomSearchProblem } from '@/lib/api/contracts/custom-search-setup'
 import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
@@ -85,7 +86,6 @@ export async function loadCustomMcpAccount(
       grantedAt: credential.grantedAt,
       revokedAt: credential.revokedAt,
       oauthConfigVersion: credential.mcpOauthConfigVersion,
-      snapshot: credential.mcpTools,
       enrollmentStatus: credentialGroupEnrollment.status,
       groupStatus: credentialGroup.status,
       serverId: mcpServers.id,
@@ -140,7 +140,6 @@ export async function loadCustomMcpAccount(
     sourceIconUrl: row.sourceIconUrl,
     oauthConfigVersion: row.oauthConfigVersion,
     grantedAt: row.grantedAt,
-    snapshot: row.snapshot ?? [],
     searchSetup: row.searchSetup,
     searchSetupRevision: row.searchSetupRevision,
     /** An organization admin may try a source's tools while setting it up. */
@@ -177,7 +176,7 @@ export async function loadSortedCustomMcpTools(
 export async function reportBrokenSearchSetup(
   sourceId: string,
   revision: number,
-  reason: 'input_rejected' | 'result_fields_missing'
+  reason: CustomSearchProblem
 ) {
   await db
     .update(organizationMcpSource)

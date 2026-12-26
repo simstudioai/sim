@@ -10,23 +10,20 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import {
-  type CustomSearchCheck,
   customSearchSetupSchema,
   type CustomSearchState,
   type CustomSearchTrial,
 } from '@/lib/api/contracts/custom-search-setup'
 import { useSaveCustomSourceSearch } from '@/ee/sim-search/hooks/custom-sources'
 
-/** What went wrong first in a trial, in the order the setup runs. */
-function trialProblem(trial: CustomSearchTrial): string | null {
-  for (const type of trial.recordTypes) {
-    const checks: (CustomSearchCheck | undefined)[] = [...type.searches, type.list, type.read]
-    const failed =
-      checks.find((check) => check?.status === 'failed') ??
-      (type.passes ? undefined : checks.find((check) => check?.status === 'unconfirmed'))
-    if (failed) return `${type.name}: ${failed.message ?? 'nothing was found'}`
-  }
-  return null
+/** Why a trial that did not pass cannot be saved: what most needs fixing in its first such type. */
+function trialProblem(trial: CustomSearchTrial): string {
+  const type = trial.recordTypes.find((entry) => !entry.passes)
+  const checks = type ? [...type.searches, ...(type.list ? [type.list] : []), type.read] : []
+  const problem = (['failed', 'unconfirmed', 'empty'] as const)
+    .map((status) => checks.find((check) => check.status === status))
+    .find(Boolean)
+  return `${type?.name ?? 'Search'}: ${problem?.message ?? 'nothing was found'}`
 }
 
 interface SearchSetupModalProps {
@@ -84,7 +81,7 @@ export function SearchSetupModal({
       {
         onSuccess: (result) => {
           if (result.saved) onClose()
-          else setProblem(trialProblem(result.trial) ?? 'These searches found nothing.')
+          else setProblem(trialProblem(result.trial))
         },
       }
     )

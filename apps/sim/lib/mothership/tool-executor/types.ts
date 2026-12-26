@@ -50,6 +50,8 @@ export interface ToolExecutionContext {
   copilotResourceAdmission?: CopilotResourceAdmission
   /** Trusted lifecycle classification stamped by the server, never from model parameters. */
   copilotInteractionMode?: 'interactive' | 'headless'
+  /** Whether this turn holds gated calls for the person's decision; absent means nothing asks. */
+  toolApprovalsEnabled?: boolean
   requestMode?: string
   assistantSearch?: WorkspaceSearchFilters
   currentAgentId?: string

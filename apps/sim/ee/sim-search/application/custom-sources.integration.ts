@@ -6,6 +6,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { db } from '@sim/db'
 import {
+  assistantToolPermission,
   copilotChats,
   credential,
   credentialGroupEnrollment,
@@ -1056,7 +1057,12 @@ describe('setting up Search', () => {
     await save(sourceId)
     const before = answer
     answer = () => ({
-      content: [{ type: 'text', text: JSON.stringify({ vendors: [{ label: 'Acme' }] }) }],
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({ vendors: [{ label: 'Acme' }, { label: 'Globex' }] }),
+        },
+      ],
     })
     expect((await find(ids.owner)).results).toEqual([])
     await expect(state(sourceId)).resolves.toMatchObject({
@@ -1076,6 +1082,136 @@ describe('setting up Search', () => {
     answer = () => ({ content: [{ type: 'text', text: '{"vendors":[]}' }] })
     expect((await find(ids.owner)).results).toEqual([])
     await expect(state(sourceId)).resolves.toMatchObject({ state: 'working' })
+  })
+
+  const answers = (...values: unknown[]) => {
+    answer = () => ({
+      content: values.map((value) => ({ type: 'text', text: JSON.stringify(value) })),
+    })
+  }
+
+  it.each([
+    ['leaves out an empty list and sends other lists', () => answers({ facets: [{ id: 'open' }] })],
+    ['sends an empty list where a record was', () => answers([])],
+    [
+      'sends one record without its link',
+      () => answers({ vendors: [{ name: 'Acme', link: null }] }),
+    ],
+    ['sends one record that leaves its link out', () => answers({ vendors: [{ name: 'Acme' }] })],
+    ['sends nothing at all', () => answers()],
+  ])('does not blame the setup when the server %s', async (_, change) => {
+    const { sourceId } = await ready()
+    await save(sourceId)
+    change()
+    expect((await find(ids.owner)).results).toEqual([])
+    await expect(state(sourceId)).resolves.toMatchObject({ state: 'working' })
+  })
+
+  it('does not blame the setup for words the tool cannot take, or a record it cannot open', async () => {
+    const { sourceId } = await ready()
+    await save(sourceId)
+    const [first] = (await find(ids.owner)).results
+    if (!first) throw new Error('Nothing found')
+    answers({ error: 'Vendor not found' })
+    await expect(open(ids.owner, first.documentId)).rejects.toBeInstanceOf(Error)
+    const short = { ...text(['name']), properties: { name: { type: 'string', maxLength: 10 } } }
+    tools = [{ ...LIST, inputSchema: short }, GET, WRITE_TOOL]
+    received = []
+    expect((await find(ids.owner, 'acme robotics and paper')).results).toEqual([])
+    expect(toolCalls()).toEqual([])
+    await expect(state(sourceId)).resolves.toMatchObject({ state: 'working' })
+
+    tools = [{ ...LIST, inputSchema: text(['title']) }, GET, WRITE_TOOL]
+    await find(ids.owner)
+    await expect(state(sourceId)).resolves.toMatchObject({
+      state: 'broken',
+      brokenReason: 'input_rejected',
+    })
+  })
+
+  it('needs fixing when the results become another shape', async () => {
+    const { sourceId } = await ready()
+    await save(sourceId)
+    answers({ vendors: { nodes: VENDORS } })
+    await find(ids.owner)
+    await expect(state(sourceId)).resolves.toMatchObject({ brokenReason: 'result_fields_missing' })
+  })
+
+  it('finds a lone record from a server that sends one text block per record', async () => {
+    const { sourceId } = await ready()
+    const before = answer
+    const perRecord = (count: number) => {
+      answer = (call) =>
+        call.name === 'list_vendors'
+          ? {
+              content: VENDORS.slice(0, count).map((vendor) => ({
+                type: 'text',
+                text: JSON.stringify({ ...vendor, labels: [{ id: 'l-1' }] }),
+              })),
+            }
+          : before(call)
+    }
+    perRecord(2)
+    const results = { hits: '', title: 'name', url: 'link' }
+    await expect(save(sourceId, withSearch({ results }))).resolves.toMatchObject({ saved: true })
+    for (const count of [2, 1, 0]) {
+      perRecord(count)
+      expect((await find(ids.owner)).results).toHaveLength(count)
+    }
+    await expect(state(sourceId)).resolves.toMatchObject({ state: 'working' })
+  })
+
+  it('saves only when every search answered and the opened record is the one found', async () => {
+    const { sourceId } = await ready()
+    const before = answer
+    const [search] = SETUP.recordTypes[0]?.searches ?? []
+    if (!search) throw new Error('No search')
+    const twice = withSearch({
+      searches: [search, { ...search, arguments: { name: 'limited {query}' } }],
+    })
+    answer = (call) =>
+      String(toRecord(call.arguments).name).startsWith('limited')
+        ? { isError: true, content: [{ type: 'text', text: 'Rate limit reached' }] }
+        : before(call)
+    const limited = await save(sourceId, twice)
+    expect(limited.saved).toBe(false)
+    expect(limited.trial.recordTypes[0]?.searches[1]?.status).toBe('unconfirmed')
+
+    answer = (call) =>
+      call.name === 'get_vendor'
+        ? { content: [{ type: 'text', text: JSON.stringify({ name: 'Initech', notes: 'Other' }) }] }
+        : before(call)
+    const read = {
+      tool: 'get_vendor',
+      arguments: { guid: '{record.guid}' },
+      title: '{record.name}',
+      url: '{record.link}',
+    }
+    const wrong = await save(sourceId, withSearch({ read }))
+    expect(wrong.trial.recordTypes[0]?.read.status).toBe('failed')
+    expect(wrong.saved).toBe(false)
+  })
+
+  it('refuses to call a tool the admin set to ask first, and still searches with it', async () => {
+    const { sourceId, serverId } = await ready()
+    const [account] = await db
+      .select({ id: credential.id })
+      .from(credential)
+      .where(eq(credential.mcpServerId, serverId))
+    if (!account) throw new Error('Not connected')
+    await db.insert(assistantToolPermission).values({
+      organizationId: ids.organization,
+      userId: ids.owner,
+      credentialId: account.id,
+      overrides: { [`custom_mcp:${sourceId}:list_vendors`]: { version: 1, policy: 'ask' } },
+    })
+    await expect(
+      callCustomSourceTool.execute({
+        principal: as(ids.owner),
+        input: { ...input(sourceId), tool: 'list_vendors', arguments: { name: 'acme' } },
+      })
+    ).rejects.toThrow('ask first')
+    await expect(save(sourceId)).resolves.toMatchObject({ saved: true })
   })
 
   it('is closed to members, and stops when an admin removes it', async () => {
@@ -1103,13 +1239,13 @@ describe('setting up Search', () => {
     await expect(state(sourceId)).resolves.toMatchObject({ state: 'none', revision: 2 })
   })
 
-  it('lets Mothership set it up for an admin, and save only while the admin is there', async () => {
+  it('lets Mothership set it up for an admin, and save only while the chat asks first', async () => {
     const { sourceId } = await ready()
     const [chat] = await db
       .insert(copilotChats)
       .values({ userId: ids.owner, organizationId: ids.organization, type: 'mothership' })
       .returning({ id: copilotChats.id })
-    const run = (args: Record<string, unknown>, mode: 'interactive' | 'headless' = 'interactive') =>
+    const run = (args: Record<string, unknown>, asks = true) =>
       organizationSearchSourcesServerTool.execute(
         args as never,
         {
@@ -1119,7 +1255,8 @@ describe('setting up Search', () => {
           chatId: chat?.id,
           toolCallId: generateId(),
           copilotToolExecution: true,
-          copilotInteractionMode: mode,
+          copilotInteractionMode: 'interactive',
+          toolApprovalsEnabled: asks,
           userIsActing: true,
           requestMode: 'agent',
         } as never
@@ -1148,7 +1285,7 @@ describe('setting up Search', () => {
       queries: ['acme'],
       expectedRevision: 0,
     }
-    await expect(run(saving, 'headless')).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(run(saving, false)).rejects.toMatchObject({ code: 'forbidden' })
     await expect(state(sourceId)).resolves.toMatchObject({ state: 'none' })
     await expect(run(saving)).resolves.toMatchObject({ saved: true, revision: 1 })
   })

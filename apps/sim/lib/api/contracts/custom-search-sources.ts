@@ -233,9 +233,7 @@ export const tryCustomSourceSearchContract = defineRouteContract({
   method: 'POST',
   path: '/api/organizations/[id]/search/custom-sources/[sourceId]/search/try',
   params: sourceParamsSchema,
-  /** Without a setup, tries the saved one. */
-  body: z
-    .object({ setup: customSearchSetupSchema.optional(), queries: customSearchQueriesSchema })
-    .strict(),
+  /** Tries the saved setup. */
+  body: z.object({ queries: customSearchQueriesSchema }).strict(),
   response: { mode: 'json', schema: customSearchTrialSchema },
 })

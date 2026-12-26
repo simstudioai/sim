@@ -33,7 +33,7 @@ export interface CustomLiveAccount {
   id: string
   provider: CustomSearchSource
   providerId: string
-  /** The source's name and the account, since nothing else names an organization's own source. */
+  /** The source's name, since the catalog has none for an organization's own source. */
   displayName: string
   type: 'custom_mcp'
   scopes: string[]
@@ -41,7 +41,6 @@ export interface CustomLiveAccount {
   customSource: {
     id: string
     name: string
-    iconUrl: string | null
     setup: CustomSearchSetup
     setupRevision: number
     /** False when the person has to sign in again. */

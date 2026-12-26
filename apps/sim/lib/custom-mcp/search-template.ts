@@ -8,21 +8,34 @@ const PLAIN_FORMATS = new Set(['date', 'epoch', 'epochms', 'doubled'])
 
 export type Lookup = (name: string) => unknown
 
-/** Reads a dotted path. Text holding JSON is read as JSON, which some servers nest in a field. */
-export function readPath(value: unknown, path: string): unknown {
-  let current = value
+function followPath(start: unknown, path: string): { value?: unknown; lacking: boolean } {
+  let value = start
   for (const key of path ? path.split('.') : []) {
-    if (typeof current === 'string') {
+    if (typeof value === 'string') {
       try {
-        current = JSON.parse(current)
+        value = JSON.parse(value)
       } catch {
-        return undefined
+        return { lacking: true }
       }
     }
-    if (Array.isArray(current)) current = /^\d+$/.test(key) ? current[Number(key)] : undefined
-    else current = isRecordLike(current) && Object.hasOwn(current, key) ? current[key] : undefined
+    if (value === undefined || value === null) return { lacking: false }
+    if (Array.isArray(value)) {
+      if (!/^\d+$/.test(key)) return { lacking: true }
+      value = value[Number(key)]
+    } else if (isRecordLike(value) && Object.hasOwn(value, key)) value = value[key]
+    else return { lacking: true }
   }
-  return current ?? undefined
+  return { value: value ?? undefined, lacking: false }
+}
+
+/** Reads a dotted path. Text holding JSON is read as JSON, which some servers nest in a field. */
+export function readPath(value: unknown, path: string): unknown {
+  return followPath(value, path).value
+}
+
+/** Whether the value has no such field at all, rather than a blank one. */
+export function lacksPath(value: unknown, path: string): boolean {
+  return followPath(value, path).lacking
 }
 
 /** Placeholders anywhere in the value, in order. */
@@ -125,6 +138,13 @@ export function fillTemplate(value: unknown, lookup: Lookup): unknown {
     return Object.keys(value).length && !entries.length ? undefined : Object.fromEntries(entries)
   }
   return value
+}
+
+/** The paths a result field reads. */
+export function fieldPaths(field: string | undefined): string[] {
+  if (!field) return []
+  const names = placeholders(field).map(({ name }) => name)
+  return names.length ? names : [field]
 }
 
 /** A result field: a path, or text built from `{path}` placeholders. */

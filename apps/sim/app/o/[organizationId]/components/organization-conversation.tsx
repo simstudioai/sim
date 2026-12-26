@@ -16,6 +16,10 @@ import {
   getMothershipAttachmentPreviewUrl,
   getMothershipAttachmentUrl,
 } from '@/lib/mothership/chat/attachment-preview'
+import {
+  MOTHERSHIP_SEND_MESSAGE_EVENT,
+  type MothershipSendMessageDetail,
+} from '@/lib/mothership/events'
 import { createSearchResource } from '@/lib/mothership/resources/search'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
@@ -356,27 +360,39 @@ function OrganizationConversationContent({
     })
   }, [active, summaryRequest, onSummaryConsumed, sendMessage])
 
+  /**
+   * A new chat sends what another page left for it. It also listens, because a send that this
+   * surface withdrew as it unmounted is handed to whichever surface has already replaced it.
+   */
   useEffect(() => {
     if (embedded || chatId) return
+    const sendHandoff = ({
+      message = '',
+      fileAttachments,
+      contexts,
+      resumeUserMessageId,
+      assistantSearch,
+    }: Partial<MothershipSendMessageDetail>) =>
+      void sendMessage(message, fileAttachments, contexts, {
+        requestMode,
+        ...(resumeUserMessageId ? { resumeUserMessageId } : {}),
+        ...(requestMode === 'assistant' ? { assistantSearchLevel } : {}),
+        ...(assistantSearch ? { assistantSearch } : {}),
+      })
+    const onSend = (event: Event) => {
+      const { detail } = event as CustomEvent<MothershipSendMessageDetail>
+      if (detail?.requestMode !== requestMode) return
+      event.preventDefault()
+      sendHandoff(detail)
+    }
+    window.addEventListener(MOTHERSHIP_SEND_MESSAGE_EVENT, onSend)
     const handoff = MothershipHandoffStorage.consume(
       { organizationId: organization.id },
       undefined,
       requestMode
     )
-    if (handoff && (handoff.message || handoff.fileAttachments?.length)) {
-      void sendMessage(handoff.message ?? '', handoff.fileAttachments, handoff.contexts, {
-        requestMode,
-        ...(handoff.resumeUserMessageId
-          ? { resumeUserMessageId: handoff.resumeUserMessageId }
-          : {}),
-        ...(requestMode === 'assistant'
-          ? {
-              assistantSearchLevel,
-            }
-          : {}),
-        ...(handoff.assistantSearch ? { assistantSearch: handoff.assistantSearch } : {}),
-      })
-    }
+    if (handoff && (handoff.message || handoff.fileAttachments?.length)) sendHandoff(handoff)
+    return () => window.removeEventListener(MOTHERSHIP_SEND_MESSAGE_EVENT, onSend)
   }, [embedded, chatId, organization.id, requestMode, sendMessage, assistantSearchLevel])
 
   const send = (

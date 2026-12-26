@@ -284,6 +284,7 @@ async function executeGatedTool(
           copilotToolExecution: context.copilotToolExecution,
           userIsActing: runHoldsGrants(context),
           copilotInteractionMode: context.copilotInteractionMode,
+          toolApprovalsEnabled: context.toolApprovalsEnabled,
           requestMode: context.requestMode,
           billingAttribution: context.billingAttribution,
           resolvedSecretTraceRegistry: context.resolvedSecretTraceRegistry,

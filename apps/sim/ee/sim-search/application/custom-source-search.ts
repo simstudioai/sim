@@ -27,10 +27,11 @@ import {
   presetSearchSetup,
   saveSearchSetup,
   trySearchSetup,
+  withServerWords,
 } from '@/ee/sim-search/lib/custom-sources/search-setup'
 import {
-  listCustomSources,
   loadCustomSource,
+  requireOwnAccount,
   withLockedCustomSource,
 } from '@/ee/sim-search/lib/custom-sources/store'
 
@@ -111,30 +112,30 @@ const DESCRIPTION_CHARACTERS = 300
 async function withOwnAccount<T>(
   { organizationId, userId }: OrganizationMembershipContext,
   sourceId: string,
-  run: (session: CustomMcpSearchSession, signal: AbortSignal) => Promise<T>
+  run: (session: CustomMcpSearchSession, signal: AbortSignal) => Promise<T>,
+  surface: 'setup' | 'setup_call' = 'setup'
 ): Promise<T> {
-  const account = (await listCustomSources(organizationId, userId)).find(
-    (source) => source.sourceId === sourceId
-  )?.account
-  if (account?.status !== 'active')
-    throw new OrchestrationError('validation', 'Connect your own account to this source first')
+  const account = await requireOwnAccount(organizationId, userId, sourceId)
   const signal = AbortSignal.timeout(TRIAL_DEADLINE_MS)
   const session = await openCustomMcpSearchSession({
     organizationId,
     userId,
     credentialId: account.credentialId,
-    surface: 'setup',
+    surface,
     signal,
     searches: 4,
   })
   try {
     return await run(session, signal)
   } catch (error) {
-    if (!(error instanceof NativeSearchError)) throw error
-    const said = error.providerMessages.filter(Boolean).join(' ')
+    if (error instanceof OrchestrationError) throw error
+    if (!(error instanceof NativeSearchError))
+      throw new OrchestrationError('unavailable', 'The source did not answer. Try again.', {
+        cause: error,
+      })
     throw new OrchestrationError(
       error.status === 'unavailable' ? 'validation' : 'unavailable',
-      said ? `${error.message} The server said: ${said}` : error.message,
+      withServerWords(error),
       { cause: error }
     )
   } finally {
@@ -211,17 +212,22 @@ export const callCustomSourceTool = defineOrganizationAccountsUseCase({
     /** Live content of the admin's own account carries no stored provenance. */
     await admitContent(principal, [])
     await loadCustomSource(context.organizationId, input.sourceId)
-    return withOwnAccount(context, input.sourceId, async (session) => {
-      const text = JSON.stringify(
-        withoutBlanks(await session.call(input.tool, input.arguments)),
-        null,
-        1
-      )
-      return {
-        result: truncateAtCodePoint(text, TOOL_RESULT_CHARACTERS, ''),
-        truncated: text.length > TOOL_RESULT_CHARACTERS,
-      }
-    })
+    return withOwnAccount(
+      context,
+      input.sourceId,
+      async (session) => {
+        const text = JSON.stringify(
+          withoutBlanks(await session.call(input.tool, input.arguments)),
+          null,
+          1
+        )
+        return {
+          result: truncateAtCodePoint(text, TOOL_RESULT_CHARACTERS, ''),
+          truncated: text.length > TOOL_RESULT_CHARACTERS,
+        }
+      },
+      'setup_call'
+    )
   },
 })
 

@@ -38,6 +38,9 @@ const textBlocks = (result: McpToolResult) =>
 /** The parsed answer. Some servers send one JSON text block per record, which reads as a list. */
 function payloadOf(result: McpToolResult): unknown {
   try {
+    /** Nothing to send is how a server that sends one block per record says it found none. */
+    if (!result.isError && result.structuredContent === undefined && result.content?.length === 0)
+      return []
     const payload = managedMcpPayload(result, 'This source')
     const blocks = result.structuredContent === undefined ? textBlocks(result) : []
     if (blocks.length < 2) return payload
@@ -72,13 +75,14 @@ function callFailure(error: unknown): unknown {
       undefined,
       'mcp_tool_unavailable'
     )
+  /** The call fit the tool's own schema, so this is about these values or the answer. */
   if (error instanceof McpError && error.code === ErrorCode.InvalidParams)
     return new NativeSearchError(
       'unavailable',
-      'The tool refused what Search sent.',
+      'The tool could not complete this call.',
       undefined,
       undefined,
-      'mcp_schema_incompatible',
+      'mcp_tool_error',
       [truncate(error.message, SERVER_MESSAGE_CHARACTERS)]
     )
   if (error instanceof McpError && error.code === ErrorCode.RequestTimeout)
@@ -94,7 +98,7 @@ export async function openCustomMcpSearchSession(input: {
   organizationId: string
   userId: string
   credentialId: string
-  surface: 'search' | 'setup'
+  surface: 'search' | 'setup' | 'setup_call'
   signal: AbortSignal
   /** Searches this session serves; each has its own number of calls. */
   searches?: number
@@ -124,6 +128,16 @@ export async function openCustomMcpSearchSession(input: {
         client.listTools(AbortSignal.any([signal, closed.signal]), { requireComplete: true })
       )
       .then(toManagedMcpToolSnapshots))
+  const inputChecks = new Map<string, ReturnType<typeof compileMcpToolSchema>>()
+  const inputCheck = async (toolName: string) => {
+    const known = inputChecks.get(toolName)
+    if (known) return known
+    const tool = (await tools()).find(({ name }) => name === toolName)
+    if (!tool) return undefined
+    const check = compileMcpToolSchema({ type: 'object', ...tool.inputSchema })
+    inputChecks.set(toolName, check)
+    return check
+  }
   const slot = createConcurrencyLimit(CALLS_AT_ONCE)
   const budget = CALLS_PER_SEARCH * Math.min(4, Math.max(1, input.searches ?? 1))
   let calls = 0
@@ -132,10 +146,10 @@ export async function openCustomMcpSearchSession(input: {
       tools().catch((error: unknown) => {
         throw callFailure(error)
       }),
-    call: (toolName, args, callSignal) =>
+    call: (toolName, args, options) =>
       withSearchRequestDiagnostics({ transport: 'mcp' }, () =>
         slot(async () => {
-          const signals = [signal, closed.signal, ...(callSignal ? [callSignal] : [])]
+          const signals = [signal, closed.signal, ...(options?.signal ? [options.signal] : [])]
           const requestSignal = AbortSignal.any(signals)
           requestSignal.throwIfAborted()
           if (++calls > budget)
@@ -151,11 +165,13 @@ export async function openCustomMcpSearchSession(input: {
               call: { organizationId, userId, credentialId, toolName, args, surface },
               listTools: tools,
               async send(checked) {
-                const tool = (await tools()).find(({ name }) => name === toolName)
-                if (
-                  !tool ||
-                  !compileMcpToolSchema({ type: 'object', ...tool.inputSchema })(checked)
-                )
+                const accepts = await inputCheck(toolName)
+                if (!accepts?.(checked)) {
+                  if (options?.ordinary && accepts?.(options.ordinary))
+                    throw new NativeSearchError(
+                      'unavailable',
+                      'This source cannot search for these words. Try others.'
+                    )
                   throw new NativeSearchError(
                     'unavailable',
                     `${toolName} no longer takes what Search sends it.`,
@@ -163,6 +179,7 @@ export async function openCustomMcpSearchSession(input: {
                     undefined,
                     'mcp_schema_incompatible'
                   )
+                }
                 return payloadOf(
                   await (
                     await connected()

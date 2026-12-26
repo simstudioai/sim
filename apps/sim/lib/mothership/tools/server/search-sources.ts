@@ -143,11 +143,11 @@ export const organizationSearchSourcesServerTool: BaseServerTool<
         }
       }
       case 'custom_save': {
-        /** Nobody can answer the approval in an unattended run, so it never reaches the save. */
-        if (context?.copilotInteractionMode !== 'interactive')
+        /** The gate runs a call it is not holding for anyone, so the save checks that it was held. */
+        if (!context?.toolApprovalsEnabled)
           throw new OrchestrationError(
             'forbidden',
-            'Saving how Search uses a source needs an admin in the chat to approve it.'
+            'Saving how Search uses a source needs an admin to approve it. Without approvals in this chat, they can save it in the source’s settings under Edit details.'
           )
         const { saveCustomSourceSearch } =
           await import('@/ee/sim-search/application/custom-source-search')

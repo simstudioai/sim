@@ -1,38 +1,51 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
 import type {
+  CustomSearchProblem,
   CustomSearchRecordType,
   CustomSearchResults,
   CustomSearchSetup,
 } from '@/lib/api/contracts/custom-search-setup'
+import { isSensitiveKey } from '@/lib/core/security/redaction'
 import { waitWithAbort } from '@/lib/core/utils/concurrency'
-import { fillTemplate, placeholders, readField, readPath } from '@/lib/custom-mcp/search-template'
+import {
+  fieldPaths,
+  fillTemplate,
+  lacksPath,
+  placeholders,
+  readField,
+  readPath,
+} from '@/lib/custom-mcp/search-template'
+import { toDate } from '@/lib/knowledge/connectors/source-modified-at'
 import { nativeText } from '@/lib/knowledge/live/dates'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
-import { collectNativePages } from '@/lib/knowledge/live/pages'
+import { collectNativePages, joinMessages } from '@/lib/knowledge/live/pages'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/knowledge/live/types'
 import { liveContributor } from '@/lib/knowledge/live/types'
 import { isKnowledgeSourceUrl } from '@/lib/knowledge/search/source-url'
 import { queryRelevance } from '@/lib/knowledge/search/text-match'
 
-/** Calls one tool of the source with the person's own account and returns its parsed answer. */
+/**
+ * Calls one tool of the source with the person's own account and returns its parsed answer.
+ * `ordinary` is the same call with ordinary words, which tells a query the tool does not take from
+ * a tool that no longer takes the setup's calls.
+ */
 export type CustomSearchCall = (
   tool: string,
   args: Record<string, unknown>,
-  signal?: AbortSignal
+  options?: { signal?: AbortSignal; ordinary?: Record<string, unknown> }
 ) => Promise<unknown>
 
-/** Why a saved setup no longer fits its source. Outages, limits and refusals are never this. */
-export type CustomSearchProblem = 'input_rejected' | 'result_fields_missing'
-
+/** Words a search tool takes, used to check a setup without a person's own. */
+export const ORDINARY_QUERY = 'example'
 const MAX_READ_CHARACTERS = 512 * 1024
 const MAX_REFERENCE_CHARACTERS = 1000
-const SECRET_PARAMETER = /(^|[_-])(token|secret|password|signature|sig|apikey|api[_-]key)$/i
+const SIGNATURE_PARAMETER = /(^|[_-])(signature|sig)$/i
 
 /** The setup reads a field the source did not return. */
 class MissingFieldsError extends NativeSearchError {
   constructor(message: string) {
-    super('unavailable', message, undefined, undefined, 'provider_validation')
+    super('unavailable', message)
   }
 }
 
@@ -43,12 +56,16 @@ function customSearchProblem(error: unknown): CustomSearchProblem | undefined {
     : undefined
 }
 
-/** The values of a result that opening it needs, which its reference carries. */
-function openingFields({ read }: CustomSearchRecordType): string[] {
-  const names = placeholders([read.arguments, read.title, read.url, read.modifiedAt, read.startsAt])
+function recordFields(templates: unknown): string[] {
+  const names = placeholders(templates)
     .map(({ name }) => name)
     .filter((name) => name.startsWith('record.'))
   return [...new Set(names)].map((name) => name.slice('record.'.length))
+}
+
+/** The values of a result that opening it uses, which its reference carries. Dates may be blank. */
+function openingFields({ read }: CustomSearchRecordType): string[] {
+  return recordFields([read.arguments, read.title, read.url, read.modifiedAt, read.startsAt])
 }
 
 function allowedLink(url: string | undefined, hosts: readonly string[]): string | undefined {
@@ -56,7 +73,7 @@ function allowedLink(url: string | undefined, hosts: readonly string[]): string 
   const { protocol, hostname, searchParams } = new URL(url)
   return protocol === 'https:' &&
     hosts.some((host) => hostname === host || hostname.endsWith(`.${host}`)) &&
-    ![...searchParams.keys()].some((name) => SECRET_PARAMETER.test(name))
+    ![...searchParams.keys()].some((name) => isSensitiveKey(name) || SIGNATURE_PARAMETER.test(name))
     ? url
     : undefined
 }
@@ -64,11 +81,24 @@ function allowedLink(url: string | undefined, hosts: readonly string[]): string 
 function isoDate(value: string | undefined): string | undefined {
   if (!value) return undefined
   /** Epoch seconds and milliseconds, which date parsing would misread or refuse. */
-  const date = /^\d{9,13}(\.\d+)?$/.test(value)
-    ? new Date(Number(value) * (Number(value) < 1e11 ? 1000 : 1))
-    : new Date(value)
-  return Number.isFinite(date.getTime()) ? date.toISOString() : undefined
+  return toDate(/^\d{9,13}(\.\d+)?$/.test(value) ? Number(value) : value)?.toISOString()
 }
+
+const unreadable = (message: string) => new NativeSearchError('unavailable', message)
+
+/** Whether these look like the setup's results, wherever they sit. */
+function holdResults(value: unknown, results: CustomSearchResults): value is unknown[] {
+  return (
+    Array.isArray(value) &&
+    value.some((item) =>
+      [results.title, results.url].every((field) =>
+        readField(field, (path) => readPath(item, path))
+      )
+    )
+  )
+}
+
+const RESULTS_MOVED = 'The results are not where the setup reads them.'
 
 function hitsOf(payload: unknown, results: CustomSearchResults): unknown[] {
   let hits = readPath(payload, results.hits)
@@ -78,18 +108,19 @@ function hitsOf(payload: unknown, results: CustomSearchResults): unknown[] {
     } catch {}
   }
   if (Array.isArray(hits)) return hits
-  /** Servers leave an empty list out, so it is a changed shape only when the results moved. */
-  const moved =
-    Array.isArray(payload) ||
-    (isRecordLike(payload) &&
-      Object.values(payload).some((value) => Array.isArray(value) && value.some(isRecordLike)))
-  if (moved) throw new MissingFieldsError('The results are not where the setup reads them.')
+  const lists = [payload, ...(isRecordLike(payload) ? Object.values(payload) : [])]
+  /** Servers leave an empty list out, so a missing one is a change only when the results moved. */
+  if (lists.some((list) => holdResults(list, results))) throw new MissingFieldsError(RESULTS_MOVED)
   if (
     isRecordLike(payload) &&
     typeof payload.text === 'string' &&
     Object.keys(payload).length === 1
   )
-    throw new NativeSearchError('unavailable', 'The answer was text that has no separate results.')
+    throw unreadable('The answer was text that has no separate results.')
+  /** A server that sends one text block per record sends a lone record on its own. */
+  if (!results.hits) return holdResults([payload], results) ? [payload] : []
+  if (isRecordLike(hits) && Object.keys(hits).length) throw new MissingFieldsError(RESULTS_MOVED)
+  if (hits) throw unreadable(RESULTS_MOVED)
   return []
 }
 
@@ -98,13 +129,14 @@ function documentsOf(
   results: CustomSearchResults,
   type: CustomSearchRecordType,
   setup: CustomSearchSetup
-): { documents: NativeDocument[]; dropped: number } {
+): { documents: NativeDocument[]; dropped?: string } {
   const hits = hitsOf(payload, results)
   const { keepOnly } = results
   const kept = keepOnly
     ? hits.filter((hit) => readPath(hit, keepOnly.field) === keepOnly.equals)
     : hits
   const fields = openingFields(type)
+  const required = recordFields([type.read.arguments, type.read.title, type.read.url])
   const missing = new Set<string>()
   const documents = kept.flatMap((hit): NativeDocument[] => {
     const lookup = (path: string) => readPath(hit, path)
@@ -116,11 +148,10 @@ function documentsOf(
     if (!title) missing.add(`title (${results.title})`)
     if (!link) missing.add(`url (${results.url})`)
     else if (!url) missing.add(`a safe link on ${setup.linkHosts.join(' or ')}`)
-    fields.forEach((field, index) => {
-      if (opening[index] === undefined) missing.add(field)
-    })
-    if (!title || !url || opening.includes(undefined) || id.length > MAX_REFERENCE_CHARACTERS)
-      return []
+    const unopenable = required.filter((field) => lookup(field) === undefined)
+    for (const field of unopenable) missing.add(field)
+    if (id.length > MAX_REFERENCE_CHARACTERS) missing.add('a short value to open them with')
+    if (!title || !url || unopenable.length || id.length > MAX_REFERENCE_CHARACTERS) return []
     const author = readField(results.author, lookup)
     return [
       {
@@ -138,9 +169,15 @@ function documentsOf(
       },
     ]
   })
-  if (kept.length && !documents.length)
-    throw new MissingFieldsError(`The results are missing ${[...missing].join(', ')}.`)
-  return { documents, dropped: kept.length - documents.length }
+  if (!missing.size) return { documents }
+  if (documents.length)
+    return { documents, dropped: 'Some results had no title or link and were left out.' }
+  const message = `The results are missing ${[...missing].join(', ')}.`
+  /** One incomplete record says nothing about the rest; several without the field do. */
+  const needed = [...fieldPaths(results.title), ...fieldPaths(results.url), ...required]
+  if (kept.length > 1 && needed.some((path) => kept.every((hit) => lacksPath(hit, path))))
+    throw new MissingFieldsError(message)
+  return { documents, dropped: message }
 }
 
 function named(type: CustomSearchRecordType, error: unknown): unknown {
@@ -155,18 +192,24 @@ function named(type: CustomSearchRecordType, error: unknown): unknown {
   )
 }
 
-type Step = Pick<CustomSearchRecordType['searches'][number], 'tool' | 'arguments' | 'results'> & {
+const DATE_FILTERS = ['startDate', 'endDate', 'modifiedAfter', 'modifiedBefore'] as const
+
+export type CustomSearchStep = Pick<
+  CustomSearchRecordType['searches'][number],
+  'tool' | 'arguments' | 'results'
+> & {
   ranked?: boolean
 }
 
-async function runStep(
+/** Runs one search or list of a record type, saying what it left out or could not do. */
+export async function runCustomSearchStep(
   setup: CustomSearchSetup,
   type: CustomSearchRecordType,
-  step: Step,
+  step: CustomSearchStep,
   call: CustomSearchCall,
   input: NativeSearchInput,
   signal: AbortSignal,
-  onProblem: ((problem: CustomSearchProblem) => void) | undefined
+  onProblem?: (problem: CustomSearchProblem) => void
 ): Promise<NativePage> {
   const { filters } = input
   const query = nativeText(input)
@@ -181,7 +224,13 @@ async function runStep(
   }
   try {
     const args = fillTemplate(step.arguments, (name) => variables[name])
-    const payload = await waitWithAbort(call(step.tool, toRecord(args), signal), signal)
+    const ordinary = fillTemplate(step.arguments, (name) =>
+      name === 'query' ? ORDINARY_QUERY : name === 'cursor' ? undefined : variables[name]
+    )
+    const payload = await waitWithAbort(
+      call(step.tool, toRecord(args), { signal, ordinary: toRecord(ordinary) }),
+      signal
+    )
     const results = step.results ?? type.results
     const { documents, dropped } = documentsOf(payload, results, type, setup)
     const relevance = query && step.ranked === false ? queryRelevance(query) : undefined
@@ -193,26 +242,29 @@ async function runStep(
       : documents
     const next = results.nextCursor ? readPath(payload, results.nextCursor) : undefined
     const more = next !== undefined && next !== '' && next !== false
-    const pages = placeholders(step.arguments).some(({ name }) => name === 'cursor')
+    const sent = new Set(placeholders(step.arguments).map(({ name }) => name))
+    const pages = sent.has('cursor')
+    const undated = DATE_FILTERS.some((name) => filters?.[name] && !sent.has(name))
+    const note = joinMessages([
+      dropped,
+      undated && documents.length
+        ? 'This source cannot filter by date, so older matches may be missing.'
+        : undefined,
+    ])
     return {
       documents: ranked.slice(0, input.limit),
       /** Results past the limit sit on this page, so a cursor would skip them. */
       ...(more && pages && documents.length <= input.limit
         ? { nextCursor: JSON.stringify(next) }
         : { hasMore: more || documents.length > input.limit }),
-      ...(dropped
-        ? {
-            partial: true,
-            message: `${type.name}: some results had no title or link and were left out.`,
-          }
-        : {}),
+      ...(note ? { partial: true, message: note } : {}),
     }
   } catch (error) {
     const problem = customSearchProblem(error)
     if (problem) onProblem?.(problem)
     if (signal.aborted && !(error instanceof NativeSearchError))
-      throw new NativeSearchError('timeout', `${type.name}: this search took too long.`)
-    throw named(type, error)
+      throw new NativeSearchError('timeout', 'This search took too long.')
+    throw error
   }
 }
 
@@ -249,13 +301,29 @@ export async function searchCustomSource(input: {
       'unavailable',
       'This cursor continues one kind. Name the kind it came from.'
     )
-  const run = ({ type, step }: (typeof steps)[number]) =>
-    runStep(setup, type, step, call, search, signal, onProblem)
+  const run = async ({ type, step }: (typeof steps)[number]) => {
+    try {
+      const page = await runCustomSearchStep(setup, type, step, call, search, signal, onProblem)
+      return page.message ? { ...page, message: `${type.name}: ${page.message}` } : page
+    } catch (error) {
+      throw named(type, error)
+    }
+  }
   /** Merging drops the cursor, so a single search keeps its own page. */
   const page = steps.length === 1 ? await run(first) : await collectNativePages(steps.map(run), '')
+  const needWords = nativeText(search) ? [] : types.filter(({ list }) => !list)
   const seen = new Set<string>()
   return {
     ...page,
+    ...(needWords.length
+      ? {
+          partial: true,
+          message: joinMessages([
+            page.message,
+            `${needWords.map(({ name }) => name).join(', ')}: enter words to search.`,
+          ]),
+        }
+      : {}),
     documents: page.documents.filter(({ kind, id }) => {
       const key = JSON.stringify([kind, id])
       if (seen.has(key)) return false
@@ -278,11 +346,15 @@ export function withoutBlanks(value: unknown): unknown {
   )
 }
 
-/** Opens a result from its reference. */
+/**
+ * Opens a result from its reference. `needsText` refuses a record without the text the setup reads,
+ * which a trial needs to know; a person opening a blank record gets its title.
+ */
 export async function readCustomSource(input: {
   setup: CustomSearchSetup
   call: CustomSearchCall
   reference: Pick<NativeDocument, 'id' | 'kind'>
+  needsText?: boolean
   onProblem?: (problem: CustomSearchProblem) => void
 }): Promise<NativeDocument> {
   const { setup, call, reference, onProblem } = input
@@ -299,18 +371,32 @@ export async function readCustomSource(input: {
       fromResult.has(name) ? fromResult.get(name) : readPath(payload, name)
     const title = readField(type.read.title, lookup)
     const url = allowedLink(readField(type.read.url, lookup), setup.linkHosts)
-    if (!title || !url)
-      throw new MissingFieldsError(
-        `The opened record is missing ${[...(title ? [] : ['a title']), ...(url ? [] : ['an allowed link'])].join(' and ')}.`
-      )
+    if (!title || !url) {
+      const message = `The opened record is missing ${[...(title ? [] : ['a title']), ...(url ? [] : ['an allowed link'])].join(' and ')}.`
+      const inPayload = (paths: string[]) => paths.filter((path) => !path.startsWith('record.'))
+      const lacks = (path: string) => lacksPath(payload, path)
+      const required = inPayload([...fieldPaths(type.read.title), ...fieldPaths(type.read.url)])
+      const others = inPayload([
+        ...fieldPaths(type.read.modifiedAt),
+        ...fieldPaths(type.read.startsAt),
+        ...(type.read.content ?? []),
+      ])
+      /** An answer with none of the setup's fields is usually a refusal, not a changed record. */
+      throw required.some(lacks) && [...required, ...others].some((path) => !lacks(path))
+        ? new MissingFieldsError(message)
+        : unreadable(message)
+    }
     const parts = (type.read.content ?? ['']).flatMap((path) => {
       const value = readPath(payload, path)
       if (value === undefined || value === '') return []
       const text = typeof value === 'string' ? value : JSON.stringify(withoutBlanks(value), null, 2)
       return [path ? `${path}: ${text}` : text]
     })
-    const content = parts.join('\n\n')
-    if (!content) throw new MissingFieldsError('The opened record has no text.')
+    if (!parts.length && input.needsText)
+      throw unreadable(
+        `The opened record has no text in ${(type.read.content ?? ['its answer']).join(', ')}.`
+      )
+    const content = parts.join('\n\n') || title
     return {
       id: reference.id,
       kind: type.name,

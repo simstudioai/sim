@@ -1,6 +1,8 @@
-import type { ManagedMcpToolSnapshot } from '@sim/db/schema'
+import { db } from '@sim/db'
+import { credential, type ManagedMcpToolSnapshot } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { compareStrings } from '@sim/utils/string'
+import { eq } from 'drizzle-orm'
 import { ASSISTANT_TOOL_DESCRIPTION_MAX_CHARS } from '@/lib/assistant-actions/limits'
 import type {
   AssistantToolPermissionChange,
@@ -35,13 +37,17 @@ export async function loadCustomMcpToolSettings(
 ) {
   const loaded = await loadCustomMcpAccount(scope, executor)
   if (!loaded) return null
+  const [listed] = await (executor ?? db)
+    .select({ tools: credential.mcpTools })
+    .from(credential)
+    .where(eq(credential.id, loaded.credentialId))
   const sorted = await loadSortedCustomMcpTools(loaded.sourceId, executor)
   const config = await getUserPermissionConfigForOrganization(
     scope.organizationId,
     scope.userId,
     executor
   )
-  const tools: CustomMcpToolSetting[] = loaded.snapshot.flatMap((current) => {
+  const tools: CustomMcpToolSetting[] = (listed?.tools ?? []).flatMap((current) => {
     const decision = sorted.get(current.name)
     return decision && !needsNewDecision(decision, current)
       ? [{ toolId: customMcpToolKey(loaded.sourceId, current.name), decision, current }]

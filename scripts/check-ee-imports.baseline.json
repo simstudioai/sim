@@ -42,6 +42,12 @@
     "sim-search"
   ],
   "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/route.ts": ["sim-search"],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/search/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/search/try/route.ts": [
+    "sim-search"
+  ],
   "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/tools/refresh/route.ts": [
     "sim-search"
   ],

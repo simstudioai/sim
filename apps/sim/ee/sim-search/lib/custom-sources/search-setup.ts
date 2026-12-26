@@ -11,8 +11,10 @@ import type {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   type CustomSearchCall,
+  type CustomSearchStep,
+  ORDINARY_QUERY,
   readCustomSource,
-  searchCustomSource,
+  runCustomSearchStep,
 } from '@/lib/custom-mcp/search-engine'
 import { fillTemplate, isKnownFormat, placeholders } from '@/lib/custom-mcp/search-template'
 import type { DbTransaction } from '@/lib/db/types'
@@ -21,7 +23,7 @@ import type { NativeDocument } from '@/lib/knowledge/live/types'
 import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
 
 const SEARCH_VALUES: Record<string, unknown> = {
-  query: 'example',
+  query: ORDINARY_QUERY,
   limit: 50,
   startDate: '2026-01-01T00:00:00.000Z',
   endDate: '2026-02-01T00:00:00.000Z',
@@ -167,6 +169,12 @@ export function checkSearchSetup(
   return issues
 }
 
+/** A failure with the server's own words, which only an admin setting Search up is shown. */
+export function withServerWords({ message, providerMessages }: NativeSearchError): string {
+  const said = providerMessages.filter(Boolean).join(' ')
+  return said ? `${message} The server said: ${said}` : message
+}
+
 /** A timeout, a limit or an expired sign-in says nothing about the setup itself. */
 function failedCheck(error: unknown): CustomSearchCheck {
   if (!(error instanceof NativeSearchError))
@@ -175,11 +183,7 @@ function failedCheck(error: unknown): CustomSearchCheck {
     error.status !== 'unavailable' ||
     error.diagnosticCode === 'request_budget_exceeded' ||
     error.diagnosticCode === 'provider_retryable'
-  const said = error.providerMessages.filter(Boolean).join(' ')
-  return {
-    status: unclear ? 'unconfirmed' : 'failed',
-    message: said ? `${error.message} The server said: ${said}` : error.message,
-  }
+  return { status: unclear ? 'unconfirmed' : 'failed', message: withServerWords(error) }
 }
 
 const sampleOf = ({ title, url, content, modifiedAt, eventStartAt, author }: NativeDocument) => ({
@@ -191,10 +195,14 @@ const sampleOf = ({ title, url, content, modifiedAt, eventStartAt, author }: Nat
   ...(author ? { author } : {}),
 })
 
+/** Empty is enough only for a step whose results another search has already shown how to read. */
+const proven = ({ status }: CustomSearchCheck, step: { results?: unknown } | undefined) =>
+  status === 'passed' || (status === 'empty' && !step?.results)
+
 /**
  * Runs each search on the admin's own account with the code Search uses, and opens a result of each
- * record type. A search that finds nothing is unconfirmed: a second search of a record type may
- * stay that way, because the first already proved how its results are read and opened.
+ * record type. The source must answer every search. One that finds nothing may still be saved when
+ * another search of the record type proved how the same results are read and opened.
  */
 export async function trySearchSetup(input: {
   setup: CustomSearchSetup
@@ -207,19 +215,27 @@ export async function trySearchSetup(input: {
     setup.recordTypes.map(async (type) => {
       let opened: NativeDocument | undefined
       const run = async (
-        only: Partial<typeof type>,
+        step: CustomSearchStep,
         words: readonly string[]
       ): Promise<CustomSearchCheck & { samples: ReturnType<typeof sampleOf>[] }> => {
         let unclear: CustomSearchCheck | undefined
         for (const query of words) {
           try {
-            const page = await searchCustomSource({
-              setup: { ...setup, recordTypes: [{ ...type, ...only }] },
+            const page = await runCustomSearchStep(
+              setup,
+              type,
+              step,
               call,
-              search: { query, limit: 10, scopes: [] },
-              signal,
-            })
+              { query, limit: 10, scopes: [] },
+              signal
+            )
             const [first] = page.documents
+            if (!first && page.message)
+              return {
+                status: 'failed',
+                message: page.message,
+                samples: [],
+              }
             if (!first) continue
             opened ??= first
             return {
@@ -235,25 +251,35 @@ export async function trySearchSetup(input: {
           }
         }
         return {
-          status: 'unconfirmed',
-          message: 'Found nothing. Try words you know match a record.',
+          status: 'empty',
+          message:
+            'Found nothing. Use words you know match a record, and check where the setup reads the results.',
           ...unclear,
           samples: [],
         }
       }
       const [searches, list] = await Promise.all([
-        Promise.all(type.searches.map((search) => run({ searches: [search] }, queries))),
-        type.list ? run({}, ['']) : undefined,
+        Promise.all(type.searches.map((search) => run(search, queries))),
+        type.list ? run(type.list, ['']) : undefined,
       ])
       let read: CustomSearchCheck & { samples: ReturnType<typeof sampleOf>[] } = {
-        status: 'unconfirmed',
+        status: 'empty',
         message: 'No result to open.',
         samples: [],
       }
       if (opened) {
         try {
-          const document = await readCustomSource({ setup, call, reference: opened })
-          const text = `${document.title}\n${document.content}`
+          const document = await readCustomSource({
+            setup,
+            call,
+            reference: opened,
+            needsText: true,
+          })
+          /** A title copied from the result matches it whatever was opened. */
+          const copied = placeholders(type.read.title).some(({ name }) =>
+            name.startsWith('record.')
+          )
+          const text = copied ? document.content : `${document.title}\n${document.content}`
           const same =
             text.includes(opened.title) ||
             (JSON.parse(opened.id) as unknown[]).some(
@@ -272,12 +298,9 @@ export async function trySearchSetup(input: {
       }
       const passes =
         read.status === 'passed' &&
-        list?.status !== 'failed' &&
         searches.some(({ status }) => status === 'passed') &&
-        searches.every(
-          ({ status }, index) =>
-            status === 'passed' || (status === 'unconfirmed' && !type.searches[index]?.results)
-        )
+        searches.every((search, index) => proven(search, type.searches[index])) &&
+        (!list || proven(list, type.list))
       return { name: type.name, passes, searches, ...(list ? { list } : {}), read }
     })
   )

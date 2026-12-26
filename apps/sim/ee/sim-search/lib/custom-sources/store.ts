@@ -347,7 +347,12 @@ export async function updateCustomSource(
         updatedAt: now,
         ...(sameOrigin
           ? {}
-          : { searchSetup: null, searchSetupBrokenAt: null, searchSetupBrokenReason: null }),
+          : {
+              searchSetup: null,
+              searchSetupRevision: source.searchSetupRevision + 1,
+              searchSetupBrokenAt: null,
+              searchSetupBrokenReason: null,
+            }),
       })
       .where(eq(organizationMcpSource.id, sourceId))
     /** The tools were reviewed on the old server, and another one can give a name a new meaning. */
@@ -480,4 +485,14 @@ export async function listCustomSources(organizationId: string, userId: string) 
         : null,
     }
   })
+}
+
+/** The admin's own connection, which checking a source's tools and trying its Search run on. */
+export async function requireOwnAccount(organizationId: string, userId: string, sourceId: string) {
+  const account = (await listCustomSources(organizationId, userId)).find(
+    (source) => source.sourceId === sourceId
+  )?.account
+  if (account?.status !== 'active')
+    throw new OrchestrationError('validation', 'Connect your own account to this source first')
+  return account
 }

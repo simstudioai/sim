@@ -10,7 +10,7 @@ const fieldSchema = z.string().min(1).max(500)
 const argumentsSchema = z
   .record(z.string().min(1).max(200), z.json())
   .describe(
-    'The arguments to call the tool with, exactly as the tool takes them, with placeholders where a value changes. Placeholders: {query}, {limit}, {cursor}, {startDate}, {endDate}, {modifiedAfter}, {modifiedBefore}; in read, {record.<path>} takes a value from the search result being opened. A string that is only a placeholder keeps the value’s type; an argument whose placeholder has no value is left out. Formats go after a colon: {startDate:date} is YYYY-MM-DD, {startDate:epoch} is seconds, {limit:max25} caps a number, {record.html_url:segment1} is the first part of a link’s path. {query} is escaped inside quotes, as in text ~ "{query}"; use {query:doubled} where the quote is escaped by doubling it. Write any other value, such as an organization slug, literally.'
+    'The arguments to call the tool with, exactly as the tool takes them, with placeholders where a value changes. Placeholders: {query}, {limit}, {cursor}, {startDate}, {endDate}, {modifiedAfter}, {modifiedBefore}; in read, {record.<path>} takes a value from the search result being opened. A string that is only a placeholder keeps the value’s type; an argument whose placeholder has no value is left out. Formats go after a colon: {startDate:date} is YYYY-MM-DD, {startDate:epoch} is seconds, {limit:max25} caps a number, {record.html_url:segment1} is the first part of a link’s path. {query} is escaped inside quotes, as in text ~ "{query}"; use {query:doubled} where the quote is escaped by doubling it. Always quote {query} in a query language that also carries a fixed condition, or typed words can change that condition. Write any other value, such as an organization slug, literally.'
   )
 
 const resultsSchema = z
@@ -117,8 +117,8 @@ export type CustomSearchRecordType = CustomSearchSetup['recordTypes'][number]
 export type CustomSearchResults = z.output<typeof resultsSchema>
 
 const checkSchema = z.object({
-  /** `unconfirmed` when nothing was found, or the source was slow, limited or signed out. */
-  status: z.enum(['passed', 'failed', 'unconfirmed']),
+  /** `empty` when nothing was found; `unconfirmed` when the source was slow, limited or signed out. */
+  status: z.enum(['passed', 'failed', 'empty', 'unconfirmed']),
   message: z.string().optional(),
   query: z.string().optional(),
 })
@@ -173,6 +173,8 @@ export const customSearchStateSchema = z.object({
   preset: customSearchSetupSchema.nullable(),
 })
 export type CustomSearchState = z.output<typeof customSearchStateSchema>
+/** Why a saved setup no longer fits its source. Outages, limits and refusals are never this. */
+export type CustomSearchProblem = NonNullable<CustomSearchState['brokenReason']>
 
 export const customSearchToolsSchema = z.object({
   tools: z.array(

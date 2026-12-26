@@ -21,6 +21,7 @@ import {
   listCustomSources,
   loadCustomSource,
   removeCustomSource,
+  requireOwnAccount,
   setCustomSourceOn,
   updateCustomSource,
   withLockedCustomSource,
@@ -205,11 +206,7 @@ export const refreshOrganizationCustomSourceTools = defineOrganizationAccountsUs
   async execute({ input, context }: Execution<SourceInput>) {
     const { organizationId, userId } = context
     await loadCustomSource(organizationId, input.sourceId)
-    const account = (await listCustomSources(organizationId, userId)).find(
-      (entry) => entry.sourceId === input.sourceId
-    )?.account
-    if (account?.status !== 'active')
-      throw new OrchestrationError('validation', 'Connect your own account to check for new tools')
+    const account = await requireOwnAccount(organizationId, userId, input.sourceId)
     try {
       const runtime = await loadCustomMcpRuntimeCredential({
         credentialId: account.credentialId,

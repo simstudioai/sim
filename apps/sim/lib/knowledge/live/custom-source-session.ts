@@ -7,17 +7,17 @@ import {
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
-import { customSearchSetupSchema } from '@/lib/api/contracts/custom-search-setup'
+import {
+  type CustomSearchProblem,
+  customSearchSetupSchema,
+} from '@/lib/api/contracts/custom-search-setup'
 import type { ResourceOwner } from '@/lib/core/resource-scope'
 import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
 import { loadCustomMcpAccount, reportBrokenSearchSetup } from '@/lib/custom-mcp/account'
-import {
-  type CustomSearchProblem,
-  readCustomSource,
-  searchCustomSource,
-} from '@/lib/custom-mcp/search-engine'
+import { readCustomSource, searchCustomSource } from '@/lib/custom-mcp/search-engine'
 import { openCustomMcpSearchSession } from '@/lib/custom-mcp/search-session'
 import type { LiveAccountSession } from '@/lib/knowledge/live/account-session'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
@@ -30,6 +30,7 @@ const logger = createLogger('CustomSourceSession')
 const SEARCH_DEADLINE_MS = 9000
 /** Far more connections than one person has; each source allows one. */
 const ACCOUNT_LIMIT = 100
+const ACCOUNTS_AT_ONCE = 5
 
 /** The person's account with one custom source, when an admin turned it on and set up Search. */
 async function loadCustomSearchAccount(
@@ -54,7 +55,6 @@ async function loadCustomSearchAccount(
     customSource: {
       id: account.sourceId,
       name: account.sourceName,
-      iconUrl: account.sourceIconUrl,
       setup: setup.data,
       setupRevision: account.searchSetupRevision,
       connected: account.connected,
@@ -96,8 +96,8 @@ export async function listCustomSearchAccounts(
     )
     .orderBy(asc(credential.id))
     .limit(ACCOUNT_LIMIT)
-  const accounts = await Promise.all(
-    rows.map(({ id }) => loadCustomSearchAccount(organizationId, userId, id))
+  const accounts = await mapWithConcurrency(rows, ACCOUNTS_AT_ONCE, ({ id }) =>
+    loadCustomSearchAccount(organizationId, userId, id)
   )
   return accounts.filter((account) => account !== null)
 }

@@ -10,7 +10,7 @@ import {
 } from '@/lib/api/contracts/knowledge/mcp'
 import { mcpToolCallParamsSchema } from '@/lib/api/contracts/mcp'
 import {
-  liveSearchProviderSchema,
+  liveSearchSourceSchema,
   searchPeopleInputSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
 
@@ -51,7 +51,7 @@ function repairSearchArguments(args: Record<string, unknown>) {
   const { nativeQueries: queries, provider, ...rest } = args
   const repaired: Record<string, unknown> = rest
   const repairs = new Set<string>()
-  const providerId = liveSearchProviderSchema.safeParse(provider)
+  const providerId = liveSearchSourceSchema.safeParse(provider)
   if (providerId.success && (rest.source === undefined || rest.source === providerId.data)) {
     repaired.source = providerId.data
     repairs.add('providerAsSource')

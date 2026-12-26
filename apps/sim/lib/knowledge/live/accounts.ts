@@ -103,13 +103,15 @@ export async function listLiveAccounts(
   /** A workspace's organization is known only after its context loads; an organization's is not. */
   const loadApprovals = (organizationId?: string | null) =>
     organizationId ? listOrganizationSearchApprovals(organizationId) : null
-  const [oauth, saved, workspaceContext, organizationApprovals] = await Promise.all([
+  const [oauth, saved, workspaceContext, organizationApprovals, custom] = await Promise.all([
     listOAuthRows(scope, userId),
     listSavedSearchCredentials(scope, userId),
     scope.kind === 'workspace'
       ? resolveKnowledgeWorkspaceContext({ workspaceId: scope.workspaceId })
       : undefined,
     scope.kind === 'organization' ? loadApprovals(scope.organizationId) : null,
+    /** Organization Search only: a workspace has no sources of its own. */
+    scope.kind === 'organization' ? listCustomSearchAccounts(scope.organizationId, userId) : [],
   ])
   const approvals =
     organizationApprovals ?? (await loadApprovals(workspaceContext?.workspaceOrganizationId))
@@ -157,12 +159,10 @@ export async function listLiveAccounts(
           ))()
     : undefined
   metadata?.catch(() => {})
-  const [visible, mcp, admin, custom] = await Promise.all([
+  const [visible, mcp, admin] = await Promise.all([
     workspaceContext ? filterWorkspaceAccountCredentials(workspaceContext, candidates) : candidates,
     listManagedMcpSearchAccounts(owner, userId, denied),
     denied.has('gitlab') ? [] : listAdminGitLabAccounts(owner, userId),
-    /** Organization Search only: a workspace has no sources of its own. */
-    scope.kind === 'organization' ? listCustomSearchAccounts(scope.organizationId, userId) : [],
   ])
   if (!metadata || visible.length === 0) return [...mcp, ...custom, ...admin]
   const byId = new Map((await metadata).map((row) => [row.id, row]))

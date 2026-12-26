@@ -127,9 +127,7 @@ export function CustomSourceSearch({ source, blockedReason }: CustomSourceSearch
             />
           </div>
         </div>
-        {state === 'none' && blockedReason && (
-          <p className='text-caption text-[var(--text-muted)]'>{blockedReason}</p>
-        )}
+        {blockedReason && <p className='text-caption text-[var(--text-muted)]'>{blockedReason}</p>}
         {state !== 'none' && !blockedReason && (
           <TrySearch organizationId={organization.id} sourceId={source.sourceId} />
         )}
@@ -215,7 +213,10 @@ function TriedRecordType({ type }: TriedRecordTypeProps) {
   const found = new Map(
     type.searches.flatMap((search) => search.samples).map((sample) => [sample.url, sample])
   )
-  const failed = [...type.searches, type.read].find((check) => check.status === 'failed')
+  const checks = [...type.searches, ...(type.list ? [type.list] : []), type.read]
+  const problem =
+    checks.find((check) => check.status === 'failed') ??
+    checks.find((check) => check.status === 'unconfirmed')
   return (
     <div className='flex flex-col gap-1.5'>
       <span className='text-caption text-[var(--text-muted)]'>{type.name}</span>
@@ -230,8 +231,8 @@ function TriedRecordType({ type }: TriedRecordTypeProps) {
           {sample.title}
         </a>
       ))}
-      {failed ? (
-        <p className='text-sm text-[var(--text-error)]'>{failed.message}</p>
+      {problem ? (
+        <p className='text-sm text-[var(--text-error)]'>{problem.message}</p>
       ) : (
         found.size === 0 && <p className='text-sm text-[var(--text-muted)]'>No results found</p>
       )}
