@@ -56,17 +56,14 @@ CREATE TABLE IF NOT EXISTS "organization_mcp_source" (
 CREATE TABLE IF NOT EXISTS "organization_mcp_tool" (
 	"source_id" text NOT NULL,
 	"name" text NOT NULL,
-	"effect" text,
-	"default_policy" text,
-	"revision" integer DEFAULT 0 NOT NULL,
-	"definition_hash" text,
+	"effect" text NOT NULL,
+	"revision" integer NOT NULL,
 	"declared_read_only" boolean,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL,
 	CONSTRAINT "organization_mcp_tool_source_id_name_pk" PRIMARY KEY("source_id","name"),
 	CONSTRAINT "organization_mcp_tool_name_check" CHECK (char_length("organization_mcp_tool"."name") BETWEEN 1 AND 128),
-	CONSTRAINT "organization_mcp_tool_values_check" CHECK (("organization_mcp_tool"."effect" IS NULL OR "organization_mcp_tool"."effect" IN ('read', 'write')) AND ("organization_mcp_tool"."default_policy" IS NULL OR "organization_mcp_tool"."default_policy" IN ('allow', 'ask', 'block'))),
-	CONSTRAINT "organization_mcp_tool_sorted_check" CHECK ("organization_mcp_tool"."revision" >= 0 AND num_nonnulls("organization_mcp_tool"."effect", "organization_mcp_tool"."default_policy", "organization_mcp_tool"."definition_hash") = CASE WHEN "organization_mcp_tool"."revision" > 0 THEN 3 ELSE 0 END)
+	CONSTRAINT "organization_mcp_tool_values_check" CHECK ("organization_mcp_tool"."effect" IN ('read', 'write') AND "organization_mcp_tool"."revision" > 0)
 );--> statement-breakpoint
 -- These two briefly lock mcp_servers: fail fast for migrate.ts to retry.
 SET lock_timeout = '100ms';--> statement-breakpoint
@@ -93,5 +90,5 @@ DO $$ BEGIN
 END $$;--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "organization_mcp_source_server_unique" ON "organization_mcp_source" USING btree ("mcp_server_id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "organization_mcp_source_organization_idx" ON "organization_mcp_source" USING btree ("organization_id");--> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS "organization_mcp_tool_revision_unique" ON "organization_mcp_tool" USING btree ("source_id","revision") WHERE "organization_mcp_tool"."revision" > 0;--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "organization_mcp_tool_revision_unique" ON "organization_mcp_tool" USING btree ("source_id","revision");--> statement-breakpoint
 SET lock_timeout = '5s';

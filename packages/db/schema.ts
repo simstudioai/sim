@@ -7067,12 +7067,9 @@ export const organizationMcpTool = pgTable(
       .notNull()
       .references(() => organizationMcpSource.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
-    effect: text('effect').$type<'read' | 'write'>(),
-    defaultPolicy: text('default_policy').$type<'allow' | 'ask' | 'block'>(),
+    effect: text('effect').$type<'read' | 'write'>().notNull(),
     /** Changes whenever an admin changes the decision, which returns saved Allows to Ask. */
-    revision: integer('revision').notNull().default(0),
-    /** Description and both schemas as the admin saw them, to notice a changed write tool. */
-    definitionHash: text('definition_hash'),
+    revision: integer('revision').notNull(),
     /** What the server said when the admin decided; null when it said nothing. */
     declaredReadOnly: boolean('declared_read_only'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -7080,9 +7077,10 @@ export const organizationMcpTool = pgTable(
   },
   (table) => ({
     pk: primaryKey({ columns: [table.sourceId, table.name] }),
-    revisionUnique: uniqueIndex('organization_mcp_tool_revision_unique')
-      .on(table.sourceId, table.revision)
-      .where(sql`${table.revision} > 0`),
+    revisionUnique: uniqueIndex('organization_mcp_tool_revision_unique').on(
+      table.sourceId,
+      table.revision
+    ),
     /** The MCP limit, which also keeps the tool's settings key within its contract. */
     nameCheck: check(
       'organization_mcp_tool_name_check',
@@ -7090,12 +7088,7 @@ export const organizationMcpTool = pgTable(
     ),
     valuesCheck: check(
       'organization_mcp_tool_values_check',
-      sql`(${table.effect} IS NULL OR ${table.effect} IN ('read', 'write')) AND (${table.defaultPolicy} IS NULL OR ${table.defaultPolicy} IN ('allow', 'ask', 'block'))`
-    ),
-    /** A decision is stored whole or not at all. */
-    sortedCheck: check(
-      'organization_mcp_tool_sorted_check',
-      sql`${table.revision} >= 0 AND num_nonnulls(${table.effect}, ${table.defaultPolicy}, ${table.definitionHash}) = CASE WHEN ${table.revision} > 0 THEN 3 ELSE 0 END`
+      sql`${table.effect} IN ('read', 'write') AND ${table.revision} > 0`
     ),
   })
 )

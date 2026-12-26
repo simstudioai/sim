@@ -36,7 +36,7 @@ import { getCredentialGroupMcpOAuthContextForEnrollment } from '@/lib/credential
 import { getCredentialGroup } from '@/lib/credential-groups/service'
 import { loadScopedManagedMcpRuntimeCredential } from '@/lib/credentials/managed-mcp'
 import { type CustomMcpCallBinding, runCustomMcpCall } from '@/lib/custom-mcp/call'
-import { customMcpDefinitionHash, customMcpToolKey } from '@/lib/custom-mcp/tool-policy'
+import { customMcpToolKey } from '@/lib/custom-mcp/tool-policy'
 
 const { isAvailable } = vi.hoisted(() => ({ isAvailable: vi.fn(async () => true) }))
 /** The plan check reads billing, which a self-hosted test database does not have. */
@@ -85,17 +85,10 @@ function server(id: string, owner: string, group: string, managedConnectorId: st
   }
 }
 
-async function sortTool(
-  tool: ManagedMcpToolSnapshot,
-  effect: 'read' | 'write',
-  defaultPolicy: 'allow' | 'ask' | 'block',
-  revision: number
-) {
+async function sortTool(tool: ManagedMcpToolSnapshot, effect: 'read' | 'write', revision: number) {
   const decision = {
     effect,
-    defaultPolicy,
     revision,
-    definitionHash: customMcpDefinitionHash(tool),
     declaredReadOnly: tool.declaredReadOnly ?? null,
   }
   await db
@@ -106,6 +99,11 @@ async function sortTool(
       set: decision,
     })
 }
+
+const removeTool = (tool: ManagedMcpToolSnapshot) =>
+  db
+    .delete(organizationMcpTool)
+    .where(and(eq(organizationMcpTool.sourceId, sourceId), eq(organizationMcpTool.name, tool.name)))
 
 async function setApproved(approved: boolean) {
   await db
@@ -271,8 +269,8 @@ beforeEach(async () => {
     mcpTools: [readTool, writeTool],
     grantedAt: new Date(),
   })
-  await sortTool(readTool, 'read', 'allow', 1)
-  await sortTool(writeTool, 'write', 'ask', 2)
+  await sortTool(readTool, 'read', 1)
+  await sortTool(writeTool, 'write', 2)
 })
 
 afterAll(async () => {
@@ -310,14 +308,6 @@ describe('custom MCP storage', () => {
         and(eq(mcpServers.credentialGroupId, groupId), eq(mcpServers.managedConnectorId, 'custom'))
       )
     expect(custom).toHaveLength(2)
-  })
-
-  it('refuses half a decision about a tool', async () => {
-    expect(
-      await rejectionCode(
-        db.insert(organizationMcpTool).values({ sourceId, name: 'half', effect: 'write' })
-      )
-    ).toBe('23514')
   })
 })
 
@@ -415,25 +405,16 @@ describe('calls to a custom source', () => {
       'Reconnect your account to use this source.',
     ],
     [
-      'no admin has sorted the tool',
-      () =>
-        db
-          .update(organizationMcpTool)
-          .set({ effect: null, defaultPolicy: null, definitionHash: null, revision: 0 })
-          .where(
-            and(
-              eq(organizationMcpTool.sourceId, sourceId),
-              eq(organizationMcpTool.name, readTool.name)
-            )
-          ),
+      'no admin has added the tool',
+      () => removeTool(readTool),
       () => run(readTool.name),
-      'An admin has not reviewed this tool yet.',
+      'An admin has not added this tool.',
     ],
     [
       'the server now says a read tool can write',
       async () => {},
       () => run(readTool.name, { tools: [{ ...readTool, declaredReadOnly: false }] }),
-      'An admin has not reviewed this tool yet.',
+      'An admin has not added this tool.',
     ],
     [
       'the account does not list the tool',
@@ -449,7 +430,7 @@ describe('calls to a custom source', () => {
     ],
     [
       'Search uses a write tool',
-      () => sortTool(writeTool, 'write', 'allow', 3),
+      () => sortTool(writeTool, 'write', 3),
       () => run(writeTool.name, { surface: 'search' }),
       'This tool cannot be used in Search.',
     ],
@@ -460,13 +441,13 @@ describe('calls to a custom source', () => {
       'This tool is blocked.',
     ],
     [
-      'an admin blocks a tool the person allowed',
+      'an admin turned off a tool the person allowed',
       async () => {
         await setTool(writeTool, 'allow')
-        await sortTool(writeTool, 'write', 'block', 3)
+        await removeTool(writeTool)
       },
       () => run(writeTool.name),
-      'This tool is blocked.',
+      'An admin has not added this tool.',
     ],
     [
       'the account belongs to someone else',
@@ -495,12 +476,10 @@ describe('calls to a custom source', () => {
   })
 
   it('keeps a changed read tool on, and asks again for a changed write tool', async () => {
-    await sortTool(writeTool, 'write', 'allow', 3)
+    await setTool(writeTool, 'allow')
     const tools = [{ ...readTool, description: 'Finds contracts and clauses' }, changedWriteTool]
     expect((await run(readTool.name, { tools }).outcome).status).toBe('completed')
     expect((await run(writeTool.name).outcome).status).toBe('completed')
-    expect((await run(writeTool.name, { tools }).outcome).status).toBe('needs_approval')
-    await setTool(writeTool, 'allow')
     expect((await run(writeTool.name, { tools }).outcome).status).toBe('needs_approval')
   })
 
@@ -509,7 +488,11 @@ describe('calls to a custom source', () => {
       ...writeTool,
       inputSchema: JSON.parse(`{"type":"object","properties":{"__proto__":{"type":"${type}"}}}`),
     })
-    await sortTool(withField('string'), 'write', 'allow', 3)
+    await db
+      .update(credential)
+      .set({ mcpTools: [withField('string')] })
+      .where(eq(credential.id, credentialId))
+    await setTool(writeTool, 'allow')
     expect((await run(writeTool.name, { tools: [withField('string')] }).outcome).status).toBe(
       'completed'
     )
@@ -528,7 +511,7 @@ describe('calls to a custom source', () => {
 
   it.each<[string, () => Promise<unknown>, ManagedMcpToolSnapshot]>([
     ['the tool', async () => {}, changedWriteTool],
-    ["the admin's decision", () => sortTool(writeTool, 'write', 'ask', 3), writeTool],
+    ["the admin's decision", () => sortTool(writeTool, 'write', 3), writeTool],
     [
       'the connection',
       () =>
@@ -554,7 +537,7 @@ describe('calls to a custom source', () => {
   })
 
   it.each<[string, () => Promise<unknown>, string]>([
-    ['the admin changes the tool', () => sortTool(readTool, 'read', 'allow', 3), 'forbidden'],
+    ['the admin changes the tool', () => sortTool(readTool, 'read', 3), 'forbidden'],
     ['the person sets the tool to Ask', () => setTool(readTool, 'ask'), 'forbidden'],
     [
       'access cannot be rechecked',
@@ -587,18 +570,21 @@ describe('calls to a custom source', () => {
 })
 
 describe('settings for a custom source', () => {
-  it("starts at the admin's default and returns to Ask when the admin changes the tool", async () => {
+  it('starts at Allow for reads and Ask for writes, and asks again once an admin changes the tool', async () => {
+    expect(await policyOf(readTool)).toBe('allow')
     expect(await policyOf(writeTool)).toBe('ask')
     await setTool(writeTool, 'allow')
     expect(await policyOf(writeTool)).toBe('allow')
-    await sortTool(writeTool, 'write', 'allow', 3)
+    await sortTool(writeTool, 'write', 3)
     expect(await policyOf(writeTool)).toBe('ask')
   })
 
-  it("does not let a person loosen an admin's block", async () => {
-    await sortTool(writeTool, 'write', 'block', 3)
-    await expect(setTool(writeTool, 'allow')).rejects.toMatchObject({ code: 'forbidden' })
-    await saveSetting({ kind: 'group', effect: 'write', policy: 'allow' })
+  it("leaves out a tool an admin turned off, and keeps the person's block once it is back", async () => {
+    await setTool(writeTool, 'block')
+    await removeTool(writeTool)
+    expect((await readSettings()).tools.map((tool) => tool.name)).toEqual([readTool.name])
+    await expect(setTool(writeTool, 'allow')).rejects.toMatchObject({ code: 'validation' })
+    await sortTool(writeTool, 'write', 3)
     expect(await policyOf(writeTool)).toBe('block')
   })
 
@@ -611,16 +597,11 @@ describe('settings for a custom source', () => {
     expect(() => readAssistantToolPermissionsContract.response.schema.parse(settings)).not.toThrow()
     expect(
       await rejectionCode(
-        db.insert(organizationMcpTool).values({ sourceId, name: 'x'.repeat(129) })
+        db
+          .insert(organizationMcpTool)
+          .values({ sourceId, name: 'x'.repeat(129), effect: 'read', revision: 3 })
       )
     ).toBe('23514')
-  })
-
-  it('keeps a group block on a tool the admin was blocking and later allows', async () => {
-    await sortTool(writeTool, 'write', 'block', 3)
-    await saveSetting({ kind: 'group', effect: 'write', policy: 'block' })
-    await sortTool(writeTool, 'write', 'allow', 4)
-    expect(await policyOf(writeTool)).toBe('block')
   })
 
   it('accepts a choice after the server lists the same tools in another order', async () => {
@@ -664,7 +645,7 @@ describe('settings for a custom source', () => {
   it('limits a group change to the tools already reviewed', async () => {
     await saveSetting({ kind: 'group', effect: 'write', policy: 'block' })
     const laterTool = { ...writeTool, name: 'archive_contract' }
-    await sortTool(laterTool, 'write', 'ask', 3)
+    await sortTool(laterTool, 'write', 3)
     await db
       .update(credential)
       .set({ mcpTools: [readTool, writeTool, laterTool] })

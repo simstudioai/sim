@@ -28,7 +28,7 @@ interface CustomMcpToolSetting {
   current: ManagedMcpToolSnapshot
 }
 
-/** A custom source account and the reviewed tools it had when last listed; null for other accounts. */
+/** A custom source account and the added tools it had when last listed; null for other accounts. */
 export async function loadCustomMcpToolSettings(
   scope: AssistantToolPermissionScope,
   executor?: DbOrTx
@@ -98,7 +98,7 @@ function savedSetting({ decision, current }: CustomMcpToolSetting, policy: Assis
 
 /**
  * A group change saves one setting per tool. The row's group policies stay unused for a custom
- * source, because they would hide the admin's defaults and cover tools reviewed later.
+ * source, because they would also cover tools an admin adds later.
  */
 export function changeCustomMcpToolSettings(
   tools: readonly CustomMcpToolSetting[],
@@ -108,10 +108,7 @@ export function changeCustomMcpToolSettings(
   const overrides = { ...permissions.overrides }
   if (change.kind === 'group') {
     for (const tool of tools)
-      if (
-        tool.decision.effect === change.effect &&
-        (tool.decision.defaultPolicy !== 'block' || change.policy === 'block')
-      )
+      if (tool.decision.effect === change.effect)
         overrides[tool.toolId] = savedSetting(tool, change.policy)
     return overrides
   }
@@ -122,8 +119,6 @@ export function changeCustomMcpToolSettings(
     delete overrides[change.toolId]
     return overrides
   }
-  if (tool.decision.defaultPolicy === 'block' && change.policy !== 'block')
-    throw new OrchestrationError('forbidden', 'An admin has blocked this tool.')
   overrides[change.toolId] = savedSetting(tool, change.policy)
   return overrides
 }

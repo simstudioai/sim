@@ -3,15 +3,11 @@ import { sha256Hex } from '@sim/security/hash'
 import { sortObjectKeysDeep } from '@sim/utils/object'
 import type { AssistantToolPermissions, AssistantToolPolicy } from '@/lib/assistant-actions/types'
 
-/** An admin's decision about a tool, once one has been made. */
-export interface SortedCustomMcpTool {
-  name: string
-  effect: 'read' | 'write'
-  defaultPolicy: AssistantToolPolicy
-  revision: number
-  definitionHash: string
-  declaredReadOnly: boolean | null
-}
+/** A tool an admin added to the source, and whether it reads or writes. */
+export type SortedCustomMcpTool = Pick<
+  typeof organizationMcpTool.$inferSelect,
+  'name' | 'effect' | 'revision' | 'declaredReadOnly'
+>
 
 /** Names the source wherever a built-in source is named by its connector type. */
 export function customMcpSourceKey(sourceId: string) {
@@ -36,14 +32,6 @@ export function customMcpDefinitionHash(tool: ManagedMcpToolSnapshot) {
   )
 }
 
-export function sortedCustomMcpTool(
-  row: typeof organizationMcpTool.$inferSelect
-): SortedCustomMcpTool | null {
-  const { name, effect, defaultPolicy, revision, definitionHash, declaredReadOnly } = row
-  if (!effect || !defaultPolicy || !definitionHash) return null
-  return { name, effect, defaultPolicy, revision, definitionHash, declaredReadOnly }
-}
-
 /** A read tool stays off while the server says it can write, unless it said so when it was sorted. */
 export function needsNewDecision(tool: SortedCustomMcpTool, current: ManagedMcpToolSnapshot) {
   return (
@@ -52,19 +40,18 @@ export function needsNewDecision(tool: SortedCustomMcpTool, current: ManagedMcpT
 }
 
 /**
- * The person's own setting over the admin's default. An admin's Block always wins, and a person's
- * Block outlives any change. Every other saved setting returns to Ask once the admin changes the
- * decision, and an Allow on a write tool also does once the server changes the tool.
+ * The person's own setting, or Allow for a read tool and Ask for a write tool, as for built-in
+ * sources. Their Block outlives any change. Every other saved setting returns to Ask once an admin
+ * changes the tool, and an Allow on a write tool also does once the server changes it.
  */
 export function resolveCustomMcpToolPolicy(
   tool: SortedCustomMcpTool,
   current: ManagedMcpToolSnapshot,
   override: AssistantToolPermissions['overrides'][string] | undefined
 ): AssistantToolPolicy {
-  if (tool.defaultPolicy === 'block' || override?.policy === 'block') return 'block'
-  if (override && override.version !== tool.revision) return 'ask'
-  const policy = override?.policy ?? tool.defaultPolicy
-  if (policy !== 'allow' || tool.effect === 'read') return policy
-  const allowedFor = override ? override.definitionHash : tool.definitionHash
-  return allowedFor === customMcpDefinitionHash(current) ? 'allow' : 'ask'
+  if (!override) return tool.effect === 'read' ? 'allow' : 'ask'
+  if (override.policy === 'block') return 'block'
+  if (override.version !== tool.revision) return 'ask'
+  if (override.policy !== 'allow' || tool.effect === 'read') return override.policy
+  return override.definitionHash === customMcpDefinitionHash(current) ? 'allow' : 'ask'
 }

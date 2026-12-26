@@ -14,11 +14,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
-import {
-  customMcpSourceKey,
-  type SortedCustomMcpTool,
-  sortedCustomMcpTool,
-} from '@/lib/custom-mcp/tool-policy'
+import { customMcpSourceKey, type SortedCustomMcpTool } from '@/lib/custom-mcp/tool-policy'
 import type { DbOrTx } from '@/lib/db/types'
 
 /**
@@ -114,7 +110,7 @@ export async function loadCustomMcpAccount(
   }
 }
 
-/** The tools an admin has decided on, by name. A tool that is absent allows nothing. */
+/** The tools an admin has added, by name. A tool that is absent allows nothing. */
 export async function loadSortedCustomMcpTools(
   sourceId: string,
   executor: DbOrTx = db
@@ -123,10 +119,5 @@ export async function loadSortedCustomMcpTools(
     .select()
     .from(organizationMcpTool)
     .where(eq(organizationMcpTool.sourceId, sourceId))
-  return new Map(
-    rows.flatMap((row) => {
-      const tool = sortedCustomMcpTool(row)
-      return tool ? [[tool.name, tool] as const] : []
-    })
-  )
+  return new Map(rows.map((row) => [row.name, row]))
 }

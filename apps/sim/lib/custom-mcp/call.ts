@@ -67,8 +67,7 @@ async function checkCustomMcpCall(call: CustomMcpCall, tools: readonly ManagedMc
     ),
   ])
   const tool = sorted.get(call.toolName)
-  if (!tool || needsNewDecision(tool, current))
-    throw refuse('An admin has not reviewed this tool yet.')
+  if (!tool || needsNewDecision(tool, current)) throw refuse('An admin has not added this tool.')
 
   const saved = resolveCustomMcpToolPolicy(
     tool,

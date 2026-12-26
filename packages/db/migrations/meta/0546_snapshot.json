@@ -21382,26 +21382,13 @@
           "name": "effect",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
-        },
-        "default_policy": {
-          "name": "default_policy",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "revision": {
           "name": "revision",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "definition_hash": {
-          "name": "definition_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "declared_read_only": {
           "name": "declared_read_only",
@@ -21442,7 +21429,6 @@
             }
           ],
           "isUnique": true,
-          "where": "\"organization_mcp_tool\".\"revision\" > 0",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -21481,11 +21467,7 @@
         },
         "organization_mcp_tool_values_check": {
           "name": "organization_mcp_tool_values_check",
-          "value": "(\"organization_mcp_tool\".\"effect\" IS NULL OR \"organization_mcp_tool\".\"effect\" IN ('read', 'write')) AND (\"organization_mcp_tool\".\"default_policy\" IS NULL OR \"organization_mcp_tool\".\"default_policy\" IN ('allow', 'ask', 'block'))"
-        },
-        "organization_mcp_tool_sorted_check": {
-          "name": "organization_mcp_tool_sorted_check",
-          "value": "\"organization_mcp_tool\".\"revision\" >= 0 AND num_nonnulls(\"organization_mcp_tool\".\"effect\", \"organization_mcp_tool\".\"default_policy\", \"organization_mcp_tool\".\"definition_hash\") = CASE WHEN \"organization_mcp_tool\".\"revision\" > 0 THEN 3 ELSE 0 END"
+          "value": "\"organization_mcp_tool\".\"effect\" IN ('read', 'write') AND \"organization_mcp_tool\".\"revision\" > 0"
         }
       },
       "isRLSEnabled": false
