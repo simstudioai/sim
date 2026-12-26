@@ -87,6 +87,7 @@ import {
 } from '@/lib/execution/private-tool-metadata'
 import { executeFunctionTool } from '@/lib/internal/function/execute'
 import { DEFAULT_GEMINI_STT_MODEL } from '@/lib/internal/stt/schema'
+import { isDirectCredentialUse } from '@/lib/internal/tool-operations/direct-use'
 import { createInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import {
   presentInternalToolOperationResult,
@@ -2295,9 +2296,10 @@ async function executeToolImplementation(
               scopes: providerScopes,
               impersonateEmail,
               enforceCredentialAccess,
-              direct:
-                scope.copilotToolExecution === true ||
-                operationContext?.callerPrincipal !== undefined,
+              direct: isDirectCredentialUse({
+                copilotToolExecution: scope.copilotToolExecution,
+                callerPrincipal: operationContext?.callerPrincipal,
+              }),
               executorDelegationOrigin: executionContext?.executorDelegationOrigin,
               auditContext: operationContext,
               ...(operationContext?.copilotToolExecution

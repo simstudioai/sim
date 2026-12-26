@@ -127,7 +127,7 @@ Creators administer their credentials. Workspace Admins inherit Admin access to 
 
 Only its credential members use an OAuth connection directly:
 
-- Running a tool with it outside a workflow, from Chat (including a **Sim Chat** block) or through the API from any caller, such as an AI client connected to Sim or a personal API key.
+- Running a tool, or calling a model, with it outside a workflow, from Chat (including a **Sim Chat** block) or through the API from any caller, such as an AI client connected to Sim or a personal API key.
 - Chat browsing a service's options with it, listing it, or connecting it to a knowledge base.
 
 An OAuth connection is someone's own login, so a workspace Admin's inherited role lets them manage it, or add themselves as a member, but not act through it directly. Workflows, including ones Chat builds or runs, use their connections under the roles above. Service accounts and workspace secrets follow the roles above everywhere.
