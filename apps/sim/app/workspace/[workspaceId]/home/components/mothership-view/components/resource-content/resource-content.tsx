@@ -614,12 +614,14 @@ function EmbeddedFile({
 
   if (!file) return loadError ?? FILE_NOT_FOUND
 
+  // A chat upload renders read-only and has no source or split view to switch to.
   const viewOptions =
+    !isUpload &&
     isPreviewable(file) &&
     !isMarkdownFile(file) &&
     !isCsvStreamOnly(file) &&
     file.type !== SIM_PAGE_CONTENT_TYPE
-      ? previewModeOptions({ canEdit: hasEditRole && !isUpload, split: isTextEditable(file) })
+      ? previewModeOptions({ canEdit: hasEditRole, split: isTextEditable(file) })
       : null
 
   return (
