@@ -8,6 +8,7 @@ import { DetailsPage } from '@/components/details-header/details-header'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { toastError } from '@/lib/api/client/error-toast'
+import { countLabel } from '@/lib/core/utils/count-label'
 import type { MemberIntegration } from '@/lib/credential-groups/member-integrations'
 import {
   credentialGroupGrantSpansSites,
@@ -51,7 +52,7 @@ function siteHost(url: string) {
 function accountSummary(account: IntegrationAccount) {
   const status = account.status === 'needs_reauth' ? 'Reconnect needed' : 'Connected'
   const count = sitesOf(account).length
-  return count > 0 ? `${status} · ${count} ${count === 1 ? 'site' : 'sites'}` : status
+  return count > 0 ? `${status} · ${countLabel(count, 'site')}` : status
 }
 
 function savedProviderIdFor(provider: string) {
@@ -96,10 +97,6 @@ export function IntegrationDetail({
   const removeSaved = useRemovePersonalSearchCredential()
   const router = useRouter()
   const empty = !integration.accounts.length
-  const unavailableReason =
-    empty && !accountId && !integration.managed && !integration.ready
-      ? integration.availability
-      : undefined
   const disconnectPending = disconnectManaged.isPending || removeSaved.isPending
   const connectionPending = connect.isPending || reconnect.isPending || disconnectPending
   const pendingReason = disconnectPending ? 'Disconnecting…' : 'Connecting…'
@@ -227,7 +224,9 @@ export function IntegrationDetail({
           </IntegrationSection>
         )
       ) : empty ? (
-        <EmptyLine>{unavailableReason ?? 'No account connected'}</EmptyLine>
+        <EmptyLine>
+          {(!integration.ready && integration.availability) || 'No account connected'}
+        </EmptyLine>
       ) : (
         <IntegrationSection label='Connected'>
           {integration.accounts.map((account) => (

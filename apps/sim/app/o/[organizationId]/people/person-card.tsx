@@ -1,13 +1,13 @@
 'use client'
 
 import type { Ref } from 'react'
-import { ActivityRow, Avatar, Chip, ChipLink, OverflowText, Section } from '@sim/emcn'
+import { Avatar, Chip, ChipLink, OverflowText, Section } from '@sim/emcn'
 import { ArrowUpRight, X } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
 import type { PeopleGraph } from '@/lib/api/contracts/people'
-import { PersonDetails } from '@/app/o/[organizationId]/people/person-details'
+import { PersonDetails, PersonRow } from '@/app/o/[organizationId]/people/person-details'
 import { usePerson } from '@/hooks/queries/people'
 
 interface PersonCardProps {
@@ -100,20 +100,7 @@ function CardBody({ organizationId, memberId, pickHref }: CardBodyProps) {
           <PersonDetails person={data.person} managerHref={pickHref} />
           <Section label='Direct reports' size='sm' bleed empty='No direct reports'>
             {data.reports.map((report) => (
-              <ActivityRow
-                key={report.memberId}
-                href={pickHref(report.memberId)}
-                leading={
-                  <Avatar
-                    size='sm'
-                    name={report.name || report.email}
-                    src={report.image}
-                    aria-hidden
-                  />
-                }
-                title={report.name || report.email}
-                detail={report.title || report.email}
-              />
+              <PersonRow key={report.memberId} person={report} href={pickHref(report.memberId)} />
             ))}
           </Section>
         </>

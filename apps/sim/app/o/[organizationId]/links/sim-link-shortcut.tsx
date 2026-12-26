@@ -10,6 +10,7 @@ import {
   useOpenSimLinkForm,
   useSimLinkOrganizationId,
 } from '@/app/o/[organizationId]/links/sim-link-organization-provider'
+import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useSimLinksForUrl } from '@/hooks/queries/sim-links'
 
 interface SimLinkCreator {
@@ -48,10 +49,9 @@ function useExistingSimLink(organizationId: string, url: string, enabled = true)
   const { copied, copy } = useCopyToClipboard()
   const existing = data?.at(0)
   const copyExisting = async () => {
-    if (!existing) return false
-    const done = await copy(simLinkUrl(window.location.origin, existing.name))
-    if (!done) toast.error("Couldn't copy link")
-    return done
+    if (!existing) return
+    if (!(await copy(simLinkUrl(window.location.origin, existing.name))))
+      toast.error("Couldn't copy link")
   }
   return { existing, isPending, isError, copied, copyExisting }
 }
@@ -74,20 +74,14 @@ export function useSimLinkMenuAction(
 ): MenuAction | null {
   const organizationId = useSimLinkOrganizationId()
   const openSimLinkForm = useOpenSimLinkForm()
-  const { existing, isPending, isError, copyExisting } = useExistingSimLink(
-    organizationId ?? '',
-    url,
-    enabled
-  )
+  const { existing, isPending, isError } = useExistingSimLink(organizationId ?? '', url, enabled)
   if (!organizationId || isError) return null
   if (existing) {
     return {
       id: 'sim-link',
       label: `Copy sim/${existing.name}`,
       icon: Link,
-      onSelect: () => {
-        void copyExisting().then((done) => done && toast.success('Link copied'))
-      },
+      onSelect: () => void copyWithToast(simLinkUrl(window.location.origin, existing.name), 'link'),
     }
   }
   return {

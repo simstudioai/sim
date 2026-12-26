@@ -59,7 +59,7 @@ export function ConnectModal({
             date.
           </p>
         </div>
-        <ChipModalError>{error && `Glean didn't connect. ${error}`}</ChipModalError>
+        <ChipModalError>{error}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onCancel}

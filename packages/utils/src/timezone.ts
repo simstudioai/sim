@@ -30,6 +30,13 @@ export function isCalendarDate(value: string | null): value is string {
   return !Number.isNaN(instant.getTime()) && instant.toISOString().slice(0, 10) === value
 }
 
+/** `days` whole days after a `yyyy-MM-dd` date (negative goes back); noon UTC keeps it off DST edges. */
+export function addCalendarDays(date: string, days: number): string {
+  const next = new Date(`${date}T12:00:00Z`)
+  next.setUTCDate(next.getUTCDate() + days)
+  return next.toISOString().slice(0, 10)
+}
+
 /** A wall-clock reading of an instant in some timezone. */
 export interface WallClockParts {
   year: number

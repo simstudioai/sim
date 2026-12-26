@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { type MouseEvent, useCallback, useMemo, useState } from 'react'
 import { Avatar, Chip, ChipTabs, cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
 import { formatDay } from '@sim/utils/formatting'
 import Link from 'next/link'
@@ -204,6 +204,29 @@ export function Meetings({ organizationId }: MeetingsProps) {
     listRename.cancelRename,
   ])
 
+  const { fetchNextPage } = meetings
+  const { handleContextMenu } = contextMenu
+  // Rows are memoized, so stable handlers keep a keystroke from re-rendering every row.
+  const openRow = useCallback(
+    (meetingId: string) =>
+      router.push(
+        serializeMeetingsView(organizationRoutes(organizationId).meeting(meetingId), {
+          view,
+          search: query,
+        })
+      ),
+    [router, organizationId, view, query]
+  )
+  const openRowMenu = useCallback(
+    (event: MouseEvent, meetingId: string) => {
+      if (!meetingsById.has(meetingId)) return
+      setMenuMeetingId(meetingId)
+      handleContextMenu(event)
+    },
+    [meetingsById, handleContextMenu]
+  )
+  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
+
   return (
     <Resource>
       <Resource.Header
@@ -235,27 +258,9 @@ export function Meetings({ organizationId }: MeetingsProps) {
         virtualized
         columns={MEETING_COLUMNS[view]}
         rows={rows}
-        onRowClick={
-          view === 'deleted'
-            ? undefined
-            : (meetingId) =>
-                router.push(
-                  serializeMeetingsView(organizationRoutes(organizationId).meeting(meetingId), {
-                    view,
-                    search: query,
-                  })
-                )
-        }
-        onRowContextMenu={
-          view === 'deleted'
-            ? undefined
-            : (event, meetingId) => {
-                if (!meetingsById.has(meetingId)) return
-                setMenuMeetingId(meetingId)
-                contextMenu.handleContextMenu(event)
-              }
-        }
-        onLoadMore={() => void meetings.fetchNextPage()}
+        onRowClick={view === 'deleted' ? undefined : openRow}
+        onRowContextMenu={view === 'deleted' ? undefined : openRowMenu}
+        onLoadMore={loadMore}
         hasMore={meetings.hasNextPage}
         isLoadingMore={meetings.isFetchingNextPage}
         isFetching={meetings.isFetching}

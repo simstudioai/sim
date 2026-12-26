@@ -130,7 +130,8 @@ interface DeletedItemsListProps {
   pagination?: Omit<ComponentProps<typeof SettingsListPagination>, 'fallback'>
   restoringIds: ReadonlySet<string>
   restoredIds: ReadonlySet<string>
-  canRestore: (resource: DeletedResource) => boolean
+  /** Whether the viewer may restore this item. Defaults to every item. */
+  canRestore?: (resource: DeletedResource) => boolean
   /** Why restoring is paused (the connection is down): Restore stays, disabled with it. */
   restorePausedReason?: (resource: DeletedResource) => string | undefined
   onRestore: (resource: DeletedResource) => void
@@ -158,7 +159,7 @@ export function DeletedItemsList({
   pagination,
   restoringIds,
   restoredIds,
-  canRestore,
+  canRestore = () => true,
   restorePausedReason,
   onRestore,
   onView,

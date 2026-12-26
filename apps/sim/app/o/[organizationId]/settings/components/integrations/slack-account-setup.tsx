@@ -56,7 +56,8 @@ export function OrganizationSlackAccountSetup() {
       void setSelectedType(returnSource === 'search' ? null : returnSource, { history: 'replace' })
   }
   if (!open) return null
-  if (group)
+  if (group) {
+    const slack = group.options.find((option) => option.provider === 'slack')
     return (
       <>
         {accounts.error && <QueryLoadError query={accounts} fallback="Couldn't load Slack setup" />}
@@ -67,19 +68,15 @@ export function OrganizationSlackAccountSetup() {
           bots={[]}
           isLoading={false}
           error={null}
-          initialCredentialId={
-            group.options.find((option) => option.provider === 'slack')?.slackBotCredentialId ??
-            undefined
-          }
-          initialRequiredScopes={
-            group.options.find((option) => option.provider === 'slack')?.requiredScopes
-          }
+          initialCredentialId={slack?.slackBotCredentialId ?? undefined}
+          initialRequiredScopes={slack?.requiredScopes}
           onOpenChange={(next) => {
             if (!next) close()
           }}
         />
       </>
     )
+  }
   const error = accounts.error ?? setupError
   if (!error) return null
   return (

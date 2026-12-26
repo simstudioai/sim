@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { activityListClass, ActivityRow, Avatar, EmptyLine } from '@sim/emcn'
+import { activityListClass, EmptyLine } from '@sim/emcn'
 import { RefreshCw, Upload } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
@@ -17,11 +17,15 @@ import { countLabel } from '@/lib/core/utils/count-label'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
 import { PeopleImportModal } from '@/app/o/[organizationId]/people/people-import-modal'
-import { buildPeopleTree, searchPeopleWeb } from '@/app/o/[organizationId]/people/people-tree'
+import {
+  buildPeopleSearchIndex,
+  buildPeopleTree,
+  searchPeople,
+} from '@/app/o/[organizationId]/people/people-tree'
 import { PeopleWeb, type PeopleWebHandle } from '@/app/o/[organizationId]/people/people-web'
 import { PersonCard } from '@/app/o/[organizationId]/people/person-card'
+import { PersonRow } from '@/app/o/[organizationId]/people/person-details'
 import {
-  boundedSearch,
   peopleParsers,
   peopleUrlKeys,
   serializePeopleView,
@@ -84,9 +88,10 @@ export function People({ organizationId }: PeopleProps) {
     (isMobile && data?.viewerId ? tree?.indexOf.get(data.viewerId) : undefined) ?? -1
 
   const query = useDeferredValue(search).trim()
+  const searchIndex = useMemo(() => people && buildPeopleSearchIndex(people), [people])
   const matches = useMemo(
-    () => (people && query ? searchPeopleWeb(people, query) : NO_MATCHES),
-    [people, query]
+    () => (searchIndex && query ? searchPeople(searchIndex, query) : NO_MATCHES),
+    [searchIndex, query]
   )
   // A chart cut short can't hold everyone, so its search asks the server; one with shortened text
   // asks it only when the chart finds no one, since the match may sit in the cut-off part.
@@ -149,7 +154,7 @@ export function People({ organizationId }: PeopleProps) {
         search={{
           value: search,
           maxLength: PEOPLE_SEARCH_MAX_LENGTH,
-          onChange: (value) => void setView({ search: boundedSearch(value) }),
+          onChange: (value) => void setView({ search: value }),
           onClearAll: () => void setView({ search: null }),
           onKeyDown: (event) => {
             if (event.key !== 'Enter') return
@@ -191,23 +196,14 @@ export function People({ organizationId }: PeopleProps) {
             <>
               <ul className={activityListClass}>
                 {serverMatches.map((person) => (
-                  <ActivityRow
+                  <PersonRow
                     key={person.memberId}
+                    person={person}
                     href={
                       tree?.indexOf.has(person.memberId)
                         ? pickHref(person.memberId)
                         : profileHref(person.memberId)
                     }
-                    leading={
-                      <Avatar
-                        size='sm'
-                        name={person.name || person.email}
-                        src={person.image}
-                        aria-hidden
-                      />
-                    }
-                    title={person.name || person.email}
-                    detail={person.title || person.email}
                   />
                 ))}
               </ul>

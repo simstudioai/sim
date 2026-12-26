@@ -7,7 +7,6 @@ import { getAccessibleCopilotChatAuth } from '@/lib/mothership/chat/lifecycle'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { OrganizationHome } from '@/app/o/[organizationId]/home/home'
-import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
 
 export const metadata: Metadata = { title: 'Search' }
 
@@ -23,8 +22,7 @@ export default async function OrganizationSearchChatPage({
   if (!context) notFound()
   const routes = organizationRoutes(organizationId)
   if (!context.searchAccess.memberScoped) redirect(routes.root)
-  if (!context.mothershipAvailable)
-    redirect(serializeOrganizationHome(routes.home, { mode: 'search' }))
+  if (!context.mothershipAvailable) redirect(routes.search)
   const chat = await getAccessibleCopilotChatAuth(chatId, session.user.id, {
     principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
   })

@@ -10,6 +10,8 @@ export interface PeopleTree {
   size: Int32Array
   /** People top-down: each manager before their reports, each team in the graph's order. */
   order: Int32Array
+  /** The people at the top (no manager drawn), in `order`. */
+  tops: Int32Array
   /** Person i's reports run from `reports[reportStart[i]]` to just before `reports[reportStart[i + 1]]`. */
   reportStart: Int32Array
   reports: Int32Array
@@ -84,7 +86,8 @@ export function buildPeopleTree(people: readonly GraphPerson[]): PeopleTree {
   const reports = new Int32Array(reportStart[count])
   const filled = reportStart.slice(0, count)
   for (const node of order) if (parent[node] !== -1) reports[filled[parent[node]]++] = node
-  return { parent, size, order, reportStart, reports, indexOf }
+  const tops = order.filter((node) => parent[node] === -1)
+  return { parent, size, order, tops, reportStart, reports, indexOf }
 }
 
 /** Someone's direct reports, in the chart's order. */
@@ -194,7 +197,7 @@ export function layoutPeopleChart(
   }
 
   // The top: teams largest first, then everyone who leads no one as one list.
-  const tops = Array.from(order).filter((node) => parent[node] === -1)
+  const tops = Array.from(tree.tops)
   const topTeams = tops.filter((node) => size[node] > 1).sort((a, b) => size[b] - size[a])
   const loners = tops.filter((node) => size[node] === 1)
 
@@ -326,21 +329,19 @@ export function layoutPeopleChart(
   return { x, y, folded, listed, lines, unmanaged, bounds }
 }
 
-/** Each graph's lowercased search text and names, built once per people array, not per keystroke. */
-const searchIndexes = new WeakMap<readonly GraphPerson[], { texts: string[]; names: string[] }>()
+/** A graph's lowercased search text and names, for `searchPeople`. Build it once per graph. */
+interface PeopleSearchIndex {
+  texts: string[]
+  names: string[]
+}
 
-function searchIndexOf(people: readonly GraphPerson[]) {
-  let index = searchIndexes.get(people)
-  if (!index) {
-    index = {
-      texts: people.map((person) =>
-        `${person.name} ${person.email} ${person.title ?? ''} ${person.department ?? ''} ${person.location ?? ''}`.toLowerCase()
-      ),
-      names: people.map((person) => person.name.toLowerCase()),
-    }
-    searchIndexes.set(people, index)
+export function buildPeopleSearchIndex(people: readonly GraphPerson[]): PeopleSearchIndex {
+  return {
+    texts: people.map((person) =>
+      `${person.name} ${person.email} ${person.title ?? ''} ${person.department ?? ''} ${person.location ?? ''}`.toLowerCase()
+    ),
+    names: people.map((person) => person.name.toLowerCase()),
   }
-  return index
 }
 
 /**
@@ -348,11 +349,11 @@ function searchIndexOf(people: readonly GraphPerson[]) {
  * first: a name that starts with it, then a name with a word that does, then any other match, each
  * in the graph's order.
  */
-export function searchPeopleWeb(people: readonly GraphPerson[], query: string): number[] {
+export function searchPeople(searchIndex: PeopleSearchIndex, query: string): number[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (!terms.length) return []
   const whole = terms.join(' ')
-  const { texts, names } = searchIndexOf(people)
+  const { texts, names } = searchIndex
   const ranked: [number, number][] = []
   texts.forEach((text, index) => {
     if (!terms.every((term) => text.includes(term))) return

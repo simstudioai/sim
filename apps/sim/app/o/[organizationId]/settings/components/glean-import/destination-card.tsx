@@ -2,7 +2,7 @@
 
 import { ActivityRow, Badge, OverflowText } from '@sim/emcn'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
-import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { RowPrimaryAction } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
@@ -50,22 +50,16 @@ export function DestinationCard({ state, report, stage }: DestinationCardProps) 
             : 'Documents, chats and agents go in its “From Glean” folder.'
         }
         actions={
-          <SettingsRowActions
+          <RowPrimaryAction
             subject={workspace.name}
-            actions={[
+            action={
               isAfter && folder
-                ? {
-                    ...openLinkAction(
-                      folderedResourceListHref('file', folder.workspaceId, folder.id),
-                      'Open folder'
-                    ),
-                    primary: true,
-                  }
-                : {
-                    ...openLinkAction(`/workspace/${workspace.id}`, 'Open workspace'),
-                    primary: true,
-                  },
-            ]}
+                ? openLinkAction(
+                    folderedResourceListHref('file', folder.workspaceId, folder.id),
+                    'Open folder'
+                  )
+                : openLinkAction(`/workspace/${workspace.id}`, 'Open workspace')
+            }
           />
         }
       />

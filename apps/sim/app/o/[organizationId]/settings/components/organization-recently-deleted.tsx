@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { compareStrings } from '@sim/utils/string'
 import { useRouter } from 'next/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -15,6 +15,7 @@ import {
   recentlyDeletedSortParams,
   recentlyDeletedUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/components/recently-deleted/search-params'
+import { useRestoreTracking } from '@/app/workspace/[workspaceId]/settings/components/recently-deleted/use-restore-tracking'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
   useOrganizationMothershipChats,
@@ -44,8 +45,7 @@ export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRece
   const loadBlocked = isBlockingQueryError(chatsQuery)
   const chats = loadBlocked ? undefined : chatsQuery.data
   const restoreChat = useRestoreMothershipChat({ organizationId })
-  const [restoringIds, setRestoringIds] = useState<ReadonlySet<string>>(new Set())
-  const [restored, setRestored] = useState<ReadonlyMap<string, DeletedResource>>(new Map())
+  const { restoringIds, restored, restoredIds, track } = useRestoreTracking<DeletedResource>()
 
   const searchTerm = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim().toLowerCase()
   const items = useMemo(() => {
@@ -71,23 +71,6 @@ export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRece
       )
   }, [chats, restored, searchTerm, sort, dir])
 
-  /** Awaited per item: callbacks passed to `mutate` fire only for the latest call. */
-  const handleRestore = async (resource: DeletedResource) => {
-    setRestoringIds((prev) => new Set(prev).add(resource.id))
-    try {
-      await restoreChat.mutateAsync(resource.id)
-      setRestored((prev) => new Map(prev).set(resource.id, resource))
-    } catch (restoreError) {
-      toastError("Couldn't restore chat", restoreError)
-    } finally {
-      setRestoringIds((prev) => {
-        const next = new Set(prev)
-        next.delete(resource.id)
-        return next
-      })
-    }
-  }
-
   return (
     <DeletedItemsList
       search={{ value: search, onChange: setSearch, placeholder: 'Search deleted chats…' }}
@@ -101,9 +84,15 @@ export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRece
       onRetry={() => void refetch()}
       showNoResults={searchTerm !== '' && items.length === 0 && (chats?.length ?? 0) > 0}
       restoringIds={restoringIds}
-      restoredIds={new Set(restored.keys())}
-      canRestore={() => true}
-      onRestore={(resource) => void handleRestore(resource)}
+      restoredIds={restoredIds}
+      onRestore={(resource) =>
+        void track(
+          resource.id,
+          resource,
+          () => restoreChat.mutateAsync(resource.id),
+          (error) => toastError("Couldn't restore chat", error)
+        )
+      }
       onView={(resource) => router.push(organizationRoutes(organizationId).chat(resource.id))}
     />
   )

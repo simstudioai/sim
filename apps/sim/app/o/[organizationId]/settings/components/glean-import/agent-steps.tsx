@@ -11,7 +11,7 @@ import {
   type MenuAction,
   RowActionsMenu,
 } from '@sim/emcn'
-import { ArrowUpRight, ChevronDown } from '@sim/emcn/icons'
+import { ChevronDown } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -20,6 +20,7 @@ import { GLEAN_AGENT_STEPS, type GleanAgentStep } from '@/lib/glean/import/ledge
 import { workspaceResourcePath } from '@/lib/resources'
 import { describeAgentStep } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { gleanSourceAction } from '@/app/o/[organizationId]/settings/components/glean-import/glean-source-action'
+import { openLinkAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useGleanImportItems, useUpdateGleanImportItem } from '@/hooks/queries/glean-import'
 
 interface StepItemProps {
@@ -56,11 +57,9 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
   const source = gleanSourceAction(item)
   const opens: MenuAction[] = [
     ...(workspaceId
-      ? files.map(({ id, label }) => ({
-          label,
-          icon: ArrowUpRight,
-          href: workspaceResourcePath(workspaceId, 'file', id),
-        }))
+      ? files.map(({ id, label }) =>
+          openLinkAction(workspaceResourcePath(workspaceId, 'file', id), label)
+        )
       : []),
     ...(source ? [source] : []),
   ]

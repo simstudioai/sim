@@ -214,7 +214,7 @@ function SourcePanel({
             action.id === 'pause'
               ? {
                   ...action,
-                  text: connector.status === 'paused' ? 'Resume search' : 'Pause search',
+                  label: connector.status === 'paused' ? 'Resume search' : 'Pause search',
                 }
               : action
           ),

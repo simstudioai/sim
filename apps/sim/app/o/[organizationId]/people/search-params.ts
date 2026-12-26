@@ -2,8 +2,7 @@ import { truncateAtCodePoint } from '@sim/utils/string'
 import { createParser, createSerializer, parseAsStringLiteral } from 'nuqs/server'
 import { PEOPLE_ID_MAX_LENGTH, PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
 
-export const boundedSearch = (value: string) =>
-  truncateAtCodePoint(value, PEOPLE_SEARCH_MAX_LENGTH, '')
+const boundedSearch = (value: string) => truncateAtCodePoint(value, PEOPLE_SEARCH_MAX_LENGTH, '')
 
 /**
  * `panel` is the admin dialog open over the chart (directory sync or import); `focus` is the person

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Badge, ChipConfirmModal, EmptyLine } from '@sim/emcn'
+import { Badge, EmptyLine } from '@sim/emcn'
 import { ArrowUpRight, UserPlus } from '@sim/emcn/icons'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
@@ -31,10 +31,11 @@ import {
   useOrganizationInvitationActions,
   useWorkspaceInvitationActions,
   workspaceAccessRemovalLockReason,
+  WorkspaceRemovalDialog,
+  type WorkspaceRemovalTarget,
   WorkspaceRoleControl,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
-import { useRemoveWorkspaceMember } from '@/hooks/queries/invitations'
 import { useWorkspaceRoster } from '@/hooks/queries/organization'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
@@ -69,8 +70,7 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
   const [inviting, setInviting] = useState(false)
   const workspaceInvitationActions = useWorkspaceInvitationActions(organizationId)
   const organizationInvitationActions = useOrganizationInvitationActions(organizationId)
-  const removeMember = useRemoveWorkspaceMember()
-  const [removing, setRemoving] = useState<{ userId: string; name: string } | null>(null)
+  const [removing, setRemoving] = useState<WorkspaceRemovalTarget | null>(null)
 
   const back: SettingsBackAction = {
     onSelect: () => leaveToSettingsPage(router, routes.settingsSection('workspaces')),
@@ -139,7 +139,12 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
                 canManage: viewer.isAdmin,
                 isSelf: member.userId === session?.user?.id,
                 onRemove: () =>
-                  setRemoving({ userId: member.userId, name: member.name || member.email }),
+                  setRemoving({
+                    userId: member.userId,
+                    name: member.name || member.email,
+                    workspaceId,
+                    workspaceName,
+                  }),
               })
             )}
             {pendingInvitations.map((invitation) => {
@@ -169,24 +174,10 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
       />
       {workspaceInvitationActions.dialog}
       {organizationInvitationActions.dialog}
-      <ChipConfirmModal
-        open={removing !== null}
-        onOpenChange={(open) => {
-          if (!open) setRemoving(null)
-        }}
-        title='Remove from workspace'
-        text={[
-          { text: removing?.name ?? 'This person', bold: true },
-          ' loses access to ',
-          { text: workspaceName, bold: true },
-        ]}
-        confirm={{
-          label: 'Remove',
-          pendingLabel: 'Removing…',
-          onClick: () =>
-            removing &&
-            removeMember.mutateAsync({ userId: removing.userId, workspaceId, organizationId }),
-        }}
+      <WorkspaceRemovalDialog
+        organizationId={organizationId}
+        target={removing}
+        onClose={() => setRemoving(null)}
       />
     </>
   )

@@ -6,7 +6,10 @@ import { toastError } from '@/lib/api/client/error-toast'
 import type { SearchIntegrationStatus } from '@/lib/api/contracts/knowledge/search-integrations'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
-import { assistantAccountOptions } from '@/lib/credential-groups/member-integrations'
+import {
+  assistantAccountOptions,
+  isAssistantOptionReady,
+} from '@/lib/credential-groups/member-integrations'
 import {
   getCredentialGroupProviderId,
   getCredentialGroupProviderService,
@@ -36,7 +39,6 @@ export function AssistantAccountIntegrations({
   admin = false,
 }: AssistantAccountIntegrationsProps) {
   const ensure = useEnsureOrganizationAccounts()
-  const onError = (error: Error) => toastError("Couldn't connect account", error)
   const group = data.credentialGroup
   const { providers, visible } = assistantAccountOptions(data, search)
   const query = search.trim().toLowerCase()
@@ -73,7 +75,7 @@ export function AssistantAccountIntegrations({
                       required: false,
                     },
                   },
-                  { onError }
+                  { onError: (error) => toastError("Couldn't add app", error) }
                 )
             }}
             matchTriggerWidth={false}
@@ -89,14 +91,7 @@ export function AssistantAccountIntegrations({
         const source = assistantSearchSourceForProvider(
           getCredentialGroupProviderId(option.provider)
         )
-        const policy = policies?.find((entry) => entry.connectorType === source)
-        const ready =
-          group?.status === 'active' &&
-          option.status === 'active' &&
-          option.configurationStatus === 'ready' &&
-          providers.includes(option.provider) &&
-          data.availableProviders.includes(option.provider) &&
-          (!source || (policy?.approved === true && policy.available !== false))
+        const ready = isAssistantOptionReady(data, providers, option, policies)
         return (
           <ActivityRow
             key={option.id}

@@ -1,17 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  ActivityRow,
-  Badge,
-  Chip,
-  ChipConfirmModal,
-  ChipLink,
-  EmptyLine,
-  OverflowText,
-  toast,
-} from '@sim/emcn'
-import { ArrowUpRight, Credit, Eye, Plus, ShieldCheck } from '@sim/emcn/icons'
+import { ActivityRow, Badge, Chip, EmptyLine, OverflowText, toast } from '@sim/emcn'
+import { ArrowUpRight, Credit, Eye, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isSearchOnlySeat } from '@sim/platform-authz/predicates'
 import { formatDate } from '@sim/utils/formatting'
@@ -19,10 +10,7 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
-import {
-  getOrganizationSettingsHref,
-  isOrganizationSettingsSectionAvailable,
-} from '@/components/settings/navigation'
+import { isOrganizationSettingsSectionAvailable } from '@/components/settings/navigation'
 import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -31,7 +19,7 @@ import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { isApiClientError } from '@/lib/api/client/errors'
 import type { RosterMemberDetail } from '@/lib/api/contracts/organization'
 import { useSession } from '@/lib/auth/client'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -45,16 +33,16 @@ import {
   OrganizationRoleControl,
   SeatClassControl,
   workspaceAccessRemovalLockReason,
+  WorkspaceRemovalDialog,
+  type WorkspaceRemovalTarget,
   WorkspaceRoleControl,
 } from '@/app/workspace/[workspaceId]/settings/components/team-management/components'
-import { useAccessGrants } from '@/hooks/queries/access-grants'
-import { useRemoveWorkspaceMember } from '@/hooks/queries/invitations'
 import { useOrganizationRosterMember } from '@/hooks/queries/organization'
 import { useMemberWorkspaceLookup } from '@/hooks/queries/organization-workspaces'
 
 /** Loaded only where the grants section is available. */
-const GrantRows = dynamic(
-  () => import('@/ee/access-grants/components/grant-rows').then((m) => m.GrantRows),
+const PersonalGrants = dynamic(
+  () => import('@/ee/access-grants/components/personal-grants').then((m) => m.PersonalGrants),
   { loading: () => null }
 )
 
@@ -112,11 +100,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
 
   const [dialog, setDialog] = useState<'credits' | 'remove' | 'add-workspace' | null>(null)
   const closeDialog = () => setDialog(null)
-  const removeFromWorkspace = useRemoveWorkspaceMember()
-  const [removingFrom, setRemovingFrom] = useState<{
-    workspaceId: string
-    workspaceName: string
-  } | null>(null)
+  const [removingFrom, setRemovingFrom] = useState<WorkspaceRemovalTarget | null>(null)
   const lookUpMemberWorkspace = useMemberWorkspaceLookup(organizationId)
 
   const openMemberWorkspace = async () => {
@@ -132,12 +116,6 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
       toastError("Couldn't open member workspace", error)
     }
   }
-
-  const accessHref = getOrganizationSettingsHref(
-    organizationId,
-    'grants',
-    new URLSearchParams({ 'access-user': member.userId })
-  )
 
   const actions: SettingsAction[] = [
     ...(canViewProfile
@@ -269,12 +247,14 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
                                 deleteAction(
                                   () =>
                                     setRemovingFrom({
+                                      userId: member.userId,
+                                      name: displayName,
                                       workspaceId: access.workspaceId,
                                       workspaceName: access.workspaceName,
                                     }),
                                   {
                                     label: 'Remove',
-                                    disabled: removalLock !== null || removeFromWorkspace.isPending,
+                                    disabled: removalLock !== null,
                                     disabledReason: removalLock ?? undefined,
                                   }
                                 ),
@@ -289,13 +269,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
           </SettingsList>
         )}
 
-        {canViewAccess && (
-          <PersonalGrants
-            organizationId={organizationId}
-            userId={member.userId}
-            accessHref={accessHref}
-          />
-        )}
+        {canViewAccess && <PersonalGrants organizationId={organizationId} userId={member.userId} />}
       </SettingsPanel>
 
       {canManage && (
@@ -316,28 +290,10 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
           workspaces={addableWorkspaces}
         />
       )}
-      <ChipConfirmModal
-        open={removingFrom !== null}
-        onOpenChange={(open) => {
-          if (!open) setRemovingFrom(null)
-        }}
-        title='Remove from workspace'
-        text={[
-          { text: displayName, bold: true },
-          ' loses access to ',
-          { text: removingFrom?.workspaceName ?? 'this workspace', bold: true },
-        ]}
-        confirm={{
-          label: 'Remove',
-          pendingLabel: 'Removing…',
-          onClick: () =>
-            removingFrom &&
-            removeFromWorkspace.mutateAsync({
-              userId: member.userId,
-              workspaceId: removingFrom.workspaceId,
-              organizationId,
-            }),
-        }}
+      <WorkspaceRemovalDialog
+        organizationId={organizationId}
+        target={removingFrom}
+        onClose={() => setRemovingFrom(null)}
       />
       <MemberRemovalDialog
         organizationId={organizationId}
@@ -346,54 +302,6 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
         onClose={closeDialog}
         onRemoved={() => router.replace(membersHref)}
       />
-    </>
-  )
-}
-
-interface PersonalGrantsProps {
-  organizationId: string
-  userId: string
-  accessHref: string
-}
-
-/** The grants that name this person, and a way into everything they can use. */
-function PersonalGrants({ organizationId, userId, accessHref }: PersonalGrantsProps) {
-  const router = useRouter()
-  const grants = useAccessGrants(organizationId, userId)
-  if (grants.isPending) return null
-  const blocked = isBlockingQueryError(grants)
-  const rows = blocked ? undefined : grants.data
-  const loadError = grants.isError && (
-    <QueryLoadError query={grants} fallback="Couldn't load personal grants" />
-  )
-  return (
-    <>
-      {!blocked && loadError}
-      <SettingsList
-        title='Personal grants'
-        empty={rows ? 'No personal grants yet' : undefined}
-        actions={
-          <ChipLink href={accessHref} leftIcon={ShieldCheck}>
-            Check access
-          </ChipLink>
-        }
-        status={blocked ? loadError : undefined}
-      >
-        {rows && rows.length > 0 && (
-          <GrantRows
-            grants={rows}
-            onOpen={(grantId) =>
-              router.push(
-                getOrganizationSettingsHref(
-                  organizationId,
-                  'grants',
-                  new URLSearchParams({ grant: grantId })
-                )
-              )
-            }
-          />
-        )}
-      </SettingsList>
     </>
   )
 }

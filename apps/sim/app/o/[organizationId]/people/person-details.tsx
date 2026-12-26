@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
+import { ActivityRow, Avatar, cn, focusRingOutsetClass, OverflowText } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
 import Link from 'next/link'
-import type { Person } from '@/lib/api/contracts/people'
+import type { Person, PersonSummary } from '@/lib/api/contracts/people'
 
 const SOURCE_NAMES = {
   scim: 'SCIM provisioning',
@@ -82,5 +82,23 @@ export function PersonDetails({ person, managerHref }: PersonDetailsProps) {
         </div>
       ))}
     </dl>
+  )
+}
+
+interface PersonRowProps {
+  person: PersonSummary
+  href: string
+}
+
+/** One person in a list: their avatar, name and title, opening `href`. */
+export function PersonRow({ person, href }: PersonRowProps) {
+  const name = person.name || person.email
+  return (
+    <ActivityRow
+      href={href}
+      leading={<Avatar size='sm' name={name} src={person.image} aria-hidden />}
+      title={name}
+      detail={person.title || person.email}
+    />
   )
 }

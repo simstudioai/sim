@@ -409,10 +409,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         off
       )
     }
-    if (screen === 'connect') {
-      return <ConnectView sections={sections} account={account} />
-    }
-    if (screen === 'start') {
+    if (screen === 'connect' || screen === 'start') {
       return <ConnectView sections={sections} account={account} />
     }
     if (screen === 'scanning' && run)

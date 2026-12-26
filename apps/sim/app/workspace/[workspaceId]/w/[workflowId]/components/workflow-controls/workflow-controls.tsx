@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useState } from 'react'
+import { type ComponentType, memo, useState } from 'react'
 import {
   Button,
   ChevronDown,
@@ -14,10 +14,9 @@ import {
   MenuActionItems,
   Tooltip,
 } from '@sim/emcn'
-import { Redo, Undo } from '@sim/emcn/icons'
+import { Redo, SelectAll, Undo } from '@sim/emcn/icons'
 import { useReactFlow } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
-import { CanvasToolbar, CanvasToolbarButton } from '@/components/canvas-toolbar'
 import { useSession } from '@/lib/auth/client'
 import { formatShortcut } from '@/lib/core/utils/platform'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
@@ -28,6 +27,60 @@ import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useCanvasModeStore } from '@/stores/canvas-mode'
 import { useUndoRedoStore } from '@/stores/undo-redo'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
+
+interface ToolbarButtonProps {
+  label: string
+  icon: ComponentType<{ className?: string }>
+  onClick: () => void
+  shortcut?: string
+  disabled?: boolean
+  /** Why the button is disabled; shown as its tooltip in place of the label. */
+  disabledReason?: string
+}
+
+function ToolbarButton({
+  label,
+  icon: Icon,
+  shortcut,
+  disabled,
+  disabledReason,
+  onClick,
+}: ToolbarButtonProps) {
+  if (disabled && disabledReason) {
+    return (
+      <Button
+        aria-label={label}
+        variant='quiet'
+        size='icon'
+        className='pointer-coarse:size-11'
+        disabled
+        disabledReason={disabledReason}
+        onClick={onClick}
+      >
+        <Icon className='size-3.5' />
+      </Button>
+    )
+  }
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <Button
+          aria-label={label}
+          variant='quiet'
+          size='icon'
+          className='pointer-coarse:size-11'
+          disabled={disabled}
+          onClick={onClick}
+        >
+          <Icon className='size-3.5' />
+        </Button>
+      </Tooltip.Trigger>
+      <Tooltip.Content>
+        {shortcut ? <Tooltip.Shortcut keys={shortcut}>{label}</Tooltip.Shortcut> : label}
+      </Tooltip.Content>
+    </Tooltip.Root>
+  )
+}
 
 interface WorkflowControlsProps {
   /** Whether the viewer's role can change this workflow; without it Undo and Redo are left out. */
@@ -75,10 +128,10 @@ export const WorkflowControls = memo(function WorkflowControls({
   const ModeIcon = mode === 'hand' ? Hand : Cursor
 
   return (
-    <CanvasToolbar
-      fitLabel='Fit to view'
-      fitShortcut={formatShortcut('F', { shift: true })}
-      onFit={handleFitToView}
+    <div
+      role='group'
+      aria-label='Canvas controls'
+      className='absolute bottom-3 left-3 z-10 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1'
     >
       {!isMobile && (
         <DropdownMenu open={isCanvasModeOpen} onOpenChange={setIsCanvasModeOpen}>
@@ -114,7 +167,7 @@ export const WorkflowControls = memo(function WorkflowControls({
         <>
           <div aria-hidden className='mx-1 hidden h-5 w-px bg-[var(--border)] md:block' />
 
-          <CanvasToolbarButton
+          <ToolbarButton
             label='Undo'
             icon={Undo}
             shortcut={formatShortcut('Z')}
@@ -122,7 +175,7 @@ export const WorkflowControls = memo(function WorkflowControls({
             disabled={!canUndo || Boolean(pausedReason)}
             disabledReason={pausedReason}
           />
-          <CanvasToolbarButton
+          <ToolbarButton
             label='Redo'
             icon={Redo}
             shortcut={formatShortcut('Z', { shift: true })}
@@ -132,6 +185,14 @@ export const WorkflowControls = memo(function WorkflowControls({
           />
         </>
       )}
-    </CanvasToolbar>
+
+      <div aria-hidden className='mx-1 h-5 w-px bg-[var(--border)]' />
+      <ToolbarButton
+        label='Fit to view'
+        icon={SelectAll}
+        shortcut={formatShortcut('F', { shift: true })}
+        onClick={handleFitToView}
+      />
+    </div>
   )
 })

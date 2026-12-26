@@ -258,7 +258,7 @@ export function OrganizationSearchResults({
   const navigation = [
     ...pageResults.filter(({ item }) => item.id !== SETTINGS_ID),
     ...pageResults.filter(({ item }) => item.id === SETTINGS_ID),
-  ].filter(({ item }) => item.href || item.id === HELP_ID)
+  ]
 
   /** What each row does, by its cmdk value, so every row shares one stable `onSelect`. */
   const rowActions = new Map<string, () => void>()

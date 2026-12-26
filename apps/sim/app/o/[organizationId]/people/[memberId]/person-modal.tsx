@@ -14,7 +14,7 @@ import {
 } from '@sim/emcn'
 import type { Person, PersonBody } from '@/lib/api/contracts/people'
 import { memberProfileFieldsSchema, PROFILE_TEXT_MAX_LENGTH } from '@/lib/people/validation'
-import { usePeoplePicker } from '@/app/o/[organizationId]/people/use-people-picker'
+import { usePeoplePicker } from '@/app/o/[organizationId]/people/[memberId]/use-people-picker'
 import { useUpdatePerson } from '@/hooks/queries/people'
 
 type TextField = 'title' | 'department' | 'location'

@@ -16,7 +16,6 @@ interface OrganizationMeetingsProps {
 
 export function OrganizationMeetings({ organizationId }: OrganizationMeetingsProps) {
   const meetingSettings = useMeetingSettings(organizationId)
-  const { error, isFetching, refetch } = meetingSettings
   const settings = readableData(meetingSettings)
   const update = useUpdateMeetingSettings()
 
@@ -30,11 +29,8 @@ export function OrganizationMeetings({ organizationId }: OrganizationMeetingsPro
 
   return (
     <SettingsPanel>
-      {error && (
-        <QueryLoadError
-          query={{ error, isFetching, refetch }}
-          fallback="Couldn't load meeting settings"
-        />
+      {meetingSettings.error && (
+        <QueryLoadError query={meetingSettings} fallback="Couldn't load meeting settings" />
       )}
       {settings && (
         <>
