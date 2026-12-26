@@ -7060,8 +7060,8 @@ export const organizationMcpSource = pgTable(
 )
 
 /**
- * An admin's decision about one tool of a custom source. A tool with no row, or a row whose
- * `effect` is null, has not been sorted and allows nothing.
+ * An admin's decision about one tool of a custom source. A tool with no row has not been sorted and
+ * allows nothing.
  */
 export const organizationMcpTool = pgTable(
   'organization_mcp_tool',
