@@ -1466,7 +1466,7 @@ export function xAIIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
       xmlns='http://www.w3.org/2000/svg'
-      viewBox='0 0 841.89 595.28'
+      viewBox='180 57 482 482'
       width='1em'
       height='1em'
       {...props}

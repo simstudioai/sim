@@ -1030,7 +1030,7 @@ export function Document({
             content: (
               <OverflowText
                 label={previewContent}
-                className='block text-control text-[var(--text-body)]'
+                className='block text-control text-[var(--text-primary)]'
               >
                 <SearchHighlight text={previewContent} searchQuery={searchQuery} />
               </OverflowText>

@@ -75,15 +75,15 @@ mountBrowserChromeFixture(useBrowserPanelOcclusion);`,
           ?.getVisible()
       )
     await expect(page.locator('[data-tab-strip-item]')).toHaveCount(8)
-    await test.step('Eight tabs shrink to available width without early overflow', async () => {
+    await test.step('Eight tabs keep their titles and the row scrolls instead of squeezing them', async () => {
       const geometry = await page.locator('[data-tab-strip-item]').evaluateAll((tabs) =>
         tabs.map((tab) => {
-          const bounds = tab.getBoundingClientRect()
-          return { width: bounds.width, right: bounds.right }
+          const label = tab.querySelector('[data-overflow-text]')?.getBoundingClientRect()
+          return { width: tab.getBoundingClientRect().width, label: label?.width ?? 0 }
         })
       )
-      expect(geometry.every((tab) => tab.width < 160)).toBe(true)
-      expect(geometry.at(-1)?.right).toBeLessThan(1070)
+      expect(geometry.every((tab) => tab.width >= 112 && tab.width <= 200)).toBe(true)
+      expect(geometry.every((tab) => tab.label >= 48)).toBe(true)
     })
     await test.step('Crowded tabs keep readable labels when selected, hovered, and focused', async () => {
       await page.locator('#many-tabs').click()
