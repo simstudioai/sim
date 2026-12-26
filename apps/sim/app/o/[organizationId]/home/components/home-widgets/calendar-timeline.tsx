@@ -81,8 +81,9 @@ function useNowMinute(window: OrganizationHomeCalendar['window']) {
   return Math.floor((now - start) / MINUTE_MS)
 }
 
+/** The tint layers over a page-coloured base, so the hour lines under an event don't show through. */
 const eventSurfaceClass =
-  'relative flex min-w-0 rounded-md border border-[var(--border)] bg-[var(--surface-active)] px-2 py-1 has-[a:focus-visible]:ring-1 has-[a:focus-visible]:ring-[var(--focus-ring)] hover-hover:has-[a]:bg-[var(--surface-hover)]'
+  'relative flex min-w-0 rounded-md border border-[var(--border)] bg-[var(--bg)] bg-[image:linear-gradient(var(--surface-active),var(--surface-active))] px-2 py-1 has-[a:focus-visible]:ring-1 has-[a:focus-visible]:ring-[var(--focus-ring)] hover-hover:has-[a]:tint-hover'
 
 interface EventNameProps {
   event: CalendarEvent

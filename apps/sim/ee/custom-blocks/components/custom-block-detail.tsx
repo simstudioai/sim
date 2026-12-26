@@ -489,9 +489,7 @@ export function CustomBlockDetail({
               <SettingsField
                 label='Workflow'
                 htmlFor='custom-block-workflow'
-                error={
-                  notDeployed && "This workflow isn't deployed. Redeploy it so the block can run."
-                }
+                error={notDeployed && 'Redeploy this workflow so the block can run'}
               >
                 <ChipInput
                   id='custom-block-workflow'

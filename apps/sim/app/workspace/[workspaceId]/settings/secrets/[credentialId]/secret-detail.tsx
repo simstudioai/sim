@@ -252,6 +252,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
               canReveal={!isPersonal && credential.unredacted}
               unmasked={valueField.isConflicted}
               readOnly={valueField.isConflicted}
+              className='font-mono'
             />
           </SettingsField>
           {!isPersonal && (

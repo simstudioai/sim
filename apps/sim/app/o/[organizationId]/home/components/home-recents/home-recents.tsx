@@ -181,7 +181,7 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
     return organizationChatHref(organizationId ?? '', chat)
   }
   return (
-    <Section label='Recents' empty='Nothing opened yet'>
+    <Section label='Recents' empty='No recents yet'>
       {failed && (
         <ResourceLoadError
           message="Couldn't load recents"

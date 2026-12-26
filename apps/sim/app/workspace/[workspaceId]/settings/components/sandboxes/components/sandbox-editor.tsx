@@ -95,7 +95,7 @@ export function SandboxEditor({
             autoComplete='off'
           />
           <p className='text-caption text-[var(--text-muted)]'>
-            One per line. Version pins are optional.
+            One per line. Version pins are optional
           </p>
           {dependencyIssues.length > 0 && (
             <ul className='flex flex-col gap-1'>
@@ -130,7 +130,7 @@ export function SandboxEditor({
             autoComplete='off'
           />
           <p className='text-caption text-[var(--text-muted)]'>
-            One Debian/APT package per line. Version pins are optional.
+            One Debian/APT package per line. Version pins are optional
           </p>
           {systemPackageIssues.length > 0 && (
             <ul className='flex flex-col gap-1'>

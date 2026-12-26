@@ -39,7 +39,6 @@ import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 interface ScimSectionProps {
   organizationId: string
   active: boolean
-  onOpenDomains: () => void
 }
 
 /** {@link formatRelativeTime}, or `never` for a time that hasn't happened. */
@@ -275,7 +274,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
 /**
  * Manages the SCIM connection in the Provisioning tab of organization sign-in settings.
  */
-export function ScimSection({ organizationId, onOpenDomains, active }: ScimSectionProps) {
+export function ScimSection({ organizationId, active }: ScimSectionProps) {
   const { features } = useDeploymentShape()
   /** The deployment flag also allows activation to wait until older app instances are drained. */
   const available = features.scim
@@ -309,7 +308,11 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
     <div className='flex flex-col gap-6'>
       {errorState}
       <SettingsSection label='Directory provisioning'>
-        <SettingsRow label='Enable directory provisioning' htmlFor='scim-enabled'>
+        <SettingsRow
+          label='Enable directory provisioning'
+          htmlFor='scim-enabled'
+          description={enabled ? undefined : 'Verify an email domain on the Domains tab first'}
+        >
           <Switch
             id='scim-enabled'
             checked={enabled}
@@ -319,16 +322,6 @@ export function ScimSection({ organizationId, onOpenDomains, active }: ScimSecti
             disabled={configure.isPending || navigationBlocked}
           />
         </SettingsRow>
-        {!enabled && (
-          <SettingsRow
-            label='Domain'
-            description='Verify an email domain, then enable provisioning to connect your directory'
-          >
-            <Chip variant='border-shadow' onClick={onOpenDomains}>
-              Manage domains
-            </Chip>
-          </SettingsRow>
-        )}
       </SettingsSection>
       {connection && (
         <div hidden={!enabled} className='flex flex-col gap-6'>

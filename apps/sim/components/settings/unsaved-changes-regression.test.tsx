@@ -673,7 +673,7 @@ function seedScim() {
 
 async function renderScim() {
   seedScim()
-  await render(<ScimSection organizationId='org-a' active onOpenDomains={() => {}} />)
+  await render(<ScimSection organizationId='org-a' active />)
 }
 
 it('preserves hidden SSO and SCIM drafts when provisioning is disabled and re-enabled', async () => {
