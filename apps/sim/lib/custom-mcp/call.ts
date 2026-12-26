@@ -122,8 +122,8 @@ export async function runCustomMcpCall<Result>({
   approved?: CustomMcpCallBinding
   /** The tools the server lists for this account now, never a saved snapshot. */
   listTools: () => Promise<ManagedMcpToolSnapshot[]>
-  /** Sends exactly the arguments that were checked. */
-  send: (args: Record<string, unknown>) => Promise<Result>
+  /** Sends exactly the arguments that were checked, on the connection they were checked for. */
+  send: (args: Record<string, unknown>, binding: CustomMcpCallBinding) => Promise<Result>
 }): Promise<
   | { status: 'completed'; result: Result }
   | { status: 'needs_approval'; binding: CustomMcpCallBinding }
@@ -135,7 +135,7 @@ export async function runCustomMcpCall<Result>({
     throw new OrchestrationError('conflict', 'This changed after you approved it. Review it again.')
   if (policy === 'ask' && !approved) return { status: 'needs_approval', binding }
 
-  const result = await send(call.args)
+  const result = await send(call.args, binding)
   const withhold = (code: 'forbidden' | 'internal', cause?: unknown) =>
     new OrchestrationError(
       code,

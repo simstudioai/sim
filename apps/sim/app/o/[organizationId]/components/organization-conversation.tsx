@@ -381,7 +381,9 @@ function OrganizationConversationContent({
       })
     const onSend = (event: Event) => {
       const { detail } = event as CustomEvent<MothershipSendMessageDetail>
-      if (detail?.requestMode !== requestMode) return
+      const { owner } = detail
+      if (!owner || !('organizationId' in owner) || owner.organizationId !== organization.id) return
+      if (detail.requestMode !== requestMode) return
       event.preventDefault()
       sendHandoff(detail)
     }

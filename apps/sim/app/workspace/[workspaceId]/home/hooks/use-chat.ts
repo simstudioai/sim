@@ -61,7 +61,7 @@ import {
   MOTHERSHIP_DESKTOP_EXECUTOR_HEADER,
   MOTHERSHIP_STREAM_REPLAY_HEADER,
 } from '@/lib/mothership/constants'
-import { sendMothershipMessage } from '@/lib/mothership/events'
+import { type MothershipSendOwner, sendMothershipMessage } from '@/lib/mothership/events'
 import type { AssistantSearchLevel } from '@/lib/mothership/generated/assistant'
 import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import {
@@ -4438,11 +4438,14 @@ export function useChat(
       /** The unmount already queued it ahead of its follow-ups; see the unmount cleanup. */
       if (withdrawnHeldAtUnmountRef.current?.delete(send.userMessageId)) return
       const payload = sendPayload(send)
-      if (sendMothershipMessage(payload, send.userMessageId)) return
+      const owner: MothershipSendOwner = organizationId
+        ? { organizationId }
+        : { workspaceId: workspaceId! }
+      if (sendMothershipMessage(payload, { userMessageId: send.userMessageId, owner })) return
       const { content, ...payloadFields } = payload
       MothershipHandoffStorage.store(
         { message: content, ...payloadFields, resumeUserMessageId: send.userMessageId },
-        organizationId ? { organizationId } : workspaceId!
+        'organizationId' in owner ? owner : owner.workspaceId
       )
     },
     [workspaceId, organizationId]

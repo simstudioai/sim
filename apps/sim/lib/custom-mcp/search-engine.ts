@@ -15,6 +15,7 @@ import {
   placeholders,
   readField,
   readPath,
+  unfilled,
 } from '@/lib/custom-mcp/search-template'
 import { toDate } from '@/lib/knowledge/connectors/source-modified-at'
 import { nativeText } from '@/lib/knowledge/live/dates'
@@ -40,6 +41,9 @@ export type CustomSearchCall = (
 export const ORDINARY_QUERY = 'example'
 const MAX_READ_CHARACTERS = 512 * 1024
 const MAX_REFERENCE_CHARACTERS = 1000
+/** What a signed continuation has room for. */
+const MAX_CURSOR_BYTES = 2048
+const SERVER_MESSAGE_CHARACTERS = 1000
 const SIGNATURE_PARAMETER = /(^|[_-])(signature|sig)$/i
 
 /** The setup reads a field the source did not return. */
@@ -70,10 +74,14 @@ function openingFields({ read }: CustomSearchRecordType): string[] {
 
 function allowedLink(url: string | undefined, hosts: readonly string[]): string | undefined {
   if (!url || !isKnowledgeSourceUrl(url)) return undefined
-  const { protocol, hostname, searchParams } = new URL(url)
+  const { protocol, hostname, searchParams, hash } = new URL(url)
+  /** Some apps keep their route and its parameters in the fragment. */
+  const inFragment = new URLSearchParams(hash.slice(1).replace('?', '&'))
   return protocol === 'https:' &&
     hosts.some((host) => hostname === host || hostname.endsWith(`.${host}`)) &&
-    ![...searchParams.keys()].some((name) => isSensitiveKey(name) || SIGNATURE_PARAMETER.test(name))
+    ![...searchParams.keys(), ...inFragment.keys()].some(
+      (name) => isSensitiveKey(name) || SIGNATURE_PARAMETER.test(name)
+    )
     ? url
     : undefined
 }
@@ -86,7 +94,7 @@ function isoDate(value: string | undefined): string | undefined {
 
 const unreadable = (message: string) => new NativeSearchError('unavailable', message)
 
-/** Whether these look like the setup's results, wherever they sit. */
+/** Whether these look like the setup's results. */
 function holdResults(value: unknown, results: CustomSearchResults): value is unknown[] {
   return (
     Array.isArray(value) &&
@@ -108,7 +116,20 @@ function hitsOf(payload: unknown, results: CustomSearchResults): unknown[] {
     } catch {}
   }
   if (Array.isArray(hits)) return hits
-  const lists = [payload, ...(isRecordLike(payload) ? Object.values(payload) : [])]
+  if (isRecordLike(payload) && payload.error && !holdResults([payload], results))
+    throw new NativeSearchError(
+      'unavailable',
+      'The source answered with an error.',
+      undefined,
+      undefined,
+      'mcp_tool_error',
+      [truncate(JSON.stringify(payload.error), SERVER_MESSAGE_CHARACTERS)]
+    )
+  const beside = readPath(payload, results.hits.split('.').slice(0, -1).join('.'))
+  const lists = [payload, beside].flatMap((value) => [
+    value,
+    ...(isRecordLike(value) ? Object.values(value) : []),
+  ])
   /** Servers leave an empty list out, so a missing one is a change only when the results moved. */
   if (lists.some((list) => holdResults(list, results))) throw new MissingFieldsError(RESULTS_MOVED)
   if (
@@ -135,6 +156,8 @@ function documentsOf(
   const kept = keepOnly
     ? hits.filter((hit) => readPath(hit, keepOnly.field) === keepOnly.equals)
     : hits
+  if (keepOnly && hits.length > 1 && hits.every((hit) => lacksPath(hit, keepOnly.field)))
+    throw new MissingFieldsError(`The results are missing ${keepOnly.field}.`)
   const fields = openingFields(type)
   const required = recordFields([type.read.arguments, type.read.title, type.read.url])
   const missing = new Set<string>()
@@ -148,7 +171,10 @@ function documentsOf(
     if (!title) missing.add(`title (${results.title})`)
     if (!link) missing.add(`url (${results.url})`)
     else if (!url) missing.add(`a safe link on ${setup.linkHosts.join(' or ')}`)
-    const unopenable = required.filter((field) => lookup(field) === undefined)
+    /** A blank value, or one its format cannot read, leaves nothing to open the record with. */
+    const unopenable = unfilled([type.read.arguments, type.read.title, type.read.url], (name) =>
+      lookup(name.slice('record.'.length))
+    ).flatMap((name) => (name.startsWith('record.') ? [name.slice('record.'.length)] : []))
     for (const field of unopenable) missing.add(field)
     if (id.length > MAX_REFERENCE_CHARACTERS) missing.add('a short value to open them with')
     if (!title || !url || unopenable.length || id.length > MAX_REFERENCE_CHARACTERS) return []
@@ -243,7 +269,9 @@ export async function runCustomSearchStep(
     const next = results.nextCursor ? readPath(payload, results.nextCursor) : undefined
     const more = next !== undefined && next !== '' && next !== false
     const sent = new Set(placeholders(step.arguments).map(({ name }) => name))
-    const pages = sent.has('cursor')
+    const cursor = JSON.stringify(next)
+    const pages =
+      sent.has('cursor') && more && Buffer.byteLength(JSON.stringify(cursor)) <= MAX_CURSOR_BYTES
     const undated = DATE_FILTERS.some((name) => filters?.[name] && !sent.has(name))
     const note = joinMessages([
       dropped,
@@ -254,8 +282,8 @@ export async function runCustomSearchStep(
     return {
       documents: ranked.slice(0, input.limit),
       /** Results past the limit sit on this page, so a cursor would skip them. */
-      ...(more && pages && documents.length <= input.limit
-        ? { nextCursor: JSON.stringify(next) }
+      ...(pages && documents.length <= input.limit
+        ? { nextCursor: cursor }
         : { hasMore: more || documents.length > input.limit }),
       ...(note ? { partial: true, message: note } : {}),
     }
@@ -371,21 +399,11 @@ export async function readCustomSource(input: {
       fromResult.has(name) ? fromResult.get(name) : readPath(payload, name)
     const title = readField(type.read.title, lookup)
     const url = allowedLink(readField(type.read.url, lookup), setup.linkHosts)
-    if (!title || !url) {
-      const message = `The opened record is missing ${[...(title ? [] : ['a title']), ...(url ? [] : ['an allowed link'])].join(' and ')}.`
-      const inPayload = (paths: string[]) => paths.filter((path) => !path.startsWith('record.'))
-      const lacks = (path: string) => lacksPath(payload, path)
-      const required = inPayload([...fieldPaths(type.read.title), ...fieldPaths(type.read.url)])
-      const others = inPayload([
-        ...fieldPaths(type.read.modifiedAt),
-        ...fieldPaths(type.read.startsAt),
-        ...(type.read.content ?? []),
-      ])
-      /** An answer with none of the setup's fields is usually a refusal, not a changed record. */
-      throw required.some(lacks) && [...required, ...others].some((path) => !lacks(path))
-        ? new MissingFieldsError(message)
-        : unreadable(message)
-    }
+    /** One record without them says nothing about the rest, so this never blames the setup. */
+    if (!title || !url)
+      throw unreadable(
+        `The opened record is missing ${[...(title ? [] : ['a title']), ...(url ? [] : ['an allowed link'])].join(' and ')}.`
+      )
     const parts = (type.read.content ?? ['']).flatMap((path) => {
       const value = readPath(payload, path)
       if (value === undefined || value === '') return []

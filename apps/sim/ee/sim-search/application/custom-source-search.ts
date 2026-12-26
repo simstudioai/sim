@@ -235,13 +235,19 @@ async function runTrial(
   context: OrganizationMembershipContext,
   sourceId: string,
   setup: CustomSearchSetup,
-  queries: readonly string[]
+  queries: readonly string[],
+  surface?: 'setup_call'
 ) {
-  return withOwnAccount(context, sourceId, async (session, signal) => {
-    const issues = checkSearchSetup(setup, await readToolsOf(session, sourceId))
-    if (issues.length) throw new OrchestrationError('validation', issues.join('\n'))
-    return trySearchSetup({ setup, queries, call: session.call, signal })
-  })
+  return withOwnAccount(
+    context,
+    sourceId,
+    async (session, signal) => {
+      const issues = checkSearchSetup(setup, await readToolsOf(session, sourceId))
+      if (issues.length) throw new OrchestrationError('validation', issues.join('\n'))
+      return trySearchSetup({ setup, queries, call: session.call, signal })
+    },
+    surface
+  )
 }
 
 /** Tries a draft without saving it, or the saved setup when no draft is given. */
@@ -257,7 +263,14 @@ export const tryCustomSourceSearch = defineOrganizationAccountsUseCase({
     const source = await loadCustomSource(context.organizationId, input.sourceId)
     const setup = input.setup ?? savedSetup(source)
     if (!setup) throw new OrchestrationError('validation', 'Search is not set up for this source')
-    const trial = await runTrial(context, source.id, setup, input.queries)
+    /** Nobody approved a draft's calls, so it cannot make ones the admin wants to be asked about. */
+    const trial = await runTrial(
+      context,
+      source.id,
+      setup,
+      input.queries,
+      input.setup ? 'setup_call' : undefined
+    )
     if (!input.setup && trial.passes && source.searchSetupBrokenReason)
       await db
         .update(organizationMcpSource)

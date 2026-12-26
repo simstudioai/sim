@@ -211,6 +211,11 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent<MothershipSendMessageDetail>).detail
       if (!detail?.message) return
+      if (
+        detail.owner &&
+        !('workspaceId' in detail.owner && detail.owner.workspaceId === workspaceId)
+      )
+        return
       e.preventDefault()
       prepareResourceViewForAgentTurn()
       const { content, fileAttachments, contexts, ...sendOptions } = sendPayload({
@@ -224,7 +229,7 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
     }
     window.addEventListener(MOTHERSHIP_SEND_MESSAGE_EVENT, handler)
     return () => window.removeEventListener(MOTHERSHIP_SEND_MESSAGE_EVENT, handler)
-  }, [prepareResourceViewForAgentTurn, sendMessage])
+  }, [workspaceId, prepareResourceViewForAgentTurn, sendMessage])
 
   /**
    * Consumes a one-shot handoff left by another surface and applies it to this

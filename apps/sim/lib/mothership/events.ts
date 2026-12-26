@@ -45,7 +45,11 @@ export interface MothershipSendMessageDetail {
   requestMode?: ChatRequestMode
   assistantSearch?: WorkspaceSearchFilters
   assistantSearchLevel?: AssistantSearchLevel
+  /** Whose chat a withdrawn send was for; a chat of any other owner must leave it alone. */
+  owner?: MothershipSendOwner
 }
+
+export type MothershipSendOwner = { organizationId: string } | { workspaceId: string }
 
 /**
  * Dispatches a message to a mounted Mothership chat. Producers (terminal block
@@ -56,7 +60,10 @@ export interface MothershipSendMessageDetail {
  * was listening — callers that can fall back (e.g. cross-route navigation) use
  * this to decide whether to persist a handoff instead.
  */
-export function sendMothershipMessage(payload: SendPayload, resumeUserMessageId?: string): boolean {
+export function sendMothershipMessage(
+  payload: SendPayload,
+  withdrawn?: { userMessageId: string; owner: MothershipSendOwner }
+): boolean {
   const { content, ...payloadFields } = sendPayload(payload)
   const trimmed = content.trim()
   if (!trimmed && !payloadFields.fileAttachments?.length) {
@@ -66,7 +73,7 @@ export function sendMothershipMessage(payload: SendPayload, resumeUserMessageId?
   const consumed = dispatchClaimable<MothershipSendMessageDetail>(MOTHERSHIP_SEND_MESSAGE_EVENT, {
     message: trimmed,
     ...payloadFields,
-    ...(resumeUserMessageId ? { resumeUserMessageId } : {}),
+    ...(withdrawn ? { resumeUserMessageId: withdrawn.userMessageId, owner: withdrawn.owner } : {}),
   })
   logger.info('Dispatched mothership message event', { messageLength: trimmed.length, consumed })
   return consumed

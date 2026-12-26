@@ -49,17 +49,31 @@ export function placeholders(value: unknown): { name: string; format?: string }[
   return isRecordLike(value) ? Object.values(value).flatMap(placeholders) : []
 }
 
+/** The names of placeholders the lookup has no usable value for. */
+export function unfilled(value: unknown, lookup: Lookup): string[] {
+  return placeholders(value)
+    .filter(({ name, format }) => formatted(lookup(name), format, name) === undefined)
+    .map(({ name }) => name)
+}
+
 export function isKnownFormat(format: string) {
   return PLAIN_FORMATS.has(format) || NUMBERED_FORMAT.test(format)
 }
 
-function formatted(value: unknown, format: string | undefined): unknown {
+/** Filters that end before their time, so a whole day has to end after it to lose nothing. */
+const ENDS = new Set(['endDate', 'modifiedBefore'])
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function formatted(value: unknown, format: string | undefined, name: string): unknown {
   if (value === undefined || value === null || value === '') return undefined
   if (!format || format === 'doubled') return value
   if (format === 'date' || format === 'epoch' || format === 'epochms') {
     const time = Date.parse(String(value))
     if (!Number.isFinite(time)) return undefined
-    if (format === 'date') return new Date(time).toISOString().slice(0, 10)
+    if (format === 'date') {
+      const day = ENDS.has(name) ? Math.ceil(time / DAY_MS) * DAY_MS : time
+      return new Date(day).toISOString().slice(0, 10)
+    }
     return format === 'epoch' ? Math.floor(time / 1000) : time
   }
   const [, kind, digits] = NUMBERED_FORMAT.exec(format) ?? []
@@ -108,12 +122,12 @@ function openQuote(text: string, end: number): string | undefined {
 export function fillTemplate(value: unknown, lookup: Lookup): unknown {
   if (typeof value === 'string') {
     const only = ONLY_PLACEHOLDER.exec(value)
-    if (only) return formatted(lookup(only[1] ?? ''), only[2])
+    if (only) return formatted(lookup(only[1] ?? ''), only[2], only[1] ?? '')
     let missing = false
     const filled = value.replace(
       PLACEHOLDER,
       (_, name: string, format: string | undefined, offset: number) => {
-        const found = formatted(lookup(name), format)
+        const found = formatted(lookup(name), format, name)
         if (found === undefined) {
           missing = true
           return ''

@@ -41,6 +41,7 @@ import { completeCredentialGroupMcpOAuth } from '@/lib/credential-groups/mcp-oau
 import { consumeCredentialGroupMcpOAuthAttempt } from '@/lib/credential-groups/mcp-oauth-state'
 import { customMcpOutboxHandlers } from '@/lib/custom-mcp/disconnect'
 import { CUSTOM_MCP_DISCONNECT_EVENT } from '@/lib/custom-mcp/disconnect-event'
+import { openCustomMcpSearchSession } from '@/lib/custom-mcp/search-session'
 import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
 import { organizationSearchSourcesServerTool } from '@/lib/mothership/tools/server/search-sources'
 import { cleanupExpiredUploadSessions } from '@/lib/uploads/upload-session/service'
@@ -1211,7 +1212,149 @@ describe('setting up Search', () => {
         input: { ...input(sourceId), tool: 'list_vendors', arguments: { name: 'acme' } },
       })
     ).rejects.toThrow('ask first')
+    received = []
+    const draft = await attempt(sourceId, SETUP)
+    expect(draft.recordTypes[0]?.searches[0]?.message).toContain('ask first')
+    expect(toolCalls()).toEqual([])
     await expect(save(sourceId)).resolves.toMatchObject({ saved: true })
+  })
+
+  it('leaves out a record it could not open or link to safely, and never blames the setup for one', async () => {
+    const { sourceId } = await ready()
+    await save(sourceId)
+    const [acme, paper, globex] = VENDORS
+    const before = answer
+    answers({
+      vendors: [
+        acme,
+        { ...paper, guid: '' },
+        { ...globex, link: 'https://app.example.com/v#/open?access_token=abc' },
+      ],
+    })
+    const { results } = await find(ids.owner)
+    expect(results.map(({ documentName }) => documentName)).toEqual(['Acme Robotics'])
+    answer = before
+    const [first] = (await find(ids.owner)).results
+    if (!first) throw new Error('Nothing found')
+    answers({ name: 'Acme Robotics', notes: 'No link on this one' })
+    await expect(open(ids.owner, first.documentId)).rejects.toBeInstanceOf(Error)
+    await expect(state(sourceId)).resolves.toMatchObject({ state: 'working' })
+  })
+
+  it('keeps the results when the next page’s cursor is too long to carry', async () => {
+    tools = [{ ...LIST, inputSchema: text(['name', 'after'], ['name']) }, GET, WRITE_TOOL]
+    const { sourceId } = await ready()
+    const paged = withSearch({
+      searches: [
+        { tool: 'list_vendors', arguments: { name: '{query}', after: '{cursor}' }, ranked: true },
+      ],
+      results: { hits: 'vendors', title: 'name', url: 'link', nextCursor: 'next' },
+    })
+    await expect(save(sourceId, paged)).resolves.toMatchObject({ saved: true })
+    answers({ vendors: VENDORS, next: 'c'.repeat(5000) })
+    expect((await find(ids.owner)).results).toHaveLength(3)
+  })
+
+  it('asks for whole days that cover the end of a date range', async () => {
+    tools = [{ ...LIST, inputSchema: text(['name', 'before'], ['name']) }, GET, WRITE_TOOL]
+    const { sourceId } = await ready()
+    const dated = withSearch({
+      searches: [
+        {
+          tool: 'list_vendors',
+          arguments: { name: '{query}', before: '{endDate:date}' },
+          ranked: true,
+        },
+      ],
+    })
+    await expect(save(sourceId, dated)).resolves.toMatchObject({ saved: true })
+    received = []
+    await searchLiveKnowledge.execute({
+      principal: as(ids.owner),
+      input: {
+        organizationId: ids.organization,
+        query: 'acme',
+        topK: 10,
+        filters: { endDate: '2026-12-02T05:00:00.000Z' },
+      },
+    })
+    expect(toolCalls().map(({ body }) => toRecord(JSON.parse(body ?? '')).params)).toEqual([
+      expect.objectContaining({ arguments: { name: 'acme', before: '2026-12-03' } }),
+    ])
+  })
+
+  it.each<[string, Partial<CustomSearchSetup['recordTypes'][number]>, unknown, unknown]>([
+    [
+      'moves a nested list',
+      { results: { hits: 'data.items', title: 'name', url: 'link' } },
+      { data: { items: VENDORS } },
+      { data: { results: VENDORS } },
+    ],
+    [
+      'renames the field that picks the kind',
+      {
+        results: {
+          hits: 'vendors',
+          title: 'name',
+          url: 'link',
+          keepOnly: { field: 'kind', equals: 'vendor' },
+        },
+      },
+      { vendors: VENDORS.map((vendor) => ({ ...vendor, kind: 'vendor' })) },
+      { vendors: VENDORS.map((vendor) => ({ ...vendor, type: 'vendor' })) },
+    ],
+  ])('needs fixing when the server %s', async (_, change, works, moved) => {
+    const { sourceId } = await ready()
+    const before = answer
+    const list = (found: unknown) => {
+      answer = (call) =>
+        call.name === 'list_vendors'
+          ? { content: [{ type: 'text', text: JSON.stringify(found) }] }
+          : before(call)
+    }
+    list(works)
+    await expect(save(sourceId, withSearch(change))).resolves.toMatchObject({ saved: true })
+    list(moved)
+    await find(ids.owner)
+    await expect(state(sourceId)).resolves.toMatchObject({ brokenReason: 'result_fields_missing' })
+  })
+
+  it('says a search failed when the server puts its error in the answer', async () => {
+    const { sourceId } = await ready()
+    await save(sourceId)
+    answers({ error: 'Quota used up' })
+    const trial = await attempt(sourceId)
+    expect(trial.recordTypes[0]?.searches[0]?.message).toContain('Quota used up')
+    await expect(state(sourceId)).resolves.toMatchObject({ state: 'working' })
+  })
+
+  it('stops using a sign-in the person has replaced', async () => {
+    const { sourceId, serverId } = await ready()
+    await save(sourceId)
+    const owned = eq(credential.mcpServerId, serverId)
+    const [account] = await db.select({ id: credential.id }).from(credential).where(owned)
+    if (!account) throw new Error('Not connected')
+    const session = await openCustomMcpSearchSession({
+      organizationId: ids.organization,
+      userId: ids.owner,
+      credentialId: account.id,
+      surface: 'search',
+      signal: AbortSignal.timeout(20_000),
+    })
+    try {
+      await session.call('list_vendors', { name: 'acme' })
+      await db
+        .update(credential)
+        .set({ grantedAt: new Date(Date.now() + 1000) })
+        .where(owned)
+      received = []
+      await expect(session.call('list_vendors', { name: 'acme' })).rejects.toThrow(
+        'connection changed'
+      )
+      expect(toolCalls()).toEqual([])
+    } finally {
+      await session.close()
+    }
   })
 
   it('is closed to members, and stops when an admin removes it', async () => {

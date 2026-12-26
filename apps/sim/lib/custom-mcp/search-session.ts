@@ -30,6 +30,9 @@ export interface CustomMcpSearchSession {
   close(): Promise<void>
 }
 
+const grantKey = (grantedAt: string | null, oauthConfigVersion: number | null) =>
+  `${grantedAt}:${oauthConfigVersion}`
+
 const textBlocks = (result: McpToolResult) =>
   (result.content ?? []).flatMap((block) =>
     block.type === 'text' && block.text ? [block.text] : []
@@ -104,7 +107,21 @@ export async function openCustomMcpSearchSession(input: {
   searches?: number
 }): Promise<CustomMcpSearchSession> {
   const { organizationId, userId, credentialId, surface, signal } = input
-  const load = () => loadCustomMcpRuntimeCredential({ organizationId, userId, credentialId })
+  /** The sign-in the session opened with; its token must not outlive a newer one. */
+  let grant: string | undefined
+  const requireSameGrant = (current: string) => {
+    grant ??= current
+    if (grant !== current)
+      throw new NativeSearchError(
+        'unavailable',
+        'Your connection changed during this search. Search again.'
+      )
+  }
+  const load = async () => {
+    const runtime = await loadCustomMcpRuntimeCredential({ organizationId, userId, credentialId })
+    requireSameGrant(grantKey(runtime.grantedAt.toISOString(), runtime.oauthConfigVersion))
+    return runtime
+  }
   const closed = new AbortController()
   const open = async () => {
     const runtime = await load()
@@ -164,7 +181,8 @@ export async function openCustomMcpSearchSession(input: {
             const outcome = await runCustomMcpCall({
               call: { organizationId, userId, credentialId, toolName, args, surface },
               listTools: tools,
-              async send(checked) {
+              async send(checked, { grantedAt, oauthConfigVersion }) {
+                requireSameGrant(grantKey(grantedAt, oauthConfigVersion))
                 const accepts = await inputCheck(toolName)
                 if (!accepts?.(checked)) {
                   if (options?.ordinary && accepts?.(options.ordinary))
