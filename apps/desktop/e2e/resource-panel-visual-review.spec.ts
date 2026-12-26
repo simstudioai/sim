@@ -404,7 +404,7 @@ async function capturePanel(panel: ResourcePanel, site: string, build: string): 
     await panel.show(`terminal:${build}`)
     await expect(panel.terminalHost()).toHaveCount(1)
     await panel.captureThemes('narrow-chat-panel-terminal', { page: false })
-    await shell.getByRole('button', { name: 'Back', exact: true }).click()
+    await shell.getByRole('button', { name: 'Close panel', exact: true }).click()
     await expect(chat).toBeVisible()
     await panel.captureThemes('narrow-chat-panel-closed', { page: false })
   })
