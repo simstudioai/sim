@@ -1143,8 +1143,11 @@ class McpService {
           return
         }
         failedCount++
-        logger.warn(`Failed to discover tools from server ${server.name}: ${outcome.message}`, {
+        logger.warn('Failed to discover MCP tools from server', {
           requestId,
+          serverId: server.id,
+          serverName: server.name,
+          error: getSafeErrorDiagnostics(outcome.originalError),
         })
         deferredSideEffects.push(
           this.updateServerStatus(server.id, workspaceId, {
