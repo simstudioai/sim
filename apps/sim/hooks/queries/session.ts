@@ -58,9 +58,13 @@ const IMPERSONATION_REFETCH_INTERVAL = 60 * 1000
  * the app sat mounted — the long-lived desktop window, a browser tab left open
  * for weeks, a laptop slept through the session's 30-day lifetime — settles the
  * query to `null` and surfaces {@link SessionExpired} instead of leaving an SPA
- * that silently 401s every request. Returning to the window is exactly the
- * moment that needs re-checking, and `SESSION_STALE_TIME` throttles it to at
- * most one read per 5 minutes of focus changes.
+ * that silently 401s every request.
+ *
+ * A signed-in tab re-reads on every return, however fresh its last read: another
+ * tab may have signed in as someone else, and until this one notices it shows the
+ * previous person's data while its requests run as the new one. A failed read
+ * keeps the last session and sets `error`, so it never reads as an expiry. With
+ * nobody signed in, `SESSION_STALE_TIME` still throttles the reads.
  *
  * Impersonation sessions additionally poll, and bypass Better Auth's cookie
  * cache: it can otherwise keep vouching for a session that was expired or
@@ -80,6 +84,6 @@ export function useSessionQuery() {
     retry: false,
     refetchInterval: (query) =>
       query.state.data?.session?.impersonatedBy ? IMPERSONATION_REFETCH_INTERVAL : false,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: (query) => (query.state.data?.user ? 'always' : true),
   })
 }
