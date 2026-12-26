@@ -3,9 +3,12 @@ import { findWorkflowReferenceTokens, isCredentialName } from '@sim/utils/workfl
 import {
   BLOCK_SECRET_FIELDS,
   type BlockSecretFields,
+  SELECTORLESS_TRIGGER_SECRET_IDS,
+  TRIGGER_SECRET_IDS,
   UNAMBIGUOUS_SECRET_IDS,
   WEBHOOK_CONFIG_SECRET_KEYS,
 } from './secret-fields.generated'
+import { registersItself, SELF_REGISTERED_SECRET_ID } from './self-registering-trigger'
 
 /**
  * Where each sealed JSON column keeps the values people type into secret fields:
@@ -78,9 +81,13 @@ function isEnvReferencesOnly(text: string): boolean {
  * secret-reference scan finds it by text. An envelope that opens is left as is (`SealLeaf`).
  */
 function sealIfLiteral(value: unknown, sealLeaf: SealLeaf): unknown {
-  if (value === null || value === undefined || value === '') return value
-  if (typeof value === 'string' && isEnvReferencesOnly(value)) return value
-  return sealLeaf(value)
+  return isLiteral(value) ? sealLeaf(value) : value
+}
+
+/** Whether a value at a secret position holds the secret itself: not empty, not only `{{ENV}}` text. */
+function isLiteral(value: unknown): boolean {
+  if (isBlank(value)) return false
+  return typeof value !== 'string' || !isEnvReferencesOnly(value)
 }
 
 /** `record` with the values `seal` changes, or `record` itself when it changes none. */
@@ -233,6 +240,12 @@ function sealPausedSnapshot(seed: unknown, sealLeaf: SealLeaf): unknown {
  */
 const LEGACY_TRIGGER_CONFIG_ID = 'triggerConfig'
 
+/**
+ * A trigger's setup script. No trigger config needs a copy of it, and a rendered one can carry the
+ * trigger's secret in its text.
+ */
+const SETUP_SCRIPT_KEY = 'setupScript'
+
 /** Where a webhook config keeps the config it replaced, which holds the same secret keys. */
 const PREVIOUS_SUBSCRIPTION_KEY = 'previousSubscription'
 
@@ -271,4 +284,97 @@ export function sealSecretLeaves(
         ? mapChanged(value, (_, header) => sealIfLiteral(header, sealLeaf))
         : value
   }
+}
+
+function isBlank(value: unknown): boolean {
+  return value === null || value === undefined || value === ''
+}
+
+/** The secret fields `triggerId` declares, or undefined when it names no registered trigger. */
+function declaredSecretIds(triggerId: unknown): readonly string[] | undefined {
+  return typeof triggerId === 'string' && Object.hasOwn(TRIGGER_SECRET_IDS, triggerId)
+    ? TRIGGER_SECRET_IDS[triggerId]
+    : undefined
+}
+
+/**
+ * The secret fields a person could have typed into `config`, the trigger config a block keeps: the
+ * ones declared by the trigger the block runs, and by the trigger the config names when it names one.
+ *
+ * A block with no trigger recorded and no field to pick one runs its only trigger, so its config must
+ * fit what one such trigger declares. With such a field left blank the trigger is unknown, so nothing
+ * counts as typed. Neither does a config holding a
+ * secret its trigger does not declare: a registration, or another trigger, wrote that config.
+ */
+function typedConfigSecretIds(
+  fieldValue: (id: string) => unknown,
+  hasSelector: boolean,
+  config: Record<string, unknown>
+): readonly string[] {
+  if (registersItself((id) => config[id])) return []
+  const named = declaredSecretIds(config.triggerId)
+  const declared =
+    declaredSecretIds(fieldValue('selectedTriggerId')) ??
+    declaredSecretIds(fieldValue('triggerId')) ??
+    named
+  const held = Object.keys(config).filter((key) => WEBHOOK_KEYS.has(key) && !isBlank(config[key]))
+  const holdsOnly = (ids: readonly string[]) => held.every((key) => ids.includes(key))
+  if (!declared) return hasSelector ? [] : (SELECTORLESS_TRIGGER_SECRET_IDS.find(holdsOnly) ?? [])
+  const typed = named ? declared.filter((id) => named.includes(id)) : declared
+  return holdsOnly(typed) ? typed : []
+}
+
+/**
+ * A block's opened fields without the trigger secrets the editor used to copy into them from the
+ * live webhook: the secrets inside `triggerConfig`, and a provider-issued signing secret in the
+ * field a person would type one into. Its other settings stay, as some live nowhere else.
+ *
+ * Typed secrets are kept. Older drafts saved them in `triggerConfig` alone, so one stays there while
+ * its own field is blank ({@link typedConfigSecretIds}). In a field, an issued secret is told apart
+ * by the copy next to it: the editor wrote both from one webhook, so a field equal to the secret of
+ * a config that registered itself was not typed.
+ */
+function withholdCopiedTriggerSecrets(subBlocks: unknown): unknown {
+  if (!isRecordLike(subBlocks)) return subBlocks
+  const copy = subBlocks[LEGACY_TRIGGER_CONFIG_ID]
+  if (!isRecordLike(copy) || !isRecordLike(copy.value)) return subBlocks
+  const config = copy.value
+  const fieldValue = (id: string) => {
+    const field = subBlocks[id]
+    return isRecordLike(field) ? field.value : undefined
+  }
+  const typedIds = typedConfigSecretIds(fieldValue, 'selectedTriggerId' in subBlocks, config)
+  const isWithheld = (key: string, value: unknown) => {
+    if (key === PREVIOUS_SUBSCRIPTION_KEY || key === SETUP_SCRIPT_KEY) return true
+    if (!WEBHOOK_KEYS.has(key) || !isLiteral(value)) return false
+    return !(typedIds.includes(key) && isBlank(fieldValue(key)))
+  }
+  const entries = Object.entries(config)
+  const kept = entries.filter(([key, value]) => !isWithheld(key, value))
+  if (kept.length === entries.length) return subBlocks
+
+  const field = subBlocks[SELF_REGISTERED_SECRET_ID]
+  const issued = config[SELF_REGISTERED_SECRET_ID]
+  const holdsIssuedSecret =
+    registersItself((id) => config[id]) &&
+    isLiteral(issued) &&
+    isRecordLike(field) &&
+    field.value === issued
+  return {
+    ...subBlocks,
+    [LEGACY_TRIGGER_CONFIG_ID]: { ...copy, value: Object.fromEntries(kept) },
+    ...(holdsIssuedSecret && { [SELF_REGISTERED_SECRET_ID]: { ...field, value: null } }),
+  }
+}
+
+/** An opened column value without the trigger secrets the editor copied into its blocks. */
+export function withholdCopiedSecrets(value: unknown, shape: SecretLeafShape): unknown {
+  if (shape === 'subBlocks') return withholdCopiedTriggerSecrets(value)
+  if (shape !== 'workflowState' || !isRecordLike(value) || !isRecordLike(value.blocks)) return value
+  const blocks = mapChanged(value.blocks, (_id, block) => {
+    if (!isRecordLike(block)) return block
+    const subBlocks = withholdCopiedTriggerSecrets(block.subBlocks)
+    return subBlocks === block.subBlocks ? block : { ...block, subBlocks }
+  })
+  return blocks === value.blocks ? value : { ...value, blocks }
 }

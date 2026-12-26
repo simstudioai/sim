@@ -9,7 +9,12 @@ import {
   unseal,
 } from '@sim/security/encryption'
 import { customType } from 'drizzle-orm/pg-core'
-import { sealSecretLeaves, sealSubBlocks, type SecretLeafShape } from './secret-leaves'
+import {
+  sealSecretLeaves,
+  sealSubBlocks,
+  type SecretLeafShape,
+  withholdCopiedSecrets,
+} from './secret-leaves'
 
 const logger = createLogger('SealedJson')
 
@@ -87,7 +92,9 @@ function openSealedJson(value: unknown): unknown {
 /**
  * Opens every sealed leaf in a value read outside its column, such as a JSON path a query selects
  * (`state -> 'blocks'`); pass it to `.mapWith()` so the raw read decodes like the column does. `T`
- * is the type the query already declares for the value (`sql<T>`), as unchecked as that was.
+ * is the type the query already declares for the value (`sql<T>`), as unchecked as that was. Unlike
+ * the column, it keeps the trigger secrets the editor copied into blocks, so a query whose result
+ * reaches a caller selects the column instead.
  */
 export function openSealedJsonValue<T = unknown>(value: unknown): T {
   return openStoredJson(value) as T
@@ -183,8 +190,10 @@ interface SealedJsonOptions {
 /**
  * A `json` or `jsonb` column whose secret leaves are sealed at rest (see
  * {@link SEALED_JSON_CONTEXT}). Reads parse the stored JSON exactly as Drizzle's `json()`/`jsonb()`
- * do, then open every sealed leaf, so readers see plaintext and legacy rows read unchanged. Writes
- * seal the literal secrets at the shape's positions (as given without a usable key). SQL that
+ * do, then open every sealed leaf, so readers see plaintext and legacy rows read unchanged. The one
+ * thing left out is the trigger secrets the editor used to copy into a block
+ * ({@link withholdCopiedSecrets}), since every workflow read shares these columns.
+ * Writes seal the literal secrets at the shape's positions (as given without a usable key). SQL that
  * reads a path (`->>`) sees a sealed leaf as stored, so only a leaf no SQL reads may be sealed
  * (`generate:secret-fields` enforces this).
  */
@@ -198,7 +207,9 @@ export function sealedJson(name: string, { dataType, shape }: SealedJsonOptions)
     },
     fromDriver(value) {
       const opened = openStoredJson(value)
-      return shape === 'pausedSnapshot' ? openPausedSnapshot(opened) : opened
+      return shape === 'pausedSnapshot'
+        ? openPausedSnapshot(opened)
+        : withholdCopiedSecrets(opened, shape)
     },
   })(name)
 }

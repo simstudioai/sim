@@ -41,6 +41,10 @@
       "types": "./sealed-json.ts",
       "default": "./sealed-json.ts"
     },
+    "./self-registering-trigger": {
+      "types": "./self-registering-trigger.ts",
+      "default": "./self-registering-trigger.ts"
+    },
     "./sealed-json-backfill": {
       "types": "./sealed-json-backfill.ts",
       "default": "./sealed-json-backfill.ts"
