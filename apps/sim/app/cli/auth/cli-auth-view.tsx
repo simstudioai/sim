@@ -45,15 +45,10 @@ export function CliAuthView() {
 
   if (!resolution.valid) {
     return (
-      <div className='au:space-y-[var(--auth-group-gap)]'>
-        <AuthHeader
-          title='Invalid request'
-          description='This page can only be opened by the Sim CLI.'
-        />
-        <AuthFormMessage type='error' align='center'>
-          {resolution.reason}
-        </AuthFormMessage>
-      </div>
+      <AuthHeader
+        title='Invalid request'
+        description={`${resolution.reason} Run sim login in your terminal to start again.`}
+      />
     )
   }
 
@@ -182,7 +177,7 @@ export function CliAuthView() {
           Connect
         </AuthSubmitButton>
         {approve.isError && (
-          <AuthFormMessage type='error' align='center'>
+          <AuthFormMessage type='error'>
             {getErrorMessage(approve.error, "Couldn't connect. Try again.")}
           </AuthFormMessage>
         )}

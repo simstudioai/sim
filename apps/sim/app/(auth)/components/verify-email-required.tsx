@@ -24,7 +24,7 @@ export function VerifyEmailRequired({ email, route, returnTo }: VerifyEmailRequi
             />
           }
         >
-          <AuthLinkButton href={buildVerifyEmailPath(returnTo)} variant='primary' fullWidth>
+          <AuthLinkButton href={buildVerifyEmailPath(returnTo)} variant='primary'>
             Verify email
           </AuthLinkButton>
         </AuthStatusContent>

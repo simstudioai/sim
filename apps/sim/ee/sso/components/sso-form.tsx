@@ -9,7 +9,6 @@ import {
   AuthHeader,
   AuthIdentity,
   AuthLinkButton,
-  AuthNavPrompt,
   AuthStack,
   AuthStatusContent,
 } from '@sim/auth-ui'
@@ -80,13 +79,11 @@ function withDesktopLoginHint(url: string, email: string): string {
 }
 
 interface SSOFormProps {
-  /** `REGISTRATION_MODE` closes self-serve registration. Hides the signup cross-link, which `/signup` blocks. */
-  registrationDisabled: boolean
   /** `REGISTRATION_MODE` leaves email/password sign-in on. Hides the email links when off. */
   emailPasswordEnabled: boolean
 }
 
-export default function SSOForm({ registrationDisabled, emailPasswordEnabled }: SSOFormProps) {
+export default function SSOForm({ emailPasswordEnabled }: SSOFormProps) {
   const searchParams = useSearchParams()
   const errorCode = searchParams ? readSsoErrorCode(searchParams) : null
   const initialError = errorCode
@@ -100,7 +97,6 @@ export default function SSOForm({ registrationDisabled, emailPasswordEnabled }: 
   return (
     <SSOFormContent
       key={searchParams?.toString() ?? ''}
-      registrationDisabled={registrationDisabled}
       emailPasswordEnabled={emailPasswordEnabled}
       initialEmail={searchParams?.get('email') ?? ''}
       initialError={initialError}
@@ -119,7 +115,6 @@ interface SSOFormContentProps extends SSOFormProps {
 }
 
 function SSOFormContent({
-  registrationDisabled,
   emailPasswordEnabled,
   initialEmail,
   initialError,
@@ -243,7 +238,7 @@ function SSOFormContent({
     return (
       <AuthStatusContent
         title='Continue in your browser'
-        description='Sim opened a tab in your browser to finish signing in'
+        description='Sim opened a tab in your browser to finish signing in.'
         detail={
           <>
             <AuthIdentity
@@ -307,18 +302,11 @@ function SSOFormContent({
       </form>
       {emailPasswordEnabled && (
         <>
-          <AuthDivider label='Or' />
+          <AuthDivider label='Or continue with' />
           <AuthLinkButton href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`} fullWidth>
             Sign in with email
           </AuthLinkButton>
         </>
-      )}
-      {emailPasswordEnabled && !registrationDisabled && (
-        <AuthNavPrompt
-          prompt="Don't have an account?"
-          href={`/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`}
-          linkLabel='Sign up'
-        />
       )}
       <AuthLegalFooter action='signing in' />
     </AuthStack>

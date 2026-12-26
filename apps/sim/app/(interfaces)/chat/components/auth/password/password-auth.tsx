@@ -44,7 +44,7 @@ export default function PasswordAuth({ identifier }: PasswordAuthProps) {
   return (
     <AuthShell>
       <AuthStack>
-        <AuthHeader title='Password required' />
+        <AuthHeader title='Password required' description='This chat is password-protected.' />
         <form
           onSubmit={(event) => {
             event.preventDefault()

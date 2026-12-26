@@ -6,5 +6,5 @@ interface DashboardLayoutProps {
 }
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
-  return <DashboardFeatureGate>{children}</DashboardFeatureGate>
+  return <DashboardFeatureGate pageTitle='Dashboard'>{children}</DashboardFeatureGate>
 }

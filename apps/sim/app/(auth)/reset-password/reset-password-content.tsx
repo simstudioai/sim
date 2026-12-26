@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { AuthLinkButton, AuthStatusContent } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -18,8 +19,6 @@ export default function ResetPasswordPage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  const tokenError = !token ? 'This reset link is invalid. Request a new one.' : null
 
   const handleResetPassword = async (password: string) => {
     if (!token) return
@@ -43,15 +42,27 @@ export default function ResetPasswordPage() {
     }
   }
 
+  if (!token) {
+    return (
+      <AuthStatusContent
+        title='Reset link invalid'
+        description='This reset link is incomplete. Request a new one from sign in.'
+      >
+        <AuthLinkButton href='/login' variant='primary'>
+          Back to sign in
+        </AuthLinkButton>
+      </AuthStatusContent>
+    )
+  }
+
   return (
     <div className='au:space-y-[var(--auth-group-gap)]'>
       <AuthHeader title='Reset your password' />
 
       <SetNewPasswordForm
-        token={token}
         onSubmit={handleResetPassword}
         isSubmitting={isSubmitting}
-        error={tokenError ?? error}
+        error={error}
       />
 
       <AuthNavPrompt href='/login' linkLabel='Back to sign in' />

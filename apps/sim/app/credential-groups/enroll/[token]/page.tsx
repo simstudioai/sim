@@ -113,23 +113,24 @@ function EnrollmentLinkProblem({
       return (
         <PageShell>
           <SourceCompletion kind='enrollment' id={token} error='unavailable' />
-          <div className='au:my-auto au:py-16 au:text-center'>
-            <AuthHeader
-              title='Link expired'
-              description='Links last an hour. Start again to continue.'
-            />
-            <CredentialGroupLinkActions slackHref={slackHref} className='au:mt-6'>
-              <AuthLinkButton
-                href={buildCredentialGroupConnectPath({
-                  ...outcome.connect,
-                  returnTo,
-                })}
-                variant='primary'
-              >
-                Start again
-              </AuthLinkButton>
-            </CredentialGroupLinkActions>
-          </div>
+          <AuthHeader
+            title='Link expired'
+            description='Links last an hour. Start again to continue.'
+          />
+          <CredentialGroupLinkActions
+            slackHref={slackHref}
+            className='au:mt-[var(--auth-group-gap)]'
+          >
+            <AuthLinkButton
+              href={buildCredentialGroupConnectPath({
+                ...outcome.connect,
+                returnTo,
+              })}
+              variant='primary'
+            >
+              Start again
+            </AuthLinkButton>
+          </CredentialGroupLinkActions>
         </PageShell>
       )
     case 'needs_new_link':

@@ -27,7 +27,7 @@ interface CredentialGroupLinkActionsProps {
   slackPrimary?: boolean
   /** The account is connected: "Return to Slack" is primary and the tab may be closed. */
   connected?: boolean
-  align?: 'center' | 'end'
+  align?: 'start' | 'end'
   className?: string
   children?: ReactNode
 }
@@ -41,7 +41,7 @@ export function CredentialGroupLinkActions({
   slackHref,
   slackPrimary = false,
   connected = false,
-  align = 'center',
+  align = 'start',
   className,
   children,
 }: CredentialGroupLinkActionsProps) {
@@ -49,7 +49,7 @@ export function CredentialGroupLinkActions({
     <div
       className={cn(
         'au:flex au:flex-col au:gap-3',
-        align === 'center' ? 'au:items-center' : 'au:items-end',
+        align === 'start' ? 'au:items-start' : 'au:items-end',
         className
       )}
     >
@@ -102,32 +102,30 @@ export function UnavailableInvitation({
   return (
     <CredentialGroupPageShell>
       {token && <SourceCompletion kind='enrollment' id={token} error='unavailable' />}
-      <div className='au:my-auto au:py-16 au:text-center'>
-        <AuthHeader
-          title={title ?? (rateLimited ? 'Too many requests' : 'Invitation unavailable')}
-          description={
-            message === null
-              ? undefined
-              : (message ??
-                (rateLimited
-                  ? 'Wait a few minutes, then try again.'
-                  : 'Sign in with the account this invitation was sent to. If the link has expired, ask an organization admin for a new invitation.'))
-          }
-        />
-        <CredentialGroupLinkActions
-          slackHref={slackHref}
-          slackPrimary={!action}
-          className='au:mt-6'
-        >
-          {action ? (
-            <AuthLinkButton href={action.href} variant='primary'>
-              {action.label}
-            </AuthLinkButton>
-          ) : (
-            !slackHref && <AuthLinkButton href={APP_ENTRY_PATH}>Open Sim</AuthLinkButton>
-          )}
-        </CredentialGroupLinkActions>
-      </div>
+      <AuthHeader
+        title={title ?? (rateLimited ? 'Too many requests' : 'Invitation unavailable')}
+        description={
+          message === null
+            ? undefined
+            : (message ??
+              (rateLimited
+                ? 'Wait a few minutes, then try again.'
+                : 'Sign in with the account this invitation was sent to. If the link has expired, ask an organization admin for a new invitation.'))
+        }
+      />
+      <CredentialGroupLinkActions
+        slackHref={slackHref}
+        slackPrimary={!action}
+        className='au:mt-[var(--auth-group-gap)]'
+      >
+        {action ? (
+          <AuthLinkButton href={action.href} variant='primary'>
+            {action.label}
+          </AuthLinkButton>
+        ) : (
+          !slackHref && <AuthLinkButton href={APP_ENTRY_PATH}>Open Sim</AuthLinkButton>
+        )}
+      </CredentialGroupLinkActions>
     </CredentialGroupPageShell>
   )
 }
@@ -153,12 +151,10 @@ function SwitchAccountState({
   return (
     <CredentialGroupPageShell>
       {token && <SourceCompletion kind='enrollment' id={token} error='unavailable' />}
-      <div className='au:my-auto au:py-16 au:text-center'>
-        <AuthHeader title={title} description={description} />
-        <CredentialGroupLinkActions slackHref={slackHref} className='au:mt-6'>
-          <SwitchAccount returnTo={callbackUrl} label={actionLabel} />
-        </CredentialGroupLinkActions>
-      </div>
+      <AuthHeader title={title} description={description} />
+      <CredentialGroupLinkActions slackHref={slackHref} className='au:mt-[var(--auth-group-gap)]'>
+        <SwitchAccount returnTo={callbackUrl} label={actionLabel} />
+      </CredentialGroupLinkActions>
     </CredentialGroupPageShell>
   )
 }
@@ -320,15 +316,17 @@ export function AlreadyConnected({
 }: AlreadyConnectedProps) {
   return (
     <CredentialGroupPageShell>
-      <div className='au:my-auto au:py-16 au:text-center'>
-        <AuthHeader
-          title={`${integration} already connected`}
-          description={`Your account is connected for ${organizationName}.${slackHref ? '' : ' You can close this tab.'}`}
+      <AuthHeader
+        title={`${integration} already connected`}
+        description={`Your account is connected for ${organizationName}.${slackHref ? '' : ' You can close this tab.'}`}
+      />
+      {slackHref && (
+        <CredentialGroupLinkActions
+          slackHref={slackHref}
+          connected
+          className='au:mt-[var(--auth-group-gap)]'
         />
-        {slackHref && (
-          <CredentialGroupLinkActions slackHref={slackHref} connected className='au:mt-6' />
-        )}
-      </div>
+      )}
     </CredentialGroupPageShell>
   )
 }

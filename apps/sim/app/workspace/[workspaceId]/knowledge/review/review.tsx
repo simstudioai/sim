@@ -3,6 +3,7 @@
 import { ActivityRow, EmptyLine, type MenuIcon } from '@sim/emcn'
 import { Check, Trash, Undo } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
+import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
@@ -10,6 +11,7 @@ import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { ReviewDocumentData } from '@/lib/api/contracts/knowledge/document-review'
+import { FOLDERED_RESOURCE_HEADERS } from '@/app/workspace/[workspaceId]/components/folders/foldered-resources'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import DocumentReviewLoading from '@/app/workspace/[workspaceId]/knowledge/review/loading'
 import {
@@ -28,6 +30,7 @@ interface DocumentReviewProps {
  * archived. Each person sees what they uploaded; a workspace admin sees every document.
  */
 export function DocumentReview({ workspaceId }: DocumentReviewProps) {
+  const router = useRouter()
   const awaiting = useDocumentReview(workspaceId)
   const archived = useArchivedDocumentReview(workspaceId)
 
@@ -35,7 +38,15 @@ export function DocumentReview({ workspaceId }: DocumentReviewProps) {
 
   return (
     <Resource>
-      <Resource.Header title='Unused documents' />
+      <Resource.Header
+        breadcrumbs={[
+          {
+            label: FOLDERED_RESOURCE_HEADERS.knowledge_base.rootLabel,
+            onClick: () => router.push(`/workspace/${workspaceId}/knowledge`),
+          },
+          { label: 'Unused documents' },
+        ]}
+      />
       <Resource.Body width='page' className='gap-8'>
         <ReviewSection
           title='Awaiting review'

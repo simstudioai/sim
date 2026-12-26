@@ -13,20 +13,21 @@ interface AuthNavigationProps {
 export function AuthNavigation({ registrationDisabled }: AuthNavigationProps) {
   const pathname = usePathname()
   const params = useSearchParams()
-  if (pathname !== '/login' && pathname !== '/signup') return null
-  if (pathname === '/login' && registrationDisabled) return null
+  if (pathname !== '/login' && pathname !== '/sso' && pathname !== '/signup') return null
+  const toSignup = pathname !== '/signup'
+  if (toSignup && registrationDisabled) return null
   const { rawCallbackUrl: callback, isInviteFlow } = resolveAuthRedirect({
     redirect: params.get('redirect'),
     callbackUrl: params.get('callbackUrl'),
     inviteFlow: params.get('invite_flow'),
   })
-  const href = buildAuthCrossLink(pathname === '/login' ? '/signup' : '/login', {
+  const href = buildAuthCrossLink(toSignup ? '/signup' : '/login', {
     callbackUrl: callback && validateCallbackUrl(callback) ? callback : null,
     isInviteFlow,
   })
   return (
     <AuthLinkButton href={href} variant='navigation'>
-      {pathname === '/login' ? 'Sign up' : 'Sign in'}
+      {toSignup ? 'Sign up' : 'Sign in'}
     </AuthLinkButton>
   )
 }

@@ -29,8 +29,8 @@ This file covers product surfaces. Marketing copy (docs, metadata, emails) follo
 | Card or row second line | Data only: an email, date, count, status, owner or URL, never prose about the item's type | `ada@example.com` |
 | Blurb, marketing line, home caption | None | |
 | Heading inside a page | Names what its group holds; never the page title again, nor a generic `Settings`, `General`, `Configuration` or `Manage` | `Instance`, `Browsing`, `Policy` |
-| Auth subtitle | Only flow instructions, password rules and the legal line | `We sent a 6-digit code to you@example.com` |
-| Error or public page | Only the line needed to act | |
+| Auth subtitle | Only flow instructions, password rules and the legal line, written as sentences that end in a period (Paper's auth pages) | `We sent a verification code to you@example.com.` |
+| Error or public page | Only the line needed to act; its description ends in a period, like an auth subtitle | |
 | "Learn more" or docs link | Only when it is the sole route to required information | |
 | Empty line | `No X yet`; a search or filter that matched nothing is `No matching X` | `No API keys yet` |
 
@@ -42,7 +42,7 @@ A shared component's description or hint slot is optional and reserves no space 
 - **Failures** read `Couldn't …` (`Couldn't save secrets`), never `Failed to`, `Could not` or `Unable to`. Product copy (not email templates) never says `successfully`, `Are you sure`, `Create new …` or `Add new …`, never ends in `!`, and a title is never a question. `check:source-conventions` enforces the wording rules in this file: `ui-copy`, `locale-format` and `toast-error-helper` (`scripts/source-conventions/copy.ts`).
 - **Retry** is `Try again` on a page's load-failure notification, band and failed pagination (`QueryLoadError`, `ResourceLoadError`); `Retry` on the row of a menu, picker or command palette whose rows failed to load (the shared `DropdownMenuStatus`, `MenuRetryRow`, Combobox rows, the search palette); `Run again` for a domain re-run.
 - **A way back** reads `Back`, visible label and aria-label alike, never `Back to X` or `Go back`. Leaving the app or the flow keeps its destination (`Back to Sim`, `Back to chat` in the extension, Auth's `Back to sign in`).
-- **One-line copy** has no trailing period: empty lines, hints, tooltips, toasts, one-sentence confirm bodies.
+- **One-line copy** has no trailing period: empty lines, hints, tooltips, toasts, one-sentence confirm bodies. Auth and public page descriptions are the exception: they end in a period.
 - **Apostrophes** are straight (`'`), never `’`.
 - **Ellipsis** is the one character `…`, never `...`: `Search tables…`, `Deleting…`, `Saving…` (`check:source-conventions` fails three dots).
 - **Dates**: `Dec 22, 2026` (`formatDate`), or `Dec 22` within the current year (`formatDay`), both from `@sim/utils/formatting` like every formatter below; no ordinals. Usage reads `Last used Dec 22, 2026` or `Never used`. Times, day-times and `YYYY-MM-DD` calendar days (`formatTime`, `formatDayTime`, `formatWeekday`, `formatMonth`) are in `@/lib/core/utils/date-display`; where a zone is pinned (a schedule's, a calendar's, UTC in an email), pass it as `timeZone`, never a hand-built `Intl.DateTimeFormat`.

@@ -9,6 +9,7 @@ import {
   AuthOTPGroup,
   AuthOTPSlot,
   AuthStack,
+  AuthStatusContent,
   cn,
 } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
@@ -189,12 +190,11 @@ export function TwoFactorForm({ hasPendingChallenge }: TwoFactorFormProps) {
 
   if (step.kind === 'expired') {
     return (
-      <AuthStack>
-        <AuthHeader title='Sign in again' description={step.message} />
-        <AuthLinkButton href={signInHref} variant='primary' fullWidth>
+      <AuthStatusContent title='Sign in again' description={step.message}>
+        <AuthLinkButton href={signInHref} variant='primary'>
           Sign in
         </AuthLinkButton>
-      </AuthStack>
+      </AuthStatusContent>
     )
   }
 

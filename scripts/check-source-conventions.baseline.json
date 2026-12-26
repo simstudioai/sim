@@ -12,7 +12,6 @@
     "apps/sim/app/api/workflows/[id]/executions/[executionId]/route.test.ts": 1,
     "apps/sim/app/api/workflows/[id]/executions/[executionId]/stream/route.test.ts": 1,
     "apps/sim/app/api/workspace-events/poll/route.test.ts": 1,
-    "apps/sim/app/workspace/[workspaceId]/files/[fileId]/view/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/file-category.test.ts": 1,
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/file-viewer.tsx": 12,
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/image-preview.tsx": 2,

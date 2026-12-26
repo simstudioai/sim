@@ -10,16 +10,14 @@ import {
 } from '@/app/(auth)/components'
 
 interface SetNewPasswordFormProps {
-  token: string | null
   onSubmit: (password: string) => Promise<void>
   isSubmitting: boolean
-  /** Why the reset can't go ahead: a bad link or the server's refusal. */
+  /** The server's refusal, such as an expired link. */
   error: string | null
   className?: string
 }
 
 export function SetNewPasswordForm({
-  token,
   onSubmit,
   isSubmitting,
   error,
@@ -31,7 +29,7 @@ export function SetNewPasswordForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (isSubmitting || !token) return
+    if (isSubmitting) return
 
     const errors: string[] = []
 
@@ -95,7 +93,7 @@ export function SetNewPasswordForm({
             autoCapitalize='none'
             autoComplete='new-password'
             autoCorrect='off'
-            disabled={isSubmitting || !token}
+            disabled={isSubmitting}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
@@ -109,7 +107,7 @@ export function SetNewPasswordForm({
             autoCapitalize='none'
             autoComplete='new-password'
             autoCorrect='off'
-            disabled={isSubmitting || !token}
+            disabled={isSubmitting}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required
@@ -127,7 +125,7 @@ export function SetNewPasswordForm({
       <AuthSubmitButton
         loading={isSubmitting}
         loadingLabel='Resetting…'
-        disabled={!token || password.length === 0 || confirmPassword.length === 0}
+        disabled={password.length === 0 || confirmPassword.length === 0}
       >
         Reset password
       </AuthSubmitButton>

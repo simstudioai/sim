@@ -5,6 +5,7 @@ import { usePrefersReducedMotion } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import dynamic from 'next/dynamic'
+import { ApiClientError } from '@/lib/api/client/errors'
 import {
   AGENT_STREAM_PROTOCOL_HEADER,
   AGENT_STREAM_PROTOCOL_V1,
@@ -332,7 +333,11 @@ export default function ChatClient({ identifier }: ChatClientProps) {
 
   if (chatConfigError && !chatConfigResult) {
     logger.error('Error fetching chat config:', chatConfigError)
-    return <ChatErrorState error={CHAT_ERROR_MESSAGES.CHAT_UNAVAILABLE} />
+    const refusal =
+      chatConfigError instanceof ApiClientError
+        ? CHAT_REFUSAL_MESSAGES[chatConfigError.status]
+        : undefined
+    return <ChatErrorState error={refusal ?? CHAT_ERROR_MESSAGES.CHAT_UNAVAILABLE} />
   }
 
   if (chatConfigResult?.kind === 'verify_email') {
