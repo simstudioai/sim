@@ -506,6 +506,10 @@ async function captureTheme(
   })
 
   await reviewStep('toolbar menu', async () => {
+    // On a tab whose page Sim draws itself (the issue above, a new tab) there is no native frame to
+    // stand in for, so the menu falls back to the native one; open it over a loaded page.
+    await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
+    await expect(shell.getByRole('button', { name: 'Reload page' })).toBeVisible()
     await shell.getByRole('button', { name: 'Browser menu' }).click()
     try {
       await expect(shell.getByRole('menuitem', { name: /Import passwords/ })).toBeVisible()

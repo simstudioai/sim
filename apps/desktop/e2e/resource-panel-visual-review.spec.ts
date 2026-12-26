@@ -173,10 +173,13 @@ function resourcePanel(
       resourceId
     )
   }
+  // The panel's terminal host; the chat's prompt editor carries the same paste attribute.
+  const terminalHost = () =>
+    shell.locator('[data-mothership-panel] [data-paste-max-bytes]').filter({ visible: true })
   return {
     app,
     shell,
-    terminalHost: () => shell.locator('[data-paste-max-bytes]').filter({ visible: true }),
+    terminalHost,
     gesture,
     async openTerminal() {
       await gesture()
@@ -189,7 +192,7 @@ function resourcePanel(
       }, SCOPE)
       if (!terminalId) throw new Error('No terminal opened')
       await show(`terminal:${terminalId}`)
-      await expect(shell.locator('[data-paste-max-bytes]').filter({ visible: true })).toHaveCount(1)
+      await expect(terminalHost()).toHaveCount(1)
       return terminalId
     },
     show,
