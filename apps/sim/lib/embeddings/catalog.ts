@@ -56,6 +56,9 @@ export function isKbEmbeddingDimensions(value: number): value is KbEmbeddingDime
  */
 const OPENAI_MAX_TOKENS_PER_REQUEST = 300_000
 
+/** Perplexity caps a single `/v1/embeddings` call at 120,000 tokens across all inputs. */
+const PERPLEXITY_MAX_TOKENS_PER_REQUEST = 120_000
+
 export interface EmbeddingModelInfo {
   provider: EmbeddingCatalogProvider
   /** Human-readable label for the block's model dropdown. */
@@ -182,6 +185,61 @@ export const EMBEDDING_MODELS: Record<string, EmbeddingModelInfo> = {
     kbEligible: false,
   },
   /**
+   * The v2 models require `input_type`, so they offer only the two task types
+   * Perplexity accepts: `document` and `query`. The 0.6b model emits 1024
+   * dimensions only. The 9b model emits 2048 or 1024, and its 1024 output
+   * shares the 0.6b embedding space.
+   */
+  'pplx-embed-v2-context-0.6b': {
+    provider: 'perplexity',
+    label: 'pplx-embed-v2-context-0.6b',
+    pricingId: 'pplx-embed-v2-context-0.6b',
+    tokenizerProvider: 'perplexity',
+    nativeDimensions: 1024,
+    supportedTaskTypes: ['document', 'query'],
+    maxInputTokens: 32_768,
+    maxTokensPerRequest: PERPLEXITY_MAX_TOKENS_PER_REQUEST,
+    kbEligible: false,
+  },
+  'pplx-embed-v2-context-9b': {
+    provider: 'perplexity',
+    label: 'pplx-embed-v2-context-9b',
+    pricingId: 'pplx-embed-v2-context-9b',
+    tokenizerProvider: 'perplexity',
+    nativeDimensions: 2048,
+    supportedDimensions: [2048, 1024],
+    supportedTaskTypes: ['document', 'query'],
+    maxInputTokens: 32_768,
+    maxTokensPerRequest: PERPLEXITY_MAX_TOKENS_PER_REQUEST,
+    kbEligible: false,
+  },
+  /**
+   * Perplexity phases out the v1 models during 2027. They take no `input_type`
+   * and accept `dimensions` in multiples of 8 from 128 up to the native size.
+   */
+  'pplx-embed-v1-0.6b': {
+    provider: 'perplexity',
+    label: 'pplx-embed-v1-0.6b',
+    pricingId: 'pplx-embed-v1-0.6b',
+    tokenizerProvider: 'perplexity',
+    nativeDimensions: 1024,
+    supportedDimensions: [1024, 768, 512, 384, 256, 128],
+    maxInputTokens: 32_768,
+    maxTokensPerRequest: PERPLEXITY_MAX_TOKENS_PER_REQUEST,
+    kbEligible: false,
+  },
+  'pplx-embed-v1-4b': {
+    provider: 'perplexity',
+    label: 'pplx-embed-v1-4b',
+    pricingId: 'pplx-embed-v1-4b',
+    tokenizerProvider: 'perplexity',
+    nativeDimensions: 2560,
+    supportedDimensions: [2560, 2048, 1536, 1024, 768, 512, 384, 256, 128],
+    maxInputTokens: 32_768,
+    maxTokensPerRequest: PERPLEXITY_MAX_TOKENS_PER_REQUEST,
+    kbEligible: false,
+  },
+  /**
    * The one text-embedding model Bedrock serves in-Region in both AWS GovCloud
    * Regions as well as the commercial ones. It emits 1024, 512, or 256
    * dimensions, so a knowledge base indexed with it is created at 1024.
@@ -216,6 +274,7 @@ export const EMBEDDING_CATALOG_PROVIDERS: readonly KeyedEmbeddingProvider[] = [
   'gemini',
   'cohere',
   'mistral',
+  'perplexity',
 ] as const
 
 /**
@@ -227,6 +286,7 @@ export const DEFAULT_MODEL_BY_PROVIDER: Record<KeyedEmbeddingProvider, string> =
   gemini: 'gemini-embedding-001',
   cohere: 'embed-v4.0',
   mistral: 'mistral-embed',
+  perplexity: 'pplx-embed-v2-context-0.6b',
 }
 
 /**
@@ -238,6 +298,7 @@ export const BYOK_PROVIDER_IDS: Record<KeyedEmbeddingProvider, BYOKProviderId> =
   gemini: 'google',
   cohere: 'cohere',
   mistral: 'mistral',
+  perplexity: 'perplexity',
 }
 
 /**
@@ -350,7 +411,7 @@ export function getKbEmbeddingDimensions(info: EmbeddingModelInfo): KbEmbeddingD
  * True when a model's tokens cannot be counted exactly.
  *
  * Batching measures with tiktoken, which only has encodings for OpenAI models —
- * every other id falls back to `cl100k_base`, so Gemini, Cohere, and Mistral
+ * every other id falls back to `cl100k_base`, so Gemini, Cohere, Mistral, and Perplexity
  * ceilings are enforced in approximate units. The ceiling is still applied as
  * declared rather than discounted to absorb the error: an undercount surfaces
  * as a visible provider rejection, whereas silently shortening an embedding's
