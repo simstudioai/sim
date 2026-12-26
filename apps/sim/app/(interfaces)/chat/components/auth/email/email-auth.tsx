@@ -115,8 +115,8 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
           title={showOtpVerification ? 'Verify your email' : 'Email verification'}
           description={
             showOtpVerification
-              ? `We sent a verification code to ${email}`
-              : 'Enter your email to get a verification code'
+              ? `We sent a verification code to ${email}.`
+              : 'Enter your email to get a verification code.'
           }
         />
         {!showOtpVerification ? (

@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense } from 'react'
-import { AuthButton, AuthHeader, AuthLinkButton } from '@sim/auth-ui'
+import { AuthButton, AuthHeader, AuthLinkButton, AuthStatusContent } from '@sim/auth-ui'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useSearchParams } from 'next/navigation'
 import type { UnsubscribeType } from '@/lib/api/contracts/user'
@@ -24,11 +24,11 @@ function UnsubscribeContent() {
   const processing = unsubscribe.isPending
   const unsubscribed = unsubscribe.isSuccess
   const error = !hasParams
-    ? 'Missing email or token in URL'
+    ? 'This unsubscribe link is incomplete.'
     : query.isError
-      ? getErrorMessage(query.error, "Couldn't validate unsubscribe link")
+      ? getErrorMessage(query.error, "Couldn't validate this unsubscribe link.")
       : unsubscribe.isError
-        ? getErrorMessage(unsubscribe.error, "Couldn't process unsubscribe request")
+        ? getErrorMessage(unsubscribe.error, "Couldn't process your unsubscribe request.")
         : null
 
   const handleUnsubscribe = (type: UnsubscribeType) => {
@@ -41,12 +41,11 @@ function UnsubscribeContent() {
   if (error) {
     return (
       <InviteLayout>
-        <AuthHeader title='Invalid unsubscribe link' description={error} />
-        <div className='au:mt-[var(--auth-group-gap)] au:w-full'>
-          <AuthLinkButton variant='primary' href='/' fullWidth>
+        <AuthStatusContent title='Invalid unsubscribe link' description={error}>
+          <AuthLinkButton variant='primary' href='/'>
             Back to Sim
           </AuthLinkButton>
-        </div>
+        </AuthStatusContent>
       </InviteLayout>
     )
   }
@@ -54,15 +53,14 @@ function UnsubscribeContent() {
   if (data?.isTransactional) {
     return (
       <InviteLayout>
-        <AuthHeader
+        <AuthStatusContent
           title='Important account emails'
           description="Emails like password resets and security alerts can't be turned off."
-        />
-        <div className='au:mt-[var(--auth-group-gap)] au:w-full'>
-          <AuthSubmitButton type='button' onClick={() => window.close()} loadingLabel=''>
+        >
+          <AuthButton variant='primary' onClick={() => window.close()}>
             Close
-          </AuthSubmitButton>
-        </div>
+          </AuthButton>
+        </AuthStatusContent>
       </InviteLayout>
     )
   }
@@ -70,15 +68,14 @@ function UnsubscribeContent() {
   if (unsubscribed) {
     return (
       <InviteLayout>
-        <AuthHeader
+        <AuthStatusContent
           title='Unsubscribed'
           description="You'll stop getting our emails within 48 hours."
-        />
-        <div className='au:mt-[var(--auth-group-gap)] au:w-full'>
-          <AuthSubmitButton type='button' onClick={() => window.close()} loadingLabel=''>
+        >
+          <AuthButton variant='primary' onClick={() => window.close()}>
             Close
-          </AuthSubmitButton>
-        </div>
+          </AuthButton>
+        </AuthStatusContent>
       </InviteLayout>
     )
   }

@@ -84,7 +84,7 @@ function signedOutPrompt({
 
   if (isNewUser) {
     return {
-      description: 'Create an account to accept this invitation',
+      description: 'Create an account to accept this invitation.',
       actions: [
         {
           label: 'Create an account',
@@ -96,7 +96,7 @@ function signedOutPrompt({
   }
 
   return {
-    description: 'Sign in to accept this invitation',
+    description: 'Sign in to accept this invitation.',
     actions: [
       signIn,
       {

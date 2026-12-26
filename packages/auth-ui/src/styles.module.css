@@ -481,10 +481,6 @@
   color: var(--auth-primary);
   overflow-wrap: anywhere;
 }
-.root .feedback[data-align="center"] {
-  justify-content: center;
-  text-align: center;
-}
 .root .feedback[data-tone="error"] {
   color: var(--auth-error);
 }
@@ -540,7 +536,7 @@
 .root .identity {
   @apply flex items-start;
   gap: 8px;
-  padding: 8px;
+  padding: 8px 0;
   min-height: 40px;
 }
 .root .identityText {
@@ -791,7 +787,7 @@
     --auth-group-gap: 24px;
   }
   .root .main {
-    flex: 0 0 auto;
+    flex: 1 0 auto;
     align-items: flex-start;
     padding: 24px 16px 0;
   }

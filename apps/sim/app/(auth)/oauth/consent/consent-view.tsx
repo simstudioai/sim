@@ -188,7 +188,7 @@ export function OAuthConsentView({
         </div>
         {(consent.isError || switchAccount.isError) && (
           <div role='alert'>
-            <AuthFormMessage type='error' align='center'>
+            <AuthFormMessage type='error'>
               {getErrorMessage(
                 consent.error ?? switchAccount.error,
                 'Something went wrong. Try again.'

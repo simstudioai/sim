@@ -1,12 +1,11 @@
 import { Suspense } from 'react'
-import { ChipLink } from '@sim/emcn'
+import { AuthLinkButton, AuthStatusContent } from '@sim/auth-ui'
 import { createLogger } from '@sim/logger'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { createSearchParamsCache, createSerializer } from 'nuqs/server'
 import { AccessRequestsSettings } from '@/components/access-requests/access-requests-settings'
 import { accessRequestEntrySearchParams } from '@/components/access-requests/search-params'
-import { EmptyState } from '@/components/empty-state/empty-state'
 import { ORGANIZATION_SETTINGS_ITEMS, toSettingsHeaderMeta } from '@/components/settings/navigation'
 import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settings/settings-header'
 import { SettingsSectionProvider } from '@/components/settings/settings-panel'
@@ -16,6 +15,8 @@ import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
 import { getOrganizationSurfaceContext } from '@/lib/organizations/surface'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
+import { AuthShell } from '@/app/(auth)/components'
+import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
 
 export const metadata: Metadata = {
   title: 'Access requests',
@@ -45,11 +46,16 @@ export default async function AccessRequestsPage({ searchParams }: AccessRequest
 
   if (!params.organizationId) {
     return (
-      <EmptyState
-        title='Choose an organization'
-        description='Open Settings → Requests in an organization or workspace.'
-        action={<ChipLink href={APP_ENTRY_PATH}>Back to Sim</ChipLink>}
-      />
+      <AuthShell>
+        <AuthStatusContent
+          title='Choose an organization'
+          description='Open Settings → Requests in an organization or workspace.'
+        >
+          <AuthLinkButton variant='primary' href={APP_ENTRY_PATH}>
+            Open Sim
+          </AuthLinkButton>
+        </AuthStatusContent>
+      </AuthShell>
     )
   }
 
@@ -73,18 +79,21 @@ export default async function AccessRequestsPage({ searchParams }: AccessRequest
   const access = await getOrganizationSettingsAccess(params.organizationId, session.user.id)
   const meta = ORGANIZATION_SETTINGS_ITEMS.find((item) => item.id === 'requests')!
   return (
-    <SettingsHeaderProvider>
-      <SettingsHeaderShell meta={toSettingsHeaderMeta(meta)}>
-        <SettingsSectionProvider section='requests' meta={meta}>
-          <Suspense fallback={null}>
-            <AccessRequestsSettings
-              scope={{ kind: 'organization', organizationId: params.organizationId }}
-              reviewOrganizationId={access.isAdmin ? params.organizationId : undefined}
-              standalone
-            />
-          </Suspense>
-        </SettingsSectionProvider>
-      </SettingsHeaderShell>
-    </SettingsHeaderProvider>
+    <div className='desktop-title-bar-page flex flex-col bg-[var(--bg)]'>
+      <DesktopTitleBarLane />
+      <SettingsHeaderProvider>
+        <SettingsHeaderShell meta={toSettingsHeaderMeta(meta)}>
+          <SettingsSectionProvider section='requests' meta={meta}>
+            <Suspense fallback={null}>
+              <AccessRequestsSettings
+                scope={{ kind: 'organization', organizationId: params.organizationId }}
+                reviewOrganizationId={access.isAdmin ? params.organizationId : undefined}
+                standalone
+              />
+            </Suspense>
+          </SettingsSectionProvider>
+        </SettingsHeaderShell>
+      </SettingsHeaderProvider>
+    </div>
   )
 }

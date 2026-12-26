@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { useFeatureFlag } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider'
 
 interface ChangelogFeatureGateProps {
@@ -10,5 +11,11 @@ interface ChangelogFeatureGateProps {
 
 export function ChangelogFeatureGate({ children }: ChangelogFeatureGateProps) {
   const enabled = useFeatureFlag('changelog')
-  return enabled ? children : <EmptyState title='Changelog is not enabled' />
+  if (enabled) return children
+  return (
+    <Resource>
+      <Resource.Header title='Changelog' />
+      <EmptyState inset='page' title='Changelog is not enabled' />
+    </Resource>
+  )
 }

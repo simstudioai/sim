@@ -63,7 +63,7 @@ export default async function CredentialGroupCompletePage({
           slackHref={slackHref}
           slackPrimary={!integrationsHref || !error}
           connected={!error}
-          className='au:mt-6'
+          className='au:mt-[var(--auth-group-gap)]'
         >
           {appLink}
         </CredentialGroupLinkActions>
