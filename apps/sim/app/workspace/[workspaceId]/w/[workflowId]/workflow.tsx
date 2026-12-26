@@ -5275,7 +5275,7 @@ const WorkflowContent = React.memo(
               {!embedded && <DiffControls />}
             </div>
 
-            <Terminal />
+            {!embedded && <Terminal />}
 
             {/* Outside `.workflow-palette`, so the test chat paints the app's inks rather than
                 the canvas's; on mobile it fills this column, canvas and terminal. */}

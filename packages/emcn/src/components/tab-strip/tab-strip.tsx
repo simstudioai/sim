@@ -50,16 +50,13 @@ const REVEAL_SCROLL_TRANSITION = { duration: 0.2, ease: TAB_TRANSITION.ease }
  * the `flex` shorthand after `flex-basis`, so pairing the two silently discarded
  * the basis and left every tab sized by its own title.
  *
- * Floating tabs start at their content width, capped at 200px, then shrink with
- * the available space. Their 112px minimum leaves 48px for the title beside a
- * 16px icon and visible close button, including OverflowText's fade. Keep the
- * same minimum in every interaction state so revealing actions never shifts
- * tabs beneath the pointer. Touch layouts reserve both action slots even when
- * no activity indicator is present, so activity changes cannot resize tabs.
- * Crowded rows then scroll.
+ * Both variants keep their content width, capped at 200px, and never shrink: a
+ * crowded row scrolls under its edge fade instead of cutting every title short.
+ * A closeable tab always reserves its one action slot, so revealing × on hover
+ * never resizes a tab beneath the pointer.
  */
 const TAB_WIDTH: Record<TabStripVariant, string> = {
-  floating: 'min-w-28 max-w-[var(--tab-strip-max-tab-width,200px)] shrink',
+  floating: 'max-w-[var(--tab-strip-max-tab-width,200px)] shrink-0',
   underline: 'max-w-[var(--tab-strip-max-tab-width,200px)] shrink-0',
 }
 
@@ -370,9 +367,11 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
           ? 'justify-center px-0'
           : cn('justify-start gap-2', variant === 'floating' ? 'px-2.5' : 'px-2'),
         closeable && (variant === 'floating' ? 'pr-7.5' : 'pr-8'),
+        // A touch screen with a mouse shows the activity dot and × side by side.
         closeable &&
-          (variant === 'floating' || (tab.attention && !tab.active)) &&
-          '[@media(any-pointer:coarse)]:pr-[62px] [@media(hover:none)]:pr-[62px]',
+          tab.attention &&
+          !tab.active &&
+          '[@media(any-pointer:coarse)_and_(hover:hover)]:pr-[62px]',
         TAB_SHAPE[variant],
         tab.selected && !tab.active && TAB_SELECTED[variant],
         tab.active && 'relative z-10',
@@ -393,7 +392,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
               closeable &&
                 !tab.active &&
                 !tab.attention &&
-                'w-[calc(100%_+_24px)] group-focus-within/row-actions:w-full group-hover/row-actions:w-full [@media(any-pointer:coarse)]:w-full [@media(hover:none)]:w-full'
+                'w-[calc(100%_+_24px)] group-focus-within/row-actions:w-full group-hover/row-actions:w-full [@media(any-pointer:coarse)_and_(hover:hover)]:w-full'
             )}
           />
         </span>
@@ -422,9 +421,6 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
         'group relative select-none',
         rowActionsGroupClass,
         tab.pinned ? 'w-[34px] max-w-[34px] min-w-[34px] flex-none' : TAB_WIDTH[variant],
-        variant === 'floating' &&
-          closeable &&
-          '[@media(any-pointer:coarse)]:min-w-36 [@media(hover:none)]:min-w-36',
         dragging && 'opacity-30'
       )}
       data-tab-strip-item={tab.id}
@@ -486,6 +482,8 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
             size='icon-sm'
             aria-label={`Close ${tab.title}`}
             tabIndex={-1}
+            // Without hover, only the active tab offers ×, as on a desktop at rest.
+            className={cn(!tab.active && '[@media(hover:none)]:hidden')}
             onClick={(event) => {
               event.stopPropagation()
               onClose?.(tab.id)
