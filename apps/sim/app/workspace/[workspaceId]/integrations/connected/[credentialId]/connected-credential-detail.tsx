@@ -25,7 +25,7 @@ import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { SaveDiscardChips } from '@/components/settings/save-discard-actions'
 import type { CredentialWorkflowUsage } from '@/lib/api/contracts/credentials'
-import { writeOAuthReturnContext } from '@/lib/credentials/client-state'
+import { clearOAuthReturnContext, writeOAuthReturnContext } from '@/lib/credentials/client-state'
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import {
@@ -199,6 +199,7 @@ export function ConnectedCredentialDetail({
 
   const handleReconnectOAuth = async () => {
     if (!credential || credential.type !== 'oauth' || !credential.providerId || !workspaceId) return
+    let returnContextWritten = false
     try {
       if (isDataverseCredential) {
         assertMicrosoftDataverseReconnectAvailable({
@@ -227,6 +228,7 @@ export function ConnectedCredentialDetail({
         reconnect: true,
         requestedAt: Date.now(),
       })
+      returnContextWritten = true
 
       if (dataverseBinding.state === 'bound' && dataverseBinding.environmentUrl) {
         await connectMicrosoftDataverseOAuthService.mutateAsync({
@@ -242,6 +244,7 @@ export function ConnectedCredentialDetail({
         })
       }
     } catch (error: unknown) {
+      if (returnContextWritten) clearOAuthReturnContext()
       toast.error('Failed to reconnect', {
         description: getErrorMessage(error, 'Try again in a moment.'),
       })

@@ -4875,7 +4875,7 @@ const WorkflowContent = React.memo(
             isInsideLoop: Boolean(parentLoopId),
             parentLoopId,
             sourceHandle: edge.sourceHandle,
-            onDelete: handleEdgeDelete,
+            onDelete: effectivePermissions.canEdit ? handleEdgeDelete : undefined,
             ...(targetContainerZIndex !== undefined ? { labelZIndex: zIndex } : {}),
           },
         }
@@ -4895,6 +4895,7 @@ const WorkflowContent = React.memo(
       displayNodes,
       selectedNodeIds,
       selectedEdges,
+      effectivePermissions.canEdit,
       handleEdgeDelete,
       editorOpenBlockId,
       panelActiveTab,
@@ -4946,6 +4947,10 @@ const WorkflowContent = React.memo(
           return
         }
 
+        if (!effectivePermissions.canEdit) {
+          return
+        }
+
         // Handle edge deletion first (edges take priority if selected)
         if (selectedEdges.size > 0) {
           const edgeIds = Array.from(selectedEdges.values()).filter((edgeId) => {
@@ -4957,10 +4962,6 @@ const WorkflowContent = React.memo(
             collaborativeBatchRemoveEdges(edgeIds)
           }
           setSelectedEdges(new Map())
-          return
-        }
-
-        if (!effectivePermissions.canEdit) {
           return
         }
 

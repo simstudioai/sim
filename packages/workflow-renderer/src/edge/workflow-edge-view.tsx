@@ -52,6 +52,7 @@ function getExecutionPulseMotion(length: number) {
  */
 interface WorkflowEdgeData extends Record<string, unknown> {
   isSelected?: boolean
+  /** Omitted when the viewer cannot edit, which hides the delete button. */
   onDelete?: (edgeId: string) => void
 }
 
@@ -138,6 +139,7 @@ export function WorkflowEdgeView({
   }, [isHorizontal, sourceX, sourceY, targetX, targetY])
 
   const isSelected = data?.isSelected ?? false
+  const onDelete = data?.onDelete
   const labelZIndex =
     (data as { labelZIndex?: number } | undefined)?.labelZIndex ?? DEFAULT_EDGE_LABEL_Z_INDEX
 
@@ -277,7 +279,7 @@ export function WorkflowEdgeView({
         )}
       </g>
 
-      {isSelected && (
+      {isSelected && onDelete && (
         <EdgeLabelRenderer>
           <button
             aria-label='Delete connection'
@@ -292,10 +294,7 @@ export function WorkflowEdgeView({
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
-
-              if (data?.onDelete) {
-                data.onDelete(id)
-              }
+              onDelete(id)
             }}
           >
             <X className='size-4 text-[var(--text-error)] transition-colors group-hover:text-[color-mix(in_srgb,var(--text-error)_80%,transparent)]' />
