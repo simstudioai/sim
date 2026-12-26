@@ -88,7 +88,10 @@ export function ChatResourcePanel({
   }
   const closeFromUser = useCallback(() => {
     collapseResource()
-    requestAnimationFrame(() => openerRef.current?.focus())
+    // Without an opener (nothing the panel can hold), focus returns to the composer.
+    requestAnimationFrame(() =>
+      (openerRef.current ?? chatAreaElementRef.current?.querySelector('textarea'))?.focus()
+    )
   }, [collapseResource])
   const summarize = useCallback(
     (message: string, filters: WorkspaceSearchFilters) => {

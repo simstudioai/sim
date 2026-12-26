@@ -19,7 +19,6 @@ import {
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { RowAction } from '@/components/settings/settings-row-actions'
-import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import type { WorkspacePermission } from '@/lib/api/contracts/workspaces'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
@@ -197,10 +196,10 @@ export function Teammates() {
 
   const handleRoleChange = (teammate: Teammate, role: WorkspacePermission) => {
     if (!teammate.userId || role === teammate.role) return
-    updatePermissions.mutate(
-      { workspaceId, updates: [{ userId: teammate.userId, permissions: role }] },
-      { onError: (error) => toastError("Couldn't change the role", error) }
-    )
+    updatePermissions.mutate({
+      workspaceId,
+      updates: [{ userId: teammate.userId, permissions: role }],
+    })
   }
 
   return (

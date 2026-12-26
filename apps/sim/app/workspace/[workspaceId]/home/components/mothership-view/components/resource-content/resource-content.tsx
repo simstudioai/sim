@@ -45,6 +45,7 @@ import { useFolders } from '@/hooks/queries/folders'
 import { useLogByExecutionId, useLogDetail } from '@/hooks/queries/logs'
 import { useProjectFile } from '@/hooks/queries/projects'
 import { useWorkflowDetailIntoList, useWorkflows } from '@/hooks/queries/workflows'
+import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 import {
   createProjectFileContentSource,
   createWorkspaceFileContentSource,
@@ -386,11 +387,18 @@ function resourcePagePath(resource: MothershipResource, target: ResourcePageTarg
 interface ResourceOpenActionProps {
   workspaceId: string
   resource: MothershipResource
+  /** Organization chat: offer Open only once the viewer can reach the record's workspace. */
+  organizationId?: string
 }
 
 /** The tab's one command: its record's own page, beside the chat. */
-export function ResourceOpenAction({ workspaceId, resource }: ResourceOpenActionProps) {
+export function ResourceOpenAction({
+  workspaceId,
+  resource,
+  organizationId,
+}: ResourceOpenActionProps) {
   const openInternalLink = useOpenInternalLink()
+  const host = useWorkspaceHostContextQuery(organizationId ? workspaceId : '')
   const dashboardsEnabled = useFeatureFlag('dashboards')
   const testsEnabled = useFeatureFlag('workflow-tests')
   const { file } = useEmbeddedWorkspaceFile(
@@ -408,7 +416,10 @@ export function ResourceOpenAction({ workspaceId, resource }: ResourceOpenAction
     dashboardsEnabled,
     testsEnabled,
   })
-  if (!path) return null
+  const reachable =
+    !organizationId ||
+    (host.data?.workspace.id === workspaceId && host.data.hostOrganizationId === organizationId)
+  if (!path || !reachable) return null
   return (
     <TabStripAction
       onClick={() => openInternalLink(`/workspace/${workspaceId}/${path}`)}

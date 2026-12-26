@@ -89,10 +89,7 @@ export function OrganizationRoleControl({
       onChange={(role) =>
         updateMember
           .mutateAsync({ orgId: organizationId, userId: member.userId, role: role as OrgRole })
-          .catch((error) => {
-            logger.error('Failed to update member role', { error })
-            toastError("Couldn't change the role", error)
-          })
+          .catch((error) => logger.error('Failed to update member role', { error }))
       }
       aria-label='Organization role'
     />
@@ -215,10 +212,7 @@ export function WorkspaceRoleControl({
             organizationId,
             updates: [{ userId, permissions: permission as PermissionType }],
           })
-          .catch((error) => {
-            logger.error('Failed to update workspace permission', { error })
-            toastError("Couldn't change the role", error)
-          })
+          .catch((error) => logger.error('Failed to update workspace permission', { error }))
       }
       aria-label={`Role in ${access.workspaceName}`}
     />
@@ -264,10 +258,7 @@ export function InvitationRoleControl({
             invitationId: invitation.id,
             role: next as OrgRole,
           })
-          .catch((error) => {
-            logger.error('Failed to update invitation role', { error })
-            toastError("Couldn't change the role", error)
-          })
+          .catch((error) => logger.error('Failed to update invitation role', { error }))
       }
       aria-label='Invited role'
     />
@@ -302,10 +293,7 @@ export function InvitationGrantControl({
             invitationId,
             grants: [{ workspaceId: grant.workspaceId, permission: permission as PermissionType }],
           })
-          .catch((error) => {
-            logger.error('Failed to update invitation grant', { error })
-            toastError("Couldn't change the role", error)
-          })
+          .catch((error) => logger.error('Failed to update invitation grant', { error }))
       }
       aria-label='Invited role'
     />
