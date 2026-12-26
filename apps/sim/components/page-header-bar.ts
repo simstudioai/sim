@@ -13,12 +13,21 @@
 const TITLE_BAR_LANE_PT = 'pt-[calc(8.5px+var(--workspace-content-title-bar-inset))]'
 
 /**
+ * At tablet width the workspace chrome overlays its navigation toggle on this bar's start
+ * rather than giving it a row of its own: `page-header-bar` is the hook the chrome finds the bar
+ * by, and while the chrome is the `navigation-overlay` group the bar clears the toggle. Important,
+ * because a bar's own `md:` gutter would otherwise win.
+ */
+const NAVIGATION_TOGGLE_RESERVE =
+  'page-header-bar md:max-lg:group-has-[.page-header-bar]/navigation-overlay:pl-[var(--mobile-navigation-reserve)]!'
+
+/**
  * The top-of-page header bar worn by the surfaces that put a back chip, tab switcher,
  * or page actions above their content.
  *
  * Single source of truth for this geometry — never re-derive it per page.
  */
-export const PAGE_HEADER_BAR = `flex shrink-0 flex-wrap items-center gap-y-2 bg-[var(--bg)] px-4 ${TITLE_BAR_LANE_PT} pb-[8.5px] md:flex-nowrap`
+export const PAGE_HEADER_BAR = `${NAVIGATION_TOGGLE_RESERVE} flex shrink-0 flex-wrap items-center gap-y-2 bg-[var(--bg)] px-4 ${TITLE_BAR_LANE_PT} pb-[8.5px] md:flex-nowrap`
 
 /**
  * The right-hand action cluster inside a top bar. Every header — settings,

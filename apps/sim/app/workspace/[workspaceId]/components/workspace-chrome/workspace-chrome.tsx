@@ -32,10 +32,17 @@ const FULLSCREEN_SUFFIXES = ['/upgrade'] as const
 
 /**
  * A chat names itself in its own top bar, and a workspace or organization Home greets the viewer
- * instead of a title and keeps its mode tabs and panel toggle in the same top band, so the phone
- * and tablet header leaves these pages to them.
+ * instead of a title and keeps its mode tabs and panel toggle in the same top band, so even a
+ * phone's header leaves these pages to them.
  */
 const CHAT_PATH = /\/(?:search\/)?chat\/[^/]+$|^\/(?:workspace|o)\/[^/]+\/home$/
+
+/**
+ * From tablet width up, while the frame is the `navigation-overlay` group and the page wears the
+ * shared top bar, the toggle's row lies over that bar's start at its height instead of above it.
+ */
+const NAVIGATION_OVER_TOP_BAR =
+  'md:group-has-[.page-header-bar]/navigation-overlay:absolute md:group-has-[.page-header-bar]/navigation-overlay:top-0 md:group-has-[.page-header-bar]/navigation-overlay:left-0 md:group-has-[.page-header-bar]/navigation-overlay:z-10 md:group-has-[.page-header-bar]/navigation-overlay:h-12 md:group-has-[.page-header-bar]/navigation-overlay:bg-transparent'
 
 const TITLE_SUFFIX = ' | Sim'
 
@@ -376,11 +383,18 @@ export function WorkspaceChrome({
   }, [])
 
   const onChat = CHAT_PATH.test(pathname)
+  const navigationFloats = !mobileNavigationOpen && !isFullscreen
   /**
-   * A chat names itself in its own top bar, so on a phone the navigation toggle overlays that
-   * bar's start instead of taking a row above it, and the bar reserves its width.
+   * A chat names itself in its own top bar, so even on a phone the navigation toggle overlays
+   * that bar's start instead of taking a row above it, and the bar reserves its width.
    */
-  const navigationOverChat = onChat && !mobileNavigationOpen && !isFullscreen
+  const navigationOverChat = onChat && navigationFloats
+  /**
+   * From tablet width up, any other page wearing the shared top bar (`PAGE_HEADER_BAR`) gets the
+   * same overlay, its bar reserving the toggle's start. A phone keeps the row, which names the
+   * page, and so does a page without the bar.
+   */
+  const navigationOverTopBar = !onChat && navigationFloats && !tabletSidebarOpen
   return (
     <div
       className={cn(
@@ -389,7 +403,9 @@ export function WorkspaceChrome({
         navigationOverChat &&
           (tabletSidebarOpen
             ? 'max-md:[--mobile-navigation-reserve:3.5rem]'
-            : 'max-lg:[--mobile-navigation-reserve:3.5rem]')
+            : 'max-lg:[--mobile-navigation-reserve:3.5rem]'),
+        navigationOverTopBar &&
+          'group/navigation-overlay md:max-lg:[--mobile-navigation-reserve:3.5rem]'
       )}
       data-sidebar-collapsed={sidebarAway || undefined}
     >
@@ -398,10 +414,10 @@ export function WorkspaceChrome({
           className={cn(
             'flex shrink-0 items-center gap-1 px-2',
             tabletSidebarOpen ? 'md:hidden' : 'lg:hidden',
-            // Over a chat it takes the chat bar's height, so its toggle centres with the bar's.
+            // Over a chat or a top bar it takes that bar's height, so its toggle centres with the bar's.
             navigationOverChat
               ? 'absolute top-0 left-0 z-10 h-12 max-md:h-11'
-              : 'bg-[var(--surface-1)]'
+              : cn('bg-[var(--surface-1)]', NAVIGATION_OVER_TOP_BAR)
           )}
         >
           <Chip
