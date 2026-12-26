@@ -628,8 +628,8 @@ export function McpServerFormModal({
     isDomainBlocked ||
     (mode === 'edit' && !hasChanges)
 
-  const title = mode === 'add' ? 'Add MCP server' : 'Edit MCP server'
-  const submitLabel = mode === 'add' ? 'Add server' : 'Save'
+  const title = mode === 'add' ? 'Add MCP connection' : 'Edit MCP connection'
+  const submitLabel = mode === 'add' ? 'Add connection' : 'Save'
 
   const handleToggleJsonMode = () => {
     if (testResult) clearTestResult()

@@ -1007,7 +1007,7 @@ try {
         partial = true
         await page.goto(`${baseUrl.origin}${root}/home?q=Partial%20coverage`)
         await expect(
-          page.getByText("Some apps couldn't be searched. Showing available results.")
+          page.getByText("Some apps couldn't be searched, so results are partial")
         ).toBeVisible()
         await capture('search-partial-coverage')
         unavailable = true

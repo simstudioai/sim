@@ -175,11 +175,13 @@ function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySett
   const loadError = <QueryLoadError query={network} fallback="Couldn't load network settings" />
   const data = readableData(network)
   if (!data || data.mode === 'unavailable') return loadError
+  /** Without a gateway, connections leave from shared addresses: there is nothing to list. */
+  if (data.mode === 'direct') return error ? loadError : null
 
   return (
     <SettingsSection label='Outbound IP addresses'>
       {error && loadError}
-      {data?.mode === 'gateway' && data.publicIps.length > 0 ? (
+      {data.mode === 'gateway' && data.publicIps.length > 0 ? (
         <div className='flex flex-col gap-2'>
           <p className='text-caption text-[var(--text-muted)]'>
             Allowlist every address below for supported HTTPS connections
@@ -196,17 +198,15 @@ function OrganizationNetworkSection({ organizationId }: OrganizationSecuritySett
             ))}
           </div>
         </div>
-      ) : data ? (
+      ) : (
         <div role='status'>
           <EmptyLine>
             {data.mode === 'blocked'
               ? 'Supported HTTPS connections are paused'
-              : data.mode === 'gateway'
-                ? "Your outbound IP addresses aren't available yet"
-                : 'Outbound IP addresses are not configured for this organization'}
+              : "Your outbound IP addresses aren't available yet"}
           </EmptyLine>
         </div>
-      ) : null}
+      )}
     </SettingsSection>
   )
 }

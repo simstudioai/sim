@@ -1,7 +1,7 @@
 'use client'
 
 import { Chip, ChipDropdown, SimWordmark } from '@sim/emcn'
-import { ChevronLeft } from '@sim/emcn/icons'
+import { ArrowLeft } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import {
   SETTINGS_PLANE_CHROME,
@@ -49,7 +49,7 @@ export function SettingsMobileNavigation<Section extends SettingsSection>({
         </button>
       ) : (
         <Chip
-          leftIcon={ChevronLeft}
+          leftIcon={ArrowLeft}
           onClick={() => requestLeave(() => router.push(popSettingsReturnUrl(APP_ENTRY_PATH)))}
         >
           Back

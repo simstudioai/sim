@@ -24,7 +24,7 @@ import { EmptyState } from '@/components/empty-state/empty-state'
 import { PublicPageHeader, PublicPageTitle } from '@/components/public-page'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { readableData } from '@/lib/api/client/errors'
+import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingWindow } from '@/lib/desktop/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -453,7 +453,14 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
           onLineChange={setLine}
         />
       ) : refused ? (
-        <EmptyState inset='panel' title='You no longer have access to this meeting' />
+        <EmptyState
+          inset='panel'
+          title={
+            isApiClientError(query.error) && query.error.status === 404
+              ? 'Meeting not found'
+              : 'This meeting is unavailable'
+          }
+        />
       ) : query.error ? null : (
         <LoadingStatus>Loading meeting…</LoadingStatus>
       )}

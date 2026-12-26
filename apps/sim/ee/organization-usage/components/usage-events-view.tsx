@@ -72,7 +72,7 @@ export function UsageEventsView({ organizationId, backHref }: UsageEventsViewPro
             isPlaceholderData && 'opacity-50 transition-opacity'
           )}
         >
-          <SettingsSection label='Events'>
+          <SettingsSection>
             <ActivityLog
               entries={events.map((event) => ({
                 id: event.id,

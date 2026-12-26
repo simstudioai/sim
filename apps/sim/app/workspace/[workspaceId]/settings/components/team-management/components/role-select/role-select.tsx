@@ -19,8 +19,7 @@ interface RoleSelectProps {
 /**
  * A role in a people list: a dropdown where the viewer can change it inline, a `Badge` everywhere
  * else. Both sit in one start-aligned, fixed-width slot, so a column of roles lines up whichever
- * form a row takes, and an action before the slot (a pending invite's Resend invite) sits beside
- * the role rather than a dropdown's width away. The badge is inset 2px: its 7px padding plus 2px
+ * form a row takes. The badge is inset 2px: its 7px padding plus 2px
  * matches the dropdown's 1px border plus 8px padding, so both labels start on one line.
  */
 export function RoleSelect({

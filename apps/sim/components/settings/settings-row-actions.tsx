@@ -5,7 +5,7 @@ import { Chip, ChipLink, isAbsoluteHref, type MenuAction, RowActionsMenu } from 
 /** A settings row's command: a {@link MenuAction} that may be the row's one visible next step. */
 export type RowAction = MenuAction & {
   /**
-   * The row's one visible next step in `SettingsRowActions` (Resend invite, Reconnect, Edit); never
+   * The row's one visible next step in `SettingsRowActions` (Reconnect, Edit); never
    * destructive. Every other action sits in the ⋯.
    */
   primary?: boolean

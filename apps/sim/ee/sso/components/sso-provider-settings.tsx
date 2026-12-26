@@ -13,7 +13,7 @@ import {
   Switch,
   toast,
 } from '@sim/emcn'
-import { CircleCheck, Eye, EyeOff, Globe } from '@sim/emcn/icons'
+import { CircleCheck, Eye, EyeOff } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isRecordLike } from '@sim/utils/object'
 import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
@@ -307,7 +307,6 @@ interface SsoProviderSettingsProps {
   active: boolean
   /** The page's view tabs, on the page itself and not on a provider's detail. */
   tabs?: ReactNode
-  onOpenDomains: () => void
   /** Called with the provider id once a create or update is saved. */
   onSaved?: (providerId: string) => void
   /** Returns to the provider list; offered on the detail view and on a fresh create form. */
@@ -326,7 +325,6 @@ export function SsoProviderSettings({
   existingProvider,
   active,
   tabs,
-  onOpenDomains,
   onSaved,
   onBack,
   onDelete,
@@ -668,7 +666,7 @@ export function SsoProviderSettings({
           <SettingsField
             label='Provider ID'
             htmlFor='sso-provider-id'
-            hint={isEditing ? undefined : 'Unique across Sim. Cannot be changed later'}
+            hint={isEditing ? undefined : "Unique across Sim and can't be changed later"}
             error={
               showErrors && errors.providerId.length > 0 ? errors.providerId.join(' ') : undefined
             }
@@ -720,28 +718,20 @@ export function SsoProviderSettings({
             htmlFor='sso-domain'
             error={showErrors && errors.domain.length > 0 ? errors.domain.join(' ') : undefined}
           >
-            <div className='flex min-w-0 items-center gap-2'>
-              <ChipInput
-                id='sso-domain'
-                type='text'
-                placeholder='company.com'
-                value={formData.domain}
-                name='sso_identity_domain'
-                autoComplete='off'
-                autoCapitalize='none'
-                spellCheck={false}
-                readOnly
-                onFocus={(e) => e.target.removeAttribute('readOnly')}
-                onChange={(e) => handleInputChange('domain', e.target.value)}
-                error={showErrors && errors.domain.length > 0}
-                className='min-w-0 flex-1'
-              />
-              {!existingProvider && (
-                <Chip variant='border-shadow' leftIcon={Globe} onClick={onOpenDomains}>
-                  Manage domains
-                </Chip>
-              )}
-            </div>
+            <ChipInput
+              id='sso-domain'
+              type='text'
+              placeholder='company.com'
+              value={formData.domain}
+              name='sso_identity_domain'
+              autoComplete='off'
+              autoCapitalize='none'
+              spellCheck={false}
+              readOnly
+              onFocus={(e) => e.target.removeAttribute('readOnly')}
+              onChange={(e) => handleInputChange('domain', e.target.value)}
+              error={showErrors && errors.domain.length > 0}
+            />
           </SettingsField>
 
           {formData.providerType === 'oidc' ? (

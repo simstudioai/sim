@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow, ChipConfirmModal, EmptyLine, toast } from '@sim/emcn'
+import { ActivityRow, ChipConfirmModal, toast } from '@sim/emcn'
 import { Plus, Settings, ShieldCheck, Users } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
@@ -208,12 +208,7 @@ export function LiveSearchSettings() {
       type,
       name: meta.name,
       icon: meta.icon,
-      detail:
-        integration.available === false
-          ? 'Unavailable'
-          : needsSlackSetup
-            ? 'Member accounts · Verify Search permissions'
-            : scope,
+      detail: integration.available === false ? 'Unavailable' : scope,
       actions,
       configure:
         LIVE_SEARCH_SERVICE_PROVIDERS.includes(type) && type !== 'gitlab'
@@ -248,54 +243,52 @@ export function LiveSearchSettings() {
           admin
         />
       )}
-      {sourcesLoaded && search && !showSecrets && sourceRows.length === 0 ? (
-        memberAppsListed ? null : (
-          <EmptyLine>No matching sources</EmptyLine>
-        )
-      ) : (
-        (sourcesLoaded || sourcesError) && (
-          <SettingsList
-            title='Sources'
-            empty={
-              !sourcesLoaded
-                ? undefined
-                : memberAppsListed
-                  ? 'No other sources yet'
-                  : 'No sources yet'
-            }
-            status={
-              sourcesError ? (
-                <ResourceLoadError
-                  message={getUserFacingErrorMessage(sourcesError, "Couldn't load sources")}
-                  isRetrying={policies.isFetching || secrets.isFetching}
-                  onRetry={() => {
-                    void policies.refetch()
-                    void secrets.refetch()
-                  }}
-                />
-              ) : undefined
-            }
-          >
-            {sourcesLoaded && showSecrets && (
-              <GenericSecretSourceRow organizationId={organization.id} source={secretSource} />
-            )}
-            {sourcesLoaded &&
-              sourceRows.map(({ type, name, icon, detail, actions, configure }) => {
-                const shared = {
-                  leading: <BrandIcon icon={icon} />,
-                  title: name,
-                  detail,
-                  actions: <SettingsRowActions subject={name} actions={actions} />,
-                }
-                return configure ? (
-                  <ActivityRow key={type} {...shared} onOpen={configure} />
-                ) : (
-                  <ActivityRow key={type} readOnly {...shared} />
-                )
-              })}
-          </SettingsList>
-        )
-      )}
+      {sourcesLoaded && search && !showSecrets && sourceRows.length === 0 && memberAppsListed
+        ? null
+        : (sourcesLoaded || sourcesError) && (
+            <SettingsList
+              title={memberAppsListed ? 'Sources' : undefined}
+              empty={
+                !sourcesLoaded
+                  ? undefined
+                  : search
+                    ? 'No matching sources'
+                    : memberAppsListed
+                      ? 'No other sources yet'
+                      : 'No sources yet'
+              }
+              status={
+                sourcesError ? (
+                  <ResourceLoadError
+                    message={getUserFacingErrorMessage(sourcesError, "Couldn't load sources")}
+                    isRetrying={policies.isFetching || secrets.isFetching}
+                    onRetry={() => {
+                      void policies.refetch()
+                      void secrets.refetch()
+                    }}
+                  />
+                ) : undefined
+              }
+            >
+              {sourcesLoaded && showSecrets && (
+                <GenericSecretSourceRow organizationId={organization.id} source={secretSource} />
+              )}
+              {sourcesLoaded &&
+                sourceRows.map(({ type, name, icon, detail, actions, configure }) => {
+                  const shared = {
+                    leading: <BrandIcon icon={icon} />,
+                    title: name,
+                    detail,
+                    actions: <SettingsRowActions subject={name} actions={actions} />,
+                  }
+                  return configure ? (
+                    <ActivityRow key={type} {...shared} onOpen={configure} />
+                  ) : (
+                    <ActivityRow key={type} readOnly {...shared} />
+                  )
+                })}
+            </SettingsList>
+          )}
       {editing && (
         <LiveSearchPolicyModal
           key={editing.connectorType}

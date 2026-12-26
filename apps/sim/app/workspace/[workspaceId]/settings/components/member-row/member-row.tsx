@@ -13,8 +13,7 @@ const ROLE_SLOT_CLASS = 'flex w-24 shrink-0 items-center justify-end'
 
 /**
  * The actions lane: the ⋯ slot, held on a row without a ⋯ too, so roles line up down the list. A
- * row with a role puts its primary button before the role, so a list mixing invites (Resend invite)
- * and members keeps one role column. Its minimum tracks the ⋯ chip, which grows to a 44px touch
+ * row with a role puts any primary button before the role, so every row keeps one role column. Its minimum tracks the ⋯ chip, which grows to a 44px touch
  * target on a phone.
  */
 const ACTIONS_LANE_CLASS =

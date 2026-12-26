@@ -255,7 +255,7 @@ export function Teammates() {
                   })
 
               /**
-               * Invite rows share the people lists' set (Resend invite, then Revoke in the ⋯), plus
+               * Invite rows share the people lists' set (Resend invite and Revoke in the ⋯), plus
                * Copy invite link when the link exists, since it is not on screen.
                */
               const { invitationId: inviteId, token: inviteToken, userId } = teammate

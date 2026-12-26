@@ -75,20 +75,19 @@ export function CustomTools() {
 
   const showNoResults = searchTerm.trim() && filteredTools.length === 0 && tools.length > 0
 
-  const actions: SettingsAction[] =
-    hasEditRole && !isLoading && data !== undefined
-      ? [
-          {
-            label: 'New tool',
-            icon: Plus,
-            variant: 'primary',
-            disabled: Boolean(editPausedReason),
-            disabledReason: editPausedReason,
-            onSelect: subview.create,
-            onPrefetch: () => void loadCustomToolDetail(),
-          },
-        ]
-      : []
+  const actions: SettingsAction[] = hasEditRole
+    ? [
+        {
+          label: 'New tool',
+          icon: Plus,
+          variant: 'primary',
+          disabled: Boolean(editPausedReason),
+          disabledReason: editPausedReason,
+          onSelect: subview.create,
+          onPrefetch: () => void loadCustomToolDetail(),
+        },
+      ]
+    : []
 
   /**
    * Hold the first paint while a deep-linked id could still resolve, so a valid
@@ -97,7 +96,7 @@ export function CustomTools() {
    */
   if ((selectedToolId !== null || isCreating) && isLoading) return null
 
-  if ((isCreating && data) || selectedTool) {
+  if (isCreating || selectedTool) {
     return (
       <CustomToolDetail
         key={isCreating ? 'new' : selectedTool?.id}
@@ -115,13 +114,13 @@ export function CustomTools() {
       search={{
         value: searchTerm,
         onChange: setSearchTerm,
-        placeholder: 'Search tools…',
+        placeholder: 'Search custom tools…',
       }}
       actions={actions}
     >
-      {error && <QueryLoadError query={customTools} fallback="Couldn't load tools" />}
+      {error && <QueryLoadError query={customTools} fallback="Couldn't load custom tools" />}
       {!data || isLoading ? null : (
-        <SettingsList empty={showNoResults ? 'No matching tools' : 'No custom tools yet'}>
+        <SettingsList empty={showNoResults ? 'No matching custom tools' : 'No custom tools yet'}>
           {filteredTools.map((tool) => (
             <ActivityRow
               key={tool.id}

@@ -27,7 +27,6 @@ import { Check, Plus, Server } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
 import { useQueryState } from 'nuqs'
-import { McpIcon } from '@/components/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import {
   canMutateWorkspaceSettingsSection,
@@ -994,19 +993,18 @@ export function WorkflowMcpServers() {
     )
   }
 
-  const actions: SettingsAction[] =
-    canAdmin && !isLoading && serversData !== undefined
-      ? [
-          {
-            label: 'New server',
-            icon: Plus,
-            variant: 'primary',
-            disabled: Boolean(editPausedReason),
-            disabledReason: editPausedReason,
-            onSelect: () => setShowAddModal(true),
-          },
-        ]
-      : []
+  const actions: SettingsAction[] = canAdmin
+    ? [
+        {
+          label: 'New server',
+          icon: Plus,
+          variant: 'primary',
+          disabled: Boolean(editPausedReason),
+          disabledReason: editPausedReason,
+          onSelect: () => setShowAddModal(true),
+        },
+      ]
+    : []
 
   return (
     <>
@@ -1026,7 +1024,7 @@ export function WorkflowMcpServers() {
               return (
                 <ActivityRow
                   key={server.id}
-                  leading={<McpIcon />}
+                  leading={<Server />}
                   title={server.name}
                   detail={countLabel(count, 'tool')}
                   textMetadata={server.isPublic ? <Badge>Public</Badge> : undefined}

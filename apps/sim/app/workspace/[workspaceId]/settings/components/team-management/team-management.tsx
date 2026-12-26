@@ -244,7 +244,7 @@ export function TeamManagement({
                 },
               ]
             : []),
-          ...(adminOrOwner && roster !== undefined
+          ...(adminOrOwner
             ? [
                 {
                   id: 'invite',
@@ -282,7 +282,7 @@ export function TeamManagement({
         )}
 
         {rosterError && (rosterBlocked || !rosterQuery.isFetchNextPageError) && (
-          <QueryLoadError query={rosterQuery} fallback="Couldn't load organization members" />
+          <QueryLoadError query={rosterQuery} fallback="Couldn't load members" />
         )}
         {isLoadingRoster && !isRosterFetchedAfterMount ? null : (rosterError ||
             (isRosterFetching && isRosterFetchedAfterMount)) &&

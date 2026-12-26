@@ -524,7 +524,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
       {loadBlocked ? null : isWorkspaceScopeUnavailable ? (
         <QueryLoadError query={scopedWorkspaceQuery} fallback="Couldn't load that workspace" />
       ) : isLoading || isWorkspaceScopePending ? null : (
-        <SettingsSection label='Activity'>
+        <SettingsSection>
           <ActivityLog
             entries={allEntries.map(toActivityEntry)}
             emptyState={

@@ -37,12 +37,17 @@ export async function OrganizationSecretsPage({
   })
   if (source?.mode !== mode)
     redirect(mode === 'organization' ? routes.settingsSection('integrations') : routes.integrations)
+  const editor = (
+    <Suspense fallback={null}>
+      <OrganizationSecretsEditor mode={mode} backHref={backHref} />
+    </Suspense>
+  )
+  /** A member's page is one more integration's details page under Connect; an admin's is settings. */
+  if (mode === 'member') return editor
   return (
     <SettingsHeaderProvider>
-      <SettingsHeaderShell meta={{ title: 'Generic secrets' }} divider={mode === 'organization'}>
-        <Suspense fallback={null}>
-          <OrganizationSecretsEditor mode={mode} backHref={backHref} />
-        </Suspense>
+      <SettingsHeaderShell meta={{ title: 'Generic secrets' }} divider>
+        {editor}
       </SettingsHeaderShell>
     </SettingsHeaderProvider>
   )

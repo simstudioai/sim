@@ -195,6 +195,15 @@ function LiveSearchResults({
             'No matching results'
           )}
           {!complete && <p>Some apps weren't fully searched</p>}
+          {onAskAssistant && (
+            <p>
+              {questionLike ? (
+                <>Search matches keywords, so try fewer words or {askAssistant('ask Assistant')}</>
+              ) : (
+                <>You can {askAssistant('ask Assistant')} instead</>
+              )}
+            </p>
+          )}
         </div>
       )}
       {!isFetching && data?.live && accounts.length === 0 && (
@@ -216,12 +225,12 @@ function LiveSearchResults({
         <p role='status' className='py-1 text-caption leading-4.5 text-[var(--text-muted)]'>
           {noneSearched
             ? "Couldn't search your apps"
-            : "Some apps couldn't be searched. Showing available results."}
+            : "Some apps couldn't be searched, so results are partial"}
         </p>
       )}
       {!data?.live && data?.retrieval.status === 'partial' && (
         <p className='py-1 text-caption leading-4.5 text-[var(--text-muted)]'>
-          Results are incomplete. Try a narrower search.
+          Results are incomplete, so try a narrower search
         </p>
       )}
       <div
@@ -248,15 +257,9 @@ function LiveSearchResults({
           />
         ))}
       </div>
-      {settled && onAskAssistant && (foundNothing || (documents.length > 0 && questionLike)) && (
+      {settled && onAskAssistant && documents.length > 0 && questionLike && (
         <p className='pt-3 pb-2 text-caption leading-4.5 text-[var(--text-muted)]'>
-          {!foundNothing ? (
-            <>Search matches keywords. For a direct answer, {askAssistant('ask Assistant')}.</>
-          ) : questionLike ? (
-            <>Search matches keywords, so try fewer words or {askAssistant('ask Assistant')}.</>
-          ) : (
-            <>You can {askAssistant('ask Assistant')} instead.</>
-          )}
+          Search matches keywords, so {askAssistant('ask Assistant')} for a direct answer
         </p>
       )}
     </div>

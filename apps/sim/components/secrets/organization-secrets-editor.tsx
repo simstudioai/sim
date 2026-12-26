@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { DetailsPage } from '@/components/details-header/details-header'
 import { QueryLoadError } from '@/components/resource-states'
 import { SecretsEditor } from '@/components/secrets/secrets-editor'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -8,6 +9,11 @@ import { readableData } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SecretSourceMode } from '@/lib/organization-secrets/validation'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import {
+  GENERIC_SECRETS_META,
+  genericSecretSourceDetail,
+} from '@/app/o/[organizationId]/settings/components/integrations/generic-secret-source'
+import { BrandIcon } from '@/blocks/brand-icon'
 import {
   useOrganizationSecrets,
   useSaveOrganizationSecrets,
@@ -33,7 +39,9 @@ export function OrganizationSecretsEditor({ mode, backHref }: OrganizationSecret
     <QueryLoadError query={secrets} fallback="Couldn't load secrets" />
   )
   if (!data)
-    return (
+    return mode === 'member' ? (
+      <DetailsPage backHref={listHref}>{errorState}</DetailsPage>
+    ) : (
       <SettingsPanel title='Generic secrets' back={{ onSelect: () => router.push(listHref) }}>
         {errorState}
       </SettingsPanel>
@@ -44,6 +52,14 @@ export function OrganizationSecretsEditor({ mode, backHref }: OrganizationSecret
       <SecretsEditor
         key={data.source.id}
         backHref={listHref}
+        details={
+          mode === 'member'
+            ? {
+                leading: <BrandIcon icon={GENERIC_SECRETS_META.icon} />,
+                detail: genericSecretSourceDetail('member', false),
+              }
+            : undefined
+        }
         sectionLabel={mode === 'organization' ? 'Organization' : 'Personal'}
         variables={data.variables}
         canCreate

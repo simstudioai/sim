@@ -325,8 +325,16 @@ export function Admin() {
       search={{
         value: searchTerm,
         onChange: setSearchTerm,
-        placeholder: 'Search users by email or ID…',
+        placeholder: 'Search users…',
       }}
+      actions={[
+        {
+          label: 'Add user',
+          icon: Plus,
+          variant: 'primary',
+          onSelect: () => setIsAddUserOpen(true),
+        },
+      ]}
     >
       <SettingsList
         title={isSearching ? 'Users' : 'Recently impersonated'}
@@ -338,11 +346,6 @@ export function Admin() {
             : recentEmails.length === 0 || recentUsersQuery.isSuccess
               ? 'No recent impersonations'
               : undefined
-        }
-        actions={
-          <Chip leftIcon={Plus} onClick={() => setIsAddUserOpen(true)}>
-            Add user
-          </Chip>
         }
         status={listStatus}
       >
@@ -378,10 +381,7 @@ export function Admin() {
           />
         </SettingsRow>
         {settings?.superUserModeEnabled && (
-          <SettingsRow
-            label='Agent environment'
-            description='Pick the agent backend; Default uses the configured URL'
-          >
+          <SettingsRow label='Agent environment' description='Default uses the configured URL'>
             <div className='w-45'>
               <ChipDropdown
                 aria-label='Agent environment'
