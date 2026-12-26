@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import type { ElectronApplication, Locator, Page } from '@playwright/test'
+import type { ElectronApplication, Page } from '@playwright/test'
 import type { BrowserPanelAction, BrowserTabsState } from '@sim/browser-protocol'
 import {
   bundleSimFixture,
@@ -11,11 +11,21 @@ import {
   ToolAuthorizer,
 } from './harness'
 import { serveSignedIn } from './session-fixture'
+import {
+  captureVisual,
+  reached,
+  reviewStep,
+  setVisualTheme,
+  VISUAL_THEMES,
+  type VisualCaptureOptions,
+  type VisualTheme,
+} from './visual-review'
 
 /**
  * Captures Sim's browser chrome in light and dark for visual review: the address field idle and
- * with suggestions, a load with Stop, a page issue, the find bar, the downloads menu, the tab strip
- * (loading, audible, unloaded and agent tabs), Ask about this page, the agent's wait card, and the
+ * with suggestions, a load with Stop, a page issue, the find bar, the downloads menu, the toolbar
+ * menu, a new tab, a site's sign-in prompt, the tab strip (loading, audible, unloaded and agent
+ * tabs, and more tabs than fit), Ask about this page, the agent's wait card, a wide panel, and the
  * narrowest panel, whose toolbar and divider geometry are also measured. The screenshots are
  * uploaded as `desktop-visual-review-*`; nothing is compared against a baseline.
  */
@@ -81,10 +91,20 @@ const SITE_PAGES: Record<string, string> = {
   ),
 }
 
+/** Pages for the tabs that overflow the strip, each under its own title. */
+const EXTRA_TAB_TITLES = [
+  'Roadmap',
+  'Hiring plan',
+  'Budget review',
+  'Release checklist',
+  'Design critique',
+  'Incident review',
+  'Onboarding guide',
+  'Launch announcement',
+]
+
 const DOWNLOAD_DONE_BYTES = 240 * 1024
 const DOWNLOAD_SLOW_BYTES = 48 * 1024 * 1024
-
-type FixtureGlobals = DesktopBridge & { setFixtureTheme?: (theme: 'light' | 'dark') => void }
 
 interface VisualBrowser {
   app: ElectronApplication
@@ -94,15 +114,12 @@ interface VisualBrowser {
   tabId(url: string): Promise<string>
   act(action: BrowserPanelAction): Promise<void>
   openTab(url: string): Promise<void>
-  /**
-   * Saves the window as `visual-<name>.png`. The shell's screenshot leaves out the native page, so
-   * the page's frame is laid where it shows unless Sim draws that area itself (`page: false`).
-   * `crop` limits the capture to an element, or to its top `height` pixels.
-   */
-  capture(
-    name: string,
-    options?: { crop?: { locator: Locator; height?: number }; page?: boolean }
-  ): Promise<void>
+  /** Runs `open` and returns the id of the one tab it added. */
+  opened(open: () => Promise<void>): Promise<string>
+  /** Opens a blank tab, as the strip's new-tab control does. */
+  openBlankTab(): Promise<void>
+  /** Saves the window as `visual-<name>.png` with the native page laid in; see {@link captureVisual}. */
+  capture(name: string, options?: VisualCaptureOptions): Promise<void>
 }
 
 test('browser chrome visual review captures', async ({ desktop }) => {
@@ -148,7 +165,20 @@ test('browser chrome visual review captures', async ({ desktop }) => {
         }
         return true
       }
-      const page = SITE_PAGES[url.pathname]
+      if (url.pathname === '/basic') {
+        response.writeHead(401, {
+          'Content-Type': 'text/html',
+          'WWW-Authenticate': 'Basic realm="Team wiki"',
+        })
+        response.end('<!doctype html><title>Sign in required</title>')
+        return true
+      }
+      const topic = url.pathname.startsWith('/topic/')
+        ? decodeURIComponent(url.pathname.slice('/topic/'.length))
+        : null
+      const page =
+        SITE_PAGES[url.pathname] ??
+        (topic ? sitePage(topic, `<h1>${topic}</h1><p>Notes on ${topic.toLowerCase()}.</p>`) : null)
       response.writeHead(page ? 200 : 404, { 'Content-Type': 'text/html' })
       response.end(page ?? 'not found')
       return true
@@ -179,9 +209,10 @@ test('browser chrome visual review captures', async ({ desktop }) => {
     const browser = visualBrowser(app, shell, server.site)
     await setUpTabs(browser, authorizer)
 
-    for (const theme of ['light', 'dark'] as const) {
+    for (const theme of VISUAL_THEMES) {
       await test.step(`${theme} captures`, () => captureTheme(browser, authorizer, theme))
     }
+    await test.step('many tabs and a wide panel', () => captureManyTabsAndWidePanel(browser))
     await test.step('the narrowest panel', () => checkNarrowPanel(browser))
   } finally {
     for (const response of held) response.end()
@@ -232,68 +263,27 @@ function visualBrowser(app: ElectronApplication, shell: Page, site: string): Vis
         { url, scope: SCOPE }
       )
     },
-    async capture(name, { crop, page = true } = {}) {
-      // The strip scrolls the selected tab into view with an animation; capture it settled.
+    async opened(open) {
+      const before = new Set((await tabs()).tabs.map((tab) => tab.tabId))
+      await open()
+      let id: string | undefined
       await expect
-        .poll(() =>
-          shell.evaluate(async () => {
-            const left = () =>
-              document.querySelector('[role="tab"][aria-selected="true"]')?.getBoundingClientRect()
-                .left
-            const before = left()
-            // The reveal moves the tab every frame until it lands.
-            await new Promise((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(resolve))
-            )
-            return before === left()
-          })
-        )
-        .toBe(true)
-      // Tab fills and the loading bar fade out after a switch.
-      await shell.waitForTimeout(250)
-      await shell.evaluate(
-        async ({ scope, page }) => {
-          await document.fonts.ready
-          if (!page) return
-          const frame = await (
-            globalThis as DesktopBridge
-          ).simDesktop.browserAgent.capturePanelSnapshot(scope)
-          const bounds = frame?.viewportBounds
-          if (!frame?.dataUrl || !bounds) return
-          const image = document.createElement('img')
-          image.dataset.visualReviewFrame = ''
-          image.src = frame.dataUrl
-          Object.assign(image.style, {
-            position: 'fixed',
-            left: `${bounds.x}px`,
-            top: `${bounds.y}px`,
-            width: `${bounds.width}px`,
-            height: `${bounds.height}px`,
-            pointerEvents: 'none',
-            // Over the panel, under Sim's own popovers and their captured page frames.
-            zIndex: 'calc(var(--z-dropdown) - 2)',
-          })
-          document.body.append(image)
-          await image.decode()
-        },
-        { scope: SCOPE, page }
-      )
-      try {
-        const path = test.info().outputPath(`visual-${name}.png`)
-        const box = crop ? await crop.locator.boundingBox() : null
-        await shell.screenshot(
-          box
-            ? { path, clip: { ...box, height: Math.min(box.height, crop?.height ?? box.height) } }
-            : { path }
-        )
-      } finally {
-        await shell.evaluate(() => {
-          for (const image of document.querySelectorAll('img[data-visual-review-frame]')) {
-            image.remove()
-          }
+        .poll(async () => {
+          id = (await tabs()).tabs.find((tab) => !before.has(tab.tabId))?.tabId
+          return id
         })
-      }
+        .toBeTruthy()
+      if (!id) throw new Error('No tab opened')
+      return id
     },
+    async openBlankTab() {
+      await gesture()
+      await shell.evaluate(
+        (scope) => (globalThis as DesktopBridge).simDesktop.browserAgent.openTab?.(scope),
+        SCOPE
+      )
+    },
+    capture: (name, options) => captureVisual(shell, SCOPE, name, options),
   }
 }
 
@@ -302,20 +292,6 @@ async function closedSite(): Promise<string> {
   const server = await serve(() => undefined)
   await server.close()
   return `${server.site}/`
-}
-
-/**
- * Whether `check` came true in time. A runner that cannot reach the state leaves a note on the
- * report instead of failing, and the captures show what it could reach.
- */
-function reached(check: Promise<void>, note: () => string | Promise<string>): Promise<boolean> {
-  return check.then(
-    () => true,
-    async () => {
-      test.info().annotations.push({ type: 'visual-review', description: await note() })
-      return false
-    }
-  )
 }
 
 /**
@@ -405,29 +381,15 @@ async function keepAgentWorking(browser: VisualBrowser, authorizer: ToolAuthoriz
   await expect.poll(async () => (await browser.tabs()).automationActive).toBe(true)
 }
 
-/**
- * One capture's setup and screenshot. A state that cannot be reached fails the test but leaves the
- * remaining captures to run, so one broken state does not hide every other screen from review.
- */
-async function reviewStep(name: string, body: () => Promise<void>): Promise<void> {
-  const error = await test.step(name, body).then(
-    () => undefined,
-    (cause: unknown) => cause
-  )
-  expect.soft(error, `${name} could not be captured`).toBeUndefined()
-}
-
 async function captureTheme(
   browser: VisualBrowser,
   authorizer: ToolAuthorizer,
-  theme: 'light' | 'dark'
+  theme: VisualTheme
 ): Promise<void> {
   const { shell, site } = browser
   const notes = `${site}/notes`
   const panel = shell.locator('[data-mothership-panel]')
-  await shell.evaluate((theme) => (globalThis as FixtureGlobals).setFixtureTheme?.(theme), theme)
-  if (theme === 'dark') await expect(shell.locator('html')).toHaveClass(/\bdark\b/)
-  else await expect(shell.locator('html')).not.toHaveClass(/\bdark\b/)
+  await setVisualTheme(shell, theme)
   const address = shell.getByRole('combobox', { name: 'Search or enter a URL' })
 
   await browser.act({ action: 'switch-tab', tabId: await browser.tabId(notes) })
@@ -542,6 +504,80 @@ async function captureTheme(
       await shell.keyboard.press('Escape')
     }
   })
+
+  await reviewStep('toolbar menu', async () => {
+    await shell.getByRole('button', { name: 'Browser menu' }).click()
+    try {
+      await expect(shell.getByRole('menuitem', { name: /Import passwords/ })).toBeVisible()
+      await expect(shell.getByRole('menuitem', { name: /Zoom in/ })).toBeVisible()
+      await browser.capture(`${theme}-toolbar-menu`)
+    } finally {
+      await shell.keyboard.press('Escape')
+    }
+  })
+
+  await reviewStep('new tab', async () => {
+    const tabId = await browser.opened(() => browser.openBlankTab())
+    try {
+      await expect(shell.getByRole('region', { name: 'New tab' })).toBeVisible()
+      await browser.capture(`${theme}-new-tab`, { page: false })
+    } finally {
+      await browser.act({ action: 'close-tab', tabId })
+    }
+  })
+
+  await reviewStep("a site's sign-in prompt", async () => {
+    const tabId = await browser.opened(() => browser.openTab(`${site}/basic`))
+    const dialog = shell.getByRole('dialog', { name: 'Sign in' })
+    try {
+      await expect(dialog).toBeVisible()
+      // The modal draws the page's frame itself, under its backdrop.
+      await browser.capture(`${theme}-sign-in-prompt`, { page: false })
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await expect(dialog).toBeHidden()
+    } finally {
+      await browser.act({ action: 'close-tab', tabId })
+    }
+  })
+}
+
+/**
+ * More tabs than the strip holds, in both themes, then the panel at the width of a large window.
+ * The extra tabs close again, so the narrowest panel is measured with the usual set.
+ */
+async function captureManyTabsAndWidePanel(browser: VisualBrowser): Promise<void> {
+  const { app, shell, site } = browser
+  const panel = shell.locator('[data-mothership-panel]')
+  const extra: string[] = []
+  try {
+    for (const title of EXTRA_TAB_TITLES) {
+      extra.push(
+        await browser.opened(() => browser.openTab(`${site}/topic/${encodeURIComponent(title)}`))
+      )
+    }
+    for (const theme of VISUAL_THEMES) {
+      await setVisualTheme(shell, theme)
+      await browser.capture(`${theme}-many-tabs`)
+      await browser.capture(`${theme}-many-tabs-strip`, { crop: { locator: panel, height: 96 } })
+    }
+    await reviewStep('wide panel', async () => {
+      const contentWidth = () =>
+        app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentSize()[0])
+      await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].setContentSize(1600, 900)
+      )
+      // macOS keeps a window on its screen, so a small runner display may leave it narrower.
+      await expect
+        .poll(async () => (await shell.evaluate(() => innerWidth)) === (await contentWidth()))
+        .toBe(true)
+      for (const theme of VISUAL_THEMES) {
+        await setVisualTheme(shell, theme)
+        await browser.capture(`${theme}-wide-panel`)
+      }
+    })
+  } finally {
+    for (const tabId of extra) await browser.act({ action: 'close-tab', tabId })
+  }
 }
 
 /**

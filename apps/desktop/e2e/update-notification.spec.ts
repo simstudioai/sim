@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import type { DesktopUpdateState } from '@sim/desktop-bridge'
 import { bundleSimFixture, type DesktopBridge, expect, serve, test } from './harness'
+import { VISUAL_THEMES } from './visual-review'
 
 const FIXTURE = fileURLToPath(new URL('./fixtures/update-notification.tsx', import.meta.url))
 
@@ -65,6 +66,28 @@ mountUpdateNotificationFixture(DesktopUpdateNotification);`,
     const notice = page.getByRole('list', { name: 'Notifications' })
     const restart = notice.getByRole('button', { name: 'Restart to update' })
     const download = notice.getByRole('button', { name: 'Download update' })
+    /** Saves the window as `visual-<theme>-<name>.png` in both themes for visual review. */
+    const captureNotice = async (name: string) => {
+      // The toast's entrance, not any looping indicator inside it.
+      await notice.evaluate((list) =>
+        Promise.all(
+          list
+            .getAnimations({ subtree: true })
+            .filter(
+              (animation) =>
+                animation.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY
+            )
+            .map((animation) => animation.finished.catch(() => undefined))
+        )
+      )
+      for (const theme of VISUAL_THEMES) {
+        await page.evaluate(
+          (dark) => document.documentElement.classList.toggle('dark', dark),
+          theme === 'dark'
+        )
+        await page.screenshot({ path: test.info().outputPath(`visual-${theme}-${name}.png`) })
+      }
+    }
 
     await test.step('initial snapshot survives StrictMode and remains actionable across navigation', async () => {
       await app.evaluate(({ ipcMain }) => {
@@ -74,6 +97,7 @@ mountUpdateNotificationFixture(DesktopUpdateNotification);`,
       await page.reload()
       await expect(restart).toHaveCount(1)
       await expect(restart).toBeVisible()
+      await captureNotice('update-ready')
       await page.getByRole('button', { name: 'Switch workspace' }).click()
       await expect(page.getByLabel('Current route')).toHaveText('/workspace/second')
       // Outlasts the 5s default toast lifetime: proving a real timer doesn't dismiss the notice needs
@@ -113,6 +137,7 @@ mountUpdateNotificationFixture(DesktopUpdateNotification);`,
     await test.step('a dismissed download offer can announce that the same release is ready', async () => {
       await publish({ status: 'available', version: '2.1.0' })
       await expect(download).toBeVisible()
+      await captureNotice('update-available')
       await expect(restart).toHaveCount(0)
       await notice.getByRole('button', { name: 'Dismiss notification' }).click()
       await expect(download).toHaveCount(0)
