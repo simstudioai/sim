@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { type ReactNode, Suspense } from 'react'
 import { notFound, redirect } from 'next/navigation'
 import { OrganizationSecretsEditor } from '@/components/secrets/organization-secrets-editor'
 import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settings/settings-header'
@@ -13,12 +13,15 @@ interface OrganizationSecretsPageProps {
   organizationId: string
   mode: SecretSourceMode
   backHref?: string
+  /** The route's own `loading.tsx` element, shown while the editor reads its URL state. */
+  fallback: ReactNode
 }
 
 export async function OrganizationSecretsPage({
   organizationId,
   mode,
   backHref,
+  fallback,
 }: OrganizationSecretsPageProps) {
   const routes = organizationRoutes(organizationId)
   const session = await getSession()
@@ -38,7 +41,7 @@ export async function OrganizationSecretsPage({
   if (source?.mode !== mode)
     redirect(mode === 'organization' ? routes.settingsSection('integrations') : routes.integrations)
   const editor = (
-    <Suspense fallback={null}>
+    <Suspense fallback={fallback}>
       <OrganizationSecretsEditor mode={mode} backHref={backHref} />
     </Suspense>
   )

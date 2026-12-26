@@ -6,6 +6,7 @@ import {
   connectionsSearchParsers,
   serializeIntegrationView,
 } from '@/app/o/[organizationId]/integrations/search-params'
+import OrganizationSecretsLoading from '@/app/o/[organizationId]/integrations/secrets/loading'
 
 export const metadata: Metadata = { title: 'Generic secrets' }
 
@@ -23,6 +24,7 @@ export default async function Page({ params, searchParams }: MemberSecretsPagePr
     <OrganizationSecretsPage
       organizationId={organizationId}
       mode='member'
+      fallback={<OrganizationSecretsLoading />}
       backHref={serializeIntegrationView(organizationRoutes(organizationId).integrations, search)}
     />
   )
