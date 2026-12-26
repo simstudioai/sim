@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { offersOnlyServiceAccounts } from '@/lib/workflows/subblocks/credential-kind'
 import { SlackV2Block } from '@/blocks/blocks/slack'
 import { SLACK_WORKFLOW_OPERATIONS } from '@/blocks/blocks/slack-workflow-operations'
 import metadata from '@/tools/generated/tool-metadata'
@@ -76,6 +79,45 @@ describe('Slack workflow operations in the existing block', () => {
 })
 
 describe('Slack custom-app permissions', () => {
+  afterEach(resetEnvFlagsMock)
+
+  /** The Sim app's scopes and the block read the flag once, when their modules load. */
+  it.each([false, true])(
+    "offers the Sim app only where it requests a tool's declared scopes (extended scopes: %s)",
+    async (isSlackExtendedScopesEnabled) => {
+      setEnvFlags({ isSlackExtendedScopesEnabled })
+      vi.resetModules()
+      const { getScopesForService } = await import('@/lib/oauth/utils')
+      const { SlackV2Block: block } = await import('@/blocks/blocks/slack')
+      const simAppScopes = new Set(getScopesForService('slack'))
+      expect(simAppScopes.has('assistant:write')).toBe(isSlackExtendedScopesEnabled)
+
+      const operations = block.subBlocks.find(({ id }) => id === 'operation')?.options
+      const selectTool = block.tools.config?.tool
+      if (!Array.isArray(operations) || !selectTool) throw new Error('Expected Slack operations')
+
+      const mismatched = operations.filter(({ id: operation }) => {
+        const oauth = tools[selectTool({ operation })]?.oauth
+        if (!oauth?.requiredScopes) throw new Error(`${operation} declares no scope policy`)
+        const needsCustomBot =
+          oauth.credentialKind === 'service-account' ||
+          oauth.requiredScopes.some((scope) => !simAppScopes.has(scope))
+        const pickers = block.subBlocks.filter(
+          ({ type, mode, condition }) =>
+            type === 'oauth-input' &&
+            mode === 'basic' &&
+            evaluateSubBlockCondition(condition, { operation })
+        )
+        return (
+          pickers.length !== 1 ||
+          offersOnlyServiceAccounts(pickers[0], operation) !== needsCustomBot
+        )
+      })
+
+      expect(mismatched.map(({ id }) => id)).toEqual([])
+    }
+  )
+
   it('requests every new bot capability by default without incompatible Assistant events', () => {
     expect(SLACK_CAPABILITIES.every(({ defaultChecked }) => defaultChecked)).toBe(true)
     const manifest = buildSlackManifest(

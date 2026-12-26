@@ -51,6 +51,8 @@ ordinary OAuth provider is not one:
 - **`'service-account'`:** service-account credentials *only*, plus an inline setup action that opens the provider's connect modal. Use when a block accepts *only* an app credential.
 - **`'any'`:** merged picker — OAuth accounts *and* service accounts in one grouped dropdown, with a connect action for each. Use when a block supports both (e.g. Slack: a personal account *or* a custom bot).
 
+When a `'any'` picker covers operations whose tools need a scope the OAuth app never requests, list them in `serviceAccountOperations`: the picker drops its OAuth group and connect row for those operations. It limits only what the picker offers. A saved OAuth credential keeps its value and still runs, and the advanced credential ID field is unaffected. If the app requests the scope only in some deployments, derive the list from `getScopesForService('{service}')` (see `slack_v2`).
+
 Optional companions: `credentialLabels` (override the picker's section/connect-row copy) and `allowServiceAccounts: true` (trigger-mode only — list service accounts, which triggers otherwise exclude; set only when the trigger's polling path can resolve a service-account token). The connect modal, provider families (Google JSON key, Atlassian token, token-paste, client-credential, Slack bot), and the preview gate are all resolved from `serviceAccountProviderId` — you don't wire them per block.
 
 ## Credential-only successor (replacing inline secrets)

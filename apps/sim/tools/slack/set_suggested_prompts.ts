@@ -128,7 +128,7 @@ export const slackSetSuggestedPromptsTool: ToolConfig<
     if (!data.ok) {
       if (data.error === 'missing_scope') {
         throw new Error(
-          'Missing required permissions. Please reconnect your Slack account with the necessary scopes (assistant:write).'
+          'Missing required permissions (assistant:write). Select a custom Slack bot that has this scope, or reconnect your Slack account if its app requests it.'
         )
       }
       if (data.error === 'invalid_auth') {
