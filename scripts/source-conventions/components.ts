@@ -571,11 +571,13 @@ const VERB_ICONS: Array<{ label: RegExp; icons: readonly string[] }> = [
   { label: /^(?:Retry|Try again|Reconnect|Sync)\b/, icons: ['RefreshCw'] },
   { label: /^(?:Restore|Undo)\b/, icons: ['Undo'] },
   { label: /^(?:Resend|Re-invite)\b/, icons: ['Send'] },
+  { label: /^(?:Run(?: now| workflow| from block)?|Resume\b.*)$/, icons: ['PlayOutline'] },
   { label: /^Stop\b/, icons: ['Square'] },
   { label: /^(?:Leave|Sign out)\b/, icons: ['LogOut'] },
   { label: /^View\b/, icons: ['Eye'] },
   { label: /^(?:Invite|Add members?)\b/, icons: ['UserPlus'] },
   { label: /^Disconnect\b/, icons: ['Unlink'] },
+  { label: /^Security$/, icons: ['Lock'] },
   { label: /^(?:Upload|Import)\b/, icons: ['Upload', 'ImageUp'] },
 ]
 
