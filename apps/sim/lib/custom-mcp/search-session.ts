@@ -56,7 +56,7 @@ function payloadOf(result: McpToolResult): unknown {
   }
 }
 
-/** What a failed call means to a search, keeping the reason a person or Mothership can act on. */
+/** What a failed call means to a search, keeping the reason a person can act on. */
 function callFailure(error: unknown): unknown {
   if (error instanceof NativeSearchError) return error
   if (isSignInRefusal(error))

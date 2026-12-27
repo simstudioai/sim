@@ -1,26 +1,23 @@
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { organizationMcpSource } from '@sim/db/schema'
-import { truncateAtCodePoint } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
 import {
   type CustomSearchSetup,
   customSearchSetupSchema,
   type CustomSearchState,
 } from '@/lib/api/contracts/custom-search-setup'
-import { admitContent } from '@/lib/core/application/content-delivery'
 import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
 import { loadSortedCustomMcpTools } from '@/lib/custom-mcp/account'
-import { withoutAccessLinks, withoutBlanks } from '@/lib/custom-mcp/search-engine'
 import {
   type CustomMcpSearchSession,
   openCustomMcpSearchSession,
 } from '@/lib/custom-mcp/search-session'
 import { needsNewDecision } from '@/lib/custom-mcp/tool-policy'
-import { knowledgeDelegationPolicy } from '@/lib/knowledge/application/authorization'
+import type { DbOrTx } from '@/lib/db/types'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { auditCustomSource } from '@/ee/sim-search/application/custom-sources'
 import {
@@ -37,61 +34,30 @@ import {
 } from '@/ee/sim-search/lib/custom-sources/store'
 import { loadOwnListedTools } from '@/ee/sim-search/lib/custom-sources/tools'
 
-/** Settings and Mothership acting for an admin run the same operations. */
 export const customSourceSearchOperations = {
   read: defineOrganizationOperation({
     id: 'custom_search_sources.search.read',
     minimumRole: 'admin',
-    principalKinds: ['session', 'organization_delegated'],
-    delegationAudience: knowledgeDelegationPolicy.audience,
-    delegatedServices: ['copilot'],
+    principalKinds: ['session'],
     capability: 'integrations.manage',
-    contentDelivery: 'none',
-  }),
-  describeTools: defineOrganizationOperation({
-    id: 'custom_search_sources.search.describe_tools',
-    minimumRole: 'admin',
-    principalKinds: ['session', 'organization_delegated'],
-    delegationAudience: knowledgeDelegationPolicy.audience,
-    delegatedServices: ['copilot'],
-    capability: 'integrations.manage',
-    contentDelivery: 'none',
-  }),
-  callTool: defineOrganizationOperation({
-    id: 'custom_search_sources.search.call_tool',
-    minimumRole: 'admin',
-    principalKinds: ['session', 'organization_delegated'],
-    delegationAudience: knowledgeDelegationPolicy.audience,
-    delegatedServices: ['copilot'],
-    capability: 'integrations.manage',
-    contentDelivery: 'sourced',
   }),
   try: defineOrganizationOperation({
     id: 'custom_search_sources.search.try',
     minimumRole: 'admin',
-    principalKinds: ['session', 'organization_delegated'],
-    delegationAudience: knowledgeDelegationPolicy.audience,
-    delegatedServices: ['copilot'],
+    principalKinds: ['session'],
     capability: 'integrations.manage',
-    contentDelivery: 'sourced',
   }),
   save: defineOrganizationOperation({
     id: 'custom_search_sources.search.save',
     minimumRole: 'admin',
-    principalKinds: ['session', 'organization_delegated'],
-    delegationAudience: knowledgeDelegationPolicy.audience,
-    delegatedServices: ['copilot'],
+    principalKinds: ['session'],
     capability: 'integrations.manage',
-    contentDelivery: 'sourced',
   }),
   remove: defineOrganizationOperation({
     id: 'custom_search_sources.search.remove',
     minimumRole: 'admin',
-    principalKinds: ['session', 'organization_delegated'],
-    delegationAudience: knowledgeDelegationPolicy.audience,
-    delegatedServices: ['copilot'],
+    principalKinds: ['session'],
     capability: 'integrations.manage',
-    contentDelivery: 'none',
   }),
 } as const
 
@@ -106,9 +72,6 @@ interface Execution<I> {
 }
 
 const TRIAL_DEADLINE_MS = 45_000
-const TOOL_RESULT_CHARACTERS = 20_000
-const OUTPUT_SCHEMA_CHARACTERS = 8000
-const DESCRIPTION_CHARACTERS = 300
 
 /** Runs with the admin's own connected account, on the read tools an admin added. */
 async function withOwnAccount<T>(
@@ -148,7 +111,10 @@ async function withOwnAccount<T>(
 /** The tools Search may use: the ones an admin added as read that this account sees now. */
 async function readToolsOf(session: CustomMcpSearchSession, sourceId: string) {
   const [tools, sorted] = await Promise.all([session.tools(), loadSortedCustomMcpTools(sourceId)])
-  return tools.filter((tool) => sorted.get(tool.name)?.effect === 'read')
+  return tools.filter((tool) => {
+    const added = sorted.get(tool.name)
+    return added?.effect === 'read' && !needsNewDecision(added, tool)
+  })
 }
 
 function savedSetup(source: { searchSetup: unknown }): CustomSearchSetup | null {
@@ -162,11 +128,12 @@ function savedSetup(source: { searchSetup: unknown }): CustomSearchSetup | null 
 async function lacksTool(
   setup: CustomSearchSetup,
   source: { id: string; serverId: string },
-  userId: string
+  userId: string,
+  executor: DbOrTx = db
 ) {
   const [own, sorted] = await Promise.all([
-    loadOwnListedTools(source.serverId, userId),
-    loadSortedCustomMcpTools(source.id),
+    loadOwnListedTools(source.serverId, userId, executor),
+    loadSortedCustomMcpTools(source.id, executor),
   ])
   return setup.recordTypes
     .flatMap(({ searches, list, read }) => [...searches, ...(list ? [list] : []), read])
@@ -198,68 +165,6 @@ export const readCustomSourceSearch = defineOrganizationAccountsUseCase({
   },
 })
 
-/** Every read tool in brief, or the full inputs of the ones named. */
-// audit-exempt: lists the server's tools with the admin's own account and changes nothing
-export const describeCustomSourceTools = defineOrganizationAccountsUseCase({
-  operation: customSourceSearchOperations.describeTools,
-  async execute({ input, context }: Execution<SourceInput & { names?: string[] }>) {
-    await loadCustomSource(context.organizationId, input.sourceId)
-    return withOwnAccount(context, input.sourceId, async (session) => {
-      const tools = await readToolsOf(session, input.sourceId)
-      const { names } = input
-      if (!names)
-        return {
-          tools: tools.map(({ name, description = '' }) => ({
-            name,
-            description: truncateAtCodePoint(description, DESCRIPTION_CHARACTERS),
-          })),
-        }
-      return {
-        tools: tools
-          .filter(({ name }) => names.includes(name))
-          .map(({ name, description = '', inputSchema, outputSchema }) => ({
-            name,
-            description,
-            inputSchema,
-            /** A long one says less than calling the tool, which shows the fields that are filled. */
-            ...(outputSchema && JSON.stringify(outputSchema).length <= OUTPUT_SCHEMA_CHARACTERS
-              ? { outputSchema }
-              : {}),
-          })),
-      }
-    })
-  },
-})
-
-/** Calls one read tool, so whoever writes the setup sees what the source really returns. */
-// audit-exempt: calls only a read tool with the admin's own account and changes nothing
-export const callCustomSourceTool = defineOrganizationAccountsUseCase({
-  operation: customSourceSearchOperations.callTool,
-  async execute({
-    input,
-    context,
-    principal,
-  }: Execution<SourceInput & { tool: string; arguments: Record<string, unknown> }>) {
-    /** Live content of the admin's own account carries no stored provenance. */
-    await admitContent(principal, [])
-    await loadCustomSource(context.organizationId, input.sourceId)
-    return withOwnAccount(
-      context,
-      input.sourceId,
-      async (session) => {
-        const text = withoutAccessLinks(
-          JSON.stringify(withoutBlanks(await session.call(input.tool, input.arguments)), null, 1)
-        )
-        return {
-          result: truncateAtCodePoint(text, TOOL_RESULT_CHARACTERS, ''),
-          truncated: text.length > TOOL_RESULT_CHARACTERS,
-        }
-      },
-      'setup_call'
-    )
-  },
-})
-
 async function runTrial(
   context: OrganizationMembershipContext,
   sourceId: string,
@@ -286,9 +191,7 @@ export const tryCustomSourceSearch = defineOrganizationAccountsUseCase({
   async execute({
     input,
     context,
-    principal,
   }: Execution<SourceInput & { setup?: CustomSearchSetup; queries: string[] }>) {
-    await admitContent(principal, [])
     const source = await loadCustomSource(context.organizationId, input.sourceId)
     const setup = input.setup ?? savedSetup(source)
     if (!setup) throw new OrchestrationError('validation', 'Search is not set up for this source')
@@ -320,11 +223,9 @@ export const saveCustomSourceSearch = defineOrganizationAccountsUseCase({
   async execute({
     input,
     context,
-    principal,
   }: Execution<
     SourceInput & { setup: CustomSearchSetup; queries: string[]; expectedRevision: number }
   >) {
-    await admitContent(principal, [])
     const before = await loadCustomSource(context.organizationId, input.sourceId)
     const trial = await runTrial(context, before.id, input.setup, input.queries)
     if (!trial.passes)
@@ -338,6 +239,11 @@ export const saveCustomSourceSearch = defineOrganizationAccountsUseCase({
           throw new OrchestrationError(
             'conflict',
             'The connection changed while Search was being tried. Try again.'
+          )
+        if (await lacksTool(input.setup, source, context.userId, tx))
+          throw new OrchestrationError(
+            'conflict',
+            'A tool Search uses changed while it was being tried. Try again.'
           )
         return {
           saved: true,

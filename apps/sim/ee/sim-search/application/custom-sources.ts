@@ -6,7 +6,6 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { evictReconfiguredMcpServers } from '@/lib/credential-groups/application/configure-organization-mcp'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
 import { createCustomMcpConnection, isSignInRefusal } from '@/lib/custom-mcp/connection'
-import { knowledgeDelegationPolicy } from '@/lib/knowledge/application/authorization'
 import {
   createCustomSource,
   type CustomSourceConnectionInput,
@@ -29,10 +28,7 @@ export const customSourceOperations = {
   list: defineOrganizationOperation({
     id: 'custom_search_sources.list',
     minimumRole: 'member',
-    principalKinds: ['session', 'organization_delegated'],
-    delegationAudience: knowledgeDelegationPolicy.audience,
-    delegatedServices: ['copilot'],
-    contentDelivery: 'none',
+    principalKinds: ['session'],
     capability: 'integrations.manage',
   }),
   inspect: defineOrganizationOperation({

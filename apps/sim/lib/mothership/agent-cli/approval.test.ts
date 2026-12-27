@@ -54,13 +54,4 @@ describe('cliRequestRequiresApproval', () => {
     expect(resolveEmbeddedCliCommand(argv)).toBeTruthy()
     expect(cliRequestRequiresApproval(cliRequest(argv))).toBe(false)
   })
-
-  it.each([
-    ['custom_save', true],
-    ['custom_try', false],
-    ['custom_call', false],
-  ])('for search_sources %s answers %s', (action, held) => {
-    const invocation = { kind: 'service', name: 'search_sources', input: { action } }
-    expect(cliRequestRequiresApproval({ invocation })).toBe(held)
-  })
 })

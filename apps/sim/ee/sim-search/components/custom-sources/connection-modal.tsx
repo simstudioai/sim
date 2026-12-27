@@ -88,11 +88,16 @@ export function CustomSourceConnectionModal({
     nextClientId === (source.oauthClientId ?? '') &&
     confirmed?.authorizationServer === source.authorizationServer
   const secretWithoutClient = clientVisible && Boolean(clientSecret) && !nextClientId
+  /** Saved header values were given for one host, so another needs them typed again. */
+  const keepsHeaders =
+    !source || !confirmed || new URL(source.url).origin === new URL(confirmed.url).origin
+  const headerMissing = headers.some((header) => header.saved && !header.value && !keepsHeaders)
   const error = save.error ?? inspect.error
   const complete =
     Boolean(name.trim() && url.trim()) &&
     (!confirmed?.requiresClient || Boolean(nextClientId)) &&
     !secretWithoutClient &&
+    !headerMissing &&
     headers.every((header) => header.name.trim() && (header.value || header.saved))
 
   const close = () => {
@@ -191,7 +196,7 @@ export function CustomSourceConnectionModal({
                 />
                 <SecretInput
                   aria-label={`Value of ${header.name || 'the header'}`}
-                  placeholder={header.saved ? 'Saved' : 'Value'}
+                  placeholder={header.saved && keepsHeaders ? 'Saved' : 'Value'}
                   value={header.value}
                   disabled={pending}
                   onChange={(value) => setHeader(header.id, { value })}
@@ -284,7 +289,11 @@ export function CustomSourceConnectionModal({
         )}
         <ChipModalError>
           {error?.message ??
-            (secretWithoutClient ? 'Enter the client ID that goes with this secret.' : undefined)}
+            (secretWithoutClient
+              ? 'Enter the client ID that goes with this secret.'
+              : headerMissing
+                ? 'Enter the header values again, because the server address changed.'
+                : undefined)}
         </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter

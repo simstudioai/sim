@@ -67,9 +67,10 @@ async function loadListedTools(serverId: string, userId: string, executor: DbOrT
 /** The tools the person's own account listed last, or null while it is not connected. */
 export async function loadOwnListedTools(
   serverId: string,
-  userId: string
+  userId: string,
+  executor: DbOrTx = db
 ): Promise<ReadonlyMap<string, ManagedMcpToolSnapshot> | null> {
-  const [account] = await db
+  const [account] = await executor
     .select({ tools: credential.mcpTools })
     .from(credential)
     .innerJoin(

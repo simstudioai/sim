@@ -185,20 +185,3 @@ export type CustomSearchProblem = Exclude<
   NonNullable<CustomSearchState['brokenReason']>,
   'tool_unavailable'
 >
-
-export const customSearchToolsSchema = z.object({
-  tools: z.array(
-    z.object({
-      name: z.string(),
-      description: z.string(),
-      inputSchema: z.record(z.string(), z.unknown()).optional(),
-      outputSchema: z.record(z.string(), z.unknown()).optional(),
-    })
-  ),
-})
-
-export const customSearchToolCallSchema = z.object({
-  /** The parsed answer as JSON, without blank fields. */
-  result: z.string(),
-  truncated: z.boolean(),
-})

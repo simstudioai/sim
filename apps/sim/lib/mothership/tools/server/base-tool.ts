@@ -27,8 +27,6 @@ export interface ServerToolContext {
   /** True only for contexts built by the authenticated Copilot execution pipeline. */
   copilotToolExecution?: boolean
   copilotInteractionMode?: 'interactive' | 'headless'
-  /** Whether this turn holds gated calls for the person's decision; absent means nothing asks. */
-  toolApprovalsEnabled?: boolean
   copilotResourceAdmission?: CopilotResourceAdmission
   mcpBlockId?: string
   executorDelegationOrigin?: ExecutorDelegationOrigin

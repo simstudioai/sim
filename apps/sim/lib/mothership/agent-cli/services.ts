@@ -162,7 +162,7 @@ export async function executeAgentCliService(
       !failure &&
       invocation.kind === 'service' &&
       invocation.name === 'search_sources' &&
-      (input.action === 'approve' || input.action === 'setup' || input.action === 'custom_save') &&
+      (input.action === 'approve' || input.action === 'setup') &&
       organizationId
     ) {
       const effect = {

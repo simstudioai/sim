@@ -47,7 +47,6 @@ export async function executeSimCli(
       copilotToolExecution: context.copilotToolExecution,
       copilotResourceAdmission: context.copilotResourceAdmission,
       copilotInteractionMode: context.copilotInteractionMode,
-      toolApprovalsEnabled: context.toolApprovalsEnabled,
       executorDelegationOrigin: context.executorDelegationOrigin,
       mcpBlockId: context.mcpBlockId,
       boundWorkflowExecutionId: context.boundWorkflowExecutionId,

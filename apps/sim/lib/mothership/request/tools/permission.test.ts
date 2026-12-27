@@ -149,13 +149,6 @@ describe('toolCallNeedsApproval', () => {
     context.toolPermissions.autoAllowed.add('gmail_read_v2')
     expect(toolCallNeedsApproval('gmail_read_v2', context, {}, true)).toBe(false)
   })
-
-  it('asks every time before saving how Search uses a source', () => {
-    toolRequiresApproval.mockReturnValue(false)
-    const context = makeContext()
-    context.toolPermissions.autoAllowed.add('cli_search_sources_custom_save')
-    expect(toolCallNeedsApproval('cli_search_sources_custom_save', context, {}, true)).toBe(true)
-  })
 })
 
 describe('gated tools are askable', () => {

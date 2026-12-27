@@ -97,7 +97,7 @@ function allowedLink(url: string | undefined, hosts: readonly string[]): string 
 }
 
 /** Takes out links that let anyone who holds them in, which some servers put in a record's text. */
-export function withoutAccessLinks(text: string): string {
+function withoutAccessLinks(text: string): string {
   return text.replace(LINK_IN_TEXT, (link) => {
     if (!carriesAccess(link)) return link
     const [after = ''] = /[)\]'.,;]*$/.exec(link) ?? []
@@ -382,7 +382,7 @@ export async function searchCustomSource(input: {
 }
 
 /** Leaves out fields the source left blank, which can be most of a record. */
-export function withoutBlanks(value: unknown): unknown {
+function withoutBlanks(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutBlanks)
   if (!isRecordLike(value)) return value
   return Object.fromEntries(

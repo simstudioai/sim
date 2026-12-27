@@ -19,10 +19,7 @@ import {
   decisionSuppressesFuturePrompts,
   waitForToolPermissionDecision,
 } from '@/lib/mothership/persistence/tool-permission'
-import {
-  canRememberToolApproval,
-  toolApprovalKey,
-} from '@/lib/mothership/persistence/tool-permission/approval-key'
+import { toolApprovalKey } from '@/lib/mothership/persistence/tool-permission/approval-key'
 import { withCopilotSpan } from '@/lib/mothership/request/otel'
 import { markToolResultSeen } from '@/lib/mothership/request/sse-utils'
 import { setTerminalToolCallState } from '@/lib/mothership/request/tool-call-state'
@@ -124,7 +121,7 @@ export function toolCallNeedsApproval(
    * consulted here, so honouring the key only where an entry is written would
    * leave every entry saved before the policy changed still silencing prompts.
    */
-  if (!context.toolPermissions.autoAllowPermitted || !canRememberToolApproval(toolName)) return true
+  if (!context.toolPermissions.autoAllowPermitted) return true
   if (!context.toolPermissions.autoAllowed.has(toolApprovalKey(toolName))) return true
 
   return executableName === 'sim_cli' && cliCommandToolName(args?.request) !== toolName

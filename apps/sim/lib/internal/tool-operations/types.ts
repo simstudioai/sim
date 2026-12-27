@@ -54,8 +54,6 @@ export interface InternalToolOperationContext {
   /** Whether a Chat tool call's user is the person its turn answers; see `TurnSecretAuthority`. */
   userIsActing?: boolean
   copilotInteractionMode?: 'interactive' | 'headless'
-  /** Whether this turn holds gated calls for the person's decision; absent means nothing asks. */
-  toolApprovalsEnabled?: boolean
   requestMode?: string
   chatId?: string
   /** The chat run a Chat tool call belongs to. */

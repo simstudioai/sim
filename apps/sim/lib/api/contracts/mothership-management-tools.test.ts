@@ -5,18 +5,6 @@ import {
   managementToolDefinitions,
 } from '@/lib/api/contracts/mothership-management-tools'
 
-const vendorSearchSetup = {
-  linkHosts: ['example.com'],
-  recordTypes: [
-    {
-      name: 'Vendors',
-      searches: [{ tool: 'list_vendors', arguments: { name: '{query}' } }],
-      results: { hits: 'hits', title: 'name', url: 'link' },
-      read: { tool: 'get_vendor', arguments: { id: '{record.id}' }, title: 'name', url: 'link' },
-    },
-  ],
-}
-
 const workspaceId = '6bbd0147-86ae-4e0b-aa32-26c64e61f58d'
 const examples = {
   workspaces: [
@@ -43,18 +31,6 @@ const examples = {
     { action: 'providers' },
     { action: 'setup', connectorType: 'google_drive', accessMode: 'admin' },
     { action: 'approve', connectorType: 'google_drive', approved: true },
-    { action: 'custom_list' },
-    { action: 'custom_setup', sourceId: 'source-1' },
-    { action: 'custom_tools', sourceId: 'source-1', names: ['list_vendors'] },
-    { action: 'custom_call', sourceId: 'source-1', tool: 'list_vendors', arguments: {} },
-    { action: 'custom_try', sourceId: 'source-1', queries: ['acme'] },
-    {
-      action: 'custom_save',
-      sourceId: 'source-1',
-      setup: vendorSearchSetup,
-      queries: ['acme'],
-      expectedRevision: 0,
-    },
   ],
   dashboards: [
     { action: 'get' },

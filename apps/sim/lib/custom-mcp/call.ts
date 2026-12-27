@@ -24,7 +24,7 @@ interface CustomMcpCall extends AssistantToolPermissionScope {
   args: Record<string, unknown>
   /**
    * `setup` is an admin trying a Search setup, which may be before the source is on, and
-   * `setup_call` is one call with arguments a model may have written. `unattended` is a run with
+   * `setup_call` is one from a draft nobody has saved. `unattended` is a run with
    * nobody there to answer an approval.
    */
   surface: 'search' | 'setup' | 'setup_call' | 'assistant' | 'unattended'

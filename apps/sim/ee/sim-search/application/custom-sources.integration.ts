@@ -7,7 +7,6 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { db } from '@sim/db'
 import {
   assistantToolPermission,
-  copilotChats,
   credential,
   credentialGroupEnrollment,
   mcpServerOauth,
@@ -45,7 +44,6 @@ import { customMcpOutboxHandlers } from '@/lib/custom-mcp/disconnect'
 import { CUSTOM_MCP_DISCONNECT_EVENT } from '@/lib/custom-mcp/disconnect-event'
 import { openCustomMcpSearchSession } from '@/lib/custom-mcp/search-session'
 import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
-import { organizationSearchSourcesServerTool } from '@/lib/mothership/tools/server/search-sources'
 import { cleanupExpiredUploadSessions } from '@/lib/uploads/upload-session/service'
 import { connectPersonalSearchIntegration } from '@/ee/sim-search/application/connect-personal-search-integration'
 import {
@@ -54,7 +52,6 @@ import {
   removeOrganizationCustomSourceIcon,
 } from '@/ee/sim-search/application/custom-source-icon'
 import {
-  callCustomSourceTool,
   readCustomSourceSearch,
   removeCustomSourceSearch,
   saveCustomSourceSearch,
@@ -824,11 +821,18 @@ describe('disconnecting and removing', () => {
       input: { credentialId: connectionId },
     })
     await runDisconnects()
-    const sent = requestsTo('/revoke').map(({ body, authorization }) => ({
-      inBody: new URLSearchParams(body).has('client_secret'),
-      inHeader: Boolean(authorization?.startsWith('Basic ')),
-    }))
-    expect(sent).toEqual(Array(2).fill({ inBody, inHeader: !inBody }))
+    const sent = requestsTo('/revoke').map(({ body, authorization }) => {
+      const form = new URLSearchParams(body)
+      return {
+        client: form.get('client_id'),
+        secret: form.get('client_secret'),
+        header: authorization && Buffer.from(authorization.slice(6), 'base64').toString(),
+      }
+    })
+    const [secret, header] = inBody
+      ? ['client-secret', undefined]
+      : [null, 'admin-client:client-secret']
+    expect(sent).toEqual(Array(2).fill({ client: inBody ? 'admin-client' : null, secret, header }))
   })
 
   it('revokes with the service when an admin ends a person’s accounts', async () => {
@@ -1114,7 +1118,7 @@ describe('setting up Search', () => {
     expect(toolCalls()).toEqual([])
   })
 
-  it('takes links that let anyone in out of what people and Mothership read', async () => {
+  it('takes links that let anyone in out of what people read', async () => {
     const source = await ready()
     await connect(ids.person, source.serverId)
     const signed = 'Expires=1&Signature=letmein'
@@ -1127,16 +1131,9 @@ describe('setting up Search', () => {
     await save(source.sourceId)
     const [first] = (await find(ids.person)).results
     if (!first) throw new Error('Nothing found')
-    const called = await callCustomSourceTool.execute({
-      principal: as(ids.owner),
-      input: { ...input(source.sourceId), tool: 'get_vendor', arguments: { guid: 'v-1' } },
-    })
-    for (const text of [JSON.stringify(await open(ids.person, first.documentId)), called.result]) {
-      expect(text).toContain(
-        'https://example.com/e-signature?page=2, [call]([private link removed])'
-      )
-      expect(text).not.toContain('letmein')
-    }
+    const text = JSON.stringify(await open(ids.person, first.documentId))
+    expect(text).toContain('https://example.com/e-signature?page=2, [call]([private link removed])')
+    expect(text).not.toContain('letmein')
   })
 
   it('keeps the working setup when the new one does not work or was read too early', async () => {
@@ -1172,12 +1169,6 @@ describe('setting up Search', () => {
         })
       )
     ).rejects.toThrow('list_vendors has no input q')
-    await expect(
-      callCustomSourceTool.execute({
-        principal: as(ids.owner),
-        input: { ...input(sourceId), tool: WRITE_TOOL.name, arguments: {} },
-      })
-    ).rejects.toBeInstanceOf(Error)
     expect(toolCalls()).toEqual([])
     const elsewhereOnly = await attempt(sourceId, { ...SETUP, linkHosts: ['other.test'] })
     expect(elsewhereOnly.passes).toBe(false)
@@ -1205,6 +1196,29 @@ describe('setting up Search', () => {
     await expect(state(sourceId)).resolves.toMatchObject({ state: 'working', brokenReason: null })
   })
 
+  it('does not save a setup whose tool was turned off after it was tried', async () => {
+    const { sourceId } = await ready()
+    let locked = () => {}
+    const whenLocked = new Promise<void>((resolve) => {
+      locked = resolve
+    })
+    const turningOff = db.transaction(async (tx) => {
+      await tx
+        .select({ id: organizationMcpSource.id })
+        .from(organizationMcpSource)
+        .where(eq(organizationMcpSource.id, sourceId))
+        .for('update')
+      await tx.delete(organizationMcpTool).where(eq(organizationMcpTool.name, 'get_vendor'))
+      locked()
+      /** Long enough for the trial to pass on the old decisions and wait for this transaction. */
+      await sleep(1000)
+    })
+    await whenLocked
+    await expect(save(sourceId)).rejects.toThrow('A tool Search uses changed')
+    await turningOff
+    await expect(state(sourceId)).resolves.toMatchObject({ state: 'none', revision: 0 })
+  })
+
   it('needs fixing while a tool it calls is off or gone from the server', async () => {
     const { sourceId, serverId } = await ready()
     await connect(ids.person, serverId)
@@ -1224,6 +1238,7 @@ describe('setting up Search', () => {
     tools = [LIST, { ...GET, annotations: { readOnlyHint: false } }, WRITE_TOOL]
     await refresh()
     await expect(state(sourceId)).resolves.toMatchObject(broken)
+    await expect(attempt(sourceId, SETUP)).rejects.toThrow('get_vendor is not a read tool')
     tools = [LIST, GET, WRITE_TOOL]
     await refresh()
     await expect(state(sourceId)).resolves.toMatchObject({ state: 'working', brokenReason: null })
@@ -1364,7 +1379,7 @@ describe('setting up Search', () => {
     expect(wrong.saved).toBe(false)
   })
 
-  it('refuses to call a tool the admin set to ask first, and still searches with it', async () => {
+  it('does not try a draft with a tool the admin set to ask first, and still searches with it', async () => {
     const { sourceId, serverId } = await ready()
     const [account] = await db
       .select({ id: credential.id })
@@ -1377,12 +1392,6 @@ describe('setting up Search', () => {
       credentialId: account.id,
       overrides: { [`custom_mcp:${sourceId}:list_vendors`]: { version: 1, policy: 'ask' } },
     })
-    await expect(
-      callCustomSourceTool.execute({
-        principal: as(ids.owner),
-        input: { ...input(sourceId), tool: 'list_vendors', arguments: { name: 'acme' } },
-      })
-    ).rejects.toThrow('ask first')
     received = []
     const draft = await attempt(sourceId, SETUP)
     expect(draft.recordTypes[0]?.searches[0]?.message).toContain('ask first')
@@ -1558,60 +1567,5 @@ describe('setting up Search', () => {
     })
     expect((await find(ids.owner)).results).toEqual([])
     await expect(state(sourceId)).resolves.toMatchObject({ state: 'none', revision: 2 })
-  })
-
-  it('lets Mothership set it up for an admin, and save only while the chat asks first', async () => {
-    const { sourceId } = await ready()
-    const [chat] = await db
-      .insert(copilotChats)
-      .values({ userId: ids.owner, organizationId: ids.organization, type: 'mothership' })
-      .returning({ id: copilotChats.id })
-    const run = (args: Record<string, unknown>, asks = true) =>
-      organizationSearchSourcesServerTool.execute(
-        args as never,
-        {
-          userId: ids.owner,
-          organizationId: ids.organization,
-          chatOrganizationId: ids.organization,
-          chatId: chat?.id,
-          toolCallId: generateId(),
-          copilotToolExecution: true,
-          copilotInteractionMode: 'interactive',
-          toolApprovalsEnabled: asks,
-          userIsActing: true,
-          requestMode: 'agent',
-        } as never
-      )
-    await expect(run({ action: 'custom_list' })).resolves.toMatchObject({
-      sources: [{ sourceId, name: 'Contracts' }],
-    })
-    await expect(run({ action: 'custom_tools', sourceId })).resolves.toMatchObject({
-      tools: [{ name: 'list_vendors' }, { name: 'get_vendor' }],
-    })
-    await expect(
-      run({
-        action: 'custom_call',
-        sourceId,
-        tool: 'list_vendors',
-        arguments: { name: 'globex' },
-      })
-    ).resolves.toMatchObject({ result: expect.stringContaining('v-3'), truncated: false })
-    /** Mothership can only correct arguments it is told about. */
-    await expect(
-      run({ action: 'custom_call', sourceId, tool: 'list_vendors', arguments: { name: 7 } })
-    ).rejects.toThrow('list_vendors does not take these arguments: /name must be string.')
-    await expect(
-      run({ action: 'custom_try', sourceId, setup: SETUP, queries: ['acme'] })
-    ).resolves.toMatchObject({ passes: true })
-    const saving = {
-      action: 'custom_save',
-      sourceId,
-      setup: SETUP,
-      queries: ['acme'],
-      expectedRevision: 0,
-    }
-    await expect(run(saving, false)).rejects.toMatchObject({ code: 'forbidden' })
-    await expect(state(sourceId)).resolves.toMatchObject({ state: 'none' })
-    await expect(run(saving)).resolves.toMatchObject({ saved: true, revision: 1 })
   })
 })
