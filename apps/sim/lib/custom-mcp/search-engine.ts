@@ -45,8 +45,8 @@ const MAX_REFERENCE_CHARACTERS = 1000
 const MAX_CURSOR_BYTES = 2048
 const SERVER_MESSAGE_CHARACTERS = 1000
 const SIGNATURE_PARAMETER = /(^|[_-])(signature|sig)$/i
-/** Brackets and quotes can be part of a link, so only ones at its end are left to the text. */
-const LINK_IN_TEXT = /https?:\/\/[^\s"<>\\]*[^\s"<>\\)\]'.,;]/gi
+/** Runs to where the next link starts, since brackets and quotes can be part of a link. */
+const LINK_IN_TEXT = /https?:\/\/(?:(?!https?:\/\/)[^\s"<>\\])+/gi
 
 /** The setup reads a field the source did not return. */
 class MissingFieldsError extends NativeSearchError {
@@ -74,11 +74,14 @@ function openingFields({ read }: CustomSearchRecordType): string[] {
   return recordFields([read.arguments, read.title, read.url, read.modifiedAt, read.startsAt])
 }
 
-/** Whether the link itself lets whoever holds it in, such as a signed download. */
-function carriesAccess({ searchParams, hash }: URL): boolean {
-  /** Some apps keep their route and its parameters in the fragment. */
-  const inFragment = new URLSearchParams(hash.slice(1).replace('?', '&'))
-  return [...searchParams.keys(), ...inFragment.keys()].some(
+/**
+ * Whether the link itself lets whoever holds it in, such as a signed download. It reads parameters
+ * without parsing the link, so a malformed one is checked too, and reads them in the fragment, where
+ * some apps keep their route.
+ */
+function carriesAccess(link: string): boolean {
+  const parameters = new URLSearchParams(link.replaceAll('&amp;', '&').replace(/[?#]/g, '&'))
+  return [...parameters.keys()].some(
     (name) => isSensitiveKey(name) || SIGNATURE_PARAMETER.test(name)
   )
 }
@@ -88,7 +91,7 @@ function allowedLink(url: string | undefined, hosts: readonly string[]): string 
   const link = new URL(url)
   return link.protocol === 'https:' &&
     hosts.some((host) => link.hostname === host || link.hostname.endsWith(`.${host}`)) &&
-    !carriesAccess(link)
+    !carriesAccess(url)
     ? url
     : undefined
 }
@@ -96,8 +99,9 @@ function allowedLink(url: string | undefined, hosts: readonly string[]): string 
 /** Takes out links that let anyone who holds them in, which some servers put in a record's text. */
 export function withoutAccessLinks(text: string): string {
   return text.replace(LINK_IN_TEXT, (link) => {
-    const url = link.replaceAll('&amp;', '&')
-    return URL.canParse(url) && carriesAccess(new URL(url)) ? '[private link removed]' : link
+    if (!carriesAccess(link)) return link
+    const [after = ''] = /[)\]'.,;]*$/.exec(link) ?? []
+    return `[private link removed]${after}`
   })
 }
 

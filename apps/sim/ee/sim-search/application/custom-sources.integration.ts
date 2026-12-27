@@ -1089,7 +1089,7 @@ describe('setting up Search', () => {
     const source = await ready()
     await connect(ids.person, source.serverId)
     const signed = 'Expires=1&Signature=letmein'
-    const notes = `Net 30 terms, https://example.com/terms?page=2, [call](https://cdn.example.com/a.mp3?${signed}) and https://cdn.example.com/O'Brien(1).pdf?${signed}`
+    const notes = `Net 30 terms, https://example.com/terms?page=2, [call](https://cdn.example.com/a.mp3?${signed}) and [plain](https://example.com)[copy](https://cdn.example.com/O'Brien(1).pdf?${signed})`
     answer = ({ name }) => {
       const vendor = { ...VENDORS[0], notes }
       const found = name === 'list_vendors' ? { vendors: [vendor] } : vendor
