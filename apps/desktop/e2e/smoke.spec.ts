@@ -204,7 +204,7 @@ test.describe('desktop shell smoke', () => {
       await window.locator('#app-link').click()
       const prompt = await opened
       await expect(
-        prompt.getByRole('dialog', { name: 'Open Fixture Meetings?', exact: true })
+        prompt.getByRole('dialog', { name: 'Open Fixture Meetings', exact: true })
       ).toBeVisible()
       await expect(prompt.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
       await closeWith(prompt, () => prompt.keyboard.press('Enter'))

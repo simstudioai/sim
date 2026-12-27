@@ -14,7 +14,7 @@ import {
 
 /**
  * Quitting while a terminal command runs, in the real shell with a real zsh: the app asks first,
- * Cancel keeps the app, its window and the command, and Quit Anyway quits and stops the command.
+ * Cancel keeps the app, its window and the command, and Quit anyway quits and stops the command.
  */
 
 const SCOPE = 'quit-guard-e2e'
@@ -76,7 +76,7 @@ test.describe('quitting over a running terminal command', () => {
     await fixture.close()
   })
 
-  test('asks first: Cancel keeps everything, Quit Anyway quits and stops the command', async ({
+  test('asks first: Cancel keeps everything, Quit anyway quits and stops the command', async ({
     desktop,
   }) => {
     const launched = await desktop.launch({
@@ -105,11 +105,11 @@ test.describe('quitting over a running terminal command', () => {
       expect(processRunning(COMMAND)).toBe(true)
     })
 
-    await test.step('a second quit asks again, and Quit Anyway quits and stops the command', async () => {
+    await test.step('a second quit asks again, and Quit anyway quits and stops the command', async () => {
       const prompt = await quitAndAwaitPrompt(app)
       const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
       await prompt
-        .getByRole('button', { name: 'Quit Anyway', exact: true })
+        .getByRole('button', { name: 'Quit anyway', exact: true })
         .click()
         .catch(ignorePageClosed)
       await exited

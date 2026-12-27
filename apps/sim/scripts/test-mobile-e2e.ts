@@ -1243,9 +1243,7 @@ async function exerciseViewport(
             const bounds = await actions.boundingBox()
             assert(bounds)
             await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y - 5)
-            await expect(
-              page.getByRole('menuitem', { name: 'Auto layout', exact: true })
-            ).toBeVisible()
+            await expect(page.getByRole('menuitem', { name: /^Auto layout/ })).toBeVisible()
             await page.keyboard.press('Escape')
           } else {
             const canvasBounds = await canvas.boundingBox()

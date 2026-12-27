@@ -516,7 +516,7 @@ test.describe('saved password autofill', () => {
     await expect.poll(pickerOpen).toBe(false)
 
     const prompt = await picker()
-    await expect(prompt.getByRole('dialog', { name: 'Save password?' })).toContainText(
+    await expect(prompt.getByRole('dialog', { name: 'Save password' })).toContainText(
       new URL(fixture.site).host
     )
     await expect(prompt.getByRole('dialog')).toContainText('new.person@example.test')
@@ -622,7 +622,7 @@ test.describe('saved password autofill', () => {
       await clickField('go')
       await expect.poll(pickerOpen).toBe(false)
       const save = await picker()
-      await expect(save.getByRole('dialog', { name: 'Save password?' })).toBeVisible()
+      await expect(save.getByRole('dialog', { name: 'Save password' })).toBeVisible()
       await capture(save, `save-${theme}`)
       await showConfiguration({
         kind: 'save',
@@ -630,7 +630,7 @@ test.describe('saved password autofill', () => {
         username: 'new.person@example.test',
         update: true,
       })
-      await expect(save.getByRole('dialog', { name: 'Update password?' })).toBeVisible()
+      await expect(save.getByRole('dialog', { name: 'Update password' })).toBeVisible()
       await capture(save, `update-${theme}`)
       await choose(save, save.getByRole('button', { name: 'Close' }))
 
