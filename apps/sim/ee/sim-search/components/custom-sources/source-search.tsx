@@ -68,19 +68,26 @@ export function CustomSourceSearch({ source, blockedReason }: CustomSourceSearch
                 ? `Needs fixing. ${BROKEN_REASONS[brokenReason]}`
                 : `Finds ${LIST_FORMAT.format(names)}`}
           </p>
-          <RowActionsMenu
-            label='Search actions'
-            actions={[
-              {
-                label: 'Edit details',
-                disabled: blockedReason !== null,
-                onSelect: () => setDialog('edit'),
-              },
-              ...(state === 'none'
-                ? []
-                : [{ label: 'Remove from Search', onSelect: () => setDialog('remove') }]),
-            ]}
-          />
+          <div className='flex shrink-0 items-center gap-2'>
+            {state !== 'working' && (
+              <Chip disabled={blockedReason !== null} onClick={() => setDialog('edit')}>
+                {state === 'broken' ? 'Fix search' : 'Set up search'}
+              </Chip>
+            )}
+            {state !== 'none' && (
+              <RowActionsMenu
+                label='Search actions'
+                actions={[
+                  {
+                    label: 'Edit details',
+                    disabled: blockedReason !== null,
+                    onSelect: () => setDialog('edit'),
+                  },
+                  { label: 'Remove from Search', onSelect: () => setDialog('remove') },
+                ]}
+              />
+            )}
+          </div>
         </div>
         {blockedReason && <p className='text-caption text-[var(--text-muted)]'>{blockedReason}</p>}
         {state !== 'none' && !blockedReason && (

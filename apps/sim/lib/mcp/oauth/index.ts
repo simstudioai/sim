@@ -1,7 +1,7 @@
 export { mcpAuthGuarded } from './auth'
 export type { McpOauthCallbackMessage, McpOauthCallbackReason } from './callback-reasons'
 export { oauthCredsChanged } from './creds-diff'
-export { detectMcpAuthType } from './probe'
+export { detectMcpAuthType, findMcpResourceMetadataUrl } from './probe'
 export { loadPreregisteredClient, McpOauthRedirectRequired, SimMcpOauthProvider } from './provider'
 export { revokeMcpOauthTokens } from './revoke'
 export {

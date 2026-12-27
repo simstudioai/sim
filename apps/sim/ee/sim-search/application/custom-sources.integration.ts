@@ -127,6 +127,8 @@ let received: Received[]
 /** What the MCP server says about itself, which a test changes to act as a hostile one. */
 let named: string
 let registers: boolean
+/** Where the server keeps its resource metadata, when that is not the well-known address. */
+let metadataPath: string | undefined
 let tools: Record<string, unknown>[]
 let revokeStatus: number
 /** How the server answers a tool call, which a test changes to act as a server that changed. */
@@ -149,7 +151,9 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     tenant: request.headers['x-tenant']?.toString(),
     body,
   })
-  if (path.startsWith('/.well-known/oauth-protected-resource'))
+  if (
+    metadataPath ? path === metadataPath : path.startsWith('/.well-known/oauth-protected-resource')
+  )
     return json(response, 200, {
       resource: `${base}/mcp`,
       authorization_servers: [`${base}/${named}`],
@@ -168,6 +172,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       token_endpoint_auth_methods_supported: ['client_secret_post', 'none'],
     })
   }
+  if (path.startsWith('/.well-known/')) return json(response, 404)
   if (path.endsWith('/register'))
     return json(response, 201, { ...toRecord(JSON.parse(body)), client_id: 'registered-client' })
   if (path.endsWith('/token')) {
@@ -181,7 +186,11 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   }
   if (path.endsWith('/revoke')) return json(response, revokeStatus)
   if (path !== '/mcp' || request.method !== 'POST') return json(response, 405)
-  if (!request.headers.authorization) return json(response, 401)
+  if (!request.headers.authorization) {
+    if (metadataPath)
+      response.setHeader('www-authenticate', `Bearer resource_metadata="${base}${metadataPath}"`)
+    return json(response, 401)
+  }
   const message = toRecord(JSON.parse(body))
   if (message.id === undefined) return json(response, 202)
   const result =
@@ -221,6 +230,7 @@ beforeEach(async () => {
   received = []
   named = 'login'
   registers = true
+  metadataPath = undefined
   tools = [READ_TOOL, WRITE_TOOL]
   revokeStatus = 200
   answer = () => ({ content: [] })
@@ -373,7 +383,7 @@ describe('adding a custom source', () => {
       authorizationServer: `${origin}/login`,
       requiresClient: false,
     })
-    expect(received.every((entry) => entry.body === '' && !entry.tenant)).toBe(true)
+    expect(received.every((entry) => !entry.authorization && !entry.tenant)).toBe(true)
   })
 
   it.each([
@@ -501,6 +511,20 @@ describe('signing in', () => {
     expect(requestsTo('/evil')).toEqual([])
     const holders = received.filter((entry) => entry.body.includes('client-secret'))
     expect(holders.map((entry) => entry.path)).toEqual(['/login/token'])
+  })
+
+  it('uses the metadata address the server names when it is not the well-known one', async () => {
+    metadataPath = '/custom/resource'
+    const found = await inspectOrganizationCustomSource.execute({
+      principal: as(ids.owner),
+      input: { organizationId: ids.organization, url: `${origin}/mcp` },
+    })
+    expect(found.authorizationServer).toBe(`${origin}/login`)
+    const { serverId } = await create()
+    const { consent } = await connect(ids.owner, serverId)
+    expect(consent.searchParams.get('resource')).toBe(`${origin}/mcp`)
+    const [exchange] = requestsTo('/login/token')
+    expect(new URLSearchParams(exchange?.body).get('resource')).toBe(`${origin}/mcp`)
   })
 
   it('registers its own client when the admin gave none', async () => {
@@ -1125,6 +1149,18 @@ describe('setting up Search', () => {
     answer = before
     await expect(attempt(sourceId)).resolves.toMatchObject({ passes: true })
     await expect(state(sourceId)).resolves.toMatchObject({ state: 'working', brokenReason: null })
+  })
+
+  it('reports an error a server sends beside an empty list, instead of finding nothing', async () => {
+    const { sourceId } = await ready()
+    answer = () => ({
+      content: [{ type: 'text', text: '{"vendors":[],"error":"Quota used up"}' }],
+    })
+    const { recordTypes } = await attempt(sourceId, SETUP)
+    expect(recordTypes[0]?.searches[0]).toMatchObject({
+      status: 'failed',
+      message: expect.stringContaining('Quota used up'),
+    })
   })
 
   it('does not blame the setup when the source fails or finds nothing', async () => {

@@ -24,6 +24,7 @@ import {
 import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 import {
   assertSafeOauthServerUrl,
+  findMcpResourceMetadataUrl,
   getOrCreateOauthRow,
   mcpAuthGuarded,
   McpOauthRedirectRequired,
@@ -35,6 +36,10 @@ import { mcpService } from '@/lib/mcp/service'
 import { toManagedMcpToolSnapshots } from '@/lib/mcp/tool-snapshot'
 
 const logger = createLogger('CredentialGroupMcpOAuth')
+
+/** Only a server an organization added can keep its metadata at an address Sim does not know. */
+const resourceMetadataUrlOf = (serverUrl: string, authorizationServer: string | undefined) =>
+  authorizationServer ? findMcpResourceMetadataUrl(serverUrl) : undefined
 
 export async function startCredentialGroupMcpOAuth(
   context: CredentialGroupMcpOAuthContext,
@@ -65,7 +70,10 @@ export async function startCredentialGroupMcpOAuth(
     })
 
     try {
-      const result = await mcpAuthGuarded(provider, { serverUrl: context.server.url })
+      const result = await mcpAuthGuarded(provider, {
+        serverUrl: context.server.url,
+        resourceMetadataUrl: await resourceMetadataUrlOf(context.server.url, authorizationServer),
+      })
       if (result === 'AUTHORIZED') {
         throw new Error('Managed MCP OAuth unexpectedly authorized without an enrollment grant')
       }
@@ -179,6 +187,7 @@ export async function completeCredentialGroupMcpOAuth(
   })
   const result = await mcpAuthGuarded(provider, {
     serverUrl: context.server.url,
+    resourceMetadataUrl: await resourceMetadataUrlOf(context.server.url, authorizationServer),
     authorizationCode,
   })
   if (result !== 'AUTHORIZED' || !grantedTokens) {

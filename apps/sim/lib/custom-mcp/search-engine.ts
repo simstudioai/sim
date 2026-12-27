@@ -115,7 +115,7 @@ function hitsOf(payload: unknown, results: CustomSearchResults): unknown[] {
       hits = JSON.parse(hits)
     } catch {}
   }
-  if (Array.isArray(hits)) return hits
+  if (Array.isArray(hits) && hits.length) return hits
   if (isRecordLike(payload) && payload.error && !holdResults([payload], results))
     throw new NativeSearchError(
       'unavailable',
@@ -125,6 +125,7 @@ function hitsOf(payload: unknown, results: CustomSearchResults): unknown[] {
       'mcp_tool_error',
       [truncate(JSON.stringify(payload.error), SERVER_MESSAGE_CHARACTERS)]
     )
+  if (Array.isArray(hits)) return hits
   const beside = readPath(payload, results.hits.split('.').slice(0, -1).join('.'))
   const lists = [payload, beside].flatMap((value) => [
     value,

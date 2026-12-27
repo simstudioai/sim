@@ -13,7 +13,7 @@ import {
   validateMcpDomain,
   validateMcpServerSsrf,
 } from '@/lib/mcp/domain-check'
-import { assertSafeOauthServerUrl } from '@/lib/mcp/oauth'
+import { assertSafeOauthServerUrl, findMcpResourceMetadataUrl } from '@/lib/mcp/oauth'
 import { getMcpOauthClientMetadataUrl } from '@/lib/mcp/oauth/client-metadata'
 import { createSsrfGuardedMcpFetch } from '@/lib/mcp/pinned-fetch'
 import { createEnvVarPattern } from '@/executor/utils/reference-validation'
@@ -136,6 +136,7 @@ export async function findSignInService(url: string): Promise<CustomSourceSignIn
       { cause }
     )
   const info = await discoverOAuthServerInfo(url, {
+    resourceMetadataUrl: await findMcpResourceMetadataUrl(url),
     fetchFn: createSsrfGuardedMcpFetch({ serverUrl: url }),
   }).catch((error: unknown) => {
     throw notFound(error)

@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { isLoopbackHostname } from '@sim/security/hostnames'
 import { createPinnedFetchWithDispatcher } from '@/lib/core/security/input-validation.server'
 import { MCP_EGRESS_PROFILE } from '@/lib/mcp/domain-check'
+import { assertSafeOauthServerUrl } from '@/lib/mcp/oauth/url-validation'
 import { createSsrfGuardedMcpFetch } from '@/lib/mcp/pinned-fetch'
 import type { McpAuthType } from '@/lib/mcp/types'
 
@@ -11,27 +12,54 @@ const logger = createLogger('McpOauthProbe')
 
 const PROBE_TIMEOUT_MS = 5000
 
+type McpChallenge = ReturnType<typeof extractWWWAuthenticateParams>
+
+/** Classifies an MCP server's auth requirement by how it answers without a sign-in. */
+export async function detectMcpAuthType(
+  url: string,
+  resolvedIP?: string | null
+): Promise<McpAuthType> {
+  const answer = await probeMcpServer(url, resolvedIP)
+  if (answer?.ok) return 'none'
+  // RFC 9728: resource_metadata / scope signal OAuth; a bare invalid_token is generic Bearer (API-key servers use it too).
+  return answer?.challenge?.resourceMetadataUrl || answer?.challenge?.scope ? 'oauth' : 'headers'
+}
+
 /**
- * Probes an MCP server URL to classify its auth requirement.
+ * Where the server says its OAuth resource metadata is, for one that does not serve it at the
+ * well-known address. Undefined when it names no address, or one Sim must not use.
+ */
+export async function findMcpResourceMetadataUrl(url: string): Promise<URL | undefined> {
+  const named = (await probeMcpServer(url))?.challenge?.resourceMetadataUrl
+  if (!named) return undefined
+  try {
+    return assertSafeOauthServerUrl(named.href)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Sends an MCP server a first message without a sign-in. Undefined when it cannot be reached.
  *
  * The probe must never re-resolve DNS independently of the caller's SSRF
  * validation, or it re-opens the DNS-rebinding window. When the caller passes a
  * pre-validated `resolvedIP` the connection is pinned to it; otherwise an
  * SSRF-guarded fetch validates and pins each request itself.
  */
-export async function detectMcpAuthType(
+async function probeMcpServer(
   url: string,
   resolvedIP?: string | null
-): Promise<McpAuthType> {
+): Promise<{ ok: boolean; challenge?: McpChallenge } | undefined> {
   let parsed: URL
   try {
     parsed = new URL(url)
   } catch {
-    return 'headers'
+    return undefined
   }
   const isLoopbackHttp = parsed.protocol === 'http:' && isLoopbackHostname(parsed.hostname)
   if (parsed.protocol !== 'https:' && !isLoopbackHttp) {
-    return 'headers'
+    return undefined
   }
 
   // Pre-validated IP → pin directly (we own the Agent); otherwise the SSRF-guarded fetch
@@ -74,20 +102,13 @@ export async function detectMcpAuthType(
       sessionClose = closeMcpSession(url, sessionId, probeFetch)
     }
 
-    if (res.status === 401) {
-      const params = extractWWWAuthenticateParams(res)
-      // RFC 9728: resource_metadata / scope signal OAuth; a bare invalid_token is generic Bearer (API-key servers use it too).
-      if (params.resourceMetadataUrl || params.scope) {
-        return 'oauth'
-      }
-      return 'headers'
+    return {
+      ok: res.ok,
+      ...(res.status === 401 ? { challenge: extractWWWAuthenticateParams(res) } : {}),
     }
-
-    if (res.ok) return 'none'
-    return 'headers'
   } catch (e) {
     logger.warn(`Probe failed for ${url}`, e)
-    return 'headers'
+    return undefined
   } finally {
     clearTimeout(timer)
     // destroy() after the session-close hop settles, so that cleanup isn't aborted mid-flight.
