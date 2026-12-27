@@ -322,7 +322,7 @@ export default function LoginPage({
           },
         })
       } catch (requestError) {
-        let errorMessage = getErrorMessage(requestError, "Couldn't request password reset")
+        let errorMessage = getErrorMessage(requestError, "Couldn't request password reset.")
 
         if (
           errorMessage.includes('Invalid body parameters') ||
@@ -353,7 +353,7 @@ export default function LoginPage({
       logger.error('Error requesting password reset:', { error })
       setResetStatus({
         type: 'error',
-        message: getErrorMessage(error, "Couldn't request password reset"),
+        message: getErrorMessage(error, "Couldn't request password reset."),
       })
     } finally {
       setIsSubmittingReset(false)

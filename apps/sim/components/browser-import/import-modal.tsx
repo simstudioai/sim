@@ -9,6 +9,7 @@ import {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
+  EmptyLine,
 } from '@sim/emcn'
 import { LoadingStatus } from '@/components/ui/loading-status'
 
@@ -90,11 +91,7 @@ export function ImportModal({
           <LoadingStatus>Looking for browser profiles…</LoadingStatus>
         ) : (
           !error &&
-          profiles.length === 0 && (
-            <p className='px-2 text-sm text-[var(--text-muted)]' role='status'>
-              No supported browser profiles
-            </p>
-          )
+          profiles.length === 0 && <EmptyLine inset='row'>No supported browser profiles</EmptyLine>
         )}
         <ChipModalField
           type='dropdown'

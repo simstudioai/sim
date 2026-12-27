@@ -349,7 +349,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
     <Button
       id={buttonId}
       type='button'
-      variant='subtle'
+      variant='quiet'
       size='sm'
       role='tab'
       aria-selected={Boolean(tab.active)}
@@ -364,7 +364,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab(
       data-tab-strip-button={tab.id}
       tabIndex={focusable ? 0 : -1}
       className={cn(
-        'h-[var(--tab-strip-band,30px)] w-full bg-transparent py-0 select-none',
+        'h-[var(--tab-strip-band,30px)] w-full bg-transparent py-0 text-[var(--text-body)] select-none',
         variant === 'floating' ? 'text-control' : 'text-caption',
         tab.pinned
           ? 'justify-center px-0'

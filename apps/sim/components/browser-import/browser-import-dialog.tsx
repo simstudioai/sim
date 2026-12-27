@@ -79,7 +79,7 @@ export function BrowserImportDialog({ open, onOpenChange, onImported }: BrowserI
         failures.push(`Passwords: ${importErrorMessage(result.passwords.error)}`)
       }
       if (failures.length > 0) {
-        const description = failures.join('. ')
+        const description = failures.join(' ')
         if (summary) toast.warning(`${summary} from ${profile.label}`, { description })
         else toast.error(`Couldn't import from ${profile.label}`, { description })
       } else {

@@ -52,7 +52,7 @@ describe('offerSettingsRepair', () => {
         defaultOrigin: DEFAULT_ORIGIN,
       })
 
-      expect(optionsOf(0).buttons).not.toContain('Reset Settings')
+      expect(optionsOf(0).buttons).not.toContain('Reset settings')
       expect(setOrigin).not.toHaveBeenCalled()
       expect(reread.setOrigin(DEFAULT_ORIGIN).ok).toBe(false)
       chmodSync(filePath, 0o600)
@@ -74,7 +74,7 @@ describe('offerSettingsRepair', () => {
     })
 
     const options = optionsOf(0)
-    expect(options.buttons?.[options.defaultId ?? -1]).toBe('Not Now')
+    expect(options.buttons?.[options.defaultId ?? -1]).toBe('Not now')
     expect(options.detail).toContain('a self-hosted server must be entered again')
     expect(setOrigin).not.toHaveBeenCalled()
   })

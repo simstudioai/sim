@@ -77,7 +77,7 @@ export function NotFoundState({ homeHref }: NotFoundStateProps) {
     <ErrorShell
       headingLevel='h1'
       title='Page not found'
-      description="This page doesn't exist or has been moved"
+      description="This page doesn't exist or has been moved."
     >
       {canGoBack && (
         <Chip size='md' onClick={() => window.history.back()}>

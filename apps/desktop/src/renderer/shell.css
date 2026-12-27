@@ -4,7 +4,7 @@
 
 @font-face {
   font-family: "Geist";
-  src: url("./geist-variable.woff2") format("woff2");
+  src: url("./geist.woff2") format("woff2");
   font-style: normal;
   font-weight: 100 900;
   font-display: block;
@@ -12,7 +12,7 @@
 
 @font-face {
   font-family: "Geist Mono";
-  src: url("./geist-mono-variable.woff2") format("woff2");
+  src: url("./geist-mono.woff2") format("woff2");
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;

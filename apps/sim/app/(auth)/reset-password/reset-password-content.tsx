@@ -37,7 +37,7 @@ export default function ResetPasswordPage() {
       router.push('/login?resetSuccess=true')
     } catch (error) {
       logger.error('Error resetting password:', { error })
-      setError(getErrorMessage(error, "Couldn't reset password"))
+      setError(getErrorMessage(error, "Couldn't reset password."))
       setIsSubmitting(false)
     }
   }

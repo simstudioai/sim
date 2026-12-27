@@ -263,7 +263,7 @@ function PromptBubble({ configuration, api }: PromptBubbleProps) {
   let account: CredentialPickerAccount
   let actions: ReactNode
   if (configuration.kind === 'save') {
-    title = configuration.update ? 'Update password?' : 'Save password?'
+    title = configuration.update ? 'Update password' : 'Save password'
     account = { id: 'typed', username: configuration.username }
     actions = (
       <>

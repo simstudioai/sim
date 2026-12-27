@@ -48,7 +48,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
       setSent(true)
       setOtp('')
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't send verification code"))
+      setError(getErrorMessage(err, "Couldn't send verification code."))
     }
   }
 
@@ -60,7 +60,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
       await verifyOtp.mutateAsync({ email: normalizeEmail(email), otp: code })
       router.refresh()
     } catch (err) {
-      setError(getErrorMessage(err, 'Invalid verification code'))
+      setError(getErrorMessage(err, 'Invalid verification code.'))
     }
   }
 
@@ -73,7 +73,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
       setError(null)
     } catch (err) {
       setCountdown(0)
-      setError(getErrorMessage(err, "Couldn't resend verification code"))
+      setError(getErrorMessage(err, "Couldn't resend verification code."))
     }
   }
 
@@ -82,8 +82,8 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
       title={sent ? 'Verify your email' : 'Email verification'}
       subtitle={
         sent
-          ? `We sent a verification code to ${email}`
-          : 'Enter your email to get a verification code'
+          ? `We sent a verification code to ${email}.`
+          : 'Enter your email to get a verification code.'
       }
     >
       {!sent ? (

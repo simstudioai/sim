@@ -1084,10 +1084,10 @@ function main(): void {
     confirm: async (work) => {
       const options = {
         type: 'warning' as const,
-        title: 'Quit Sim?',
+        title: 'Quit Sim',
         message: work.join(' '),
         detail: 'Quitting now stops this work.',
-        buttons: ['Quit Anyway', 'Cancel'],
+        buttons: ['Quit anyway', 'Cancel'],
         defaultId: 1,
         cancelId: 1,
       }

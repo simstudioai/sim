@@ -206,7 +206,7 @@ export class LocalFilePermissions {
     await this.currentContext(contexts, signal)
     const options = {
       signal,
-      title: 'Allow access to this folder?',
+      title: 'Allow access to this folder',
       message: displayPath(folder),
       detail: `Sim can read and import files from this folder and its subfolders across chats on ${context.origin}.\n\nManage access in Settings → Desktop → Allowed folders.`,
       buttons: [
@@ -224,7 +224,7 @@ export class LocalFilePermissions {
       if (result.response === 2 && this.enableFullFileAccess) {
         const confirmation = {
           signal,
-          title: 'Enable full file access?',
+          title: 'Enable full file access',
           message: `Sim can read and import files from any folder on this computer across chats on ${context.origin}.`,
           detail: 'Turn this off in Settings → Desktop → Full file access.',
           buttons: ['Enable', 'Cancel'],

@@ -631,12 +631,12 @@ export async function handleConnectIntercept(
   const win = BrowserWindow.fromWebContents(contents)
   const options = {
     type: 'info' as const,
-    buttons: ['Open in Browser', 'Cancel'],
+    buttons: ['Open in browser', 'Cancel'],
     defaultId: 0,
     cancelId: 1,
     message: 'Finish connecting in your browser',
     detail:
-      'This provider requires completing the connection in your web browser. Sim will open this page there — connect the account, then come back to the app and refresh.',
+      'This provider requires completing the connection in your web browser. Sim opens this page there — connect the account, then come back to the app and refresh.',
   }
   const { response } = win ? await showShellDialog(win, options) : await showShellDialog(options)
   if (response === 0) {

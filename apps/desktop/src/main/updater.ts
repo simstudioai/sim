@@ -468,9 +468,9 @@ async function offerMoveToApplications(
   offer.record()
   const options: Electron.MessageBoxOptions = {
     type: 'question',
-    message: 'Move Sim to your Applications folder?',
+    message: 'Move Sim to your Applications folder',
     detail: 'Sim can update itself only when it runs from Applications.',
-    buttons: ['Move to Applications', 'Not Now'],
+    buttons: ['Move to Applications', 'Not now'],
     defaultId: 0,
     cancelId: 1,
   }
@@ -675,11 +675,11 @@ export function initUpdater(deps: UpdaterDeps): UpdaterHandle {
           const version = state.version
           const options: Electron.MessageBoxOptions = {
             type: 'warning',
-            title: version ? `Restart to install Sim ${version}?` : 'Restart to update Sim?',
+            title: version ? `Restart to install Sim ${version}` : 'Restart to update Sim',
             message: work.join(' '),
             detail:
-              'Restarting now interrupts this work. Choose Not Now to finish first; the update also installs the next time you quit Sim.',
-            buttons: ['Restart and Update', 'Not Now'],
+              'Restarting now interrupts this work. Choose Not now to finish first; the update also installs the next time you quit Sim.',
+            buttons: ['Restart and update', 'Not now'],
             defaultId: 0,
             cancelId: 1,
           }
@@ -1395,7 +1395,7 @@ export function checkForUpdatesInteractive(
         // The user asked to check, not to restart: confirm before closing every window.
         void showDialog({
           type: 'info',
-          buttons: ['Restart to Update', 'Later'],
+          buttons: ['Restart to update', 'Later'],
           defaultId: 0,
           cancelId: 1,
           message: state.version
@@ -1418,7 +1418,7 @@ export function checkForUpdatesInteractive(
           type: 'info',
           buttons: ['OK'],
           defaultId: 0,
-          message: "You're up to date!",
+          message: "You're up to date",
           detail: `Sim ${app.getVersion()} is currently the newest version available.`,
         })
     }

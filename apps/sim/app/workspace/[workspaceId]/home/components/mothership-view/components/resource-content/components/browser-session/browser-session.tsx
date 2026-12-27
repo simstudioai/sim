@@ -1532,13 +1532,12 @@ export function BrowserSession({
                 <KeySquare />
                 Passwords
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={afterToolbarClose(() => setImportOpen(true))}
-                disabled={!canImport}
-              >
-                <Upload />
-                Import passwords
-              </DropdownMenuItem>
+              {canImport && (
+                <DropdownMenuItem onSelect={afterToolbarClose(() => setImportOpen(true))}>
+                  <Upload />
+                  Import passwords
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={afterToolbarClose(() => navigateToSettings({ section: 'browser' }))}

@@ -217,7 +217,7 @@ describe('initUpdater state machine', () => {
     expect(autoUpdaterMock.quitAndInstall).toHaveBeenCalledTimes(1)
   })
 
-  it('asks once, naming the running work, and keeps the update ready on Not Now', async () => {
+  it('asks once, naming the running work, and keeps the update ready on Not now', async () => {
     const setRelaunchPending = vi.fn()
     const { handle } = await createUpdater({
       setRelaunchPending,
@@ -233,7 +233,7 @@ describe('initUpdater state machine', () => {
     expect(dialog.showMessageBox).toHaveBeenCalledWith(
       expect.objectContaining({
         message: expect.stringContaining('claude is still running in a terminal.'),
-        buttons: ['Restart and Update', 'Not Now'],
+        buttons: ['Restart and update', 'Not now'],
         defaultId: 0,
         cancelId: 1,
       })
@@ -781,7 +781,7 @@ describe('initUpdater state machine', () => {
 
     expect(dialog.showMessageBox).toHaveBeenCalledTimes(1)
     expect(vi.mocked(dialog.showMessageBox).mock.calls[0]).toEqual([
-      expect.objectContaining({ buttons: ['Move to Applications', 'Not Now'] }),
+      expect.objectContaining({ buttons: ['Move to Applications', 'Not now'] }),
     ])
     expect(app.moveToApplicationsFolder).toHaveBeenCalledTimes(1)
   })
@@ -1275,13 +1275,13 @@ describe('checkForUpdatesInteractive', () => {
     expect(dialog.showMessageBox).toHaveBeenCalledWith(
       expect.objectContaining({
         message: 'Sim 9.9.9 is ready to install',
-        buttons: ['Restart to Update', 'Later'],
+        buttons: ['Restart to update', 'Later'],
       })
     )
     expect(handle.install).not.toHaveBeenCalled()
   })
 
-  it('installs a staged update only once the user chooses Restart to Update', async () => {
+  it('installs a staged update only once the user chooses Restart to update', async () => {
     const handle = readyHandle()
     vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false })
 

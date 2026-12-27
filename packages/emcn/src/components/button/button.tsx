@@ -1,13 +1,7 @@
 import { type ButtonHTMLAttributes, forwardRef, type MouseEvent } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '../../lib/cn'
-import {
-  destructiveHoverClass,
-  focusRingClass,
-  focusRingOnFillClass,
-  forcedColorsEdgeClass,
-  forcedColorsSelectedClass,
-} from '../chip/chrome'
+import { destructiveHoverClass, focusRingClass, forcedColorsSelectedClass } from '../chip/chrome'
 import {
   MobileTouchTarget,
   mobileTouchTargetClass,
@@ -33,7 +27,7 @@ import { useControlTooltip } from '../tooltip/tooltip'
  *
  * Compose them with `quiet` (the usual choice) or `ghost` (where the surrounding
  * surface owns the hover) — those pairings also pick up the muted icon color.
- * `quiet` and `subtle` hover with `--surface-hover`, the same fill as a bare `Chip`,
+ * `quiet` hovers with `--surface-hover`, the same fill as a bare `Chip`,
  * so a Button beside a chip lights the same way.
  *
  * @example <Button variant='quiet' size='icon-sm' aria-label='Dismiss'><X className='size-4' /></Button>
@@ -46,9 +40,7 @@ const buttonVariants = cva(
         default:
           'border border-[var(--border-control)] bg-[var(--surface-2)] text-[var(--text-primary)] shadow-subtle hover-hover:bg-[var(--surface-hover)]',
         active: `border border-[var(--border-control)] bg-[var(--surface-active)] text-[var(--text-primary)] shadow-subtle ${forcedColorsSelectedClass}`,
-        primary: `bg-[var(--surface-primary)] text-[var(--text-inverse)] ${focusRingOnFillClass} hover-hover:bg-[var(--surface-primary-hover)] ${forcedColorsEdgeClass}`,
         ghost: 'text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)]',
-        subtle: 'text-[var(--text-body)] hover-hover:bg-[var(--surface-hover)]',
         quiet: 'text-[var(--text-secondary)] hover-hover:bg-[var(--surface-hover)]',
       },
       size: {
@@ -67,9 +59,7 @@ const buttonVariants = cva(
     compoundVariants: [
       /**
        * A lone glyph is icon content, not text, so the neutral icon buttons paint
-       * with `--text-icon-muted` rather than the variant's text color. Scoped to
-       * the neutral variants: the filled `primary` carries
-       * inverse text that must keep winning over its own surface.
+       * with `--text-icon-muted` rather than the variant's text color.
        */
       {
         size: ['icon', 'icon-sm'],

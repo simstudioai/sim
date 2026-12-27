@@ -153,7 +153,7 @@ function renderStructuredValuePreview(value: unknown) {
   const { text: stringValue, truncated } = truncateForPreview(String(value))
   return (
     <div className='max-w-full'>
-      <div className='inline-flex max-w-full rounded-md border border-[var(--border)] bg-[var(--surface-5)] px-2 py-1 font-mono text-caption leading-4 [word-break:break-word] [white-space:pre-wrap] text-[var(--text-primary)]'>
+      <div className='inline-flex max-w-full rounded-md border border-[var(--border)] bg-[var(--surface-code)] px-2 py-1 font-mono text-caption leading-4 [word-break:break-word] [white-space:pre-wrap] text-[var(--text-primary)]'>
         {truncated ? `${stringValue}…` : stringValue}
       </div>
       {truncated && (
@@ -810,7 +810,7 @@ export default function ResumeExecutionPage({
                 <LoadingStatus>Loading details…</LoadingStatus>
               </div>
             ) : !selectedContextId ? (
-              <p className='text-sm text-[var(--text-muted)]'>No pause point selected</p>
+              <EmptyLine>No pause point selected</EmptyLine>
             ) : !selectedDetail ? (
               detailLoadNotice
             ) : (

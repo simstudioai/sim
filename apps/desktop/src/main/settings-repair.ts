@@ -21,7 +21,7 @@ interface SettingsRepairDeps {
 function describeProblem(problem: SettingsLoadProblem): string {
   switch (problem.kind) {
     case 'read-error':
-      return "Sim couldn't open its settings file. It was left unchanged, and Sim will try again the next time it starts."
+      return "Sim couldn't open its settings file. It was left unchanged, and Sim tries again the next time it starts."
     case 'unparseable':
       return 'The settings file is not valid settings JSON.'
     case 'invalid-origin':
@@ -31,7 +31,7 @@ function describeProblem(problem: SettingsLoadProblem): string {
 
 /** What a reset does to the server, which is easy to miss for a self-hosted install. */
 function describeReset(defaultOrigin: string): string {
-  return `Reset Settings keeps a copy of this file, points Sim at ${defaultOrigin}, so a self-hosted server must be entered again, clears folder access and built-in browser sign-ins, and restarts Sim.`
+  return `Reset settings keeps a copy of this file, points Sim at ${defaultOrigin}, so a self-hosted server must be entered again, clears folder access and built-in browser sign-ins, and restarts Sim.`
 }
 
 /**
@@ -56,7 +56,7 @@ export async function offerSettingsRepair(deps: SettingsRepairDeps): Promise<voi
       title: "Couldn't read Sim's settings",
       message,
       detail: deps.config.filePath,
-      buttons: ['OK', 'Show File'],
+      buttons: ['OK', 'Show file'],
       defaultId: 0,
       cancelId: 0,
     })
@@ -69,7 +69,7 @@ export async function offerSettingsRepair(deps: SettingsRepairDeps): Promise<voi
     title: "Couldn't use Sim's settings",
     message,
     detail: `${deps.config.filePath}\n\n${describeReset(deps.defaultOrigin)}`,
-    buttons: ['Not Now', 'Show File', 'Reset Settings'],
+    buttons: ['Not now', 'Show file', 'Reset settings'],
     defaultId: 0,
     cancelId: 0,
   })

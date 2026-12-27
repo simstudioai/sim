@@ -56,7 +56,8 @@ export function BrowserTabIcon({ tabId, scopeId, className }: BrowserTabIconProp
         <CircleAlert className='size-4 text-[var(--text-icon)]' />
       ) : tab?.audible || tab?.muted ? (
         <span
-          aria-hidden
+          role='img'
+          aria-label={tab.muted ? 'Muted' : 'Playing audio'}
           className='flex size-full items-center justify-center text-[var(--text-icon)]'
         >
           {tab.muted ? <VolumeX className='size-4' /> : <Volume2 className='size-4' />}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { DesktopUpdateState } from '@sim/desktop-bridge'
-import { Chip, pageHeadingClassName, useNativeSurfaceOcclusionReady } from '@sim/emcn'
+import { Chip, FieldError, pageHeadingClassName, useNativeSurfaceOcclusionReady } from '@sim/emcn'
 import type { DesktopUpdatePlatform } from '@/lib/api/contracts/desktop-update'
 import {
   getDesktopBridge,
@@ -119,9 +119,7 @@ export function DesktopUpdateGate() {
         </p>
       )}
       {updateState.status === 'error' && (
-        <p className='text-xs text-[var(--text-error)]'>
-          Couldn't download the update. Check your connection and try again.
-        </p>
+        <FieldError>Couldn't download the update. Check your connection and try again.</FieldError>
       )}
     </div>
   )
