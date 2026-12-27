@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CUSTOM_MCP_SOURCE_PREFIX } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 
 /** A requested personal Search connection; authority always comes from the current session. */
@@ -18,7 +18,7 @@ export const searchConnectionTargetSchema = z
     ({ connectorType, optionId, savedProviderId }) =>
       [
         /** A custom source has one way to connect, so its key says everything. */
-        connectorType.startsWith(CUSTOM_MCP_SOURCE_PREFIX),
+        isCustomMcpKey(connectorType),
         Boolean(optionId),
         Boolean(savedProviderId),
       ].filter(Boolean).length === 1,

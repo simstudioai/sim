@@ -1,6 +1,6 @@
 import type { AssistantActionsResponse } from '@/lib/api/contracts/assistant-actions'
 import { getCustomSourceIcon } from '@/lib/credential-groups/custom-source-icon'
-import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
 import { humanizeDisplayIdentifier } from '@/lib/mothership/tools/display'
 import { getToolMetadata } from '@/tools/metadata'
@@ -32,7 +32,7 @@ const VALUE_LABELS: Record<string, Map<string, string>> = {
  * source's tool does not say: its calls carry a receipt when one exists.
  */
 export function assistantActionEffect(toolId: string): 'read' | 'write' | 'unknown' | null {
-  if (isCustomMcpToolId(toolId)) return 'unknown'
+  if (isCustomMcpKey(toolId)) return 'unknown'
   const metadata = getToolMetadata(toolId)
   return metadata?.assistant ? (metadata.effect ?? 'unknown') : null
 }

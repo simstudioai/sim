@@ -91,7 +91,8 @@ export const principal: SessionPrincipal = {
 }
 /** Permission read/update input scoped to the owner's primary Gmail account. */
 export const input = { organizationId, credentialId }
-const delegated: OrganizationDelegatedPrincipal = {
+/** The same person acting through Copilot in the fixture chat. */
+export const delegated: OrganizationDelegatedPrincipal = {
   kind: 'organization_delegated',
   serviceId: 'copilot',
   subjectUserId: ownerId,

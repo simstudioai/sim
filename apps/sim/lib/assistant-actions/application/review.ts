@@ -114,10 +114,10 @@ export const listOrganizationAssistantActions = defineAuthorizedOrganizationUseC
           toolId: record.executableName ?? record.toolName,
           name: assistantActionName(record),
           effect: binding.effect,
-          account: await loadAssistantActionAccount(
-            { ...context, credentialId: binding.credentialId },
-            record.executableName ?? ''
-          ),
+          account: await loadAssistantActionAccount({
+            ...context,
+            credentialId: binding.credentialId,
+          }),
           proposalVersion: assistantProposalVersion(record),
           fields: assistantReviewFields(record),
         }

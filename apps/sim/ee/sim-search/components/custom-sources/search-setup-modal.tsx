@@ -46,7 +46,7 @@ function parseSetup(text: string) {
   return { problem: [issue?.path.join('.'), issue?.message].filter(Boolean).join(': ') }
 }
 
-/** The setup itself, for an admin who would rather write it than ask for it in a chat. */
+/** The setup itself, for an admin to write or change. */
 export function SearchSetupModal({
   organizationId,
   sourceId,

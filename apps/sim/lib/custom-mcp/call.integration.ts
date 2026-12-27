@@ -445,7 +445,7 @@ describe('calls to a custom source', () => {
       'the person blocked the tool, even in Search',
       () => setTool(readTool, 'block'),
       () => run(readTool.name, { surface: 'search' }),
-      'This tool is blocked.',
+      'This tool is blocked in your account permissions.',
     ],
     [
       'an admin turned off a tool the person allowed',

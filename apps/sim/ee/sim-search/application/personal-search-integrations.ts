@@ -6,6 +6,7 @@ import { loadAssistantIntegrationTools } from '@/lib/assistant-actions/catalog'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   findCredentialGroupProviderFromProviderId,
   getCredentialGroupProviderId,
@@ -58,7 +59,9 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
       listOrganizationSearchApprovals(context.organizationId),
       loadAssistantIntegrationTools({ organizationId: context.organizationId, userId }),
       listCredentialProviderCatalog(principal, context),
-      listCustomSources(context.organizationId, userId),
+      !input.connectorType || isCustomMcpKey(input.connectorType)
+        ? listCustomSources(context.organizationId, userId)
+        : [],
     ])
     const accounts = group
       ? await listViewerOrganizationAccounts({

@@ -118,7 +118,7 @@ export function useUploadCustomSourceIcon(organizationId: string, sourceId: stri
         file,
       })
     },
-    onSettled: () => refreshCustomSources(queryClient, organizationId),
+    onSuccess: () => refreshCustomSources(queryClient, organizationId),
   })
 }
 
@@ -127,7 +127,7 @@ export function useRemoveCustomSourceIcon(organizationId: string, sourceId: stri
   return useMutation({
     mutationFn: () =>
       requestJson(removeCustomSourceIconContract, { params: { id: organizationId, sourceId } }),
-    onSettled: () => refreshCustomSources(queryClient, organizationId),
+    onSuccess: () => refreshCustomSources(queryClient, organizationId),
   })
 }
 

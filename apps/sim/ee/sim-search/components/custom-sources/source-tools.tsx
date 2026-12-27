@@ -10,6 +10,7 @@ import type {
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { useSortCustomSourceTools } from '@/ee/sim-search/hooks/custom-sources'
 
 type ToolDecisions = SortCustomSourceToolsBody['tools']
@@ -71,7 +72,7 @@ interface CustomSourceToolsProps {
 /** The server's tools: the ones that are off, then the ones in use, by what they can do. */
 export function CustomSourceTools({ organizationId, sourceId, tools }: CustomSourceToolsProps) {
   const sort = useSortCustomSourceTools(organizationId, sourceId)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useSettingsSearch()
   const query = search.trim().toLowerCase()
   const off = tools.filter(isListed).filter((tool) => tool.effect === null)
   const save = (decisions: ToolDecisions) =>

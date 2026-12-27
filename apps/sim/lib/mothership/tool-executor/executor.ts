@@ -7,7 +7,7 @@ import { observeContentDelivery } from '@/lib/core/application'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
-import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import { isNonIntegrationTool } from '@/lib/integrations/tool-catalog'
 import { executeCopilotAssistantAction } from '@/lib/mothership/application/assistant-actions'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
@@ -251,7 +251,7 @@ async function executeGatedTool(
 ): Promise<ToolExecutionResult> {
   const usesHeadlessClientFallback = isClientExecuted(toolId) && hasHandler(toolId)
   return withResourceOutboundScope(context, async () => {
-    if (isCustomMcpToolId(toolId)) return executeCustomMcpTool(toolId, params, context)
+    if (isCustomMcpKey(toolId)) return executeCustomMcpTool(toolId, params, context)
     const canUseRegisteredHandler =
       hasHandler(toolId) &&
       (!isKnownTool(toolId) || isSimExecuted(toolId) || usesHeadlessClientFallback)

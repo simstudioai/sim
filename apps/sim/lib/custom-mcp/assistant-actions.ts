@@ -6,7 +6,11 @@ import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { parseCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
 import { listUsableCustomMcpAccounts } from '@/lib/custom-mcp/account'
-import { customMcpDefinitionHash, resolveCustomMcpToolPolicy } from '@/lib/custom-mcp/tool-policy'
+import {
+  customMcpArgumentsHash,
+  type CustomMcpCallBinding,
+  decideCustomMcpTool,
+} from '@/lib/custom-mcp/call'
 import { loadCustomMcpToolSettings } from '@/lib/custom-mcp/tool-settings'
 import type { DbOrTx } from '@/lib/db/types'
 import { validateToolArguments } from '@/lib/mcp/application/execute-tool'
@@ -53,23 +57,40 @@ export async function resolveCustomMcpActionPolicy(
     )
   const { decision, current } = tool
   const permissions = await loadAssistantToolPermissions(scope, executor)
-  const policy = resolveCustomMcpToolPolicy(decision, current, permissions.overrides[toolId])
-  if (policy === 'block')
-    throw new OrchestrationError('forbidden', 'This tool is blocked in your account permissions.')
+  const { binding, policy } = decideCustomMcpTool({
+    connection: { credentialId: scope.credentialId, ...settings.connection },
+    tool: decision,
+    current,
+    override: permissions.overrides[toolId],
+    approvalRequired: !settings.canAutoApprove,
+    args,
+  })
   validateToolArguments({ inputSchema: { type: 'object', ...current.inputSchema } }, args)
-  const { serverId, oauthConfigVersion, grantedAt } = settings.connection
+  const { credentialId, serverId, oauthConfigVersion, grantedAt, definitionHash } = binding
   return {
     binding: {
-      credentialId: scope.credentialId,
-      operationVersion: decision.revision,
-      effect: decision.effect,
-      customMcp: {
-        serverId,
-        oauthConfigVersion,
-        grantedAt,
-        definitionHash: customMcpDefinitionHash(current),
-      },
+      credentialId,
+      operationVersion: binding.toolRevision,
+      effect: binding.effect,
+      customMcp: { serverId, oauthConfigVersion, grantedAt, definitionHash },
     },
-    policy: policy === 'allow' && !settings.canAutoApprove ? 'ask' : policy,
+    policy,
+  }
+}
+
+/** The approval an admitted call was given, from its record and the arguments it runs with. */
+export function approvedCustomMcpBinding(
+  { credentialId, effect, operationVersion, customMcp }: AssistantActionBinding,
+  toolName: string,
+  args: Record<string, unknown>
+): CustomMcpCallBinding {
+  if (!customMcp) throw new Error('A custom source call was admitted without its binding')
+  return {
+    ...customMcp,
+    credentialId,
+    effect,
+    toolName,
+    toolRevision: operationVersion,
+    argumentsHash: customMcpArgumentsHash(args),
   }
 }

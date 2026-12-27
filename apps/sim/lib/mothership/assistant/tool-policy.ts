@@ -1,5 +1,5 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
 import { getToolMetadata, type ToolMetadata } from '@/tools/metadata'
 
@@ -41,7 +41,7 @@ export function isAssistantIntegrationTool(tool: ToolMetadata | undefined): bool
 
 /** Whether Assistant may call this on the person's own account: a built-in or a custom source tool. */
 export function isAssistantActionTool(toolId: string): boolean {
-  return isCustomMcpToolId(toolId) || isAssistantIntegrationTool(getToolMetadata(toolId))
+  return isCustomMcpKey(toolId) || isAssistantIntegrationTool(getToolMetadata(toolId))
 }
 
 export function isAssistantIntegrationParameter(tool: ToolMetadata, name: string): boolean {

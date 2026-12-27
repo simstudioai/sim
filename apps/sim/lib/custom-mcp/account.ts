@@ -202,8 +202,7 @@ export async function listSearchableCustomMcpAccounts(organizationId: string, us
 export async function listUsableCustomMcpAccounts(
   organizationId: string,
   userId: string,
-  sourceId?: string,
-  executor: DbOrTx = db
+  sourceId?: string
 ) {
   const accounts = await ownAccounts(
     { organizationId, userId },
@@ -212,7 +211,7 @@ export async function listUsableCustomMcpAccounts(
       eq(organizationSearchIntegration.approved, true),
       sourceId ? eq(organizationMcpSource.id, sourceId) : undefined
     ),
-    executor
+    db
   )
   return accounts.filter((account) => account.sourceOn && account.connected)
 }

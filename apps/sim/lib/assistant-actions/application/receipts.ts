@@ -11,7 +11,7 @@ import {
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import { TERMINAL_RUN_STATUSES } from '@/lib/mothership/async-runs/repository'
 import {
   requireOwnedChatReadable,
@@ -95,20 +95,14 @@ export const listOrganizationAssistantActionReceipts = defineAuthorizedOrganizat
       .orderBy(asc(copilotAsyncToolCalls.persistSeq))
       .limit(33)
     const page = records.slice(0, 32)
-    /** Each credential belongs to one kind of account, so any of its calls says which. */
-    const toolByCredential = new Map(
-      page.flatMap(({ binding, executableName }) =>
-        binding ? [[binding.credentialId, executableName ?? ''] as const] : []
-      )
+    const credentialIds = new Set(
+      page.flatMap(({ binding }) => (binding ? [binding.credentialId] : []))
     )
     const accounts = new Map(
       await Promise.all(
-        [...toolByCredential].map(
-          async ([credentialId, toolId]) =>
-            [
-              credentialId,
-              await loadAssistantActionAccount({ ...context, credentialId }, toolId),
-            ] as const
+        [...credentialIds].map(
+          async (credentialId) =>
+            [credentialId, await loadAssistantActionAccount({ ...context, credentialId })] as const
         )
       )
     )
@@ -119,7 +113,7 @@ export const listOrganizationAssistantActionReceipts = defineAuthorizedOrganizat
       const toolId = record.executableName ?? record.toolName
       const tool = getToolMetadata(toolId)
       const detailsAvailable =
-        isCustomMcpToolId(toolId) ||
+        isCustomMcpKey(toolId) ||
         Boolean(tool?.assistant && tool.assistant.version === record.binding.operationVersion)
       const running =
         !record.settledAt &&

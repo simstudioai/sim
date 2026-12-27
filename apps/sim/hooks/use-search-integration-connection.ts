@@ -1,11 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { useQueryClient } from '@tanstack/react-query'
 import { getCustomSourceIcon } from '@/lib/credential-groups/custom-source-icon'
-import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES,
   credentialGroupOAuthCompletionChannel,
@@ -240,19 +240,15 @@ export function useSearchIntegrationConnection({
   const service = isCredentialGroupProvider(target.provider)
     ? getCredentialGroupProviderService(target.provider)
     : getServiceConfigByProviderId(target.provider)
-  const custom = isCustomMcpToolId(target.connectorType)
+  const custom = isCustomMcpKey(target.connectorType)
     ? [...(query.data?.connections ?? []), ...(query.data?.available ?? [])].at(0)
     : undefined
   const name =
     connector?.meta.name ??
     service?.name ??
     custom?.name ??
-    (isCustomMcpToolId(target.connectorType) ? 'source' : target.provider)
-  const customIconUrl = custom?.iconUrl
-  const customIcon = useMemo(
-    () => (custom ? getCustomSourceIcon(customIconUrl) : undefined),
-    [Boolean(custom), customIconUrl]
-  )
+    (isCustomMcpKey(target.connectorType) ? 'source' : target.provider)
+  const customIcon = custom && getCustomSourceIcon(custom.iconUrl)
   const action = target.credentialId ? 'Reconnect' : 'Connect'
   return {
     savedConnection:

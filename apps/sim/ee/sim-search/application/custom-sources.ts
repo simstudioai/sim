@@ -5,15 +5,9 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { evictReconfiguredMcpServers } from '@/lib/credential-groups/application/configure-organization-mcp'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
-import {
-  loadCustomMcpRuntimeCredential,
-  ManagedMcpCredentialError,
-  saveManagedMcpToolSnapshot,
-} from '@/lib/credentials/managed-mcp'
+import { ManagedMcpCredentialError } from '@/lib/credentials/managed-mcp'
+import { createCustomMcpConnection } from '@/lib/custom-mcp/connection'
 import { knowledgeDelegationPolicy } from '@/lib/knowledge/application/authorization'
-import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
-import { mcpService } from '@/lib/mcp/service'
-import { toManagedMcpToolSnapshots } from '@/lib/mcp/tool-snapshot'
 import {
   createCustomSource,
   type CustomSourceConnectionInput,
@@ -207,35 +201,14 @@ export const refreshOrganizationCustomSourceTools = defineOrganizationAccountsUs
     const { organizationId, userId } = context
     await loadCustomSource(organizationId, input.sourceId)
     const account = await requireOwnAccount(organizationId, userId, input.sourceId)
+    const connection = createCustomMcpConnection({
+      organizationId,
+      userId,
+      credentialId: account.credentialId,
+      signInChanged: () => new Error('The connection changed while its tools were listed'),
+    })
     try {
-      const runtime = await loadCustomMcpRuntimeCredential({
-        credentialId: account.credentialId,
-        organizationId,
-        userId,
-      })
-      const tools = await mcpService.discoverManagedMcpTools(
-        runtime.mcpServerId,
-        runtime.scope,
-        {
-          credentialId: runtime.credentialId,
-          loadProvider: async () =>
-            createManagedMcpAuthProvider(
-              await loadCustomMcpRuntimeCredential({
-                credentialId: runtime.credentialId,
-                organizationId,
-                userId,
-              })
-            ),
-        },
-        undefined,
-        { requireComplete: true }
-      )
-      await saveManagedMcpToolSnapshot(
-        runtime.credentialId,
-        toManagedMcpToolSnapshots(tools),
-        runtime.oauthConfigVersion,
-        runtime.grantedAt
-      )
+      await connection.refreshTools()
     } catch (error) {
       if (error instanceof ManagedMcpCredentialError && error.statusCode !== 500)
         throw new OrchestrationError('validation', 'Reconnect your account and try again', {
@@ -244,6 +217,8 @@ export const refreshOrganizationCustomSourceTools = defineOrganizationAccountsUs
       throw new OrchestrationError('unavailable', "The server didn't list its tools. Try again.", {
         cause: error,
       })
+    } finally {
+      await connection.close()
     }
     return { success: true as const }
   },

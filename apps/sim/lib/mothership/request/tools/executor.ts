@@ -13,7 +13,7 @@ import { resolveAssistantActionBinding } from '@/lib/assistant-actions/binding'
 import { withAssistantActionExecution } from '@/lib/assistant-actions/execution-scope'
 import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
-import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import { executeCopilotAssistantAction } from '@/lib/mothership/application/assistant-actions'
 import { isAssistantActionTool } from '@/lib/mothership/assistant/tool-policy'
 import { AsyncToolCallOwnershipError } from '@/lib/mothership/async-runs/errors'
@@ -207,7 +207,7 @@ const LONG_RUNNING_TOOL_IDS: ReadonlySet<string> = new Set([
 
 export function toolWatchdogTimeoutMs(toolName: string | undefined): number {
   return toolName &&
-    (LONG_RUNNING_TOOL_IDS.has(toolName) || isMcpTool(toolName) || isCustomMcpToolId(toolName))
+    (LONG_RUNNING_TOOL_IDS.has(toolName) || isMcpTool(toolName) || isCustomMcpKey(toolName))
     ? TOOL_WATCHDOG_LONG_RUNNING_MS
     : TOOL_WATCHDOG_DEFAULT_MS
 }
@@ -446,15 +446,9 @@ async function resolveCustomMcpBinding(
   execContext: ExecutionContext
 ): Promise<AssistantActionBinding> {
   const recorded = await getAsyncToolCall(toolCall.id)
-  const unavailable = new OrchestrationError(
-    'forbidden',
-    recorded?.error ?? 'This call is not available here.'
-  )
-  if (recorded) {
-    if (!recorded.assistantAction) throw unavailable
-    return recorded.assistantAction
-  }
-  if (!context.runId) throw unavailable
+  if (recorded?.assistantAction) return recorded.assistantAction
+  if (recorded || !context.runId)
+    throw new OrchestrationError('forbidden', recorded?.error ?? 'This call is not available here.')
   const { binding } = await executeCopilotAssistantAction(
     { ...execContext, toolCallId: toolCall.id },
     prepareOrganizationAssistantAction,
@@ -888,7 +882,7 @@ async function executeToolAndReportInner(
     isAssistantActionTool(executableName)
   ) {
     try {
-      assistantAction = isCustomMcpToolId(executableName)
+      assistantAction = isCustomMcpKey(executableName)
         ? await resolveCustomMcpBinding(toolCall, context, execContext)
         : resolveAssistantActionBinding(executableName, executionCall.params)
     } catch (error) {

@@ -21,7 +21,7 @@ import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
-import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   requireCustomMcpCredentialId,
   resolveCustomMcpActionPolicy,
@@ -110,7 +110,7 @@ export async function assistantActionCredentialId(
   context: Pick<AssistantToolPermissionScope, 'organizationId' | 'userId'>,
   input: { toolId: string; args: Record<string, unknown> }
 ) {
-  return isCustomMcpToolId(input.toolId)
+  return isCustomMcpKey(input.toolId)
     ? requireCustomMcpCredentialId(context, input.toolId)
     : resolveAssistantActionBinding(input.toolId, input.args).credentialId
 }
@@ -120,7 +120,7 @@ export async function resolveAssistantActionPolicy(
   input: { toolId: string; args: Record<string, unknown> },
   executor: DbOrTx = db
 ) {
-  if (isCustomMcpToolId(input.toolId)) return resolveCustomMcpActionPolicy(scope, input, executor)
+  if (isCustomMcpKey(input.toolId)) return resolveCustomMcpActionPolicy(scope, input, executor)
   const binding = resolveAssistantActionBinding(input.toolId, input.args)
   const { account, tools, canAutoApprove } = await loadAssistantAccountPolicyContext(
     scope,

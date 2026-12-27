@@ -1,13 +1,15 @@
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { startOrganizationAccountConnection } from '@/lib/credential-groups/application/organization-accounts'
-import { customMcpSourceKey } from '@/lib/custom-mcp/tool-policy'
+import {
+  CUSTOM_MCP_SOURCE_PREFIX,
+  isCustomMcpKey,
+} from '@/lib/credential-groups/managed-mcp-connectors'
 import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/authorized-knowledge-use-case'
 import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { resolvePersonalSearchConnection } from '@/ee/sim-search/application/personal-search-integrations'
-import { listCustomSources } from '@/ee/sim-search/lib/custom-sources/store'
+import { loadCustomSource } from '@/ee/sim-search/lib/custom-sources/store'
 
 interface ConnectPersonalSearchIntegrationInput {
   organizationId: string
@@ -15,14 +17,10 @@ interface ConnectPersonalSearchIntegrationInput {
   oauthCompletionId: string
 }
 
-async function customSourceMethod(
-  { organizationId, userId }: { organizationId: string; userId: string },
-  connectorType: string
-) {
-  const source = (await listCustomSources(organizationId, userId)).find(
-    ({ sourceId }) => customMcpSourceKey(sourceId) === connectorType
-  )
-  return source && { mcpServerId: source.serverId }
+async function customSourceMethod(organizationId: string, connectorType: string) {
+  if (!isCustomMcpKey(connectorType)) return undefined
+  const sourceId = connectorType.slice(CUSTOM_MCP_SOURCE_PREFIX.length)
+  return { mcpServerId: (await loadCustomSource(organizationId, sourceId)).serverId }
 }
 
 /** A user click validates the requested control before starting the ordinary source enrollment. */
@@ -34,13 +32,7 @@ export const connectPersonalSearchIntegration = defineAuthorizedKnowledgeUseCase
     const { target } = await resolvePersonalSearchConnection.execute({ principal, input })
     const method = target.optionId
       ? { optionId: target.optionId }
-      : await customSourceMethod(
-          {
-            organizationId: context.organizationId,
-            userId: requirePrincipalSubjectUserId(principal),
-          },
-          target.connectorType
-        )
+      : await customSourceMethod(context.organizationId, target.connectorType)
     if (!method)
       throw new OrchestrationError(
         'validation',

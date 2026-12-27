@@ -3,7 +3,10 @@ import type { ManagedMcpToolSnapshot } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { sortObjectKeysDeep } from '@sim/utils/object'
 import { loadAssistantToolPermissions } from '@/lib/assistant-actions/tool-permissions'
-import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types'
+import type {
+  AssistantToolPermissions,
+  AssistantToolPermissionScope,
+} from '@/lib/assistant-actions/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { loadCustomMcpAccount, loadSortedCustomMcpTools } from '@/lib/custom-mcp/account'
@@ -12,6 +15,7 @@ import {
   customMcpToolKey,
   needsNewDecision,
   resolveCustomMcpToolPolicy,
+  type SortedCustomMcpTool,
 } from '@/lib/custom-mcp/tool-policy'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 
@@ -41,6 +45,43 @@ export interface CustomMcpCallBinding {
 
 export function customMcpArgumentsHash(args: Record<string, unknown>) {
   return sha256Hex(JSON.stringify(sortObjectKeysDeep(args)))
+}
+
+interface CustomMcpToolCheck {
+  connection: Pick<
+    CustomMcpCallBinding,
+    'credentialId' | 'serverId' | 'oauthConfigVersion' | 'grantedAt'
+  >
+  tool: SortedCustomMcpTool
+  current: ManagedMcpToolSnapshot
+  override: AssistantToolPermissions['overrides'][string] | undefined
+  /** The organization does not let this person allow tools without being asked. */
+  approvalRequired: boolean
+  args: Record<string, unknown>
+}
+
+/** What an added tool may do for the person, and everything an approval of this call covers. */
+export function decideCustomMcpTool({
+  connection,
+  tool,
+  current,
+  override,
+  approvalRequired,
+  args,
+}: CustomMcpToolCheck): { binding: CustomMcpCallBinding; policy: 'allow' | 'ask' } {
+  const saved = resolveCustomMcpToolPolicy(tool, current, override)
+  if (saved === 'block') throw refuse('This tool is blocked in your account permissions.')
+  return {
+    binding: {
+      ...connection,
+      toolName: tool.name,
+      effect: tool.effect,
+      toolRevision: tool.revision,
+      definitionHash: customMcpDefinitionHash(current),
+      argumentsHash: customMcpArgumentsHash(args),
+    },
+    policy: saved === 'allow' && approvalRequired ? 'ask' : saved,
+  }
 }
 
 const refuse = (message: string) => new OrchestrationError('forbidden', message)
@@ -79,24 +120,19 @@ async function checkCustomMcpCall(call: CustomMcpCall, tools: readonly ManagedMc
   const tool = sorted.get(call.toolName)
   if (!tool || needsNewDecision(tool, current)) throw refuse('An admin has not added this tool.')
 
-  const saved = resolveCustomMcpToolPolicy(
+  const { binding, policy } = decideCustomMcpTool({
+    connection: {
+      credentialId: account.credentialId,
+      serverId: account.serverId,
+      oauthConfigVersion: account.oauthConfigVersion,
+      grantedAt: account.grantedAt?.toISOString() ?? null,
+    },
     tool,
     current,
-    permissions.overrides[customMcpToolKey(account.sourceId, tool.name)]
-  )
-  if (saved === 'block') throw refuse('This tool is blocked.')
-  const binding: CustomMcpCallBinding = {
-    credentialId: account.credentialId,
-    serverId: account.serverId,
-    oauthConfigVersion: account.oauthConfigVersion,
-    grantedAt: account.grantedAt?.toISOString() ?? null,
-    toolName: tool.name,
-    effect: tool.effect,
-    toolRevision: tool.revision,
-    definitionHash: customMcpDefinitionHash(current),
-    argumentsHash: customMcpArgumentsHash(call.args),
-  }
-  const policy = saved === 'allow' && approvalRequired ? 'ask' : saved
+    override: permissions.overrides[customMcpToolKey(account.sourceId, tool.name)],
+    approvalRequired,
+    args: call.args,
+  })
   if (call.surface === 'setup_call' && policy === 'ask')
     throw refuse('You set this tool to ask first, so it cannot be called while setting up Search.')
   if (call.surface !== 'assistant' && call.surface !== 'unattended') {

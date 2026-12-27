@@ -13,7 +13,7 @@ import { stripVersionSuffix } from '@sim/utils/string'
 import { defineWorkspaceOperation } from '@/lib/core/application'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { CUSTOM_MCP_SOURCE_PREFIX } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   getAccessibleOAuthCredentials,
   getEnrolledManagedOAuthCredentials,
@@ -344,9 +344,7 @@ const catalogUseCase = defineAuthorizedChatUseCase({
       ).workspaceId
     }
     const mcpOnly = input.toolId?.startsWith('mcp-') || input.service?.startsWith('mcp:')
-    const customOnly =
-      input.toolId?.startsWith(CUSTOM_MCP_SOURCE_PREFIX) ||
-      input.service?.startsWith(CUSTOM_MCP_SOURCE_PREFIX)
+    const customOnly = isCustomMcpKey(input.toolId ?? '') || isCustomMcpKey(input.service ?? '')
     const [builtIn, connected, custom]: [ToolSchema[], string[], ToolSchema[]] = await Promise.all([
       mcpOnly || customOnly
         ? []
@@ -368,6 +366,7 @@ const catalogUseCase = defineAuthorizedChatUseCase({
             organizationId: context.organizationId,
             userId: context.userId,
             toolId: input.toolId,
+            service: input.service,
           })
         : [],
     ])

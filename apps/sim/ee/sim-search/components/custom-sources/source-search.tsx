@@ -1,12 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipInput, toast } from '@sim/emcn'
+import { Chip, ChipConfirmModal, ChipInput, OverflowText, toast } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
-import { useRouter } from 'next/navigation'
 import type { CustomSearchState, CustomSearchTrial } from '@/lib/api/contracts/custom-search-setup'
-import { MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
-import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import {
@@ -36,8 +33,7 @@ interface CustomSourceSearchProps {
 
 /** Whether Search can use this source, and where an admin sets that up, tries it or stops it. */
 export function CustomSourceSearch({ source, blockedReason }: CustomSourceSearchProps) {
-  const { organization, canBuild } = useOrganizationContext()
-  const router = useRouter()
+  const { organization } = useOrganizationContext()
   const query = useCustomSourceSearch(organization.id, source.sourceId)
   const remove = useRemoveCustomSourceSearch(organization.id, source.sourceId)
   const [dialog, setDialog] = useState<'edit' | 'remove' | null>(null)
@@ -61,18 +57,6 @@ export function CustomSourceSearch({ source, blockedReason }: CustomSourceSearch
 
   const { state, brokenReason } = search
   const names = search.setup?.recordTypes.map((type) => type.name) ?? []
-  /** Sim works the setup out in a chat, where the admin sees what it finds and approves the save. */
-  const ask = (message: string) => {
-    if (
-      MothershipHandoffStorage.store(
-        { message, requestMode: 'agent' },
-        { organizationId: organization.id }
-      )
-    )
-      router.push(organizationRoutes(organization.id).home)
-    else toast.error('Could not open the chat. Allow this site to store data and try again.')
-  }
-
   return (
     <SettingsSection label='Search'>
       <div className='flex flex-col gap-4'>
@@ -84,48 +68,19 @@ export function CustomSourceSearch({ source, blockedReason }: CustomSourceSearch
                 ? `Needs fixing. ${BROKEN_REASONS[brokenReason]}`
                 : `Finds ${LIST_FORMAT.format(names)}`}
           </p>
-          <div className='flex shrink-0 items-center gap-2'>
-            {canBuild && state !== 'working' && (
-              <Chip
-                variant='primary'
-                disabled={blockedReason !== null}
-                onClick={() =>
-                  ask(
-                    state === 'broken'
-                      ? `Fix how Search uses the custom source "${source.name}". It stopped working.`
-                      : `Set up Search for the custom source "${source.name}".`
-                  )
-                }
-              >
-                {state === 'broken' ? 'Fix search' : 'Set up search'}
-              </Chip>
-            )}
-            <RowActionsMenu
-              label='Search actions'
-              actions={[
-                ...(canBuild && state === 'working'
-                  ? [
-                      {
-                        label: 'Change in chat',
-                        disabled: blockedReason !== null,
-                        onSelect: () =>
-                          ask(
-                            `Show me how Search uses the custom source "${source.name}", then ask what I want to change.`
-                          ),
-                      },
-                    ]
-                  : []),
-                {
-                  label: 'Edit details',
-                  disabled: blockedReason !== null,
-                  onSelect: () => setDialog('edit'),
-                },
-                ...(state === 'none'
-                  ? []
-                  : [{ label: 'Remove from Search', onSelect: () => setDialog('remove') }]),
-              ]}
-            />
-          </div>
+          <RowActionsMenu
+            label='Search actions'
+            actions={[
+              {
+                label: 'Edit details',
+                disabled: blockedReason !== null,
+                onSelect: () => setDialog('edit'),
+              },
+              ...(state === 'none'
+                ? []
+                : [{ label: 'Remove from Search', onSelect: () => setDialog('remove') }]),
+            ]}
+          />
         </div>
         {blockedReason && <p className='text-caption text-[var(--text-muted)]'>{blockedReason}</p>}
         {state !== 'none' && !blockedReason && (
@@ -226,9 +181,9 @@ function TriedRecordType({ type }: TriedRecordTypeProps) {
           href={sample.url}
           target='_blank'
           rel='noopener noreferrer'
-          className='truncate text-sm text-[var(--text-body)] hover:underline'
+          className='min-w-0 text-sm text-[var(--text-body)] hover:underline'
         >
-          {sample.title}
+          <OverflowText label={sample.title} focusTarget='nearest-interactive' />
         </a>
       ))}
       {problem ? (

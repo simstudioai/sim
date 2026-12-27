@@ -157,7 +157,9 @@ function describeArgumentError(error: ErrorObject): string {
   return [error.instancePath, `${error.message ?? 'is invalid'}${extra}`].filter(Boolean).join(' ')
 }
 
-export function transformToolResult(result: McpToolResult): ExecuteMcpToolResult {
+export function transformToolResult(
+  result: McpToolResult
+): Exclude<ExecuteMcpToolResult, { checked: true }> {
   if (!result.isError) return { success: true, output: result }
   const firstContent = Array.isArray(result.content) ? result.content[0] : undefined
   const errorText =

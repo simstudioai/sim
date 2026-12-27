@@ -4,7 +4,7 @@ import { sortObjectKeysDeep, toRecord } from '@sim/utils/object'
 import { resolveAssistantActionBinding } from '@/lib/assistant-actions/binding'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
-  isCustomMcpToolId,
+  isCustomMcpKey,
   parseCustomMcpToolId,
 } from '@/lib/credential-groups/managed-mcp-connectors'
 import { isAssistantIntegrationParameter } from '@/lib/mothership/assistant/tool-policy'
@@ -36,7 +36,7 @@ export function applyAssistantReviewEdits(
   record: ActionRecord,
   edits: Record<string, string> = {}
 ): Record<string, unknown> {
-  if (isCustomMcpToolId(record.executableName ?? '')) {
+  if (isCustomMcpKey(record.executableName ?? '')) {
     if (Object.keys(edits).length > 0)
       throw new OrchestrationError('validation', 'This action cannot be edited in this review.')
     return toRecord(record.args)
@@ -78,7 +78,7 @@ export function assistantActionName(record: Pick<ActionRecord, 'executableName' 
 /** Every supplied non-authentication argument remains visible, even without a custom review label. */
 export function assistantReviewFields(record: Pick<ActionRecord, 'args' | 'executableName'>) {
   const args = toRecord(record.args)
-  if (isCustomMcpToolId(record.executableName ?? ''))
+  if (isCustomMcpKey(record.executableName ?? ''))
     return Object.entries(args).map(([name, value]) => ({
       name,
       label: name,

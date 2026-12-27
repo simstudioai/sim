@@ -37,7 +37,7 @@ function EditableTile({ iconUrl, pending, className, ...props }: EditableTilePro
       className={cn('group relative shrink-0 rounded-xl', className)}
     >
       <IntegrationTile blockType={CUSTOM_MCP_CONNECTOR_ID} icon={getCustomSourceIcon(iconUrl)} />
-      <span className='absolute -right-1.5 -bottom-1.5 flex size-[18px] items-center justify-center rounded-full border border-[var(--border-1)] bg-[var(--bg)] text-[var(--text-body)] transition-colors group-hover:bg-[var(--surface-5)] group-hover:text-[var(--text-primary)]'>
+      <span className='absolute -right-1.5 -bottom-1.5 flex size-[18px] items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)] text-[var(--text-body)] transition-colors group-hover:bg-[var(--surface-5)] group-hover:text-[var(--text-primary)]'>
         {pending ? <Loader className='size-[10px]' animate /> : <Pencil className='size-[10px]' />}
       </span>
     </button>

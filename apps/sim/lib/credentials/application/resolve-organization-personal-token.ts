@@ -9,7 +9,6 @@ import {
   isManagedCredentialGroupBindingLive,
   loadManagedCredentialGroupBinding,
 } from '@/lib/credential-groups/credentials'
-import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   CREDENTIAL_GROUP_PROVIDER_IDS,
   findCredentialGroupProviderFromProviderId,
@@ -17,6 +16,7 @@ import {
 } from '@/lib/credential-groups/providers'
 import { resolveManagedOAuthToken } from '@/lib/credentials/managed-oauth'
 import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/organization-managed'
+import { customMcpSourceKey } from '@/lib/custom-mcp/tool-policy'
 import { SEARCH_CONNECTORS } from '@/lib/knowledge/connectors/search-connectors'
 import {
   LIVE_SEARCH_SOURCE_TYPES,
@@ -166,7 +166,7 @@ export const prepareOrganizationPersonalConnection = {
         )
     const { listPersonalSearchIntegrations } =
       await import('@/ee/sim-search/application/personal-search-integrations')
-    const list = (connectorType?: string) =>
+    const list = (connectorType: string | undefined) =>
       listPersonalSearchIntegrations.execute({
         principal,
         input: { organizationId: context.organizationId, connectorType },
@@ -190,20 +190,22 @@ export const prepareOrganizationPersonalConnection = {
         }
     }
     /** A custom source may be named after a built-in one the organization does not use. */
-    const inventory = await list()
-    const custom = [
-      ...inventory.available,
-      ...inventory.connections.flatMap(({ name, accounts }) =>
-        accounts.flatMap(({ action }) => (action ? [{ name, target: action }] : []))
-      ),
-    ].find(
-      ({ name, target }) =>
-        isCustomMcpToolId(target.connectorType) &&
-        [name, target.connectorType].some((value) => value.toLowerCase().trim() === requested) &&
-        (!input.credentialId || target.credentialId === input.credentialId)
+    const { listCustomSources } = await import('@/ee/sim-search/lib/custom-sources/store')
+    const source = (await listCustomSources(context.organizationId, context.userId)).find(
+      ({ sourceId, name, status }) =>
+        status === 'on' &&
+        [name, customMcpSourceKey(sourceId)].some(
+          (value) => value.toLowerCase().trim() === requested
+        )
     )
-    if (custom)
-      return { provider: custom.name, providerId: custom.target.provider, target: custom.target }
+    if (source) {
+      const { available, connections } = await list(customMcpSourceKey(source.sourceId))
+      const target = [
+        ...available.map((entry) => entry.target),
+        ...connections.flatMap(({ accounts }) => accounts.map(({ action }) => action)),
+      ].find((entry) => !input.credentialId || entry?.credentialId === input.credentialId)
+      if (target) return { provider: source.name, providerId: target.provider, target }
+    }
     throw new OrchestrationError(
       'validation',
       provider || saved

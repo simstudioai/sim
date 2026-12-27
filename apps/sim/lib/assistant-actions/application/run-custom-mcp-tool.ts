@@ -10,11 +10,8 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { parseCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
 import { ManagedMcpCredentialError } from '@/lib/credentials/managed-mcp'
-import {
-  customMcpArgumentsHash,
-  type CustomMcpCallBinding,
-  runCustomMcpCall,
-} from '@/lib/custom-mcp/call'
+import { approvedCustomMcpBinding } from '@/lib/custom-mcp/assistant-actions'
+import { runCustomMcpCall } from '@/lib/custom-mcp/call'
 import { createCustomMcpConnection } from '@/lib/custom-mcp/connection'
 import {
   mcpToolAudit,
@@ -36,22 +33,6 @@ interface RunCustomMcpToolInput {
 
 type RunCustomMcpToolResult =
   { success: true; output: unknown } | { success: false; error: string; output?: unknown }
-
-function approvedBinding(
-  { credentialId, effect, operationVersion, customMcp }: AssistantActionBinding,
-  toolName: string,
-  args: Record<string, unknown>
-): CustomMcpCallBinding {
-  if (!customMcp) throw new Error('A custom source call was admitted without its binding')
-  return {
-    ...customMcp,
-    credentialId,
-    effect,
-    toolName,
-    toolRevision: operationVersion,
-    argumentsHash: customMcpArgumentsHash(args),
-  }
-}
 
 function repeats(text: string, structured: unknown): boolean {
   try {
@@ -119,7 +100,7 @@ export const runCustomMcpTool = defineAuthorizedOrganizationUseCase({
           args,
           surface: 'assistant',
         },
-        approved: input.approved ? approvedBinding(binding, toolName, args) : undefined,
+        approved: input.approved ? approvedCustomMcpBinding(binding, toolName, args) : undefined,
         listTools: connection.refreshTools,
         async send(checked, current) {
           connection.requireSameSignIn(current)
@@ -160,8 +141,7 @@ export const runCustomMcpTool = defineAuthorizedOrganizationUseCase({
             'This tool changed, so it needs approval before it runs. Search for it again, then make the call again.',
         }
       const result = transformToolResult(outcome.result)
-      if (!result.success || 'checked' in result)
-        return { success: false, error: 'error' in result ? result.error : 'Tool execution failed' }
+      if (!result.success) return result
       return { success: true, output: withoutRepeatedText(result.output) }
     } catch (error) {
       if (sent && binding.effect === 'write' && !wasRejected(error, declaresOutput)) {

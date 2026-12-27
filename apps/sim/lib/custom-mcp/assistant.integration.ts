@@ -3,7 +3,6 @@
  * approval, its single run and its receipt. Only the source's own server is replaced.
  */
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
-import type { OrganizationDelegatedPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   auditLog,
@@ -28,6 +27,7 @@ import {
   assistantExecutionContext,
   chatId,
   decide,
+  delegated as delegate,
   deliver,
   enrollmentId,
   groupId,
@@ -140,18 +140,7 @@ const setSource = (approved: boolean) =>
         eq(organizationSearchIntegration.connectorType, sourceKey)
       )
     )
-const delegated = (audience: string): OrganizationDelegatedPrincipal => ({
-  kind: 'organization_delegated',
-  serviceId: 'copilot',
-  subjectUserId: ownerId,
-  userIsActing: true,
-  organizationId,
-  delegationId: generateId(),
-  audience,
-  issuedAt: new Date(),
-  expiresAt: new Date(Date.now() + 600_000),
-  resourceScope: { chatId },
-})
+const delegated = (audience: string) => ({ ...delegate, audience })
 async function setTool(toolId: string, policy: 'allow' | 'ask' | 'block') {
   const input = { organizationId, credentialId: mcpCredentialId }
   const { revision, toolsVersion } = await readOrganizationToolPermissions.execute({
@@ -283,6 +272,11 @@ describe('finding tools', () => {
       toolId: readId,
       inputSchema: readTool.inputSchema,
     })
+    await forgetList()
+    const open = vi.mocked(mcpService.openManagedMcpSession)
+    open.mockClear()
+    expect((await find({ service: 'slack' })).operations).toEqual([])
+    expect(open).not.toHaveBeenCalled()
     const byName = await find({ service: 'contracts' })
     expect(byName.operations.map(({ toolId }) => toolId).sort()).toEqual([readId, writeId])
     expect((await find({ toolId: writeId })).operations).toHaveLength(1)
@@ -294,16 +288,24 @@ describe('finding tools', () => {
     expect((await list(readId))[0]?.input_schema).toEqual(inputSchema)
   })
 
-  it('offers the last list when the server fails or does not answer', async () => {
-    remote.list = async () => {
-      throw new Error('Fixture server is down')
+  it.each(['fails', 'does not answer'] as const)(
+    'offers the last list when the server %s, and does not wait for it again',
+    async (outcome) => {
+      let lists = 0
+      remote.list = () => {
+        lists++
+        return outcome === 'fails'
+          ? Promise.reject(new Error('Fixture server is down'))
+          : new Promise(() => {})
+      }
+      if (outcome === 'does not answer')
+        vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+      expect(await listed()).toEqual([readId, writeId])
+      const before = lists
+      expect(await listed()).toEqual([readId, writeId])
+      expect(lists).toBe(before)
     }
-    expect(await listed()).toEqual([readId, writeId])
-
-    remote.list = () => new Promise(() => {})
-    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
-    expect(await listed()).toEqual([readId, writeId])
-  })
+  )
 })
 
 describe('running a tool', () => {

@@ -5,7 +5,7 @@ import { resolveAssistantActionBinding } from '@/lib/assistant-actions/binding'
 import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { withinDeadline } from '@/lib/core/utils/deadline'
-import { isCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import { ringDesktopInbox } from '@/lib/desktop/executor/doorbell'
 import { getRunDesktopDeviceId } from '@/lib/desktop/executor/repository'
 import { executeCopilotAssistantAction } from '@/lib/mothership/application/assistant-actions'
@@ -326,7 +326,7 @@ export async function prePersistClientExecutableToolCall(
   if (assistantOperation) {
     if (!context.runId || !execContext)
       throw new Error('Assistant actions require an active organization conversation.')
-    const customSourceCall = isCustomMcpToolId(data.execName ?? data.toolName)
+    const customSourceCall = isCustomMcpKey(data.execName ?? data.toolName)
     /**
      * A custom source's binding depends on the account and tool as they are now, so a call
      * delivered again keeps the one it was recorded with; claiming it compares the two.
