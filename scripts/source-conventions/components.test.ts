@@ -517,3 +517,66 @@ describe('auth-ui-alias', () => {
     expect(hits('apps/sim/app/unsubscribe/unsubscribe.tsx', source, 'auth-ui-alias')).toEqual([])
   })
 })
+
+describe('offline-pause', () => {
+  const source = [
+    'const { hasEditRole, editPausedReason } = useUserPermissionsContext()',
+    'const chip = <Chip disabled={Boolean(permissions.editPausedReason)} />',
+    'const menu = <Menu editPausedReason={reason} />',
+  ].join('\n')
+
+  it('flags the paused reason on HTTP surfaces, tests included', () => {
+    for (const file of [
+      'apps/sim/app/workspace/[workspaceId]/tables/tables.tsx',
+      'apps/sim/app/workspace/[workspaceId]/w/components/sidebar/sidebar.tsx',
+      'apps/sim/app/workspace/[workspaceId]/w/page.tsx',
+      'apps/sim/ee/workspace-forking/components/forks.test.tsx',
+    ]) {
+      expect(lines(file, source, 'offline-pause')).toEqual([1, 2, 3])
+    }
+  })
+
+  it('flags connection-aware canEdit/canAdmin reads off the permissions context', () => {
+    const reads = [
+      'const a = useUserPermissionsContext().canEdit',
+      'const { canEdit, hasEditRole } = useUserPermissionsContext()',
+      'const show = userPermissions.canAdmin',
+      'const perms = useUserPermissionsContext()',
+      'const b = perms.canEdit',
+      'const c = workspace.userPermissions?.canAdmin',
+      'const { canAdmin } = perms',
+    ].join('\n')
+    const file = 'apps/sim/app/workspace/[workspaceId]/tables/tables.tsx'
+    expect(lines(file, reads, 'offline-pause')).toEqual([1, 2, 3, 5, 6, 7])
+  })
+
+  it('leaves role flags, renamed role destructures, other objects and tests alone', () => {
+    const reads = [
+      'const { hasAdminRole: canAdmin, hasEditRole } = useUserPermissionsContext()',
+      'const ok = canAdmin && hasEditRole',
+      'const other = item.canEdit',
+      'const role = userPermissions.hasEditRole',
+    ].join('\n')
+    expect(
+      hits('apps/sim/app/workspace/[workspaceId]/tables/tables.tsx', reads, 'offline-pause')
+    ).toEqual([])
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/tables/tables.test.tsx',
+        'const a = userPermissions.canEdit',
+        'offline-pause'
+      )
+    ).toEqual([])
+  })
+
+  it('leaves the workflow editor and the permissions provider alone', () => {
+    for (const file of [
+      'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/panel.tsx',
+      'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/workflow.test.tsx',
+      'apps/sim/app/workspace/[workspaceId]/providers/workspace-permissions-provider.tsx',
+    ]) {
+      expect(hits(file, source, 'offline-pause')).toEqual([])
+      expect(hits(file, 'const a = userPermissions.canEdit', 'offline-pause')).toEqual([])
+    }
+  })
+})

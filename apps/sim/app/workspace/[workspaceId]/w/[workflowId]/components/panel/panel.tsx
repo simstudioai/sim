@@ -641,11 +641,10 @@ export const Panel = memo(function Panel() {
   }, [currentWorkflow, activeWorkflowId])
 
   /**
-   * An editor run sends the draft, which the server accepts only from someone who can edit, so
-   * the run controls show by role and pause, with a reason, while the connection is down.
+   * An editor run posts the on-screen draft over HTTP, which the server accepts only from someone
+   * who can edit, so the run controls show by role and never pause for the connection.
    */
   const canRun = userPermissions.hasEditRole
-  const runPausedReason = userPermissions.editPausedReason
   /** The test chat renders only for someone who can run, whatever its stored open state. */
   const hasCanvasOverlay = (canRun && isChatOpen) || isVariablesOpen
 
@@ -663,7 +662,7 @@ export const Panel = memo(function Panel() {
           if (!canRun) return
           if (isExecuting) {
             void cancelWorkflow()
-          } else if (!runPausedReason) {
+          } else {
             void runWorkflow()
           }
         },
@@ -790,8 +789,6 @@ export const Panel = memo(function Panel() {
                   mobileCompact
                   aria-label={isChatOpen ? 'Close test chat' : 'Open test chat'}
                   variant={isChatOpen ? 'active' : 'quiet'}
-                  disabled={!isChatOpen && Boolean(runPausedReason)}
-                  disabledReason={isChatOpen ? undefined : runPausedReason}
                   onClick={() => {
                     setIsChatOpen(!isChatOpen)
                     setIsMobilePanelOpen(false)
@@ -830,8 +827,7 @@ export const Panel = memo(function Panel() {
                   mobileCompact
                   variant='border-shadow'
                   onClick={isExecuting ? cancelWorkflow : () => runWorkflow()}
-                  disabled={!isExecuting && (isUsageGateLoading || Boolean(runPausedReason))}
-                  disabledReason={isExecuting ? undefined : runPausedReason}
+                  disabled={!isExecuting && isUsageGateLoading}
                   aria-label={isExecuting ? 'Stop' : 'Run'}
                   leftAdornment={
                     <span

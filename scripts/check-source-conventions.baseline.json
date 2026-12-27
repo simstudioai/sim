@@ -702,5 +702,6 @@
   "subview-key-literal": {},
   "blob-download": {},
   "legacy-field": {},
-  "auth-ui-alias": {}
+  "auth-ui-alias": {},
+  "offline-pause": {}
 }

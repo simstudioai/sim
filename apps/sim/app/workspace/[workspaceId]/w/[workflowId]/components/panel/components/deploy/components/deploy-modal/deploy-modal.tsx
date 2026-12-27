@@ -135,7 +135,7 @@ export function DeployModal({
   const [isCreateMcpServerOpen, setIsCreateMcpServerOpen] = useState(false)
   const [isApiInfoModalOpen, setIsApiInfoModalOpen] = useState(false)
   const userPermissions = useUserPermissionsContext()
-  const canManageWorkspaceKeys = userPermissions.canAdmin
+  const canManageWorkspaceKeys = userPermissions.hasAdminRole
   const { isCapabilityAllowed, isPublicApiDisabled } = usePermissionConfig()
   const visibleTabs = [
     { value: 'general', label: 'General' },
@@ -693,8 +693,7 @@ export function DeployModal({
             primaryAction={{
               label: 'Create MCP server',
               onClick: () => setIsCreateMcpServerOpen(true),
-              disabled: !userPermissions.canAdmin,
-              disabledReason: userPermissions.editPausedReason,
+              disabled: !userPermissions.hasAdminRole,
             }}
           />
         )}

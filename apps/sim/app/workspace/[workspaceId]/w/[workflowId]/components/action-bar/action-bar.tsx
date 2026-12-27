@@ -254,10 +254,12 @@ export const ActionBar = memo(
      * no bearing on stopping the whole run.
      */
     const canStopWorkflow = isWorkflowRunning
-    /** Set while the connection is down: every edit action stays shown, disabled with this reason. */
+    /**
+     * Set while the workflow connection is down: every edit action stays shown, disabled with
+     * this reason. Run posts over HTTP, so it never pauses.
+     */
     const pausedReason = userPermissions.editPausedReason
-    const canRunBlock =
-      !isWorkflowRunning && canRunFromBlock && !isLocked && !isParentLocked && !pausedReason
+    const canRunBlock = !isWorkflowRunning && canRunFromBlock && !isLocked && !isParentLocked
     const firstActionId: ActionId = isNoteBlock
       ? 'color'
       : !isInsideSubflow || isWorkflowRunning
@@ -445,7 +447,6 @@ export const ActionBar = memo(
               <Tooltip.Content>
                 {(() => {
                   if (isWorkflowRunning) return 'Stop'
-                  if (pausedReason) return pausedReason
                   if (isLocked || isParentLocked) return 'Block is locked'
                   if (!dependenciesSatisfied) return 'Run previous blocks first'
                   return 'Run'

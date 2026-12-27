@@ -1313,9 +1313,9 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       childIsDeployed={childIsDeployed}
       childNeedsRedeploy={childNeedsRedeploy}
       isDeploying={isDeploying}
-      canAdmin={userPermissions.canAdmin}
+      canAdmin={userPermissions.hasAdminRole}
       onDeployChild={() => {
-        if (childWorkflowId && !isDeploying && userPermissions.canAdmin) {
+        if (childWorkflowId && !isDeploying && userPermissions.hasAdminRole) {
           deployChildWorkflow({ workflowId: childWorkflowId })
         }
       }}

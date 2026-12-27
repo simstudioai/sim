@@ -64,6 +64,15 @@
  * - `destructive-item` (`emcn-components.md` "DropdownMenu"): a `DropdownMenuItem` whose text
  *   opens `Delete`/`Remove` without `variant='destructive'`, or a spread-free menu action object
  *   (`label` beside `onSelect`) reading so without `destructive` or `variant`.
+ * - `offline-pause` (`sim-styling.md` "Read-only"): any `editPausedReason` in `apps/sim` outside
+ *   the workflow editor (`w/[workflowId]/`) and the permissions provider that sets it. Only a write
+ *   sent over the realtime workflow connection pauses while that connection is down; everything
+ *   else saves over HTTP, so it gates on the role flags and never pauses. Tests are read too, so a
+ *   fixture can't keep the old behaviour alive. Outside the same allowlist, and outside tests, it
+ *   also flags reading the connection-aware `canEdit`/`canAdmin` from `useUserPermissionsContext()`:
+ *   `useUserPermissionsContext().canEdit`, `const { canEdit } = useUserPermissionsContext()`, or
+ *   `userPermissions.canEdit` (and any name bound to the hook's result). A renaming destructure of
+ *   a role flag (`{ hasAdminRole: canAdmin }`) is the role, not the connection, and is fine.
  */
 import {
   boundName,
@@ -118,6 +127,8 @@ const FIXES = {
     'Use the mark the detail line names: one per verb or place (`VERB_ICONS`/`NAME_ICONS` in scripts/source-conventions/components.ts; .claude/rules/sim-styling.md "One mark per verb"), or build the row with the `…/components/row-actions` builder.',
   'labelled-button':
     "A labelled action is a `Chip` (`size='sm'` for the 24px control, `leftIcon` for its mark, `edge='start'` to line a bare one up with the content edge); emcn `Button` outside the workflow canvas is the icon-only toolbar button (`size='icon'`, `'icon-sm'` or `iconPadding`, with `aria-label`) (.claude/rules/sim-styling.md \"The sanctioned forms\").",
+  'offline-pause':
+    'This control saves over HTTP, so it must not pause while the realtime workflow connection is down: gate it on the role alone (`hasEditRole`/`hasAdminRole` from `useUserPermissionsContext()`; `canEdit`/`canAdmin` there also turn false offline) and drop `editPausedReason`. Only edits sent through the workflow connection, inside `w/[workflowId]/`, pause (.claude/rules/sim-styling.md "Read-only").',
   'destructive-item':
     'Mark the Delete/Remove row destructive: `variant=\'destructive\'` on a `DropdownMenuItem`, `destructive: true` on a menu action (or build it with `deleteAction(fn, { label })` from `…/components/row-actions`), never a hand-coloured className (.claude/rules/emcn-components.md "DropdownMenu").',
 }
@@ -799,6 +810,85 @@ function findAuthUiAliases(file: string, program: Node): Violation[] {
   return violations
 }
 
+/**
+ * Where `editPausedReason` may be read: the workflow editor, whose writes go through the realtime
+ * workflow connection, and the provider and context that set it.
+ */
+const OFFLINE_PAUSE_MODULE =
+  /^apps\/sim\/app\/workspace\/\[workspaceId\]\/(?:w\/\[workflowId\]\/|providers\/workspace-permissions-(?:context|provider)\.tsx?$)/
+
+/** Each line naming `editPausedReason`, once. */
+function findOfflinePauses(file: string, program: Node): Violation[] {
+  const lines = new Set<number>()
+  walk(program, (node) => {
+    if (
+      (node.type === 'Identifier' || node.type === 'JSXIdentifier') &&
+      node.name === 'editPausedReason'
+    ) {
+      lines.add(lineOf(node))
+    }
+  })
+  return [...lines].map((line) => ({
+    rule: 'offline-pause',
+    file,
+    line,
+    detail: 'editPausedReason',
+  }))
+}
+
+/** The connection-aware flags `useUserPermissionsContext()` turns false while offline. */
+const CONNECTION_FLAGS = new Set(['canEdit', 'canAdmin'])
+
+function isPermissionsHookCall(node: Node | undefined): boolean {
+  if (!node || !isCallExpression(node)) return false
+  const callee = unwrap(node.callee as Node)
+  return callee?.type === 'Identifier' && callee.name === 'useUserPermissionsContext'
+}
+
+/**
+ * Reads of `canEdit`/`canAdmin` off the permissions context: a member read on the hook's call, on
+ * `userPermissions`, or on a name bound to the hook's result, and a destructure of the hook's
+ * result (or of such a name) that takes the flag under its own key.
+ */
+function findConnectionFlagReads(file: string, program: Node): Violation[] {
+  const holders = new Set(['userPermissions'])
+  const violations: Violation[] = []
+  const report = (node: Node, flag: string) =>
+    violations.push({ rule: 'offline-pause', file, line: lineOf(node), detail: flag })
+  walk(program, (node) => {
+    const id = node.id as Node | undefined
+    if (node.type === 'VariableDeclarator' && id?.type === 'Identifier') {
+      if (isPermissionsHookCall(unwrap(node.init as Node))) holders.add(id.name as string)
+    }
+  })
+  walk(program, (node) => {
+    if (node.type === 'VariableDeclarator' && (node.id as Node).type === 'ObjectPattern') {
+      const init = unwrap(node.init as Node)
+      const fromContext =
+        isPermissionsHookCall(init) ||
+        (init?.type === 'Identifier' && holders.has(init.name as string))
+      if (!fromContext) return
+      for (const property of (node.id as Node).properties as Node[]) {
+        const key = property.type === 'ObjectProperty' ? propertyKeyName(property) : undefined
+        if (key && CONNECTION_FLAGS.has(key)) report(property, key)
+      }
+      return
+    }
+    if (node.type !== 'MemberExpression' && node.type !== 'OptionalMemberExpression') return
+    if (node.computed) return
+    const flag = (node.property as Node).name as string | undefined
+    if (!flag || !CONNECTION_FLAGS.has(flag)) return
+    const object = unwrap(node.object as Node)
+    const readsContext =
+      isPermissionsHookCall(object) ||
+      (object?.type === 'Identifier' && holders.has(object.name as string)) ||
+      ((object?.type === 'MemberExpression' || object?.type === 'OptionalMemberExpression') &&
+        (object.property as Node).name === 'userPermissions')
+    if (readsContext) report(node, flag)
+  })
+  return violations
+}
+
 const CHECKS: Array<Check<ComponentsRule>> = [
   {
     // Components and hooks take too many declaration forms for a reliable text gate.
@@ -871,6 +961,20 @@ const CHECKS: Array<Check<ComponentsRule>> = [
   {
     wants: (f) => f.chrome && /\b(?:Delete|Remove)\b/.test(f.source),
     find: (f, program) => findDestructiveItems(f.path, program),
+  },
+  {
+    wants: (f) =>
+      f.inSim && !OFFLINE_PAUSE_MODULE.test(f.path) && f.source.includes('editPausedReason'),
+    find: (f, program) => findOfflinePauses(f.path, program),
+  },
+  {
+    wants: (f) =>
+      f.inSim &&
+      !f.test &&
+      !OFFLINE_PAUSE_MODULE.test(f.path) &&
+      /\bcan(?:Edit|Admin)\b/.test(f.source) &&
+      /useUserPermissionsContext|userPermissions/.test(f.source),
+    find: (f, program) => findConnectionFlagReads(f.path, program),
   },
 ]
 

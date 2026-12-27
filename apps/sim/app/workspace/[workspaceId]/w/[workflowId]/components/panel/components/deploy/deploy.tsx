@@ -20,7 +20,10 @@ import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 interface DeployProps {
   activeWorkflowId: string | null
   disabled?: boolean
-  /** Why deploying is paused for an admin while the connection is down. */
+  /**
+   * Why deploying is paused for an admin while the workflow connection is down: deploy publishes
+   * the saved draft, which is missing the edits that connection failed to save.
+   */
   pausedReason?: string
 }
 

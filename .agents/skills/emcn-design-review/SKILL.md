@@ -40,7 +40,7 @@ Check every list row against `sim-styling.md` → "Row actions":
 - a destructive menu item that is not last behind a rule, or that skips its confirm dialog
 - a copy action for a value the row already shows (Copy email, Copy name)
 - a `⋯` on a list header
-- a command shown disabled to a viewer whose role can never use it (it is hidden, read from `hasEditRole`/`hasAdminRole`, not the connection-aware `canEdit`; `disabled` is only for a temporary state such as locked, offline or pending, with a `disabledReason`)
+- a command shown disabled to a viewer whose role can never use it (it is hidden, read from `hasEditRole`/`hasAdminRole`, not the connection-aware `canEdit`; `disabled` is only for a temporary state such as locked or pending, with a `disabledReason`; only workflow-editor edits sent over the realtime connection also pause offline with `editPausedReason`)
 
 ## Shared states
 

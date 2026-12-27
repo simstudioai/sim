@@ -145,7 +145,7 @@ function WorkflowToolDeployBadge({
   const needsRedeploy = data?.needsRedeployment ?? false
 
   const deployWorkflow = useCallback(() => {
-    if (isDeploying || !workflowId || !userPermissions.canAdmin) return
+    if (isDeploying || !workflowId || !userPermissions.hasAdminRole) return
 
     mutate(
       { workflowId },
@@ -155,7 +155,7 @@ function WorkflowToolDeployBadge({
         },
       }
     )
-  }, [isDeploying, workflowId, userPermissions.canAdmin, mutate, onDeploySuccess])
+  }, [isDeploying, workflowId, userPermissions.hasAdminRole, mutate, onDeploySuccess])
 
   if (isLoading || (isDeployed && !needsRedeploy)) {
     return null
@@ -170,12 +170,12 @@ function WorkflowToolDeployBadge({
       <Tooltip.Trigger asChild>
         <Badge
           variant={!isDeployed ? 'red' : 'amber'}
-          className={userPermissions.canAdmin ? 'cursor-pointer' : 'cursor-not-allowed'}
+          className={userPermissions.hasAdminRole ? 'cursor-pointer' : 'cursor-not-allowed'}
           dot
           onClick={(e: React.MouseEvent) => {
             e.stopPropagation()
             e.preventDefault()
-            if (!isDeploying && userPermissions.canAdmin) {
+            if (!isDeploying && userPermissions.hasAdminRole) {
               deployWorkflow()
             }
           }}
@@ -187,8 +187,9 @@ function WorkflowToolDeployBadge({
         <span>
           {!userPermissions.hasAdminRole
             ? 'Only workspace admins can deploy'
-            : (userPermissions.editPausedReason ??
-              (!isDeployed ? 'Click to deploy' : 'Click to redeploy'))}
+            : !isDeployed
+              ? 'Click to deploy'
+              : 'Click to redeploy'}
         </span>
       </Tooltip.Content>
     </Tooltip.Root>

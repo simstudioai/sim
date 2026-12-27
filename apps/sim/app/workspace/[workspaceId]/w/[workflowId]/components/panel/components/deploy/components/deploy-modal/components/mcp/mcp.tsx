@@ -132,7 +132,7 @@ export function McpDeploy({
   onActiveServerChange,
 }: McpDeployProps) {
   const { workspaceId } = useWorkflowScope()
-  const { canAdmin, editPausedReason } = useUserPermissionsContext()
+  const { hasAdminRole } = useUserPermissionsContext()
 
   const { data: servers = [], isLoading: isLoadingServers } = useWorkflowMcpServers(workspaceId)
   const addToolMutation = useAddWorkflowMcpTool()
@@ -280,27 +280,19 @@ export function McpDeploy({
     hasServerSelectionChanges ||
     (hasToolConfigurationChanges && selectedServerIdsForForm.length > 0)
 
-  // Explain the greyed Save when the connection pauses editing, or when the tool name is valid but
-  // no server is chosen (and none is saved to remove).
+  // Explain the greyed Save when the tool name is valid but no server is chosen (and none is
+  // saved to remove).
   const saveDisabledReason = useMemo(() => {
-    if (!canAdmin) return editPausedReason ?? null
-    if (!toolName.trim() || toolNameError) return null
+    if (!hasAdminRole || !toolName.trim() || toolNameError) return null
     if (selectedServerIdsForForm.length === 0 && selectedServerIds.length === 0) {
       return 'Select a server to save this tool'
     }
     return null
-  }, [
-    canAdmin,
-    editPausedReason,
-    toolName,
-    toolNameError,
-    selectedServerIdsForForm,
-    selectedServerIds,
-  ])
+  }, [hasAdminRole, toolName, toolNameError, selectedServerIdsForForm, selectedServerIds])
 
   useEffect(() => {
-    onCanSaveChange?.(canAdmin && hasChanges && !!toolName.trim() && !toolNameError)
-  }, [canAdmin, hasChanges, toolName, toolNameError, onCanSaveChange])
+    onCanSaveChange?.(hasAdminRole && hasChanges && !!toolName.trim() && !toolNameError)
+  }, [hasAdminRole, hasChanges, toolName, toolNameError, onCanSaveChange])
 
   useEffect(() => {
     onSaveDisabledReasonChange?.(saveDisabledReason)
@@ -311,7 +303,7 @@ export function McpDeploy({
   }, [selectedServerIdsForForm, onActiveServerChange])
 
   const handleSave = async () => {
-    if (!canAdmin || !toolName.trim() || toolNameError) return
+    if (!hasAdminRole || !toolName.trim() || toolNameError) return
 
     const currentIds = new Set(selectedServerIds)
     const nextIds = new Set(selectedServerIdsForForm)
@@ -596,7 +588,7 @@ export function McpDeploy({
           placeholder='Select servers'
           searchable
           searchPlaceholder='Search servers…'
-          disabled={!canAdmin || !toolName.trim() || !!toolNameError || isPending}
+          disabled={!hasAdminRole || !toolName.trim() || !!toolNameError || isPending}
           overlayContent={
             <span className='truncate text-[var(--text-primary)]'>{selectedServersLabel}</span>
           }

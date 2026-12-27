@@ -71,7 +71,7 @@ export interface BlockMenuProps {
   disableEdit?: boolean
   /** Whether the viewer's role can edit the workflow; without it the edit rows are left out. */
   userCanEdit?: boolean
-  /** Why the edit and run rows are paused while the connection is down; they stay, disabled with it. */
+  /** Why the edit rows are paused while the workflow connection is down; they stay, disabled with it. */
   pausedReason?: string
   isExecuting?: boolean
   /** Whether the selected block is a trigger (has no incoming edges) */
@@ -240,9 +240,8 @@ export function BlockMenu({
         showRunActions && {
           label: 'Run from block',
           icon: PlayOutline,
-          disabled: !canRunFromBlock || isExecuting || Boolean(pausedReason),
-          disabledReason:
-            pausedReason ?? (isExecuting ? 'Workflow is running' : runFromBlockReason),
+          disabled: !canRunFromBlock || isExecuting,
+          disabledReason: isExecuting ? 'Workflow is running' : runFromBlockReason,
           separatorBefore: true,
           onSelect: () => onRunFromBlock?.(),
         },
@@ -250,8 +249,8 @@ export function BlockMenu({
           !hasTriggerBlock && {
             label: 'Run until block',
             icon: SkipForward,
-            disabled: isExecuting || Boolean(pausedReason),
-            disabledReason: pausedReason ?? 'Workflow is running',
+            disabled: isExecuting,
+            disabledReason: 'Workflow is running',
             onSelect: () => onRunUntilBlock?.(),
           },
         userCanEdit && {

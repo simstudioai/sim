@@ -82,7 +82,7 @@ function usePersistentErrorToast(message: string | null, options?: PersistentToa
   useEffect(() => dismiss, [dismiss])
 }
 
-/** Why an edit control the viewer's role allows is disabled while the connection is down. */
+/** Why a socket edit the role allows is disabled while the workflow connection is down. */
 const EDIT_PAUSED_REASON = 'Connection lost. Refresh the page.'
 
 interface WorkspacePermissionsProviderProps {
@@ -95,7 +95,9 @@ interface WorkspacePermissionsProviderProps {
 /**
  * Provides the viewer's connection-aware workspace access throughout the app. The permission is
  * the one the host context already resolved on the server, so this never reads the roster.
- * Enforces read-only mode when offline to prevent data loss.
+ * While the workflow connection is paused (queue failed, or this workflow's join refused),
+ * `canEdit`/`canAdmin` turn false so socket edits can't be queued and lost; HTTP writes read the
+ * role flags and are unaffected. See `ConnectedUserPermissions`.
  */
 export function WorkspacePermissionsProvider({
   children,

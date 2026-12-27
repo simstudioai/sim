@@ -44,10 +44,7 @@ export interface CanvasMenuProps {
   /** Whether the viewer's role can edit the workflow; without it the edit rows are left out. */
   canEdit?: boolean
   canAdmin?: boolean
-  /**
-   * Why the edit rows and opening the test chat are paused while the connection is down; they
-   * stay, disabled with it.
-   */
+  /** Why the edit rows are paused while the workflow connection is down; they stay, disabled with it. */
   pausedReason?: string
   /** Whether the viewer's role can run the workflow (and so use the test chat), even while it is locked. */
   canRun?: boolean
@@ -177,8 +174,6 @@ export function CanvasMenu({
         canRun && {
           label: isChatOpen ? 'Close test chat' : 'Open test chat',
           icon: isChatOpen ? BubbleChatClose : BubbleChatPreview,
-          disabled: !isChatOpen && Boolean(pausedReason),
-          disabledReason: isChatOpen ? undefined : pausedReason,
           onSelect: onToggleChat,
         },
       ]}

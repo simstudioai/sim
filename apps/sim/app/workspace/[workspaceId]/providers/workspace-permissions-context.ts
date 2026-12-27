@@ -4,17 +4,26 @@ import { createContext, useContext } from 'react'
 import type { WorkspaceUserPermissions } from '@/hooks/use-user-permissions'
 
 /**
- * The viewer's workspace access with the connection applied: `canEdit` and `canAdmin` are false
- * while offline or refused a workflow join. Hide a control on the role flags (`hasEditRole`,
- * `hasAdminRole`); disable it on `canEdit`/`canAdmin` with `editPausedReason`.
+ * The viewer's workspace access with the realtime workflow connection applied. `canEdit` and
+ * `canAdmin` turn false while that connection is paused: the operation queue failed
+ * (`isOfflineMode`), or the server refused to join the workflow in the URL. The join refusal
+ * covers that one workflow only, but both pause every reader of `canEdit`, `canAdmin` and
+ * `editPausedReason`.
+ *
+ * So only a command whose write goes through the workflow connection (canvas, block and editor
+ * edits sent over the socket) reads `canEdit`/`canAdmin`, staying shown by role and disabled with
+ * `editPausedReason`; so does Deploy, which publishes the saved draft those lost edits never
+ * reached. Anything else saves over HTTP: it reads `hasEditRole`/`hasAdminRole` and never pauses.
+ * `check:source-conventions` (`offline-pause`) keeps `editPausedReason` inside the editor.
  */
 export type ConnectedUserPermissions = WorkspaceUserPermissions & {
+  /** The realtime operation queue failed; recovers only on refresh or a workspace switch. */
   isOfflineMode?: boolean
-  /** The role alone allows editing, whatever the connection. */
+  /** The role alone allows editing, whatever the connection. Gates every HTTP write. */
   hasEditRole: boolean
-  /** The role alone is admin, whatever the connection. */
+  /** The role alone is admin, whatever the connection. Gates every HTTP write. */
   hasAdminRole: boolean
-  /** Set while the role allows editing but the connection pauses it. */
+  /** Set while the role allows editing but the workflow connection pauses it. */
   editPausedReason?: string
 }
 
