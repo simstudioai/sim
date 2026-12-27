@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { Button, type ComboboxOption, EmptyLine } from '@sim/emcn'
+import { Chip, type ComboboxOption, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
 import { useTableColumns } from '@/lib/table/hooks'
@@ -88,22 +88,20 @@ export function SortBuilder({
 
   if (rules.length === 0) {
     return (
-      <EmptyLine>
-        No sort rules
+      <div className='flex flex-col gap-2'>
+        <EmptyLine>No sort rules</EmptyLine>
         {!rowEditing.hidden && (
-          <Button
-            variant='quiet'
-            size='sm'
+          <Chip
+            leftIcon={Plus}
+            className='self-start'
             onClick={addRule}
             disabled={Boolean(rowEditing.blockedReason)}
             disabledReason={rowEditing.blockedReason}
-            className='ml-auto'
           >
-            <Plus className='size-3.5' />
             Add sort
-          </Button>
+          </Chip>
         )}
-      </EmptyLine>
+      </div>
     )
   }
 

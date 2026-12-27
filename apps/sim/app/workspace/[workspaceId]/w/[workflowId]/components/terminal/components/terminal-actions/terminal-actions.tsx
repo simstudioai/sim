@@ -59,7 +59,7 @@ export const TerminalActions = memo(function TerminalActions({
         </Tooltip.Root>
       )}
       <RowActionsMenu
-        label='Terminal options'
+        label='Terminal actions'
         actions={() => [
           {
             id: 'sort',

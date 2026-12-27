@@ -17,7 +17,7 @@ interface ToolbarItemContextMenuProps {
 }
 
 /**
- * Context menu for toolbar items (triggers and blocks): Add to canvas and Open docs.
+ * Context menu for toolbar items (triggers and blocks): Add to canvas and Open documentation.
  */
 export function ToolbarItemContextMenu({
   isOpen,
@@ -48,7 +48,7 @@ export function ToolbarItemContextMenu({
           onSelect: run(onAddToCanvas),
         },
         onViewDocumentation && {
-          label: 'Open docs',
+          label: 'Open documentation',
           icon: ArrowUpRight,
           onSelect: run(onViewDocumentation),
         },

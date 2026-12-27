@@ -88,7 +88,7 @@ export function WorkflowDiffView({
 
   return (
     <div className='workflow-palette flex h-full min-h-0 flex-col'>
-      <div className='flex h-[40px] shrink-0 items-center gap-3 border-b border-[var(--border)] px-4'>
+      <div className='flex h-10 shrink-0 items-center gap-3 border-b border-[var(--border)] px-4'>
         {baseLabel && targetLabel && (
           <div className='flex min-w-0 items-center gap-2 text-control'>
             <OverflowText label={baseLabel} className='text-[var(--text-secondary)]' />
@@ -128,7 +128,7 @@ export function WorkflowDiffView({
           ref={setListElement}
           className={cn(
             scrollFadeClass,
-            'h-full w-[440px] max-w-[45%] shrink-0 overflow-y-auto border-l border-[var(--border)] bg-[var(--surface-1)]'
+            'h-full w-110 max-w-[45%] shrink-0 overflow-y-auto border-l border-[var(--border)] bg-[var(--surface-1)]'
           )}
           {...scrollFadeAttributes(listEdges)}
         >

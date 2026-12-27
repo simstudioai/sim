@@ -130,6 +130,7 @@ function TextListField({
         aria-label={`Add ${itemName}`}
         onClick={onAdd}
         disabled={disabled || items.length >= max}
+        disabledReason={items.length >= max ? `Up to ${max} ${itemName}s` : undefined}
         className='self-start'
       >
         <Plus className='size-3.5' />

@@ -59,7 +59,7 @@ export function SliderInput({
   const isDisabled = isPreview || disabled
 
   return (
-    <div className={cn('relative pt-2 pb-[22px]', isDisabled && 'opacity-40')}>
+    <div className={cn('relative pt-2 pb-5.5', isDisabled && 'opacity-40')}>
       <Slider
         value={[normalizedValue]}
         min={min}

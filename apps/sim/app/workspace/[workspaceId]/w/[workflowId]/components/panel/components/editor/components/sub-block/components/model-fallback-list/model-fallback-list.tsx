@@ -134,10 +134,10 @@ const FallbackRow = memo(function FallbackRow({
 
   return (
     <div data-fallback-row-id={row.id} className='min-w-0 rounded-sm border border-[var(--border)]'>
-      <div className='flex items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1'>
-        <span className='text-control text-[var(--text-muted)]'>{ordinalChoiceLabel(index)}</span>
+      <div className='flex items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2.5 py-1.25'>
+        <span className='text-sm text-[var(--text-muted)]'>{ordinalChoiceLabel(index)}</span>
         {!actionsHidden && (
-          <div className='flex shrink-0 items-center gap-1'>
+          <div className='flex shrink-0 items-center gap-2'>
             <CardRowActions
               blockedReason={actionsBlockedReason}
               actions={[
@@ -148,17 +148,19 @@ const FallbackRow = memo(function FallbackRow({
                         icon: ChevronUp,
                         onClick: () => onMove(row.id, -1),
                         disabled: index === 0,
+                        disabledReason: 'Already first',
                       },
                       {
                         label: 'Move down',
                         icon: ChevronDown,
                         onClick: () => onMove(row.id, 1),
                         disabled: isLast,
+                        disabledReason: 'Already last',
                       },
                     ]
                   : []),
                 {
-                  label: 'Remove fallback model',
+                  label: 'Delete fallback model',
                   icon: Trash,
                   onClick: () => onRemove(row.id),
                   destructive: true,

@@ -71,7 +71,7 @@ export function useIdentifierValidation(
           setIsValid(true)
         }
       } catch {
-        setError("Couldn't check this URL. Try again.")
+        setError("Couldn't check this URL")
         setIsValid(false)
       } finally {
         setIsChecking(false)

@@ -858,7 +858,7 @@ export const Toolbar = memo(
           role='button'
           tabIndex={0}
           className={cn(
-            'mx-[-1px] flex shrink-0 cursor-pointer items-center justify-between border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5',
+            '-mx-px flex shrink-0 cursor-pointer items-center justify-between border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5',
             focusRingClass
           )}
           onClick={focusSearch}

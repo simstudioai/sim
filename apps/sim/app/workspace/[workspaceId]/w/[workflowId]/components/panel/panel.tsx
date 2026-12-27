@@ -44,6 +44,7 @@ import { getWorkflowSourceContract } from '@/lib/api/contracts/workflow-source'
 import { useSession } from '@/lib/auth/client'
 import { getWorkspaceUsageLimitAction } from '@/lib/billing/workspace-permissions'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import {
   MOTHERSHIP_SEND_MESSAGE_EVENT,
   type MothershipSendMessageDetail,
@@ -217,6 +218,7 @@ export const Panel = memo(function Panel() {
   const hasLockedBlocks = useWorkflowStore((state) =>
     Object.values(state.blocks).some((block) => block.locked)
   )
+  const hasBlocks = useWorkflowStore((state) => Object.keys(state.blocks).length > 0)
 
   const { navigateToSettings } = useSettingsNavigation()
 
@@ -323,6 +325,7 @@ export const Panel = memo(function Panel() {
   /** Role-gated: offline editors keep the commands, disabled with `editPausedReason`. */
   const canEditWorkflow = userPermissions.hasEditRole && !workflowLocked
   const autoLayoutBlockedReason = getAutoLayoutBlockedReason({
+    hasBlocks,
     hasLockedBlocks,
     isExecuting,
     editPausedReason: userPermissions.editPausedReason,
@@ -763,6 +766,7 @@ export const Panel = memo(function Panel() {
                         !workflowLocked && {
                           label: 'Auto layout',
                           icon: Layout,
+                          shortcut: formatShortcut('L', { shift: true, primary: false }),
                           onSelect: handleAutoLayout,
                           disabled: Boolean(autoLayoutBlockedReason) || isAutoLayouting,
                           disabledReason: autoLayoutBlockedReason,
@@ -876,7 +880,7 @@ export const Panel = memo(function Panel() {
                 data-tab-content='copilot'
               >
                 {/* Copilot Header */}
-                <div className='mx-[-1px] flex shrink-0 items-center justify-between gap-2 border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
+                <div className='-mx-px flex shrink-0 items-center justify-between gap-2 border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
                   <h2 className='min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]'>
                     {copilotChatTitle || 'New chat'}
                   </h2>
@@ -906,7 +910,7 @@ export const Panel = memo(function Panel() {
                         side='bottom'
                         sideOffset={8}
                         width='menu'
-                        className='max-h-[280px]'
+                        className='max-h-70'
                       >
                         <DropdownMenuStatus
                           loading={isCopilotChatListLoading}

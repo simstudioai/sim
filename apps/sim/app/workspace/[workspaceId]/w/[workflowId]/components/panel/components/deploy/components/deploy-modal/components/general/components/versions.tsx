@@ -2,9 +2,8 @@
 
 import { useState } from 'react'
 import { cn, EmptyLine, OverflowText, RowActionsMenu } from '@sim/emcn'
-import { Columns2, FileText, Pencil, RefreshCw, SendToBack } from '@sim/emcn/icons'
+import { Columns2, Pencil, RefreshCw, SendToBack } from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
-import { LoadingStatus } from '@/components/ui/loading-status'
 import type { WorkflowDeploymentVersionResponse } from '@/lib/workflows/persistence/utils'
 import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 import { formatVersionLabel } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/format-version-label'
@@ -16,8 +15,8 @@ const ROW_TEXT_CLASS = 'text-[var(--text-primary)] text-caption'
 const COLUMN_BASE_CLASS = 'shrink-0'
 
 const COLUMN_WIDTHS = {
-  VERSION: 'w-[180px]',
-  DEPLOYED_BY: 'w-[140px]',
+  VERSION: 'w-45',
+  DEPLOYED_BY: 'w-35',
   TIMESTAMP: 'flex-1',
   ACTIONS: 'w-6',
 } as const
@@ -112,7 +111,7 @@ export function Versions({
       : null
 
   if (versionsLoading && versions.length === 0) {
-    return <LoadingStatus>Loading versions…</LoadingStatus>
+    return null
   }
 
   if (versions.length === 0) {
@@ -158,7 +157,7 @@ export function Versions({
               role='button'
               tabIndex={0}
               className={cn(
-                'flex h-[36px] cursor-pointer items-center px-4 transition-colors duration-100',
+                'flex h-9 cursor-pointer items-center px-4 transition-colors duration-100',
                 isSelected ? 'bg-[var(--surface-active)]' : 'hover-hover:bg-[var(--surface-hover)]'
               )}
               onClick={() => handleRowClick(v.version)}
@@ -175,7 +174,7 @@ export function Versions({
                   <div
                     aria-hidden
                     className={cn(
-                      'size-[6px] shrink-0 rounded-xs',
+                      'size-1.5 shrink-0 rounded-xs',
                       v.isActive
                         ? 'bg-[var(--indicator-active)]'
                         : isOperationPending
@@ -241,13 +240,14 @@ export function Versions({
                     },
                     {
                       label: v.description ? 'Edit description' : 'Add description',
-                      icon: FileText,
+                      icon: Pencil,
                       onSelect: () => setDescriptionModalVersion(v.version),
                     },
                     !v.isActive && {
                       label: 'Promote to live',
                       icon: RefreshCw,
                       disabled: isPromotingVersion,
+                      disabledReason: 'Another version is being promoted',
                       onSelect: () => handlePromote(v.version),
                     },
                     {

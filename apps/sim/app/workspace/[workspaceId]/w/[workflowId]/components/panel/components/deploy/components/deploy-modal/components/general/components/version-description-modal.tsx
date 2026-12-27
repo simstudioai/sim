@@ -24,7 +24,7 @@ const RichMarkdownField = dynamic(
     ),
   {
     ssr: false,
-    loading: () => <div className={cn('min-h-[240px]', chipFieldSurfaceClass)} />,
+    loading: () => <div className={cn('min-h-60', chipFieldSurfaceClass)} />,
   }
 )
 

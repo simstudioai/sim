@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, Combobox, Input } from '@sim/emcn'
+import { Chip, Combobox, Input } from '@sim/emcn'
 import type { WorkflowSearchReplacementOption } from '@/lib/workflows/search-replace/types'
 
 interface ReplacementControlsProps {
@@ -67,23 +67,24 @@ export function ReplacementControls({
           {eligibleCount} replaceable match{eligibleCount === 1 ? '' : 'es'}
         </span>
         <div className='flex shrink-0 gap-1.5 max-md:ml-auto'>
-          <Button
+          <Chip
+            size='md'
             className='max-md:pointer-coarse:min-h-11'
             disabled={disabled || isApplying || !canReplaceActive}
             disabledReason={disabled ? disabledReason : undefined}
             onClick={onReplaceActive}
           >
             Replace
-          </Button>
-          <Button
+          </Chip>
+          <Chip
             className='max-md:pointer-coarse:min-h-11'
-            variant='active'
+            variant='primary'
             disabled={disabled || isApplying || !canReplaceAll}
             disabledReason={disabled ? disabledReason : undefined}
             onClick={onReplaceAll}
           >
             {isApplying ? 'Replacing…' : 'Replace all'}
-          </Button>
+          </Chip>
         </div>
       </div>
     </div>

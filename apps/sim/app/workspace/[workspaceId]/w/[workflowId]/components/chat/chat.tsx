@@ -905,7 +905,7 @@ export function Chat({ canEditWorkflow }: ChatProps) {
       {/* Header with drag handle */}
       <div
         role='presentation'
-        className='flex h-[32px] shrink-0 cursor-grab items-center justify-between gap-2.5 bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-auto max-md:min-h-11 max-md:cursor-default max-md:flex-wrap'
+        className='flex h-8 shrink-0 cursor-grab items-center justify-between gap-2.5 bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-auto max-md:min-h-11 max-md:cursor-default max-md:flex-wrap'
         onMouseDown={(event) => {
           if (isFloatingLayout()) handleMouseDown(event)
         }}
@@ -951,24 +951,28 @@ export function Chat({ canEditWorkflow }: ChatProps) {
         </div>
 
         <div className='flex shrink-0 items-center gap-2'>
+          {workflowMessages.length > 0 && (
+            <Button
+              variant='quiet'
+              size='icon-sm'
+              destructiveHover
+              onClick={() => {
+                if (activeWorkflowId) clearChat(activeWorkflowId)
+              }}
+              aria-label='Clear chat'
+            >
+              <Trash className='size-3.5' />
+            </Button>
+          )}
           <RowActionsMenu
             label='Chat actions'
             actions={() => [
               {
-                label: 'Export',
+                label: 'Export CSV',
                 icon: Download,
                 disabled: workflowMessages.length === 0,
                 onSelect: () => {
                   if (activeWorkflowId) exportChatCSV(activeWorkflowId)
-                },
-              },
-              {
-                label: 'Clear',
-                icon: Trash,
-                destructive: true,
-                disabled: workflowMessages.length === 0,
-                onSelect: () => {
-                  if (activeWorkflowId) clearChat(activeWorkflowId)
                 },
               },
             ]}

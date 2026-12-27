@@ -284,7 +284,7 @@ export const OutputPanel = React.memo(function OutputPanel({
         {isOutputSearchActive && (
           <div
             role='presentation'
-            className='absolute inset-x-0 top-9 md:top-[22px]'
+            className='absolute inset-x-0 top-9 md:top-5.5'
             onClick={(e) => e.stopPropagation()}
             data-toolbar-root
             data-search-active='true'

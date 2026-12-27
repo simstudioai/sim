@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, MouseEvent } from 'react'
 import { Button } from '@sim/emcn'
 
 interface CardRowAction {
@@ -12,6 +12,8 @@ interface CardRowAction {
   disabledReason?: string
   /** Delete: quiet at rest, the error tint only on hover. */
   destructive?: boolean
+  /** A right-click menu with more of the same action (remove every tool from one MCP server). */
+  onContextMenu?: (event: MouseEvent<HTMLButtonElement>) => void
 }
 
 interface CardRowActionsProps {
@@ -28,21 +30,24 @@ interface CardRowActionsProps {
 export function CardRowActions({ blockedReason, actions }: CardRowActionsProps) {
   return (
     <>
-      {actions.map(({ label, icon: Icon, onClick, disabled, disabledReason, destructive }) => (
-        <Button
-          key={label}
-          variant='quiet'
-          size='icon-sm'
-          aria-label={label}
-          onClick={onClick}
-          disabled={Boolean(blockedReason) || Boolean(disabled)}
-          disabledReason={blockedReason ?? (disabled ? disabledReason : undefined)}
-          destructiveHover={destructive}
-          className='-my-1'
-        >
-          <Icon className='size-3.5' />
-        </Button>
-      ))}
+      {actions.map(
+        ({ label, icon: Icon, onClick, disabled, disabledReason, destructive, onContextMenu }) => (
+          <Button
+            key={label}
+            variant='quiet'
+            size='icon-sm'
+            aria-label={label}
+            onClick={onClick}
+            onContextMenu={onContextMenu}
+            disabled={Boolean(blockedReason) || Boolean(disabled)}
+            disabledReason={blockedReason ?? (disabled ? disabledReason : undefined)}
+            destructiveHover={destructive}
+            className='-my-1'
+          >
+            <Icon className='size-3.5' />
+          </Button>
+        )
+      )}
     </>
   )
 }

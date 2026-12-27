@@ -226,7 +226,7 @@ export function GeneralDeploy({
           </div>
 
           <div
-            className='relative h-[260px] w-full overflow-hidden rounded-sm border border-[var(--border)]'
+            className='relative h-65 w-full overflow-hidden rounded-sm border border-[var(--border)]'
             onWheelCapture={(e) => {
               if (e.ctrlKey || e.metaKey) return
               e.stopPropagation()

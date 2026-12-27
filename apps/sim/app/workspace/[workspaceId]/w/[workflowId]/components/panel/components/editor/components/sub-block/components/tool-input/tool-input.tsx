@@ -2,7 +2,6 @@ import type React from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Badge,
-  Button,
   cn,
   Combobox,
   type ComboboxOption,
@@ -12,7 +11,7 @@ import {
   PositionedMenu,
   Tooltip,
 } from '@sim/emcn'
-import { ArrowLeft, ChevronRight, Pencil, Server, Trash, Wrench, X } from '@sim/emcn/icons'
+import { ArrowLeft, ChevronRight, Pencil, Server, Trash, Wrench } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import {
   buildCanonicalIndex,
@@ -52,6 +51,7 @@ import {
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { McpServerFormModal } from '@/app/workspace/[workspaceId]/settings/components/mcp/components/mcp-server-form-modal/mcp-server-form-modal'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import {
   type CustomTool,
@@ -72,6 +72,7 @@ import {
   supportsToolUsageControlForModel,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tool-input/utils'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import {
   ActiveSearchTargetProvider,
@@ -323,7 +324,7 @@ function createToolIcon(
       className='flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-sm [&_img]:size-full'
       style={{ background: bgColor }}
     >
-      <IconComponent className={cn('size-[10px]', getTileIconColorClass(bgColor))} />
+      <IconComponent className={cn('size-2.5', getTileIconColorClass(bgColor))} />
     </div>
   )
 }
@@ -386,6 +387,7 @@ export const ToolInput = memo(function ToolInput({
   const { workspaceId, workflowId } = useWorkflowScope()
   const activeSearchTarget = useActiveSearchTarget()
   const [storeValue, setStoreValue] = useSubBlockValue(blockId, subBlockId)
+  const rowEditing = useCardRowEditing(isPreview, isPreview || disabled)
   const [open, setOpen] = useState(false)
   const [customToolModalOpen, setCustomToolModalOpen] = useState(false)
   const [mcpModalOpen, setMcpModalOpen] = useState(false)
@@ -1686,21 +1688,21 @@ export const ToolInput = memo(function ToolInput({
                     }}
                   >
                     {isCustomTool ? (
-                      <Wrench className={cn('size-[10px]', getTileIconColorClass('#3B82F6'))} />
+                      <Wrench className={cn('size-2.5', getTileIconColorClass('#3B82F6'))} />
                     ) : isMcpFamily ? (
                       <IconComponent
                         icon={McpFamilyIcon}
-                        className={cn('size-[10px]', getTileIconColorClass(mcpTileColor))}
+                        className={cn('size-2.5', getTileIconColorClass(mcpTileColor))}
                       />
                     ) : isWorkflowTool ? (
                       <IconComponent
                         icon={WorkflowIcon}
-                        className={cn('size-[10px]', getTileIconColorClass('#6366F1'))}
+                        className={cn('size-2.5', getTileIconColorClass('#6366F1'))}
                       />
                     ) : (
                       <IconComponent
                         icon={toolBlock?.icon}
-                        className={cn('size-[10px]', getTileIconColorClass(toolBlock?.bgColor))}
+                        className={cn('size-2.5', getTileIconColorClass(toolBlock?.bgColor))}
                       />
                     )}
                   </div>
@@ -1742,46 +1744,52 @@ export const ToolInput = memo(function ToolInput({
                       <WorkflowToolDeployBadge workflowId={tool.params.workflowId} />
                     )}
                 </div>
-                <div className='flex shrink-0 items-center gap-2'>
-                  {isCustomTool && hasToolBody && (
-                    <Button
-                      variant='quiet'
-                      size='icon-sm'
-                      aria-label='Edit custom tool'
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        handleEditCustomTool(toolIndex)
-                      }}
-                      onKeyDown={(event) => event.stopPropagation()}
-                    >
-                      <Pencil className='size-3.5' />
-                    </Button>
-                  )}
-                  <Button
-                    variant='quiet'
-                    size='icon-sm'
-                    aria-label='Remove tool'
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleRemoveTool(toolIndex)
-                    }}
-                    onContextMenu={(e) => {
-                      if (
-                        !isMcpTool ||
-                        selectedTools.filter(
-                          (t) => t.type === 'mcp' && t.params?.serverId === tool.params?.serverId
-                        ).length < 2
-                      ) {
-                        return
-                      }
-                      e.preventDefault()
-                      e.stopPropagation()
-                      setMcpRemoveMenu({ toolIndex, position: { x: e.clientX, y: e.clientY } })
-                    }}
+                {!rowEditing.hidden && (
+                  <div
+                    role='presentation'
+                    className='flex shrink-0 items-center gap-2'
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
                   >
-                    <X className='size-3.5' />
-                  </Button>
-                </div>
+                    <CardRowActions
+                      blockedReason={rowEditing.blockedReason}
+                      actions={[
+                        ...(isCustomTool && hasToolBody
+                          ? [
+                              {
+                                label: 'Edit custom tool',
+                                icon: Pencil,
+                                onClick: () => handleEditCustomTool(toolIndex),
+                              },
+                            ]
+                          : []),
+                        {
+                          label: 'Remove tool',
+                          icon: Trash,
+                          onClick: () => handleRemoveTool(toolIndex),
+                          destructive: true,
+                          onContextMenu: (e) => {
+                            if (
+                              !isMcpTool ||
+                              selectedTools.filter(
+                                (t) =>
+                                  t.type === 'mcp' && t.params?.serverId === tool.params?.serverId
+                              ).length < 2
+                            ) {
+                              return
+                            }
+                            e.preventDefault()
+                            e.stopPropagation()
+                            setMcpRemoveMenu({
+                              toolIndex,
+                              position: { x: e.clientX, y: e.clientY },
+                            })
+                          },
+                        },
+                      ]}
+                    />
+                  </div>
+                )}
               </div>
 
               {isExpandedForDisplay && (

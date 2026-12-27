@@ -296,7 +296,7 @@ export const EnvVarDropdown: React.FC<EnvVarDropdownProps> = ({
       </PopoverAnchor>
       <PopoverContent
         maxHeight={maxHeight !== 'none' ? 192 : 400}
-        className='min-w-[280px]'
+        className='min-w-70'
         side={side}
         align='start'
         collisionPadding={6}

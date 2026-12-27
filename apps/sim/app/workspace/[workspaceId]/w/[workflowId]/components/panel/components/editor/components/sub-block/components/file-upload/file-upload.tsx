@@ -299,7 +299,7 @@ function SingleFileSelector({
         filterOptions={isEditing}
         isLoading={isLoading}
         inputProps={{
-          className: 'pr-[60px]',
+          className: 'pr-15',
         }}
         overlayContent={
           workflowSearchHighlight ? (

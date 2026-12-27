@@ -415,7 +415,7 @@ function FieldFormat({
             actions={[
               { label: `Add ${title.toLowerCase()}`, icon: Plus, onClick: addField },
               {
-                label: 'Delete field',
+                label: `Delete ${title.toLowerCase()}`,
                 icon: Trash,
                 onClick: () => removeField(field.id),
                 destructive: true,
@@ -493,7 +493,7 @@ function FieldFormat({
       }
 
       return (
-        <Code.Container className='min-h-[120px]'>
+        <Code.Container className='min-h-30'>
           <Code.Gutter width={gutterWidth}>{renderLineNumbers()}</Code.Gutter>
           <Code.Content paddingLeft={`${gutterWidth}px`}>
             <Code.Placeholder gutterWidth={gutterWidth} show={fieldValue.length === 0}>
@@ -524,7 +524,7 @@ function FieldFormat({
       }
 
       return (
-        <Code.Container className='min-h-[120px]'>
+        <Code.Container className='min-h-30'>
           <Code.Gutter width={gutterWidth}>{renderLineNumbers()}</Code.Gutter>
           <Code.Content paddingLeft={`${gutterWidth}px`}>
             <Code.Placeholder gutterWidth={gutterWidth} show={fieldValue.length === 0}>
@@ -571,7 +571,7 @@ function FieldFormat({
         ))
 
       return (
-        <Code.Container className='min-h-[120px]'>
+        <Code.Container className='min-h-30'>
           <Code.Gutter width={gutterWidth}>{renderLineNumbers()}</Code.Gutter>
           <Code.Content paddingLeft={`${gutterWidth}px`}>
             <Code.Placeholder gutterWidth={gutterWidth} show={fieldValue.length === 0}>

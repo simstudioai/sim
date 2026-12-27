@@ -1,4 +1,4 @@
-import { type JSX, memo, type MouseEvent, useCallback, useMemo, useState } from 'react'
+import { type JSX, memo, type MouseEvent, useCallback, useContext, useMemo, useState } from 'react'
 import { Button, CopyButton, Label, Tooltip } from '@sim/emcn'
 import { ArrowUpRight, TriangleAlert } from '@sim/emcn/icons'
 import { isEqual } from 'es-toolkit'
@@ -50,6 +50,7 @@ import {
   WorkspaceFolderSelector,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components'
 import { MODAL_REGISTRY } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/modal-registry'
+import { ReadOnlyReasonContext } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useDependsOnGate } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-depends-on-gate'
 import type { SubBlockConfig } from '@/blocks/types'
 import { useWebhookManagement } from '@/hooks/use-webhook-management'
@@ -88,6 +89,8 @@ interface SubBlockProps {
   isPreview?: boolean
   subBlockValues?: Record<string, any>
   disabled?: boolean
+  /** Why `disabled` is set; defaults to the enclosing sub-block's reason (a tool's params). */
+  disabledReason?: string
   allowExpandInPreview?: boolean
   canonicalToggle?: {
     mode: 'basic' | 'advanced'
@@ -333,6 +336,7 @@ const arePropsEqual = (prevProps: SubBlockProps, nextProps: SubBlockProps): bool
     prevProps.isPreview === nextProps.isPreview &&
     valueEqual &&
     prevProps.disabled === nextProps.disabled &&
+    prevProps.disabledReason === nextProps.disabledReason &&
     prevProps.allowExpandInPreview === nextProps.allowExpandInPreview &&
     canonicalToggleEqual &&
     prevProps.labelSuffix === nextProps.labelSuffix &&
@@ -348,6 +352,7 @@ const arePropsEqual = (prevProps: SubBlockProps, nextProps: SubBlockProps): bool
  * @param isPreview - Whether to render in preview mode
  * @param subBlockValues - Current values of all subblocks
  * @param disabled - Whether the input is disabled
+ * @param disabledReason - Why it is disabled, shown on the card lists' row controls
  * @param allowExpandInPreview - Whether to allow expanding in preview mode
  * @param canonicalToggle - Metadata and handlers for the basic/advanced mode toggle
  * @param labelSuffix - Additional content rendered after the label text
@@ -359,6 +364,7 @@ function SubBlockComponent({
   isPreview = false,
   subBlockValues,
   disabled = false,
+  disabledReason: disabledReasonProp,
   allowExpandInPreview,
   canonicalToggle,
   labelSuffix,
@@ -438,8 +444,10 @@ function SubBlockComponent({
   const requiredValues = getRequiredValues({ isPreview, subBlockValues, dependencyContext })
   const contextValues = dependencyContext ?? (isPreview ? subBlockValues : undefined)
 
-  const { finalDisabled: gatedDisabled } = useDependsOnGate(blockId, config, {
+  const enclosingReadOnlyReason = useContext(ReadOnlyReasonContext)
+  const { finalDisabled: gatedDisabled, disabledReason } = useDependsOnGate(blockId, config, {
     disabled,
+    disabledReason: disabledReasonProp ?? enclosingReadOnlyReason,
     isPreview,
     previewContextValues: contextValues,
   })
@@ -1063,7 +1071,9 @@ function SubBlockComponent({
         labelSuffix,
         externalLink
       )}
-      {renderInput()}
+      <ReadOnlyReasonContext.Provider value={disabledReason}>
+        {renderInput()}
+      </ReadOnlyReasonContext.Provider>
     </div>
   )
 }

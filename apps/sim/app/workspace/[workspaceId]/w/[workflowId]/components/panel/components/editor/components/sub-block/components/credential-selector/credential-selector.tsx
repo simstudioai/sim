@@ -504,7 +504,7 @@ export function CredentialSelector({
       {needsUpdate && (
         <div className='mt-2 flex flex-col gap-1 rounded-sm border bg-[var(--surface-2)] px-2 py-1.5'>
           <div className='flex items-center text-caption'>
-            <span className='mr-1.5 inline-block size-[6px] rounded-xs bg-[var(--caution)]' />
+            <span className='mr-1.5 inline-block size-1.5 rounded-xs bg-[var(--caution)]' />
             {dataversePolicy.message}
           </div>
           {!dataversePolicy.hasInvalidEnvironment &&

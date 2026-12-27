@@ -422,7 +422,7 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
     <div
       role='dialog'
       aria-label='Add a connected block'
-      className='workflow-drag-handle relative h-[352px] w-[250px] cursor-grab rounded-2xl select-none [&:active]:cursor-grabbing'
+      className='workflow-drag-handle relative h-88 w-62.5 cursor-grab rounded-2xl select-none [&:active]:cursor-grabbing'
     >
       <WorkflowBlockBorder
         nodeId={id}
@@ -434,7 +434,7 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
       />
       <div
         data-workflow-action-bar-swell=''
-        className='pointer-events-auto absolute -top-[28px] right-[24px] z-30 flex h-[28px] w-[140px] items-center justify-between gap-1.5 overflow-hidden py-0.5 pr-[0.2rem] pl-5'
+        className='pointer-events-auto absolute -top-7 right-6 z-30 flex h-7 w-35 items-center justify-between gap-1.5 overflow-hidden py-0.5 pr-[0.2rem] pl-5'
       >
         <span className='min-w-max shrink-0 text-sm leading-5 font-medium whitespace-nowrap text-[var(--surface-2)]'>
           Add block
@@ -443,7 +443,7 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
           variant='ghost'
           onClick={data.onClose}
           aria-label='Close block selector'
-          className="nodrag nopan h-[24px]! w-[40px]! shrink-0 rounded-md border-none bg-[color-mix(in_srgb,var(--surface-2)_18%,transparent)]! p-0 text-[color-mix(in_srgb,var(--text-inverse)_72%,transparent)]! transition-[background-color,color,opacity,transform] duration-150 [clip-path:path('M16.25_0A8_8_0_0_1_22.4_2.88L36.59_19.9A2.5_2.5_0_0_1_34.66_24L4_24A4_4_0_0_1_0_20L0_4A4_4_0_0_1_4_0Z')] active:scale-[0.96] hover-hover:bg-[var(--surface-2)]! hover-hover:text-[var(--text-primary)]! [&_svg]:-translate-x-[6px] [&_svg]:translate-y-px"
+          className="nodrag nopan h-6! w-10! shrink-0 rounded-md border-none bg-[color-mix(in_srgb,var(--surface-2)_18%,transparent)]! p-0 text-[color-mix(in_srgb,var(--text-inverse)_72%,transparent)]! transition-[background-color,color,opacity,transform] duration-150 [clip-path:path('M16.25_0A8_8_0_0_1_22.4_2.88L36.59_19.9A2.5_2.5_0_0_1_34.66_24L4_24A4_4_0_0_1_0_20L0_4A4_4_0_0_1_4_0Z')] active:scale-[0.96] hover-hover:bg-[var(--surface-2)]! hover-hover:text-[var(--text-primary)]! [&_svg]:-translate-x-1.5 [&_svg]:translate-y-px"
         >
           <X className='size-3.5' />
         </Button>
@@ -452,7 +452,7 @@ export function ConnectionBlockSelector({ id, data }: NodeProps<ConnectionBlockS
         type='target'
         position={Position.Left}
         id='target'
-        className='top-1/2! left-0! z-30! h-[38px]! w-[14px]! -translate-y-1/2! cursor-default! rounded-none! border-none! bg-transparent! opacity-0!'
+        className='top-1/2! left-0! z-30! h-9.5! w-3.5! -translate-y-1/2! cursor-default! rounded-none! border-none! bg-transparent! opacity-0!'
         isConnectableStart={false}
         isConnectableEnd={false}
       />

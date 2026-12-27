@@ -14,6 +14,7 @@ export type { AutoLayoutOptions }
 const logger = createLogger('useAutoLayout')
 
 interface AutoLayoutAvailability {
+  hasBlocks: boolean
   hasLockedBlocks: boolean
   isExecuting: boolean
   /** Why edits are paused while the connection is down. */
@@ -25,11 +26,13 @@ interface AutoLayoutAvailability {
  * the Shift+L shortcut and the panel ⋯.
  */
 export function getAutoLayoutBlockedReason({
+  hasBlocks,
   hasLockedBlocks,
   isExecuting,
   editPausedReason,
 }: AutoLayoutAvailability): string | undefined {
   if (editPausedReason) return editPausedReason
+  if (!hasBlocks) return 'Add blocks to use auto layout'
   if (hasLockedBlocks) return 'Unlock blocks to use auto layout'
   if (isExecuting) return 'Workflow is running'
   return undefined

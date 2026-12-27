@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { Button, EmptyLine } from '@sim/emcn'
+import { Chip, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useTableColumns } from '@/lib/table/hooks'
 import type { FilterRule } from '@/lib/table/query-builder/constants'
@@ -85,22 +85,20 @@ export function FilterBuilder({
 
   if (rules.length === 0) {
     return (
-      <EmptyLine>
-        No filter conditions
+      <div className='flex flex-col gap-2'>
+        <EmptyLine>No filter conditions</EmptyLine>
         {!rowEditing.hidden && (
-          <Button
-            variant='quiet'
-            size='sm'
+          <Chip
+            leftIcon={Plus}
+            className='self-start'
             onClick={addRule}
             disabled={Boolean(rowEditing.blockedReason)}
             disabledReason={rowEditing.blockedReason}
-            className='ml-auto'
           >
-            <Plus className='size-3.5' />
             Add condition
-          </Button>
+          </Chip>
         )}
-      </EmptyLine>
+      </div>
     )
   }
 

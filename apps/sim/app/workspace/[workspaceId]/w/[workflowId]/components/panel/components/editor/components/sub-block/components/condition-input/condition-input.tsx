@@ -874,7 +874,7 @@ export function ConditionInput({
   // Show loading or empty state if not ready or no blocks
   if (!isReady || conditionalBlocks.length === 0) {
     return (
-      <div className='flex min-h-[150px]'>
+      <div className='flex min-h-37.5'>
         <LoadingStatus>Loading conditions…</LoadingStatus>
       </div>
     )
@@ -917,6 +917,7 @@ export function ConditionInput({
                         icon: Plus,
                         onClick: () => addBlock(block.id),
                         disabled: !isRouterMode && isElseConditionTitle(block.title),
+                        disabledReason: 'Else stays last',
                       },
                       {
                         label: 'Move up',
@@ -924,6 +925,7 @@ export function ConditionInput({
                         onClick: () => moveBlock(block.id, 'up'),
                         disabled:
                           index === 0 || (!isRouterMode && isElseConditionTitle(block.title)),
+                        disabledReason: index === 0 ? 'Already first' : 'Else stays last',
                       },
                       {
                         label: 'Move down',
@@ -934,12 +936,19 @@ export function ConditionInput({
                           (!isRouterMode &&
                             isElseConditionTitle(conditionalBlocks[index + 1]?.title)) ||
                           (!isRouterMode && isElseConditionTitle(block.title)),
+                        disabledReason:
+                          index === conditionalBlocks.length - 1
+                            ? 'Already last'
+                            : 'Else stays last',
                       },
                       {
                         label: isRouterMode ? 'Delete route' : 'Delete condition',
                         icon: Trash,
                         onClick: () => removeBlock(block.id),
                         disabled: conditionalBlocks.length <= (isRouterMode ? 1 : 2),
+                        disabledReason: isRouterMode
+                          ? 'At least one route is required'
+                          : 'At least one condition is required',
                         destructive: true,
                       },
                     ]}
@@ -1012,7 +1021,7 @@ export function ConditionInput({
                   }}
                   placeholder='Describe when this route should be taken…'
                   disabled={disabled || isPreview}
-                  className='min-h-[100px] resize-none rounded-none border-0 px-3 py-2 text-sm [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:ring-0 focus-visible:ring-offset-0'
+                  className='min-h-25 resize-none rounded-none border-0 px-3 py-2 text-sm [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:ring-0 focus-visible:ring-offset-0'
                   rows={4}
                   style={{ height: `${getRouterHeight(block.id)}px` }}
                 />

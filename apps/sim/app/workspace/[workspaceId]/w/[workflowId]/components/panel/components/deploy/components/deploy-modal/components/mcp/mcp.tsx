@@ -8,6 +8,7 @@ import {
   ChipModalField,
   ChipTextarea,
   type ComboboxOption,
+  EmptyLine,
   Label,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
@@ -470,11 +471,7 @@ export function McpDeploy({
   const isPending = pendingServerChanges.size > 0
 
   if (!isDeployed) {
-    return (
-      <p className='text-sm text-[var(--text-muted)]'>
-        Deploy your workflow to add it as an MCP tool
-      </p>
-    )
+    return <EmptyLine>Deploy your workflow to add it as an MCP tool</EmptyLine>
   }
 
   if (isLoadingServers || (isLoadingDeployedState && !deployedState)) {
@@ -486,7 +483,7 @@ export function McpDeploy({
   }
 
   if (servers.length === 0) {
-    return <p className='text-sm text-[var(--text-muted)]'>No MCP servers yet</p>
+    return <EmptyLine>No MCP servers yet</EmptyLine>
   }
 
   return (
@@ -579,7 +576,16 @@ export function McpDeploy({
         </ChipModalField>
       )}
 
-      <ChipModalField type='custom' flush title='Servers'>
+      <ChipModalField
+        type='custom'
+        flush
+        title='Servers'
+        hint={
+          hasAdminRole && (!toolName.trim() || toolNameError)
+            ? 'Fix the tool name to select servers'
+            : undefined
+        }
+      >
         <ChipCombobox
           options={serverOptions}
           multiSelect

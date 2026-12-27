@@ -26,7 +26,7 @@ const GROUP_LABELS: Record<SlackCapabilityGroup, string> = {
 
 const GROUP_ORDER: readonly SlackCapabilityGroup[] = ['trigger', 'action'] as const
 
-const MODAL_HEIGHT_CLASS = 'h-[580px]'
+const MODAL_HEIGHT_CLASS = 'h-145'
 
 interface SlackSetupWizardProps {
   blockId: string
@@ -184,7 +184,7 @@ interface SubStepProps {
 function SubStep({ n, children }: SubStepProps) {
   return (
     <li className='flex gap-2'>
-      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-caption text-[var(--text-muted)] tabular-nums'>
+      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-tint)] text-caption text-[var(--text-muted)] tabular-nums'>
         {n}
       </span>
       <div className='flex-1 text-sm leading-body text-[var(--text-muted)]'>{children}</div>

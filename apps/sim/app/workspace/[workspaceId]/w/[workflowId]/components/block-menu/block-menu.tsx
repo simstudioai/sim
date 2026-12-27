@@ -8,11 +8,11 @@ import {
   Circle,
   Clipboard,
   Duplicate,
-  ImageUp,
   Lock,
   LogOut,
   Pencil,
   PlayOutline,
+  Plus,
   Scissors,
   SkipForward,
   Trash,
@@ -225,7 +225,7 @@ export function BlockMenu({
           isSingleBlock &&
           allNoteBlocks && {
             label: 'Add image',
-            icon: ImageUp,
+            icon: Plus,
             ...editState,
             onSelect: onAddImage,
           },

@@ -150,6 +150,7 @@ export function EvalInput({
                 icon: Trash,
                 onClick: () => removeMetric(metric.id),
                 disabled: metrics.length === 1,
+                disabledReason: 'An evaluator needs at least one metric',
                 destructive: true,
               },
             ]}
@@ -228,7 +229,7 @@ export function EvalInput({
                         placeholder='How accurate is the response?'
                         disabled={isPreview || disabled}
                         className={cn(
-                          'min-h-[80px] [letter-spacing:inherit] whitespace-pre-wrap text-transparent caret-[var(--text-primary)]'
+                          'min-h-20 [letter-spacing:inherit] whitespace-pre-wrap text-transparent caret-[var(--text-primary)]'
                         )}
                         rows={3}
                       />

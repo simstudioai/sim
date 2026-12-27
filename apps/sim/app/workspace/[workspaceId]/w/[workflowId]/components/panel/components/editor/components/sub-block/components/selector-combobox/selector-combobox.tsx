@@ -323,7 +323,7 @@ export function SelectorCombobox({
               inputProps={{
                 onDrop: onDrop as (e: React.DragEvent<HTMLInputElement>) => void,
                 onDragOver: onDragOver as (e: React.DragEvent<HTMLInputElement>) => void,
-                className: showClearButton ? 'pr-[60px]' : undefined,
+                className: showClearButton ? 'pr-15' : undefined,
               }}
               isLoading={isLoadingList}
               isLoadingMore={isFetchingMore}

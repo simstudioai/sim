@@ -1,7 +1,16 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Chip, FieldDivider, Label, OverflowText, Spinner, Tooltip } from '@sim/emcn'
+import {
+  Button,
+  Chip,
+  EmptyLine,
+  FieldDivider,
+  Label,
+  OverflowText,
+  Spinner,
+  Tooltip,
+} from '@sim/emcn'
 import { ArrowUpRight, BookOpen, Check, Lock, Pencil, Unlock } from '@sim/emcn/icons'
 import {
   buildCanonicalIndex,
@@ -137,6 +146,12 @@ export function Editor() {
     ? isWorkflowBlockAncestorLocked(currentBlockId, blocks)
     : false
   const canEditBlock = userPermissions.canEdit && !workflowLocked && !isLocked
+  const lockedReason = isAncestorLocked ? 'Container is locked' : 'Block is locked'
+  const readOnlyReason = workflowLocked
+    ? 'Workflow is locked'
+    : isLocked
+      ? lockedReason
+      : userPermissions.editPausedReason
 
   const { advancedMode, triggerMode } = useEditorBlockProperties(
     currentBlockId,
@@ -423,7 +438,7 @@ export function Editor() {
     <ActiveSearchTargetProvider value={activeSearchTargetForCurrentBlock}>
       <div className='flex h-full flex-col'>
         {/* Header */}
-        <div className='mx-[-1px] flex shrink-0 items-center justify-between rounded-none border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
+        <div className='-mx-px flex shrink-0 items-center justify-between rounded-none border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
           <div className='flex min-w-0 flex-1 items-center gap-2'>
             {currentBlock && (blockConfig || isSubflow) && (
               <BlockTile blockType={currentBlock.type} size='lg' />
@@ -486,7 +501,7 @@ export function Editor() {
                     </div>
                   </Tooltip.Trigger>
                   <Tooltip.Content>
-                    <p>{isAncestorLocked ? 'Container is locked' : 'Block is locked'}</p>
+                    <p>{lockedReason}</p>
                   </Tooltip.Content>
                 </Tooltip.Root>
               ))}
@@ -518,7 +533,7 @@ export function Editor() {
         </div>
 
         {!currentBlockId || !currentBlock ? (
-          <p className='px-2.5 pt-3 text-sm text-[var(--text-muted)]'>No block selected</p>
+          <EmptyLine className='px-2.5 pt-3'>No block selected</EmptyLine>
         ) : isSubflow ? (
           <SubflowEditor
             currentBlock={currentBlock}
@@ -547,7 +562,7 @@ export function Editor() {
                   <>
                     <div className='subblock-content flex flex-col gap-2'>
                       <Label className='pl-0.5'>Workflow preview</Label>
-                      <div className='relative h-[160px] overflow-hidden rounded-sm border border-[var(--border)]'>
+                      <div className='relative h-40 overflow-hidden rounded-sm border border-[var(--border)]'>
                         {isLoadingChildWorkflow ? (
                           <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
                             <Spinner />
@@ -589,9 +604,7 @@ export function Editor() {
                   </>
                 )}
                 {subBlocks.length === 0 && !isWorkflowBlock ? (
-                  <p className='pl-0.5 text-sm text-[var(--text-muted)]'>
-                    This block has no settings
-                  </p>
+                  <EmptyLine className='pl-0.5'>This block has no settings</EmptyLine>
                 ) : (
                   <div className='flex flex-col'>
                     {regularSubBlocks.map((subBlock, index) => {
@@ -626,6 +639,7 @@ export function Editor() {
                             isPreview={false}
                             subBlockValues={subBlockState}
                             disabled={!canEditBlock}
+                            disabledReason={readOnlyReason}
                             allowExpandInPreview={false}
                             canonicalToggle={
                               isCanonicalSwap && canonicalMode && canonicalId
@@ -727,6 +741,7 @@ export function Editor() {
                             isPreview={false}
                             subBlockValues={subBlockState}
                             disabled={!canEditBlock}
+                            disabledReason={readOnlyReason}
                             allowExpandInPreview={false}
                           />
                           {(index < advancedOnlySubBlocks.length - 1 || showRetrySettings) && (

@@ -311,7 +311,7 @@ const notifyBlockError = ({
       description: errorMessage,
       action: getDeploymentShape().chatEnabled
         ? {
-            label: 'Fix in Chat',
+            label: 'Fix in chat',
             onClick: () => sendMothershipMessage({ content: copilotMessage }),
           }
         : undefined,

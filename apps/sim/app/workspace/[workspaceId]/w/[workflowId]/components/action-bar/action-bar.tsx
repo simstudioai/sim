@@ -94,7 +94,7 @@ const RUNNING_FILL =
   'bg-[repeating-linear-gradient(75deg,var(--surface-2)_11.59px_22.805px,transparent_23.555px_24.735px,var(--surface-2)_25.485px_36.7px)]'
 
 /** Left edge of the fill: clears the run/stop button, which stays live mid-run. */
-const RUNNING_FILL_INSET = 'left-[42px]'
+const RUNNING_FILL_INSET = 'left-10.5'
 
 /**
  * Trims the fill to the swell's tapered end.
@@ -251,7 +251,7 @@ export const ActionBar = memo(
      * One rule per action, shared by the button's `disabled` and its handler.
      * The bar renders only for someone who can edit an unlocked workflow (the
      * route's `write` check), so Stop needs nothing more; a per-block lock has
-     * no bearing on stopping the whole run.
+     * no bearing on running from the block (as in the block menu) or stopping.
      */
     const canStopWorkflow = isWorkflowRunning
     /**
@@ -259,7 +259,6 @@ export const ActionBar = memo(
      * this reason. Run posts over HTTP, so it never pauses.
      */
     const pausedReason = userPermissions.editPausedReason
-    const canRunBlock = !isWorkflowRunning && canRunFromBlock && !isLocked && !isParentLocked
     const firstActionId: ActionId = isNoteBlock
       ? 'color'
       : !isInsideSubflow || isWorkflowRunning
@@ -329,13 +328,13 @@ export const ActionBar = memo(
             'dark:focus-visible:bg-[var(--surface-4)]! dark:focus-visible:text-[var(--text-primary)]!',
           ],
         actionId === firstActionId &&
-          "w-[40px]! [clip-path:path('M23.75_0A8_8_0_0_0_17.6_2.88L3.41_19.9A2.5_2.5_0_0_0_5.34_24L36_24A4_4_0_0_0_40_20L40_4A4_4_0_0_0_36_0Z')] [&>svg]:translate-y-px",
+          "w-10! [clip-path:path('M23.75_0A8_8_0_0_0_17.6_2.88L3.41_19.9A2.5_2.5_0_0_0_5.34_24L36_24A4_4_0_0_0_40_20L40_4A4_4_0_0_0_36_0Z')] [&>svg]:translate-y-px",
         actionId === firstActionId &&
           (actionId === 'run' || actionId === 'color'
             ? '[&>svg]:translate-x-2'
-            : '[&>svg]:translate-x-[6px]'),
+            : '[&>svg]:translate-x-1.5'),
         actionId === 'delete' &&
-          "w-[40px]! [clip-path:path('M16.25_0A8_8_0_0_1_22.4_2.88L36.59_19.9A2.5_2.5_0_0_1_34.66_24L4_24A4_4_0_0_1_0_20L0_4A4_4_0_0_1_4_0Z')] [&_svg]:-translate-x-[6px] [&_svg]:translate-y-px",
+          "w-10! [clip-path:path('M16.25_0A8_8_0_0_1_22.4_2.88L36.59_19.9A2.5_2.5_0_0_1_34.66_24L4_24A4_4_0_0_1_0_20L0_4A4_4_0_0_1_4_0Z')] [&_svg]:-translate-x-1.5 [&_svg]:translate-y-px",
         /*
          * A bystander card's actions dim mid-run because they are not available
          * — but `run` is Stop while the workflow runs, and `canStopWorkflow` is
@@ -359,7 +358,7 @@ export const ActionBar = memo(
         /* `!` is required: these buttons are also `disabled` when locked, and
            the emcn Button base carries `disabled:opacity-70`, which outranks a
            plain `opacity-35` on specificity. */
-        !isWorkflowRunning && actionId !== 'lock' && isLocked && 'opacity-35!'
+        !isWorkflowRunning && actionId !== 'lock' && actionId !== 'run' && isLocked && 'opacity-35!'
       )
     }
 
@@ -416,17 +415,17 @@ export const ActionBar = memo(
                 <span className='inline-flex'>
                   <Button
                     variant='ghost'
-                    aria-label={isWorkflowRunning ? 'Stop workflow' : 'Run block'}
+                    aria-label={isWorkflowRunning ? 'Stop workflow' : 'Run from block'}
                     onClick={(e) => {
                       e.stopPropagation()
                       if (canStopWorkflow) {
                         handleCancelExecution()
                         return
                       }
-                      if (canRunBlock) handleRunFromBlockClick()
+                      if (canRunFromBlock) handleRunFromBlockClick()
                     }}
                     className={cn(getActionButtonStyles('run'), isWorkflowRunning && 'group/run')}
-                    disabled={!canStopWorkflow && !canRunBlock}
+                    disabled={!canStopWorkflow && !canRunFromBlock}
                   >
                     {isWorkflowRunning ? (
                       isRunning ? (
@@ -447,9 +446,8 @@ export const ActionBar = memo(
               <Tooltip.Content>
                 {(() => {
                   if (isWorkflowRunning) return 'Stop'
-                  if (isLocked || isParentLocked) return 'Block is locked'
                   if (!dependenciesSatisfied) return 'Run previous blocks first'
-                  return 'Run'
+                  return 'Run from block'
                 })()}
               </Tooltip.Content>
             </Tooltip.Root>
@@ -478,7 +476,7 @@ export const ActionBar = memo(
                       (!isEnabled && isParentDisabled)
                     }
                   >
-                    {isEnabled ? <Circle className={ICON_SIZE} /> : <Ban className={ICON_SIZE} />}
+                    {isEnabled ? <Ban className={ICON_SIZE} /> : <Circle className={ICON_SIZE} />}
                   </Button>
                 </span>
               </Tooltip.Trigger>
@@ -579,7 +577,7 @@ export const ActionBar = memo(
                       isWorkflowRunning || (isLocked && isParentLocked) || Boolean(pausedReason)
                     }
                   >
-                    {isLocked ? <Lock className={ICON_SIZE} /> : <Unlock className={ICON_SIZE} />}
+                    {isLocked ? <Unlock className={ICON_SIZE} /> : <Lock className={ICON_SIZE} />}
                   </Button>
                 </span>
               </Tooltip.Trigger>

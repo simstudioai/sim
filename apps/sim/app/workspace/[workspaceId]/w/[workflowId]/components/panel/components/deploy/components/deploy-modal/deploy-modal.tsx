@@ -649,7 +649,7 @@ export function DeployModal({
             }}
           />
         )}
-        {activeTab === 'api' && (
+        {activeTab === 'api' && isDeployed && (
           <ChipModalFooter
             onCancel={handleCloseModal}
             hideCancel
@@ -691,7 +691,7 @@ export function DeployModal({
             onCancel={handleCloseModal}
             hideCancel
             primaryAction={{
-              label: 'Create MCP server',
+              label: 'New MCP server',
               onClick: () => setIsCreateMcpServerOpen(true),
               disabled: !userPermissions.hasAdminRole,
             }}
@@ -793,7 +793,7 @@ function StatusBadge({ isDeployed, attemptStatus, attemptErrorMessage }: StatusB
             {isRetrying ? 'Retrying' : 'Pending'}
           </Badge>
         </Tooltip.Trigger>
-        <Tooltip.Content className='max-w-[320px]'>
+        <Tooltip.Content className='max-w-80'>
           {isRetrying && <p className='text-caption'>{attemptErrorMessage}</p>}
           <p className='text-caption'>
             {isRetrying
@@ -817,7 +817,7 @@ function StatusBadge({ isDeployed, attemptStatus, attemptErrorMessage }: StatusB
             Failed
           </Badge>
         </Tooltip.Trigger>
-        <Tooltip.Content className='max-w-[320px]'>
+        <Tooltip.Content className='max-w-80'>
           <p className='text-caption'>{attemptErrorMessage || 'Deployment failed'}</p>
           <p className='text-caption'>
             {isDeployed ? 'The previous version is still live.' : 'The workflow is not deployed.'}
@@ -873,7 +873,7 @@ function GeneralFooter({
       {blockedMessage && (
         <OverflowText
           label={blockedMessage}
-          className='max-w-[300px] text-caption text-[var(--text-muted)]'
+          className='max-w-75 text-caption text-[var(--text-muted)]'
         />
       )}
     </div>

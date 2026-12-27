@@ -49,7 +49,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
       }
       if (!isReady) {
         if (deployReadiness.status === 'error') {
-          toast.error("Couldn't deploy", { description: deployReadiness.tooltip })
+          toast.error("Couldn't deploy workflow", { description: deployReadiness.tooltip })
         } else {
           toast({ message: deployReadiness.tooltip })
         }

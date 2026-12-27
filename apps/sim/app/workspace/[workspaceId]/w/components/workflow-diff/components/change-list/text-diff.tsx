@@ -92,7 +92,7 @@ export function TextDiff({ oldText, newText, language }: TextDiffProps) {
   const regions = fileDiff.hunks.length
   /* Normalizing endings can leave nothing to show for a value that did change. */
   if (regions === 0)
-    return <p className='text-control text-[var(--text-secondary)]'>Only line endings changed</p>
+    return <p className='text-control text-[var(--text-muted)]'>Only line endings changed</p>
 
   return (
     <div className='overflow-hidden rounded-sm border border-[var(--border)]'>

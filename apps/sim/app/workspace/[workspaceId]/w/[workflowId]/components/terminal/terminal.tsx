@@ -59,10 +59,10 @@ const MAX_TREE_DEPTH = 50
  *
  * One value on both edges: a row's selected fill and the separator above it are
  * the two widest things in the list, and a separator that stops short of the
- * fill it sits against reads as a ragged right edge. `pl-[10px]` on the row and
- * `mx-[4px]` on the separator used to disagree by exactly those 4px.
+ * fill it sits against reads as a ragged right edge. `pl-2.5` on the row and
+ * `mx-1` on the separator used to disagree by exactly those 4px.
  */
-const LOG_ROW_GUTTER_CLASS = 'px-[10px]'
+const LOG_ROW_GUTTER_CLASS = 'px-2.5'
 
 function hasMatchInTree(
   nodes: EntryNode[],

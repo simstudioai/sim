@@ -1510,7 +1510,7 @@ export const TagDropdown: React.FC<TagDropdownProps> = ({
         />
         <PopoverContent
           maxHeight={240}
-          className='min-w-[280px]'
+          className='min-w-70'
           side={side}
           align='start'
           collisionPadding={6}

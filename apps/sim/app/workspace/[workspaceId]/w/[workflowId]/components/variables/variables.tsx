@@ -449,7 +449,7 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
       {/* Header (drag handle) */}
       <div
         role='presentation'
-        className='flex h-[32px] shrink-0 cursor-grab items-center justify-between bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-11 max-md:cursor-default'
+        className='flex h-8 shrink-0 cursor-grab items-center justify-between bg-[var(--surface-1)] p-0 active:cursor-grabbing max-md:h-11 max-md:cursor-default'
         onMouseDown={(event) => {
           if (isFloatingLayout()) handleMouseDown(event)
         }}

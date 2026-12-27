@@ -73,7 +73,7 @@ const CursorsComponent = () => {
 
               {/* Name tag to the right, background tightly wrapping text */}
               <div
-                className='-ml-1 inline-flex max-w-[160px] truncate rounded-md px-1.5 py-0.5 text-caption whitespace-nowrap text-[var(--surface-1)]'
+                className='-ml-1 inline-flex max-w-40 truncate rounded-md px-1.5 py-0.5 text-caption whitespace-nowrap text-[var(--surface-1)]'
                 style={{ backgroundColor: color }}
               >
                 {name}

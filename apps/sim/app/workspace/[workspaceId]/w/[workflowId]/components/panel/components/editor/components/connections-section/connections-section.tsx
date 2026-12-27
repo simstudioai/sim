@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { cn, focusRingClass, PanelResizer, type PanelResizerKey } from '@sim/emcn'
-import { ChevronUp } from '@sim/emcn/icons'
+import { cn, PanelResizer, type PanelResizerKey } from '@sim/emcn'
+import { DisclosureToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/disclosure-toggle'
 import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
 
 interface ConnectionsSectionProps {
@@ -49,26 +49,12 @@ export function ConnectionsSection({
         />
       </div>
 
-      <div
-        className={cn(
-          'flex shrink-0 cursor-pointer items-center gap-2 px-2.5 py-1.25',
-          focusRingClass
-        )}
-        onClick={onToggleCollapsed}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            onToggleCollapsed()
-          }
-        }}
-        role='button'
-        tabIndex={0}
-        aria-label={isAtMinHeight ? 'Expand connections' : 'Collapse connections'}
-      >
-        <ChevronUp
-          className={cn('size-3.5 transition-transform', !isAtMinHeight && 'rotate-180')}
+      <div className='flex shrink-0 px-2.5 py-1.25'>
+        <DisclosureToggle
+          label='Connections'
+          expanded={!isAtMinHeight}
+          onToggle={onToggleCollapsed}
         />
-        <div className='text-control text-[var(--text-primary)]'>Connections</div>
       </div>
 
       <div className='flex-1 overflow-x-hidden overflow-y-auto px-1.5 pb-2'>{children}</div>

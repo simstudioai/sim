@@ -26,7 +26,13 @@ import { useDependencyBlockType } from './use-dependency-block-type'
 export function useDependsOnGate(
   blockId: string,
   subBlock: SubBlockConfig,
-  opts?: { disabled?: boolean; isPreview?: boolean; previewContextValues?: Record<string, any> }
+  opts?: {
+    disabled?: boolean
+    /** Why `disabled` is set (a lock, the connection pause); returned as `disabledReason`. */
+    disabledReason?: string
+    isPreview?: boolean
+    previewContextValues?: Record<string, any>
+  }
 ) {
   const disabledProp = opts?.disabled ?? false
   const isPreview = opts?.isPreview ?? false
@@ -135,7 +141,24 @@ export function useDependsOnGate(
 
   const finalDisabled = disabledProp || isPreview || blocked
 
+  let disabledReason: string | undefined
+  if (disabledProp) {
+    disabledReason = opts?.disabledReason
+  } else if (blocked) {
+    const missingKey =
+      allFields.find((key) => !isNonEmptyValue(dependencyValuesMap[key])) ?? anyFields[0]
+    const missingTitle = blockConfig?.subBlocks.find(
+      (sb) => sb.id === missingKey || sb.canonicalParamId === missingKey
+    )?.title
+    // Lowercase a title's first letter for the sentence, but leave an acronym (`API key`) alone.
+    const missingLabel = missingTitle?.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())
+    disabledReason = missingLabel
+      ? `Select ${missingLabel} first`
+      : 'Fill in required fields above first'
+  }
+
   return {
+    disabledReason,
     dependsOn,
     depsSatisfied,
     blocked,

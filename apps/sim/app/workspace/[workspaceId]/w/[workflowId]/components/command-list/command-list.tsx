@@ -113,7 +113,7 @@ export function CommandList() {
   return (
     <div
       ref={preventZoomRef}
-      className='pointer-events-none absolute inset-0 mb-[50px] flex items-center justify-center'
+      className='pointer-events-none absolute inset-0 mb-12.5 flex items-center justify-center'
     >
       <div
         className='pointer-events-auto flex flex-col gap-2'

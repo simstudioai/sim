@@ -1075,9 +1075,17 @@ const WorkflowContent = React.memo(
      * it runs, and locked blocks give the menus' reason.
      */
     const handleAutoLayout = useCallback(async () => {
-      if (!effectivePermissions.canEdit || isExecuting || Object.keys(blocks).length === 0) return
-      await autoLayoutWithFitView(getAutoLayoutBlockedReason({ hasLockedBlocks, isExecuting }))
-    }, [effectivePermissions.canEdit, isExecuting, blocks, hasLockedBlocks, autoLayoutWithFitView])
+      if (!effectivePermissions.canEdit || isExecuting || !hasBlocks) return
+      await autoLayoutWithFitView(
+        getAutoLayoutBlockedReason({ hasBlocks, hasLockedBlocks, isExecuting })
+      )
+    }, [
+      effectivePermissions.canEdit,
+      isExecuting,
+      hasBlocks,
+      hasLockedBlocks,
+      autoLayoutWithFitView,
+    ])
 
     const debouncedAutoLayout = useCallback(() => {
       const debounceTimer = setTimeout(() => {
@@ -5256,6 +5264,7 @@ const WorkflowContent = React.memo(
                         canUndo={canUndo}
                         canRedo={canRedo}
                         autoLayoutBlockedReason={getAutoLayoutBlockedReason({
+                          hasBlocks,
                           hasLockedBlocks,
                           isExecuting,
                           editPausedReason: userPermissions.editPausedReason,

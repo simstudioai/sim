@@ -491,18 +491,21 @@ export function MessagesInput({
                             icon: ChevronUp,
                             onClick: () => moveMessageUp(index),
                             disabled: index === 0,
+                            disabledReason: 'Already first',
                           },
                           {
                             label: 'Move down',
                             icon: ChevronDown,
                             onClick: () => moveMessageDown(index),
                             disabled: index === currentMessages.length - 1,
+                            disabledReason: 'Already last',
                           },
                           {
                             label: 'Delete message',
                             icon: Trash,
                             onClick: () => deleteMessage(index),
                             disabled: currentMessages.length <= 1,
+                            disabledReason: 'At least one message is required',
                             destructive: true,
                           },
                         ]}
@@ -517,7 +520,7 @@ export function MessagesInput({
                     ref={(el) => {
                       textareaRefs.current[fieldId] = el
                     }}
-                    className='relative z-2 m-0 box-border h-auto min-h-[80px] w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-none bg-transparent p-2 font-sans text-sm leading-[1.5] [letter-spacing:inherit] break-words whitespace-pre-wrap text-transparent caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] focus:outline-hidden focus-visible:outline-hidden disabled:cursor-not-allowed [&::-webkit-scrollbar]:hidden'
+                    className='relative z-2 m-0 box-border h-auto min-h-20 w-full resize-none [scrollbar-width:none] overflow-x-hidden overflow-y-auto border-none bg-transparent p-2 font-sans text-sm leading-[1.5] [letter-spacing:inherit] break-words whitespace-pre-wrap text-transparent caret-[var(--text-primary)] outline-hidden [-ms-overflow-style:none] placeholder:text-[var(--text-muted)] focus:outline-hidden focus-visible:outline-hidden disabled:cursor-not-allowed [&::-webkit-scrollbar]:hidden'
                     value={message.content}
                     onChange={fieldHandlers.onChange}
                     onKeyDown={(e) => {

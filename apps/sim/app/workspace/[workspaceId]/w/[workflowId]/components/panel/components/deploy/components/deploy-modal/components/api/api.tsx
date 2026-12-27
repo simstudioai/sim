@@ -7,6 +7,7 @@ import {
   ChipSwitch,
   Code,
   CopyButton,
+  EmptyLine,
   Label,
 } from '@sim/emcn'
 import { LoadingStatus } from '@/components/ui/loading-status'
@@ -429,12 +430,16 @@ console.log(limits);`
     }
   }
 
-  if (isLoading || !info) {
+  if (isLoading) {
     return (
       <div className='flex py-8'>
         <LoadingStatus>Loading API details…</LoadingStatus>
       </div>
     )
+  }
+
+  if (!info) {
+    return <EmptyLine>Deploy your workflow to call it as an API</EmptyLine>
   }
 
   return (
