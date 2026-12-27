@@ -304,6 +304,7 @@ export function selectRelevantToolIds(
  * Rank configured toolkit bindings using the strongest matching field per query term and inverse
  * toolkit frequency. Repeated metadata and multiple members do not accumulate weight. Explicit
  * toolkit names take precedence, and exact operation mentions remain eligible for selection.
+ * A complete structured result value can name an operation for the next generation.
  * Undefined retains the full catalog when the current task lacks confident evidence or selection
  * is skipped. A confident match can include every toolkit. Only group IDs are returned, so callers
  * retain all eligible members.
@@ -311,7 +312,8 @@ export function selectRelevantToolIds(
 export function selectRelevantToolkitIds(
   query: string,
   candidates: readonly ToolSelectionCandidate[],
-  primaryQuery = query
+  primaryQuery = query,
+  structuredResultValues: readonly string[] = []
 ): ReadonlySet<string> | undefined {
   if (
     candidates.length <= MIN_CANDIDATES ||
@@ -341,6 +343,9 @@ export function selectRelevantToolkitIds(
   const primaryPhrase = ` ${primaryWords.join(' ')} `
   const queryTermPhrase = ` ${normalizedQuery.join(' ')} `
   const primaryTermPhrase = ` ${normalizedPrimary.join(' ')} `
+  const resultPhrases = structuredResultValues.length
+    ? new Set(structuredResultValues.map((value) => words(value).join(' ')))
+    : undefined
   const groups = new Map<string, ToolkitMatch>()
   let totalMetadataLength = 0
 
@@ -386,6 +391,7 @@ export function selectRelevantToolkitIds(
       if (normalized.length === 0) continue
       if (
         isNamedInQuery(name, queryPhrase) ||
+        resultPhrases?.has(name.join(' ')) ||
         (normalized.length > 1 && isNamedInQuery(normalized, queryTermPhrase))
       ) {
         match.exact = true
@@ -414,7 +420,7 @@ export function selectRelevantToolkitIds(
   for (const [term, frequency] of documentFrequencies) {
     inverseFrequency.set(term, Math.log(1 + (groups.size - frequency + 0.5) / (frequency + 0.5)))
   }
-  const matches = [...groups.values()].filter((match) => match.weights.size > 0)
+  const matches = [...groups.values()].filter((match) => match.exact || match.weights.size > 0)
   for (const match of matches) {
     for (const term of queryTerms) {
       match.score += (match.weights.get(term) ?? 0) * (inverseFrequency.get(term) ?? 0)

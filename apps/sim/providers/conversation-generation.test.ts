@@ -969,14 +969,50 @@ describe('provider generation tool selection', () => {
   )
 
   it.each([
-    { content: [], structuredContent: { next: 'translate_text' } },
     {
-      content: [{ type: 'text', text: 'Lookup complete' }],
-      structuredContent: { data: { next: 'translate_text' } },
+      operation: 'translate_text',
+      response: { next: 'translate_text' },
     },
-  ])('selects tools mentioned in a Gemini MCP structured result', async (response) => {
+    {
+      operation: 'translate',
+      response: { message: 'Lookup complete', data: { next: 'translate' } },
+    },
+    {
+      operation: 'translate',
+      response: { value: 'translate' },
+    },
+    {
+      operation: 'translate_text',
+      response: { mimeType: 'image/png', structuredContent: { next: 'translate_text' } },
+    },
+    {
+      operation: 'translate_text',
+      response: { content: [], structuredContent: { next: 'translate_text' } },
+    },
+    {
+      operation: 'translate_text',
+      response: {
+        content: [{ type: 'text', text: 'Lookup complete' }],
+        structuredContent: { data: { next: 'translate_text' } },
+      },
+    },
+    {
+      operation: 'translate',
+      response: { content: [], structuredContent: { next: 'translate' } },
+    },
+    {
+      operation: 'translate',
+      response: {
+        content: [{ type: 'text', text: 'untranslated' }],
+        structuredContent: { next: 'translate' },
+      },
+    },
+  ])('selects $operation from a Gemini structured result', async ({ operation, response }) => {
     state.enabled = false
     const fixture = fixtures.find(({ protocol }) => protocol === 'gemini') as Fixture
+    const tools = selectionTools.map((tool) =>
+      tool.id === 'translate_text' ? { ...tool, id: operation } : tool
+    )
     const items = [
       nativeText(fixture, 'Get the weather forecast'),
       { role: 'model', parts: [{ functionCall: { id: 'first', name: 'lookup', args: {} } }] },
@@ -994,15 +1030,15 @@ describe('provider generation tool selection', () => {
       },
     ]
     const selected = toolsForGroups(
-      selectionTools,
+      tools,
       new Set(['lookup-service', 'weather-service', 'translation-service'])
     )
 
     expect(
       await prepareConversationGeneration(
-        { model: 'large', tools: selectionTools },
+        { model: 'large', tools },
         fixture.protocol,
-        selectionPayload(fixture, selectionTools, items)
+        selectionPayload(fixture, tools, items)
       )
     ).toEqual(selectionPayload(fixture, selected, items))
   })

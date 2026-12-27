@@ -1,4 +1,4 @@
-import { isPlainRecord, isRecordLike } from '@sim/utils/object'
+import { isPlainRecord, isRecordLike, toArray } from '@sim/utils/object'
 import type { ConversationProtocol } from '@/lib/memory/conversation-types'
 import { FILES_ONLY_MESSAGE } from '@/providers/attachments'
 import {
@@ -40,8 +40,7 @@ function withoutDateLines(text: string): string {
 }
 
 function parts(item: Record<string, unknown>, protocol: ConversationProtocol): unknown[] {
-  const content = protocol === 'gemini' ? item.parts : item.content
-  return Array.isArray(content) ? content : []
+  return toArray(protocol === 'gemini' ? item.parts : item.content)
 }
 
 function visibleText(
@@ -128,11 +127,14 @@ function isToolResult(item: Record<string, unknown>, protocol: ConversationProto
   )
 }
 
-function shortResultText(content: unknown, limit: number): string {
-  if (typeof content === 'string') return content.length <= limit ? content.trim() : ''
-  if (!Array.isArray(content)) return ''
+function shortResultText(content: unknown, limit: number, values?: string[]): string {
+  if (typeof content === 'string') {
+    if (content.length > limit) return ''
+    values?.push(content)
+    return content.trim()
+  }
   let text = ''
-  for (const part of content.slice(-MAX_PARALLEL_RESULTS)) {
+  for (const part of toArray(content).slice(-MAX_PARALLEL_RESULTS)) {
     if (
       isRecordLike(part) &&
       typeof part.text === 'string' &&
@@ -140,20 +142,29 @@ function shortResultText(content: unknown, limit: number): string {
       part.text.length <= limit - text.length - 1
     ) {
       text += ` ${part.text}`
+      values?.push(part.text)
     }
   }
   return text.trim()
 }
 
-function structuredResultText(content: unknown, limit: number): string {
+function geminiStructuredResultText(
+  response: Record<string, unknown>,
+  limit: number,
+  values: string[],
+  textField: string | undefined
+): string {
   let text = ''
   let visited = 0
-  const visit = (value: unknown, depth: number): void => {
+  const visit = (value: unknown, depth: number, root = false): void => {
     if (visited >= MAX_STRUCTURED_RESULT_NODES || text.length >= limit) return
     visited++
     if (depth > MAX_STRUCTURED_RESULT_DEPTH) return
     if (typeof value === 'string') {
-      if (value.length <= limit - text.length - 1) text += ` ${value}`
+      if (value.length <= limit - text.length - 1) {
+        text += ` ${value}`
+        values.push(value)
+      }
       return
     }
     if (Array.isArray(value)) {
@@ -164,6 +175,7 @@ function structuredResultText(content: unknown, limit: number): string {
       return
     }
     if (!isPlainRecord(value)) return
+    if (root && Object.hasOwn(value, 'structuredContent')) visit(value.structuredContent, 0)
     if (
       (typeof value.type === 'string' &&
         ['image', 'audio', 'video', 'blob'].includes(value.type)) ||
@@ -172,14 +184,15 @@ function structuredResultText(content: unknown, limit: number): string {
       return
     for (const key in value) {
       if (visited >= MAX_STRUCTURED_RESULT_NODES || text.length >= limit) break
+      if (root && (key === 'structuredContent' || key === textField)) continue
       if (!Object.hasOwn(value, key) || /^(base64|encoded|bytes)$/i.test(key)) {
         visited++
         continue
       }
-      visit(value[key], depth + 1)
+      visit(value[key], root ? 0 : depth + 1)
     }
   }
-  visit(content, 0)
+  visit(response, 0, true)
   return text.trim()
 }
 
@@ -187,7 +200,8 @@ function structuredResultText(content: unknown, limit: number): string {
 function latestResultText(
   item: Record<string, unknown>,
   protocol: ConversationProtocol,
-  limit: number
+  limit: number,
+  structuredResultValues: string[]
 ): string {
   if (protocol === 'chat-completions') return shortResultText(item.content, limit)
   if (protocol === 'responses') return shortResultText(item.output, limit)
@@ -204,19 +218,19 @@ function latestResultText(
     } else if (protocol === 'gemini' && isRecordLike(part.functionResponse)) {
       const response = part.functionResponse.response
       if (isRecordLike(response)) {
-        for (const field of [
-          response.text,
-          response.output,
-          response.content,
-          response.message,
-          response.value,
-        ]) {
-          result = shortResultText(field, remaining)
-          if (result) break
+        let textField: string | undefined
+        for (const field of ['text', 'output', 'content', 'message', 'value']) {
+          result = shortResultText(response[field], remaining, structuredResultValues)
+          if (result) {
+            textField = field
+            break
+          }
         }
-        const structured = structuredResultText(
-          response.structuredContent,
-          remaining - (result ? result.length + 1 : 0)
+        const structured = geminiStructuredResultText(
+          response,
+          remaining - (result ? result.length + 1 : 0),
+          structuredResultValues,
+          textField
         )
         if (structured && !result.includes(structured)) {
           result = result ? `${result} ${structured}` : structured
@@ -284,7 +298,13 @@ function selectionContext(
   items: unknown[],
   prompt?: Message
 ):
-  | { query: string; primaryQuery: string; references: Set<string>; systemPhrase: string }
+  | {
+      query: string
+      primaryQuery: string
+      structuredResultValues: string[]
+      references: Set<string>
+      systemPhrase: string
+    }
   | undefined {
   const references = new Set<string>()
   let promptIndex = -1
@@ -336,6 +356,7 @@ function selectionContext(
   if (taskText === undefined) return undefined
   const primaryQuery = taskText.trim() === FILES_ONLY_MESSAGE ? '' : taskText.trim()
   const query = [primaryQuery]
+  const structuredResultValues: string[] = []
   let remaining = MAX_INTENT_CHARS
   let resultBudget = MAX_RESULT_CHARS
   let resultMessages = 0
@@ -347,7 +368,7 @@ function selectionContext(
     if (!isRecordLike(item)) continue
     if (collectingResults) {
       if (isToolResult(item, protocol)) {
-        const result = latestResultText(item, protocol, resultBudget - 1)
+        const result = latestResultText(item, protocol, resultBudget - 1, structuredResultValues)
         if (result) {
           query.push(result)
           resultBudget -= result.length + 1
@@ -372,6 +393,7 @@ function selectionContext(
   return {
     query: query.join('\n'),
     primaryQuery,
+    structuredResultValues,
     references,
     systemPhrase: ` ${systemNames.join(' ').toLowerCase()} `,
   }
@@ -554,7 +576,12 @@ export function selectConversationGenerationTools<T>(
   const context = selectionContext(request, protocol, payload, items, selection.prompt)
   if (!context) return payload
   const relevant = toolkit
-    ? selectRelevantToolkitIds(context.query, candidates, context.primaryQuery)
+    ? selectRelevantToolkitIds(
+        context.query,
+        candidates,
+        context.primaryQuery,
+        context.structuredResultValues
+      )
     : selectRelevantToolIds(context.query, candidates, context.primaryQuery)
   if (!relevant?.size) return payload
 
