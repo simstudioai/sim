@@ -10,7 +10,10 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
-import { isOrganizationSettingsSectionAvailable } from '@/components/settings/navigation'
+import {
+  getOrganizationSettingsHref,
+  isOrganizationSettingsSectionAvailable,
+} from '@/components/settings/navigation'
 import type { SettingsAction, SettingsBackAction } from '@/components/settings/settings-header'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -19,7 +22,7 @@ import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { RosterMemberDetail } from '@/lib/api/contracts/organization'
 import { useSession } from '@/lib/auth/client'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -59,8 +62,9 @@ export function OrganizationMemberDetail({ userId }: OrganizationMemberDetailPro
   const query = useOrganizationRosterMember(organization.id, userId)
   const membersHref = organizationRoutes(organization.id).settingsSection('members')
   const back: SettingsBackAction = { onSelect: () => leaveToSettingsPage(router, membersHref) }
+  const detail = readableData(query)
 
-  if (!query.data) {
+  if (!detail) {
     return (
       <SettingsPanel back={back} title='Member'>
         {isApiClientError(query.error) && query.error.status === 404 ? (
@@ -71,7 +75,12 @@ export function OrganizationMemberDetail({ userId }: OrganizationMemberDetailPro
       </SettingsPanel>
     )
   }
-  return <MemberDetailContent detail={query.data} back={back} membersHref={membersHref} />
+  return (
+    <>
+      {query.error && <QueryLoadError query={query} fallback="Couldn't load member" />}
+      <MemberDetailContent detail={detail} back={back} membersHref={membersHref} />
+    </>
+  )
 }
 
 interface MemberDetailContentProps {
@@ -241,6 +250,21 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
                         subject={access.workspaceName}
                         actions={[
                           openLinkAction(`/workspace/${access.workspaceId}`, 'Open workspace'),
+                          ...(canViewAccess
+                            ? [
+                                openLinkAction(
+                                  getOrganizationSettingsHref(
+                                    organizationId,
+                                    'grants',
+                                    new URLSearchParams({
+                                      'access-user': member.userId,
+                                      'access-workspace': access.workspaceId,
+                                    })
+                                  ),
+                                  'Check access'
+                                ),
+                              ]
+                            : []),
                           ...(isSelf
                             ? []
                             : [

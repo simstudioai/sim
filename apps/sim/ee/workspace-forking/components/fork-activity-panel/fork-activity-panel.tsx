@@ -355,18 +355,19 @@ export function ForkActivityPanel({ workspaceId, workspaceNames }: ForkActivityP
 
   if (isPending) return null
 
-  const loadError = <QueryLoadError query={backgroundWork} fallback="Couldn't load activity" />
-
   return (
     <div className='flex flex-col gap-2'>
-      {error && !loadBlocked && !isFetchNextPageError && loadError}
-      <SettingsSection label='Activity'>
-        <ActivityLog
-          entries={jobs.map((job) => toActivityEntry(job, view))}
-          // A failed feed must never claim "nothing here yet".
-          emptyState={loadBlocked ? loadError : <EmptyLine>No activity yet</EmptyLine>}
-        />
-      </SettingsSection>
+      {error && !isFetchNextPageError && (
+        <QueryLoadError query={backgroundWork} fallback="Couldn't load activity" />
+      )}
+      {loadBlocked ? null : (
+        <SettingsSection>
+          <ActivityLog
+            entries={jobs.map((job) => toActivityEntry(job, view))}
+            emptyState={<EmptyLine>No activity yet</EmptyLine>}
+          />
+        </SettingsSection>
+      )}
       <SettingsListPagination
         hasNextPage={!loadBlocked && hasNextPage}
         isFetchingNextPage={isFetchingNextPage}

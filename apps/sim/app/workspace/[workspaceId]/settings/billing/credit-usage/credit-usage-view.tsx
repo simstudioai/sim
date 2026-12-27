@@ -96,6 +96,12 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
           icon: Download,
           onSelect: () => void handleExport(),
           disabled: logs.length === 0 || isPlaceholderData,
+          disabledReason:
+            isLoading || loadBlocked || isPlaceholderData
+              ? "Credit usage hasn't loaded"
+              : logs.length === 0
+                ? 'No usage to export'
+                : undefined,
         },
       ]}
       title='Credit usage'

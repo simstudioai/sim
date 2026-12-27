@@ -59,6 +59,8 @@ import { clearUserData } from '@/stores'
 
 const PAGE_SIZE = 20 as const
 
+const BUSY_REASON = 'Wait for the current change to finish'
+
 /**
  * The row action awaiting confirmation. Holds ids, never the user row, so a
  * refetch while the modal is open refreshes the name it shows without
@@ -232,6 +234,7 @@ export function Admin() {
 
   const userActions = (u: AdminUser) => {
     const disabled = pendingUserIds.has(u.id)
+    const disabledReason = disabled ? BUSY_REASON : undefined
     return [
       {
         label: impersonatingUserId === u.id ? 'Switching…' : 'Impersonate',
@@ -239,6 +242,7 @@ export function Admin() {
         primary: true,
         onSelect: () => handleImpersonate(u.id, u.email),
         disabled: importWorkflow.isPending || isImpersonating || disabled,
+        disabledReason: importWorkflow.isPending || isImpersonating ? BUSY_REASON : disabledReason,
       },
       {
         label: 'Reset password',
@@ -253,6 +257,7 @@ export function Admin() {
           )
         },
         disabled,
+        disabledReason,
       },
       {
         label: 'Reset two-factor',
@@ -261,6 +266,7 @@ export function Admin() {
           setPendingAction({ type: 'reset-two-factor', userId: u.id })
         },
         disabled,
+        disabledReason,
       },
       {
         label: u.role === 'admin' ? 'Demote' : 'Promote',
@@ -273,6 +279,7 @@ export function Admin() {
           })
         },
         disabled,
+        disabledReason,
       },
       u.banned
         ? {
@@ -286,6 +293,7 @@ export function Admin() {
                 }
               ),
             disabled,
+            disabledReason,
           }
         : {
             label: 'Ban',
@@ -296,6 +304,7 @@ export function Admin() {
             },
             destructive: true,
             disabled,
+            disabledReason,
           },
     ]
   }

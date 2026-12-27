@@ -137,7 +137,9 @@ function WorkspaceAccessForm({ organizationId, access, search, tabs }: Workspace
           disabled: update.isPending || atGrantLimit,
           disabledReason: atGrantLimit
             ? `Access is limited to ${formatCount(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT)} workspaces. Remove one to add another.`
-            : undefined,
+            : update.isPending
+              ? 'Wait for the current change to finish'
+              : undefined,
           onSelect: () => {
             update.reset()
             setEditor({ mode: 'create', revision: access.revision })

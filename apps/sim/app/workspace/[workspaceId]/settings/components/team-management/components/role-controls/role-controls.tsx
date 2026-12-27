@@ -340,7 +340,7 @@ function useInvitationActions<T extends InvitationTarget>({
       onOpenChange={(open) => {
         if (!open) setPending(null)
       }}
-      title={`Revoke invite for ${pending?.email ?? 'this person'}`}
+      title={`Revoke ${pending?.email ?? 'invite'}`}
       text={consequence}
       confirm={{
         label: 'Revoke',

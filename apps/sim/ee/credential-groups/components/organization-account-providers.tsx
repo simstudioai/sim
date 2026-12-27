@@ -92,6 +92,7 @@ export function OrganizationAccountProviders({
   const addMcp = useAddOrganizationAccountMcpProvider()
   const removeMcp = useRemoveOrganizationAccountMcpProvider()
   const pending = update.isPending || addMcp.isPending || removeMcp.isPending
+  const busyReason = pending ? 'Wait for the current change to finish' : undefined
   const options = getOrganizationAccountUpdateOptions(group)
   const reapplyConfiguration = async () => {
     await update.mutateAsync({ organizationId, groupId: group.id, update: { options } })
@@ -201,6 +202,7 @@ export function OrganizationAccountProviders({
             label: 'Re-apply app configuration',
             icon: RefreshCw,
             disabled: pending,
+            disabledReason: busyReason,
             onSelect: () => setReapplyOpen(true),
           },
         ]
@@ -210,6 +212,7 @@ export function OrganizationAccountProviders({
       icon: Plus,
       variant: 'primary',
       disabled: pending,
+      disabledReason: busyReason,
       onSelect: () => {
         update.reset()
         addMcp.reset()

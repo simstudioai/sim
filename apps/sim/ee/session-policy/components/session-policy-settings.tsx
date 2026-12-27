@@ -34,7 +34,9 @@ interface SessionPolicySettingsProps {
   organizationId: string
 }
 
-/** The page's header actions; with no `onRevoke` (the policy is still loading) revoking is disabled. */
+const POLICY_NOT_LOADED = "Session policy hasn't loaded"
+
+/** The page's header actions; with no `onRevoke` (the policy has not loaded) revoking is disabled. */
 function sessionPolicyActions(
   save: SaveDiscardActionsConfig,
   onRevoke?: () => void
@@ -46,6 +48,7 @@ function sessionPolicyActions(
       icon: LogOut,
       destructive: true,
       disabled: !onRevoke,
+      disabledReason: onRevoke ? undefined : POLICY_NOT_LOADED,
       onSelect: onRevoke ?? (() => undefined),
     },
     ...saveDiscardActions(save),
@@ -213,28 +216,27 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
 
 export function SessionPolicySettings({ organizationId }: SessionPolicySettingsProps) {
   const policy = useOrganizationSessionPolicy(organizationId)
-  const { error, isLoading } = policy
+  const { error } = policy
   const data = readableData(policy)
-
-  if (isLoading) {
-    return (
-      <SettingsPanel
-        actions={sessionPolicyActions({
-          dirty: false,
-          saving: false,
-          onSave: () => undefined,
-          onDiscard: () => undefined,
-        })}
-      />
-    )
-  }
-
   const errorState = error && (
     <QueryLoadError query={policy} fallback="Couldn't load session policy" />
   )
 
   if (!data) {
-    return <SettingsPanel>{errorState}</SettingsPanel>
+    return (
+      <SettingsPanel
+        actions={sessionPolicyActions({
+          dirty: false,
+          saving: false,
+          saveDisabled: true,
+          saveTooltip: POLICY_NOT_LOADED,
+          onSave: () => undefined,
+          onDiscard: () => undefined,
+        })}
+      >
+        {errorState}
+      </SettingsPanel>
+    )
   }
 
   return (

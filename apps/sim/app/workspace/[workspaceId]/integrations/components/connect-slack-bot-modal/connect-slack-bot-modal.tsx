@@ -343,7 +343,7 @@ interface SubStepProps {
 function SubStep({ n, children }: SubStepProps) {
   return (
     <li className='flex gap-2.5'>
-      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-5)] text-caption text-[var(--text-muted)] tabular-nums'>
+      <span className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-tint)] text-caption text-[var(--text-muted)] tabular-nums'>
         {n}
       </span>
       <div className='min-w-0 flex-1 text-sm leading-body text-[var(--text-muted)]'>{children}</div>

@@ -21,7 +21,8 @@ function pluralize(count: number, noun: string): string {
 }
 
 interface PasswordsViewProps {
-  credentials: BrowserCredentialMetadata[]
+  /** `null` until the first list lands: the header shows, the body stays empty. */
+  credentials: BrowserCredentialMetadata[] | null
   initialImportOpen?: boolean
   onChange: (credentials: BrowserCredentialMetadata[]) => void
   onBack: () => void
@@ -57,6 +58,7 @@ export function PasswordsView({
   }, [onChange])
 
   const filtered = useMemo(() => {
+    if (!credentials) return []
     const needle = searchTerm.trim().toLowerCase()
     if (!needle) return credentials
     return credentials.filter(
@@ -65,12 +67,13 @@ export function PasswordsView({
     )
   }, [credentials, searchTerm])
 
-  const selected = credentials.find(({ id }) => id === subview.id) ?? null
+  const selected = credentials?.find(({ id }) => id === subview.id) ?? null
   if (selected) {
     return <PasswordDetail credential={selected} onBack={subview.close} onForgotten={onChange} />
   }
 
   const canImport = Boolean(getDesktopBridge()?.browserImport?.importFromChrome)
+  const count = credentials?.length ?? 0
 
   return (
     <>
@@ -79,7 +82,7 @@ export function PasswordsView({
         title='Passwords'
         search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search passwords…' }}
         actions={[
-          ...(credentials.length > 0
+          ...(count > 0
             ? [
                 {
                   label: 'Delete all',
@@ -101,21 +104,23 @@ export function PasswordsView({
             : []),
         ]}
       >
-        <SettingsList
-          empty={credentials.length > 0 ? 'No matching passwords' : 'No saved passwords yet'}
-        >
-          {filtered.map((credential) => (
-            <ActivityRow
-              key={credential.id}
-              leading={<BrowserCredentialIcon icon={credential.icon} />}
-              title={siteLabel(credential.origin)}
-              detail={credential.username || 'No username'}
-              onOpen={() => subview.open(credential.id)}
-            />
-          ))}
-        </SettingsList>
-        {/* Deleting a password drops its agent sign-in too, so the list reloads with them. */}
-        <SiteChoices key={credentials.length} />
+        {credentials && (
+          <>
+            <SettingsList empty={count > 0 ? 'No matching passwords' : 'No saved passwords yet'}>
+              {filtered.map((credential) => (
+                <ActivityRow
+                  key={credential.id}
+                  leading={<BrowserCredentialIcon icon={credential.icon} />}
+                  title={siteLabel(credential.origin)}
+                  detail={credential.username || 'No username'}
+                  onOpen={() => subview.open(credential.id)}
+                />
+              ))}
+            </SettingsList>
+            {/* Deleting a password drops its agent sign-in too, so the list reloads with them. */}
+            <SiteChoices key={count} />
+          </>
+        )}
       </SettingsPanel>
 
       <BrowserImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={onImported} />
@@ -126,7 +131,7 @@ export function PasswordsView({
         title='Delete all passwords'
         text={[
           'This permanently deletes ',
-          { text: `all ${pluralize(credentials.length, 'saved password')}`, bold: true },
+          { text: `all ${pluralize(count, 'saved password')}`, bold: true },
           ' from this device, along with the sites Chat can sign in to and the sites never saved. Your accounts on those sites are not affected',
         ]}
         confirm={{

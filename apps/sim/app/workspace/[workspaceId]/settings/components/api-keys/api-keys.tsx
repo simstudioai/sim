@@ -93,9 +93,11 @@ export function ApiKeys({ scope }: ApiKeysProps) {
   const personalScopes = (apiKeysData?.availableScopes ?? []).filter(
     (keyScope) => generalApiUsable || !isGeneralApiScope(keyScope)
   )
+  const keysLoaded = !isLoading && !keysFailed
+  /** Personal keys need the account's scopes, which the read returns. */
   const canCreate = isWorkspaceScope
     ? canManageWorkspaceKeys && !permissionConfigQuery.isLoading
-    : personalScopes.length > 0
+    : !keysLoaded || personalScopes.length > 0
 
   /** An organization member manages personal keys in the organization's Account group. */
   const personalKeysHref =
@@ -117,16 +119,14 @@ export function ApiKeys({ scope }: ApiKeysProps) {
     }
   }
 
-  /**
-   * Create shows to a viewer who may create a key without waiting for the list, like every
-   * settings page's create; personal keys wait for the account's scopes, which the read returns.
-   */
   const actions: SettingsAction[] = canCreate
     ? [
         {
           label: 'New API key',
           icon: Plus,
           variant: 'primary',
+          disabled: !keysLoaded,
+          disabledReason: keysLoaded ? undefined : "Keys haven't loaded",
           onSelect: () => setIsCreateDialogOpen(true),
         },
       ]

@@ -424,6 +424,7 @@ export function MCP() {
           canEdit && !server.managedConnectorId
             ? [
                 {
+                  id: 'refresh-tools',
                   label: refreshing ? 'Refreshing…' : 'Refresh tools',
                   icon: RefreshCw,
                   onSelect: () => handleRefreshServer(server.id),

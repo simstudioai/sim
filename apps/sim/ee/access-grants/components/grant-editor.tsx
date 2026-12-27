@@ -45,6 +45,7 @@ import { toastError } from '@/lib/api/client/error-toast'
 import {
   getUserFacingErrorMessage,
   isBlockingQueryError,
+  isNotFoundRead,
   readableData,
 } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -149,6 +150,13 @@ export function GrantEditor({ organizationId, grantId, ...props }: GrantEditorPr
   const back = { onSelect: props.onBack }
 
   if (!grantId) return <GrantForm organizationId={organizationId} grant={null} {...props} />
+  if (isNotFoundRead(grant)) {
+    return (
+      <SettingsPanel back={back} title='Grant'>
+        <EmptyLine>Grant not found</EmptyLine>
+      </SettingsPanel>
+    )
+  }
   const loadError = (grant.isError || workspaces.isError) && (
     <ResourceLoadError
       message={getUserFacingErrorMessage(grant.error ?? workspaces.error, "Couldn't load grant")}
@@ -745,13 +753,8 @@ function GrantForm({
       <ChipConfirmModal
         open={removingPerson !== null}
         onOpenChange={(open) => !open && setRemovingPerson(null)}
-        title='Remove person'
-        text={[
-          { text: removingPerson?.email ?? '', bold: true },
-          ' loses what ',
-          { text: grant?.name ?? '', bold: true },
-          ' gives',
-        ]}
+        title={`Remove ${removingPerson?.email ?? 'person'}`}
+        text={`They lose what ${grant?.name ?? 'this grant'} gives`}
         confirm={{
           label: 'Remove',
           onClick: confirmRemovePerson,

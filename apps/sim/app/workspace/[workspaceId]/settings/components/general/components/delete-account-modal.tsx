@@ -5,6 +5,12 @@ import { ChipConfirmModal, ChipModalError, ChipModalField } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
 import { formatQuotedNameList, normalizeEmail } from '@sim/utils/string'
+import { QueryLoadError } from '@/components/resource-states'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { signOut } from '@/lib/auth/client'
 import { getDesktopBridge } from '@/lib/desktop'
 import { useAccountDeletionPlan, useDeleteAccount } from '@/hooks/queries/account-deletion'
@@ -43,7 +49,10 @@ function names(workspaces: { name: string }[]): string {
  */
 export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountModalProps) {
   const [confirmEmail, setConfirmEmail] = useState('')
-  const { data: plan, isFetching: isPlanFetching, error: planError } = useAccountDeletionPlan(open)
+  const planQuery = useAccountDeletionPlan(open)
+  const plan = readableData(planQuery)
+  const planFailed = isBlockingQueryError(planQuery)
+  const isPlanFetching = planQuery.isFetching
   const deleteAccount = useDeleteAccount()
 
   const blockers = plan?.blockers ?? []
@@ -86,10 +95,6 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
     )
   }
 
-  const errorMessage =
-    deleteAccount.error?.message ??
-    (planError ? "Couldn't check whether this account can be deleted. Try again" : null)
-
   return (
     <ChipConfirmModal
       open={open}
@@ -107,12 +112,19 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
         disabled: isBlocked || isPlanFetching || !isConfirmed || !plan,
         disabledReason: isBlocked
           ? 'Resolve the items above first'
-          : isConfirmed
-            ? undefined
-            : 'Enter your account email to confirm',
+          : !plan || isPlanFetching
+            ? "Account checks haven't loaded"
+            : isConfirmed
+              ? undefined
+              : 'Enter your account email to confirm',
       }}
     >
-      {isBlocked ? (
+      {planFailed ? (
+        <QueryLoadError
+          query={planQuery}
+          fallback="Couldn't check whether this account can be deleted"
+        />
+      ) : isBlocked ? (
         <div className='flex flex-col gap-2 px-2'>
           <p className='text-sm text-[var(--text-primary)]'>Your account can't be deleted yet:</p>
           <ul className='flex list-disc flex-col gap-1 pl-4'>
@@ -145,7 +157,7 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
           )}
         </div>
       )}
-      {!isBlocked && (
+      {!isBlocked && !planFailed && (
         <ChipModalField
           type='email'
           title='Confirm your email'
@@ -157,7 +169,11 @@ export function DeleteAccountModal({ open, onOpenChange, email }: DeleteAccountM
           required
         />
       )}
-      <ChipModalError>{errorMessage}</ChipModalError>
+      <ChipModalError>
+        {deleteAccount.error
+          ? getUserFacingErrorMessage(deleteAccount.error, "Couldn't delete account")
+          : null}
+      </ChipModalError>
     </ChipConfirmModal>
   )
 }

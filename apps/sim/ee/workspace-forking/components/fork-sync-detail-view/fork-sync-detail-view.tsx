@@ -93,6 +93,7 @@ export function ForkSyncDetailView({
     : [
         ...actions,
         {
+          id: 'sync',
           label: controller.submitting ? 'Syncing…' : 'Sync',
           icon: RefreshCw,
           variant: 'primary' as const,
@@ -167,8 +168,9 @@ export function ForkSyncDetailView({
           <div className='flex flex-col gap-1 px-2'>
             <p className='text-sm break-words text-[var(--text-primary)]'>
               {controller.triggerUrlChanges.length === 1 ? 'A webhook URL' : 'Webhook URLs'} in{' '}
-              <span>{targetWorkspaceName}</span> will stop working. Anything calling{' '}
-              {controller.triggerUrlChanges.length === 1 ? 'it' : 'them'} breaks until you
+              <span>{targetWorkspaceName}</span>{' '}
+              {controller.triggerUrlChanges.length === 1 ? 'stops' : 'stop'} working. Anything
+              calling {controller.triggerUrlChanges.length === 1 ? 'it' : 'them'} breaks until you
               re-register:
             </p>
             {controller.triggerUrlChanges.slice(0, ARCHIVED_PREVIEW_LIMIT).map((change) => (

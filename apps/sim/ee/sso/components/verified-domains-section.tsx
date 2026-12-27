@@ -214,12 +214,8 @@ export function VerifiedDomainsSection({
       <ChipConfirmModal
         open={active && pendingRemoval !== null}
         onOpenChange={(open) => !open && setPendingRemovalId(null)}
-        title='Remove domain'
-        text={[
-          'Anyone on ',
-          { text: pendingRemoval?.domain ?? '', bold: true },
-          ' stops signing in through SSO immediately',
-        ]}
+        title={`Remove ${pendingRemoval?.domain ?? 'domain'}`}
+        text='Anyone on this domain stops signing in through SSO immediately'
         confirm={{
           label: 'Remove',
           onClick: handleConfirmRemove,

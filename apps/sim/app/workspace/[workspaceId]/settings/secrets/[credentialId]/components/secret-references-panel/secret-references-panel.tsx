@@ -2,6 +2,7 @@
 
 import { ActivityRow, EmptyLine } from '@sim/emcn'
 import { Wrench } from '@sim/emcn/icons'
+import Link from 'next/link'
 import { McpIcon } from '@/components/icons'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
@@ -110,7 +111,12 @@ export function SecretReferencesPanel({
                 leading={BlockIcon ? <BlockIcon /> : undefined}
                 title={block.blockName}
                 detail={block.fieldLabel}
-                href={blockHref(workspaceId, workflow.workflowId, block.blockId)}
+                render={
+                  <Link
+                    href={blockHref(workspaceId, workflow.workflowId, block.blockId)}
+                    prefetch={false}
+                  />
+                }
               />
             )
           })}
@@ -118,7 +124,10 @@ export function SecretReferencesPanel({
       ))}
 
       {data.resources.length > 0 && (
-        <SettingsList title='Custom tools and MCP servers' empty='No custom tools or MCP servers'>
+        <SettingsList
+          title='Custom tools and MCP connections'
+          empty='No custom tools or MCP connections'
+        >
           {data.resources.map((resource) => (
             <ActivityRow
               key={resourceKey(resource)}

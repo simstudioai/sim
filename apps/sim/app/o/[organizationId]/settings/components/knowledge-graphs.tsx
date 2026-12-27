@@ -33,20 +33,18 @@ export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
   const data = readableData(spaces)
   const select = useSelectMemorySpace(organizationId)
   const [creating, setCreating] = useState(false)
+  const busyReason = select.isPending ? 'Wait for the current change to finish' : undefined
   return (
     <SettingsPanel
-      actions={
-        data
-          ? [
-              {
-                label: 'New graph',
-                icon: Plus,
-                onSelect: () => setCreating(true),
-                disabled: select.isPending,
-              },
-            ]
-          : []
-      }
+      actions={[
+        {
+          label: 'New graph',
+          icon: Plus,
+          onSelect: () => setCreating(true),
+          disabled: select.isPending,
+          disabledReason: busyReason,
+        },
+      ]}
     >
       {spaces.error && <QueryLoadError query={spaces} fallback="Couldn't load knowledge graphs" />}
       {!data ? null : (
@@ -70,6 +68,7 @@ export function KnowledgeGraphs({ organizationId }: KnowledgeGraphsProps) {
                           icon: CircleCheck,
                           primary: true,
                           disabled: select.isPending || creating,
+                          disabledReason: creating ? 'Finish creating the graph first' : busyReason,
                           onSelect: () =>
                             select.mutate(
                               { spaceId: space.id },

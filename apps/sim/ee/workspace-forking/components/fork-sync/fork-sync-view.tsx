@@ -26,6 +26,7 @@ import {
   OverflowText,
 } from '@sim/emcn'
 import { Columns2 } from '@sim/emcn/icons'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -64,10 +65,11 @@ import {
   getDisplayedDependentFields,
   isDependentConfigurationActionable,
 } from '@/ee/workspace-forking/components/fork-sync/dependent-value'
-import type {
-  ForkKindSummary,
-  ForkMappingGroup,
-  ForkSyncController,
+import {
+  ARCHIVED_PREVIEW_LIMIT,
+  type ForkKindSummary,
+  type ForkMappingGroup,
+  type ForkSyncController,
 } from '@/ee/workspace-forking/components/fork-sync/use-fork-sync'
 import type { ForkDirection } from '@/ee/workspace-forking/hooks/workspace-fork'
 import { forkSyncBlockerReasonFor } from '@/ee/workspace-forking/lib/promote/sync-blockers'
@@ -817,8 +819,10 @@ interface ForkSyncViewProps {
  * blocking references. The page header's Sync action commits it (after the overwrite confirm).
  */
 export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProps) {
-  const detailsError = controller.errorMessage ?? controller.diffErrorMessage
-  const headsUp = controller.mcpReauthCount > 0 || controller.inlineSecretCount > 0
+  const headsUp =
+    controller.mcpReauthCount > 0 ||
+    controller.inlineSecretCount > 0 ||
+    controller.triggerUrlChanges.length > 0
 
   // Unsynced workflows list at the end of the change list. Orient each name's note
   // to WHERE it is unsynced (that's the only place it can be re-selected, under Synced
@@ -867,11 +871,11 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
         </div>
       </SettingsSection>
 
-      {/* Surface a failed/pending fetch so the page never renders blank below the direction. */}
-      {detailsError ? (
-        <SettingsSection label='Sync details'>
-          <div className='text-caption text-[var(--text-muted)]'>{detailsError}</div>
-        </SettingsSection>
+      {controller.mappingLoadError ? (
+        <QueryLoadError query={controller.mappingLoadError} fallback="Couldn't load mappings" />
+      ) : null}
+      {controller.diffLoadError ? (
+        <QueryLoadError query={controller.diffLoadError} fallback="Couldn't load sync details" />
       ) : null}
 
       {/* Always shown once the diff loads so the user sees the section even with nothing
@@ -924,7 +928,9 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                           onSelect: () => controller.openComparison(change),
                           disabled:
                             !controller.comparisonReady || comparison?.status !== 'available',
-                          disabledReason: controller.comparisonReady ? tooltip : undefined,
+                          disabledReason: controller.comparisonReady
+                            ? tooltip
+                            : "Sync details haven't loaded",
                         },
                       ]}
                     />
@@ -962,6 +968,20 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                 {controller.inlineSecretCount === 1 ? 'secret' : 'secrets'} must be set in{' '}
                 {controller.targetWorkspaceName}
               </div>
+            ) : null}
+            {controller.triggerUrlChanges.slice(0, ARCHIVED_PREVIEW_LIMIT).map((change) => (
+              <div key={`${change.workflowName}:${change.path}`} className='min-w-0'>
+                <span className='text-[var(--text-primary)]'>
+                  A webhook URL in {change.workflowName}
+                </span>{' '}
+                stops working, and so does anything calling it
+                <span className='block truncate font-mono text-caption'>
+                  {buildWebhookTriggerUrl(change.path)}
+                </span>
+              </div>
+            ))}
+            {controller.triggerUrlChanges.length > ARCHIVED_PREVIEW_LIMIT ? (
+              <div>and {controller.triggerUrlChanges.length - ARCHIVED_PREVIEW_LIMIT} more</div>
             ) : null}
           </div>
         </SettingsSection>

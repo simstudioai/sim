@@ -1,7 +1,6 @@
 import { type ReactNode, Suspense } from 'react'
 import { notFound, redirect } from 'next/navigation'
 import { OrganizationSecretsEditor } from '@/components/secrets/organization-secrets-editor'
-import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settings/settings-header'
 import { getSession } from '@/lib/auth'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { readOrganizationSecretSource } from '@/lib/organization-secrets/application/use-cases'
@@ -40,18 +39,9 @@ export async function OrganizationSecretsPage({
   })
   if (source?.mode !== mode)
     redirect(mode === 'organization' ? routes.settingsSection('integrations') : routes.integrations)
-  const editor = (
+  return (
     <Suspense fallback={fallback}>
       <OrganizationSecretsEditor mode={mode} backHref={backHref} />
     </Suspense>
-  )
-  /** A member's page is one more integration's details page under Connect; an admin's is settings. */
-  if (mode === 'member') return editor
-  return (
-    <SettingsHeaderProvider>
-      <SettingsHeaderShell meta={{ title: 'Generic secrets' }} divider>
-        {editor}
-      </SettingsHeaderShell>
-    </SettingsHeaderProvider>
   )
 }

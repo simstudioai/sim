@@ -13,15 +13,12 @@ import {
   ORGANIZATION_SEARCH_APP_CLIENTS_MAX,
   type OrganizationSearchApp,
 } from '@/lib/api/contracts/organization-search-apps'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   useOrganizationSearchApps,
   useRevokeOrganizationSearchApp,
 } from '@/ee/sim-search/hooks/organization-search-apps'
-
-function plural(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`
-}
 
 interface AppDescriptionProps {
   app: OrganizationSearchApp
@@ -33,10 +30,10 @@ function AppDescription({ app }: AppDescriptionProps) {
   const otherNames = app.names.filter((name) => name.toLowerCase() !== label)
   const counts = [
     app.activeMembers > 0
-      ? `Used by ${plural(app.activeMembers, 'member')} in ${ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS} days`
+      ? `Used by ${countLabel(app.activeMembers, 'member')} in ${ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS} days`
       : null,
     app.connectedMembers > 0
-      ? `${plural(app.connectedMembers, 'member')} connected`
+      ? `${countLabel(app.connectedMembers, 'member')} connected`
       : 'No members connected',
   ]
     .filter(Boolean)
@@ -75,7 +72,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
     const { key, label } = pending
     revoke.mutate(key, {
       onSuccess: ({ revokedMembers }) =>
-        toast.success(`${label} revoked for ${plural(revokedMembers, 'member')}`),
+        toast.success(`${label} revoked for ${countLabel(revokedMembers, 'member')}`),
       onError: (error) => toastError("Couldn't revoke access", error),
       onSettled: () => setPending(null),
     })

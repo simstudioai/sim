@@ -82,17 +82,16 @@ function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage:
  */
 function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySettingsProps) {
   const policy = useOrganizationTwoFactorPolicy(organizationId)
-  const { data, error } = policy
+  const data = readableData(policy)
   const summary = useOrganizationSummary(organizationId)
-  const canManage = isOrgAdminRole(summary.data?.userRole)
+  const canManage = isOrgAdminRole(readableData(summary)?.userRole)
   const updatePolicy = useUpdateOrganizationTwoFactorPolicy()
   const [showEnableConfirm, setShowEnableConfirm] = useState(false)
 
-  if (!data) {
-    return error ? (
-      <QueryLoadError query={policy} fallback="Couldn't load the two-factor requirement" />
-    ) : null
-  }
+  const loadError = policy.error && (
+    <QueryLoadError query={policy} fallback="Couldn't load the two-factor requirement" />
+  )
+  if (!data) return loadError || null
 
   const makeTwoFactorRequired = async () => {
     await updatePolicy.mutateAsync({ organizationId, requireTwoFactor: true })
@@ -112,6 +111,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
 
   return (
     <>
+      {loadError}
       <SettingsSection label='Two-factor authentication'>
         <SettingsRow
           htmlFor='require-two-factor'

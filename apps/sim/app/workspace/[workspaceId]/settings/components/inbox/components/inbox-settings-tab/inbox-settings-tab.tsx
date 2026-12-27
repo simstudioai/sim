@@ -137,19 +137,17 @@ export function InboxSettingsTab() {
             ) : undefined
           }
           actions={
-            sendersData ? (
-              <Chip
-                leftIcon={Plus}
-                onClick={() => {
-                  setNewSenderEmail('')
-                  setNewSenderLabel('')
-                  setAddSenderError(null)
-                  setIsAddSenderOpen(true)
-                }}
-              >
-                Add sender
-              </Chip>
-            ) : undefined
+            <Chip
+              leftIcon={Plus}
+              onClick={() => {
+                setNewSenderEmail('')
+                setNewSenderLabel('')
+                setAddSenderError(null)
+                setIsAddSenderOpen(true)
+              }}
+            >
+              Add sender
+            </Chip>
           }
         >
           {sendersData?.workspaceMembers.map((member) => (
@@ -317,12 +315,8 @@ export function InboxSettingsTab() {
         onOpenChange={(open) => {
           if (!open) setRemovingSender(null)
         }}
-        title='Remove sender'
-        text={[
-          'Email from ',
-          { text: removingSender?.email ?? 'this sender', bold: true },
-          ' stops creating tasks',
-        ]}
+        title={`Remove ${removingSender?.email ?? 'sender'}`}
+        text='Their email stops creating tasks'
         confirm={{
           label: 'Remove',
           pendingLabel: 'Removing…',

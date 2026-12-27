@@ -53,6 +53,8 @@ function ComputerUseSettingsControls() {
   const { status, setStatus, refresh, error } = useComputerUseStatus()
   const [isRetrying, setIsRetrying] = useState(false)
   const [apps, setApps] = useState<ComputerUseAppPermission[] | null>(null)
+  const [appsFailed, setAppsFailed] = useState(false)
+  const [isRetryingApps, setIsRetryingApps] = useState(false)
   const [pending, setPending] = useState(false)
   const [revoking, setRevoking] = useState<ComputerUseAppPermission | null>(null)
   const refreshApps = useCallback(async () => {
@@ -60,9 +62,12 @@ function ComputerUseSettingsControls() {
     const version = ++requestVersion.current
     try {
       const approved = await bridge.listAppPermissions()
-      if (version === requestVersion.current) setApps(approved)
+      if (version === requestVersion.current) {
+        setApps(approved)
+        setAppsFailed(false)
+      }
     } catch {
-      if (version === requestVersion.current) toast.error("Couldn't load approved apps")
+      if (version === requestVersion.current) setAppsFailed(true)
     }
   }, [bridge])
   useEffect(() => {
@@ -86,6 +91,16 @@ function ComputerUseSettingsControls() {
   const setAskForApps = bridge.setAskForApps
   return (
     <>
+      {error && (
+        <ResourceLoadError
+          message="Couldn't reach the computer use helper"
+          isRetrying={isRetrying}
+          onRetry={() => {
+            setIsRetrying(true)
+            void refresh().finally(() => setIsRetrying(false))
+          }}
+        />
+      )}
       <SettingsSection label='Computer use'>
         <div className='flex flex-col gap-2'>
           <SettingsRow
@@ -115,16 +130,6 @@ function ComputerUseSettingsControls() {
             </p>
           )}
         </div>
-        {error && (
-          <ResourceLoadError
-            message="Couldn't reach the computer use helper"
-            isRetrying={isRetrying}
-            onRetry={() => {
-              setIsRetrying(true)
-              void refresh().finally(() => setIsRetrying(false))
-            }}
-          />
-        )}
         {status?.enabled && (
           <>
             {COMPUTER_USE_PERMISSIONS.filter(
@@ -173,9 +178,24 @@ function ComputerUseSettingsControls() {
           </>
         )}
       </SettingsSection>
-      {askForApps !== false && apps && (
-        <SettingsList title='Approved apps' empty='No approved apps yet'>
-          {apps.map((app) => (
+      {askForApps !== false && (apps || appsFailed) && (
+        <SettingsList
+          title='Approved apps'
+          empty='No approved apps yet'
+          status={
+            appsFailed ? (
+              <ResourceLoadError
+                message="Couldn't load approved apps"
+                isRetrying={isRetryingApps}
+                onRetry={() => {
+                  setIsRetryingApps(true)
+                  void refreshApps().finally(() => setIsRetryingApps(false))
+                }}
+              />
+            ) : undefined
+          }
+        >
+          {apps?.map((app) => (
             <ActivityRow
               key={app.bundleId}
               readOnly
@@ -198,11 +218,8 @@ function ComputerUseSettingsControls() {
         onOpenChange={(open) => {
           if (!open) setRevoking(null)
         }}
-        title='Revoke app'
-        text={[
-          'Sim asks again before using ',
-          { text: revoking?.displayName ?? 'this app', bold: true },
-        ]}
+        title={`Revoke ${revoking?.displayName ?? 'app'}`}
+        text='Sim asks again before using it'
         confirm={{
           label: 'Revoke',
           pendingLabel: 'Revoking…',

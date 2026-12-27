@@ -118,13 +118,17 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
           deleteAction(() => setRemovingSlackAccounts(true), {
             label: 'Remove app setup',
             disabled: accounts.isFetching,
+            disabledReason: accounts.isFetching ? "Accounts haven't loaded" : undefined,
           }),
         ]
       : []
   const needsSlackSetup =
     connectorType === 'slack' && (!option || option.configurationStatus !== 'ready')
-  const pending =
-    overview.isPending || overviewBlocked || !availability.isIntegrationAvailabilityReady
+  const createBlockedReason = !availability.isIntegrationAvailabilityReady
+    ? "Availability hasn't loaded"
+    : connectorType === 'slack' && !accountsData
+      ? "Accounts haven't loaded"
+      : undefined
   const connectorAllowed = !allowlistDenies(viewer.allowedKnowledgeConnectors, connectorType)
   const startSource = () =>
     void setSetup({
@@ -142,8 +146,10 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
                   : getSearchConnectionLabels(connectorType, access.admin ? 'admin' : 'members')
                       .add,
                 icon: Plus,
+                id: 'create',
                 variant: 'primary' as const,
-                disabled: pending || (connectorType === 'slack' && !accountsData),
+                disabled: createBlockedReason !== undefined,
+                disabledReason: createBlockedReason,
                 onSelect: needsSlackSetup ? () => void setConnectedAccounts('slack') : startSource,
               },
             ]

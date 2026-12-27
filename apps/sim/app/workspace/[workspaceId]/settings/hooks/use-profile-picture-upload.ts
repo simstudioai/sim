@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { uploadInternalFileSession } from '@/lib/uploads/client/session-upload'
 
 const logger = createLogger('ProfilePictureUpload')
@@ -51,10 +51,10 @@ export function useProfilePictureUpload({
 
   const validateFile = useCallback((file: File): string | null => {
     if (file.size > MAX_FILE_SIZE) {
-      return `File "${file.name}" is too large. Maximum size is 5MB.`
+      return `File "${file.name}" is too large. Maximum size is 5MB`
     }
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-      return `File "${file.name}" is not a supported image format. Use PNG, JPEG, SVG, or WebP.`
+      return `File "${file.name}" is not a supported image format. Use PNG, JPEG, SVG, or WebP`
     }
     return null
   }, [])
@@ -111,7 +111,7 @@ export function useProfilePictureUpload({
         setPreviewUrl(serverUrl)
         onUploadRef.current?.(serverUrl)
       } catch (error) {
-        const errorMessage = getErrorMessage(error, "Couldn't upload profile picture. Try again")
+        const errorMessage = getUserFacingErrorMessage(error, '')
         onErrorRef.current?.(errorMessage)
         URL.revokeObjectURL(newPreviewUrl)
         previewRef.current = null

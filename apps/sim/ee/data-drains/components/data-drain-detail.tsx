@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Badge, ChipConfirmModal, EmptyLine, Switch, toast } from '@sim/emcn'
-import { Play, Zap } from '@sim/emcn/icons'
+import { PlayOutline, Zap } from '@sim/emcn/icons'
 import { formatCount, formatDateTime } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsField } from '@/components/settings/settings-field'
@@ -117,23 +117,32 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
   const handleConfirmDelete = async () => {
     await deleteDrain.mutateAsync({ organizationId, drainId: drain.id })
     onBack()
+    toast.success('Drain deleted')
   }
 
   const actions: SettingsAction[] = [
     {
       label: 'Run now',
-      icon: Play,
+      icon: PlayOutline,
       onSelect: handleRunNow,
       disabled: !drain.enabled || runDrain.isPending,
-      disabledReason: drain.enabled ? undefined : 'Enable the drain to run it',
+      disabledReason: !drain.enabled
+        ? 'Enable the drain to run it'
+        : runDrain.isPending
+          ? 'The drain is running'
+          : undefined,
     },
     {
       label: 'Test connection',
       icon: Zap,
       onSelect: handleTest,
       disabled: testDrain.isPending,
+      disabledReason: testDrain.isPending ? 'Testing the connection' : undefined,
     },
-    deleteAction(() => setShowDeleteConfirm(true), { disabled: deleteDrain.isPending }),
+    deleteAction(() => setShowDeleteConfirm(true), {
+      disabled: deleteDrain.isPending,
+      disabledReason: deleteDrain.isPending ? 'Deleting the drain' : undefined,
+    }),
   ]
 
   return (

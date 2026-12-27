@@ -9,7 +9,7 @@ import {
   QUICK_CHAT_SHORTCUTS,
   type QuickChatShortcut,
 } from '@sim/desktop-bridge'
-import { Switch, toast } from '@sim/emcn'
+import { Switch } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
@@ -47,7 +47,6 @@ export function Desktop() {
   const desktopPreferences = useDesktopPreferences()
   const preferences = desktopPreferences.data
   const setPreferences = useSetDesktopPreferences()
-  const [pendingPreference, setPendingPreference] = useState<DesktopPreferenceKey | null>(null)
   /** Whether Sim runs chats on this device in the background; only then can sleep matter. */
   const [runsInBackground, setRunsInBackground] = useState(false)
   const updateState = useDesktopUpdateState()
@@ -60,18 +59,12 @@ export function Desktop() {
       .catch(() => setRunsInBackground(false))
   }, [])
 
-  const updatePreference = async (key: DesktopPreferenceKey, value: boolean) => {
-    const settings = getDesktopBridge()?.settings
-    if (!settings) return
-    setPendingPreference(key)
-    try {
-      setPreferences(await settings.setPreference(key, value))
-    } catch {
-      toast.error("Couldn't update desktop settings")
-    } finally {
-      setPendingPreference(null)
-    }
-  }
+  const { pending: preferencePending, mutate: updatePreference } = useDesktopPreferenceMutation(
+    (bridge, key: DesktopPreferenceKey, value: boolean) =>
+      bridge.settings.setPreference(key, value),
+    "Couldn't update desktop settings",
+    setPreferences
+  )
 
   const { pending: preventSleepPending, mutate: setPreventSleep } = useDesktopPreferenceMutation(
     async (bridge, enabled: boolean) => bridge.settings.setPreventSleepWhileRunning?.(enabled),
@@ -122,8 +115,7 @@ export function Desktop() {
 
   const { meetingShortcuts, meetingSpeakerNames } = preferences
 
-  const notificationsDisabled =
-    !preferences.notificationsEnabled || pendingPreference === 'notificationsEnabled'
+  const notificationsDisabled = !preferences.notificationsEnabled
   const tray =
     getDesktopPlatform() === 'win32'
       ? { label: 'Show Sim in the system tray', where: 'the system tray' }
@@ -148,7 +140,7 @@ export function Desktop() {
           <Switch
             id='desktop-launch-at-login'
             checked={preferences.launchAtLogin}
-            disabled={pendingPreference !== null}
+            disabled={preferencePending}
             onCheckedChange={(checked) => void updatePreference('launchAtLogin', checked)}
           />
         </SettingsRow>
@@ -174,7 +166,7 @@ export function Desktop() {
           <Switch
             id='desktop-tray-enabled'
             checked={preferences.trayEnabled}
-            disabled={pendingPreference !== null}
+            disabled={preferencePending}
             onCheckedChange={(checked) => void updatePreference('trayEnabled', checked)}
           />
         </SettingsRow>
@@ -204,7 +196,7 @@ export function Desktop() {
             <Switch
               id='desktop-auto-download-updates'
               checked={preferences.autoDownloadUpdates}
-              disabled={pendingPreference !== null}
+              disabled={preferencePending}
               onCheckedChange={(checked) => void updatePreference('autoDownloadUpdates', checked)}
             />
           </SettingsRow>
@@ -273,7 +265,7 @@ export function Desktop() {
           <Switch
             id='desktop-notifications'
             checked={preferences.notificationsEnabled}
-            disabled={pendingPreference !== null}
+            disabled={preferencePending}
             onCheckedChange={(checked) => void updatePreference('notificationsEnabled', checked)}
           />
         </SettingsRow>
@@ -285,7 +277,7 @@ export function Desktop() {
           <Switch
             id='desktop-notification-sounds'
             checked={preferences.notificationSounds}
-            disabled={notificationsDisabled || pendingPreference !== null}
+            disabled={notificationsDisabled || preferencePending}
             onCheckedChange={(checked) => void updatePreference('notificationSounds', checked)}
           />
         </SettingsRow>
@@ -297,7 +289,7 @@ export function Desktop() {
           <Switch
             id='desktop-notifications-unfocused'
             checked={preferences.notificationsOnlyWhenUnfocused}
-            disabled={notificationsDisabled || pendingPreference !== null}
+            disabled={notificationsDisabled || preferencePending}
             onCheckedChange={(checked) =>
               void updatePreference('notificationsOnlyWhenUnfocused', checked)
             }

@@ -121,6 +121,12 @@ export function LiveSearchSettings() {
         ]
       : []),
   ]
+  const busyReason = update.isPending ? 'Wait for the current change to finish' : undefined
+  const addBlockedReason = !sourcesLoaded
+    ? "Sources haven't loaded"
+    : !availableToAdd.length
+      ? 'Every source is already added'
+      : busyReason
   const routes = organizationRoutes(organization.id)
   const sourceRows = visible.map(({ integration, type, meta }) => {
     const serviceAccount = type === 'gitlab' || integration.policy?.accessMode === 'service_account'
@@ -161,7 +167,11 @@ export function LiveSearchSettings() {
       : 'Member accounts'
     /** The row opens its policy where it has one; a pending next step is its primary. */
     const actions: RowAction[] = [
-      deleteAction(() => setRemoving(type), { label: 'Remove', disabled: update.isPending }),
+      deleteAction(() => setRemoving(type), {
+        label: 'Remove',
+        disabled: update.isPending,
+        disabledReason: busyReason,
+      }),
       ...(needsMemberSetup
         ? [
             {
@@ -169,6 +179,7 @@ export function LiveSearchSettings() {
               icon: Users,
               primary: true,
               disabled: update.isPending,
+              disabledReason: busyReason,
               onSelect: () =>
                 update.mutate(
                   {
@@ -218,20 +229,16 @@ export function LiveSearchSettings() {
   })
   return (
     <SettingsPanel
-      actions={
-        sourcesLoaded
-          ? [
-              {
-                label: 'Add source',
-                icon: Plus,
-                variant: 'primary',
-                disabled: !availableToAdd.length || update.isPending,
-                disabledReason: availableToAdd.length ? undefined : 'Every source is already added',
-                onSelect: () => setAdding(true),
-              },
-            ]
-          : []
-      }
+      actions={[
+        {
+          label: 'Add source',
+          icon: Plus,
+          variant: 'primary',
+          disabled: addBlockedReason !== undefined,
+          disabledReason: addBlockedReason,
+          onSelect: () => setAdding(true),
+        },
+      ]}
       search={{ value: search, onChange: setSearch, placeholder: 'Search sources…' }}
     >
       {accountsData && (

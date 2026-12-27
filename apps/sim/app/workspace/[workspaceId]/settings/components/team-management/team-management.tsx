@@ -5,10 +5,13 @@ import { toast } from '@sim/emcn'
 import { ArrowLeftRight, LogOut, UserPlus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
-import { getErrorMessage } from '@sim/utils/errors'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
@@ -195,7 +198,7 @@ export function TeamManagement({
           portalWindow?.close()
           logger.error('Failed to open billing portal from transfer dialog', { error })
           setTransferPortalError(
-            getErrorMessage(error, "Couldn't open the Stripe billing portal. Try again")
+            getUserFacingErrorMessage(error, "Couldn't open the Stripe billing portal")
           )
         },
       }
@@ -236,7 +239,7 @@ export function TeamManagement({
           ...(canLeave
             ? [
                 {
-                  id: 'delete',
+                  id: 'leave',
                   label: 'Leave organization',
                   icon: LogOut,
                   destructive: true,

@@ -113,9 +113,10 @@ export function CustomBlockDetail({
   const { data: workspaces = [] } = useWorkspacesQuery()
 
   // A block is manageable only by an admin of its SOURCE workspace — the same authz
-  // the publish/update/delete routes enforce. Everyone else gets a read-only view
-  // (no Save/Discard, no Delete, disabled fields). Create is always manageable: the
-  // list gates the entry on workspace-admin and the picker only offers admin workspaces.
+  // the publish/update/delete routes enforce. Everyone else gets a read-only view (no
+  // Save/Discard, no Delete; source, name and description as values). Create is always
+  // manageable: the list gates the entry on workspace-admin and the picker only offers admin
+  // workspaces.
   const canManageBlock =
     isCreate || workspaces.some((w) => w.id === existing?.workspaceId && w.permissions === 'admin')
   // Custom blocks are org-scoped and the settings list only shows the current org's
@@ -174,7 +175,8 @@ export function CustomBlockDetail({
   const iconUpload = useProfilePictureUpload({
     currentImage: values.iconUrl,
     onUpload: (iconUrl) => updateForm((current) => ({ ...current, iconUrl })),
-    onError: (message) => toast.error("Couldn't upload icon", { description: message }),
+    onError: (message) =>
+      toast.error("Couldn't upload icon", message ? { description: message } : undefined),
     context: 'workspace-logos',
     workspaceId,
   })
@@ -478,25 +480,12 @@ export function CustomBlockDetail({
 
           {!isCreate && existing && (
             <>
-              <SettingsField label='Workspace' htmlFor='custom-block-workspace'>
-                <ChipInput
-                  id='custom-block-workspace'
-                  value={existing.workspaceName ?? '—'}
-                  onChange={() => {}}
-                  disabled
-                />
-              </SettingsField>
+              <SettingsField label='Workspace'>{existing.workspaceName ?? '—'}</SettingsField>
               <SettingsField
                 label='Workflow'
-                htmlFor='custom-block-workflow'
                 error={notDeployed && 'Redeploy this workflow so the block can run'}
               >
-                <ChipInput
-                  id='custom-block-workflow'
-                  value={existing.workflowName}
-                  onChange={() => {}}
-                  disabled
-                />
+                {existing.workflowName}
               </SettingsField>
             </>
           )}
@@ -550,28 +539,36 @@ export function CustomBlockDetail({
             </div>
           </SettingsField>
 
-          <SettingsField label='Name' htmlFor='custom-block-name'>
-            <ChipInput
-              id='custom-block-name'
-              value={name}
-              onChange={(e) => updateForm((current) => ({ ...current, name: e.target.value }))}
-              maxLength={60}
-              disabled={saving || !canManageBlock}
-            />
-          </SettingsField>
-
-          <SettingsField label='Description' htmlFor='custom-block-description'>
-            <ChipTextarea
-              id='custom-block-description'
-              value={description}
-              onChange={(e) =>
-                updateForm((current) => ({ ...current, description: e.target.value }))
-              }
-              rows={2}
-              maxLength={280}
-              disabled={saving || !canManageBlock}
-            />
-          </SettingsField>
+          {canManageBlock ? (
+            <>
+              <SettingsField label='Name' htmlFor='custom-block-name'>
+                <ChipInput
+                  id='custom-block-name'
+                  value={name}
+                  onChange={(e) => updateForm((current) => ({ ...current, name: e.target.value }))}
+                  maxLength={60}
+                  disabled={saving}
+                />
+              </SettingsField>
+              <SettingsField label='Description' htmlFor='custom-block-description'>
+                <ChipTextarea
+                  id='custom-block-description'
+                  value={description}
+                  onChange={(e) =>
+                    updateForm((current) => ({ ...current, description: e.target.value }))
+                  }
+                  rows={2}
+                  maxLength={280}
+                  disabled={saving}
+                />
+              </SettingsField>
+            </>
+          ) : (
+            <>
+              <SettingsField label='Name'>{name}</SettingsField>
+              {description && <SettingsField label='Description'>{description}</SettingsField>}
+            </>
+          )}
 
           <SettingsField label='Inputs'>
             {deployed.isLoading ? null : visibleInputs.length === 0 ? (

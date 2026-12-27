@@ -61,9 +61,9 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
         ].some((value) => value.toLowerCase().includes(query))
       )
 
-  const actions: SettingsAction[] = drains
-    ? [{ label: 'New drain', icon: Plus, variant: 'primary', onSelect: drainView.create }]
-    : []
+  const actions: SettingsAction[] = [
+    { label: 'New drain', icon: Plus, variant: 'primary', onSelect: drainView.create },
+  ]
 
   /**
    * Hold the first paint while a deep-linked id could still resolve, so a valid

@@ -7,6 +7,9 @@ import type { OrganizationBillingSummary } from '@/lib/api/contracts/organizatio
 import { checkEnterprisePlan } from '@/lib/billing/subscriptions/utils'
 import { SegmentedMeter } from '@/app/workspace/[workspaceId]/settings/components/segmented-meter'
 
+/** One pill per seat up to this many; a larger allotment reads as a percentage, like the budget meter. */
+const MAX_SEAT_SEGMENTS = 10
+
 interface SeatUsage {
   billingHref?: string
   subscription: { plan: string; status: string } | null
@@ -107,7 +110,7 @@ function SeatUsageRows({
       <SegmentedMeter
         used={usedSeats}
         total={totalSeats}
-        segments={Math.max(totalSeats, usedSeats, 1)}
+        segments={Math.min(Math.max(totalSeats, usedSeats, 1), MAX_SEAT_SEGMENTS)}
       />
       <p className='text-caption text-[var(--text-muted)]'>
         {isOverLimit

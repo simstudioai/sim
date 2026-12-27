@@ -145,7 +145,11 @@ export function General() {
         }
       )
     },
-    onError: (message: string) => toast.error(message),
+    onError: (message: string) =>
+      toast.error(
+        "Couldn't upload profile picture",
+        message ? { description: message } : undefined
+      ),
   })
 
   const handleResetPasswordConfirm = () => {

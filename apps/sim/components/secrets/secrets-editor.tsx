@@ -21,6 +21,7 @@ import { DetailsPage } from '@/components/details-header/details-header'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { AutofillDecoy } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -1105,7 +1106,7 @@ export function SecretsEditor({
         {...(backHref
           ? {
               title: 'Generic secrets',
-              back: { onSelect: () => guard.guardBack(() => router.push(backHref)) },
+              back: { onSelect: () => leaveToSettingsPage(router, backHref) },
             }
           : { title: undefined, back: undefined })}
         scrollContainerRef={scrollContainerRef}

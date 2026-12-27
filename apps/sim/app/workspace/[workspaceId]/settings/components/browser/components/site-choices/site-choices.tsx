@@ -100,11 +100,8 @@ export function SiteChoices() {
         onOpenChange={(open) => {
           if (!open) setRevoking(null)
         }}
-        title='Revoke sign-in'
-        text={[
-          'Chat asks again before signing in to ',
-          { text: revoking ? siteLabel(revoking.origin) : 'this site', bold: true },
-        ]}
+        title={`Revoke ${revoking ? siteLabel(revoking.origin) : 'sign-in'}`}
+        text='Chat asks again before signing in to it'
         confirm={{
           label: 'Revoke',
           pendingLabel: 'Revoking…',

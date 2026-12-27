@@ -12,6 +12,8 @@ import {
 } from '@sim/emcn'
 import { TriangleAlert } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
+import { QueryLoadError } from '@/components/resource-states'
+import { readableData } from '@/lib/api/client/errors'
 import type { GetForkResourcesResponse } from '@/lib/api/contracts/workspace-fork'
 import {
   FileKindRow,
@@ -79,6 +81,7 @@ export function ForkWorkspaceModal({
   const router = useRouter()
   const forkWorkspace = useForkWorkspace()
   const resources = useForkResources(sourceWorkspaceId, open)
+  const resourceData = readableData(resources)
   const [name, setName] = useState('')
   const [selected, setSelected] = useState<ResourceSelection>(emptySelection)
   const [defaulted, setDefaulted] = useState(false)
@@ -96,25 +99,25 @@ export function ForkWorkspaceModal({
       setError(null)
     }
   }
-  if (open && resources.data && !defaulted) {
+  if (open && resourceData && !defaulted) {
     setDefaulted(true)
-    setSelected(fullSelection(resources.data))
+    setSelected(fullSelection(resourceData))
   }
 
   const isForking = forkWorkspace.isPending
 
   const availableKinds = useMemo(
-    () => RESOURCE_KINDS.filter((kind) => (resources.data?.[kind.key].length ?? 0) > 0),
-    [resources.data]
+    () => RESOURCE_KINDS.filter((kind) => (resourceData?.[kind.key].length ?? 0) > 0),
+    [resourceData]
   )
 
   const hasDeselection = useMemo(
     () =>
       defaulted &&
       availableKinds.some(
-        (kind) => selected[kind.key].size < (resources.data?.[kind.key]?.length ?? 0)
+        (kind) => selected[kind.key].size < (resourceData?.[kind.key]?.length ?? 0)
       ),
-    [defaulted, availableKinds, selected, resources.data]
+    [defaulted, availableKinds, selected, resourceData]
   )
 
   // A fork always produces a usable workspace: deployed workflows are copied, and
@@ -122,7 +125,7 @@ export function ForkWorkspaceModal({
   // selected resources). So forking is never blocked - we just set expectations when
   // there are no deployed workflows to carry over.
   const noDeployedWorkflows =
-    Boolean(resources.data) && (resources.data?.deployedWorkflowCount ?? 0) === 0
+    Boolean(resourceData) && (resourceData?.deployedWorkflowCount ?? 0) === 0
 
   const handleSubmit = () => {
     // At a workspace cap, creating a fork is the only gated action - send the user to
@@ -132,10 +135,10 @@ export function ForkWorkspaceModal({
       return
     }
     const trimmed = name.trim()
-    // Block until the resources query resolves: building `copy` from an unloaded `resources.data`
+    // Block until the resources query resolves: building `copy` from an unloaded `resourceData`
     // would send an empty selection and silently clear every reference in the fork. The Fork
     // action is disabled in this state too; this is the defense-in-depth guard.
-    if (!trimmed || isForking || !resources.data) return
+    if (!trimmed || isForking || !resourceData) return
     setError(null)
     const copy = Object.fromEntries(
       RESOURCE_KINDS.map((kind) => [kind.key, Array.from(selected[kind.key])])
@@ -175,6 +178,10 @@ export function ForkWorkspaceModal({
             disabled={isForking}
           />
 
+          {resources.isError ? (
+            <QueryLoadError query={resources} fallback="Couldn't load this workspace's resources" />
+          ) : null}
+
           {availableKinds.length > 0 ? (
             <ChipModalField type='custom' title='Copy resources'>
               <div className='flex flex-col gap-2'>
@@ -183,13 +190,13 @@ export function ForkWorkspaceModal({
                     <FileKindRow
                       key={kind.key}
                       label={kind.label}
-                      files={resources.data?.files ?? []}
+                      files={resourceData?.files ?? []}
                       selected={selected.files}
                       onToggleAll={(selectAll) =>
                         setSelected((prev) => ({
                           ...prev,
                           files: selectAll
-                            ? new Set((resources.data?.files ?? []).map((item) => item.id))
+                            ? new Set((resourceData?.files ?? []).map((item) => item.id))
                             : new Set<string>(),
                         }))
                       }
@@ -217,7 +224,7 @@ export function ForkWorkspaceModal({
                     <ResourceKindRow
                       key={kind.key}
                       label={kind.label}
-                      items={resources.data?.[kind.key] ?? []}
+                      items={resourceData?.[kind.key] ?? []}
                       selected={selected[kind.key]}
                       onToggleMany={(ids, checked) =>
                         setSelected((prev) => {
@@ -267,8 +274,9 @@ export function ForkWorkspaceModal({
           onClick: handleSubmit,
           // At the cap the button stays clickable (no name needed) so it can route to
           // upgrade. Otherwise it needs a name AND the resources query loaded - forking
-          // before `resources.data` arrives would clear every reference (P1-C).
-          disabled: isForking || (canFork && (!name.trim() || !resources.data)),
+          // before `resourceData` arrives would clear every reference.
+          disabled: isForking || (canFork && (!name.trim() || !resourceData)),
+          disabledReason: canFork && !resourceData ? "Resources haven't loaded" : undefined,
         }}
       />
     </ChipModal>

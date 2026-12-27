@@ -57,17 +57,16 @@ export function Copilot() {
 
   const showNoResults = searchTerm.trim() && filteredKeys.length === 0 && keys.length > 0
 
-  const actions: SettingsAction[] =
-    data === undefined
-      ? []
-      : [
-          {
-            label: 'New Chat key',
-            icon: Plus,
-            variant: 'primary',
-            onSelect: () => setIsCreateDialogOpen(true),
-          },
-        ]
+  const actions: SettingsAction[] = [
+    {
+      label: 'New Chat key',
+      icon: Plus,
+      variant: 'primary',
+      disabled: data === undefined,
+      disabledReason: data === undefined ? "Keys haven't loaded" : undefined,
+      onSelect: () => setIsCreateDialogOpen(true),
+    },
+  ]
 
   return (
     <>

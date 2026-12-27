@@ -165,12 +165,7 @@ export function ForkSyncedWorkflows({ workspaceId }: ForkSyncedWorkflowsProps) {
   if (isBlockingQueryError(workflowsQuery) || isBlockingQueryError(foldersQuery)) return loadError
 
   if (tree.folders.length === 0 && tree.rootWorkflows.length === 0) {
-    return (
-      <>
-        {loadError}
-        <EmptyLine>No deployed workflows to sync</EmptyLine>
-      </>
-    )
+    return loadError || <EmptyLine>No deployed workflows to sync</EmptyLine>
   }
 
   return (

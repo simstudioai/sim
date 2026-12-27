@@ -98,10 +98,9 @@ interface OwnImportProps extends GleanImportProps {
 /** A person's import from Glean, from connecting to the report. */
 function OwnImport({ organizationId, tabs }: OwnImportProps) {
   const query = useGleanImport(organizationId)
-  if (query.data) {
-    return (
-      <LoadedImport organizationId={organizationId} query={query} state={query.data} tabs={tabs} />
-    )
+  const state = readableData(query)
+  if (state) {
+    return <LoadedImport organizationId={organizationId} query={query} state={state} tabs={tabs} />
   }
   return (
     <SettingsPanel tabs={tabs}>
@@ -148,6 +147,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const reportQuery = useGleanImportReport(organizationId, asOf, { enabled: showsReport })
   /** A permission group can withhold accounts, which trying again would not change. */
   const isConnectingWithheld = isApiClientError(accounts.error) && accounts.error.status === 403
+  const accountsData = readableData(accounts)
   const loads = [
     query,
     ...(isConnectingWithheld ? [] : [accounts]),
@@ -166,12 +166,19 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
    */
   const canStart =
     canReadGlean && !isSaving && !start.isPending && !(showsReport && reportQuery.isPlaceholderData)
-  const server = accounts.data?.credentialGroup?.mcpServers.find(
+  const startBlockedReason = canStart
+    ? undefined
+    : isGoing
+      ? 'An import is already running'
+      : isSaving || start.isPending
+        ? 'Wait for the current change to finish'
+        : canReadGlean
+          ? "Counts haven't loaded"
+          : 'Connect Glean first'
+  const server = accountsData?.credentialGroup?.mcpServers.find(
     ({ managedConnectorId }) => managedConnectorId === 'glean'
   )
-  const own = accounts.data?.viewerMcpAccounts?.find(
-    ({ mcpServerId }) => mcpServerId === server?.id
-  )
+  const own = accountsData?.viewerMcpAccounts?.find(({ mcpServerId }) => mcpServerId === server?.id)
 
   const startRun = (body: StartGleanImportRunBody) =>
     start.mutate(body, {
@@ -313,7 +320,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         />
       )}
       {accounts.isError &&
-        !accounts.data &&
+        !accountsData &&
         !isConnectingWithheld &&
         canConnect &&
         !isReportMissing && (
@@ -334,6 +341,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
               icon: RefreshCw,
               onSelect: lookThrough,
               disabled: !canStart,
+              disabledReason: startBlockedReason,
             },
           ]
         : screen === 'report'
@@ -344,18 +352,26 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
                 variant: 'primary' as const,
                 onSelect: () => startRun({ action: 'import' }),
                 disabled: !canStart,
+                disabledReason: startBlockedReason,
               },
             ]
           : []),
     ...(screen === 'connect'
       ? [
           {
+            id: 'connect',
             label: state.connection === 'needs_reauth' ? 'Reconnect Glean' : 'Connect Glean',
             icon: state.connection === 'needs_reauth' ? RefreshCw : Plus,
             variant: 'primary' as const,
             onSelect: openConnect,
             disabled: !server,
-            disabledReason: !server && accounts.data ? 'Ask your admin to set up Glean' : undefined,
+            disabledReason: server
+              ? undefined
+              : isConnectingWithheld
+                ? "Your organization doesn't let you connect accounts"
+                : accountsData
+                  ? 'Ask your admin to set up Glean'
+                  : "Accounts haven't loaded",
           },
         ]
       : screen === 'start'
@@ -367,6 +383,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
               variant: 'primary' as const,
               onSelect: lookThrough,
               disabled: !canStart,
+              disabledReason: startBlockedReason,
             },
           ]
         : []),
@@ -386,6 +403,9 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
             variant: 'primary' as const,
             onSelect: () => startRun({ action: 'import' }),
             disabled: !canStart || (firstImport.total === 0 && !firstImport.takesNew),
+            disabledReason:
+              startBlockedReason ??
+              (firstImport.total === 0 && !firstImport.takesNew ? 'Nothing to import' : undefined),
           },
         ]
       : []),

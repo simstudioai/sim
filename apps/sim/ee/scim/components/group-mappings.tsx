@@ -183,6 +183,9 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
                       deleteAction(() => setPendingRemoveId(mapping.id), {
                         label: 'Remove',
                         disabled: deleteMapping.isPending,
+                        disabledReason: deleteMapping.isPending
+                          ? 'Wait for the current change to finish'
+                          : undefined,
                       }),
                     ]}
                   />
@@ -198,22 +201,13 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
 
   return (
     <>
-      <SettingsSection label='Group mappings'>
-        {error && <QueryLoadError query={mappings} fallback="Couldn't load directory groups" />}
-        {body}
-      </SettingsSection>
+      {error && <QueryLoadError query={mappings} fallback="Couldn't load directory groups" />}
+      {body && <SettingsSection label='Group mappings'>{body}</SettingsSection>}
       <ChipConfirmModal
         open={active && pendingRemove !== undefined}
         onOpenChange={(open) => !open && setPendingRemoveId(null)}
-        title='Remove mapping'
-        text={[
-          'Members lose access to ',
-          {
-            text: pendingRemove ? describeMapping(pendingRemove) : '',
-            bold: true,
-          },
-          ' unless they also have it another way',
-        ]}
+        title={`Remove ${pendingRemove ? describeMapping(pendingRemove) : 'mapping'}`}
+        text='Members lose this access unless they also have it another way'
         confirm={{
           label: 'Remove',
           onClick: handleRemove,

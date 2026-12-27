@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import { Badge, Chip, ChipCopyInput, ChipDropdown, EmptyLine, Switch, toast } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { SEAT_CLASS_OPTIONS } from '@/components/permissions'
@@ -49,38 +49,38 @@ function formatRelative(iso: string | null): string {
 interface ActivityListProps {
   organizationId: string
   active: boolean
-  /** List-wide buttons on the list's title line. */
-  actions: ReactNode
 }
 
-function ActivityList({ organizationId, active, actions }: ActivityListProps) {
+function ActivityList({ organizationId, active }: ActivityListProps) {
   const activity = useScimActivity(organizationId, active)
   const { isLoading, error } = activity
   const entries = readableData(activity)
   if (isLoading) return null
 
   return (
-    <SettingsSection label='Recent requests' actions={actions}>
+    <>
       {error && <QueryLoadError query={activity} fallback="Couldn't load directory activity" />}
       {entries && (
-        <ActivityLog
-          entries={entries.map((entry: ScimActivityEntry) => {
-            const failed = entry.status >= 400
-            return {
-              id: entry.id,
-              timestamp: formatRelative(entry.createdAt),
-              event: <Badge variant={failed ? 'red' : 'gray'}>{entry.status}</Badge>,
-              description: `${entry.method} ${entry.path}`,
-              details:
-                failed && entry.detail
-                  ? `${entry.scimType ? `${entry.scimType}: ` : ''}${entry.detail}`
-                  : undefined,
-            }
-          })}
-          emptyState={<EmptyLine>No requests yet</EmptyLine>}
-        />
+        <SettingsSection label='Recent requests'>
+          <ActivityLog
+            entries={entries.map((entry: ScimActivityEntry) => {
+              const failed = entry.status >= 400
+              return {
+                id: entry.id,
+                timestamp: formatRelative(entry.createdAt),
+                event: <Badge variant={failed ? 'red' : 'gray'}>{entry.status}</Badge>,
+                description: `${entry.method} ${entry.path}`,
+                details:
+                  failed && entry.detail
+                    ? `${entry.scimType ? `${entry.scimType}: ` : ''}${entry.detail}`
+                    : undefined,
+              }
+            })}
+            emptyState={<EmptyLine>No requests yet</EmptyLine>}
+          />
+        </SettingsSection>
       )}
-    </SettingsSection>
+    </>
   )
 }
 
@@ -96,6 +96,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
   const issueCredential = useIssueScimCredential()
   const revokeCredential = useRevokeScimCredential()
   const reconcile = useReconcileScimConnection()
+  const atTokenLimit = connection.credentials.length >= 2
 
   const [issuedSecret, setIssuedSecret] = useState<string | null>(null)
   const [credentialExpiry, setCredentialExpiry] = useState<CredentialExpiry>('never')
@@ -168,47 +169,51 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
         <SettingsRow
           label='Status'
           description={`${countLabel(connection.userCount, 'provisioned member')} · ${countLabel(connection.groupCount, 'group')} · Last request ${formatRelative(connection.lastRequestAt)} · Last reconciled ${formatRelative(connection.reconciledAt)}`}
-        />
+        >
+          <Chip onClick={handleReconcile} disabled={reconcile.isPending}>
+            {reconcile.isPending ? 'Reconciling…' : 'Reconcile now'}
+          </Chip>
+        </SettingsRow>
       </SettingsSection>
 
-      <div className='flex flex-col gap-3'>
-        <KeysList
-          title='Access tokens'
-          noun='token'
-          empty='No tokens yet'
-          revokeConsequence='Your identity provider can no longer sync with it. If you are rotating, issue a new token first.'
-          keys={connection.credentials.map((credential) => ({
-            id: credential.id,
-            name: `${credential.tokenPrefix}…`,
-            createdAt: credential.createdAt,
-            lastUsed: credential.lastUsedAt,
-            expiresAt: credential.expiresAt,
-          }))}
-          onRevoke={(credential) => handleRevoke(credential.id)}
-          actions={
-            <>
-              <ChipDropdown
-                disabled={issueCredential.isPending}
-                aria-label='Token expiry'
-                align='start'
-                value={credentialExpiry}
-                onChange={setCredentialExpiry}
-                options={[...CREDENTIAL_EXPIRY_OPTIONS]}
-                matchTriggerWidth={false}
-              />
-              <Chip
-                onClick={handleIssue}
-                disabled={issueCredential.isPending || connection.credentials.length >= 2}
-              >
-                {issueCredential.isPending ? 'Issuing…' : 'Issue token'}
-              </Chip>
-            </>
-          }
-        />
-        <p className='text-caption text-[var(--text-muted)]'>
-          Keep up to two active tokens for rotation
-        </p>
-      </div>
+      <KeysList
+        title='Access tokens'
+        noun='token'
+        empty='No tokens yet'
+        revokeConsequence='Your identity provider can no longer sync with it. If you are rotating, issue a new token first.'
+        keys={connection.credentials.map((credential) => ({
+          id: credential.id,
+          name: `${credential.tokenPrefix}…`,
+          createdAt: credential.createdAt,
+          lastUsed: credential.lastUsedAt,
+          expiresAt: credential.expiresAt,
+        }))}
+        onRevoke={(credential) => handleRevoke(credential.id)}
+        actions={
+          <>
+            <ChipDropdown
+              disabled={issueCredential.isPending}
+              aria-label='Token expiry'
+              align='start'
+              value={credentialExpiry}
+              onChange={setCredentialExpiry}
+              options={[...CREDENTIAL_EXPIRY_OPTIONS]}
+              matchTriggerWidth={false}
+            />
+            <Chip
+              onClick={handleIssue}
+              disabled={issueCredential.isPending || atTokenLimit}
+              disabledReason={
+                atTokenLimit
+                  ? 'Revoke a token first: up to two stay active for rotation'
+                  : undefined
+              }
+            >
+              {issueCredential.isPending ? 'Issuing…' : 'Issue token'}
+            </Chip>
+          </>
+        }
+      />
 
       <SettingsSection label='Provisioning rules'>
         {SETTING_TOGGLES.map((toggle) => (
@@ -252,15 +257,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
 
       <GroupMappings organizationId={organizationId} active={active} />
 
-      <ActivityList
-        organizationId={organizationId}
-        active={active}
-        actions={
-          <Chip onClick={handleReconcile} disabled={reconcile.isPending}>
-            {reconcile.isPending ? 'Reconciling…' : 'Reconcile now'}
-          </Chip>
-        }
-      />
+      <ActivityList organizationId={organizationId} active={active} />
 
       <KeyRevealModal
         noun='Token'

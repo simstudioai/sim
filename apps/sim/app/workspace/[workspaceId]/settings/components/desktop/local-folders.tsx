@@ -38,12 +38,12 @@ export function LocalFolders() {
     <QueryLoadError query={foldersQuery} fallback="Couldn't load allowed folders" />
   ) : undefined
 
-  if (!folders) return loadError ?? null
+  if (!folders && !loadError) return null
 
   return (
     <SettingsList
       title='Allowed folders'
-      empty='No folders yet'
+      empty={folders ? 'No folders yet' : undefined}
       actions={
         <Chip
           leftIcon={Plus}
@@ -55,7 +55,7 @@ export function LocalFolders() {
       }
       status={loadError}
     >
-      {folders.available.map((folder) => (
+      {folders?.available.map((folder) => (
         <ActivityRow
           key={folder.id}
           readOnly
@@ -76,7 +76,7 @@ export function LocalFolders() {
           }
         />
       ))}
-      {folders.unavailable.map((folder) => (
+      {folders?.unavailable.map((folder) => (
         <ActivityRow
           key={folder.id}
           readOnly

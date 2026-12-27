@@ -5,6 +5,8 @@ import { DetailsPage } from '@/components/details-header/details-header'
 import { QueryLoadError } from '@/components/resource-states'
 import { SecretsEditor } from '@/components/secrets/secrets-editor'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { readableData } from '@/lib/api/client/errors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SecretSourceMode } from '@/lib/organization-secrets/validation'
@@ -40,9 +42,14 @@ export function OrganizationSecretsEditor({ mode, backHref }: OrganizationSecret
   )
   if (!data)
     return mode === 'member' ? (
-      <DetailsPage backHref={listHref}>{errorState}</DetailsPage>
+      <DetailsPage backHref={listHref}>
+        {errorState || <LoadingStatus>Loading secrets…</LoadingStatus>}
+      </DetailsPage>
     ) : (
-      <SettingsPanel title='Generic secrets' back={{ onSelect: () => router.push(listHref) }}>
+      <SettingsPanel
+        title='Generic secrets'
+        back={{ onSelect: () => leaveToSettingsPage(router, listHref) }}
+      >
         {errorState}
       </SettingsPanel>
     )

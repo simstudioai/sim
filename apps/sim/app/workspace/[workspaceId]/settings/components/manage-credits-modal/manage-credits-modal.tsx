@@ -11,6 +11,8 @@ import {
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { MemberCreditLimit } from '@/lib/billing/application/usage-limit-validation'
 import {
   useOrganizationMemberUsageLimit,
@@ -51,7 +53,10 @@ export function ManageCreditsModal({
   member,
 }: ManageCreditsModalProps) {
   const userId = member?.userId
-  const { data, isLoading } = useOrganizationMemberUsageLimit(organizationId, userId, open)
+  const usageLimit = useOrganizationMemberUsageLimit(organizationId, userId, open)
+  const { isLoading } = usageLimit
+  const loadFailed = isBlockingQueryError(usageLimit)
+  const data = readableData(usageLimit)
   const updateLimit = useUpdateOrganizationMemberUsageLimit()
 
   const [draft, setDraft] = useState('')
@@ -129,6 +134,9 @@ export function ManageCreditsModal({
         {member ? `Manage credits — ${member.name || member.email}` : 'Manage credits'}
       </ChipModalHeader>
       <ChipModalBody>
+        {loadFailed && (
+          <QueryLoadError query={usageLimit} fallback="Couldn't load this member's credits" />
+        )}
         <ChipModalField
           type='copy'
           title={creditsUsedTitle}
@@ -171,7 +179,7 @@ export function ManageCreditsModal({
           ]
             .filter(Boolean)
             .join('. ')}
-          disabled={isLoading || isSaving}
+          disabled={!data || isSaving}
         />
         <ChipModalError>{error}</ChipModalError>
       </ChipModalBody>
@@ -187,7 +195,7 @@ export function ManageCreditsModal({
                       {
                         label: 'Reset to default',
                         onClick: () => saveSetting(null),
-                        disabled: isLoading || isSaving,
+                        disabled: !data || isSaving,
                       },
                     ]
                   : []),
@@ -197,7 +205,7 @@ export function ManageCreditsModal({
                       {
                         label: 'No limit',
                         onClick: () => saveSetting('unlimited'),
-                        disabled: isLoading || isSaving,
+                        disabled: !data || isSaving,
                       },
                     ]),
               ]
@@ -205,7 +213,7 @@ export function ManageCreditsModal({
         primaryAction={{
           label: isSaving ? 'Saving…' : 'Save',
           onClick: handleSave,
-          disabled: !isValid || !isDirty || isSaving || isLoading,
+          disabled: !isValid || !isDirty || isSaving || !data,
         }}
       />
     </ChipModal>

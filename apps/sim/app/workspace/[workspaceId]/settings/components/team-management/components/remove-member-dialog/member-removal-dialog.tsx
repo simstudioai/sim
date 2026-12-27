@@ -1,10 +1,7 @@
 'use client'
 
-import { createLogger } from '@sim/logger'
 import { RemoveMemberDialog } from '@/app/workspace/[workspaceId]/settings/components/team-management/components/remove-member-dialog/remove-member-dialog'
 import { useMemberRemovalImpact, useRemoveMember } from '@/hooks/queries/organization'
-
-const logger = createLogger('MemberRemovalDialog')
 
 /** Who is being removed from the organization; the viewer themselves when they leave. */
 export interface MemberRemovalTarget {
@@ -50,19 +47,13 @@ export function MemberRemovalDialog({
       ]}
       credentialImpactPending={impact.isFetching}
       credentialImpactFailed={impact.isError}
-      isSubmitting={removeMember.isPending}
-      error={removeMember.error}
       onOpenChange={(next) => {
         if (!next) onClose()
       }}
       onConfirmRemove={async () => {
         if (!target) return
-        try {
-          await removeMember.mutateAsync({ memberId: target.userId, orgId: organizationId })
-          onRemoved(target)
-        } catch (error) {
-          logger.error('Failed to remove member', { error })
-        }
+        await removeMember.mutateAsync({ memberId: target.userId, orgId: organizationId })
+        onRemoved(target)
       }}
       onCancel={onClose}
     />

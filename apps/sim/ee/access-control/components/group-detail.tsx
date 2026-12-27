@@ -22,6 +22,7 @@ import {
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   isFeatureInertForGroup,
   PLATFORM_CATEGORY_ORDER,
@@ -667,9 +668,7 @@ export function GroupDetail({
                 <div className='flex flex-col gap-2'>
                   <span className='text-caption text-[var(--text-muted)]'>
                     {viewingGroup.workspaces.length > 0
-                      ? `Everyone in ${viewingGroup.workspaces.length} workspace${
-                          viewingGroup.workspaces.length === 1 ? '' : 's'
-                        } except organization owners and admins acting for themselves`
+                      ? `Everyone in ${countLabel(viewingGroup.workspaces.length, 'workspace')} except organization owners and admins acting for themselves`
                       : 'No one until you select workspaces'}
                   </span>
                   <WorkspaceSelect

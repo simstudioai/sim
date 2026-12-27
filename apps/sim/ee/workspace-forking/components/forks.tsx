@@ -48,19 +48,6 @@ const ForkSyncDetailView = dynamic(
   { loading: () => null }
 )
 
-/** Explains a disabled lineage action whose target workspace the viewer cannot open. */
-const NO_ACCESS_TOOLTIP = "You don't have access to this workspace"
-
-/** The row action for a linked workspace the viewer cannot open. */
-const NO_ACCESS_OPEN_ACTION: RowAction = {
-  label: 'Open workspace',
-  icon: ArrowUpRight,
-  primary: true,
-  onSelect: () => undefined,
-  disabled: true,
-  disabledReason: NO_ACCESS_TOOLTIP,
-}
-
 /** Lineage partner names by id (the parent + this workspace's forks), for the Activity view. */
 function lineagePartnerNames(
   parent: ForkLineageNodeApi | null,
@@ -220,13 +207,15 @@ export function Forks() {
   // Activity view only.
   const parentHeaderActions: SettingsAction[] = parent
     ? [
-        {
-          label: 'Open workspace',
-          icon: ArrowUpRight,
-          onSelect: () => openForkWorkspace(parent.id),
-          disabled: !parent.viewerAccessible,
-          disabledReason: parent.viewerAccessible ? undefined : NO_ACCESS_TOOLTIP,
-        },
+        ...(parent.viewerAccessible
+          ? [
+              {
+                label: 'Open workspace',
+                icon: ArrowUpRight,
+                onSelect: () => openForkWorkspace(parent.id),
+              },
+            ]
+          : []),
         {
           id: 'delete',
           label: 'Disconnect',
@@ -264,6 +253,7 @@ export function Forks() {
                     destructive: true,
                     onSelect: () => setConfirmRollbackOpen(true),
                     disabled: rollback.isPending,
+                    disabledReason: rollback.isPending ? 'Undoing the last sync' : undefined,
                   },
                 ]
               : undefined
@@ -282,16 +272,12 @@ export function Forks() {
               icon: Eye,
               onSelect: () => activitySubview.open('activity'),
             },
-            ...(lineageData
-              ? [
-                  {
-                    label: 'New fork',
-                    icon: Plus,
-                    variant: 'primary' as const,
-                    onSelect: () => setIsForkModalOpen(true),
-                  },
-                ]
-              : []),
+            {
+              label: 'New fork',
+              icon: Plus,
+              variant: 'primary',
+              onSelect: () => setIsForkModalOpen(true),
+            },
           ]}
         >
           {lineage.isError && <QueryLoadError query={lineage} fallback="Couldn't load forks" />}
@@ -311,7 +297,6 @@ export function Forks() {
                         destructive: true,
                         onSelect: () => setConfirmUnlink({ id: parent.id, name: parent.name }),
                       },
-                      NO_ACCESS_OPEN_ACTION,
                     ])
                   )}
                 </SettingsList>
@@ -335,7 +320,7 @@ export function Forks() {
                     ? forkListRow(fork.id, fork.name, [disconnect], () =>
                         openForkWorkspace(fork.id)
                       )
-                    : forkListRow(fork.id, fork.name, [disconnect, NO_ACCESS_OPEN_ACTION])
+                    : forkListRow(fork.id, fork.name, [disconnect])
                 })}
               </SettingsList>
               {/* Only this workspace's own value: a placeholder from the previous workspace
@@ -370,12 +355,8 @@ export function Forks() {
         onOpenChange={(open) => {
           if (!open) setConfirmUnlink(null)
         }}
-        title='Disconnect fork'
-        text={[
-          'This permanently removes the fork relationship with ',
-          { text: confirmUnlink?.name ?? '', bold: true },
-          '. Both workspaces are kept, but they can no longer sync and their mappings and sync history are deleted',
-        ]}
+        title={`Disconnect ${confirmUnlink?.name ?? 'fork'}`}
+        text='This permanently removes the fork relationship. Both workspaces are kept, but they can no longer sync and their mappings and sync history are deleted'
         confirm={{
           label: 'Disconnect',
           onClick: runUnlink,

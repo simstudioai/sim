@@ -70,7 +70,8 @@ export function Browser() {
   const desktopPreferences = useDesktopPreferences()
   const preferences = desktopPreferences.data
   const setPreferences = useSetDesktopPreferences()
-  const [credentials, setCredentials] = useState<BrowserCredentialMetadata[]>([])
+  /** `null` until the first list lands, so the passwords view renders nothing before it. */
+  const [credentials, setCredentials] = useState<BrowserCredentialMetadata[] | null>(null)
   /** The desktop app deep-links `?browserView=passwords` and `?browserImport=1`; keep both keys. */
   const passwordsSubview = useSettingsSubview({ idParam: browserViewParam.key })
   const [importParam, setImportParam] = useQueryState('browserImport')
@@ -91,7 +92,10 @@ export function Browser() {
 
   const refreshCredentials = useCallback(async () => {
     const bridge = getDesktopBridge()?.browserCredentials
-    if (!bridge) return
+    if (!bridge) {
+      setCredentials([])
+      return
+    }
     const available = await bridge.isAvailable().catch(() => false)
     setCredentials(available ? await bridge.list().catch(() => []) : [])
   }, [])

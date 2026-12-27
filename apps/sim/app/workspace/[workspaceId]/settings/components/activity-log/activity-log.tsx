@@ -94,7 +94,7 @@ function ActivityLogRow({ entry }: { entry: ActivityLogEntry }) {
       </div>
       {expandable && expanded && (
         <div className='px-2 pb-2'>
-          <div className='flex flex-col gap-2 rounded-md bg-[var(--surface-5)] p-2 text-sm'>
+          <div className='flex flex-col gap-2 rounded-md bg-[var(--surface-tint)] p-2 text-sm'>
             {entry.details}
           </div>
         </div>

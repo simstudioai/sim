@@ -87,6 +87,7 @@ export function TwoFactorSettings() {
 
   /** Whether the account has a password decides what the modals ask for, so never guess it. */
   const passwordUnknown = passwordAccount.data === undefined
+  const passwordUnknownReason = passwordUnknown ? "Sign-in methods haven't loaded" : undefined
   /** Wait for the policy before offering Turn off, so it never flashes and disappears or shows on a failed load. */
   const policyPending = Boolean(organizationId) && !policy.data
 
@@ -118,6 +119,7 @@ export function TwoFactorSettings() {
                         icon: Ban,
                         destructive: true,
                         disabled: passwordUnknown,
+                        disabledReason: passwordUnknownReason,
                         onSelect: () => setDialog('disable'),
                       },
                     ]),
@@ -125,12 +127,14 @@ export function TwoFactorSettings() {
                   label: 'Change app',
                   icon: Phone,
                   disabled: passwordUnknown,
+                  disabledReason: passwordUnknownReason,
                   onSelect: () => setDialog('replace'),
                 },
                 {
                   label: 'New backup codes',
                   icon: KeySquare,
                   disabled: passwordUnknown,
+                  disabledReason: passwordUnknownReason,
                   onSelect: () => setDialog('regenerate'),
                 },
               ]}
@@ -141,6 +145,7 @@ export function TwoFactorSettings() {
             variant='border-shadow'
             onClick={handleSetUp}
             disabled={passwordUnknown || startSetup.isPending}
+            disabledReason={passwordUnknownReason}
           >
             {startSetup.isPending && !dialog ? 'Setting up…' : 'Set up'}
           </Chip>
@@ -353,7 +358,7 @@ function BackupCodes({ codes }: { codes: string[] }) {
       titleActions={<CopyButton value={codes.join('\n')} label='Copy backup codes' />}
       hint={BACKUP_CODES_HINT}
     >
-      <ul className='grid grid-cols-2 gap-x-4 gap-y-0.5 rounded-md bg-[var(--surface-5)] p-2 font-mono text-sm text-[var(--text-primary)]'>
+      <ul className='grid grid-cols-2 gap-x-4 gap-y-0.5 rounded-md bg-[var(--surface-code)] p-2 font-mono text-sm text-[var(--text-primary)]'>
         {codes.map((backupCode) => (
           <li key={backupCode}>{backupCode}</li>
         ))}

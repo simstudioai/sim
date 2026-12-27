@@ -7,10 +7,10 @@ import {
   ChipDropdown,
   chipFieldSurfaceClass,
   Code,
-  Label,
   useCopyToClipboard,
 } from '@sim/emcn'
 import { Check, Duplicate } from '@sim/emcn/icons'
+import { SettingsField } from '@/components/settings/settings-field'
 import { SettingsRow } from '@/components/settings/settings-row'
 
 interface ConnectClientOption<T extends string> {
@@ -93,10 +93,11 @@ export function ConnectClientSection<T extends string>({
         </div>
       </SettingsRow>
       {config && (
-        <div className='flex flex-col gap-2'>
-          <Label htmlFor={config.kind === 'value' ? fieldId : undefined} className='leading-5'>
-            {config.kind === 'value' ? config.title : 'Configuration'}
-          </Label>
+        <SettingsField
+          label={config.kind === 'value' ? config.title : 'Configuration'}
+          htmlFor={config.kind === 'value' ? fieldId : undefined}
+          hint={hint && <span id={hintId}>{hint}</span>}
+        >
           {config.kind === 'value' ? (
             <ChipCopyInput
               key={`${value}:${config.value}`}
@@ -124,12 +125,7 @@ export function ConnectClientSection<T extends string>({
               />
             </>
           )}
-          {hint && (
-            <div id={hintId} className='text-caption text-[var(--text-muted)]'>
-              {hint}
-            </div>
-          )}
-        </div>
+        </SettingsField>
       )}
       {children}
     </>

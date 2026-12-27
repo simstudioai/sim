@@ -2,8 +2,9 @@
 
 import { type Dispatch, type SetStateAction, useCallback, useMemo, useState } from 'react'
 import { toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import type { LoadErrorQuery } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type {
   ForkClearedRef,
   ForkCopyableUnmapped,
@@ -117,14 +118,13 @@ export interface ForkSyncController {
    * it - the overwrite confirm, the Trigger URLs heading - says the same thing.
    */
   targetWorkspaceName: string
-  isLoading: boolean
-  isError: boolean
-  errorMessage: string | null
-  /** Diff fetch failure, surfaced inline (the mapping may still have loaded). */
-  diffErrorMessage: string | null
-  /** True once the diff payload for ANY direction is present (placeholder included). */
+  /** The mapping read while it has failed, for its load notice; otherwise null. */
+  mappingLoadError: LoadErrorQuery | null
+  /** The diff read while it has failed (the mapping may still have loaded); otherwise null. */
+  diffLoadError: LoadErrorQuery | null
+  /** True while the diff payload for ANY direction is readable (placeholder included). */
   hasDiff: boolean
-  /** True once the mapping payload is present (placeholder included), gating the Mappings section. */
+  /** True while the mapping payload is readable (placeholder included), gating the Mappings section. */
   hasMapping: boolean
   groups: ForkMappingGroup[]
   /** Per-kind mapping status, aligned with `groups` (same kinds, same order). */
@@ -695,15 +695,16 @@ export function useForkSync(params: {
   // blockers, map the required resources, reconfigure their dependents - each failing gate
   // names ITS obstacle (an unmapped credential/secret is a required-mapping failure, not a
   // cleared-ref blocker; see `pendingRequiredKinds`).
-  const syncDisabledReason = dataError
-    ? "Couldn't load sync details. Reload the page"
-    : syncBlocked
-      ? 'Resolve every blocking reference first: map it, copy it, or fix it in the source'
-      : !requiredComplete
-        ? `Map all required ${forkRequiredKindsLabel(pendingRequiredKinds)} first`
-        : !reconfigComplete
-          ? 'Reconfigure all required fields first'
-          : undefined
+  const syncDisabledReason =
+    dataError || dataPending
+      ? "Sync details haven't loaded"
+      : syncBlocked
+        ? 'Resolve every blocking reference first: map it, copy it, or fix it in the source'
+        : !requiredComplete
+          ? `Map all required ${forkRequiredKindsLabel(pendingRequiredKinds)} first`
+          : !reconfigComplete
+            ? 'Reconfigure all required fields first'
+            : undefined
 
   const workflowChanges = useMemo<ForkWorkflowChange[]>(() => {
     const order: Record<ForkWorkflowChange['action'], number> = { update: 0, create: 1, archive: 2 }
@@ -1069,15 +1070,11 @@ export function useForkSync(params: {
     otherWorkspaceName,
     targetWorkspaceName:
       direction === 'push' ? otherWorkspaceName : workspaceName || 'this workspace',
-    isLoading: enabled && mapping.isLoading,
-    isError: mapping.isError,
-    errorMessage: mapping.isError ? getErrorMessage(mapping.error, "Couldn't load mapping") : null,
-    diffErrorMessage: diff.isError
-      ? getErrorMessage(diff.error, "Couldn't load sync details. Reload the page")
-      : null,
-    hasDiff: Boolean(diff.data),
+    mappingLoadError: mapping.isError ? mapping : null,
+    diffLoadError: diff.isError ? diff : null,
+    hasDiff: readableData(diff) !== undefined,
     comparisonReady,
-    hasMapping: Boolean(mapping.data),
+    hasMapping: readableData(mapping) !== undefined,
     groups,
     kindSummaries,
     targetFor,

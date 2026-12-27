@@ -346,8 +346,10 @@ export function Sandboxes() {
           : []
       }
     >
-      {loadError}
-      <SettingsList empty={searchTerm.trim() ? 'No matching sandboxes' : 'No sandboxes yet'}>
+      <SettingsList
+        status={loadError || undefined}
+        empty={sandboxes.length > 0 ? 'No matching sandboxes' : 'No sandboxes yet'}
+      >
         {filtered.map((sandbox) => (
           <ActivityRow
             key={sandbox.id}

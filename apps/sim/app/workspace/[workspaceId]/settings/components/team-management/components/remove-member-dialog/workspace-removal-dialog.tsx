@@ -32,12 +32,8 @@ export function WorkspaceRemovalDialog({
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-      title='Remove from workspace'
-      text={[
-        { text: target?.name ?? 'This person', bold: true },
-        ' loses access to ',
-        { text: target?.workspaceName ?? 'this workspace', bold: true },
-      ]}
+      title={`Remove ${target?.name ?? 'member'}`}
+      text={`They lose access to ${target?.workspaceName ?? 'this workspace'}`}
       confirm={{
         label: 'Remove',
         pendingLabel: 'Removing…',

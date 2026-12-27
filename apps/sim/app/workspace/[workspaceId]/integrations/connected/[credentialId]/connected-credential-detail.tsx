@@ -24,6 +24,7 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsField } from '@/components/settings/settings-field'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import type { CredentialWorkflowUsage } from '@/lib/api/contracts/credentials'
@@ -305,7 +306,11 @@ export function ConnectedCredentialDetail({
   const header = { backHref, onBack: form.handleBackClick }
 
   if (credentialsLoading && !credential) {
-    return <DetailsPage {...header} />
+    return (
+      <DetailsPage {...header}>
+        <LoadingStatus>Loading account…</LoadingStatus>
+      </DetailsPage>
+    )
   }
 
   const loadError = credentialsQuery.error && (

@@ -82,7 +82,7 @@ export function SecretUsagePanel({ workspaceId, secretName, scope }: SecretUsage
         trailing: entry.lastExecutionId ? (
           entry.lastExecutionAvailable ? (
             <ChipLink
-              variant='border-shadow'
+              leftIcon={Eye}
               prefetch={false}
               href={`/workspace/${workspaceId}/logs?executionId=${entry.lastExecutionId}`}
             >

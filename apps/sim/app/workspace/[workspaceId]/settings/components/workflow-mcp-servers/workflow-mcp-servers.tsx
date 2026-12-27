@@ -114,7 +114,8 @@ function ServerDetailView({
   const data = readableData(serverQuery)
   const deployedWorkflowsQuery = useDeployedWorkflows(workspaceId)
   const { isLoading: isLoadingWorkflows, error: deployedWorkflowsError } = deployedWorkflowsQuery
-  const deployedWorkflows = readableData(deployedWorkflowsQuery) ?? []
+  const loadedWorkflows = readableData(deployedWorkflowsQuery)
+  const deployedWorkflows = loadedWorkflows ?? []
   const deleteToolMutation = useDeleteWorkflowMcpTool()
   const addToolMutation = useAddWorkflowMcpTool()
   const updateToolMutation = useUpdateWorkflowMcpTool()
@@ -425,8 +426,8 @@ function ServerDetailView({
                   disabled: !canAddWorkflow,
                   disabledReason: canAddWorkflow
                     ? undefined
-                    : isLoadingWorkflows
-                      ? 'Workflows are loading'
+                    : !loadedWorkflows
+                      ? "Workflows haven't loaded"
                       : deployedWorkflows.length > 0
                         ? 'All deployed workflows have been added to this server'
                         : 'Deploy a workflow first',
@@ -527,7 +528,7 @@ function ServerDetailView({
                           <a
                             href={getCursorInstallUrl(server.isPublic, server.name)}
                             className={cn(
-                              'absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-5)] ring-[length:var(--border-width)] ring-[var(--border)]',
+                              'absolute top-1.5 right-2 inline-flex rounded-md bg-[var(--surface-tint)] ring-[length:var(--border-width)] ring-[var(--border)]',
                               focusRingOutsetClass
                             )}
                           >
@@ -639,11 +640,8 @@ function ServerDetailView({
         <ChipConfirmModal
           open={!!toolToDelete}
           onOpenChange={(open) => !open && setToolToDelete(null)}
-          title='Remove workflow'
-          text={[
-            { text: toolToDelete?.toolName ?? 'This workflow', bold: true },
-            ' leaves this server but stays deployed, and you can add it back later',
-          ]}
+          title={`Remove ${toolToDelete?.toolName ?? 'workflow'}`}
+          text='It leaves this server but stays deployed, and you can add it back later'
           confirm={{
             label: 'Remove',
             onClick: handleDeleteTool,

@@ -231,9 +231,9 @@ export function Teammates() {
           <QueryLoadError query={permissionsQuery} fallback="Couldn't load teammates" />
         )}
         {invitationsQuery.error && (
-          <QueryLoadError query={invitationsQuery} fallback="Couldn't load teammates" />
+          <QueryLoadError query={invitationsQuery} fallback="Couldn't load invitations" />
         )}
-        {permissionsLoading || !permissions ? null : (
+        {permissionsLoading || invitationsQuery.isPending || !permissions ? null : (
           <SettingsList empty={searchTerm.trim() ? 'No matching teammates' : 'No teammates yet'}>
             {filteredTeammates.map((teammate) => {
               const lockReason = teammate.isPending

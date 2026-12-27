@@ -124,37 +124,33 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
   return (
     <SettingsPanel
       search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search grants…' }}
-      actions={
-        loadedGrants
-          ? [
-              {
-                id: 'create-grant',
-                label: 'New grant',
-                icon: Plus,
-                variant: 'primary',
-                onSelect: () => {
-                  show({})
-                  grantView.create()
-                },
-              },
-            ]
-          : []
-      }
+      actions={[
+        {
+          id: 'create-grant',
+          label: 'New grant',
+          icon: Plus,
+          variant: 'primary',
+          onSelect: () => {
+            show({})
+            grantView.create()
+          },
+        },
+      ]}
     >
       {grants.isError && <QueryLoadError query={grants} fallback="Couldn't load grants" />}
       {loadedGrants && (
-        <>
-          <SettingsList
-            empty={query && matching.length === 0 ? 'No matching grants' : 'No grants yet'}
-          >
-            {matching.map((grant) => grantRow(grant, openGrant))}
-          </SettingsList>
-          <SettingsSection label='Check access'>
-            <SettingsRow label='Member'>
-              <MemberPicker organizationId={organizationId} selected={null} onChange={viewMember} />
-            </SettingsRow>
-          </SettingsSection>
-        </>
+        <SettingsList
+          empty={query && matching.length === 0 ? 'No matching grants' : 'No grants yet'}
+        >
+          {matching.map((grant) => grantRow(grant, openGrant))}
+        </SettingsList>
+      )}
+      {!grants.isPending && (
+        <SettingsSection label='Check access'>
+          <SettingsRow label='Member'>
+            <MemberPicker organizationId={organizationId} selected={null} onChange={viewMember} />
+          </SettingsRow>
+        </SettingsSection>
       )}
     </SettingsPanel>
   )

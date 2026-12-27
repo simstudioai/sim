@@ -136,7 +136,7 @@ export function TransferOwnershipDialog({
       title='Transfer ownership'
       defaultAction='none'
       confirm={{
-        label: 'Transfer & leave',
+        label: staysAsAdmin ? 'Transfer' : 'Transfer & leave',
         onClick: handleConfirm,
         pendingLabel: 'Transferring…',
         disabled:
@@ -145,6 +145,16 @@ export function TransferOwnershipDialog({
           isLoadingMembers ||
           ownLimit.isLoading ||
           selectedLimit.isLoading,
+        disabledReason:
+          isLoadingMembers || everyoneBlocked
+            ? "Members haven't loaded"
+            : !hasCandidates
+              ? 'Invite someone first'
+              : !selectedUserId
+                ? 'Select the new owner'
+                : ownLimit.isLoading || selectedLimit.isLoading
+                  ? "Credit limits haven't loaded"
+                  : undefined,
       }}
     >
       <div className='flex flex-col gap-4'>
@@ -153,19 +163,17 @@ export function TransferOwnershipDialog({
         )}
         {isLoadingMembers || !everyoneData ? null : !hasCandidates ? (
           <ChipModalDescription>
-            You're the only member of this organization. Invite someone before transferring
-            ownership.
+            You're the only member of this organization; invite someone before transferring
+            ownership
           </ChipModalDescription>
         ) : (
           <div className='space-y-3'>
             <ChipModalDescription>
-              Pick a member to become the new owner. They get billing, seat management, and all
-              owner-only permissions.{' '}
+              The new owner gets billing, seat management and every owner permission, and{' '}
               {staysAsAdmin
-                ? "Your identity provider manages your membership, so you'll stay on as an admin."
-                : "You'll lose access to every shared workspace in this organization."}
-              {isExemptFromDefault &&
-                " The organization's default credit limit won't apply to you."}
+                ? 'you stay on as an admin'
+                : 'you lose access to every shared workspace in this organization'}
+              {isExemptFromDefault && ", outside the organization's default credit limit"}
             </ChipModalDescription>
 
             {hasPaidSubscription && (

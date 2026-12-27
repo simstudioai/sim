@@ -23,7 +23,7 @@ import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { describeEnd } from '@/lib/access-grants/end-date'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import { isBlockingQueryError, isNotFoundRead, readableData } from '@/lib/api/client/errors'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
@@ -138,7 +138,11 @@ export function MemberAccess({
           onWorkspaceChange={onWorkspaceChange}
         />
       </div>
-      {access.isError && <QueryLoadError query={access} fallback="Couldn't load access" />}
+      {isNotFoundRead(access) ? (
+        <EmptyLine>Member not found</EmptyLine>
+      ) : access.isError ? (
+        <QueryLoadError query={access} fallback="Couldn't load access" />
+      ) : null}
       {!data ? null : (
         <>
           <SettingsSection label='Permission group'>

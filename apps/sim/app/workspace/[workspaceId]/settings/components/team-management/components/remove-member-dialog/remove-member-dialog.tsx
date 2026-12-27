@@ -1,5 +1,4 @@
-import { ChipConfirmModal, ChipModalError } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
+import { ChipConfirmModal } from '@sim/emcn'
 import { formatQuotedNameList } from '@sim/utils/string'
 
 const MAX_LISTED_CREDENTIALS = 3
@@ -21,9 +20,8 @@ interface RemoveMemberDialogProps {
   credentialImpactPending?: boolean
   /** The impact check failed — removal stays possible, with a caution shown. */
   credentialImpactFailed?: boolean
-  isSubmitting?: boolean
-  error?: Error | null
   onOpenChange: (open: boolean) => void
+  /** Rejects when the removal fails, so the dialog stays open with the error. */
   onConfirmRemove: () => Promise<void>
   onCancel: () => void
 }
@@ -31,7 +29,6 @@ interface RemoveMemberDialogProps {
 export function RemoveMemberDialog({
   open,
   memberName,
-  error,
   onOpenChange,
   onConfirmRemove,
   onCancel,
@@ -40,22 +37,15 @@ export function RemoveMemberDialog({
   breakingCredentials = [],
   credentialImpactPending = false,
   credentialImpactFailed = false,
-  isSubmitting = false,
 }: RemoveMemberDialogProps) {
-  const title = isSelfRemoval
-    ? `Leave ${memberName}`
-    : isExternalRemoval
-      ? 'Remove external member'
-      : 'Remove member'
-
-  const errorMessage = error ? getErrorMessage(error) || "Couldn't remove member. Try again" : null
+  const title = isSelfRemoval ? `Leave ${memberName}` : `Remove ${memberName}`
 
   const credentialWarning = credentialImpactFailed
     ? `Couldn't check which credentials this affects. Credentials tied to ${isSelfRemoval ? 'you' : 'them'} may stop working`
     : breakingCredentials.length > 0
       ? `${breakingCredentials.length === 1 ? 'A credential' : `${breakingCredentials.length} credentials`} ${
           isSelfRemoval ? 'you own' : 'they own'
-        } (${formatQuotedNameList(breakingCredentials, MAX_LISTED_CREDENTIALS)}) will stop working in organization workspaces until another member reconnects ${
+        } (${formatQuotedNameList(breakingCredentials, MAX_LISTED_CREDENTIALS)}) ${breakingCredentials.length === 1 ? 'stops' : 'stop'} working in organization workspaces until another member reconnects ${
           breakingCredentials.length === 1 ? 'it' : 'them'
         }`
       : null
@@ -73,19 +63,13 @@ export function RemoveMemberDialog({
         isSelfRemoval
           ? 'You lose access to its resources'
           : isExternalRemoval
-            ? [
-                { text: memberName, bold: true },
-                ' loses access to every organization workspace and the credentials shared in them. This cannot be undone',
-              ]
-            : [
-                { text: memberName, bold: true },
-                ' loses access to the organization. This cannot be undone',
-              ]
+            ? 'They lose access to every organization workspace and the credentials shared in them. This cannot be undone'
+            : 'They lose access to the organization. This cannot be undone'
       }
       confirm={{
         label: isSelfRemoval ? 'Leave organization' : 'Remove',
-        onClick: () => void onConfirmRemove(),
-        pending: isSubmitting,
+        pendingLabel: isSelfRemoval ? 'Leaving…' : 'Removing…',
+        onClick: onConfirmRemove,
         /**
          * `disabled`, not `pending`: the impact check is a precondition, and
          * `pending` means "the confirm is in flight" — the primitive also
@@ -93,16 +77,14 @@ export function RemoveMemberDialog({
          * while we are merely loading the disclosure.
          */
         disabled: credentialImpactPending,
+        disabledReason: credentialImpactPending
+          ? 'Checking which connected credentials this affects'
+          : undefined,
       }}
     >
-      {credentialImpactPending ? (
-        <p className='mt-1 px-2 text-caption text-[var(--text-muted)]'>
-          Checking which connected credentials this affects…
-        </p>
-      ) : credentialWarning ? (
+      {!credentialImpactPending && credentialWarning ? (
         <p className='mt-1 px-2 text-caption text-[var(--text-muted)]'>{credentialWarning}</p>
       ) : null}
-      <ChipModalError>{errorMessage}</ChipModalError>
     </ChipConfirmModal>
   )
 }

@@ -32,18 +32,14 @@ export function OrganizationApiKeys({ organizationId }: OrganizationApiKeysProps
     <>
       <SettingsPanel
         search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search API keys…' }}
-        actions={
-          data === undefined
-            ? []
-            : [
-                {
-                  label: 'New API key',
-                  icon: Plus,
-                  variant: 'primary',
-                  onSelect: () => setIsCreateOpen(true),
-                },
-              ]
-        }
+        actions={[
+          {
+            label: 'New API key',
+            icon: Plus,
+            variant: 'primary',
+            onSelect: () => setIsCreateOpen(true),
+          },
+        ]}
       >
         {keys.isError && data === undefined ? (
           <QueryLoadError query={keys} fallback="Couldn't load API keys" />

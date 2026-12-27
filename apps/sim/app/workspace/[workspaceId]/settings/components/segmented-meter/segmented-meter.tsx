@@ -6,9 +6,9 @@ interface SegmentedMeterProps {
   /** The allowance. Consumption beyond it renders in the overage tone. */
   total: number
   /**
-   * How many segments to draw. Seats use one pill per seat so the meter is
-   * countable; a credit allowance is in the tens of thousands, so it passes a fixed
-   * count and reads as a percentage instead.
+   * How many segments to draw. Up to ten seats get one pill per seat so the meter is
+   * countable; a larger allotment, like a credit allowance, passes a fixed count and
+   * reads as a percentage instead.
    */
   segments: number
   className?: string
