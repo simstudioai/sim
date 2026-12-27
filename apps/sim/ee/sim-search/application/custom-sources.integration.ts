@@ -1088,12 +1088,12 @@ describe('setting up Search', () => {
   it('takes links that let anyone in out of what people and Mothership read', async () => {
     const source = await ready()
     await connect(ids.person, source.serverId)
-    const plain = answer
-    const notes =
-      'Net 30 terms, https://example.com/terms?page=2 and https://cdn.example.com/a.mp3?Expires=1&Signature=letmein'
-    answer = (call) => {
-      const result = plain(call)
-      return JSON.parse(JSON.stringify(result).replaceAll('Net 30 terms', notes))
+    const signed = 'Expires=1&Signature=letmein'
+    const notes = `Net 30 terms, https://example.com/terms?page=2, [call](https://cdn.example.com/a.mp3?${signed}) and https://cdn.example.com/O'Brien(1).pdf?${signed}`
+    answer = ({ name }) => {
+      const vendor = { ...VENDORS[0], notes }
+      const found = name === 'list_vendors' ? { vendors: [vendor] } : vendor
+      return { content: [{ type: 'text', text: JSON.stringify(found) }] }
     }
     await save(source.sourceId)
     const [first] = (await find(ids.person)).results
@@ -1103,7 +1103,7 @@ describe('setting up Search', () => {
       input: { ...input(source.sourceId), tool: 'get_vendor', arguments: { guid: 'v-1' } },
     })
     for (const text of [JSON.stringify(await open(ids.person, first.documentId)), called.result]) {
-      expect(text).toContain('https://example.com/terms?page=2')
+      expect(text).toContain('https://example.com/terms?page=2, [call]([private link removed])')
       expect(text).not.toContain('letmein')
     }
   })

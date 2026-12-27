@@ -45,7 +45,8 @@ const MAX_REFERENCE_CHARACTERS = 1000
 const MAX_CURSOR_BYTES = 2048
 const SERVER_MESSAGE_CHARACTERS = 1000
 const SIGNATURE_PARAMETER = /(^|[_-])(signature|sig)$/i
-const LINK_IN_TEXT = /https?:\/\/[^\s"'<>\\)\]]+/gi
+/** Brackets and quotes can be part of a link, so only ones at its end are left to the text. */
+const LINK_IN_TEXT = /https?:\/\/[^\s"<>\\]*[^\s"<>\\)\]'.,;]/gi
 
 /** The setup reads a field the source did not return. */
 class MissingFieldsError extends NativeSearchError {
