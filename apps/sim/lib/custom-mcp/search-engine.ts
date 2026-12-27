@@ -80,9 +80,9 @@ function openingFields({ read }: CustomSearchRecordType): string[] {
  * some apps keep their route.
  */
 function carriesAccess(link: string): boolean {
-  const parameters = new URLSearchParams(link.replaceAll('&amp;', '&').replace(/[?#]/g, '&'))
-  return [...parameters.keys()].some(
-    (name) => isSensitiveKey(name) || SIGNATURE_PARAMETER.test(name)
+  const [, ...parts] = link.replaceAll('&amp;', '&').split(/[?#]/)
+  return [...new URLSearchParams(parts.join('&'))].some(
+    ([name, value]) => value && (isSensitiveKey(name) || SIGNATURE_PARAMETER.test(name))
   )
 }
 
