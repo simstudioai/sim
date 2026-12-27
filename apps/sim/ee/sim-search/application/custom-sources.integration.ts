@@ -1221,6 +1221,12 @@ describe('setting up Search', () => {
     tools = [LIST, GET, WRITE_TOOL]
     await expect(attempt(sourceId)).resolves.toMatchObject({ passes: true })
     await expect(state(sourceId)).resolves.toMatchObject({ state: 'working', brokenReason: null })
+    tools = [LIST, { ...GET, annotations: { readOnlyHint: false } }, WRITE_TOOL]
+    await refresh()
+    await expect(state(sourceId)).resolves.toMatchObject(broken)
+    tools = [LIST, GET, WRITE_TOOL]
+    await refresh()
+    await expect(state(sourceId)).resolves.toMatchObject({ state: 'working', brokenReason: null })
     await sortOrganizationCustomSourceTools.execute({
       principal: as(ids.owner),
       input: { ...input(sourceId), tools: [{ name: 'get_vendor', effect: null }] },

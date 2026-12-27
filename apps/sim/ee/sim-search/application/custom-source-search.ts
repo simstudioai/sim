@@ -19,6 +19,7 @@ import {
   type CustomMcpSearchSession,
   openCustomMcpSearchSession,
 } from '@/lib/custom-mcp/search-session'
+import { needsNewDecision } from '@/lib/custom-mcp/tool-policy'
 import { knowledgeDelegationPolicy } from '@/lib/knowledge/application/authorization'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { auditCustomSource } from '@/ee/sim-search/application/custom-sources'
@@ -34,7 +35,7 @@ import {
   requireOwnAccount,
   withLockedCustomSource,
 } from '@/ee/sim-search/lib/custom-sources/store'
-import { loadOwnListedToolNames } from '@/ee/sim-search/lib/custom-sources/tools'
+import { loadOwnListedTools } from '@/ee/sim-search/lib/custom-sources/tools'
 
 /** Settings and Mothership acting for an admin run the same operations. */
 export const customSourceSearchOperations = {
@@ -155,8 +156,8 @@ function savedSetup(source: { searchSetup: unknown }): CustomSearchSetup | null 
 }
 
 /**
- * Whether the setup calls a tool an admin has not added as read, or that the admin's own account no
- * longer lists. Other people's lists are not used, since each account can see different tools.
+ * Whether the setup calls a tool an admin has not added as read, or one the admin's own account no
+ * longer lists as such. Other people's lists are not used, since each account can see different tools.
  */
 async function lacksTool(
   setup: CustomSearchSetup,
@@ -164,12 +165,18 @@ async function lacksTool(
   userId: string
 ) {
   const [own, sorted] = await Promise.all([
-    loadOwnListedToolNames(source.serverId, userId),
+    loadOwnListedTools(source.serverId, userId),
     loadSortedCustomMcpTools(source.id),
   ])
   return setup.recordTypes
     .flatMap(({ searches, list, read }) => [...searches, ...(list ? [list] : []), read])
-    .some(({ tool }) => sorted.get(tool)?.effect !== 'read' || (own && !own.has(tool)))
+    .some(({ tool: name }) => {
+      const added = sorted.get(name)
+      if (added?.effect !== 'read') return true
+      if (!own) return false
+      const current = own.get(name)
+      return !current || needsNewDecision(added, current)
+    })
 }
 
 export const readCustomSourceSearch = defineOrganizationAccountsUseCase({

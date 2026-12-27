@@ -65,10 +65,10 @@ async function loadListedTools(serverId: string, userId: string, executor: DbOrT
 }
 
 /** The tools the person's own account listed last, or null while it is not connected. */
-export async function loadOwnListedToolNames(
+export async function loadOwnListedTools(
   serverId: string,
   userId: string
-): Promise<ReadonlySet<string> | null> {
+): Promise<ReadonlyMap<string, ManagedMcpToolSnapshot> | null> {
   const [account] = await db
     .select({ tools: credential.mcpTools })
     .from(credential)
@@ -85,7 +85,7 @@ export async function loadOwnListedToolNames(
       )
     )
     .limit(1)
-  return account ? new Set(account.tools?.map((tool) => tool.name)) : null
+  return account ? new Map(account.tools?.map((tool) => [tool.name, tool])) : null
 }
 
 /** A tool whose `effect` is null is off until an admin adds it. */
