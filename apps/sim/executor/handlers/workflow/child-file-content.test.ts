@@ -7,6 +7,10 @@
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { createSerializedBlock } from '@sim/testing/factories/serialized-block.factory'
 import { authInternalMock } from '@sim/testing/mocks/auth-internal.mock'
+import {
+  internalWorkflowsReadDefinitionMock,
+  internalWorkflowsReadDefinitionMockFns,
+} from '@sim/testing/mocks/internal-workflows-read-definition.mock'
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FunctionBlock } from '@/blocks/blocks/function'
@@ -31,25 +35,7 @@ const childFile = {
 
 vi.mock('@/tools', () => toolsMock)
 vi.mock('@/lib/auth/internal', () => authInternalMock)
-vi.mock('@/lib/internal/workflows/read-definition', () => ({
-  readWorkflowDefinitionAsExecutor: async () => ({
-    workflow: { id: 'child-workflow', name: 'Read Report', workspaceId: 'workspace-1' },
-    workspaceId: 'workspace-1',
-    state: {
-      blocks: {
-        start: childBlock('start', 'start_trigger', 'Start', {}),
-        read: childBlock('read', 'function', 'Read', { code: 'return file' }),
-        use: childBlock('use', 'function', 'Use', { code: 'return <read.result>' }),
-      },
-      edges: [
-        { id: 'start-read', source: 'start', target: 'read' },
-        { id: 'read-use', source: 'read', target: 'use' },
-      ],
-      loops: {},
-      parallels: {},
-    },
-  }),
-}))
+vi.mock('@/lib/internal/workflows/read-definition', () => internalWorkflowsReadDefinitionMock)
 vi.mock('@/lib/logs/execution/snapshot/service', () => ({
   snapshotService: {
     resolveSnapshot: async () => ({
@@ -145,6 +131,23 @@ describe("a called workflow's file content", () => {
 
   beforeEach(() => {
     toolsMockFns.mockExecuteTool.mockReset()
+    internalWorkflowsReadDefinitionMockFns.mockReadWorkflowDefinitionAsExecutor.mockResolvedValue({
+      workflow: { id: 'child-workflow', name: 'Read Report', workspaceId: 'workspace-1' },
+      workspaceId: 'workspace-1',
+      state: {
+        blocks: {
+          start: childBlock('start', 'start_trigger', 'Start', {}),
+          read: childBlock('read', 'function', 'Read', { code: 'return file' }),
+          use: childBlock('use', 'function', 'Use', { code: 'return <read.result>' }),
+        },
+        edges: [
+          { id: 'start-read', source: 'start', target: 'read' },
+          { id: 'read-use', source: 'read', target: 'use' },
+        ],
+        loops: {},
+        parallels: {},
+      },
+    })
   })
 
   it("reaches the child's next block when the invoking run includes file content", async () => {

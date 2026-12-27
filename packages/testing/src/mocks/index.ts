@@ -273,6 +273,10 @@ export {
   internalAwsCredentialsMock,
   internalAwsCredentialsMockFns,
 } from './internal-aws-credentials.mock'
+export {
+  internalWorkflowsReadDefinitionMock,
+  internalWorkflowsReadDefinitionMockFns,
+} from './internal-workflows-read-definition.mock'
 export { invitationsCoreMock, invitationsCoreMockFns } from './invitations-core.mock'
 export {
   invitationsSendMock,
