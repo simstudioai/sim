@@ -152,7 +152,7 @@ export function BrowserDownloads({ scopeId, open, requestOpen, onClose }: Browse
           {hasActiveDownloads && aggregatePercent !== null && (
             <span
               aria-hidden
-              className='absolute inset-x-1.5 bottom-1 h-0.5 overflow-hidden rounded-full bg-[var(--surface-5)]'
+              className='absolute inset-x-1.5 bottom-1 h-0.5 overflow-hidden rounded-full bg-[var(--surface-tint)]'
             >
               <span
                 className='block h-full rounded-full bg-[var(--text-primary)] transition-[width] duration-150'

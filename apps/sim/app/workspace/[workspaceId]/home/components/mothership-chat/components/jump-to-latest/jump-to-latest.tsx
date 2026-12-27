@@ -118,9 +118,9 @@ function JumpToLatestControl({
         <Chip
           variant='border-shadow'
           shape='round'
-          mobileIconOnly
+          iconOnly
+          leftIcon={ArrowDown}
           aria-label={LABEL}
-          leftAdornment={<ArrowDown className='size-4 shrink-0 text-[var(--text-icon)]' />}
           onClick={handleClick}
         />
       </div>

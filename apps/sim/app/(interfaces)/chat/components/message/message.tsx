@@ -2,6 +2,7 @@
 
 import { memo } from 'react'
 import { cn, CopyButton, FieldError } from '@sim/emcn'
+import { CircleStop } from '@sim/emcn/icons'
 import {
   AgentStreamThinkingChrome,
   AgentStreamToolCallsChrome,
@@ -179,12 +180,10 @@ export const ClientChatMessage = memo(function ClientChatMessage({
             </div>
           )}
           {message.notice === CHAT_STOPPED_NOTICE ? (
-            <p
-              role='status'
-              className={cn('text-sm text-[var(--text-muted)]', hasContent && 'mt-3')}
-            >
-              {message.notice}
-            </p>
+            <div role='status' className={cn('flex items-center gap-2', hasContent && 'mt-3')}>
+              <CircleStop className='size-4 shrink-0 text-[var(--text-icon)]' />
+              <span className='text-sm text-[var(--text-muted)]'>{message.notice}</span>
+            </div>
           ) : (
             <FieldError className={cn(hasContent && 'mt-3')}>{message.notice}</FieldError>
           )}

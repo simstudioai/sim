@@ -719,7 +719,7 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
         <Chip
           shape='round'
           iconOnly
-          leftIcon={Plus}
+          leftIcon={Upload}
           onClick={handleFileSelectStable}
           aria-label='Upload images'
         />

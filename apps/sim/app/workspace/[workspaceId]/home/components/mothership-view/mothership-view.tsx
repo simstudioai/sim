@@ -1,6 +1,6 @@
 'use client'
 
-import { type ComponentProps, memo, useCallback, useRef } from 'react'
+import { type ComponentProps, memo, type ReactNode, useCallback, useRef } from 'react'
 import { cn } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
@@ -14,6 +14,7 @@ import {
   ChatPanelContent,
   ChatPanelControls,
 } from '@/app/workspace/[workspaceId]/home/components/chat-panel-layout'
+import { useMothershipResources } from '@/app/workspace/[workspaceId]/home/components/mothership-resources-context'
 import type { BrowserPanelOverlayController } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-panel-occlusion'
 import { BrowserSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session'
 import { GenericResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/generic-resource-content'
@@ -99,6 +100,8 @@ interface MothershipViewProps {
   onSummarize: (message: string, filters: WorkspaceSearchFilters) => void
   /** Claims the current resource selection after direct panel interaction. */
   onUserInteraction?: () => void
+  /** Something the conversation needs answered, shown under the tabs while the panel hides it. */
+  notice?: ReactNode
 }
 
 export const MothershipView = memo(function MothershipView({
@@ -120,10 +123,12 @@ export const MothershipView = memo(function MothershipView({
   isAgentResponding,
   onSummarize,
   onUserInteraction,
+  notice,
 }: MothershipViewProps) {
   const active = resources.find((r) => getChatResourceSelectionId(r) === activeResourceId) ?? null
   const activeWorkspaceId = active ? getChatResourceWorkspaceId(active, workspaceId) : workspaceId
   const browserOverlayControllerRef = useRef<BrowserPanelOverlayController | null>(null)
+  const { removeResource } = useMothershipResources()
 
   const registerBrowserOverlayController = useCallback(
     (controller: BrowserPanelOverlayController | null) => {
@@ -181,13 +186,16 @@ export const MothershipView = memo(function MothershipView({
           activeId={active ? getChatResourceSelectionId(active) : null}
           activityIds={activityResourceIds}
           actions={
-            active && activeWorkspaceId ? (
-              <ResourceOpenAction
-                workspaceId={activeWorkspaceId}
-                resource={active}
-                organizationId={organizationId}
-              />
-            ) : null
+            active && activeWorkspaceId
+              ? (title) => (
+                  <ResourceOpenAction
+                    workspaceId={activeWorkspaceId}
+                    resource={active}
+                    title={title}
+                    organizationId={organizationId}
+                  />
+                )
+              : undefined
           }
           onRequestAddResourceOpen={requestAddResourceOpen}
           onAddResourceClose={closeAddResource}
@@ -199,6 +207,7 @@ export const MothershipView = memo(function MothershipView({
             />
           }
         />
+        {notice}
         <div className='relative min-h-0 flex-1 overflow-hidden'>
           {/*
               The browser and terminal panels stay mounted while another
@@ -252,6 +261,7 @@ export const MothershipView = memo(function MothershipView({
               isAgentResponding={isAgentResponding}
               previewContextKey={chatId}
               visible={!isCollapsed}
+              onNotFound={removeResource}
             />
           )}
           {!active && <EmptyState title='No resource open' inset='page' />}

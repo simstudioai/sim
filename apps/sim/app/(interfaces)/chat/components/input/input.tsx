@@ -3,7 +3,7 @@
 import type React from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Chip, cn, ComposerSubmitButton, FieldError } from '@sim/emcn'
-import { Paperclip } from '@sim/emcn/icons'
+import { Upload } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { MAX_CHAT_FILES } from '@/lib/api/contracts/chats'
@@ -219,9 +219,9 @@ export const ChatInput: React.FC<{
             <div>
               <Chip
                 shape='round'
-                leftIcon={Paperclip}
+                leftIcon={Upload}
                 iconOnly
-                aria-label='Attach files'
+                aria-label='Upload files'
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isBusy || attachedFiles.length >= MAX_CHAT_FILES}
               />

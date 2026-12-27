@@ -207,8 +207,8 @@ interface ResourceTabsProps {
   resources: MothershipResource[]
   activeId: string | null
   activityIds?: ReadonlySet<string>
-  /** The active resource's Open, ahead of the panel's own commands. */
-  actions?: ReactNode
+  /** The active resource's Open, ahead of the panel's own commands, given the title its tab shows. */
+  actions?: (activeTitle: string) => ReactNode
   onRequestAddResourceOpen?: (open: () => void) => void
   onAddResourceClose?: () => Promise<void>
   /** The panel's own commands, which always close the row. */
@@ -321,6 +321,7 @@ export function ResourceTabs({
     selectedIds,
     activityIds,
   ])
+  const activeTab = tabs.find((tab) => tab.active)
 
   const handleAdd = useCallback(
     (resource: MothershipResource) => {
@@ -593,7 +594,7 @@ export function ResourceTabs({
         }
         endActions={
           <>
-            {actions}
+            {activeTab && actions?.(activeTab.title)}
             {panelControls}
           </>
         }

@@ -281,7 +281,7 @@ describe('useChatStreaming thinking + abort', () => {
 
     const assistant = messages.find((m) => m.id === 'msg-assistant-1')
     expect(assistant?.content).toBe('partial answer')
-    expect(assistant?.notice).toBe('Response stopped by user.')
+    expect(assistant?.notice).toBe('Stopped by user')
     expect(assistant?.isStreaming).toBe(false)
   })
 })

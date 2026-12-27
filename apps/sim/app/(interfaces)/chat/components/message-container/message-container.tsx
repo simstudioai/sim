@@ -65,7 +65,7 @@ export function ChatMessageContainer({
             shape='round'
             iconOnly
             leftIcon={ArrowDown}
-            aria-label='Scroll to bottom'
+            aria-label='Jump to latest'
             onClick={scrollToBottom}
           />
         </div>

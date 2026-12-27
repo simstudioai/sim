@@ -6,12 +6,13 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react'
-import { ActivityRow, Chip, ChipSwitch, Section, TabStripAction } from '@sim/emcn'
+import { ActivityRow, Chip, ChipSwitch, Section, TabStripAction, Tooltip } from '@sim/emcn'
 import { ArrowUpRight, Workflow as WorkflowIcon } from '@sim/emcn/icons'
 import { type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
@@ -19,8 +20,9 @@ import { DashboardResource } from '@/components/dashboards/dashboard-resource'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
-import { isNotFoundRead, readableData } from '@/lib/api/client/errors'
+import { isApiClientError, isNotFoundRead, readableData } from '@/lib/api/client/errors'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
+import type { GetWorkflowResponseData } from '@/lib/api/contracts/workflows'
 import { prefersInPlaceNavigation } from '@/lib/desktop'
 import type { FilePreviewSession } from '@/lib/mothership/request/session'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
@@ -42,7 +44,6 @@ import { BrowserSession } from '@/app/workspace/[workspaceId]/home/components/mo
 import { GenericResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/generic-resource-content'
 import { TerminalSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session'
 import { useEmbeddedWorkspaceFile } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/use-embedded-workspace-file'
-import { getResourceConfig } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
 import { RESOURCE_TAB_ICON_CLASS } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import { hasRenderableFilePreviewContent } from '@/app/workspace/[workspaceId]/home/hooks/preview'
 import type { MothershipResource } from '@/app/workspace/[workspaceId]/home/types'
@@ -120,6 +121,8 @@ interface ResourceContentProps {
   visible?: boolean
   /** Registers the active browser's targeted renderer-overlay handshake. */
   onBrowserOverlayControllerChange?: (controller: BrowserPanelOverlayController | null) => void
+  /** Called once a log's read confirms it no longer exists, so the chat drops its tab. */
+  onNotFound?: (resource: MothershipResource) => void
 }
 
 const STREAMING_EPOCH = new Date(0)
@@ -179,6 +182,7 @@ export const ResourceContent = memo(function ResourceContent({
   previewContextKey,
   visible = true,
   onBrowserOverlayControllerChange,
+  onNotFound,
 }: ResourceContentProps) {
   const observedTableViewRef = useRef<{ tableId: string; viewId?: string } | null>(null)
 
@@ -339,6 +343,7 @@ export const ResourceContent = memo(function ResourceContent({
           workspaceId={workspaceId}
           logId={resource.id}
           executionId={resource.executionId}
+          onNotFound={onNotFound ? () => onNotFound(resource) : undefined}
         />
       )
 
@@ -401,6 +406,8 @@ function resourcePagePath(resource: MothershipResource, target: ResourcePageTarg
 interface ResourceOpenActionProps {
   workspaceId: string
   resource: MothershipResource
+  /** The record's name as its tab shows it now, so a rename reaches the accessible name. */
+  title: string
   /** Organization chat: offer Open only once the viewer can reach the record's workspace. */
   organizationId?: string
 }
@@ -429,11 +436,12 @@ function resourceContentQueryKey(
 }
 
 /**
- * Whether the panel's own read of the record came back not found. It reads that query's cached
- * state without joining it, so Open disappears with the "<Kind> not found" line, adds no read,
- * and leaves the view's query options alone.
+ * Whether the record is not here to open: the panel's own read came back not found, or a workflow
+ * is archived or lives in another workspace. It reads that query's cached state without joining
+ * it, so Open disappears with the "<Kind> not found" line, adds no read, and leaves the view's
+ * query options alone.
  */
-function useResourceNotFound(workspaceId: string, resource: MothershipResource) {
+function useResourceNotHere(workspaceId: string, resource: MothershipResource) {
   const queryClient = useQueryClient()
   const queryKey = resourceContentQueryKey(workspaceId, resource)
   const subscribe = useCallback(
@@ -444,14 +452,24 @@ function useResourceNotFound(workspaceId: string, resource: MothershipResource) 
     subscribe,
     () => {
       const state = queryKey ? queryClient.getQueryState(queryKey) : undefined
-      return state
-        ? isNotFoundRead({
-            isError: state.status === 'error',
-            isSuccess: state.status === 'success',
-            error: state.error,
-            data: state.data,
-          })
-        : false
+      if (!state) return false
+      if (
+        isNotFoundRead({
+          isError: state.status === 'error',
+          isSuccess: state.status === 'success',
+          error: state.error,
+          data: state.data,
+        })
+      )
+        return true
+      if (resource.type !== 'workflow') return false
+      const workflow = queryClient.getQueryData<GetWorkflowResponseData>(
+        workflowKeys.state(resource.id)
+      )
+      return Boolean(
+        workflow &&
+        (workflow.archivedAt || (workflow.workspaceId && workflow.workspaceId !== workspaceId))
+      )
     },
     () => false
   )
@@ -461,6 +479,7 @@ function useResourceNotFound(workspaceId: string, resource: MothershipResource) 
 export function ResourceOpenAction({
   workspaceId,
   resource,
+  title,
   organizationId,
 }: ResourceOpenActionProps) {
   const openInternalLink = useOpenInternalLink()
@@ -482,18 +501,23 @@ export function ResourceOpenAction({
     dashboardsEnabled,
     testsEnabled,
   })
-  const notFound = useResourceNotFound(workspaceId, resource)
+  const notHere = useResourceNotHere(workspaceId, resource)
   const reachable =
     !organizationId ||
     (host.data?.workspace.id === workspaceId && host.data.hostOrganizationId === organizationId)
-  if (!path || notFound || !reachable) return null
+  if (!path || notHere || !reachable) return null
   return (
-    <TabStripAction
-      onClick={() => openInternalLink(`/workspace/${workspaceId}/${path}`)}
-      aria-label={`Open ${resource.title.trim() || getResourceConfig(resource.type).label}`}
-    >
-      <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-    </TabStripAction>
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <TabStripAction
+          onClick={() => openInternalLink(`/workspace/${workspaceId}/${path}`)}
+          aria-label={`Open ${title}`}
+        >
+          <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
+        </TabStripAction>
+      </Tooltip.Trigger>
+      <Tooltip.Content>Open</Tooltip.Content>
+    </Tooltip.Root>
   )
 }
 
@@ -784,6 +808,7 @@ interface EmbeddedLogProps {
   workspaceId: string
   logId: string
   executionId?: string
+  onNotFound?: () => void
 }
 
 /** A log resource may be addressed by its execution before its storage-row ID is known. */
@@ -793,9 +818,15 @@ function useEmbeddedLog(workspaceId: string, logId: string, executionId?: string
   return executionId ? execution : detail
 }
 
-function EmbeddedLog({ workspaceId, logId, executionId }: EmbeddedLogProps) {
+function EmbeddedLog({ workspaceId, logId, executionId, onNotFound }: EmbeddedLogProps) {
   const logQuery = useEmbeddedLog(workspaceId, logId, executionId)
   const log = readableData(logQuery)
+  const deleted = isApiClientError(logQuery.error) && logQuery.error.status === 404
+  const reportNotFound = useEffectEvent(() => onNotFound?.())
+
+  useEffect(() => {
+    if (deleted) reportNotFound()
+  }, [deleted])
 
   if (logQuery.isLoading) return <ResourceLoading label='Loading log…' />
 

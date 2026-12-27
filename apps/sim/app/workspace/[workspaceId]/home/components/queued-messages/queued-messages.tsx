@@ -114,7 +114,7 @@ export function QueuedMessages({
                 </div>
 
                 {msg.fileAttachments && msg.fileAttachments.length > 0 && (
-                  <span className='inline-flex h-6 max-w-[40%] min-w-0 shrink items-center gap-1 rounded-lg bg-[var(--surface-5)] px-2 text-caption leading-4.5 text-[var(--text-primary)]'>
+                  <span className='inline-flex h-6 max-w-[40%] min-w-0 shrink items-center gap-1 rounded-lg bg-[var(--surface-tint)] px-2 text-caption leading-4.5 text-[var(--text-primary)]'>
                     <Paperclip className='size-3.5 shrink-0 text-[var(--text-icon)]' />
                     {isNarrow ? (
                       <span className='shrink-0 text-[var(--text-muted)]'>

@@ -35,7 +35,7 @@ export function SearchActivityResults({ sources, label }: SearchActivityResultsP
   const edges = useScrollEdges(scrollRef)
 
   return (
-    <div className='overflow-hidden rounded-lg bg-[var(--surface-5)]'>
+    <div className='overflow-hidden rounded-lg bg-[var(--surface-tint)]'>
       <div
         ref={scrollRef}
         role='region'

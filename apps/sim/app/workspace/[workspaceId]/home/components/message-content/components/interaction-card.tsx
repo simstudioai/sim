@@ -8,7 +8,7 @@ export const INTERACTION_CARD_ROW_CLASSES = cn(
 
 /** A one-action row standing on its own in the transcript, in the card's chrome. */
 export const INTERACTION_CARD_BUTTON_CLASSES = cn(
-  'flex w-full items-center gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5 text-left transition-colors',
+  'flex w-full items-center gap-2 rounded-2xl bg-[var(--surface-tint)] px-4 py-2.5 text-left transition-colors',
   focusRingClass
 )
 
@@ -39,7 +39,10 @@ export function InteractionCard({ children, title, actions, className }: Interac
   return (
     <div
       data-interaction-card
-      className={cn('flex flex-col gap-2 rounded-2xl bg-[var(--surface-5)] px-4 py-2.5', className)}
+      className={cn(
+        'flex flex-col gap-2 rounded-2xl bg-[var(--surface-tint)] px-4 py-2.5',
+        className
+      )}
     >
       {title !== undefined && (
         <div className='flex flex-wrap items-center justify-between gap-2'>
