@@ -448,9 +448,10 @@ function OrganizationConversationContent({
    * The composer is memoised, and this component re-renders on every streamed chunk, so its
    * callbacks keep one identity and read the latest chat through a ref.
    */
-  const latestRef = useRef({ chat, submit, editQueuedMessage })
+  const latest = { chat, submit, editQueuedMessage }
+  const latestRef = useRef(latest)
   useLayoutEffect(() => {
-    latestRef.current = { chat, submit, editQueuedMessage }
+    latestRef.current = latest
   })
   const getMessages = useCallback(() => latestRef.current.chat.messages, [])
   const handleSubmit = useCallback<typeof submit>(
