@@ -9,3 +9,11 @@ import { isBrowserToolName } from '@sim/browser-protocol'
 export function toolApprovalKey(toolName: string): string {
   return isBrowserToolName(toolName) ? 'browser_*' : toolName
 }
+
+/** Calls that ask every time: each one changes Search for the whole organization. */
+const ALWAYS_ASKED: ReadonlySet<string> = new Set(['cli_search_sources_custom_save'])
+
+/** Whether a "don't ask again" answer can cover later calls to the tool. */
+export function canRememberToolApproval(toolName: string): boolean {
+  return !ALWAYS_ASKED.has(toolName)
+}
