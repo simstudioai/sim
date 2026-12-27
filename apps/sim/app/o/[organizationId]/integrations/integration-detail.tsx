@@ -119,12 +119,9 @@ export function IntegrationDetail({
       {
         onError,
         onSuccess: () =>
-          repeatLogin
-            ? toast.success(`${integration.name} access updated`, {
-                description:
-                  "If you don't see the account you expected, sign in to it with the provider first, then try again.",
-              })
-            : toast.success(`${integration.name} connected`),
+          toast.success(
+            repeatLogin ? `${integration.name} access updated` : `${integration.name} connected`
+          ),
       }
     )
   }

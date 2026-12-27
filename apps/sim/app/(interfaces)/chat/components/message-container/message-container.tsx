@@ -42,11 +42,13 @@ export function ChatMessageContainer({
         className='absolute inset-0 touch-pan-y overflow-y-auto overscroll-contain scroll-smooth px-4 motion-reduce:scroll-auto md:px-6'
       >
         <div className='mx-auto w-full max-w-thread pt-4 pb-4 md:pt-10 md:pb-20'>
-          {messages.length === 0
-            ? chatConfig?.description && (
-                <p className='pb-6 text-sm text-[var(--text-muted)]'>{chatConfig.description}</p>
-              )
-            : messages.map((message) => <ClientChatMessage key={message.id} message={message} />)}
+          {messages.length === 0 ? (
+            <p className='pb-6 text-sm text-[var(--text-muted)]'>
+              {chatConfig?.description || 'Ask me anything.'}
+            </p>
+          ) : (
+            messages.map((message) => <ClientChatMessage key={message.id} message={message} />)
+          )}
 
           {isAwaitingReply && (
             <div className='pb-6'>
