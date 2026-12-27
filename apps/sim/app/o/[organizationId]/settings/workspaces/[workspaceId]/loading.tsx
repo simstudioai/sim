@@ -12,6 +12,7 @@ export default function OrganizationWorkspaceLoading() {
 
   return (
     <SettingsPanel
+      title='Workspace'
       back={{
         onSelect: () =>
           leaveToSettingsPage(

@@ -18,6 +18,7 @@ import {
 import { Download } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatCount } from '@sim/utils/formatting'
 import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
@@ -1240,6 +1241,12 @@ function FilesContent() {
 
   const handleBulkDelete = useCallback(() => {
     if (selectedFileIds.length === 0 && selectedFolderIds.length === 0) return
+    if (selectedFileIds.length + selectedFolderIds.length > MAX_WORKSPACE_FILE_BULK_REQUEST_IDS) {
+      toast.error("Couldn't delete items", {
+        description: `Select ${formatCount(MAX_WORKSPACE_FILE_BULK_REQUEST_IDS)} or fewer at once`,
+      })
+      return
+    }
     setDeleteTarget({
       fileIds: selectedFileIds,
       folderIds: selectedFolderIds,

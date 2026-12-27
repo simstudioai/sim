@@ -12,6 +12,7 @@ export default function OrganizationMemberLoading() {
 
   return (
     <SettingsPanel
+      title='Member'
       back={{
         onSelect: () =>
           leaveToSettingsPage(

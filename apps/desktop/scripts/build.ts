@@ -99,8 +99,8 @@ const renderer: BuildOptions = {
           })
           return {
             contents: result.css.replace(
-              /url\(["']?\.\/assets\/(geist[^)"']+)["']?\)/g,
-              'url(./$1)'
+              /url\(["']?\.\/assets\/(geist(?:-mono)?)-variable\.woff2["']?\)/g,
+              'url(./$1.woff2)'
             ),
             loader: path.endsWith('.module.css') ? 'local-css' : 'css',
             resolveDir: dirname(path),

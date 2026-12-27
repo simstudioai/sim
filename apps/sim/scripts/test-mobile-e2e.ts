@@ -959,7 +959,7 @@ async function exerciseViewport(
             timeout: 120_000,
           })
           const fileChooser = page.waitForEvent('filechooser')
-          await page.getByRole('button', { name: 'Attach files', exact: true }).tap()
+          await page.getByRole('button', { name: 'Upload files', exact: true }).tap()
           await (
             await fileChooser
           ).setFiles([

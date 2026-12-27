@@ -12,6 +12,7 @@ export default function OrganizationProviderLoading() {
 
   return (
     <SettingsPanel
+      title='Integration'
       back={{
         onSelect: () =>
           leaveToSettingsPage(

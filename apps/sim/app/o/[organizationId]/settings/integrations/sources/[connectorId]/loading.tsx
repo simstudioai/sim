@@ -12,6 +12,7 @@ export default function OrganizationSourceLoading() {
 
   return (
     <SettingsPanel
+      title='Connection'
       back={{
         onSelect: () =>
           leaveToSettingsPage(
