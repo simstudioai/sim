@@ -44,7 +44,7 @@ async function quitAndAwaitPrompt(app: ElectronApplication): Promise<Page> {
   const opened = app.waitForEvent('window')
   await app.evaluate(({ app }) => app.quit())
   const prompt = await opened
-  await expect(prompt.getByRole('dialog', { name: 'Quit Sim?', exact: true })).toBeVisible()
+  await expect(prompt.getByRole('dialog', { name: 'Quit Sim', exact: true })).toBeVisible()
   return prompt
 }
 
