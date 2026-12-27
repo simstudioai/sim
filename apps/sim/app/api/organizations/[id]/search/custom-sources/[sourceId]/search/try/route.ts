@@ -14,7 +14,7 @@ export const POST = defineInternalJsonRoute({
   contract: tryCustomSourceSearchContract,
   auth: internalSessionAuth,
   operation: customSourceSearchOperations.try,
-  rateLimit: internalRateLimits.none({ reason: 'Session-only organization settings' }),
+  rateLimit: internalRateLimits.user({ bucketName: 'custom-search-sources' }),
   errorPolicy: internalOrchestrationErrorPolicy,
   mapInput: ({ params, body }) => ({
     organizationId: params.id,

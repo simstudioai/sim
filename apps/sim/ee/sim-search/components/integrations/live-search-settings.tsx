@@ -100,6 +100,7 @@ export function LiveSearchSettings() {
     {
       type: CUSTOM_MCP_CONNECTOR_ID,
       meta: CUSTOM_SOURCE_META,
+      availabilityStatus: 'ready' as const,
       access: { admin: false, members: true },
     },
     ...LIVE_SEARCH_SOURCE_TYPES.filter(

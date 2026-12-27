@@ -252,12 +252,19 @@ function resolveServiceFilter(
 ): ReadonlySet<string> | undefined {
   const normalized = service?.trim().toLowerCase()
   if (!normalized) return undefined
+  /** A custom source can share a built-in service's name, and then the name means both. */
+  const services = new Set(
+    tools.flatMap((tool) =>
+      tool.service && tool.serviceName?.toLowerCase() === normalized
+        ? [tool.service.toLowerCase()]
+        : []
+    )
+  )
   if (
     normalized.startsWith('mcp:') ||
     tools.some((tool) => tool.service?.toLowerCase() === normalized)
-  ) {
-    return new Set([normalized])
-  }
+  )
+    return services.add(normalized)
 
   const named = INTEGRATION_METADATA.filter((integration) =>
     [
@@ -268,12 +275,7 @@ function resolveServiceFilter(
     ].some((name) => name.toLowerCase() === normalized)
   )
   const integrations = named.length ? named : getIntegrationsForCredentialProvider(normalized)
-  const services = new Set(
-    integrations.map((integration) => stripVersionSuffix(integration.type).toLowerCase())
-  )
-  for (const tool of tools)
-    if (tool.service && tool.serviceName?.toLowerCase() === normalized)
-      services.add(tool.service.toLowerCase())
+  for (const { type } of integrations) services.add(stripVersionSuffix(type).toLowerCase())
   /** Callable preview integrations may not yet appear in the public metadata. */
   if (!named.length) {
     for (const tool of tools) {

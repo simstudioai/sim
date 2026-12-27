@@ -34,7 +34,7 @@ export const PUT = defineInternalJsonRoute({
   contract: saveCustomSourceSearchContract,
   auth: internalSessionAuth,
   operation: customSourceSearchOperations.save,
-  rateLimit: internalRateLimits.none({ reason: 'Session-only organization settings' }),
+  rateLimit: internalRateLimits.user({ bucketName: 'custom-search-sources' }),
   errorPolicy: internalOrchestrationErrorPolicy,
   mapInput: ({ params, body }) => ({
     organizationId: params.id,

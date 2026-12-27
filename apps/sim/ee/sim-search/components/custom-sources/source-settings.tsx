@@ -148,7 +148,7 @@ export function CustomSourceSettings({ sourceId }: CustomSourceSettingsProps) {
           {account?.status === 'active' && source.tools.length === 0 && (
             <SettingsEmptyState variant='inline'>This server lists no tools</SettingsEmptyState>
           )}
-          {hasSortedTools && (
+          {(source.tools.length > 0 || source.status !== 'setup') && (
             <CustomSourceSearch
               source={source}
               blockedReason={

@@ -87,10 +87,12 @@ export function CustomSourceConnectionModal({
     source?.hasOauthClientSecret === true &&
     nextClientId === (source.oauthClientId ?? '') &&
     confirmed?.authorizationServer === source.authorizationServer
+  const secretWithoutClient = clientVisible && Boolean(clientSecret) && !nextClientId
   const error = save.error ?? inspect.error
   const complete =
     Boolean(name.trim() && url.trim()) &&
     (!confirmed?.requiresClient || Boolean(nextClientId)) &&
+    !secretWithoutClient &&
     headers.every((header) => header.name.trim() && (header.value || header.saved))
 
   const close = () => {
@@ -280,7 +282,10 @@ export function CustomSourceConnectionModal({
             </Chip>
           </div>
         )}
-        <ChipModalError>{error?.message}</ChipModalError>
+        <ChipModalError>
+          {error?.message ??
+            (secretWithoutClient ? 'Enter the client ID that goes with this secret.' : undefined)}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={close}

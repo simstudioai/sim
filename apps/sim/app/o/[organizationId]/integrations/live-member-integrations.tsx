@@ -66,7 +66,7 @@ export function LiveMemberIntegrations({
   const entries = inventory.data
     ? [
         ...memberIntegrationEntries(inventory.data, policies.isSuccess ? policies.data : undefined),
-        ...customSourceEntries(customSources.data ?? []),
+        ...customSourceEntries(customSources.data ?? [], inventory.data.credentialGroup),
       ].sort((left, right) => left.name.localeCompare(right.name))
     : []
   const selected = entries.find((entry) => entry.id === integration)

@@ -753,10 +753,12 @@ describe('changing how a source connects', () => {
     expect((await read(sourceId)).name).toBe('Contracts')
   })
 
-  it('turns every tool off only when the server is on another origin', async () => {
+  it('turns every tool off when the address names another server, on the same host too', async () => {
     const { sourceId } = await ready()
     await update(sourceId, { url: `${origin}/mcp/` })
     expect((await read(sourceId)).tools.map((tool) => tool.effect)).toEqual(['read', 'write'])
+    await update(sourceId, { url: `${origin}/other` })
+    expect((await read(sourceId)).tools).toEqual([])
     await update(sourceId, {
       url: `${elsewhere}/mcp`,
       authorizationServer: `${elsewhere}/login`,
@@ -1174,6 +1176,28 @@ describe('setting up Search', () => {
     answer = before
     await expect(attempt(sourceId)).resolves.toMatchObject({ passes: true })
     await expect(state(sourceId)).resolves.toMatchObject({ state: 'working', brokenReason: null })
+  })
+
+  it('needs fixing while a tool it calls is off or gone from the server', async () => {
+    const { sourceId } = await ready()
+    await save(sourceId)
+    const refresh = () =>
+      refreshOrganizationCustomSourceTools.execute({
+        principal: as(ids.owner),
+        input: input(sourceId),
+      })
+    tools = [LIST, WRITE_TOOL]
+    await refresh()
+    const broken = { state: 'broken', brokenReason: 'tool_unavailable' }
+    await expect(state(sourceId)).resolves.toMatchObject(broken)
+    tools = [LIST, GET, WRITE_TOOL]
+    await refresh()
+    await expect(state(sourceId)).resolves.toMatchObject({ state: 'working', brokenReason: null })
+    await sortOrganizationCustomSourceTools.execute({
+      principal: as(ids.owner),
+      input: { ...input(sourceId), tools: [{ name: 'get_vendor', effect: null }] },
+    })
+    await expect(state(sourceId)).resolves.toMatchObject(broken)
   })
 
   it('reports an error a server sends beside an empty list, instead of finding nothing', async () => {

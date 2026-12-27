@@ -98,10 +98,10 @@ export async function revokeCustomMcpTokens({
   try {
     if (!tokens.issuer || !isSameAuthorizationServer(tokens.issuer, authorizationServer)) return
     const fetchFn = createSsrfGuardedMcpFetch({ serverUrl, timeoutMs: REVOKE_TIMEOUT_MS })
-    const endpoint = revocationEndpointOf(
-      await discoverAuthorizationServerMetadata(authorizationServer, { fetchFn })
-    )
-    if (endpoint) await postTokens(endpoint, tokens, clientId, clientSecret, fetchFn)
+    const metadata = await discoverAuthorizationServerMetadata(authorizationServer, { fetchFn })
+    const endpoint = revocationEndpointOf(metadata)
+    const secretInBody = takesSecretInBodyOnly(metadata)
+    if (endpoint) await postTokens(endpoint, tokens, clientId, clientSecret, fetchFn, secretInBody)
   } catch (error) {
     logger.warn('Custom MCP token revocation failed', { error: toError(error).message })
   }
@@ -114,12 +114,29 @@ function revocationEndpointOf(metadata: object | undefined): string | undefined 
     : undefined
 }
 
+/** A server that lists its methods without Basic; one that lists none takes Basic (RFC 8414). */
+function takesSecretInBodyOnly(metadata: object | undefined): boolean {
+  if (!metadata) return false
+  const listed =
+    'revocation_endpoint_auth_methods_supported' in metadata
+      ? metadata.revocation_endpoint_auth_methods_supported
+      : 'token_endpoint_auth_methods_supported' in metadata
+        ? metadata.token_endpoint_auth_methods_supported
+        : undefined
+  return (
+    Array.isArray(listed) &&
+    listed.includes('client_secret_post') &&
+    !listed.includes('client_secret_basic')
+  )
+}
+
 async function postTokens(
   endpoint: string,
   tokens: OAuthTokens,
   clientId: string,
   clientSecret: string | undefined,
-  fetchFn: FetchLike
+  fetchFn: FetchLike,
+  secretInBody = false
 ): Promise<void> {
   if (tokens.refresh_token)
     await postRevoke(
@@ -128,10 +145,19 @@ async function postTokens(
       'refresh_token',
       clientId,
       clientSecret,
-      fetchFn
+      fetchFn,
+      secretInBody
     )
   if (tokens.access_token)
-    await postRevoke(endpoint, tokens.access_token, 'access_token', clientId, clientSecret, fetchFn)
+    await postRevoke(
+      endpoint,
+      tokens.access_token,
+      'access_token',
+      clientId,
+      clientSecret,
+      fetchFn,
+      secretInBody
+    )
 }
 
 /**
@@ -155,7 +181,8 @@ async function postRevoke(
   hint: 'refresh_token' | 'access_token',
   clientId: string,
   clientSecret: string | undefined,
-  fetchFn: FetchLike
+  fetchFn: FetchLike,
+  secretInBody: boolean
 ): Promise<void> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REVOKE_TIMEOUT_MS)
@@ -165,10 +192,11 @@ async function postRevoke(
       Accept: 'application/json',
     }
     const params = new URLSearchParams({ token, token_type_hint: hint })
-    if (clientSecret) {
+    if (clientSecret && !secretInBody) {
       headers.Authorization = `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`
     } else {
       params.set('client_id', clientId)
+      if (clientSecret) params.set('client_secret', clientSecret)
     }
     const res = await fetchFn(endpoint, {
       method: 'POST',

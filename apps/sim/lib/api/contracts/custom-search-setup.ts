@@ -166,17 +166,25 @@ export const customSearchQueriesSchema = z
 export const customSearchRevisionSchema = z.number().int().nonnegative()
 
 export const customSearchStateSchema = z.object({
-  /** `broken` when a live search showed the setup no longer fits the source’s tools. */
+  /** `broken` when the setup no longer fits the source’s tools. */
   state: z.enum(['none', 'working', 'broken']),
-  brokenReason: z.enum(['input_rejected', 'result_fields_missing']).nullable(),
+  brokenReason: z
+    .enum(['input_rejected', 'result_fields_missing', 'tool_unavailable'])
+    .nullable()
+    .describe(
+      '`tool_unavailable`: a tool the setup calls is off, or the server no longer lists it.'
+    ),
   revision: customSearchRevisionSchema,
   setup: customSearchSetupSchema.nullable(),
   /** A setup Sim already knows for this server, not yet tried or saved. */
   preset: customSearchSetupSchema.nullable(),
 })
 export type CustomSearchState = z.output<typeof customSearchStateSchema>
-/** Why a saved setup no longer fits its source. Outages, limits and refusals are never this. */
-export type CustomSearchProblem = NonNullable<CustomSearchState['brokenReason']>
+/** What a live search records about a setup that no longer fits. Outages and limits are never this. */
+export type CustomSearchProblem = Exclude<
+  NonNullable<CustomSearchState['brokenReason']>,
+  'tool_unavailable'
+>
 
 export const customSearchToolsSchema = z.object({
   tools: z.array(

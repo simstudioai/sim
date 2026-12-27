@@ -34,6 +34,7 @@ import {
   requireOwnAccount,
   withLockedCustomSource,
 } from '@/ee/sim-search/lib/custom-sources/store'
+import { listCustomSourceTools } from '@/ee/sim-search/lib/custom-sources/tools'
 
 /** Settings and Mothership acting for an admin run the same operations. */
 export const customSourceSearchOperations = {
@@ -153,15 +154,41 @@ function savedSetup(source: { searchSetup: unknown }): CustomSearchSetup | null 
   return customSearchSetupSchema.nullable().catch(null).parse(source.searchSetup)
 }
 
+/**
+ * Whether the setup calls a tool that is not an added read tool, or that no recent account lists.
+ * With no lists to go by, only the admin's decisions count.
+ */
+async function lacksTool(
+  setup: CustomSearchSetup,
+  source: { id: string; serverId: string },
+  userId: string
+) {
+  const tools = new Map(
+    (await listCustomSourceTools(source, userId)).map((tool) => [tool.name, tool])
+  )
+  const listed = [...tools.values()].some((tool) => tool.version !== null)
+  return setup.recordTypes
+    .flatMap(({ searches, read }) => [...searches, read])
+    .some(({ tool: name }) => {
+      const tool = tools.get(name)
+      return tool?.effect !== 'read' || (listed && tool.version === null)
+    })
+}
+
 export const readCustomSourceSearch = defineOrganizationAccountsUseCase({
   operation: customSourceSearchOperations.read,
   async execute({ input, context }: Execution<SourceInput>): Promise<CustomSearchState> {
     const source = await loadCustomSource(context.organizationId, input.sourceId)
+    const setup = savedSetup(source)
+    const brokenReason =
+      setup && (await lacksTool(setup, source, context.userId))
+        ? 'tool_unavailable'
+        : source.searchSetupBrokenReason
     return {
-      state: source.searchSetupBrokenReason ? 'broken' : source.searchSetup ? 'working' : 'none',
-      brokenReason: source.searchSetupBrokenReason,
+      state: brokenReason ? 'broken' : source.searchSetup ? 'working' : 'none',
+      brokenReason,
       revision: source.searchSetupRevision,
-      setup: savedSetup(source),
+      setup,
       preset: presetSearchSetup(source.url),
     }
   },

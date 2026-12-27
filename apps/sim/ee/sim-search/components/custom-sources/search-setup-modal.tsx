@@ -75,7 +75,8 @@ export function SearchSetupModal({
   }
   const submit = () => {
     const { setup, problem: invalid } = parseSetup(text)
-    if (!setup) return setProblem(invalid ?? null)
+    setProblem(invalid ?? null)
+    if (!setup) return
     save.mutate(
       { setup, queries, expectedRevision: initial.revision },
       {

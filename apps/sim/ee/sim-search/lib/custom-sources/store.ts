@@ -285,6 +285,8 @@ export async function updateCustomSource(
   const url = await requireServerUrl(input.url)
   const savedHeaders = before.headers
   const sameOrigin = before.url !== null && new URL(before.url).origin === new URL(url).origin
+  /** One host can serve many servers, so only a closing slash leaves it the same one. */
+  const sameServer = before.url?.replace(/\/$/, '') === url.replace(/\/$/, '')
   /** A saved value was given for the old server, so it is never sent to a new one unasked. */
   const headers = resolveHeaders(input.headers, sameOrigin ? savedHeaders : {})
   const urlChanged = before.url !== url
@@ -345,7 +347,7 @@ export async function updateCustomSource(
       .set({
         authorizationServer: input.authorizationServer,
         updatedAt: now,
-        ...(sameOrigin
+        ...(sameServer
           ? {}
           : {
               searchSetup: null,
@@ -356,7 +358,7 @@ export async function updateCustomSource(
       })
       .where(eq(organizationMcpSource.id, sourceId))
     /** The tools were reviewed on the old server, and another one can give a name a new meaning. */
-    if (!sameOrigin)
+    if (!sameServer)
       await tx.delete(organizationMcpTool).where(eq(organizationMcpTool.sourceId, sourceId))
     await tx.delete(mcpServerOauth).where(eq(mcpServerOauth.mcpServerId, source.serverId))
     const ended = await tx

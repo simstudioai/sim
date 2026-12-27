@@ -149,7 +149,10 @@ export function refineNativeSearchQueries(
   }
   /** The search a query runs, ignoring its account and any kind its provider does not use. */
   const searchKey = ({ accountId: _, kind, ...query }: NativeSearchQuery) =>
-    JSON.stringify({ ...query, kind: selectsKinds(query.provider) ? kind : undefined })
+    JSON.stringify({
+      ...query,
+      kind: selectsKinds(query.provider) ? kind?.toLowerCase() : undefined,
+    })
   for (const [index, query] of queries.entries()) {
     const addIssue = (message: string) =>
       context.addIssue({ code: 'custom', path: [index], message })

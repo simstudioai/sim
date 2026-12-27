@@ -1079,7 +1079,7 @@ async function claimSimToolExecution(
             targetWorkspaceId: claimed.targetWorkspaceId,
             args,
             assistantAction: claimed.assistantAction,
-            approved: claimed.permissionDecision === 'allow',
+            approved: isExecutableToolPermissionDecision(claimed.permissionDecision),
           },
         } as const
       }

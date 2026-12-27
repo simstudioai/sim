@@ -23,6 +23,7 @@ const LIST_FORMAT = new Intl.ListFormat('en', { type: 'conjunction' })
 const BROKEN_REASONS = {
   input_rejected: 'The server no longer accepts how Search calls it.',
   result_fields_missing: 'The server’s results changed, so Search can no longer read them.',
+  tool_unavailable: 'A tool it uses is turned off or no longer on the server.',
 } as const satisfies Record<NonNullable<CustomSearchState['brokenReason']>, string>
 
 interface CustomSourceSearchProps {

@@ -30,12 +30,14 @@ const approvalJoin = and(
 
 /**
  * The custom servers among these that the person may sign in to now: ones an admin turned on, and
- * for an organization admin also ones still being set up.
+ * for an organization admin also ones still being set up. Looks in every organization they belong to
+ * unless given one.
  */
 export async function connectableCustomMcpServerIds(
   userId: string,
   serverIds: string[],
-  executor: DbOrTx = db
+  executor: DbOrTx = db,
+  organizationId?: string
 ): Promise<ReadonlySet<string>> {
   if (serverIds.length === 0) return new Set()
   const rows = await executor
@@ -53,6 +55,7 @@ export async function connectableCustomMcpServerIds(
     .where(
       and(
         inArray(mcpServers.id, serverIds),
+        organizationId ? eq(organizationMcpSource.organizationId, organizationId) : undefined,
         eq(mcpServers.managedConnectorId, CUSTOM_MCP_CONNECTOR_ID),
         eq(mcpServers.enabled, true),
         isNull(mcpServers.deletedAt),

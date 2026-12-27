@@ -78,11 +78,15 @@ type MemberIntegrationAccount =
   | NonNullable<CustomSourceSummary['account']>
 
 /** A person has one account per custom source, and may set its tools while the source is on. */
-export function customSourceEntries(sources: CustomSourceSummary[]): MemberIntegration[] {
+export function customSourceEntries(
+  sources: CustomSourceSummary[],
+  group: OrganizationAccountsSettings['credentialGroup']
+): MemberIntegration[] {
+  const paused = Boolean(group && group.status !== 'active')
   return sources
     .filter((source) => source.status === 'on' || source.account)
     .map(({ sourceId, serverId, name, iconUrl, status, account }) => {
-      const ready = status === 'on'
+      const ready = status === 'on' && !paused
       const accountIds = ready && account ? [account.credentialId] : []
       return {
         id: `custom:${sourceId}`,
@@ -95,7 +99,9 @@ export function customSourceEntries(sources: CustomSourceSummary[]): MemberInteg
           ? undefined
           : status === 'setup'
             ? 'Setup not finished'
-            : 'Disabled by your organization',
+            : status === 'on'
+              ? 'Connections are paused by your organization'
+              : 'Disabled by your organization',
         permissionAccountIds: accountIds,
         reconnectAccountIds: accountIds,
         connectionTarget: ready && !account ? { mcpServerId: serverId } : undefined,

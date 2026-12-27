@@ -308,9 +308,14 @@ export const startOrganizationAccountConnection = defineOrganizationAccountsUseC
     if ('mcpServerId' in input) {
       if (
         !group.mcpServers.some((server) => server.id === input.mcpServerId && server.enabled) &&
-        !(await connectableCustomMcpServerIds(context.userId, [input.mcpServerId])).has(
-          input.mcpServerId
-        )
+        !(
+          await connectableCustomMcpServerIds(
+            context.userId,
+            [input.mcpServerId],
+            undefined,
+            context.organizationId
+          )
+        ).has(input.mcpServerId)
       )
         throw new OrchestrationError('not_found', 'This account provider is no longer available')
       if (input.oauthCompletionId) {

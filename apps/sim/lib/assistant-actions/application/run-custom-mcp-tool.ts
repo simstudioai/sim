@@ -144,7 +144,14 @@ export const runCustomMcpTool = defineAuthorizedOrganizationUseCase({
       if (!result.success) return result
       return { success: true, output: withoutRepeatedText(result.output) }
     } catch (error) {
-      if (sent && binding.effect === 'write' && !wasRejected(error, declaresOutput)) {
+      /** The server turned the sign-in away, so it never took the call. */
+      const signInRefused = error instanceof ManagedMcpCredentialError && error.statusCode !== 500
+      if (
+        sent &&
+        binding.effect === 'write' &&
+        !signInRefused &&
+        !wasRejected(error, declaresOutput)
+      ) {
         const message =
           'The call was sent, but its result could not be confirmed. It may have taken effect: check the source before trying again.'
         return {
@@ -153,7 +160,7 @@ export const runCustomMcpTool = defineAuthorizedOrganizationUseCase({
           output: { error: message, outcomeUnknown: true, doNotRetry: true },
         }
       }
-      if (error instanceof ManagedMcpCredentialError && error.statusCode !== 500)
+      if (signInRefused)
         throw new OrchestrationError('forbidden', 'Reconnect your account to use this source.', {
           cause: error,
         })
