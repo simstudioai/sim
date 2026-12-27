@@ -54,7 +54,6 @@ import { resourceListState } from '@/app/workspace/[workspaceId]/components/reso
 import {
   copyWithToast,
   deleteAction,
-  disabledBy,
   renameAction,
   tagsAction,
 } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -376,7 +375,6 @@ export function Document({
 
   const isConnectorDocument = Boolean(documentData?.connectorId)
   const chunksReadOnly = !userPermissions.hasEditRole || isConnectorDocument
-  const { editPausedReason } = userPermissions
   const effectiveDocumentName = documentData?.filename || documentName || 'Document'
   /**
    * Breadcrumb labels. Fall back to the canonical '…' placeholder while names
@@ -403,7 +401,6 @@ export function Document({
    */
   const chunkError = isCompleted ? (initialError ?? searchQueryError ?? null) : null
   const isChunkViewBlocked = isCompleted && (isChunksBlocked || isSearchBlocked)
-  const canEdit = userPermissions.canEdit === true
 
   const isInEditorView = selectedChunkId !== null || isCreatingNewChunk
 
@@ -645,21 +642,17 @@ export function Document({
     ]
   )
 
-  const trailActions = useMemo((): SettingsAction[] => {
-    if (!userPermissions.hasEditRole) return []
-    const paused = disabledBy(editPausedReason)
-    return [
-      renameAction(handleStartDocRename, paused),
-      tagsAction(handleShowTags, paused),
-      deleteAction(handleShowDeleteDoc, paused),
-    ]
-  }, [
-    userPermissions.hasEditRole,
-    editPausedReason,
-    handleStartDocRename,
-    handleShowTags,
-    handleShowDeleteDoc,
-  ])
+  const trailActions = useMemo(
+    (): SettingsAction[] =>
+      userPermissions.hasEditRole
+        ? [
+            renameAction(handleStartDocRename),
+            tagsAction(handleShowTags),
+            deleteAction(handleShowDeleteDoc),
+          ]
+        : [],
+    [userPermissions.hasEditRole, handleStartDocRename, handleShowTags, handleShowDeleteDoc]
+  )
 
   const handleNewChunk = useCallback(() => {
     guardDirtyAction(() => {
@@ -930,8 +923,7 @@ export function Document({
           onSelectRow: handleSelectChunk,
           onSelectAll: handleSelectAll,
           isAllSelected,
-          disabled: !documentData || !userPermissions.canEdit,
-          disabledReason: userPermissions.editPausedReason,
+          disabled: !documentData,
         }
       : undefined
 
@@ -1159,15 +1151,12 @@ export function Document({
               id: 'save',
               label: saveLabel,
               onSelect: handleSaveClick,
-              disabled: !canEdit || !isDirty || saveStatus === 'saving',
-              disabledReason: editPausedReason,
+              disabled: !isDirty || saveStatus === 'saving',
             },
           ]
         : [],
     [
       userPermissions.hasEditRole,
-      canEdit,
-      editPausedReason,
       isConnectorDocument,
       saveLabel,
       handleSaveClick,
@@ -1276,7 +1265,7 @@ export function Document({
             chunk={selectedChunk}
             document={documentData}
             knowledgeBaseId={knowledgeBaseId}
-            canEdit={canEdit && !isConnectorDocument}
+            canEdit={userPermissions.hasEditRole && !isConnectorDocument}
             maxChunkSize={knowledgeBase?.chunkingConfig?.maxSize}
             onDirtyChange={setIsDirty}
             onSaveStatusChange={setSaveStatus}
@@ -1299,16 +1288,14 @@ export function Document({
     icon: Plus,
     onSelect: handleNewChunk,
     onPrefetch: cannotAddChunk ? undefined : prefetchChunkEditor,
-    disabled: !documentData || Boolean(editPausedReason) || cannotAddChunk,
+    disabled: !documentData || cannotAddChunk,
     disabledReason: !documentData
       ? "The document hasn't loaded"
-      : editPausedReason
-        ? editPausedReason
-        : cannotAddChunk
-          ? isConnectorDocument
-            ? 'Synced documents are read-only'
-            : 'Processing failed'
-          : undefined,
+      : cannotAddChunk
+        ? isConnectorDocument
+          ? 'Synced documents are read-only'
+          : 'Processing failed'
+        : undefined,
   }
 
   return (
@@ -1450,7 +1437,6 @@ export function Document({
         onAddChunk={handleNewChunk}
         disableAddChunk={cannotAddChunk}
         readOnly={chunksReadOnly}
-        editPausedReason={editPausedReason}
       />
     </>
   )

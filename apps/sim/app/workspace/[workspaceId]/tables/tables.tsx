@@ -76,7 +76,6 @@ import { useResourceRowSelection } from '@/app/workspace/[workspaceId]/component
 import {
   copyRecordId,
   deleteAction,
-  disabledBy,
   type PageAction,
   renameAction,
 } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -162,9 +161,7 @@ function TablesContent() {
   const canCreateTable = isCapabilityAllowed('tables.create')
   const canExportTable = isCapabilityAllowed('tables.export')
 
-  const userPermissions = useUserPermissionsContext()
-  const canEdit = userPermissions.canEdit === true
-  const { hasEditRole, editPausedReason } = userPermissions
+  const { hasEditRole } = useUserPermissionsContext()
 
   // Joined for the live tables list: a `workspace-tables-changed` broadcast (fanned out by the table
   // mutation service) invalidates the list so this view refetches without waiting for staleness.
@@ -590,7 +587,7 @@ function TablesContent() {
     clearSelection,
   } = useResourceRowSelection({
     visibleRowIds,
-    isKeyboardBlocked: () => !canEdit || listRename.editingId !== null || isAnyDialogOpen(),
+    isKeyboardBlocked: () => !hasEditRole || listRename.editingId !== null || isAnyDialogOpen(),
     onDeleteSelected: () => handleBulkDelete(),
   })
 
@@ -623,9 +620,8 @@ function TablesContent() {
     if (!currentFolderId || !hasEditRole) return undefined
     const folder = folderById.get(currentFolderId)
     if (!folder) return undefined
-    const paused = disabledBy(editPausedReason)
     return [
-      renameAction(() => breadcrumbRename.startRename(folder.id, folder.name), paused),
+      renameAction(() => breadcrumbRename.startRename(folder.id, folder.name)),
       /**
        * The only way to delete the folder you are inside — its own row is not in the list.
        * This is what makes the step-out in `handleDeleteFolder` reachable.
@@ -633,9 +629,9 @@ function TablesContent() {
       deleteAction(() => {
         setActiveFolder(folder)
         setIsDeleteFolderDialogOpen(true)
-      }, paused),
+      }),
     ]
-  }, [currentFolderId, folderById, hasEditRole, editPausedReason, breadcrumbRename.startRename])
+  }, [currentFolderId, folderById, hasEditRole, breadcrumbRename.startRename])
 
   const currentFolderEditing = useMemo(() => {
     if (!currentFolderId || breadcrumbRename.editingId !== currentFolderId) return undefined
@@ -1062,7 +1058,7 @@ function TablesContent() {
 
   const rowDragDropConfig = useFolderRowDragDrop({
     dragMime: TABLE_ROW_DRAG_MIME,
-    canEdit,
+    canEdit: hasEditRole,
     editingRowId: listRename.editingId,
     descendantsByFolderId: descendantFolderIds,
     getFolderParentId: (folderId) => folderById.get(folderId)?.parentId ?? null,
@@ -1254,8 +1250,7 @@ function TablesContent() {
               label: uploadButtonLabel,
               icon: Upload,
               onSelect: () => csvInputRef.current?.click(),
-              disabled: Boolean(editPausedReason) || uploading,
-              disabledReason: editPausedReason,
+              disabled: uploading,
             },
           ]
         : []),
@@ -1265,8 +1260,7 @@ function TablesContent() {
               label: 'New folder',
               icon: FolderPlus,
               onSelect: handleCreateFolder,
-              disabled: Boolean(editPausedReason) || createFolder.isPending,
-              disabledReason: editPausedReason,
+              disabled: createFolder.isPending,
             },
           ]
         : []),
@@ -1276,8 +1270,7 @@ function TablesContent() {
               label: 'New table',
               icon: Plus,
               onSelect: handleCreateTable,
-              disabled: Boolean(editPausedReason) || uploading || createTable.isPending,
-              disabledReason: editPausedReason,
+              disabled: uploading || createTable.isPending,
             },
           ]
         : []),
@@ -1288,7 +1281,6 @@ function TablesContent() {
       uploadButtonLabel,
       uploading,
       hasEditRole,
-      editPausedReason,
       handleCreateFolder,
       handleCreateTable,
       createFolder.isPending,
@@ -1310,7 +1302,6 @@ function TablesContent() {
         onMove={hasEditRole ? handleBulkMove : undefined}
         moveOptions={hasEditRole ? bulkMoveOptions : undefined}
         onDelete={hasEditRole ? handleBulkDelete : undefined}
-        editPausedReason={editPausedReason}
         isLoading={bulkMoveTables.isPending || bulkDeleteTables.isPending}
         maxSelectable={MAX_TABLE_BATCH_ITEMS}
       />
@@ -1318,7 +1309,6 @@ function TablesContent() {
     [
       selectedRowIds.size,
       hasEditRole,
-      editPausedReason,
       handleBulkMove,
       bulkMoveOptions,
       handleBulkDelete,
@@ -1428,7 +1418,6 @@ function TablesContent() {
         pinned={activeTable ? pinnedTableIds.has(activeTable.id) : false}
         onMove={hasEditRole ? handleMoveTableFromMenu : undefined}
         moveOptions={hasEditRole ? activeMoveOptions : undefined}
-        editPausedReason={editPausedReason}
         locks={activeTable?.locks}
         rowCount={activeTable?.rowCount}
         selectedCount={selectedRowIds.size}
@@ -1455,7 +1444,6 @@ function TablesContent() {
         onMove={hasEditRole ? handleMoveFolderFromMenu : undefined}
         moveOptions={hasEditRole ? activeFolderMoveOptions : undefined}
         canEdit={hasEditRole}
-        editPausedReason={editPausedReason}
         selectedCount={selectedRowIds.size}
       />
 

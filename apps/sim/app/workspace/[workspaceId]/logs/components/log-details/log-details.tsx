@@ -501,8 +501,6 @@ interface LogDetailsProps {
   /** Run again; left out for someone who can't edit, which hides the button. */
   onRetryExecution?: () => void
   isRetryPending?: boolean
-  /** Set while the connection pauses editing: Run again stays, disabled with this reason. */
-  editPausedReason?: string
   onActiveTabChange?: (tab: LogDetailsTab) => void
 }
 
@@ -516,7 +514,6 @@ export const LogDetails = memo(function LogDetails({
   hasPrev = false,
   onRetryExecution,
   isRetryPending = false,
-  editPausedReason,
   onActiveTabChange,
 }: LogDetailsProps) {
   const { width, resize } = useDetailsPanelResize()
@@ -553,8 +550,7 @@ export const LogDetails = memo(function LogDetails({
                     variant='ghost'
                     size='icon-sm'
                     onClick={onRetryExecution}
-                    disabled={Boolean(editPausedReason) || isRetryPending}
-                    disabledReason={editPausedReason}
+                    disabled={isRetryPending}
                     aria-label='Run again'
                   >
                     <Redo className='size-3.5' />

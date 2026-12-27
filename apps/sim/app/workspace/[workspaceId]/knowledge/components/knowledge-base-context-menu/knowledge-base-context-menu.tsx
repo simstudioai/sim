@@ -6,7 +6,6 @@ import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/fo
 import {
   copyIdAction,
   deleteAction,
-  disabledBy,
   exportAction,
   moveToAction,
   openInNewTabAction,
@@ -32,8 +31,6 @@ interface KnowledgeBaseContextMenuProps {
   /** Files the base under another folder; the value is a folder id or the root sentinel. */
   onMove?: (optionValue: string) => void
   moveOptions?: MoveOptionNode[]
-  /** Set while the connection pauses editing: the edit commands stay, disabled with this reason. */
-  editPausedReason?: string
   selectedCount: number
 }
 
@@ -54,11 +51,9 @@ export const KnowledgeBaseContextMenu = memo(function KnowledgeBaseContextMenu({
   onDelete,
   onMove,
   moveOptions,
-  editPausedReason,
   selectedCount,
 }: KnowledgeBaseContextMenuProps) {
   const single = selectedCount <= 1
-  const paused = disabledBy(editPausedReason)
   return (
     <PositionedMenu
       open={isOpen}
@@ -69,10 +64,10 @@ export const KnowledgeBaseContextMenu = memo(function KnowledgeBaseContextMenu({
         single && onOpenInNewTab && openInNewTabAction(onOpenInNewTab),
         single && onCopyId && copyIdAction(onCopyId),
         single && onExport && exportAction(onExport),
-        single && onRename && renameAction(onRename, paused),
-        single && onViewTags && tagsAction(onViewTags, paused),
-        moveToAction(moveOptions, onMove, { count: selectedCount, ...paused }),
-        onDelete && deleteAction(onDelete, { count: selectedCount, ...paused }),
+        single && onRename && renameAction(onRename),
+        single && onViewTags && tagsAction(onViewTags),
+        moveToAction(moveOptions, onMove, { count: selectedCount }),
+        onDelete && deleteAction(onDelete, { count: selectedCount }),
       ]}
     />
   )

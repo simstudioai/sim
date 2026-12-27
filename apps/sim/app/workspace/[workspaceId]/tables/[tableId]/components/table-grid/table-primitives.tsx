@@ -72,14 +72,11 @@ interface AddRowButtonProps {
   onClick: () => void
   /** A table lock blocks inserts: the button shows the lock and explains it. */
   blockedReason?: string
-  /** Editing is paused (the connection is down): the button stays, disabled with it. */
-  pausedReason?: string
 }
 
 export const AddRowButton = React.memo(function AddRowButton({
   onClick,
   blockedReason,
-  pausedReason,
 }: AddRowButtonProps) {
   const Icon = blockedReason ? Lock : Plus
   return (
@@ -87,8 +84,8 @@ export const AddRowButton = React.memo(function AddRowButton({
       <Chip
         size='sm'
         leftIcon={Icon}
-        disabled={Boolean(blockedReason ?? pausedReason)}
-        disabledReason={blockedReason ?? pausedReason}
+        disabled={Boolean(blockedReason)}
+        disabledReason={blockedReason}
         onClick={onClick}
       >
         New row

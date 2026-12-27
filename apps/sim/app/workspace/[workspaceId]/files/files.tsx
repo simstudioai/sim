@@ -97,7 +97,6 @@ import {
   copyRecordId,
   copyWithToast,
   deleteAction,
-  disabledBy,
   type PageAction,
   renameAction,
   shareAction,
@@ -309,10 +308,7 @@ function FilesContent() {
 
   const fileIdFromRoute =
     typeof params?.fileId === 'string' && params.fileId.length > 0 ? params.fileId : null
-  const userPermissions = useUserPermissionsContext()
-  const canEdit = userPermissions.canEdit === true
-  const { hasEditRole, editPausedReason } = userPermissions
-  const editPaused = useMemo(() => disabledBy(editPausedReason), [editPausedReason])
+  const { hasEditRole } = useUserPermissionsContext()
   const { isCapabilityAllowed } = usePermissionConfig()
   const canDownloadArchive = isCapabilityAllowed('files.bulk_download')
 
@@ -928,7 +924,7 @@ function FilesContent() {
       showDeleteConfirm ||
       Boolean(extractTargetId) ||
       Boolean(shareFileId),
-    onDeleteSelected: canEdit ? () => handleBulkDelete() : undefined,
+    onDeleteSelected: hasEditRole ? () => handleBulkDelete() : undefined,
   })
 
   const { folderIds: selectedFolderIds, resourceIds: selectedFileIds } = useMemo(
@@ -940,7 +936,7 @@ function FilesContent() {
 
   const uploadFiles = (filesToUpload: File[], targetFolderId = currentFolderId) => {
     const uploadBatch = async () => {
-      if (!workspaceId || filesToUpload.length === 0 || !canEdit) return
+      if (!workspaceId || filesToUpload.length === 0 || !hasEditRole) return
 
       /**
        * Uploads land in a folder, but a live query is showing results from across the
@@ -1045,7 +1041,7 @@ function FilesContent() {
 
   const rowDragDropConfig = useFolderRowDragDrop({
     dragMime: FILE_ROW_DRAG_MIME,
-    canEdit,
+    canEdit: hasEditRole,
     editingRowId: listRename.editingId,
     descendantsByFolderId: descendantFolderIdsByFolderId,
     getFolderParentId: (folderId) => folderByIdRef.current.get(folderId)?.parentId ?? null,
@@ -1340,14 +1336,13 @@ function FilesContent() {
     (): SettingsAction[] =>
       hasEditRole
         ? [
-            renameAction(handleStartHeaderRename, editPaused),
-            ...(canShareSelected ? [shareAction(handleShareSelected, editPaused)] : []),
-            deleteAction(handleDeleteSelected, editPaused),
+            renameAction(handleStartHeaderRename),
+            ...(canShareSelected ? [shareAction(handleShareSelected)] : []),
+            deleteAction(handleDeleteSelected),
           ]
         : [],
     [
       hasEditRole,
-      editPaused,
       canShareSelected,
       handleShareSelected,
       handleStartHeaderRename,
@@ -1676,7 +1671,7 @@ function FilesContent() {
   )
 
   const handleExtract = async () => {
-    if (!extractTarget || !canEdit) return
+    if (!extractTarget || !hasEditRole) return
     await extractFile.mutateAsync({
       workspaceId,
       fileId: extractTarget.id,
@@ -1685,9 +1680,9 @@ function FilesContent() {
   }
 
   const handleUploadClick = useCallback(() => {
-    if (!canEdit || uploading) return
+    if (!hasEditRole || uploading) return
     fileInputRef.current?.click()
-  }, [canEdit, uploading])
+  }, [hasEditRole, uploading])
 
   useRegisterGlobalCommands(() => [
     { id: 'files-upload', handler: () => handleUploadClick() },
@@ -1722,23 +1717,20 @@ function FilesContent() {
               label: uploadButtonLabel,
               icon: Upload,
               onSelect: handleUploadClick,
-              disabled: editPaused.disabled || uploading,
-              disabledReason: editPausedReason,
+              disabled: uploading,
             },
             {
               label: 'New folder',
               icon: FolderPlus,
               onSelect: handleCreateFolder,
-              disabled: editPaused.disabled || createFolder.isPending,
-              disabledReason: editPausedReason,
+              disabled: createFolder.isPending,
             },
             {
               label: 'New file',
               icon: Plus,
               onSelect: handleCreateFile,
               onPrefetch: prefetchFileViewer,
-              disabled: editPaused.disabled || uploading || creatingFile,
-              disabledReason: editPausedReason,
+              disabled: uploading || creatingFile,
             },
           ]
         : [],
@@ -1749,8 +1741,6 @@ function FilesContent() {
       handleCreateFile,
       createFolder.isPending,
       hasEditRole,
-      editPaused.disabled,
-      editPausedReason,
       uploading,
       creatingFile,
     ]
@@ -1819,9 +1809,8 @@ function FilesContent() {
     (): SettingsAction[] | undefined =>
       openListFolder && hasEditRole
         ? [
-            renameAction(
-              () => breadcrumbRename.startRename(openListFolder.id, openListFolder.name),
-              editPaused
+            renameAction(() =>
+              breadcrumbRename.startRename(openListFolder.id, openListFolder.name)
             ),
             deleteAction(() => {
               setDeleteTarget({
@@ -1830,10 +1819,10 @@ function FilesContent() {
                 name: openListFolder.name,
               })
               setShowDeleteConfirm(true)
-            }, editPaused),
+            }),
           ]
         : undefined,
-    [openListFolder, hasEditRole, editPaused, breadcrumbRename.startRename]
+    [openListFolder, hasEditRole, breadcrumbRename.startRename]
   )
 
   const memberOptions: ChipDropdownOption[] = useMemo(
@@ -2103,7 +2092,7 @@ function FilesContent() {
                 key={selectedFile.id}
                 file={selectedFile}
                 workspaceId={workspaceId}
-                canEdit={canEdit}
+                canEdit={hasEditRole}
                 previewMode={previewMode}
                 autoFocus={isNewFile || justCreatedFileIdRef.current === selectedFile.id}
                 onDirtyChange={setIsDirty}
@@ -2153,10 +2142,10 @@ function FilesContent() {
   return (
     <div
       className='relative flex h-full flex-col overflow-hidden'
-      onDragEnter={canEdit ? handleDragEnter : undefined}
-      onDragLeave={canEdit ? handleDragLeave : undefined}
-      onDragOver={canEdit ? handleDragOver : undefined}
-      onDrop={canEdit ? handleDrop : undefined}
+      onDragEnter={hasEditRole ? handleDragEnter : undefined}
+      onDragLeave={hasEditRole ? handleDragLeave : undefined}
+      onDragOver={hasEditRole ? handleDragOver : undefined}
+      onDrop={hasEditRole ? handleDrop : undefined}
     >
       <Resource onContextMenu={handleContentContextMenu}>
         <Resource.Header
@@ -2179,7 +2168,6 @@ function FilesContent() {
               onMove={hasEditRole ? handleContextMenuMove : undefined}
               moveOptions={hasEditRole ? contextMenuMoveOptions : undefined}
               onDelete={hasEditRole ? handleBulkDelete : undefined}
-              editPausedReason={editPausedReason}
               isLoading={bulkArchiveItems.isPending || moveItems.isPending || isDownloadingArchive}
             />
           }
@@ -2278,7 +2266,6 @@ function FilesContent() {
         pinned={isContextMenuItemPinned}
         moveOptions={contextMenuMoveOptions}
         canEdit={hasEditRole}
-        editPausedReason={editPausedReason}
         selectedCount={selectedRowIds.size}
       />
 
@@ -2305,7 +2292,7 @@ function FilesContent() {
           onClick: handleExtract,
           variant: 'primary',
           pendingLabel: 'Unzipping…',
-          disabled: !canEdit,
+          disabled: !hasEditRole,
         }}
       />
 
@@ -2316,7 +2303,7 @@ function FilesContent() {
         type='file'
         className='hidden'
         onChange={handleFileChange}
-        disabled={uploading || !canEdit}
+        disabled={uploading || !hasEditRole}
         multiple
       />
     </div>

@@ -29,7 +29,7 @@ export function useConnectorScope(explicitScope?: ResourceScope) {
   const context = workspace?.workspace.id === scope.workspaceId ? workspace : null
   return {
     scope,
-    canAdmin: context !== null && permissions.canAdmin,
+    canAdmin: context !== null && permissions.hasAdminRole,
     memberAccessAvailable: context?.features?.knowledgeMemberAccess === true,
     mirroredAccessAvailable: context?.features?.knowledgeSourceMirroredAccess === true,
     hasMaxAccess: context ? hasWorkspaceMaxConnectorAccess(context.ownerBilling) : false,

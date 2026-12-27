@@ -29,8 +29,6 @@ interface ColumnDropdownProps {
   onPickEnrichment: () => void
   /** A schema lock disables the action and explains why on hover or focus. */
   blocked: boolean
-  /** Editing is paused (the connection is down): the action stays, disabled with it. */
-  pausedReason?: string
 }
 
 interface ColumnTypeMenuItemProps {
@@ -82,10 +80,9 @@ export function ColumnDropdown({
   onPickWorkflow,
   onPickEnrichment,
   blocked,
-  pausedReason,
 }: ColumnDropdownProps) {
   const Icon = blocked ? Lock : Plus
-  const blockedReason = blocked ? LOCK_TOOLTIPS.schema : pausedReason
+  const blockedReason = blocked ? LOCK_TOOLTIPS.schema : undefined
   const triggerButton = (
     <button
       type='button'

@@ -3,7 +3,6 @@
 import { Eye, PlayOutline, RefreshCw, Square } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
-import { disabledBy } from '@/app/workspace/[workspaceId]/components/row-actions'
 
 /** Stop's label wherever a table stops its running workflows: the selection bar and the cell menu. */
 export function stopRunningLabel(runningCount: number): string {
@@ -41,8 +40,6 @@ interface TableSelectionActionsProps {
   onViewExecution?: () => void
   /** Disables actions while a bulk mutation is in flight. */
   isLoading?: boolean
-  /** Why the run commands can't run right now (editing paused); they stay, disabled with it. */
-  runPausedReason?: string
 }
 
 /**
@@ -61,9 +58,7 @@ export function TableSelectionActions({
   onStopWorkflows,
   onViewExecution,
   isLoading = false,
-  runPausedReason,
 }: TableSelectionActionsProps) {
-  const paused = disabledBy(runPausedReason)
   const visible =
     hasWorkflowColumns &&
     selectedCellCount > 0 &&
@@ -80,11 +75,9 @@ export function TableSelectionActions({
       selectedCount={visible ? selectedCellCount : 0}
       isLoading={isLoading}
       actions={[
-        ...(showPlay
-          ? [{ id: 'run', icon: PlayOutline, label: playLabel, onSelect: onPlay, ...paused }]
-          : []),
+        ...(showPlay ? [{ id: 'run', icon: PlayOutline, label: playLabel, onSelect: onPlay }] : []),
         ...(showRefresh
-          ? [{ id: 'rerun', icon: RefreshCw, label: refreshLabel, onSelect: onRefresh, ...paused }]
+          ? [{ id: 'rerun', icon: RefreshCw, label: refreshLabel, onSelect: onRefresh }]
           : []),
         ...(runningCount > 0
           ? [
@@ -93,7 +86,6 @@ export function TableSelectionActions({
                 icon: Square,
                 label: stopRunningLabel(runningCount),
                 onSelect: onStopWorkflows,
-                ...paused,
               },
             ]
           : []),

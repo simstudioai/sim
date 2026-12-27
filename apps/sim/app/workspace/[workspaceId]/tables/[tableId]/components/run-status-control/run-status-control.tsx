@@ -13,8 +13,6 @@ interface RunStatusControlProps {
   /** Omitted for a reader: the status shows, with no Stop all. */
   onStopAll?: () => void
   isStopping: boolean
-  /** Set while the connection pauses editing: Stop all stays, disabled with this reason. */
-  stopPausedReason?: string
 }
 
 /**
@@ -27,7 +25,6 @@ export const RunStatusControl = memo(function RunStatusControl({
   queueing,
   onStopAll,
   isStopping,
-  stopPausedReason,
 }: RunStatusControlProps) {
   return (
     <div className='flex items-center gap-1.5'>
@@ -43,13 +40,7 @@ export const RunStatusControl = memo(function RunStatusControl({
         )}
       </div>
       {onStopAll && (
-        <Chip
-          leftIcon={Square}
-          mobileIconOnly
-          onClick={onStopAll}
-          disabled={isStopping || Boolean(stopPausedReason)}
-          disabledReason={stopPausedReason}
-        >
+        <Chip leftIcon={Square} mobileIconOnly onClick={onStopAll} disabled={isStopping}>
           {isStopping ? 'Stopping…' : 'Stop all'}
         </Chip>
       )}

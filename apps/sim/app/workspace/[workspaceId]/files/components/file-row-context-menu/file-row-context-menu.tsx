@@ -7,7 +7,6 @@ import {
   copyIdAction,
   copyLinkAction,
   deleteAction,
-  disabledBy,
   downloadAction,
   moveToAction,
   openInNewTabAction,
@@ -34,8 +33,6 @@ interface FileRowContextMenuProps {
   moveOptions?: MoveOptionNode[]
   /** The role allows editing: shows Share, Rename, Move and Delete. */
   canEdit: boolean
-  /** Set while the connection pauses editing: those commands stay, disabled with this reason. */
-  editPausedReason?: string
   selectedCount: number
 }
 
@@ -55,11 +52,9 @@ export const FileRowContextMenu = memo(function FileRowContextMenu({
   pinned,
   moveOptions,
   canEdit,
-  editPausedReason,
   selectedCount,
 }: FileRowContextMenuProps) {
   const single = selectedCount <= 1
-  const paused = disabledBy(editPausedReason)
   return (
     <PositionedMenu
       open={isOpen}
@@ -71,10 +66,10 @@ export const FileRowContextMenu = memo(function FileRowContextMenu({
         single && onCopyLink && copyLinkAction(onCopyLink),
         single && copyIdAction(onCopyId),
         onDownload && downloadAction(onDownload, { count: selectedCount }),
-        canEdit && single && onShare && shareAction(onShare, paused),
-        canEdit && single && renameAction(onRename, paused),
-        canEdit && moveToAction(moveOptions, onMove, { count: selectedCount, ...paused }),
-        canEdit && deleteAction(onDelete, { count: selectedCount, ...paused }),
+        canEdit && single && onShare && shareAction(onShare),
+        canEdit && single && renameAction(onRename),
+        canEdit && moveToAction(moveOptions, onMove, { count: selectedCount }),
+        canEdit && deleteAction(onDelete, { count: selectedCount }),
       ]}
     />
   )

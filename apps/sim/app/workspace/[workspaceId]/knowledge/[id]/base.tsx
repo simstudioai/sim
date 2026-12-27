@@ -72,7 +72,6 @@ import { resourceListState } from '@/app/workspace/[workspaceId]/components/reso
 import {
   copyRecordId,
   deleteAction,
-  disabledBy,
   renameAction,
   tagsAction,
 } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -435,13 +434,10 @@ export function KnowledgeBase({
     isFetching: isFetchingKnowledgeBase,
     refresh: refreshKnowledgeBase,
   } = useKnowledgeBase(id)
-  const canDeleteBase = canDeleteKnowledgeBase(knowledgeBase, userPermissions)
-  const showDeleteBase = canDeleteKnowledgeBase(knowledgeBase, {
+  const canDeleteBase = canDeleteKnowledgeBase(knowledgeBase, {
     canEdit: userPermissions.hasEditRole,
     canAdmin: userPermissions.hasAdminRole,
   })
-  const { editPausedReason } = userPermissions
-  const editPaused = useMemo(() => disabledBy(editPausedReason), [editPausedReason])
 
   const connectorsQuery = useConnectorList(id)
   const restorableConnectorsQuery = useRestorableConnectorList(id)
@@ -691,7 +687,7 @@ export function KnowledgeBase({
       id: 'knowledge-base-delete',
       handler: () => {
         if (!knowledgeBase) return
-        if (!showDeleteBase) {
+        if (!canDeleteBase) {
           toast.error("Couldn't delete knowledge base", {
             description: 'Only an admin can delete this knowledge base',
           })
@@ -929,26 +925,18 @@ export function KnowledgeBase({
     () => [
       ...(userPermissions.hasEditRole
         ? [
-            renameAction(() => kbRename.startRename(id, knowledgeBaseName), editPaused),
+            renameAction(() => kbRename.startRename(id, knowledgeBaseName)),
             {
               label: 'Description',
               icon: FileText,
               onSelect: () => setShowDescriptionModal(true),
-              ...editPaused,
             },
-            tagsAction(() => setShowTagsModal(true), editPaused),
+            tagsAction(() => setShowTagsModal(true)),
           ]
         : []),
-      ...(showDeleteBase ? [deleteAction(() => setShowDeleteDialog(true), editPaused)] : []),
+      ...(canDeleteBase ? [deleteAction(() => setShowDeleteDialog(true))] : []),
     ],
-    [
-      userPermissions.hasEditRole,
-      editPaused,
-      kbRename.startRename,
-      id,
-      knowledgeBaseName,
-      showDeleteBase,
-    ]
+    [userPermissions.hasEditRole, kbRename.startRename, id, knowledgeBaseName, canDeleteBase]
   )
 
   const pageActions: SettingsAction[] = useMemo(
@@ -959,7 +947,6 @@ export function KnowledgeBase({
               label: 'Add source',
               icon: Plus,
               onSelect: () => setShowAddConnectorModal(true),
-              ...editPaused,
             },
           ]
         : []),
@@ -969,7 +956,6 @@ export function KnowledgeBase({
               label: 'Upload documents',
               icon: Upload,
               onSelect: handleAddDocuments,
-              ...editPaused,
             },
           ]
         : []),
@@ -978,7 +964,6 @@ export function KnowledgeBase({
       canUploadDocuments,
       canAddConnector,
       userPermissions.hasEditRole,
-      editPaused,
       knowledgeBase,
       setShowAddConnectorModal,
       handleAddDocuments,
@@ -1146,8 +1131,7 @@ export function KnowledgeBase({
     onSelectRow: handleSelectDocument,
     onSelectAll: handleSelectAll,
     isAllSelected,
-    disabled: isPlaceholderDocuments || !userPermissions.canEdit,
-    disabledReason: userPermissions.editPausedReason,
+    disabled: isPlaceholderDocuments,
   }
 
   const documentRows: ResourceRow[] = useMemo(
@@ -1444,7 +1428,6 @@ export function KnowledgeBase({
             isLoading={isLoadingConnectors || isSettlingConnectors}
             loadFailed={Boolean(connectorsError)}
             canEdit={userPermissions.hasEditRole}
-            editPausedReason={editPausedReason}
             className='mt-0'
           />
         </ChipModalBody>
@@ -1525,7 +1508,6 @@ export function KnowledgeBase({
         onAddDocument={
           canUploadDocuments && userPermissions.hasEditRole ? handleAddDocuments : undefined
         }
-        editPausedReason={editPausedReason}
         isProcessing={contextMenuStatus === 'processing'}
         isPending={contextMenuStatus === 'pending'}
       />

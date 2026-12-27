@@ -49,7 +49,7 @@ interface LockSettingsModalProps {
  * someone else's newer change — a row both admins moved is the only real
  * conflict, and there this admin's explicit choice wins. The server re-checks
  * admin and rejects a `write`-only caller with a 403 surfaced as a toast.
- * Gated at the call site on `canAdmin`.
+ * Gated at the call site on `hasAdminRole`.
  */
 export function LockSettingsModal({
   isOpen,

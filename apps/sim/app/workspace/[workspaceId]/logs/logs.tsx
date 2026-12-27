@@ -479,7 +479,7 @@ export default function Logs() {
   const handleCancelExecution = useCallback(async () => {
     const workflowId = contextMenuLog?.workflow?.id || contextMenuLog?.workflowId
     const executionId = contextMenuLog?.executionId
-    if (!userPermissions.canEdit || !workflowId || !executionId) return
+    if (!userPermissions.hasEditRole || !workflowId || !executionId) return
 
     try {
       await cancelExecution.mutateAsync({ workflowId, executionId })
@@ -487,13 +487,13 @@ export default function Logs() {
     } catch (error) {
       toastError("Couldn't stop run", error)
     }
-  }, [contextMenuLog, userPermissions.canEdit])
+  }, [contextMenuLog, userPermissions.hasEditRole])
 
   const retryLog = useCallback(
     async (log: WorkflowLogRow | null) => {
       const workflowId = log?.workflow?.id || log?.workflowId
       const executionId = log?.executionId
-      if (!userPermissions.canEdit || !workflowId || !executionId) return
+      if (!userPermissions.hasEditRole || !workflowId || !executionId) return
 
       try {
         await retryExecution.mutateAsync({ workflowId, executionId })
@@ -502,7 +502,7 @@ export default function Logs() {
         toastError("Couldn't start run", error)
       }
     },
-    [userPermissions.canEdit]
+    [userPermissions.hasEditRole]
   )
 
   const handleRetryExecution = useCallback(() => {
@@ -655,7 +655,6 @@ export default function Logs() {
         hasPrev={selectedLogIndex > 0}
         onRetryExecution={userPermissions.hasEditRole ? handleRetrySidebarExecution : undefined}
         isRetryPending={retryExecution.isPending}
-        editPausedReason={userPermissions.editPausedReason}
         onActiveTabChange={handleActiveTabChange}
       />
     </>
@@ -786,7 +785,6 @@ export default function Logs() {
         onCancelExecution={handleCancelExecution}
         onRetryExecution={handleRetryExecution}
         canEdit={userPermissions.hasEditRole}
-        editPausedReason={userPermissions.editPausedReason}
         isCancelPending={cancelExecution.isPending}
         cancelPendingExecutionId={cancelExecution.variables?.executionId}
         isRetryPending={retryExecution.isPending}

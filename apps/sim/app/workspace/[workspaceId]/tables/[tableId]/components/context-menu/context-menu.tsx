@@ -52,8 +52,6 @@ interface ContextMenuProps {
   onRefreshWorkflows?: () => void
   /** Cancels every running/queued execution on the row(s) the context menu is acting on. */
   onStopWorkflows?: () => void
-  /** Why the run commands can't run right now (editing paused); they stay, disabled with it. */
-  runPausedReason?: string
   /** Total running/queued executions across the row(s) under the context menu. Drives the Stop label and visibility. */
   runningInSelectionCount?: number
   /** Whether the table has any workflow columns; gates the run-workflows item. */
@@ -67,15 +65,14 @@ interface ContextMenuProps {
    * Duplicate or Delete rows at all, rather than disabled ones.
    */
   canEdit: boolean
-  /** Why a table lock or a lost connection blocks Edit cell; omit when nothing does. */
+  /** Why a table lock blocks Edit cell; omit when nothing does. */
   updateLockedReason?: string
   /**
-   * Why a table lock or a lost connection blocks Insert and Duplicate (a one-shot
-   * insert carrying the copied row's data, so it needs only the insert lock); omit
-   * when nothing does.
+   * Why a table lock blocks Insert and Duplicate (a one-shot insert carrying the copied row's
+   * data, so it needs only the insert lock); omit when nothing does.
    */
   insertLockedReason?: string
-  /** Why a table lock or a lost connection blocks Delete; omit when nothing does. */
+  /** Why a table lock blocks Delete; omit when nothing does. */
   deleteLockedReason?: string
   /** Adds the selected rows / cell range to Chat as a reference. Omit to hide. */
   onAddToChat?: () => void
@@ -110,7 +107,6 @@ export function ContextMenu({
   onRunWorkflows,
   onRefreshWorkflows,
   onStopWorkflows,
-  runPausedReason,
   runningInSelectionCount = 0,
   hasWorkflowColumns = false,
   workflowCellScoped = false,
@@ -180,7 +176,6 @@ export function ContextMenu({
             label: runLabel,
             icon: PlayOutline,
             onSelect: onRunWorkflows,
-            ...disabledBy(runPausedReason),
           },
         hasWorkflowColumns &&
           onRefreshWorkflows && {
@@ -188,7 +183,6 @@ export function ContextMenu({
             label: refreshLabel,
             icon: RefreshCw,
             onSelect: onRefreshWorkflows,
-            ...disabledBy(runPausedReason),
           },
         hasWorkflowColumns &&
           onStopWorkflows &&
@@ -197,7 +191,6 @@ export function ContextMenu({
             label: stopRunningLabel(runningInSelectionCount),
             icon: Square,
             onSelect: onStopWorkflows,
-            ...disabledBy(runPausedReason),
           },
         canViewExecution &&
           onViewExecution && {

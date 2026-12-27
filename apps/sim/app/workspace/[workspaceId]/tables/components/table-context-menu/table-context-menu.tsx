@@ -31,8 +31,6 @@ interface TableContextMenuProps {
   /** Files the table under another folder; the value is a folder id or the root sentinel. */
   onMove?: (optionValue: string) => void
   moveOptions?: MoveOptionNode[]
-  /** Set while the connection pauses editing: the edit commands stay, disabled with this reason. */
-  editPausedReason?: string
   /** The right-clicked table's locks: a locked command stays, disabled with the lock's reason. */
   locks?: TableLocks
   /** The right-clicked table's rows: Export waits for one. */
@@ -54,16 +52,14 @@ export function TableContextMenu({
   onExportCsv,
   onMove,
   moveOptions,
-  editPausedReason,
   locks,
   rowCount,
   selectedCount,
 }: TableContextMenuProps) {
   const single = selectedCount <= 1
-  const paused = disabledBy(editPausedReason)
   /** A lock names one table, so it greys a command only while the menu acts on one. */
   const blockedBy = (kind: TableLockKind) =>
-    disabledBy(blockedReason(kind, single ? locks : undefined, editPausedReason))
+    disabledBy(blockedReason(kind, single ? locks : undefined))
   return (
     <PositionedMenu
       open={isOpen}
@@ -88,8 +84,8 @@ export function TableContextMenu({
             disabled: rowCount === 0,
             disabledReason: rowCount === 0 ? 'No rows to export' : undefined,
           }),
-        single && onRename && renameAction(onRename, paused),
-        moveToAction(moveOptions, onMove, { count: selectedCount, ...paused }),
+        single && onRename && renameAction(onRename),
+        moveToAction(moveOptions, onMove, { count: selectedCount }),
         onDelete &&
           deleteAction(onDelete, {
             count: selectedCount,

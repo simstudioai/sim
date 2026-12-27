@@ -6,7 +6,6 @@ import { selectionToggle } from '@/app/workspace/[workspaceId]/components/resour
 import {
   copyIdAction,
   deleteAction,
-  disabledBy,
   openAction,
   openInNewTabAction,
   renameAction,
@@ -39,8 +38,6 @@ interface DocumentContextMenuProps {
   enabledCount?: number
   disabledCount?: number
   hasExactToggleCount?: boolean
-  /** Set while the connection pauses editing: the edit commands stay, disabled with this reason. */
-  editPausedReason?: string
 }
 
 /**
@@ -69,7 +66,6 @@ export function DocumentContextMenu({
   enabledCount = 0,
   disabledCount = 0,
   hasExactToggleCount = true,
-  editPausedReason,
 }: DocumentContextMenuProps) {
   const toggle = selectionToggle({
     selectedCount,
@@ -80,7 +76,6 @@ export function DocumentContextMenu({
   })
 
   const single = selectedCount <= 1
-  const paused = disabledBy(editPausedReason)
 
   if (!hasDocument && !onAddDocument) return null
 
@@ -95,25 +90,24 @@ export function DocumentContextMenu({
               single && onOpenInNewTab && openInNewTabAction(onOpenInNewTab),
               single && onOpenSource && openAction(onOpenSource, 'Open source'),
               single && onCopyId && copyIdAction(onCopyId),
-              single && onRename && renameAction(onRename, paused),
-              single && onViewTags && tagsAction(onViewTags, paused),
+              single && onRename && renameAction(onRename),
+              single && onViewTags && tagsAction(onViewTags),
               onToggleEnabled &&
                 toggleEnabledAction(toggle, onToggleEnabled, {
-                  disabled: paused.disabled || isProcessing || isPending,
-                  disabledReason: editPausedReason ?? PROCESSING_REASON,
+                  disabled: isProcessing || isPending,
+                  disabledReason: PROCESSING_REASON,
                 }),
               single &&
                 onRetry && {
                   label: 'Retry indexing',
                   icon: RefreshCw,
                   onSelect: onRetry,
-                  ...paused,
                 },
               onDelete &&
                 deleteAction(onDelete, {
                   count: selectedCount,
-                  disabled: paused.disabled || isProcessing,
-                  disabledReason: editPausedReason ?? PROCESSING_REASON,
+                  disabled: isProcessing,
+                  disabledReason: PROCESSING_REASON,
                 }),
             ]
           : [
@@ -121,7 +115,6 @@ export function DocumentContextMenu({
                 label: 'Upload documents',
                 icon: Upload,
                 onSelect: onAddDocument,
-                ...paused,
               },
             ]
       }

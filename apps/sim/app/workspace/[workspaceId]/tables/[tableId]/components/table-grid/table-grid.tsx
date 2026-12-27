@@ -188,7 +188,7 @@ interface TableGridProps {
   remoteSelections: RemoteTableSelection[]
   /** Broadcast the local viewer's cell selection to the table presence room. */
   emitCellSelection: (cell: TableCellSelection) => void
-  /** The table's mutation locks; gates row/schema affordances alongside `canEdit`. */
+  /** The table's mutation locks; gates row/schema affordances alongside the edit role. */
   locks?: TableLocks
   /**
    * A mutation the user attempted that a lock forbids. The wrapper explains it
@@ -715,14 +715,14 @@ export function TableGrid({
   }, [isLoadingTable, isLoadingRows, rowHeight])
 
   const userPermissions = useUserPermissionsContext()
-  const canEditRef = useRef(userPermissions.canEdit)
-  canEditRef.current = userPermissions.canEdit
+  const canEditRef = useRef(userPermissions.hasEditRole)
+  canEditRef.current = userPermissions.hasEditRole
 
-  const canEditCell = userPermissions.canEdit && !locks?.updateLocked
-  const canMutateSchema = userPermissions.canEdit && !locks?.schemaLocked
-  /** Why the column commands are disabled: editing paused, then the table's own locks. */
-  const schemaLockedReason = blockedReason('schema', locks, userPermissions.editPausedReason)
-  const deleteLockedReason = blockedReason('delete', locks, userPermissions.editPausedReason)
+  const canEditCell = userPermissions.hasEditRole && !locks?.updateLocked
+  const canMutateSchema = userPermissions.hasEditRole && !locks?.schemaLocked
+  /** Why the table's own locks disable the column commands. */
+  const schemaLockedReason = blockedReason('schema', locks)
+  const deleteLockedReason = blockedReason('delete', locks)
   // Dropping or retyping a column rewrites every row's data, so `assertColumnDestructive`
   // requires the delete lock clear too — mirror that here or the affordance
   // stays live on an append-only table and only fails on click.
@@ -733,9 +733,10 @@ export function TableGrid({
    * table. New row, Shift+Enter, and Insert row fall back to that form whenever
    * `needsAddRowForm` says a blank row can't work.
    */
-  const canInsertFullRow = userPermissions.canEdit && !locks?.insertLocked
+  const canInsertFullRow = userPermissions.hasEditRole && !locks?.insertLocked
   /** A blank grid row is filled in by typing, which is an update, so it needs both locks off. */
-  const canManualAddRow = userPermissions.canEdit && !locks?.insertLocked && !locks?.updateLocked
+  const canManualAddRow =
+    userPermissions.hasEditRole && !locks?.insertLocked && !locks?.updateLocked
   const canEditCellRef = useRef(canEditCell)
   canEditCellRef.current = canEditCell
   const canManualAddRowRef = useRef(canManualAddRow)
@@ -4826,7 +4827,6 @@ export function TableGrid({
                                 onRunColumn={
                                   userPermissions.hasEditRole ? handleRunColumn : undefined
                                 }
-                                editPausedReason={userPermissions.editPausedReason}
                                 hasActiveFilter={Boolean(effectiveFilter)}
                                 selectedRowIds={selectedRowIds}
                                 // Every locked action passes its blocked handler rather
@@ -4869,16 +4869,16 @@ export function TableGrid({
                                 }
                                 readOnly={!userPermissions.hasEditRole}
                                 onDragStart={
-                                  userPermissions.canEdit ? handleColumnDragStart : undefined
+                                  userPermissions.hasEditRole ? handleColumnDragStart : undefined
                                 }
                                 onDragOver={
-                                  userPermissions.canEdit ? handleColumnDragOver : undefined
+                                  userPermissions.hasEditRole ? handleColumnDragOver : undefined
                                 }
                                 onDragEnd={
-                                  userPermissions.canEdit ? handleColumnDragEnd : undefined
+                                  userPermissions.hasEditRole ? handleColumnDragEnd : undefined
                                 }
                                 onDragLeave={
-                                  userPermissions.canEdit ? handleColumnDragLeave : undefined
+                                  userPermissions.hasEditRole ? handleColumnDragLeave : undefined
                                 }
                                 isPinned={pinnedColumnSet.has(firstCol.key)}
                                 onPinToggle={
@@ -4963,12 +4963,16 @@ export function TableGrid({
                             onResizeEnd={handleColumnResizeEnd}
                             onAutoResize={handleColumnAutoResize}
                             onDragStart={
-                              userPermissions.canEdit ? handleColumnDragStart : undefined
+                              userPermissions.hasEditRole ? handleColumnDragStart : undefined
                             }
-                            onDragOver={userPermissions.canEdit ? handleColumnDragOver : undefined}
-                            onDragEnd={userPermissions.canEdit ? handleColumnDragEnd : undefined}
+                            onDragOver={
+                              userPermissions.hasEditRole ? handleColumnDragOver : undefined
+                            }
+                            onDragEnd={
+                              userPermissions.hasEditRole ? handleColumnDragEnd : undefined
+                            }
                             onDragLeave={
-                              userPermissions.canEdit ? handleColumnDragLeave : undefined
+                              userPermissions.hasEditRole ? handleColumnDragLeave : undefined
                             }
                             workflows={workflows}
                             workflowGroups={tableWorkflowGroups}
@@ -4976,7 +4980,6 @@ export function TableGrid({
                             onOpenConfig={handleConfigureColumn}
                             schemaLockedReason={schemaLockedReason}
                             deleteLockedReason={deleteLockedReason}
-                            editPausedReason={userPermissions.editPausedReason}
                             onViewWorkflow={handleViewWorkflow}
                             onSortColumn={onSortColumn}
                             onClearSort={onClearSort}
@@ -4995,7 +4998,6 @@ export function TableGrid({
                           columns={columns}
                           disabled={addColumnMutation.isPending}
                           blocked={Boolean(locks?.schemaLocked)}
-                          pausedReason={userPermissions.editPausedReason}
                           onPickType={handleAddColumnOfType}
                           onPickWorkflow={handleAddWorkflowColumn}
                           onPickEnrichment={onOpenEnrichments}
@@ -5151,7 +5153,6 @@ export function TableGrid({
             <AddRowButton
               onClick={handleAddRowClick}
               blockedReason={locks?.insertLocked ? LOCK_TOOLTIPS.insert : undefined}
-              pausedReason={userPermissions.editPausedReason}
             />
           )}
         </div>
@@ -5194,13 +5195,12 @@ export function TableGrid({
             ? handleStopWorkflowsOnSelection
             : undefined
         }
-        runPausedReason={userPermissions.editPausedReason}
         runningInSelectionCount={runningInContextSelection}
         hasWorkflowColumns={hasWorkflowColumns}
         workflowCellScoped={Boolean(contextMenuGroupId)}
         canEdit={userPermissions.hasEditRole}
-        updateLockedReason={blockedReason('update', locks, userPermissions.editPausedReason)}
-        insertLockedReason={blockedReason('insert', locks, userPermissions.editPausedReason)}
+        updateLockedReason={blockedReason('update', locks)}
+        insertLockedReason={blockedReason('insert', locks)}
         deleteLockedReason={deleteLockedReason}
         onAddToChat={addToChatRowIds.length > 0 ? handleAddSelectionToChat : undefined}
         addToChatCellScoped={Boolean(contextMenuColumnIds)}
@@ -5215,7 +5215,7 @@ export function TableGrid({
         rows={rows}
         columns={displayColumns}
         onSave={handleInlineSave}
-        canEdit={userPermissions.canEdit}
+        canEdit={userPermissions.hasEditRole}
         saveBlockedReason={locks?.updateLocked ? LOCK_TOOLTIPS.update : undefined}
         scrollContainer={scrollRef.current}
       />

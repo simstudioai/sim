@@ -2164,7 +2164,7 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
   const savePersonal = useSavePersonalEnvironment()
   const personalQuery = usePersonalEnvironment({ enabled: scope === 'personal' })
   const personalEnv = personalQuery.data
-  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
+  const { hasEditRole } = useUserPermissionsContext()
   const attachDescriptions = useWorkspaceSecretDescriptions(useMemo(() => [data], [data]))
 
   // Setting a workspace var needs write/admin (same gate as the secrets manager);
@@ -2173,19 +2173,13 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
     scope === 'organization'
       ? Boolean(organizationSecretInput)
       : scope === 'personal' || hasEditRole
-  const pausedReason = scope === 'workspace' ? editPausedReason : undefined
 
   const isSaving =
     upsertWorkspace.isPending || savePersonal.isPending || organizationSecretInput?.isSaving
   // Personal saves replace the whole map, so block until existing vars are loaded.
   const personalReady = scope !== 'personal' || personalEnv !== undefined
   const canSave =
-    canManage &&
-    !pausedReason &&
-    secretName.length > 0 &&
-    value.trim().length > 0 &&
-    !isSaving &&
-    personalReady
+    canManage && secretName.length > 0 && value.trim().length > 0 && !isSaving && personalReady
 
   const handleSave = async () => {
     if (!canSave) return
@@ -2263,7 +2257,7 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
               />
             </button>
           </Tooltip.Trigger>
-          <Tooltip.Content>{pausedReason ?? (isSaving ? 'Saving' : 'Save')}</Tooltip.Content>
+          <Tooltip.Content>{isSaving ? 'Saving' : 'Save'}</Tooltip.Content>
         </Tooltip.Root>
       }
     />
@@ -2471,7 +2465,7 @@ function ServiceAccountConnectDisplay({
   onConnected,
 }: CredentialControlProps) {
   const workspaceId = useCredentialWorkspaceId()
-  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
+  const { hasEditRole } = useUserPermissionsContext()
   const [open, setOpen] = useState(false)
   const [locallyConnected, setLocallyConnected] = useState(false)
 
@@ -2510,7 +2504,7 @@ function ServiceAccountConnectDisplay({
         onClick={() => {
           if (!connected) setOpen(true)
         }}
-        disabled={connected || Boolean(editPausedReason)}
+        disabled={connected}
         className={credentialControlClass(embedded, divided)}
       >
         <BrandIcon icon={target.serviceIcon} className='size-4 shrink-0' />
@@ -2552,7 +2546,7 @@ function CredentialLinkDisplay({
   divided = false,
   onConnected,
 }: CredentialControlProps) {
-  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
+  const { hasEditRole } = useUserPermissionsContext()
   const integrationName = getCredentialProviderDisplayName(data.provider ?? '')
   const {
     reconnectCredentialId,
@@ -2602,11 +2596,8 @@ function CredentialLinkDisplay({
       href={data.value}
       target='_blank'
       rel='noopener noreferrer'
-      onClick={(event) => {
-        if (editPausedReason) event.preventDefault()
-        else onConnectClick(event)
-      }}
-      aria-disabled={!isReady || connectedFromAttempt || Boolean(editPausedReason)}
+      onClick={onConnectClick}
+      aria-disabled={!isReady || connectedFromAttempt}
       className={credentialControlClass(embedded, divided)}
     >
       <BrandIcon icon={Icon} className='size-4 shrink-0' />
@@ -2628,7 +2619,7 @@ function PersonalCredentialLinkDisplay({
   onConnected,
 }: CredentialControlProps) {
   const workspaceId = useCredentialWorkspaceId()
-  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
+  const { hasEditRole } = useUserPermissionsContext()
   const { isCapabilityAllowed } = usePermissionConfig()
   const canAddToken = hasEditRole && isCapabilityAllowed('credentials.personal')
   const [tokenModalOpen, setTokenModalOpen] = useState(false)
@@ -2663,8 +2654,7 @@ function PersonalCredentialLinkDisplay({
         disabled={
           (!connection.isReady && !connection.hasMetadataError) ||
           connected ||
-          connection.isStarting ||
-          (usesPersonalToken && Boolean(editPausedReason))
+          connection.isStarting
         }
         onClick={() => {
           if (connection.hasMetadataError) {
@@ -2935,7 +2925,7 @@ function CredentialInputCard({
   const workspaceId = useCredentialWorkspaceId()
   const { organizationId } = useParams<{ organizationId?: string }>()
   const { data: session } = useSession()
-  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
+  const { hasEditRole } = useUserPermissionsContext()
   useCustomBlockOverlayVersion()
   const upsertWorkspace = useUpsertWorkspaceEnvironment()
   const savePersonal = useSavePersonalEnvironment()
@@ -3075,11 +3065,6 @@ function CredentialInputCard({
     ({ item }) => item.type === 'link' || item.type === 'service_account'
   )
   const secretRows = visibleRows.filter(({ item }) => item.type === 'secret_input')
-  // Workspace secrets wait out a lost connection; personal and Generic secrets are not the workspace's.
-  const isWorkspaceSecret = (item: CredentialItemData) =>
-    (item.scope ?? 'workspace') === 'workspace'
-  const workspaceSecretsPaused =
-    Boolean(editPausedReason) && secretRows.some(({ item }) => isWorkspaceSecret(item))
   const title =
     integrationRows.length > 0 && secretRows.length > 0
       ? 'Set up credentials'
@@ -3124,7 +3109,7 @@ function CredentialInputCard({
           key={`${item.type}-${item.name ?? dataIndex}-${dataIndex}`}
           data={item}
           embedded
-          disabled={isSubmitting || (Boolean(editPausedReason) && isWorkspaceSecret(item))}
+          disabled={isSubmitting}
           divided={integrationRows.length > 0 || index > 0}
           secretValue={
             item.type === 'secret_input' ? (secretDrafts[secretIndex ?? -1] ?? '') : undefined
@@ -3297,7 +3282,7 @@ function CredentialInputCard({
         {needsContinuation && onContinue && (
           <InteractionCardActionRow
             label='Submit'
-            disabled={isSubmitting || workspaceSecretsPaused}
+            disabled={isSubmitting}
             onClick={() => void handleSubmit()}
           />
         )}

@@ -135,11 +135,6 @@ interface ColumnOptionsMenuProps {
   onRunColumnLimited?: (max: number) => void
   /** When set, surfaces a "Run N selected rows" item above Run all. */
   onRunColumnSelected?: () => void
-  /**
-   * Why editing is paused. Run, Pin and Hide stay in the menu, disabled with it; the schema and
-   * delete rows get it through their own reasons.
-   */
-  editPausedReason?: string
   selectedRowCount?: number
   /** Table-scoped run items honor the active filter; when true the labels say
    *  "filtered rows" so the narrowed scope is visible. */
@@ -186,7 +181,6 @@ export function ColumnOptionsMenu({
   onRunColumnIncomplete,
   onRunColumnLimited,
   onRunColumnSelected,
-  editPausedReason,
   selectedRowCount = 0,
   hasActiveFilter = false,
   onViewWorkflow,
@@ -196,11 +190,10 @@ export function ColumnOptionsMenu({
   isPinned,
   onPinToggle,
 }: ColumnOptionsMenuProps) {
-  // Hiding a workflow output leaves the data alone, so no lock covers it; a pause still does.
-  const destructiveReason =
-    deleteLabel === 'Hide column' ? editPausedReason : (schemaLockedReason ?? deleteLockedReason)
   const showRunActions = Boolean(onRunColumnAll && onRunColumnIncomplete)
   const hides = deleteLabel === 'Hide column'
+  // Hiding a workflow output leaves the data alone, so no lock covers it.
+  const destructiveReason = hides ? undefined : (schemaLockedReason ?? deleteLockedReason)
   return (
     <PositionedMenu
       open={open}
@@ -213,7 +206,6 @@ export function ColumnOptionsMenu({
           id: 'run',
           label: 'Run',
           icon: PlayOutline,
-          ...disabledBy(editPausedReason),
           children: runMenuActions(hasActiveFilter, {
             selectedCount: selectedRowCount,
             onRunSelected: onRunColumnSelected,
@@ -257,7 +249,6 @@ export function ColumnOptionsMenu({
           label: isPinned ? 'Unpin column' : 'Pin column',
           icon: isPinned ? PinOff : Pin,
           onSelect: () => onPinToggle(column.key),
-          ...disabledBy(editPausedReason),
         },
         // A rule where the rows stop acting on this column and start creating siblings.
         {
@@ -314,8 +305,6 @@ interface WorkflowGroupMetaCellProps {
   /** Why deleting is unavailable; disables the destructive column row. */
   deleteLockedReason?: string
   onRunColumn?: (groupId: string, mode?: RunMode, rowIds?: string[], limit?: RunLimit) => void
-  /** Why editing is paused; Run and the options menu's Pin stay, disabled with it. */
-  editPausedReason?: string
   onInsertLeft?: (columnName: string) => void
   onInsertRight?: (columnName: string) => void
   onDeleteColumn?: (columnName: string) => void
@@ -371,7 +360,6 @@ export function WorkflowGroupMetaCell({
   schemaLockedReason,
   deleteLockedReason,
   onRunColumn,
-  editPausedReason,
   onInsertLeft,
   onInsertRight,
   onDeleteColumn,
@@ -532,61 +520,44 @@ export function WorkflowGroupMetaCell({
           <Workflow className='size-3.5 shrink-0 text-[var(--text-icon)]' />
         )}
         <HeaderLabel label={name} className='text-caption text-[var(--text-muted)]' />
-        {onRunColumn &&
-          (editPausedReason ? (
+        {onRunColumn && (
+          <DropdownMenu open={runMenuOpen} onOpenChange={setRunMenuOpen}>
             <Tooltip.Root>
               <Tooltip.Trigger asChild>
-                <span className='flex'>
+                <DropdownMenuTrigger asChild>
                   <button
                     type='button'
-                    disabled
-                    className='flex size-4 shrink-0 cursor-not-allowed items-center justify-center rounded-sm text-[var(--text-muted)] opacity-40'
-                    aria-label={`Run group — ${editPausedReason}`}
+                    className='flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover-hover:bg-[var(--surface-hover)]'
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label='Run group'
                   >
                     <PlayOutline className='size-2.5' />
                   </button>
-                </span>
+                </DropdownMenuTrigger>
               </Tooltip.Trigger>
-              <Tooltip.Content>{editPausedReason}</Tooltip.Content>
+              <Tooltip.Content>Run group</Tooltip.Content>
             </Tooltip.Root>
-          ) : (
-            <DropdownMenu open={runMenuOpen} onOpenChange={setRunMenuOpen}>
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type='button'
-                      className='flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover-hover:bg-[var(--surface-hover)]'
-                      onClick={(e) => e.stopPropagation()}
-                      aria-label='Run group'
-                    >
-                      <PlayOutline className='size-2.5' />
-                    </button>
-                  </DropdownMenuTrigger>
-                </Tooltip.Trigger>
-                <Tooltip.Content>Run group</Tooltip.Content>
-              </Tooltip.Root>
-              <DropdownMenuContent
-                align='start'
-                side='bottom'
-                sideOffset={4}
-                width='menu'
-                onCloseAutoFocus={(e) => e.preventDefault()}
-              >
-                <MenuActionItems
-                  actions={() =>
-                    runMenuActions(hasActiveFilter, {
-                      selectedCount,
-                      onRunSelected: handleRunSelected,
-                      onRunIncomplete: handleRunIncomplete,
-                      onRunLimited: handleRunLimited,
-                      onRunAll: handleRunAll,
-                    })
-                  }
-                />
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ))}
+            <DropdownMenuContent
+              align='start'
+              side='bottom'
+              sideOffset={4}
+              width='menu'
+              onCloseAutoFocus={(e) => e.preventDefault()}
+            >
+              <MenuActionItems
+                actions={() =>
+                  runMenuActions(hasActiveFilter, {
+                    selectedCount,
+                    onRunSelected: handleRunSelected,
+                    onRunIncomplete: handleRunIncomplete,
+                    onRunLimited: handleRunLimited,
+                    onRunAll: handleRunAll,
+                  })
+                }
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
       {column && onInsertLeft && onInsertRight && onDeleteColumn && (
         <ColumnOptionsMenu
@@ -605,7 +576,6 @@ export function WorkflowGroupMetaCell({
           onRunColumnIncomplete={onRunColumn ? handleRunIncomplete : undefined}
           onRunColumnLimited={onRunColumn ? handleRunLimited : undefined}
           onRunColumnSelected={onRunColumn && selectedCount > 0 ? handleRunSelected : undefined}
-          editPausedReason={editPausedReason}
           selectedRowCount={selectedCount}
           hasActiveFilter={hasActiveFilter}
           onViewWorkflow={onViewWorkflow ? () => onViewWorkflow(workflowId) : undefined}

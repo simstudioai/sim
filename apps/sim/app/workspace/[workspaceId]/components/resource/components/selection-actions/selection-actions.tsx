@@ -31,8 +31,6 @@ interface ResourceSelectionActionsProps {
   onMove?: (optionValue: string) => void
   moveOptions?: MoveOptionNode[]
   onDelete?: () => void
-  /** Set while the connection pauses editing: Move to and Delete stay, disabled with this reason. */
-  editPausedReason?: string
   /** Disables every action while a bulk mutation is in flight. */
   isLoading?: boolean
   /**
@@ -60,7 +58,6 @@ export function ResourceSelectionActions({
   onMove,
   moveOptions,
   onDelete,
-  editPausedReason,
   isLoading = false,
   maxSelectable,
 }: ResourceSelectionActionsProps) {
@@ -68,7 +65,6 @@ export function ResourceSelectionActions({
 
   const exceedsLimit = maxSelectable !== undefined && selectedCount > maxSelectable
   const actionsDisabled = isLoading || exceedsLimit
-  const editDisabled = actionsDisabled || Boolean(editPausedReason)
 
   return (
     <div role='group' aria-label='Selection actions' className='flex min-w-0 items-center gap-1'>
@@ -103,12 +99,7 @@ export function ResourceSelectionActions({
       {onMove && moveOptions && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Chip
-              leftIcon={FolderInput}
-              mobileIconOnly
-              disabled={editDisabled}
-              disabledReason={editPausedReason}
-            >
+            <Chip leftIcon={FolderInput} mobileIconOnly disabled={actionsDisabled}>
               Move to
             </Chip>
           </DropdownMenuTrigger>
@@ -122,8 +113,7 @@ export function ResourceSelectionActions({
           leftIcon={Trash}
           mobileIconOnly
           onClick={onDelete}
-          disabled={editDisabled}
-          disabledReason={editPausedReason}
+          disabled={actionsDisabled}
           destructiveHover
         >
           Delete

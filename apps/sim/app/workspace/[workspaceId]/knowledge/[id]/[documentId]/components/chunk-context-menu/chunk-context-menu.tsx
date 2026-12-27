@@ -6,7 +6,6 @@ import { selectionToggle } from '@/app/workspace/[workspaceId]/components/resour
 import {
   copyIdAction,
   deleteAction,
-  disabledBy,
   editAction,
   openAction,
   openInNewTabAction,
@@ -32,8 +31,6 @@ interface ChunkContextMenuProps {
   selectedCount: number
   enabledCount?: number
   disabledCount?: number
-  /** Set while the connection pauses editing: the edit commands stay, disabled with this reason. */
-  editPausedReason?: string
 }
 
 /**
@@ -58,7 +55,6 @@ export function ChunkContextMenu({
   selectedCount,
   enabledCount = 0,
   disabledCount = 0,
-  editPausedReason,
 }: ChunkContextMenuProps) {
   const toggle = selectionToggle({
     selectedCount,
@@ -68,7 +64,6 @@ export function ChunkContextMenu({
   })
 
   const single = selectedCount <= 1
-  const paused = disabledBy(editPausedReason)
 
   return (
     <PositionedMenu
@@ -81,15 +76,15 @@ export function ChunkContextMenu({
               single && onOpenInNewTab && openInNewTabAction(onOpenInNewTab),
               single && onCopyContent && copyIdAction(onCopyContent, 'Copy content'),
               single && onEdit && (readOnly ? openAction(onEdit, 'View') : editAction(onEdit)),
-              onToggleEnabled && toggleEnabledAction(toggle, onToggleEnabled, paused),
-              onDelete && deleteAction(onDelete, { count: selectedCount, ...paused }),
+              onToggleEnabled && toggleEnabledAction(toggle, onToggleEnabled),
+              onDelete && deleteAction(onDelete, { count: selectedCount }),
             ]
           : [
               onAddChunk && {
                 label: 'New chunk',
                 icon: Plus,
-                disabled: paused.disabled || disableAddChunk,
-                disabledReason: editPausedReason ?? 'Processing failed',
+                disabled: disableAddChunk,
+                disabledReason: 'Processing failed',
                 onSelect: onAddChunk,
               },
             ]

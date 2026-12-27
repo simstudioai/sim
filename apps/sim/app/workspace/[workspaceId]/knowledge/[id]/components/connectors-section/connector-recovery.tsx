@@ -23,9 +23,6 @@ interface ConnectorRecoveryProps {
   knowledgeBaseId: string
   isSearchIndex?: boolean
   canEdit: boolean
-  disabled?: boolean
-  /** Why editing is paused: the recovery commands stay, disabled with it. */
-  disabledReason?: string
   onEdit?: () => void
 }
 
@@ -35,11 +32,8 @@ export function ConnectorRecovery({
   knowledgeBaseId,
   isSearchIndex = false,
   canEdit,
-  disabled: disabledProp = false,
-  disabledReason,
   onEdit,
 }: ConnectorRecoveryProps) {
-  const disabled = disabledProp || Boolean(disabledReason)
   const { isCapabilityAllowed } = usePermissionConfig()
   // Without a credential to reauthorize, reconnecting connects a new personal account.
   const canReconnect =
@@ -79,7 +73,7 @@ export function ConnectorRecovery({
   }, [showOAuthModal, requiresAccountSettings])
 
   function openReconnect() {
-    if (!canEdit || disabled || requiresAccountSettings) return
+    if (!canEdit || requiresAccountSettings) return
     if (connector.credentialId && !selectedCredential) return
     setShowOAuthModal(true)
   }
@@ -131,13 +125,10 @@ export function ConnectorRecovery({
           }
           actions={
             canEdit && requiresAccountSettings && onEdit ? (
-              <Chip disabled={disabled} disabledReason={disabledReason} onClick={onEdit}>
-                Settings
-              </Chip>
+              <Chip onClick={onEdit}>Settings</Chip>
             ) : canEdit && canReconnect && !requiresAccountSettings && serviceId && providerId ? (
               <Chip
-                disabled={disabled || Boolean(connector.credentialId && !selectedCredential)}
-                disabledReason={disabledReason}
+                disabled={Boolean(connector.credentialId && !selectedCredential)}
                 onClick={openReconnect}
               >
                 Reconnect
@@ -150,13 +141,7 @@ export function ConnectorRecovery({
           readOnly
           flush
           title='Additional permissions required'
-          actions={
-            canEdit ? (
-              <Chip disabled={disabled} disabledReason={disabledReason} onClick={openReconnect}>
-                Update access
-              </Chip>
-            ) : undefined
-          }
+          actions={canEdit ? <Chip onClick={openReconnect}>Update access</Chip> : undefined}
         />
       ) : null}
       {showOAuthModal &&

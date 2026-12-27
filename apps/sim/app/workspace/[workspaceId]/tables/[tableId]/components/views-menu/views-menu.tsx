@@ -19,7 +19,6 @@ import {
   RowActions,
   rowActionsGroupClass,
   RowActionsMenu,
-  Tooltip,
 } from '@sim/emcn'
 import { Check, Pin, Plus } from '@sim/emcn/icons'
 import type { TableViewWire } from '@/lib/api/contracts/tables'
@@ -45,8 +44,6 @@ interface ViewsMenuProps {
   onNewView: () => void
   /** Whether the viewer's role can edit: read-only members can switch views but not modify them. */
   canEdit: boolean
-  /** Why editing is paused (the connection is down): the view commands stay, disabled with it. */
-  editPausedReason?: string
 }
 
 /**
@@ -79,7 +76,6 @@ export const ViewsMenu = memo(function ViewsMenu({
   onDelete,
   onNewView,
   canEdit,
-  editPausedReason,
 }: ViewsMenuProps) {
   const [open, setOpen] = useState(false)
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
@@ -92,8 +88,6 @@ export const ViewsMenu = memo(function ViewsMenu({
     setOpen(false)
     action()
   }
-
-  const paused = disabledBy(editPausedReason)
 
   return (
     <Popover size='md' open={open} onOpenChange={setOpen}>
@@ -145,15 +139,11 @@ export const ViewsMenu = memo(function ViewsMenu({
                         label: 'Set as default',
                         icon: Pin,
                         onSelect: () => onSetDefault(view.id),
-                        ...paused,
                       },
-                      renameAction(() => runAndClose(() => onRename(view.id)), paused),
+                      renameAction(() => runAndClose(() => onRename(view.id))),
                       deleteAction(
                         () => runAndClose(() => setDeleteTargetId(view.id)),
-                        disabledBy(
-                          editPausedReason ??
-                            (view.isDefault ? 'Default view cannot be deleted' : undefined)
-                        )
+                        disabledBy(view.isDefault ? 'Default view cannot be deleted' : undefined)
                       ),
                     ]
                   : undefined
@@ -164,22 +154,9 @@ export const ViewsMenu = memo(function ViewsMenu({
         {canEdit && (
           <>
             <PopoverDivider />
-            {editPausedReason ? (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <span className='block'>
-                    <PopoverItem disabled>
-                      <NewViewLabel />
-                    </PopoverItem>
-                  </span>
-                </Tooltip.Trigger>
-                <Tooltip.Content>{editPausedReason}</Tooltip.Content>
-              </Tooltip.Root>
-            ) : (
-              <PopoverItem onClick={() => runAndClose(onNewView)}>
-                <NewViewLabel />
-              </PopoverItem>
-            )}
+            <PopoverItem onClick={() => runAndClose(onNewView)}>
+              <NewViewLabel />
+            </PopoverItem>
           </>
         )}
       </PopoverContent>

@@ -18,8 +18,6 @@ interface LogRowContextMenuProps {
   onRetryExecution: () => void
   /** Whether the viewer's role can edit the workspace: Stop run and Run again need it. */
   canEdit: boolean
-  /** Set while the connection pauses editing: Stop run and Run again stay, disabled with this reason. */
-  editPausedReason?: string
   isCancelPending?: boolean
   cancelPendingExecutionId?: string
   isRetryPending?: boolean
@@ -39,7 +37,6 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
   onCancelExecution,
   onRetryExecution,
   canEdit,
-  editPausedReason,
   isCancelPending = false,
   cancelPendingExecutionId,
   isRetryPending = false,
@@ -77,16 +74,14 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
         isRetryable && {
           label: isRetryPending ? 'Starting…' : 'Run again',
           icon: Redo,
-          disabled: Boolean(editPausedReason) || isRetryPending,
-          disabledReason: editPausedReason,
+          disabled: isRetryPending,
           onSelect: onRetryExecution,
         },
         showCancelAction && {
           label: isStopping ? 'Stopping…' : 'Stop run',
           icon: Square,
           destructive: true,
-          disabled: Boolean(editPausedReason) || isStopping,
-          disabledReason: editPausedReason,
+          disabled: isStopping,
           onSelect: onCancelExecution,
         },
       ]}

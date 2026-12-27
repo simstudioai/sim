@@ -20,8 +20,6 @@ export interface ConnectorActionsOptions {
   knowledgeBaseId: string
   canEdit: boolean
   disabled?: boolean
-  /** Why editing is paused (the connection is down): every action shows, disabled with it. */
-  pausedReason?: string
   primarySync?: boolean
   onEdit?: () => void
   onRemoved?: () => void
@@ -32,7 +30,6 @@ export function useConnectorActions({
   knowledgeBaseId,
   canEdit,
   disabled = false,
-  pausedReason,
   primarySync = false,
   onEdit,
   onRemoved,
@@ -52,8 +49,7 @@ export function useConnectorActions({
   })
   const requiresDocumentDeletion = connector.accessMode !== 'workspace'
   const state = getConnectorSyncState(connector)
-  const actionsDisabled =
-    disabled || Boolean(pausedReason) || sync.isPending || update.isPending || remove.isPending
+  const actionsDisabled = disabled || sync.isPending || update.isPending || remove.isPending
   const syncRunning =
     connector.status === 'syncing' ||
     (state.syncsPerMember && connector.memberSyncStatus === 'running')
@@ -84,7 +80,7 @@ export function useConnectorActions({
                 icon: RefreshCw,
                 variant: primarySync ? ('primary' as const) : undefined,
                 disabled: state.syncDisabled || actionsDisabled,
-                disabledReason: pausedReason ?? state.syncTooltip,
+                disabledReason: state.syncTooltip,
                 onSelect: () => triggerSync(),
               },
             ]
@@ -96,7 +92,6 @@ export function useConnectorActions({
                 label: 'Settings',
                 icon: Settings,
                 disabled: actionsDisabled,
-                disabledReason: pausedReason,
                 onSelect: onEdit,
               },
             ]
@@ -106,8 +101,7 @@ export function useConnectorActions({
           label: state.canResume ? 'Resume syncing' : 'Pause syncing',
           icon: state.canResume ? Play : CirclePause,
           disabled: pauseDisabled,
-          disabledReason:
-            pausedReason ?? (syncRunning ? 'Wait for the current sync to finish' : undefined),
+          disabledReason: syncRunning ? 'Wait for the current sync to finish' : undefined,
           onSelect: () => {
             if (!canEdit || pauseDisabled) return
             update.mutate(
@@ -132,7 +126,7 @@ export function useConnectorActions({
             remove.reset()
             setRemoveOpen(true)
           },
-          { label: 'Remove connection', disabled: actionsDisabled, disabledReason: pausedReason }
+          { label: 'Remove connection', disabled: actionsDisabled }
         ),
       ]
     : []

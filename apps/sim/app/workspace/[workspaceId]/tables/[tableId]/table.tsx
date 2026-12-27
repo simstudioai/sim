@@ -511,7 +511,7 @@ export function Table({
     (viewId: string | null) => {
       const patch = pendingLayoutPatchRef.current
       pendingLayoutPatchRef.current = null
-      if (!patch || !userPermissions.canEdit) return
+      if (!patch || !userPermissions.hasEditRole) return
       if (viewId) {
         updateViewMutation.mutate(
           { viewId, configPatch: patch },
@@ -523,7 +523,7 @@ export function Table({
       }
       updateMetadataMutation.mutate(patch)
     },
-    [userPermissions.canEdit]
+    [userPermissions.hasEditRole]
   )
 
   /** What the user has already set by hand when the first view resolves. */
@@ -559,7 +559,7 @@ export function Table({
   const flushPendingViewConfig = useCallback(
     (viewId: string) => {
       const configPatch = pendingViewConfigRef.current
-      if (!configPatch || !userPermissions.canEdit) return
+      if (!configPatch || !userPermissions.hasEditRole) return
       pendingViewConfigRef.current = null
       updateViewMutation.mutate(
         { viewId, configPatch },
@@ -569,7 +569,7 @@ export function Table({
         }
       )
     },
-    [userPermissions.canEdit, releasePersistedViewState]
+    [userPermissions.hasEditRole, releasePersistedViewState]
   )
 
   /**
@@ -841,7 +841,7 @@ export function Table({
    */
   const persistActiveViewConfig = useCallback(
     (configPatch: TableViewConfig) => {
-      if (!userPermissions.canEdit) return
+      if (!userPermissions.hasEditRole) return
       const viewId = activeView?.id ?? pendingCreatedViewIdRef.current
       if (!viewId) {
         if (!ownerResolvedRef.current) {
@@ -861,7 +861,7 @@ export function Table({
         }
       )
     },
-    [activeView?.id, userPermissions.canEdit, releasePersistedViewState]
+    [activeView?.id, userPermissions.hasEditRole, releasePersistedViewState]
   )
 
   /**
@@ -897,7 +897,7 @@ export function Table({
       // The resize grip and drag handles stay live for read-only members, so
       // without this a resize fires a write-gated PATCH and an error toast. Local
       // layout still updates — only the persist is suppressed.
-      if (!userPermissions.canEdit) return
+      if (!userPermissions.hasEditRole) return
       // `owner` is stamped by the GRID — the layout source it was displaying
       // when the write happened — so routing no longer depends on when the
       // resolve effect ran relative to the grid's own effects. A write stamped
@@ -922,7 +922,7 @@ export function Table({
       }
       updateMetadataMutation.mutate(patch)
     },
-    [userPermissions.canEdit]
+    [userPermissions.hasEditRole]
   )
 
   const handleSubmitViewName = (name: string) => {
@@ -1206,7 +1206,7 @@ export function Table({
     {
       id: 'table-new-column',
       handler: () => {
-        if (!userPermissions.canEdit) return
+        if (!userPermissions.hasEditRole) return
         if (tableDataRef.current?.locks.schemaLocked) {
           showBlockedToast('add-column')
           return
@@ -1229,7 +1229,7 @@ export function Table({
     {
       id: 'table-import-csv',
       handler: () => {
-        if (!userPermissions.canEdit) return
+        if (!userPermissions.hasEditRole) return
         if (tableDataRef.current?.locks.insertLocked) {
           showBlockedToast('add-row')
           return
@@ -1240,13 +1240,13 @@ export function Table({
     {
       id: 'table-rename',
       handler: () => {
-        if (userPermissions.canEdit) handleStartTableRename()
+        if (userPermissions.hasEditRole) handleStartTableRename()
       },
     },
     {
       id: 'table-delete',
       handler: () => {
-        if (!userPermissions.canEdit) return
+        if (!userPermissions.hasEditRole) return
         if (tableDataRef.current?.locks.deleteLocked) {
           toast.error("Couldn't delete table", { description: LOCK_TOOLTIPS.delete })
           return
@@ -1367,34 +1367,26 @@ export function Table({
   )
 
   /** A reader gets no record commands; a lock leaves its command disabled, with the reason. */
-  const { hasEditRole, hasAdminRole, editPausedReason } = userPermissions
-  const deleteBlockedReason = blockedReason('delete', tableData?.locks, editPausedReason)
-  const trailActions = useMemo((): SettingsAction[] => {
-    const paused = disabledBy(editPausedReason)
-    return [
-      ...(hasEditRole ? [renameAction(handleStartTableRename, paused)] : []),
+  const { hasEditRole, hasAdminRole } = userPermissions
+  const deleteBlockedReason = blockedReason('delete', tableData?.locks)
+  const trailActions = useMemo(
+    (): SettingsAction[] => [
+      ...(hasEditRole ? [renameAction(handleStartTableRename)] : []),
       ...(hasAdminRole
         ? [
             {
               label: 'Security',
               icon: ShieldCheck,
               onSelect: () => setShowLockSettings(true),
-              ...paused,
             },
           ]
         : []),
       ...(hasEditRole ? [deleteAction(onRequestDeleteTable, disabledBy(deleteBlockedReason))] : []),
-    ]
-  }, [
-    hasEditRole,
-    hasAdminRole,
-    editPausedReason,
-    handleStartTableRename,
-    onRequestDeleteTable,
-    deleteBlockedReason,
-  ])
+    ],
+    [hasEditRole, hasAdminRole, handleStartTableRename, onRequestDeleteTable, deleteBlockedReason]
+  )
 
-  const importBlockedReason = blockedReason('insert', tableData?.locks, editPausedReason)
+  const importBlockedReason = blockedReason('insert', tableData?.locks)
   const pageActions = useMemo(
     (): SettingsAction[] =>
       hasEditRole
@@ -1448,7 +1440,7 @@ export function Table({
     [effectiveFilter, columns, replaceFilter, persistActiveViewConfig]
   )
 
-  const canOpenLockSettings = userPermissions.canAdmin === true
+  const canOpenLockSettings = userPermissions.hasAdminRole
 
   /**
    * Explains why a table mutation is unavailable. A toast rather than a modal:
@@ -1513,7 +1505,7 @@ export function Table({
     blockedToastIdRef.current = null
   }, [canOpenLockSettings])
 
-  const canMutateSchema = userPermissions.canEdit && !tableData?.locks.schemaLocked
+  const canMutateSchema = userPermissions.hasEditRole && !tableData?.locks.schemaLocked
 
   const logPanelWidth = useLogDetailsUIStore((state) => state.panelWidth)
   const sidebarReservedPx = slideout.kind === 'none' ? 0 : logPanelWidth
@@ -1570,7 +1562,6 @@ export function Table({
             running={selection.totalRunning}
             queueing={!selection.hasRunningCell}
             onStopAll={hasEditRole ? onStopAll : undefined}
-            stopPausedReason={editPausedReason}
             isStopping={cancelRunsMutation.isPending}
           />
         )}
@@ -1623,7 +1614,6 @@ export function Table({
                 onDelete={handleDeleteView}
                 onNewView={handleNewView}
                 canEdit={userPermissions.hasEditRole}
-                editPausedReason={userPermissions.editPausedReason}
               />
             ) : (
               VIEWS_MENU_PLACEHOLDER
@@ -1641,7 +1631,6 @@ export function Table({
         selection={
           userPermissions.hasEditRole ? (
             <TableSelectionActions
-              runPausedReason={userPermissions.editPausedReason}
               selectedCellCount={
                 selection.selectedRunScope
                   ? selection.selectedRunScope.groupIds.length * selection.selectedRunScope.rowCount
@@ -1940,7 +1929,7 @@ export function Table({
           }}
         />
       )}
-      {tableData && userPermissions.canAdmin && (
+      {tableData && userPermissions.hasAdminRole && (
         <LockSettingsModal
           key={tableData.id}
           isOpen={showLockSettings}
