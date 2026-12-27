@@ -178,9 +178,6 @@ export function MCP() {
     'mcp',
     workspaceRoleCapabilities(workspacePermissions)
   )
-  const canEditNow = canMutateWorkspaceSettingsSection('mcp', workspacePermissions)
-  const { editPausedReason } = workspacePermissions
-  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
   const subview = useSettingsSubview({ idParam: mcpServerIdParam.key })
   const selectedServerId = subview.id
   const [searchTerm, setSearchTerm] = useSettingsSearch()
@@ -230,9 +227,9 @@ export function MCP() {
     if (didDeepLinkRefreshRef.current) return
     if (!initialServerIdRef.current) return
     didDeepLinkRefreshRef.current = true
-    if (canEditNow) forceRefreshTools(workspaceId)
+    if (canEdit) forceRefreshTools(workspaceId)
     refetchStoredTools()
-  }, [canEditNow, workspaceId, forceRefreshTools, refetchStoredTools])
+  }, [canEdit, workspaceId, forceRefreshTools, refetchStoredTools])
 
   const handleRemoveServer = (serverId: string) => {
     setServerToDeleteId(serverId)
@@ -277,7 +274,7 @@ export function MCP() {
 
   const handleViewDetails = (serverId: string) => {
     subview.open(serverId)
-    if (canEditNow) forceRefreshTools(workspaceId)
+    if (canEdit) forceRefreshTools(workspaceId)
     refetchStoredTools()
   }
 
@@ -430,14 +427,12 @@ export function MCP() {
                   label: refreshing ? 'Refreshing…' : 'Refresh tools',
                   icon: RefreshCw,
                   onSelect: () => handleRefreshServer(server.id),
-                  disabled: refreshing || paused.disabled,
-                  disabledReason: editPausedReason,
+                  disabled: refreshing,
                 },
-                editAction(() => setEditingServerId(server.id), paused),
+                editAction(() => setEditingServerId(server.id)),
                 deleteAction(() => handleRemoveServer(server.id), {
                   label: deletingServers.has(server.id) ? 'Deleting…' : 'Delete',
-                  disabled: deletingServers.has(server.id) || paused.disabled,
-                  disabledReason: editPausedReason,
+                  disabled: deletingServers.has(server.id),
                 }),
               ]
             : []
@@ -493,7 +488,6 @@ export function MCP() {
               <SettingsRow label='Authentication'>
                 <Chip
                   variant='border-shadow'
-                  {...paused}
                   onClick={async () => {
                     await startOauthForServer(server.id)
                   }}
@@ -608,7 +602,7 @@ export function MCP() {
             allowedMcpDomains={allowedMcpDomains}
             domainPolicyUnavailable={domainPolicyUnavailable}
             domainPolicyError={domainPolicyError}
-            canChangeDestination={workspacePermissions.canAdmin}
+            canChangeDestination={workspacePermissions.hasAdminRole}
           />
         )}
         {deleteConfirmModal}
@@ -631,7 +625,6 @@ export function MCP() {
                   label: 'Add connection',
                   icon: Plus,
                   variant: 'primary',
-                  ...paused,
                   onSelect: () => setShowAddModal(true),
                 },
               ]

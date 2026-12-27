@@ -26,12 +26,10 @@ import { useWorkspacesQuery } from '@/hooks/queries/workspace'
 export function CustomBlocks() {
   const params = useParams()
   const workspaceId = typeof params?.workspaceId === 'string' ? params.workspaceId : undefined
-  const workspacePermissions = useUserPermissionsContext()
   const canAdmin = canMutateWorkspaceSettingsSection(
     'custom-blocks',
-    workspaceRoleCapabilities(workspacePermissions)
+    workspaceRoleCapabilities(useUserPermissionsContext())
   )
-  const { editPausedReason } = workspacePermissions
 
   const entitlement = useCanPublishCustomBlock(workspaceId)
   const { isPending, failureReason, error: entitlementError, isFetching, refetch } = entitlement
@@ -120,8 +118,6 @@ export function CustomBlocks() {
                 label: 'New block',
                 icon: Plus,
                 variant: 'primary',
-                disabled: Boolean(editPausedReason),
-                disabledReason: editPausedReason,
                 onSelect: subview.create,
               },
             ]

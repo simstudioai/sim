@@ -1089,8 +1089,8 @@ export interface WorkspaceMutationCapabilities {
 }
 
 /**
- * The viewer's role, whatever the connection: a settings command shows on it and, while the
- * connection pauses editing, stays disabled with `editPausedReason` rather than disappearing.
+ * The viewer's role, whatever the connection: settings save over HTTP, so a command shows on the
+ * role and a dropped workflow connection never disables it.
  */
 export function workspaceRoleCapabilities(permissions: {
   hasEditRole: boolean

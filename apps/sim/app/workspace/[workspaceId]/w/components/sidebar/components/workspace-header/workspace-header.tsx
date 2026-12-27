@@ -537,11 +537,8 @@ function WorkspaceHeaderImpl({
                     </DropdownMenuItem>
                   </DisabledReasonTooltip>
                   {userPermissions.hasAdminRole && (
-                    <DisabledReasonTooltip
-                      reason={userPermissions.editPausedReason ?? inviteDisabledReason}
-                    >
+                    <DisabledReasonTooltip reason={inviteDisabledReason}>
                       <DropdownMenuItem
-                        disabled={Boolean(userPermissions.editPausedReason)}
                         onSelect={() => {
                           setIsWorkspaceMenuOpen(false)
                           if (isInvitationsDisabled) {

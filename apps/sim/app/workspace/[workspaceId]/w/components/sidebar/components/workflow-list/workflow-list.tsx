@@ -42,8 +42,6 @@ interface WorkflowListProps {
   onCreateWorkflow?: () => void
   onCreateFolder?: () => void
   disableCreate?: boolean
-  /** Set while the connection pauses editing: the empty-area items stay, disabled with this reason. */
-  editPausedReason?: string
 }
 
 const DropIndicatorLine = memo(function DropIndicatorLine({
@@ -79,7 +77,6 @@ export const WorkflowList = memo(function WorkflowList({
   onCreateWorkflow,
   onCreateFolder,
   disableCreate = false,
-  editPausedReason,
 }: WorkflowListProps) {
   const { isLoading: foldersLoading } = useFolders(workspaceId)
   const { data: folderMap = {} } = useFolderMap(workspaceId)
@@ -637,7 +634,6 @@ export const WorkflowList = memo(function WorkflowList({
           onCreateFolder={onCreateFolder}
           disableCreateWorkflow={disableCreate}
           disableCreateFolder={disableCreate}
-          editPausedReason={editPausedReason}
         />
       )}
     </SidebarListContext.Provider>

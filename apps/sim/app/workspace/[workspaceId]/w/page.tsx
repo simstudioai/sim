@@ -30,7 +30,7 @@ export default function WorkflowsPage() {
     refetch,
   } = useWorkflows(workspaceId)
   const { handleCreateWorkflow, isCreatingWorkflow } = useWorkflowOperations({ workspaceId })
-  const { hasEditRole, editPausedReason } = useUserPermissionsContext()
+  const { hasEditRole } = useUserPermissionsContext()
 
   // An id rather than the filtered array: `data` defaults to a fresh `[]` while
   // the query has no data, so an array dependency would re-fire this on every
@@ -88,8 +88,7 @@ export default function WorkflowsPage() {
                   <Chip
                     variant='primary'
                     onClick={handleCreateWorkflow}
-                    disabled={Boolean(editPausedReason) || isCreatingWorkflow}
-                    disabledReason={editPausedReason}
+                    disabled={isCreatingWorkflow}
                   >
                     {isCreatingWorkflow ? 'Creating…' : 'New workflow'}
                   </Chip>

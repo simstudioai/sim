@@ -71,13 +71,10 @@ export function Sandboxes() {
   const updateSandbox = useUpdateSandbox()
   const deleteSandbox = useDeleteSandbox()
 
-  const permissions = useUserPermissionsContext()
-  const canAdmin = canMutateWorkspaceSettingsSection('sandboxes', permissions)
-  const hasAdminRole = canMutateWorkspaceSettingsSection(
+  const canAdmin = canMutateWorkspaceSettingsSection(
     'sandboxes',
-    workspaceRoleCapabilities(permissions)
+    workspaceRoleCapabilities(useUserPermissionsContext())
   )
-  const { editPausedReason } = permissions
 
   const [draft, setDraft] = useState<SandboxDraft | null>(null)
   const [dependencyIssues, setDependencyIssues] = useState<SandboxDependencyIssue[]>([])
@@ -260,7 +257,7 @@ export function Sandboxes() {
       <SettingsPanel>
         {loadError}
         <SettingsSection label='Plan'>
-          <SettingsUpgradeNotice title={SANDBOX_UPGRADE_TITLE} canUpgrade={hasAdminRole} />
+          <SettingsUpgradeNotice title={SANDBOX_UPGRADE_TITLE} canUpgrade={canAdmin} />
         </SettingsSection>
       </SettingsPanel>
     )
@@ -275,23 +272,21 @@ export function Sandboxes() {
           title={isCreating ? 'New sandbox' : (selected?.name ?? 'Sandbox')}
           back={{ onSelect: () => guard.guardBack(closeEditor) }}
           actions={[
-            ...(hasAdminRole
+            ...(canAdmin
               ? saveDiscardActions({
                   dirty: isDirty,
                   saving,
                   onSave: () => void handleSave(),
                   onDiscard: discardDraft,
-                  saveDisabled: current.name.trim().length === 0 || Boolean(editPausedReason),
-                  saveTooltip: editPausedReason,
+                  saveDisabled: current.name.trim().length === 0,
                   creating: isCreating,
                 })
               : []),
-            ...(selected && hasAdminRole
+            ...(selected && canAdmin
               ? [
                   deleteAction(() => setShowDeleteConfirm(true), {
                     label: deleteSandbox.isPending ? 'Deleting…' : 'Delete',
-                    disabled: deleteSandbox.isPending || Boolean(editPausedReason),
-                    disabledReason: editPausedReason,
+                    disabled: deleteSandbox.isPending,
                   }),
                 ]
               : []),
@@ -309,7 +304,7 @@ export function Sandboxes() {
                 <SandboxStatus
                   sandbox={selected}
                   strategy={strategy}
-                  onRetry={hasAdminRole ? () => void handleRetry() : undefined}
+                  onRetry={canAdmin ? () => void handleRetry() : undefined}
                   retrying={updateSandbox.isPending}
                   retryDisabled={!canRetry}
                 />
@@ -339,14 +334,12 @@ export function Sandboxes() {
     <SettingsPanel
       search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search sandboxes…' }}
       actions={
-        hasAdminRole
+        canAdmin
           ? [
               {
                 label: 'New sandbox',
                 icon: Plus,
                 variant: 'primary' as const,
-                disabled: Boolean(editPausedReason),
-                disabledReason: editPausedReason,
                 onSelect: subview.create,
               },
             ]

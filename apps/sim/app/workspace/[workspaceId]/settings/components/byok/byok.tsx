@@ -491,7 +491,6 @@ export function BYOK() {
         add: canManageWorkspace,
         update: canManageWorkspace,
         delete: canManageWorkspace,
-        pausedReason: workspacePermissions.editPausedReason,
       }
 
   const keysByProvider = useMemo(() => {

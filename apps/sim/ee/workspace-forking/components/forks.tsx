@@ -127,8 +127,7 @@ export function Forks() {
   const router = useRouter()
   const workspaceId = params.workspaceId as string
 
-  const { hasAdminRole: canAdmin, editPausedReason } = useUserPermissionsContext()
-  const paused = { disabled: Boolean(editPausedReason), disabledReason: editPausedReason }
+  const { hasAdminRole: canAdmin } = useUserPermissionsContext()
   const { billingEnabled } = useDeploymentShape()
   const { available: forkingAvailable, isLoading: availabilityLoading } =
     useForkingAvailability(workspaceId)
@@ -234,7 +233,6 @@ export function Forks() {
           icon: Unlink,
           destructive: true,
           onSelect: () => setConfirmUnlink({ id: parent.id, name: parent.name }),
-          ...paused,
         },
       ]
     : []
@@ -265,8 +263,7 @@ export function Forks() {
                     icon: Undo,
                     destructive: true,
                     onSelect: () => setConfirmRollbackOpen(true),
-                    disabled: rollback.isPending || paused.disabled,
-                    disabledReason: editPausedReason,
+                    disabled: rollback.isPending,
                   },
                 ]
               : undefined
@@ -292,7 +289,6 @@ export function Forks() {
                     icon: Plus,
                     variant: 'primary' as const,
                     onSelect: () => setIsForkModalOpen(true),
-                    ...paused,
                   },
                 ]
               : []),
@@ -314,7 +310,6 @@ export function Forks() {
                         icon: Unlink,
                         destructive: true,
                         onSelect: () => setConfirmUnlink({ id: parent.id, name: parent.name }),
-                        ...paused,
                       },
                       NO_ACCESS_OPEN_ACTION,
                     ])
@@ -335,7 +330,6 @@ export function Forks() {
                     icon: Unlink,
                     destructive: true,
                     onSelect: () => setConfirmUnlink({ id: fork.id, name: fork.name }),
-                    ...paused,
                   }
                   return fork.viewerAccessible
                     ? forkListRow(fork.id, fork.name, [disconnect], () =>

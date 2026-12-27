@@ -171,8 +171,6 @@ type CollapsedSidebarMenuProps = {
   primaryAction?: {
     label: string
     onSelect: () => void
-    /** Set while the connection pauses editing: the action stays, disabled with this reason. */
-    disabledReason?: string
   }
 } & (
   | { icon: React.ReactNode; ariaLabel?: string; navLink?: never }
@@ -292,8 +290,6 @@ export function CollapsedSidebarMenu({
                   label: primaryAction.label,
                   icon: Plus,
                   onSelect: primaryAction.onSelect,
-                  disabled: Boolean(primaryAction.disabledReason),
-                  disabledReason: primaryAction.disabledReason,
                 },
               ]}
             />

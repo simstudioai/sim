@@ -68,8 +68,6 @@ interface ContextMenuProps {
   disableDelete?: boolean
   /** Why Delete is disabled; give it whenever `disableDelete` is set. */
   deleteDisabledReason?: string
-  /** Set while the connection pauses editing: every edit command stays, disabled with this reason. */
-  editPausedReason?: string
   disableCreate?: boolean
   disableCreateFolder?: boolean
   onToggleLock?: () => void
@@ -130,7 +128,6 @@ export function ContextMenu({
   duplicateDisabledReason,
   disableDelete = false,
   deleteDisabledReason,
-  editPausedReason,
   disableCreate = false,
   disableCreateFolder = false,
   onToggleLock,
@@ -146,7 +143,6 @@ export function ContextMenu({
    * from an earlier interaction is still live must not steal focus back into it.
    */
   const justSelectedRenameRef = useRef(false)
-  const paused = Boolean(editPausedReason)
   const hasCreateRows = Boolean((showCreate && onCreate) || (showCreateFolder && onCreateFolder))
 
   return (
@@ -178,16 +174,14 @@ export function ContextMenu({
           onCreate && {
             label: 'New workflow',
             icon: Plus,
-            disabled: paused || disableCreate,
-            disabledReason: editPausedReason,
+            disabled: disableCreate,
             onSelect: onCreate,
           },
         showCreateFolder &&
           onCreateFolder && {
             label: 'New folder',
             icon: FolderPlus,
-            disabled: paused || disableCreateFolder,
-            disabledReason: editPausedReason,
+            disabled: disableCreateFolder,
             onSelect: onCreateFolder,
           },
         showPin && onTogglePin && pinAction(onTogglePin, isPinned),
@@ -217,8 +211,8 @@ export function ContextMenu({
           onDuplicate &&
           duplicateAction(onDuplicate, {
             count: selectedCount,
-            disabled: paused || disableDuplicate,
-            disabledReason: editPausedReason ?? duplicateDisabledReason,
+            disabled: disableDuplicate,
+            disabledReason: duplicateDisabledReason,
           }),
         showRename &&
           onRename &&
@@ -228,28 +222,27 @@ export function ContextMenu({
               onRename()
             },
             {
-              disabled: paused || disableRename,
-              disabledReason: editPausedReason ?? (isLocked ? 'Unlock to rename' : undefined),
+              disabled: disableRename,
+              disabledReason: isLocked ? 'Unlock to rename' : undefined,
             }
           ),
         moveToAction(moveOptions, onMove, {
           count: selectedCount,
-          disabled: paused || disableMove,
-          disabledReason:
-            editPausedReason ?? (disableMove && isLocked ? 'Unlock to move' : undefined),
+          disabled: disableMove,
+          disabledReason: disableMove && isLocked ? 'Unlock to move' : undefined,
         }),
         showLock &&
           onToggleLock &&
           lockAction(onToggleLock, isLocked, {
-            disabled: paused || disableLock,
-            disabledReason: editPausedReason ?? (disableLock ? 'Locked by its folder' : undefined),
+            disabled: disableLock,
+            disabledReason: disableLock ? 'Locked by its folder' : undefined,
           }),
         showDelete &&
           onDelete &&
           deleteAction(onDelete, {
             count: selectedCount,
-            disabled: paused || disableDelete,
-            disabledReason: editPausedReason ?? (disableDelete ? deleteDisabledReason : undefined),
+            disabled: disableDelete,
+            disabledReason: disableDelete ? deleteDisabledReason : undefined,
           }),
       ]}
     />

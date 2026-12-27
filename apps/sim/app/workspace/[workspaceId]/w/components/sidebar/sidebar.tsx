@@ -395,7 +395,7 @@ export const Sidebar = memo(function Sidebar({
   const hostContext = useWorkspaceHostContext()
   const { workspace: routeWorkspace } = hostContext
   const { chatEnabled } = useDeploymentShape()
-  const { canEdit, hasEditRole, hasAdminRole, editPausedReason } = useUserPermissionsContext()
+  const { hasEditRole, hasAdminRole } = useUserPermissionsContext()
   const { config: permissionConfig, integrationAvailability } = usePermissionConfig()
   useSearchData()
   const { getAccess: getIntegrationAccess } = useIntegrationAccess(workspaceId)
@@ -604,7 +604,6 @@ export const Sidebar = memo(function Sidebar({
           icon: chatEnabled ? Home : Plus,
           href: chatEnabled ? `/workspace/${workspaceId}/home` : undefined,
           onClick: chatEnabled ? undefined : createWorkflow,
-          disabledReason: chatEnabled ? undefined : editPausedReason,
           // Creation navigates optimistically, so a read-only member would land
           // on a workflow the server declined to create.
           hidden:
@@ -650,7 +649,6 @@ export const Sidebar = memo(function Sidebar({
       workspaceId,
       createWorkflow,
       hasEditRole,
-      editPausedReason,
       permissionConfig.hideIntegrationsTab,
       permissionConfig.hideCopilot,
       permissionConfig.hideFilesTab,
@@ -816,8 +814,7 @@ export const Sidebar = memo(function Sidebar({
   )
 
   const getCollapsedWorkflowRenameDisabledReason = (workflow: WorkflowMetadata) =>
-    editPausedReason ??
-    (isWorkflowEffectivelyLocked(workflow, folderMap) ? 'Unlock to rename' : undefined)
+    isWorkflowEffectivelyLocked(workflow, folderMap) ? 'Unlock to rename' : undefined
 
   const handleCollapsedWorkflowRename = useCallback(
     (workflow: { id: string; name: string }) => {
@@ -994,7 +991,6 @@ export const Sidebar = memo(function Sidebar({
   const workflowsPrimaryAction = {
     label: 'New workflow',
     onSelect: handleCreateWorkflow,
-    disabledReason: editPausedReason,
   }
 
   const handleOpenHelpFromMenu = () => setIsHelpModalOpen(true)
@@ -1073,7 +1069,7 @@ export const Sidebar = memo(function Sidebar({
       {
         id: 'add-workflow',
         handler: () => {
-          if (!canEdit || isCreatingWorkflow) return
+          if (!hasEditRole || isCreatingWorkflow) return
           handleCreateWorkflow()
         },
       },
@@ -1281,13 +1277,7 @@ export const Sidebar = memo(function Sidebar({
                         isCollapsed || !hasEditRole ? undefined : (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button
-                                aria-label='Add workflows'
-                                variant='quiet'
-                                size='icon-sm'
-                                disabled={Boolean(editPausedReason)}
-                                disabledReason={editPausedReason}
-                              >
+                              <Button aria-label='Add workflows' variant='quiet' size='icon-sm'>
                                 {isCreatingWorkflow || isImporting || isCreatingFolder ? (
                                   <Spinner />
                                 ) : (
@@ -1413,12 +1403,11 @@ export const Sidebar = memo(function Sidebar({
                               workflowId={workflowId}
                               regularWorkflows={regularWorkflows}
                               isLoading={isLoading}
-                              canReorder={canEdit}
+                              canReorder={hasEditRole}
                               scrollContainerRef={scrollContainerRef}
                               onCreateWorkflow={hasEditRole ? handleCreateWorkflow : undefined}
                               onCreateFolder={hasEditRole ? handleCreateFolder : undefined}
                               disableCreate={isCreatingWorkflow || isCreatingFolder}
-                              editPausedReason={editPausedReason}
                             />
                           )}
                         </div>
@@ -1567,7 +1556,6 @@ export const Sidebar = memo(function Sidebar({
                   isPinned={Boolean(chatMenuChat?.isPinned)}
                   showRename={hasEditRole && Boolean(chatMenuChat)}
                   showDelete={hasEditRole && chatActions.selectedCount > 0}
-                  editPausedReason={editPausedReason}
                   selectedCount={chatActions.selectedCount}
                 />
 
@@ -1611,7 +1599,6 @@ export const Sidebar = memo(function Sidebar({
         pageContext={searchModalPageContext}
         hasEditRole={hasEditRole}
         hasAdminRole={hasAdminRole}
-        editPausedReason={editPausedReason}
         onCreateWorkflow={handleCreateWorkflow}
         onCreateFolder={handleCreateFolder}
         onImportWorkflow={handleImportWorkflow}

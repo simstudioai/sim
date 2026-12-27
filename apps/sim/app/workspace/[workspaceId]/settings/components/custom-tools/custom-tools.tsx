@@ -37,13 +37,10 @@ const CustomToolDetail = dynamic(() => loadCustomToolDetail().then((m) => m.Cust
 export function CustomTools() {
   const params = useParams()
   const workspaceId = params.workspaceId as string
-  const workspacePermissions = useUserPermissionsContext()
-  const canEdit = canMutateWorkspaceSettingsSection('custom-tools', workspacePermissions)
-  const hasEditRole = canMutateWorkspaceSettingsSection(
+  const canEdit = canMutateWorkspaceSettingsSection(
     'custom-tools',
-    workspaceRoleCapabilities(workspacePermissions)
+    workspaceRoleCapabilities(useUserPermissionsContext())
   )
-  const { editPausedReason } = workspacePermissions
 
   const customTools = useCustomTools(workspaceId)
   const { isPending, isPlaceholderData, error } = customTools
@@ -75,14 +72,12 @@ export function CustomTools() {
 
   const showNoResults = searchTerm.trim() && filteredTools.length === 0 && tools.length > 0
 
-  const actions: SettingsAction[] = hasEditRole
+  const actions: SettingsAction[] = canEdit
     ? [
         {
           label: 'New tool',
           icon: Plus,
           variant: 'primary',
-          disabled: Boolean(editPausedReason),
-          disabledReason: editPausedReason,
           onSelect: subview.create,
           onPrefetch: () => void loadCustomToolDetail(),
         },

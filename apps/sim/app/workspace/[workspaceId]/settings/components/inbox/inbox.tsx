@@ -55,8 +55,6 @@ export function Inbox() {
     'inbox',
     workspaceRoleCapabilities(workspacePermissions)
   )
-  /** While the connection pauses editing the admin controls stay, disabled. */
-  const editPaused = Boolean(workspacePermissions.editPausedReason)
 
   if (isLoading) {
     return null
@@ -75,9 +73,7 @@ export function Inbox() {
       return (
         <SettingsPanel>
           {loadError}
-          <fieldset disabled={editPaused} className='contents'>
-            <InboxEnableToggle />
-          </fieldset>
+          <InboxEnableToggle />
         </SettingsPanel>
       )
     }
@@ -130,20 +126,14 @@ export function Inbox() {
     >
       {loadError}
       {canAdmin ? (
-        <fieldset disabled={editPaused} className='contents'>
-          <InboxEnableToggle />
-        </fieldset>
+        <InboxEnableToggle />
       ) : (
         !config?.enabled && <EmptyLine>Sim Mailer is off in this workspace</EmptyLine>
       )}
 
       {config?.enabled && (
         <>
-          {canAdmin && (
-            <fieldset disabled={editPaused} className='contents'>
-              <InboxSettingsTab />
-            </fieldset>
-          )}
+          {canAdmin && <InboxSettingsTab />}
           <InboxTaskList />
         </>
       )}

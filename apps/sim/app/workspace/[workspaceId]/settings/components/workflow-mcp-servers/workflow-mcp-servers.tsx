@@ -21,7 +21,6 @@ import {
   EmptyLine,
   focusRingOutsetClass,
   OverflowText,
-  Tooltip,
 } from '@sim/emcn'
 import { Check, Plus, Server } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -80,8 +79,6 @@ const SERVER_TABS = [
 
 interface ServerDetailViewProps {
   canManage: boolean
-  /** Why managing is paused (the connection is down): the commands stay, disabled with it. */
-  pausedReason?: string
   canChangeVisibility: boolean
   workspaceId: string
   serverId: string
@@ -105,7 +102,6 @@ const MCP_CLIENT_OPTIONS: { value: McpClientType; label: string }[] = [
 
 function ServerDetailView({
   canManage,
-  pausedReason,
   canChangeVisibility,
   workspaceId,
   serverId,
@@ -420,32 +416,26 @@ function ServerDetailView({
         actions={
           canManage
             ? [
-                editAction(handleOpenEditServer, {
-                  disabled: Boolean(pausedReason),
-                  disabledReason: pausedReason,
-                }),
+                editAction(handleOpenEditServer),
                 {
                   label: 'Add workflow',
                   icon: Plus,
                   variant: 'primary',
                   onSelect: () => setShowAddWorkflow(true),
-                  disabled: !canAddWorkflow || Boolean(pausedReason),
-                  disabledReason: pausedReason
-                    ? pausedReason
-                    : canAddWorkflow
-                      ? undefined
-                      : isLoadingWorkflows
-                        ? 'Workflows are loading'
-                        : deployedWorkflows.length > 0
-                          ? 'All deployed workflows have been added to this server'
-                          : 'Deploy a workflow first',
+                  disabled: !canAddWorkflow,
+                  disabledReason: canAddWorkflow
+                    ? undefined
+                    : isLoadingWorkflows
+                      ? 'Workflows are loading'
+                      : deployedWorkflows.length > 0
+                        ? 'All deployed workflows have been added to this server'
+                        : 'Deploy a workflow first',
                 },
                 ...(onDelete
                   ? [
                       deleteAction(onDelete, {
                         label: isDeleting ? 'Deleting…' : 'Delete',
-                        disabled: isDeleting || Boolean(pausedReason),
-                        disabledReason: pausedReason,
+                        disabled: isDeleting,
                       }),
                     ]
                   : []),
@@ -476,7 +466,6 @@ function ServerDetailView({
                   key={tool.id}
                   title={tool.toolName}
                   detail={tool.toolDescription || undefined}
-                  disabled={Boolean(pausedReason)}
                   onOpen={() => handleOpenToolEdit(tool)}
                   actions={
                     <SettingsRowActions
@@ -484,8 +473,7 @@ function ServerDetailView({
                       actions={[
                         deleteAction(() => setToolToDelete(tool), {
                           label: 'Remove',
-                          disabled: deleteToolMutation.isPending || Boolean(pausedReason),
-                          disabledReason: pausedReason,
+                          disabled: deleteToolMutation.isPending,
                         }),
                       ]}
                     />
@@ -574,26 +562,13 @@ function ServerDetailView({
                           {canManage && (
                             <>
                               , or{' '}
-                              <Tooltip.Root>
-                                <Tooltip.Trigger asChild>
-                                  <button
-                                    type='button'
-                                    aria-disabled={pausedReason ? true : undefined}
-                                    onClick={() => {
-                                      if (!pausedReason) setShowCreateApiKeyModal(true)
-                                    }}
-                                    className={cn(
-                                      'underline',
-                                      pausedReason
-                                        ? 'cursor-not-allowed text-[var(--text-muted)]'
-                                        : 'hover-hover:text-[var(--text-primary)]'
-                                    )}
-                                  >
-                                    create one now
-                                  </button>
-                                </Tooltip.Trigger>
-                                {pausedReason && <Tooltip.Content>{pausedReason}</Tooltip.Content>}
-                              </Tooltip.Root>
+                              <button
+                                type='button'
+                                onClick={() => setShowCreateApiKeyModal(true)}
+                                className='underline hover-hover:text-[var(--text-primary)]'
+                              >
+                                create one now
+                              </button>
                             </>
                           )}
                         </>
@@ -891,7 +866,6 @@ export function WorkflowMcpServers() {
     'workflow-mcp-servers',
     workspaceRoleCapabilities(workspacePermissions)
   )
-  const { editPausedReason } = workspacePermissions
 
   const serversQuery = useWorkflowMcpServers(workspaceId)
   const { isLoading, error } = serversQuery
@@ -977,8 +951,7 @@ export function WorkflowMcpServers() {
       <>
         <ServerDetailView
           canManage={canAdmin}
-          pausedReason={editPausedReason}
-          canChangeVisibility={workspacePermissions.canAdmin}
+          canChangeVisibility={workspacePermissions.hasAdminRole}
           workspaceId={workspaceId}
           serverId={selectedServerId}
           onBack={() => {
@@ -999,8 +972,6 @@ export function WorkflowMcpServers() {
           label: 'New server',
           icon: Plus,
           variant: 'primary',
-          disabled: Boolean(editPausedReason),
-          disabledReason: editPausedReason,
           onSelect: () => setShowAddModal(true),
         },
       ]
@@ -1046,7 +1017,7 @@ export function WorkflowMcpServers() {
           onOpenChange={setShowAddModal}
           workspaceId={workspaceId}
           workflowOptions={workflowOptions}
-          canChangeVisibility={workspacePermissions.canAdmin}
+          canChangeVisibility={workspacePermissions.hasAdminRole}
         />
       )}
     </>

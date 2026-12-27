@@ -36,8 +36,6 @@ interface EmptyAreaContextMenuProps {
    * Whether create folder is disabled
    */
   disableCreateFolder?: boolean
-  /** Set while the connection pauses editing: both items stay, disabled with this reason. */
-  editPausedReason?: string
 }
 
 /**
@@ -53,7 +51,6 @@ export function EmptyAreaContextMenu({
   onCreateFolder,
   disableCreateWorkflow = false,
   disableCreateFolder = false,
-  editPausedReason,
 }: EmptyAreaContextMenuProps) {
   return (
     <PositionedMenu
@@ -65,15 +62,13 @@ export function EmptyAreaContextMenu({
         {
           label: 'New workflow',
           icon: Plus,
-          disabled: Boolean(editPausedReason) || disableCreateWorkflow,
-          disabledReason: editPausedReason,
+          disabled: disableCreateWorkflow,
           onSelect: onCreateWorkflow,
         },
         {
           label: 'New folder',
           icon: FolderPlus,
-          disabled: Boolean(editPausedReason) || disableCreateFolder,
-          disabledReason: editPausedReason,
+          disabled: disableCreateFolder,
           onSelect: onCreateFolder,
         },
       ]}

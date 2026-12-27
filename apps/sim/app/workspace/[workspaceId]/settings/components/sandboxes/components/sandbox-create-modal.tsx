@@ -66,12 +66,10 @@ export function SandboxCreateModal({
   // Keyed off `open` so the list is not fetched by every mounted picker, only by
   // one the user actually opened. It shares the picker's cache entry either way.
   const { data } = useSandboxes(open ? workspaceId : undefined)
-  const permissions = useUserPermissionsContext()
   const canAdmin = canMutateWorkspaceSettingsSection(
     'sandboxes',
-    workspaceRoleCapabilities(permissions)
+    workspaceRoleCapabilities(useUserPermissionsContext())
   )
-  const { editPausedReason } = permissions
   // Assume entitled until the list answers — a flash of the upgrade copy on a
   // workspace that has it would be worse than a late, accurate one.
   const entitled = data?.entitled ?? true
@@ -227,8 +225,7 @@ export function SandboxCreateModal({
           primaryAction={{
             label: saving ? 'Creating…' : 'Create',
             onClick: () => void handleCreate(),
-            disabled: saving || draft.name.trim().length === 0 || Boolean(editPausedReason),
-            disabledReason: editPausedReason,
+            disabled: saving || draft.name.trim().length === 0,
           }}
         />
       )}

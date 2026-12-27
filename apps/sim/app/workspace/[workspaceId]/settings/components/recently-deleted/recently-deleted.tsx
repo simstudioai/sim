@@ -91,12 +91,10 @@ export function RecentlyDeleted() {
   const params = useParams()
   const router = useRouter()
   const workspaceId = params?.workspaceId as string
-  const workspacePermissions = useUserPermissionsContext()
   const canEdit = canMutateWorkspaceSettingsSection(
     'recently-deleted',
-    workspaceRoleCapabilities(workspacePermissions)
+    workspaceRoleCapabilities(useUserPermissionsContext())
   )
-  const { editPausedReason } = workspacePermissions
   const [{ tab: activeTab }, setRecentlyDeletedFilters] = useQueryStates(
     recentlyDeletedParsers,
     recentlyDeletedUrlKeys
@@ -284,7 +282,6 @@ export function RecentlyDeleted() {
       // so chat restore skips the workspace edit gate — mirroring that any member can delete
       // their own chats.
       canRestore={(resource) => resource.type === 'chat' || canEdit}
-      restorePausedReason={(resource) => (resource.type === 'chat' ? undefined : editPausedReason)}
       onRestore={handleRestore}
       onView={handleView}
     />

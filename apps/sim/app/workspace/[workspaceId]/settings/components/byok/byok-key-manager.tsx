@@ -69,8 +69,6 @@ export interface BYOKManagerCapabilities {
   add: boolean
   update: boolean
   delete: boolean
-  /** Why changes are paused (the connection is down): the commands stay, disabled with it. */
-  pausedReason?: string
 }
 
 interface BYOKKeyManagerProps {
@@ -182,8 +180,7 @@ export function BYOKKeyManager({
   const deleteMeta = providers.find((p) => p.id === deleteConfirm?.providerId)
   const managingMeta = providers.find((p) => p.id === managingProviderId) ?? null
   const isUpdatingExistingKey = !!editing?.keyId
-  const canSaveEditingKey =
-    (isUpdatingExistingKey ? capabilities.update : capabilities.add) && !capabilities.pausedReason
+  const canSaveEditingKey = isUpdatingExistingKey ? capabilities.update : capabilities.add
   const editingEndpoint = editingMeta?.baseUrlPlaceholder !== undefined
   const hasRequiredInput = editingEndpoint ? !!baseUrlInput.trim() : !!apiKeyInput.trim()
   const isDeletingLastKey =
@@ -289,8 +286,6 @@ export function BYOKKeyManager({
                   label: 'Add key',
                   icon: Plus,
                   primary: true,
-                  disabled: Boolean(capabilities.pausedReason),
-                  disabledReason: capabilities.pausedReason,
                   onSelect: () => openEditModal(provider.id),
                 },
               ]}
@@ -441,7 +436,7 @@ export function BYOKKeyManager({
         confirm={{
           label: 'Delete',
           onClick: handleDelete,
-          disabled: !capabilities.delete || Boolean(capabilities.pausedReason),
+          disabled: !capabilities.delete,
           pendingLabel: 'Deleting…',
         }}
       />

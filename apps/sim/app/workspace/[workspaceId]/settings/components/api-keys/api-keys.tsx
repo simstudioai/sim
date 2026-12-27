@@ -127,10 +127,6 @@ export function ApiKeys({ scope }: ApiKeysProps) {
           label: 'New API key',
           icon: Plus,
           variant: 'primary',
-          ...(isWorkspaceScope && {
-            disabled: Boolean(workspacePermissions.editPausedReason),
-            disabledReason: workspacePermissions.editPausedReason,
-          }),
           onSelect: () => setIsCreateDialogOpen(true),
         },
       ]
@@ -164,9 +160,6 @@ export function ApiKeys({ scope }: ApiKeysProps) {
               ...key,
               tags: apiKeyTags(key),
               canRevoke: !isWorkspaceScope || canManageWorkspaceKeys,
-              revokePausedReason: isWorkspaceScope
-                ? workspacePermissions.editPausedReason
-                : undefined,
             }))}
             onRevoke={revokeKey}
           />

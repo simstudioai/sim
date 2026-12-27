@@ -80,7 +80,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
   const createWorkflowMutation = useCreateWorkflow()
   const createWorkflowMutate = createWorkflowMutation.mutate
   const { mutateAsync: createFolder, isPending: isCreatingFolder } = useCreateFolder()
-  const { hasEditRole, hasAdminRole, editPausedReason } = useUserPermissionsContext()
+  const { hasEditRole, hasAdminRole } = useUserPermissionsContext()
   const selectedFolders = useFolderStore((state) => state.selectedFolders)
   const isSelected = selectedFolders.has(folder.id)
 
@@ -367,10 +367,10 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     (e: React.MouseEvent) => {
       e.preventDefault()
       e.stopPropagation()
-      if (effectiveLocked || !hasEditRole || editPausedReason) return
+      if (effectiveLocked || !hasEditRole) return
       handleStartEdit()
     },
-    [effectiveLocked, hasEditRole, editPausedReason, handleStartEdit]
+    [effectiveLocked, hasEditRole, handleStartEdit]
   )
 
   const handleFolderSelect = useCallback(
@@ -616,7 +616,6 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
               ? undefined
               : 'A workspace keeps at least one workflow'
         }
-        editPausedReason={editPausedReason}
         onToggleLock={handleToggleLock}
         showLock={hasAdminRole && !isMixedSelection && selectedFolders.size <= 1}
         disableLock={inheritedFolderLocked}

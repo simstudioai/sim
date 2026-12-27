@@ -72,7 +72,7 @@ export const WorkflowItem = memo(function WorkflowItem({
   } = useSidebarListContext()
   const selectedWorkflows = useFolderStore((state) => state.selectedWorkflows)
   const { mutate: updateWorkflow, mutateAsync: updateWorkflowAsync } = useUpdateWorkflow()
-  const { hasEditRole, hasAdminRole, editPausedReason } = useUserPermissionsContext()
+  const { hasEditRole, hasAdminRole } = useUserPermissionsContext()
   const isSelected = selectedWorkflows.has(workflow.id)
 
   const { data: foldersById = {} } = useFolderMap(workspaceId)
@@ -376,10 +376,10 @@ export const WorkflowItem = memo(function WorkflowItem({
     (e: React.MouseEvent) => {
       e.preventDefault()
       e.stopPropagation()
-      if (effectiveLocked || !hasEditRole || editPausedReason) return
+      if (effectiveLocked || !hasEditRole) return
       handleStartEdit()
     },
-    [handleStartEdit, effectiveLocked, hasEditRole, editPausedReason]
+    [handleStartEdit, effectiveLocked, hasEditRole]
   )
 
   const handleWorkflowSelect = useCallback(
@@ -503,7 +503,6 @@ export const WorkflowItem = memo(function WorkflowItem({
               ? undefined
               : 'A workspace keeps at least one workflow'
         }
-        editPausedReason={editPausedReason}
         onToggleLock={handleToggleLock}
         showLock={hasAdminRole && !isMixedSelection && selectedWorkflows.size <= 1}
         disableLock={inheritedFolderLocked}
