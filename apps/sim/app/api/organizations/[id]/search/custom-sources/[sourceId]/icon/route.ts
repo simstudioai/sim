@@ -6,7 +6,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { removeOrganizationCustomSourceIcon } from '@/ee/sim-search/application/custom-source-icon'
-import { customSourceOperations } from '@/ee/sim-search/application/custom-sources'
+import { customSourceOperations } from '@/ee/sim-search/application/custom-source-operations'
 
 export const DELETE = defineInternalJsonRoute({
   contract: removeCustomSourceIconContract,

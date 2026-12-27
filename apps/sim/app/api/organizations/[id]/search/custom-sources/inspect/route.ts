@@ -6,10 +6,8 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
-import {
-  customSourceOperations,
-  inspectOrganizationCustomSource,
-} from '@/ee/sim-search/application/custom-sources'
+import { customSourceOperations } from '@/ee/sim-search/application/custom-source-operations'
+import { inspectOrganizationCustomSource } from '@/ee/sim-search/application/custom-sources'
 
 export const POST = defineInternalJsonRoute({
   contract: inspectCustomSourceContract,

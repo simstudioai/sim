@@ -1,11 +1,13 @@
+import type { Principal } from '@sim/auth/principal'
 import { organizationMcpTool } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
+import { admitContent } from '@/lib/core/application/content-delivery'
 import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
-import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { evictReconfiguredMcpServers } from '@/lib/credential-groups/application/configure-organization-mcp'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
 import { createCustomMcpConnection, isSignInRefusal } from '@/lib/custom-mcp/connection'
+import { customSourceOperations } from '@/ee/sim-search/application/custom-source-operations'
 import {
   createCustomSource,
   type CustomSourceConnectionInput,
@@ -24,69 +26,6 @@ import {
   saveCustomSourceTools,
 } from '@/ee/sim-search/lib/custom-sources/tools'
 
-export const customSourceOperations = {
-  list: defineOrganizationOperation({
-    id: 'custom_search_sources.list',
-    minimumRole: 'member',
-    principalKinds: ['session'],
-    capability: 'integrations.manage',
-  }),
-  inspect: defineOrganizationOperation({
-    id: 'custom_search_sources.inspect',
-    minimumRole: 'admin',
-    principalKinds: ['session'],
-    capability: 'integrations.manage',
-  }),
-  create: defineOrganizationOperation({
-    id: 'custom_search_sources.create',
-    minimumRole: 'admin',
-    principalKinds: ['session'],
-    capability: 'integrations.manage',
-  }),
-  get: defineOrganizationOperation({
-    id: 'custom_search_sources.get',
-    minimumRole: 'admin',
-    principalKinds: ['session'],
-    capability: 'integrations.manage',
-  }),
-  update: defineOrganizationOperation({
-    id: 'custom_search_sources.update',
-    minimumRole: 'admin',
-    principalKinds: ['session'],
-    capability: 'integrations.manage',
-  }),
-  refreshTools: defineOrganizationOperation({
-    id: 'custom_search_sources.tools.refresh',
-    minimumRole: 'admin',
-    principalKinds: ['session'],
-    capability: 'integrations.manage',
-  }),
-  sortTools: defineOrganizationOperation({
-    id: 'custom_search_sources.tools.sort',
-    minimumRole: 'admin',
-    principalKinds: ['session'],
-    capability: 'integrations.manage',
-  }),
-  setIcon: defineOrganizationOperation({
-    id: 'custom_search_sources.set_icon',
-    minimumRole: 'admin',
-    principalKinds: ['session'],
-    capability: 'integrations.manage',
-  }),
-  setOn: defineOrganizationOperation({
-    id: 'custom_search_sources.set_on',
-    minimumRole: 'admin',
-    principalKinds: ['session'],
-    capability: 'integrations.manage',
-  }),
-  remove: defineOrganizationOperation({
-    id: 'custom_search_sources.remove',
-    minimumRole: 'admin',
-    principalKinds: ['session'],
-    capability: 'integrations.manage',
-  }),
-} as const
-
 interface OrganizationInput {
   organizationId: string
 }
@@ -94,6 +33,7 @@ interface SourceInput extends OrganizationInput {
   sourceId: string
 }
 interface Execution<I> {
+  principal: Principal
   input: I
   context: OrganizationMembershipContext
 }
@@ -121,6 +61,7 @@ export const listOrganizationCustomSources = defineOrganizationAccountsUseCase({
   },
 })
 
+// audit-exempt: asks the server how people sign in and changes nothing
 export const inspectOrganizationCustomSource = defineOrganizationAccountsUseCase({
   operation: customSourceOperations.inspect,
   execute: ({ input }: Execution<OrganizationInput & { url: string }>) =>
@@ -139,7 +80,9 @@ export const createOrganizationCustomSource = defineOrganizationAccountsUseCase(
 
 export const getOrganizationCustomSource = defineOrganizationAccountsUseCase({
   operation: customSourceOperations.get,
-  async execute({ input, context }: Execution<SourceInput>) {
+  async execute({ input, context, principal }: Execution<SourceInput>) {
+    /** What the server says about its tools carries no stored provenance. */
+    await admitContent(principal, [])
     const source = await loadCustomSource(context.organizationId, input.sourceId)
     const [tools, listed] = await Promise.all([
       listCustomSourceTools(source, context.userId),
@@ -170,7 +113,7 @@ export const updateOrganizationCustomSource = defineOrganizationAccountsUseCase(
   execute: ({
     input: { organizationId: _, sourceId, ...connection },
     context,
-  }: Execution<SourceInput & CustomSourceConnectionInput & { configVersion: number }>) =>
+  }: Execution<SourceInput & Partial<CustomSourceConnectionInput> & { configVersion: number }>) =>
     updateCustomSource(context.organizationId, context.userId, sourceId, connection),
   projectAudit: (source) =>
     auditCustomSource(

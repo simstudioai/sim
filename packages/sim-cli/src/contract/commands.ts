@@ -1548,6 +1548,143 @@ blocks you add from it.`,
       { header: 'link', path: 'citationUrl' },
     ],
   },
+  listSearchIntegrations: {
+    command: 'organizations search integrations list',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'integration', path: 'connectorType' },
+      { header: 'enabled', format: 'bool' },
+      { header: 'access', path: 'accessMode' },
+      { header: 'available', format: 'bool' },
+    ],
+  },
+  updateSearchIntegration: {
+    command: 'organizations search integrations update',
+    pathFlags: ORGANIZATION_FLAG,
+    confirm: 'This changes what everyone in the organization can search.',
+  },
+  listCustomSearchSources: {
+    command: 'organizations search custom-sources list',
+    pathFlags: ORGANIZATION_FLAG,
+    columns: [
+      { header: 'id' },
+      { header: 'name' },
+      { header: 'status' },
+      { header: 'account', path: 'account.status' },
+    ],
+  },
+  inspectCustomSearchSource: {
+    command: 'organizations search custom-sources inspect',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  createCustomSearchSource: {
+    command: 'organizations search custom-sources create',
+    pathFlags: ORGANIZATION_FLAG,
+    flags: {
+      oauthClientSecret: {
+        textSource: true,
+        describe: 'OAuth client secret (or @file, @- for stdin)',
+      },
+      headers: {
+        json: true,
+        describe: 'Extra headers, as [{"name":"...","value":"..."}]',
+      },
+    },
+  },
+  getCustomSearchSource: {
+    command: 'organizations search custom-sources get',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  updateCustomSearchSource: {
+    command: 'organizations search custom-sources update',
+    pathFlags: ORGANIZATION_FLAG,
+    flags: {
+      oauthClientId: { nullable: true },
+      oauthClientSecret: {
+        textSource: true,
+        nullable: true,
+        describe: 'OAuth client secret (or @file, @- for stdin)',
+      },
+      headers: {
+        json: true,
+        describe: 'Extra headers, as [{"name":"...","value":"..."}]',
+      },
+    },
+    confirm: 'Any change besides the name disconnects everyone from the source.',
+  },
+  deleteCustomSearchSource: {
+    command: 'organizations search custom-sources delete',
+    pathFlags: ORGANIZATION_FLAG,
+    confirm: 'This removes the source and disconnects everyone from it.',
+  },
+  enableCustomSearchSource: {
+    command: 'organizations search custom-sources enable',
+    pathFlags: ORGANIZATION_FLAG,
+    confirm: 'This lets everyone in the organization use the source.',
+  },
+  disableCustomSearchSource: {
+    command: 'organizations search custom-sources disable',
+    pathFlags: ORGANIZATION_FLAG,
+    confirm: 'This stops everyone in the organization from using the source.',
+  },
+  describeCustomSearchSourceTools: {
+    command: 'organizations search custom-sources tools list',
+    pathFlags: ORGANIZATION_FLAG,
+    flags: {
+      names: {
+        name: 'tool',
+        list: true,
+        describe: 'Tool to show with its inputs (repeatable). Omit to list every read tool',
+      },
+    },
+  },
+  refreshCustomSearchSourceTools: {
+    command: 'organizations search custom-sources tools refresh',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  updateCustomSearchSourceTools: {
+    command: 'organizations search custom-sources tools update',
+    pathFlags: ORGANIZATION_FLAG,
+    flags: {
+      tools: {
+        json: true,
+        describe:
+          'Marks, as [{"name":"...","effect":"read","version":"..."}]. Use effect null to turn a tool off',
+      },
+    },
+    confirm: 'This changes which tools everyone in the organization can use.',
+  },
+  callCustomSearchSourceTool: {
+    command: 'organizations search custom-sources tools call',
+    pathFlags: ORGANIZATION_FLAG,
+    flags: { arguments: { json: true } },
+  },
+  getCustomSearchSourceSetup: {
+    command: 'organizations search custom-sources setup get',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  tryCustomSearchSourceSetup: {
+    command: 'organizations search custom-sources setup try',
+    pathFlags: ORGANIZATION_FLAG,
+    flags: {
+      setup: { json: true },
+      queries: { name: 'query', list: true, describe: 'Words to try (repeatable, up to 3)' },
+    },
+  },
+  saveCustomSearchSourceSetup: {
+    command: 'organizations search custom-sources setup save',
+    pathFlags: ORGANIZATION_FLAG,
+    flags: {
+      setup: { json: true },
+      queries: { name: 'query', list: true, describe: 'Words to try (repeatable, up to 3)' },
+    },
+    confirm: 'This replaces how everyone in the organization searches the source.',
+  },
+  deleteCustomSearchSourceSetup: {
+    command: 'organizations search custom-sources setup delete',
+    pathFlags: ORGANIZATION_FLAG,
+    confirm: 'This stops Search from using the source.',
+  },
   prepareSearchSources: {
     command: 'organizations search sources prepare',
     pathFlags: ORGANIZATION_FLAG,

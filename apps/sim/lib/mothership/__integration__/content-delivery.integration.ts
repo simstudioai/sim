@@ -194,12 +194,21 @@ async function bodyText(response: Response): Promise<string> {
   return lines.join('\n')
 }
 
+const CUSTOM_SOURCE_PATH = '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]'
+const CUSTOM_SOURCE_PROOF =
+  'ee/sim-search/application/custom-sources.integration.ts (by API key, CLI and chat)'
+
 /**
  * Routes Chat may call whose content is not driven through a transport here, each with the
  * test that proves its gate instead. Running a workflow needs a deployed workflow and an executor;
  * the inline file bytes it returns are withheld by the same helper the run read uses, proven here.
  */
 const PROVEN_ELSEWHERE: Record<string, string> = {
+  [`GET ${CUSTOM_SOURCE_PATH}`]: CUSTOM_SOURCE_PROOF,
+  [`POST ${CUSTOM_SOURCE_PATH}/tools/describe`]: CUSTOM_SOURCE_PROOF,
+  [`POST ${CUSTOM_SOURCE_PATH}/tools/call`]: CUSTOM_SOURCE_PROOF,
+  [`POST ${CUSTOM_SOURCE_PATH}/setup/try`]: CUSTOM_SOURCE_PROOF,
+  [`PUT ${CUSTOM_SOURCE_PATH}/setup`]: CUSTOM_SOURCE_PROOF,
   'POST /api/v2/workflows/[workflowId]/execute':
     'lib/workflows/application/admit-run-files.test.ts (withholdUnadmittedInlineFiles)',
   'POST /api/v2/workflows/[workflowId]/runs/[runId]/resume':

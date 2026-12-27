@@ -1,5 +1,7 @@
 import { countWithheldContent } from '@/lib/core/application'
+import { cliOrganizationSearchCommand } from '@/lib/mothership/agent-cli/approval'
 import { executeFileCopyCliRequest } from '@/lib/mothership/agent-cli/file-copy'
+import { executeOrganizationSearchCliRequest } from '@/lib/mothership/agent-cli/organization-search'
 import { executeAgentCliService } from '@/lib/mothership/agent-cli/services'
 import { executeWorkspaceCliRequest } from '@/lib/mothership/agent-cli/workspace'
 import { withRunCallerScopes } from '@/lib/mothership/auth/run-authority'
@@ -58,5 +60,9 @@ async function executeUncountedAgentCliRequest(
   ) {
     return executeAgentCliService(request, context)
   }
+  const organizationId = context.chatOrganizationId ?? context.organizationId
+  const search = organizationId ? cliOrganizationSearchCommand(request) : undefined
+  if (organizationId && search)
+    return executeOrganizationSearchCliRequest(request, context, { organizationId, ...search })
   return executeWorkspaceCliRequest(request, context)
 }

@@ -100,6 +100,31 @@
     "operation": "knowledge.search"
   },
   {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]",
+    "operation": "custom_search_sources.get"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup",
+    "operation": "custom_search_sources.search.save"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup/try",
+    "operation": "custom_search_sources.search.try"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/call",
+    "operation": "custom_search_sources.search.call_tool"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/describe",
+    "operation": "custom_search_sources.search.describe_tools"
+  },
+  {
     "method": "POST",
     "path": "/api/v2/tables/[tableId]/query",
     "operation": "tables.rows.query"

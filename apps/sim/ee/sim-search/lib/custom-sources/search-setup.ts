@@ -15,6 +15,7 @@ import {
   ORDINARY_QUERY,
   readCustomSource,
   runCustomSearchStep,
+  withoutAccessLinks,
 } from '@/lib/custom-mcp/search-engine'
 import { fillTemplate, isKnownFormat, placeholders } from '@/lib/custom-mcp/search-template'
 import type { DbTransaction } from '@/lib/db/types'
@@ -172,7 +173,7 @@ export function checkSearchSetup(
 /** A failure with the server's own words, which only an admin setting Search up is shown. */
 export function withServerWords({ message, providerMessages }: NativeSearchError): string {
   const said = providerMessages.filter(Boolean).join(' ')
-  return said ? `${message} The server said: ${said}` : message
+  return said ? `${message} The server said: ${withoutAccessLinks(said)}` : message
 }
 
 /** A timeout, a limit or an expired sign-in says nothing about the setup itself. */

@@ -10,8 +10,8 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
+import { customSourceOperations } from '@/ee/sim-search/application/custom-source-operations'
 import {
-  customSourceOperations,
   getOrganizationCustomSource,
   removeOrganizationCustomSource,
   updateOrganizationCustomSource,

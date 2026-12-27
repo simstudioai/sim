@@ -45,6 +45,8 @@ const MAX_REFERENCE_CHARACTERS = 1000
 const MAX_CURSOR_BYTES = 2048
 const SERVER_MESSAGE_CHARACTERS = 1000
 const SIGNATURE_PARAMETER = /(^|[_-])(signature|sig)$/i
+/** A user name, password or token written before the host, as in `https://token@host`. */
+const SIGN_IN_BEFORE_HOST = /^[^/]*\/\/[^/?#]*@/
 /** Runs to where the next link starts, since brackets and quotes can be part of a link. */
 const LINK_IN_TEXT = /https?:\/\/(?:(?!https?:\/\/)[^\s"<>\\])+/gi
 
@@ -80,6 +82,7 @@ function openingFields({ read }: CustomSearchRecordType): string[] {
  * some apps keep their route.
  */
 function carriesAccess(link: string): boolean {
+  if (SIGN_IN_BEFORE_HOST.test(link)) return true
   const [, ...parts] = link.replaceAll('&amp;', '&').split(/[?#]/)
   return [...new URLSearchParams(parts.join('&'))].some(
     ([name, value]) => value && (isSensitiveKey(name) || SIGNATURE_PARAMETER.test(name))
@@ -97,7 +100,7 @@ function allowedLink(url: string | undefined, hosts: readonly string[]): string 
 }
 
 /** Takes out links that let anyone who holds them in, which some servers put in a record's text. */
-function withoutAccessLinks(text: string): string {
+export function withoutAccessLinks(text: string): string {
   return text.replace(LINK_IN_TEXT, (link) => {
     if (!carriesAccess(link)) return link
     const [after = ''] = /[)\]'.,;]*$/.exec(link) ?? []
@@ -382,7 +385,7 @@ export async function searchCustomSource(input: {
 }
 
 /** Leaves out fields the source left blank, which can be most of a record. */
-function withoutBlanks(value: unknown): unknown {
+export function withoutBlanks(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutBlanks)
   if (!isRecordLike(value)) return value
   return Object.fromEntries(

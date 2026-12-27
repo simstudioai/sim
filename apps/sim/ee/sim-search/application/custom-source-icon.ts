@@ -10,10 +10,8 @@ import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/appli
 import { organizationLogoUploadResult } from '@/lib/uploads/contexts/organization-logo/application'
 import { assertSearchSourceIconBinding } from '@/lib/uploads/contexts/search-source-icon/binding'
 import { createUploadSession, type UploadSessionRecord } from '@/lib/uploads/upload-session/service'
-import {
-  auditCustomSource,
-  customSourceOperations,
-} from '@/ee/sim-search/application/custom-sources'
+import { customSourceOperations } from '@/ee/sim-search/application/custom-source-operations'
+import { auditCustomSource } from '@/ee/sim-search/application/custom-sources'
 import { loadCustomSource, withLockedCustomSource } from '@/ee/sim-search/lib/custom-sources/store'
 
 interface SourceInput {

@@ -117,6 +117,7 @@ export function defineOrganizationAccountsUseCase<
 }): OperationUseCase<O, I, R> {
   return {
     operation: definition.operation,
+    delegationAudience: definition.operation.delegationAudience,
     async execute({ principal, input, request }) {
       const context = await authorizeOrganizationOperation(principal, definition.operation, input)
       if (

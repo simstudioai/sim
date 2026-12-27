@@ -439,6 +439,25 @@ describe('runGatedToolExecution', () => {
     expect(toolCallNeedsApproval('terminal', context, {}, false, { operation: 'run' })).toBe(false)
   })
 
+  it('asks about an organization Search change again, whatever was remembered', async () => {
+    const context = makeContext()
+    const name = 'cli_organizations_search_custom_sources_setup_save'
+    waitForToolPermissionDecision.mockResolvedValue({
+      toolCallId: 'call-1',
+      decision: 'always_allow',
+    })
+
+    await gate(
+      context,
+      { ...makeToolCall(), name },
+      () => Promise.resolve({ status: 'success' }),
+      []
+    )
+    expect(context.toolPermissions.autoAllowed.size).toBe(0)
+    context.toolPermissions.autoAllowed.add(name)
+    expect(toolCallNeedsApproval(name, context, {}, false)).toBe(true)
+  })
+
   it('cancels rather than runs when the prompt is never answered', async () => {
     const context = makeContext()
     const toolCall = makeToolCall()

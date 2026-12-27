@@ -93,7 +93,10 @@ function toTypeScript(schema: JsonSchema, indent: number, refs?: Map<string, str
         const value = isRecordLike(schema.additionalProperties)
           ? toTypeScript(schema.additionalProperties, indent, refs)
           : 'unknown'
-        return `Record<string, ${value}>`
+        // A type alias may refer to itself through an index signature, but not through `Record`.
+        return isRecordLike(schema.additionalProperties) && schema.additionalProperties.$ref
+          ? `{ [key: string]: ${value} }`
+          : `Record<string, ${value}>`
       }
 
       const types: string[] = []

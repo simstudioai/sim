@@ -6,7 +6,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { db } from '@sim/db'
 import {
+  apiKey,
   assistantToolPermission,
+  copilotChats,
   credential,
   credentialGroupEnrollment,
   mcpServerOauth,
@@ -24,9 +26,12 @@ import { createSessionPrincipal } from '@sim/testing/factories/principal.factory
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
+import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { hashApiKey } from '@/lib/api-key/crypto'
 import type { CustomSearchSetup } from '@/lib/api/contracts/custom-search-setup'
+import { dispatchInProcessV2Request } from '@/lib/api/server/routes/in-process-transport'
 import { closeRedisConnection } from '@/lib/core/config/redis'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { revokeOrganizationAccountEnrollment } from '@/lib/credential-groups/application/organization-account-management'
@@ -44,6 +49,8 @@ import { customMcpOutboxHandlers } from '@/lib/custom-mcp/disconnect'
 import { CUSTOM_MCP_DISCONNECT_EVENT } from '@/lib/custom-mcp/disconnect-event'
 import { openCustomMcpSearchSession } from '@/lib/custom-mcp/search-session'
 import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
+import { runCli } from '@/lib/mothership/agent-cli/run-cli'
+import { executeSimCli } from '@/lib/mothership/tools/handlers/sim-cli'
 import { cleanupExpiredUploadSessions } from '@/lib/uploads/upload-session/service'
 import { connectPersonalSearchIntegration } from '@/ee/sim-search/application/connect-personal-search-integration'
 import {
@@ -1122,7 +1129,7 @@ describe('setting up Search', () => {
     const source = await ready()
     await connect(ids.person, source.serverId)
     const signed = 'Expires=1&Signature=letmein'
-    const notes = `Net 30 terms, https://example.com/e-signature?page=2, [call](https://cdn.example.com/a.mp3?${signed}) and [plain](https://example.com)[copy](https://cdn.example.com/O'Brien(1).pdf?${signed})`
+    const notes = `Net 30 terms, https://example.com/e-signature?page=2, [call](https://cdn.example.com/a.mp3?${signed}) https://user:letmein@files.example.com/a.pdf, https://example.com/@team and [plain](https://example.com)[copy](https://cdn.example.com/O'Brien(1).pdf?${signed})`
     answer = ({ name }) => {
       const vendor = { ...VENDORS[0], notes }
       const found = name === 'list_vendors' ? { vendors: [vendor] } : vendor
@@ -1133,6 +1140,7 @@ describe('setting up Search', () => {
     if (!first) throw new Error('Nothing found')
     const text = JSON.stringify(await open(ids.person, first.documentId))
     expect(text).toContain('https://example.com/e-signature?page=2, [call]([private link removed])')
+    expect(text).toContain('https://example.com/@team')
     expect(text).not.toContain('letmein')
   })
 
@@ -1208,7 +1216,14 @@ describe('setting up Search', () => {
         .from(organizationMcpSource)
         .where(eq(organizationMcpSource.id, sourceId))
         .for('update')
-      await tx.delete(organizationMcpTool).where(eq(organizationMcpTool.name, 'get_vendor'))
+      await tx
+        .delete(organizationMcpTool)
+        .where(
+          and(
+            eq(organizationMcpTool.sourceId, sourceId),
+            eq(organizationMcpTool.name, 'get_vendor')
+          )
+        )
       locked()
       /** Long enough for the trial to pass on the old decisions and wait for this transaction. */
       await sleep(1000)
@@ -1252,12 +1267,17 @@ describe('setting up Search', () => {
   it('reports an error a server sends beside an empty list, instead of finding nothing', async () => {
     const { sourceId } = await ready()
     answer = () => ({
-      content: [{ type: 'text', text: '{"vendors":[],"error":"Quota used up"}' }],
+      content: [
+        {
+          type: 'text',
+          text: '{"vendors":[],"error":"Quota used up, see https://example.com/quota?token=letmein"}',
+        },
+      ],
     })
     const { recordTypes } = await attempt(sourceId, SETUP)
     expect(recordTypes[0]?.searches[0]).toMatchObject({
       status: 'failed',
-      message: expect.stringContaining('Quota used up'),
+      message: expect.stringContaining('Quota used up, see [private link removed]'),
     })
   })
 
@@ -1567,5 +1587,321 @@ describe('setting up Search', () => {
     })
     expect((await find(ids.owner)).results).toEqual([])
     await expect(state(sourceId)).resolves.toMatchObject({ state: 'none', revision: 2 })
+  })
+
+  describe('by API key, CLI and chat', () => {
+    const KEY = `sk-sim-fixture-${generateId()}`
+    const flags = (argv: string[], organizationId = ids.organization) => [
+      '--output',
+      'json',
+      ...argv,
+      '--organization',
+      organizationId,
+    ]
+    const search = (...argv: string[]) => ['organizations', 'search', ...argv]
+    const custom = (...argv: string[]) => search('custom-sources', ...argv)
+
+    /** Runs the real command against the real routes, with a key of the given person. */
+    async function cli(argv: string[], userId = ids.owner) {
+      const key = `${KEY}-${userId}`
+      await db
+        .insert(apiKey)
+        .values({
+          id: generateId(),
+          userId,
+          name: 'fixture',
+          key,
+          keyHash: hashApiKey(key),
+          type: 'personal',
+        })
+        .onConflictDoNothing()
+      const transport: typeof fetch = async (request, init) => {
+        const sent = new NextRequest(new Request(request, init))
+        sent.headers.set('x-forwarded-for', '127.0.0.1')
+        return (await dispatchInProcessV2Request(sent)) ?? new Response(null, { status: 404 })
+      }
+      return runCli(
+        flags(argv),
+        { endpoint: 'http://localhost:3000', apiKey: key, transport },
+        null
+      )
+    }
+    const done = async (argv: string[]) => {
+      const { exitCode, stdout, stderr } = await cli(argv)
+      expect(exitCode, stderr).toBe(0)
+      return JSON.parse(stdout)
+    }
+
+    /** Runs a command as Mothership does in the owner's organization chat. */
+    async function chat(
+      argv: string[],
+      { asks = true, organizationId = ids.organization, owner = ids.owner } = {}
+    ) {
+      const chatId = generateId()
+      await db.insert(copilotChats).values({
+        id: chatId,
+        userId: owner,
+        organizationId: ids.organization,
+        type: 'mothership',
+        config: { conversationMode: 'agent' },
+      })
+      return executeSimCli(
+        { request: { invocation: { kind: 'cli', argv: flags(argv, organizationId) } } },
+        {
+          userId: ids.owner,
+          workflowId: '',
+          organizationId: ids.organization,
+          chatId,
+          copilotToolExecution: true,
+          toolApprovalsEnabled: asks,
+          secretActorUserId: ids.owner,
+          resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry([]),
+        }
+      )
+    }
+
+    it('takes a source from its address to results people find', async () => {
+      const found = await done(custom('inspect', '--url', `${origin}/mcp`))
+      expect(found).toMatchObject({ authorizationServer: `${origin}/login`, requiresClient: false })
+      const added = await done(
+        custom(
+          'create',
+          '--name',
+          'Contracts',
+          '--url',
+          found.url,
+          '--authorization-server',
+          found.authorizationServer,
+          '--headers',
+          JSON.stringify([{ name: 'X-Tenant', value: 'tenant-secret' }]),
+          '--oauth-client-id',
+          'admin-client',
+          '--oauth-client-secret',
+          'client-secret'
+        )
+      )
+      expect(added.webUrl).toContain(`/settings/integrations/custom/${added.id}`)
+      const unconnected = await cli(custom('tools', 'refresh', added.id))
+      expect(unconnected.stderr).toContain('Connect your own account to this source first')
+
+      const [row] = await db
+        .select({ serverId: organizationMcpSource.mcpServerId })
+        .from(organizationMcpSource)
+        .where(eq(organizationMcpSource.id, added.id))
+      await connect(ids.owner, row?.serverId ?? '')
+      const detail = await done(custom('get', added.id))
+      const marks = detail.tools.map(
+        (tool: { name: string; version: string; suggestedEffect: string }) => ({
+          name: tool.name,
+          version: tool.version,
+          effect: tool.suggestedEffect,
+        })
+      )
+      await done(custom('tools', 'update', added.id, '--tools', JSON.stringify(marks), '--yes'))
+
+      const listed = await done(custom('tools', 'list', added.id))
+      expect(listed.tools.map(({ name }: { name: string }) => name).sort()).toEqual([
+        'get_vendor',
+        'list_vendors',
+      ])
+      const described = await done(custom('tools', 'list', added.id, '--tool', 'list_vendors'))
+      expect(described.tools).toMatchObject([{ inputSchema: { required: ['name'] } }])
+      const called = await done(
+        custom(
+          'tools',
+          'call',
+          added.id,
+          '--tool',
+          'list_vendors',
+          '--arguments',
+          '{"name":"acme"}'
+        )
+      )
+      expect(JSON.parse(called.result).vendors).toHaveLength(2)
+
+      const setup = ['--setup', JSON.stringify(SETUP), '--query', 'acme']
+      const trial = await done(custom('setup', 'try', added.id, ...setup))
+      expect(trial.passes).toBe(true)
+      const before = await done(custom('setup', 'get', added.id))
+      expect(before).toMatchObject({ state: 'none', revision: 0 })
+      const saved = await done(
+        custom('setup', 'save', added.id, ...setup, '--expected-revision', '0', '--yes')
+      )
+      expect(saved).toMatchObject({ saved: true, revision: 1 })
+      await done(custom('enable', added.id, '--yes'))
+      expect((await find(ids.owner)).results).toHaveLength(2)
+
+      for (const argv of [custom('list'), custom('get', added.id)]) {
+        const shown = JSON.stringify(await done(argv))
+        expect(shown).toContain('"status":"on"')
+        expect(shown).not.toMatch(/tenant-secret|client-secret/)
+      }
+    })
+
+    it('changes only what it was given, and keeps the secrets', async () => {
+      const { sourceId, serverId } = await ready()
+      await save(sourceId)
+      const current = await done(custom('get', sourceId))
+      const version = ['--config-version', String(current.configVersion)]
+      const renamed = await done(
+        custom('update', sourceId, '--name', 'Suppliers', ...version, '--yes')
+      )
+      expect(renamed).toMatchObject({ reconnect: false })
+      await expect(read(sourceId)).resolves.toMatchObject({
+        name: 'Suppliers',
+        url: `${origin}/mcp`,
+        headerNames: ['X-Tenant'],
+        oauthClientId: 'admin-client',
+        hasOauthClientSecret: true,
+      })
+      received = []
+      expect((await find(ids.owner)).results).toHaveLength(2)
+      expect(toolCalls().every(({ tenant }) => tenant === 'tenant-secret')).toBe(true)
+
+      await done(custom('update', sourceId, '--headers', '[]', ...version, '--yes'))
+      received = []
+      await connect(ids.admin, serverId)
+      expect((await read(sourceId)).headerNames).toEqual([])
+      expect(requestsTo('/mcp').some(({ tenant }) => tenant)).toBe(false)
+
+      const { configVersion } = await read(sourceId)
+      const cleared = ['--oauth-client-id', 'null', '--config-version', String(configVersion)]
+      await done(custom('update', sourceId, ...cleared, '--yes'))
+      await expect(read(sourceId)).resolves.toMatchObject({
+        oauthClientId: null,
+        hasOauthClientSecret: false,
+      })
+    })
+
+    it('lists tools without saving them, and names one it cannot show', async () => {
+      const { sourceId, serverId } = await ready()
+      const saved = () =>
+        db
+          .select({ refreshedAt: credential.mcpToolsRefreshedAt })
+          .from(credential)
+          .where(eq(credential.mcpServerId, serverId))
+      const before = await saved()
+      await done(custom('tools', 'list', sourceId))
+      expect(await saved()).toEqual(before)
+      const missing = await cli(custom('tools', 'list', sourceId, '--tool', 'delete_vendor'))
+      expect(missing.stderr).toContain('delete_vendor')
+    })
+
+    it('refuses a member’s key every admin command, and shows members only what is on', async () => {
+      const { sourceId } = await create()
+      const before = await read(sourceId)
+      for (const argv of [
+        custom('get', sourceId),
+        custom('inspect', '--url', `${origin}/mcp`),
+        custom('delete', sourceId, '--yes'),
+        custom('enable', sourceId, '--yes'),
+        custom('tools', 'list', sourceId),
+        custom('tools', 'call', sourceId, '--tool', 'list_vendors'),
+        custom('setup', 'get', sourceId),
+        search('integrations', 'update', 'notion', '--enabled', 'true', '--yes'),
+      ]) {
+        const { exitCode, stderr } = await cli(argv, ids.person)
+        expect(exitCode, argv.join(' ')).not.toBe(0)
+        expect(stderr).toMatch(/admin|permission|forbidden|not allowed/i)
+      }
+      expect(await read(sourceId)).toEqual(before)
+      expect(JSON.parse((await cli(custom('list'), ids.person)).stdout)).toEqual([])
+    })
+
+    it('lets an organization chat read, and change only when it can ask', async () => {
+      const { sourceId } = await ready()
+      const setup = ['--setup', JSON.stringify(SETUP), '--query', 'acme']
+      const revision = ['--expected-revision', '0', '--yes']
+      for (const argv of [
+        custom('get', sourceId),
+        custom('tools', 'call', sourceId, '--tool', 'get_vendor', '--arguments', '{"guid":"v-1"}'),
+        custom('setup', 'try', sourceId, ...setup),
+        search('integrations', 'list'),
+      ])
+        await expect(chat(argv, { asks: false }), argv.join(' ')).resolves.toMatchObject({
+          success: true,
+        })
+
+      const saving = custom('setup', 'save', sourceId, ...setup, ...revision)
+      for (const argv of [
+        saving,
+        custom('disable', sourceId, '--yes'),
+        custom('delete', sourceId, '--yes'),
+        search('integrations', 'update', 'notion', '--enabled', 'true', '--yes'),
+      ])
+        await expect(chat(argv, { asks: false }), argv.join(' ')).resolves.toMatchObject({
+          success: false,
+          error: expect.stringContaining('a person must approve it'),
+        })
+      const prepare = ['--connector-type', 'notion', '--access-mode', 'members']
+      await expect(chat(search('sources', 'prepare', ...prepare))).resolves.toMatchObject({
+        success: false,
+        error: expect.stringContaining('workspace ID'),
+      })
+      const file = custom('setup', 'save', sourceId, '--setup', '@setup.json', '--query', 'acme')
+      await expect(chat([...file, ...revision])).resolves.toMatchObject({
+        success: false,
+        error: expect.stringContaining('instead of passing a file'),
+      })
+      await expect(state(sourceId)).resolves.toMatchObject({ state: 'none' })
+      await expect(read(sourceId)).resolves.toMatchObject({ status: 'on' })
+
+      await expect(chat(saving)).resolves.toMatchObject({ success: true })
+      expect((await find(ids.owner)).results).toHaveLength(2)
+    })
+
+    it('keeps a chat to its own organization and its own person', async () => {
+      const { sourceId } = await create()
+      const elsewhereId = generateId()
+      await db
+        .insert(organization)
+        .values({ id: elsewhereId, name: 'Other fixture', slug: elsewhereId })
+      try {
+        await expect(chat(custom('list'), { organizationId: elsewhereId })).resolves.toMatchObject({
+          success: false,
+          error: expect.stringContaining('Organization not found'),
+        })
+        await expect(chat(custom('get', sourceId), { owner: ids.admin })).resolves.toMatchObject({
+          success: false,
+        })
+        const usage = await chat(custom('create', '--name', 'Contracts'))
+        expect(usage).toMatchObject({ success: false })
+        expect(usage.error).toContain('--url')
+      } finally {
+        await db.delete(organization).where(eq(organization.id, elsewhereId))
+      }
+    })
+
+    it('lists and turns off a built-in integration', async () => {
+      const enabled = async () => {
+        const data = await done(search('integrations', 'list'))
+        return data.find((entry: { connectorType: string }) => entry.connectorType === 'gitlab')
+      }
+      await expect(enabled()).resolves.toMatchObject({
+        enabled: false,
+        accessMode: 'service_account',
+      })
+      await done(search('integrations', 'update', 'gitlab', '--enabled', 'true', '--yes'))
+      await expect(enabled()).resolves.toMatchObject({ enabled: true, serviceAccountReady: false })
+      await done(search('integrations', 'update', 'gitlab', '--enabled', 'false', '--yes'))
+      await expect(enabled()).resolves.toMatchObject({ enabled: false })
+      const refused = await cli(
+        search(
+          'integrations',
+          'update',
+          'gitlab',
+          '--enabled',
+          'true',
+          '--access-mode',
+          'member',
+          '--yes'
+        )
+      )
+      expect(refused.exitCode).not.toBe(0)
+      await expect(enabled()).resolves.toMatchObject({ enabled: false })
+      const service = ['--enabled', 'false', '--access-mode', 'service_account', '--yes']
+      const sourceless = await cli(search('integrations', 'update', 'google_drive', ...service))
+      expect(sourceless.stderr).toContain('Pass --source-id')
+    })
   })
 })

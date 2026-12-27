@@ -2113,6 +2113,34 @@ export type BulkUpdateTableRowsResponse = {
   data: BulkUpdateTableRowsResponseRef0
 }
 
+/** `POST /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/call` */
+export type CallCustomSearchSourceToolParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type CallCustomSearchSourceToolQuery = Record<string, never>
+
+type CallCustomSearchSourceToolBodyRef0 =
+  | string
+  | number
+  | boolean
+  | null
+  | Array<CallCustomSearchSourceToolBodyRef0>
+  | { [key: string]: CallCustomSearchSourceToolBodyRef0 }
+
+export type CallCustomSearchSourceToolBody = {
+  tool: string
+  arguments?: { [key: string]: CallCustomSearchSourceToolBodyRef0 }
+}
+
+export type CallCustomSearchSourceToolResponse = {
+  data: {
+    result: string
+    truncated: boolean
+  }
+}
+
 /** `DELETE /api/v2/knowledge/imports/[importId]` */
 export type CancelKnowledgeImportParams = {
   importId: string
@@ -3405,6 +3433,33 @@ type CreateCredentialWorkloadIdentitySubjectResponseRef0 = {
 
 export type CreateCredentialWorkloadIdentitySubjectResponse = {
   data: CreateCredentialWorkloadIdentitySubjectResponseRef0
+}
+
+/** `POST /api/v2/organizations/[organizationId]/search/custom-sources` */
+export type CreateCustomSearchSourceParams = {
+  organizationId: string
+}
+
+export type CreateCustomSearchSourceQuery = Record<string, never>
+
+export type CreateCustomSearchSourceBody = {
+  name: string
+  url: string
+  authorizationServer: string
+  headers?: Array<{
+    name: string
+    value: string | null
+  }>
+  oauthClientId?: string | null
+  oauthClientSecret?: string | null
+}
+
+export type CreateCustomSearchSourceResponse = {
+  data: {
+    id: string
+    name: string
+    webUrl: string
+  }
 }
 
 /** `POST /api/v2/custom-tools` */
@@ -5438,7 +5493,7 @@ type CreateTableRowsResponseRef2 = {
 type CreateTableRowsResponseRef3 = {
   id: string
   data: CreateTableRowsResponseRef1
-  runState?: Record<string, CreateTableRowsResponseRef2>
+  runState?: { [key: string]: CreateTableRowsResponseRef2 }
   createdAt: string
   updatedAt: string
 }
@@ -6272,6 +6327,38 @@ type DeleteCredentialResponseRef0 = {
 
 export type DeleteCredentialResponse = {
   data: DeleteCredentialResponseRef0
+}
+
+/** `DELETE /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]` */
+export type DeleteCustomSearchSourceParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type DeleteCustomSearchSourceQuery = Record<string, never>
+
+export type DeleteCustomSearchSourceResponse = {
+  data: {
+    id: string
+    deleted: true
+  }
+}
+
+/** `DELETE /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup` */
+export type DeleteCustomSearchSourceSetupParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type DeleteCustomSearchSourceSetupQuery = {
+  expectedRevision: number
+}
+
+export type DeleteCustomSearchSourceSetupResponse = {
+  data: {
+    id: string
+    deleted: true
+  }
 }
 
 /** `DELETE /api/v2/custom-tools/[customToolId]` */
@@ -7155,6 +7242,44 @@ export type DeployWorkflowMcpToolResponse = {
   data: DeployWorkflowMcpToolResponseRef0
 }
 
+/** `POST /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/describe` */
+export type DescribeCustomSearchSourceToolsParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type DescribeCustomSearchSourceToolsQuery = Record<string, never>
+
+export type DescribeCustomSearchSourceToolsBody = {
+  names?: Array<string>
+}
+
+export type DescribeCustomSearchSourceToolsResponse = {
+  data: {
+    tools: Array<{
+      name: string
+      description: string
+      inputSchema?: Record<string, unknown>
+      outputSchema?: Record<string, unknown>
+    }>
+  }
+}
+
+/** `POST /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/disable` */
+export type DisableCustomSearchSourceParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type DisableCustomSearchSourceQuery = Record<string, never>
+
+export type DisableCustomSearchSourceResponse = {
+  data: {
+    id: string
+    status: 'on' | 'off'
+  }
+}
+
 /** `GET /api/v2/organizations/[organizationId]/access-requests/discovery` */
 export type DiscoverOrganizationAccessRequestsParams = {
   organizationId: string
@@ -7548,6 +7673,21 @@ type EditFileContentResponseRef1 = {
 
 export type EditFileContentResponse = {
   data: EditFileContentResponseRef1
+}
+
+/** `POST /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/enable` */
+export type EnableCustomSearchSourceParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type EnableCustomSearchSourceQuery = Record<string, never>
+
+export type EnableCustomSearchSourceResponse = {
+  data: {
+    id: string
+    status: 'on' | 'off'
+  }
 }
 
 /** `POST /api/v2/tools/[toolId]/execute` */
@@ -8141,8 +8281,8 @@ type GetBlockResponseRef4 = {
     provider: string
     requiredScopes?: Array<string>
   }
-  params: Record<string, GetBlockResponseRef5>
-  outputs: Record<string, GetBlockResponseRef3>
+  params: { [key: string]: GetBlockResponseRef5 }
+  outputs: { [key: string]: GetBlockResponseRef3 }
 }
 
 type GetBlockResponseRef5 = {
@@ -8194,8 +8334,8 @@ type GetBlockResponseRef6 = {
       toolName?: string
       effect?: 'read' | 'write'
       description?: string
-      inputs: Record<string, GetBlockResponseRef2>
-      outputs: Record<string, GetBlockResponseRef3>
+      inputs: { [key: string]: GetBlockResponseRef2 }
+      outputs: { [key: string]: GetBlockResponseRef3 }
       inputSchema: Array<GetBlockResponseRef0>
     }
   >
@@ -8257,6 +8397,197 @@ type GetBlockResponseRef6 = {
 
 export type GetBlockResponse = {
   data: GetBlockResponseRef6
+}
+
+/** `GET /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]` */
+export type GetCustomSearchSourceParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type GetCustomSearchSourceQuery = Record<string, never>
+
+export type GetCustomSearchSourceResponse = {
+  data: {
+    id: string
+    name: string
+    status: 'setup' | 'on' | 'off'
+    account: {
+      displayName: string
+      status: 'active' | 'needs_reauth'
+    } | null
+    webUrl: string
+    url: string
+    authorizationServer: string
+    headerNames: Array<string>
+    oauthClientId: string | null
+    hasOauthClientSecret: boolean
+    redirectUrl: string
+    configVersion: number
+    tools: Array<{
+      name: string
+      description: string
+      version: string | null
+      suggestedEffect: 'read' | 'write'
+      effect: 'read' | 'write' | null
+    }>
+  }
+}
+
+/** `GET /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup` */
+export type GetCustomSearchSourceSetupParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type GetCustomSearchSourceSetupQuery = Record<string, never>
+
+type GetCustomSearchSourceSetupResponseRef0 =
+  | string
+  | number
+  | boolean
+  | null
+  | Array<GetCustomSearchSourceSetupResponseRef0>
+  | { [key: string]: GetCustomSearchSourceSetupResponseRef0 }
+
+export type GetCustomSearchSourceSetupResponse = {
+  data: {
+    state: 'none' | 'working' | 'broken'
+    brokenReason: 'input_rejected' | 'result_fields_missing' | 'tool_unavailable' | null
+    revision: number
+    setup: {
+      linkHosts: Array<string>
+      recordTypes: Array<{
+        name: string
+        searches: Array<{
+          tool: string
+          arguments: { [key: string]: GetCustomSearchSourceSetupResponseRef0 }
+          results?: {
+            hits: string
+            title: string
+            url: string
+            snippet?: string
+            author?: string
+            modifiedAt?: string
+            startsAt?: string
+            nextCursor?: string
+            keepOnly?: {
+              field: string
+              equals: string | number | boolean
+            }
+          }
+          ranked: boolean
+        }>
+        list?: {
+          tool: string
+          arguments: { [key: string]: GetCustomSearchSourceSetupResponseRef0 }
+          results?: {
+            hits: string
+            title: string
+            url: string
+            snippet?: string
+            author?: string
+            modifiedAt?: string
+            startsAt?: string
+            nextCursor?: string
+            keepOnly?: {
+              field: string
+              equals: string | number | boolean
+            }
+          }
+        }
+        results: {
+          hits: string
+          title: string
+          url: string
+          snippet?: string
+          author?: string
+          modifiedAt?: string
+          startsAt?: string
+          nextCursor?: string
+          keepOnly?: {
+            field: string
+            equals: string | number | boolean
+          }
+        }
+        read: {
+          tool: string
+          arguments: { [key: string]: GetCustomSearchSourceSetupResponseRef0 }
+          title: string
+          url: string
+          modifiedAt?: string
+          startsAt?: string
+          content?: Array<string>
+        }
+      }>
+    } | null
+    preset: {
+      linkHosts: Array<string>
+      recordTypes: Array<{
+        name: string
+        searches: Array<{
+          tool: string
+          arguments: { [key: string]: GetCustomSearchSourceSetupResponseRef0 }
+          results?: {
+            hits: string
+            title: string
+            url: string
+            snippet?: string
+            author?: string
+            modifiedAt?: string
+            startsAt?: string
+            nextCursor?: string
+            keepOnly?: {
+              field: string
+              equals: string | number | boolean
+            }
+          }
+          ranked: boolean
+        }>
+        list?: {
+          tool: string
+          arguments: { [key: string]: GetCustomSearchSourceSetupResponseRef0 }
+          results?: {
+            hits: string
+            title: string
+            url: string
+            snippet?: string
+            author?: string
+            modifiedAt?: string
+            startsAt?: string
+            nextCursor?: string
+            keepOnly?: {
+              field: string
+              equals: string | number | boolean
+            }
+          }
+        }
+        results: {
+          hits: string
+          title: string
+          url: string
+          snippet?: string
+          author?: string
+          modifiedAt?: string
+          startsAt?: string
+          nextCursor?: string
+          keepOnly?: {
+            field: string
+            equals: string | number | boolean
+          }
+        }
+        read: {
+          tool: string
+          arguments: { [key: string]: GetCustomSearchSourceSetupResponseRef0 }
+          title: string
+          url: string
+          modifiedAt?: string
+          startsAt?: string
+          content?: Array<string>
+        }
+      }>
+    } | null
+  }
 }
 
 /** `GET /api/v2/custom-tools/[customToolId]` */
@@ -10957,7 +11288,7 @@ type GetTableRowResponseRef1 = {
 type GetTableRowResponseRef2 = {
   id: string
   data: GetTableRowResponseRef0
-  runState?: Record<string, GetTableRowResponseRef1>
+  runState?: { [key: string]: GetTableRowResponseRef1 }
   createdAt: string
   updatedAt: string
 }
@@ -11050,8 +11381,8 @@ type GetToolResponseRef2 = {
     provider: string
     requiredScopes?: Array<string>
   }
-  params: Record<string, GetToolResponseRef0>
-  outputs: Record<string, GetToolResponseRef1>
+  params: { [key: string]: GetToolResponseRef0 }
+  outputs: { [key: string]: GetToolResponseRef1 }
 }
 
 export type GetToolResponse = {
@@ -11249,7 +11580,7 @@ type GetWorkflowOutlineResponseRef0 = {
 }
 
 type GetWorkflowOutlineResponseRef1 = {
-  blocks: Record<string, GetWorkflowOutlineResponseRef0>
+  blocks: { [key: string]: GetWorkflowOutlineResponseRef0 }
 }
 
 export type GetWorkflowOutlineResponse = {
@@ -11704,11 +12035,11 @@ type GetWorkflowStateResponseRef4 = {
 }
 
 type GetWorkflowStateResponseRef5 = {
-  blocks: Record<string, GetWorkflowStateResponseRef0>
+  blocks: { [key: string]: GetWorkflowStateResponseRef0 }
   edges: Array<GetWorkflowStateResponseRef1>
-  loops: Record<string, GetWorkflowStateResponseRef2>
-  parallels: Record<string, GetWorkflowStateResponseRef3>
-  variables: Record<string, GetWorkflowStateResponseRef4>
+  loops: { [key: string]: GetWorkflowStateResponseRef2 }
+  parallels: { [key: string]: GetWorkflowStateResponseRef3 }
+  variables: { [key: string]: GetWorkflowStateResponseRef4 }
 }
 
 export type GetWorkflowStateResponse = {
@@ -12513,6 +12844,26 @@ export type ImportWorkflowResponse = {
   data: ImportWorkflowResponseRef1
 }
 
+/** `POST /api/v2/organizations/[organizationId]/search/custom-sources/inspect` */
+export type InspectCustomSearchSourceParams = {
+  organizationId: string
+}
+
+export type InspectCustomSearchSourceQuery = Record<string, never>
+
+export type InspectCustomSearchSourceBody = {
+  url: string
+}
+
+export type InspectCustomSearchSourceResponse = {
+  data: {
+    url: string
+    authorizationServer: string
+    requiresClient: boolean
+    redirectUrl: string
+  }
+}
+
 /** `GET /api/v2/organizations/[organizationId]/access-grants` */
 export type ListAccessGrantsParams = {
   organizationId: string
@@ -12978,6 +13329,27 @@ type ListCredentialsResponseRef0 = {
 
 export type ListCredentialsResponse = {
   data: Array<ListCredentialsResponseRef0>
+  nextCursor: string | null
+}
+
+/** `GET /api/v2/organizations/[organizationId]/search/custom-sources` */
+export type ListCustomSearchSourcesParams = {
+  organizationId: string
+}
+
+export type ListCustomSearchSourcesQuery = Record<string, never>
+
+export type ListCustomSearchSourcesResponse = {
+  data: Array<{
+    id: string
+    name: string
+    status: 'setup' | 'on' | 'off'
+    account: {
+      displayName: string
+      status: 'active' | 'needs_reauth'
+    } | null
+    webUrl: string
+  }>
   nextCursor: string | null
 }
 
@@ -14772,6 +15144,25 @@ export type ListSandboxesResponse = {
   nextCursor: string | null
 }
 
+/** `GET /api/v2/organizations/[organizationId]/search/integrations` */
+export type ListSearchIntegrationsParams = {
+  organizationId: string
+}
+
+export type ListSearchIntegrationsQuery = Record<string, never>
+
+export type ListSearchIntegrationsResponse = {
+  data: Array<{
+    connectorType: string
+    enabled: boolean
+    accessMode: 'member' | 'service_account' | null
+    sourceId: string | null
+    available: boolean
+    serviceAccountReady: boolean
+  }>
+  nextCursor: string | null
+}
+
 /** `GET /api/v2/organizations/[organizationId]/search/sources` */
 export type ListSearchSourcesParams = {
   organizationId: string
@@ -15163,7 +15554,7 @@ export type ListTableRowsQuery = {
 type ListTableRowsResponseRef0 = {
   id: string
   data: ListTableRowsResponseRef1
-  runState?: Record<string, ListTableRowsResponseRef2>
+  runState?: { [key: string]: ListTableRowsResponseRef2 }
   createdAt: string
   updatedAt: string
 }
@@ -18594,7 +18985,7 @@ export type QueryRowsBody = {
 type QueryRowsResponseRef0 = {
   id: string
   data: QueryRowsResponseRef1
-  runState?: Record<string, QueryRowsResponseRef2>
+  runState?: { [key: string]: QueryRowsResponseRef2 }
   createdAt: string
   updatedAt: string
 }
@@ -18885,6 +19276,21 @@ type RedeliverOrganizationWebhookResponseRef0 = {
 
 export type RedeliverOrganizationWebhookResponse = {
   data: RedeliverOrganizationWebhookResponseRef0
+}
+
+/** `POST /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/refresh` */
+export type RefreshCustomSearchSourceToolsParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type RefreshCustomSearchSourceToolsQuery = Record<string, never>
+
+export type RefreshCustomSearchSourceToolsResponse = {
+  data: {
+    id: string
+    refreshed: true
+  }
 }
 
 /** `PATCH /api/v2/files/folders` */
@@ -19372,11 +19778,11 @@ type ReplaceWorkflowStateBodyRef4 = {
 }
 
 export type ReplaceWorkflowStateBody = {
-  blocks: Record<string, ReplaceWorkflowStateBodyRef0>
+  blocks: { [key: string]: ReplaceWorkflowStateBodyRef0 }
   edges: Array<ReplaceWorkflowStateBodyRef1>
-  loops?: Record<string, ReplaceWorkflowStateBodyRef2>
-  parallels?: Record<string, ReplaceWorkflowStateBodyRef3>
-  variables?: Record<string, ReplaceWorkflowStateBodyRef4>
+  loops?: { [key: string]: ReplaceWorkflowStateBodyRef2 }
+  parallels?: { [key: string]: ReplaceWorkflowStateBodyRef3 }
+  variables?: { [key: string]: ReplaceWorkflowStateBodyRef4 }
 }
 
 type ReplaceWorkflowStateResponseRef0 = {
@@ -20336,6 +20742,146 @@ export type RunRowEnrichmentResponse = {
   data: RunRowEnrichmentResponseRef0
 }
 
+/** `PUT /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup` */
+export type SaveCustomSearchSourceSetupParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type SaveCustomSearchSourceSetupQuery = Record<string, never>
+
+type SaveCustomSearchSourceSetupBodyRef0 =
+  | string
+  | number
+  | boolean
+  | null
+  | Array<SaveCustomSearchSourceSetupBodyRef0>
+  | { [key: string]: SaveCustomSearchSourceSetupBodyRef0 }
+
+export type SaveCustomSearchSourceSetupBody = {
+  setup: {
+    linkHosts: Array<string>
+    recordTypes: Array<{
+      name: string
+      searches: Array<{
+        tool: string
+        arguments: { [key: string]: SaveCustomSearchSourceSetupBodyRef0 }
+        results?: {
+          hits: string
+          title: string
+          url: string
+          snippet?: string
+          author?: string
+          modifiedAt?: string
+          startsAt?: string
+          nextCursor?: string
+          keepOnly?: {
+            field: string
+            equals: string | number | boolean
+          }
+        }
+        ranked?: boolean
+      }>
+      list?: {
+        tool: string
+        arguments: { [key: string]: SaveCustomSearchSourceSetupBodyRef0 }
+        results?: {
+          hits: string
+          title: string
+          url: string
+          snippet?: string
+          author?: string
+          modifiedAt?: string
+          startsAt?: string
+          nextCursor?: string
+          keepOnly?: {
+            field: string
+            equals: string | number | boolean
+          }
+        }
+      }
+      results: {
+        hits: string
+        title: string
+        url: string
+        snippet?: string
+        author?: string
+        modifiedAt?: string
+        startsAt?: string
+        nextCursor?: string
+        keepOnly?: {
+          field: string
+          equals: string | number | boolean
+        }
+      }
+      read: {
+        tool: string
+        arguments: { [key: string]: SaveCustomSearchSourceSetupBodyRef0 }
+        title: string
+        url: string
+        modifiedAt?: string
+        startsAt?: string
+        content?: Array<string>
+      }
+    }>
+  }
+  queries: Array<string>
+  expectedRevision: number
+}
+
+export type SaveCustomSearchSourceSetupResponse = {
+  data: {
+    saved: boolean
+    revision: number
+    trial: {
+      passes: boolean
+      recordTypes: Array<{
+        name: string
+        passes: boolean
+        searches: Array<{
+          status: 'passed' | 'failed' | 'empty' | 'unconfirmed'
+          message?: string
+          query?: string
+          samples: Array<{
+            title: string
+            url: string
+            text: string
+            modifiedAt?: string
+            startsAt?: string
+            author?: string
+          }>
+        }>
+        list?: {
+          status: 'passed' | 'failed' | 'empty' | 'unconfirmed'
+          message?: string
+          query?: string
+          samples: Array<{
+            title: string
+            url: string
+            text: string
+            modifiedAt?: string
+            startsAt?: string
+            author?: string
+          }>
+        }
+        read: {
+          status: 'passed' | 'failed' | 'empty' | 'unconfirmed'
+          message?: string
+          query?: string
+          samples: Array<{
+            title: string
+            url: string
+            text: string
+            modifiedAt?: string
+            startsAt?: string
+            author?: string
+          }>
+        }
+      }>
+    }
+  }
+}
+
 /** `POST /api/v2/organizations/[organizationId]/sso/providers` */
 export type SaveSsoProviderParams = {
   organizationId: string
@@ -20965,6 +21511,141 @@ export type TableExportDownloadResponse = {
   data: TableExportDownloadResponseRef0
 }
 
+/** `POST /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup/try` */
+export type TryCustomSearchSourceSetupParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type TryCustomSearchSourceSetupQuery = Record<string, never>
+
+type TryCustomSearchSourceSetupBodyRef0 =
+  | string
+  | number
+  | boolean
+  | null
+  | Array<TryCustomSearchSourceSetupBodyRef0>
+  | { [key: string]: TryCustomSearchSourceSetupBodyRef0 }
+
+export type TryCustomSearchSourceSetupBody = {
+  setup?: {
+    linkHosts: Array<string>
+    recordTypes: Array<{
+      name: string
+      searches: Array<{
+        tool: string
+        arguments: { [key: string]: TryCustomSearchSourceSetupBodyRef0 }
+        results?: {
+          hits: string
+          title: string
+          url: string
+          snippet?: string
+          author?: string
+          modifiedAt?: string
+          startsAt?: string
+          nextCursor?: string
+          keepOnly?: {
+            field: string
+            equals: string | number | boolean
+          }
+        }
+        ranked?: boolean
+      }>
+      list?: {
+        tool: string
+        arguments: { [key: string]: TryCustomSearchSourceSetupBodyRef0 }
+        results?: {
+          hits: string
+          title: string
+          url: string
+          snippet?: string
+          author?: string
+          modifiedAt?: string
+          startsAt?: string
+          nextCursor?: string
+          keepOnly?: {
+            field: string
+            equals: string | number | boolean
+          }
+        }
+      }
+      results: {
+        hits: string
+        title: string
+        url: string
+        snippet?: string
+        author?: string
+        modifiedAt?: string
+        startsAt?: string
+        nextCursor?: string
+        keepOnly?: {
+          field: string
+          equals: string | number | boolean
+        }
+      }
+      read: {
+        tool: string
+        arguments: { [key: string]: TryCustomSearchSourceSetupBodyRef0 }
+        title: string
+        url: string
+        modifiedAt?: string
+        startsAt?: string
+        content?: Array<string>
+      }
+    }>
+  }
+  queries: Array<string>
+}
+
+export type TryCustomSearchSourceSetupResponse = {
+  data: {
+    passes: boolean
+    recordTypes: Array<{
+      name: string
+      passes: boolean
+      searches: Array<{
+        status: 'passed' | 'failed' | 'empty' | 'unconfirmed'
+        message?: string
+        query?: string
+        samples: Array<{
+          title: string
+          url: string
+          text: string
+          modifiedAt?: string
+          startsAt?: string
+          author?: string
+        }>
+      }>
+      list?: {
+        status: 'passed' | 'failed' | 'empty' | 'unconfirmed'
+        message?: string
+        query?: string
+        samples: Array<{
+          title: string
+          url: string
+          text: string
+          modifiedAt?: string
+          startsAt?: string
+          author?: string
+        }>
+      }
+      read: {
+        status: 'passed' | 'failed' | 'empty' | 'unconfirmed'
+        message?: string
+        query?: string
+        samples: Array<{
+          title: string
+          url: string
+          text: string
+          modifiedAt?: string
+          startsAt?: string
+          author?: string
+        }>
+      }
+    }>
+  }
+}
+
 /** `DELETE /api/v2/workflows/[workflowId]/deploy` */
 export type UndeployWorkflowParams = {
   workflowId: string
@@ -21259,6 +21940,63 @@ type UpdateCredentialResponseRef0 = {
 
 export type UpdateCredentialResponse = {
   data: UpdateCredentialResponseRef0
+}
+
+/** `PATCH /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]` */
+export type UpdateCustomSearchSourceParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type UpdateCustomSearchSourceQuery = Record<string, never>
+
+export type UpdateCustomSearchSourceBody = {
+  configVersion: number
+  name?: string
+  url?: string
+  authorizationServer?: string
+  headers?: Array<{
+    name: string
+    value: string | null
+  }>
+  oauthClientId?: string | null
+  oauthClientSecret?: string | null
+}
+
+export type UpdateCustomSearchSourceResponse = {
+  data: {
+    id: string
+    reconnect: boolean
+  }
+}
+
+/** `PATCH /api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools` */
+export type UpdateCustomSearchSourceToolsParams = {
+  organizationId: string
+  sourceId: string
+}
+
+export type UpdateCustomSearchSourceToolsQuery = Record<string, never>
+
+export type UpdateCustomSearchSourceToolsBody = {
+  tools: Array<
+    | {
+        name: string
+        effect: 'read' | 'write'
+        version: string
+      }
+    | {
+        name: string
+        effect: null
+      }
+  >
+}
+
+export type UpdateCustomSearchSourceToolsResponse = {
+  data: {
+    id: string
+    changed: number
+  }
 }
 
 /** `PATCH /api/v2/custom-tools/[customToolId]` */
@@ -22286,6 +23024,27 @@ export type UpdateSandboxResponse = {
   data: UpdateSandboxResponseRef0
 }
 
+/** `PATCH /api/v2/organizations/[organizationId]/search/integrations/[connectorType]` */
+export type UpdateSearchIntegrationParams = {
+  organizationId: string
+  connectorType: string
+}
+
+export type UpdateSearchIntegrationQuery = Record<string, never>
+
+export type UpdateSearchIntegrationBody = {
+  enabled: boolean
+  accessMode?: 'member' | 'service_account'
+  sourceId?: string
+}
+
+export type UpdateSearchIntegrationResponse = {
+  data: {
+    connectorType: string
+    enabled: boolean
+  }
+}
+
 /** `PATCH /api/v2/organizations/[organizationId]/search/sources/[sourceId]` */
 export type UpdateSearchSourceParams = {
   organizationId: string
@@ -22538,7 +23297,7 @@ type UpdateTableRowResponseRef1 = {
 type UpdateTableRowResponseRef2 = {
   id: string
   data: UpdateTableRowResponseRef0
-  runState?: Record<string, UpdateTableRowResponseRef1>
+  runState?: { [key: string]: UpdateTableRowResponseRef1 }
   createdAt: string
   updatedAt: string
 }
@@ -23147,7 +23906,7 @@ type UpsertTableRowResponseRef1 = {
 type UpsertTableRowResponseRef2 = {
   id: string
   data: UpsertTableRowResponseRef0
-  runState?: Record<string, UpsertTableRowResponseRef1>
+  runState?: { [key: string]: UpsertTableRowResponseRef1 }
   createdAt: string
   updatedAt: string
 }
@@ -23765,6 +24524,26 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  callCustomSearchSourceTool: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/call',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Call custom Search source tool',
+    workspaceKeyUnsupported: true,
+    body: {
+      tool: { kind: 'string', required: true, describe: 'Tool name on the MCP server.' },
+      arguments: {
+        kind: 'object',
+        default: {},
+        describe: 'Arguments of the call, as the tool’s input schema describes them.',
+      },
+    },
+  },
   cancelKnowledgeImport: {
     method: 'DELETE',
     path: '/api/v2/knowledge/imports/[importId]',
@@ -24184,6 +24963,35 @@ export const V2_OPERATIONS = {
         kind: 'string',
         describe:
           'A subject Sim issued to you earlier that no credential has saved yet. Renews its proof instead of issuing a new subject, so a trust configuration that already allows it keeps working. Refused with `WORKLOAD_IDENTITY_SUBJECT_NOT_PENDING` once a credential saves it, after its hold ends, or for a subject issued to someone else.',
+      },
+    },
+  },
+  createCustomSearchSource: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Create custom Search source',
+    workspaceKeyUnsupported: true,
+    body: {
+      name: { kind: 'string', required: true, describe: 'Name people see for the source.' },
+      url: { kind: 'string', required: true, describe: 'Address of the MCP server.' },
+      authorizationServer: {
+        kind: 'string',
+        required: true,
+        describe:
+          'Sign-in service the server uses, exactly as Inspect custom Search source returns it.',
+      },
+      headers: { kind: 'array', default: [], describe: 'Extra headers Sim sends to the server.' },
+      oauthClientId: {
+        kind: 'string',
+        default: null,
+        describe: 'OAuth client identifier, when the sign-in service needs one.',
+      },
+      oauthClientSecret: {
+        kind: 'string',
+        describe: 'Secret of that OAuth client. Stored encrypted and never returned.',
       },
     },
   },
@@ -25437,6 +26245,38 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  deleteCustomSearchSource: {
+    method: 'DELETE',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Delete custom Search source',
+    workspaceKeyUnsupported: true,
+  },
+  deleteCustomSearchSourceSetup: {
+    method: 'DELETE',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Delete custom Search source setup',
+    workspaceKeyUnsupported: true,
+    query: {
+      expectedRevision: {
+        kind: 'integer',
+        required: true,
+        maximum: 9007199254740991,
+        describe: 'Revision the setup was read at. A newer one returns 409.',
+      },
+    },
+  },
   deleteCustomTool: {
     method: 'DELETE',
     path: '/api/v2/custom-tools/[customToolId]',
@@ -26016,6 +26856,36 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  describeCustomSearchSourceTools: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/describe',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Describe custom Search source tools',
+    workspaceKeyUnsupported: true,
+    body: {
+      names: {
+        kind: 'array',
+        describe: 'Tools to return with their inputs. Omit to list every read tool in brief.',
+      },
+    },
+  },
+  disableCustomSearchSource: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/disable',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Disable custom Search source',
+    workspaceKeyUnsupported: true,
+  },
   discoverOrganizationAccessRequests: {
     method: 'GET',
     path: '/api/v2/organizations/[organizationId]/access-requests/discovery',
@@ -26262,6 +27132,18 @@ export const V2_OPERATIONS = {
           'Revision from Get file metadata or an earlier write; the request is refused with `409` when the content moved on.',
       },
     },
+  },
+  enableCustomSearchSource: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/enable',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Enable custom Search source',
+    workspaceKeyUnsupported: true,
   },
   executeTool: {
     method: 'POST',
@@ -26542,6 +27424,30 @@ export const V2_OPERATIONS = {
           'Workspace whose integration allowlist, revealed preview blocks, and deployed custom blocks decide what this catalog contains.',
       },
     },
+  },
+  getCustomSearchSource: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Get custom Search source',
+    workspaceKeyUnsupported: true,
+  },
+  getCustomSearchSourceSetup: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Get custom Search source setup',
+    workspaceKeyUnsupported: true,
   },
   getCustomTool: {
     method: 'GET',
@@ -27914,6 +28820,18 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  inspectCustomSearchSource: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/inspect',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Inspect custom Search source',
+    workspaceKeyUnsupported: true,
+    body: {
+      url: { kind: 'string', required: true, describe: 'Address of the MCP server.' },
+    },
+  },
   listAccessGrants: {
     method: 'GET',
     path: '/api/v2/organizations/[organizationId]/access-grants',
@@ -28320,6 +29238,15 @@ export const V2_OPERATIONS = {
           'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
       },
     },
+  },
+  listCustomSearchSources: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'List custom Search sources',
+    workspaceKeyUnsupported: true,
   },
   listCustomTools: {
     method: 'GET',
@@ -29893,6 +30820,15 @@ export const V2_OPERATIONS = {
           'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
       },
     },
+  },
+  listSearchIntegrations: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/search/integrations',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'List Search integrations',
+    workspaceKeyUnsupported: true,
   },
   listSearchSources: {
     method: 'GET',
@@ -31592,6 +32528,18 @@ export const V2_OPERATIONS = {
     summary: 'Redeliver organization webhook',
     workspaceKeyUnsupported: true,
   },
+  refreshCustomSearchSourceTools: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/refresh',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Refresh custom Search source tools',
+    workspaceKeyUnsupported: true,
+  },
   relocateFileFolder: {
     method: 'PATCH',
     path: '/api/v2/files/folders',
@@ -32331,6 +33279,33 @@ export const V2_OPERATIONS = {
       workspaceId: { kind: 'string', required: true, describe: 'Unique workspace identifier.' },
     },
   },
+  saveCustomSearchSourceSetup: {
+    method: 'PUT',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Save custom Search source setup',
+    workspaceKeyUnsupported: true,
+    body: {
+      setup: { kind: 'object', required: true, describe: 'Complete replacement setup.' },
+      queries: {
+        kind: 'array',
+        required: true,
+        describe:
+          'Words the admin would type that match records their own account can open. Together they should find something for every record type.',
+      },
+      expectedRevision: {
+        kind: 'integer',
+        required: true,
+        maximum: 9007199254740991,
+        describe: 'Revision the setup was read at. A newer one returns 409.',
+      },
+    },
+  },
   saveSsoProvider: {
     method: 'POST',
     path: '/api/v2/organizations/[organizationId]/sso/providers',
@@ -33053,6 +34028,30 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  tryCustomSearchSourceSetup: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup/try',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Try custom Search source setup',
+    workspaceKeyUnsupported: true,
+    body: {
+      setup: {
+        kind: 'object',
+        describe: 'Setup to try without saving it. Omit to try the saved one.',
+      },
+      queries: {
+        kind: 'array',
+        required: true,
+        describe:
+          'Words the admin would type that match records their own account can open. Together they should find something for every record type.',
+      },
+    },
+  },
   undeployWorkflow: {
     method: 'DELETE',
     path: '/api/v2/workflows/[workflowId]/deploy',
@@ -33229,6 +34228,62 @@ export const V2_OPERATIONS = {
       fingerprint: { kind: 'string', describe: 'OCI API-key fingerprint.' },
       privateKeyPassphrase: { kind: 'string', describe: 'Write-only OCI private-key passphrase.' },
       region: { kind: 'string', describe: 'OCI home region.' },
+    },
+  },
+  updateCustomSearchSource: {
+    method: 'PATCH',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Update custom Search source',
+    workspaceKeyUnsupported: true,
+    body: {
+      configVersion: {
+        kind: 'integer',
+        required: true,
+        maximum: 9007199254740991,
+        describe: 'Version the source was read at. A connection changed since returns 409.',
+      },
+      name: { kind: 'string', describe: 'Name people see for the source.' },
+      url: { kind: 'string', describe: 'Address of the MCP server.' },
+      authorizationServer: {
+        kind: 'string',
+        describe:
+          'Sign-in service the server uses, exactly as Inspect custom Search source returns it.',
+      },
+      headers: {
+        kind: 'array',
+        describe:
+          'Complete replacement list of extra headers. Omit to keep the saved ones, except when moving to another host, which needs their values again.',
+      },
+      oauthClientId: { kind: 'string', describe: 'OAuth client identifier. Null removes it.' },
+      oauthClientSecret: {
+        kind: 'string',
+        describe: 'Replacement client secret. Null removes it.',
+      },
+    },
+  },
+  updateCustomSearchSourceTools: {
+    method: 'PATCH',
+    path: '/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools',
+    pathParams: ['organizationId', 'sourceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      sourceId: 'Custom Search source identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Update custom Search source tools',
+    workspaceKeyUnsupported: true,
+    body: {
+      tools: {
+        kind: 'array',
+        required: true,
+        describe: 'Tools to mark or turn off. Tools left out keep their mark.',
+      },
     },
   },
   updateCustomTool: {
@@ -33822,6 +34877,35 @@ export const V2_OPERATIONS = {
       systemPackages: {
         kind: 'array',
         describe: 'Replacement Debian package list; replaces the whole list.',
+      },
+    },
+  },
+  updateSearchIntegration: {
+    method: 'PATCH',
+    path: '/api/v2/organizations/[organizationId]/search/integrations/[connectorType]',
+    pathParams: ['organizationId', 'connectorType'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      connectorType: 'Integration identifier, such as `slack`.',
+    },
+    responseMode: 'json',
+    summary: 'Update Search integration',
+    workspaceKeyUnsupported: true,
+    body: {
+      enabled: {
+        kind: 'boolean',
+        required: true,
+        describe: 'Whether people can search the integration.',
+      },
+      accessMode: {
+        kind: 'enum',
+        values: ['member', 'service_account'] as const,
+        describe: 'How people search the integration. Omit to keep the saved choice.',
+      },
+      sourceId: {
+        kind: 'string',
+        describe:
+          'Search source whose service account to use. Required with `accessMode` service_account, except for `github` and `gitlab`, which choose their own.',
       },
     },
   },

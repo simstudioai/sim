@@ -265,23 +265,31 @@ export async function createCustomSource(
 }
 
 /**
- * Saves the whole connection form. Anything that changes where people sign in or what is sent
- * ends every saved grant, because each was given to the old setup. Those grants are dropped without
- * asking the service to revoke them, since the client and service that takes are being replaced.
+ * Saves the parts of the connection given; the rest stay as they are. Anything that changes where
+ * people sign in or what is sent ends every saved grant, because each was given to the old setup.
+ * Those grants are dropped without asking the service to revoke them, since the client and service
+ * that takes are being replaced.
  */
 export async function updateCustomSource(
   organizationId: string,
   userId: string,
   sourceId: string,
-  input: CustomSourceConnectionInput & { configVersion: number }
+  change: Partial<CustomSourceConnectionInput> & { configVersion: number }
 ) {
   const before = await loadCustomSource(organizationId, sourceId)
   const changedMeanwhile = () =>
     new OrchestrationError(
       'conflict',
-      'Someone else changed this connection. Close this and open it again to see the change.'
+      'Someone else changed this connection. Load it again to see the change.'
     )
-  if (before.oauthConfigVersion !== input.configVersion) throw changedMeanwhile()
+  if (before.oauthConfigVersion !== change.configVersion) throw changedMeanwhile()
+  const input = {
+    url: change.url ?? before.url ?? '',
+    authorizationServer: change.authorizationServer ?? before.authorizationServer ?? '',
+    headers: change.headers ?? Object.keys(before.headers).map((name) => ({ name, value: null })),
+    oauthClientId: change.oauthClientId === undefined ? before.oauthClientId : change.oauthClientId,
+    oauthClientSecret: change.oauthClientSecret,
+  }
   const url = await requireServerUrl(input.url)
   const savedHeaders = before.headers
   const sameOrigin = before.url !== null && new URL(before.url).origin === new URL(url).origin
@@ -324,10 +332,11 @@ export async function updateCustomSource(
       throw changedMeanwhile()
     if (urlChanged) await requireUnusedUrl(tx, organizationId, url, source.serverId)
     const now = new Date()
+    const name = change.name ?? source.name
     await tx
       .update(mcpServers)
       .set({
-        name: input.name,
+        name,
         updatedAt: now,
         ...(reconnect
           ? {
@@ -340,7 +349,7 @@ export async function updateCustomSource(
           : {}),
       })
       .where(eq(mcpServers.id, source.serverId))
-    const summary = { serverId: source.serverId, groupId: source.groupId, name: input.name }
+    const summary = { serverId: source.serverId, groupId: source.groupId, name }
     if (!reconnect) return { ...summary, reconnect, connectionIds: [] }
     await tx
       .update(organizationMcpSource)

@@ -8,9 +8,9 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
+import { customSourceOperations } from '@/ee/sim-search/application/custom-source-operations'
 import {
   createOrganizationCustomSource,
-  customSourceOperations,
   listOrganizationCustomSources,
 } from '@/ee/sim-search/application/custom-sources'
 

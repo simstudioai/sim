@@ -58,6 +58,8 @@ interface ApproveSearchIntegrationInput extends SearchIntegrationInput {
   connectorType: string
   approved: boolean
   policy?: LiveSearchPolicy
+  /** Settings may save a service account before its source is chosen; other callers may not. */
+  requireSource?: boolean
 }
 
 export const listSearchIntegrations = defineAuthorizedKnowledgeUseCase({
@@ -256,6 +258,17 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
       } catch {
         throw new OrchestrationError('validation', 'Check the search scope and resource IDs.')
       }
+      if (
+        input.requireSource &&
+        policy.accessMode === 'service_account' &&
+        !policy.sourceId &&
+        input.connectorType !== 'github' &&
+        input.connectorType !== 'gitlab'
+      )
+        throw new OrchestrationError(
+          'validation',
+          'Pass sourceId, the Search source whose service account to use.'
+        )
       if (policy.accessMode === 'service_account' && policy.sourceId) {
         try {
           await loadLiveServiceSource(

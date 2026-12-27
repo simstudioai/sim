@@ -854,20 +854,24 @@ export const knowledgeOperations = {
   listSearchIntegrations: defineKnowledgeOperation(
     defineWorkspaceOperation({
       id: 'knowledge.search.integrations.list',
+      oauthScope: 'api:read',
       minimumRole: 'read',
       workspaceApiKey: 'deny',
       capability: 'knowledge.use',
-      principalKinds: ['session'],
+      contentDelivery: 'none',
+      ...HUMAN_AND_COPILOT_PRINCIPAL_POLICY,
     }),
     { organizationDelegation: 'allow' }
   ),
   approveSearchIntegration: defineKnowledgeOperation(
     defineWorkspaceOperation({
       id: 'knowledge.search.integrations.approve',
+      oauthScope: 'api:write',
       minimumRole: 'admin',
       workspaceApiKey: 'deny',
       capability: 'knowledge.use',
-      principalKinds: ['session'],
+      contentDelivery: 'none',
+      ...HUMAN_AND_COPILOT_PRINCIPAL_POLICY,
     }),
     { organizationDelegation: 'allow' }
   ),

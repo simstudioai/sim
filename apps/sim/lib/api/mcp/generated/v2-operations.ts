@@ -66,6 +66,24 @@ import {
   v2UpsertCredentialMemberContract,
 } from '@/lib/api/contracts/v2/credentials'
 import {
+  v2CallCustomSearchSourceToolContract,
+  v2CreateCustomSearchSourceContract,
+  v2DeleteCustomSearchSourceContract,
+  v2DeleteCustomSearchSourceSetupContract,
+  v2DescribeCustomSearchSourceToolsContract,
+  v2DisableCustomSearchSourceContract,
+  v2EnableCustomSearchSourceContract,
+  v2GetCustomSearchSourceContract,
+  v2GetCustomSearchSourceSetupContract,
+  v2InspectCustomSearchSourceContract,
+  v2ListCustomSearchSourcesContract,
+  v2RefreshCustomSearchSourceToolsContract,
+  v2SaveCustomSearchSourceSetupContract,
+  v2TryCustomSearchSourceSetupContract,
+  v2UpdateCustomSearchSourceContract,
+  v2UpdateCustomSearchSourceToolsContract,
+} from '@/lib/api/contracts/v2/custom-search-sources'
+import {
   v2CreateCustomToolContract,
   v2DeleteCustomToolContract,
   v2GetCustomToolContract,
@@ -232,6 +250,10 @@ import {
   v2ListSandboxesContract,
   v2UpdateSandboxContract,
 } from '@/lib/api/contracts/v2/sandboxes'
+import {
+  v2ListSearchIntegrationsContract,
+  v2UpdateSearchIntegrationContract,
+} from '@/lib/api/contracts/v2/search-integrations'
 import {
   v2CreateSearchSourceContract,
   v2DeleteSearchSourceContract,
@@ -596,6 +618,17 @@ export const V2_MCP_OPERATIONS = {
     handler: () =>
       import('@/app/api/v2/tables/[tableId]/rows/bulk-update/route').then((route) => route.POST),
   },
+  callCustomSearchSourceTool: {
+    contract: v2CallCustomSearchSourceToolContract,
+    summary: 'Call custom Search source tool',
+    description:
+      'Call one tool marked as read, to see what the source really returns before writing a search setup. Write tools are refused. Uses the caller’s own account, connected in the browser. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/call/route').then(
+        (route) => route.POST
+      ),
+  },
   cancelKnowledgeImport: {
     contract: v2CancelKnowledgeImportContract,
     summary: 'Cancel knowledge base import',
@@ -769,6 +802,17 @@ export const V2_MCP_OPERATIONS = {
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/credentials/workload-identity/subjects/route').then(
+        (route) => route.POST
+      ),
+  },
+  createCustomSearchSource: {
+    contract: v2CreateCustomSearchSourceContract,
+    summary: 'Create custom Search source',
+    description:
+      'Add an MCP server as a Search source. It stays off: connect your own account in the browser at `webUrl`, mark its tools, save a search setup, then enable it. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/route').then(
         (route) => route.POST
       ),
   },
@@ -1125,6 +1169,28 @@ export const V2_MCP_OPERATIONS = {
     handler: () =>
       import('@/app/api/v2/credentials/[credentialId]/route').then((route) => route.DELETE),
   },
+  deleteCustomSearchSource: {
+    contract: v2DeleteCustomSearchSourceContract,
+    summary: 'Delete custom Search source',
+    description:
+      'Permanently remove a custom source and its search setup. People lose access at once, and their connections are ended asynchronously. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/route').then(
+        (route) => route.DELETE
+      ),
+  },
+  deleteCustomSearchSourceSetup: {
+    contract: v2DeleteCustomSearchSourceSetupContract,
+    summary: 'Delete custom Search source setup',
+    description:
+      'Remove the search setup, so Search no longer uses the source. The source stays on and Assistant can still use its tools. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup/route').then(
+        (route) => route.DELETE
+      ),
+  },
   deleteCustomTool: {
     contract: v2DeleteCustomToolContract,
     summary: 'Delete custom tool',
@@ -1404,6 +1470,28 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.POST
       ),
   },
+  describeCustomSearchSourceTools: {
+    contract: v2DescribeCustomSearchSourceToolsContract,
+    summary: 'Describe custom Search source tools',
+    description:
+      'List the read tools a search setup can use, or the full inputs of the ones named. Uses the caller’s own account, connected in the browser. Get custom Search source lists every tool with its mark. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/describe/route').then(
+        (route) => route.POST
+      ),
+  },
+  disableCustomSearchSource: {
+    contract: v2DisableCustomSearchSourceContract,
+    summary: 'Disable custom Search source',
+    description:
+      'Stop everyone from using a custom source. Its settings and connections are kept. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/disable/route').then(
+        (route) => route.POST
+      ),
+  },
   discoverOrganizationAccessRequests: {
     contract: v2DiscoverOrganizationAccessRequestsContract,
     summary: 'Discover organization access requests',
@@ -1440,6 +1528,17 @@ export const V2_MCP_OPERATIONS = {
     description:
       'Edit part of a UTF-8 file; use Replace file content to replace it entirely. Search-and-replace requires one exact match unless `replaceAll` is true. Anchored modes match trimmed complete lines; their input descriptions specify boundary handling. Non-UTF-8 files return `400`. Concurrent writes return `409`; re-read before retrying.\n\nOAuth scope: `api:write`.',
     handler: () => import('@/app/api/v2/files/[fileId]/content/route').then((route) => route.PATCH),
+  },
+  enableCustomSearchSource: {
+    contract: v2EnableCustomSearchSourceContract,
+    summary: 'Enable custom Search source',
+    description:
+      'Let people in the organization connect to and use a custom source. At least one tool must be marked first. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/enable/route').then(
+        (route) => route.POST
+      ),
   },
   executeTool: {
     contract: v2ExecuteToolContract,
@@ -1516,6 +1615,28 @@ export const V2_MCP_OPERATIONS = {
     description:
       "Get a block's fields, conditions, operations, tool schemas, and triggers. Unversioned types resolve to the newest visible version; the returned `id` identifies that version. Hidden or missing blocks return `404`.\n\nOAuth scope: `api:read`.",
     handler: () => import('@/app/api/v2/blocks/[blockId]/route').then((route) => route.GET),
+  },
+  getCustomSearchSource: {
+    contract: v2GetCustomSearchSourceContract,
+    summary: 'Get custom Search source',
+    description:
+      'Read how a custom source connects and how each of its tools is marked. Header values and client secrets are never returned. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/route').then(
+        (route) => route.GET
+      ),
+  },
+  getCustomSearchSourceSetup: {
+    contract: v2GetCustomSearchSourceSetupContract,
+    summary: 'Get custom Search source setup',
+    description:
+      'Read how Search uses a custom source, whether it still works, and any setup Sim already knows for the server. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup/route').then(
+        (route) => route.GET
+      ),
   },
   getCustomTool: {
     contract: v2GetCustomToolContract,
@@ -2110,6 +2231,17 @@ export const V2_MCP_OPERATIONS = {
       'Create an undeployed workflow from a portable export object, bare draft state, or JSON string. Requires workspace write access. The empty-state example creates a draft that needs runnable blocks before execution.\n\nMapped imports require a preview with the same choices, its `previewFingerprint`, and a stable `requestId`. Unresolved required configuration creates nothing. Identical retries return the committed result; reusing the ID with changed inputs returns `409`. The result includes regenerated graph IDs and an operation receipt. Workspace folder trees exceeding 10,000 folders return `413`.\n\nOAuth scope: `api:write`.',
     handler: () => import('@/app/api/v2/workflows/import/route').then((route) => route.POST),
   },
+  inspectCustomSearchSource: {
+    contract: v2InspectCustomSearchSourceContract,
+    summary: 'Inspect custom Search source',
+    description:
+      'Check an MCP server address and find the service people sign in with, before adding it. Saves nothing. Confirm the sign-in service belongs to the server before creating the source. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/inspect/route').then(
+        (route) => route.POST
+      ),
+  },
   listAccessGrants: {
     contract: v2ListAccessGrantsContract,
     summary: 'List access grants',
@@ -2190,6 +2322,17 @@ export const V2_MCP_OPERATIONS = {
     description:
       'List OAuth and service-account connections visible to the caller. Requires workspace read access. Stored tokens, keys, and service-account payloads are omitted.\n\nOAuth scope: `api:read`.',
     handler: () => import('@/app/api/v2/credentials/route').then((route) => route.GET),
+  },
+  listCustomSearchSources: {
+    contract: v2ListCustomSearchSourcesContract,
+    summary: 'List custom Search sources',
+    description:
+      'List the MCP servers added as Search sources, with the caller’s own account on each. Admins see every source; other members see those that are on or that they still have an account with. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/route').then(
+        (route) => route.GET
+      ),
   },
   listCustomTools: {
     contract: v2ListCustomToolsContract,
@@ -2480,6 +2623,17 @@ export const V2_MCP_OPERATIONS = {
     description:
       'List reusable dependency environments for Function blocks, including language packages, managed CLIs, and system packages. Requires workspace read access. Existing sandboxes remain visible after a plan downgrade.\n\nOAuth scope: `api:read`.',
     handler: () => import('@/app/api/v2/sandboxes/route').then((route) => route.GET),
+  },
+  listSearchIntegrations: {
+    contract: v2ListSearchIntegrationsContract,
+    summary: 'List Search integrations',
+    description:
+      'List the built-in integrations an organization can search live, with how each is set. Any member can read them. Indexed sources are listed by List Search sources. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/integrations/route').then(
+        (route) => route.GET
+      ),
   },
   listSearchSources: {
     contract: v2ListSearchSourcesContract,
@@ -2871,6 +3025,17 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.POST
       ),
   },
+  refreshCustomSearchSourceTools: {
+    contract: v2RefreshCustomSearchSourceToolsContract,
+    summary: 'Refresh custom Search source tools',
+    description:
+      'Ask the server for its tools again with the caller’s own account, connected in the browser. A new tool stays off until it is marked. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/refresh/route').then(
+        (route) => route.POST
+      ),
+  },
   relocateFileFolder: {
     contract: v2RelocateFileFolderContract,
     summary: 'Rename or move folder',
@@ -3162,6 +3327,17 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.POST
       ),
   },
+  saveCustomSearchSourceSetup: {
+    contract: v2SaveCustomSearchSourceSetupContract,
+    summary: 'Save custom Search source setup',
+    description:
+      'Try a search setup on the caller’s own account and save it only if it works. When it does not, the response has `saved` false and says why. Replaces the saved setup. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup/route').then(
+        (route) => route.PUT
+      ),
+  },
   saveSsoProvider: {
     contract: v2SaveSsoProviderContract,
     summary: 'Save SSO provider',
@@ -3267,6 +3443,17 @@ export const V2_MCP_OPERATIONS = {
         (route) => route.GET
       ),
   },
+  tryCustomSearchSourceSetup: {
+    contract: v2TryCustomSearchSourceSetupContract,
+    summary: 'Try custom Search source setup',
+    description:
+      'Run a search setup from end to end without saving it, and see the results people would get. Omit the setup to try the saved one. Uses the caller’s own account, connected in the browser. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup/try/route').then(
+        (route) => route.POST
+      ),
+  },
   undeployWorkflow: {
     contract: v2UndeployWorkflowContract,
     summary: 'Undeploy workflow',
@@ -3333,6 +3520,28 @@ export const V2_MCP_OPERATIONS = {
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/credentials/[credentialId]/route').then((route) => route.PATCH),
+  },
+  updateCustomSearchSource: {
+    contract: v2UpdateCustomSearchSourceContract,
+    summary: 'Update custom Search source',
+    description:
+      'Change the connection of a custom source. Omitted fields remain unchanged. Any change besides the name ends everyone’s connections. Moving to another server also clears its marked tools and search setup. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/route').then(
+        (route) => route.PATCH
+      ),
+  },
+  updateCustomSearchSourceTools: {
+    contract: v2UpdateCustomSearchSourceToolsContract,
+    summary: 'Update custom Search source tools',
+    description:
+      'Mark tools as read or write, or turn them off for everyone. Tools left out keep their mark. Only read tools can be used by Search. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/route').then(
+        (route) => route.PATCH
+      ),
   },
   updateCustomTool: {
     contract: v2UpdateCustomToolContract,
@@ -3500,6 +3709,17 @@ export const V2_MCP_OPERATIONS = {
       'Update a sandbox; omitted fields stay unchanged and supplied lists replace their contents. Dependency changes may start a build; resending a failed specification retries it. `buildStatus: null` means no image build is needed. Requires workspace Admin access and a configured remote Function runtime. With billing enabled, Max or Enterprise is required unless deployment entitlement overrides it; billing-disabled deployments require sandbox entitlement. Creates and updates share a rate limit; respect `Retry-After`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () => import('@/app/api/v2/sandboxes/[sandboxId]/route').then((route) => route.PATCH),
+  },
+  updateSearchIntegration: {
+    contract: v2UpdateSearchIntegrationContract,
+    summary: 'Update Search integration',
+    description:
+      'Turn a built-in integration on or off for Search, and choose how people search it. Turning one on lets people connect their own accounts; it connects nobody. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/integrations/[connectorType]/route').then(
+        (route) => route.PATCH
+      ),
   },
   updateSearchSource: {
     contract: v2UpdateSearchSourceContract,

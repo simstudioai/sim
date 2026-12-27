@@ -19,7 +19,10 @@ import {
   TOOL_PERMISSION_DECISION,
   type ToolPermissionDecision,
 } from '@/lib/mothership/persistence/tool-permission'
-import { toolApprovalKey } from '@/lib/mothership/persistence/tool-permission/approval-key'
+import {
+  canRememberToolApproval,
+  toolApprovalKey,
+} from '@/lib/mothership/persistence/tool-permission/approval-key'
 import {
   addAutoAllowedTool,
   addChatAutoAllowedTool,
@@ -95,29 +98,31 @@ async function applyDecision(
    * always-allow is simply not remembered, and the user is asked again.
    */
   const workspaceId = run.workspaceId
-  const mayRemember = workspaceId
-    ? !(await isStandInChat(run.chatId)
-        .then((standIn) =>
-          isWorkspaceCapabilityWithheld(userId, workspaceId, 'copilot.tool_auto_approval', {
-            /** An always-allow in a chat a stand-in turn ran in counts no grants, as its turns do. */
-            grants: !standIn,
-          })
-        )
-        .catch((err) => {
-          logger.warn('Could not resolve the tool auto-approval capability; not remembering', {
-            toolCallId,
-            error: getErrorMessage(err),
-          })
-          return true
-        }))
-    : true
+  const mayRemember = !canRememberToolApproval(claimed.toolName)
+    ? false
+    : workspaceId
+      ? !(await isStandInChat(run.chatId)
+          .then((standIn) =>
+            isWorkspaceCapabilityWithheld(userId, workspaceId, 'copilot.tool_auto_approval', {
+              /** An always-allow in a chat a stand-in turn ran in counts no grants, as its turns do. */
+              grants: !standIn,
+            })
+          )
+          .catch((err) => {
+            logger.warn('Could not resolve the tool auto-approval capability; not remembering', {
+              toolCallId,
+              error: getErrorMessage(err),
+            })
+            return true
+          }))
+      : true
 
   // Best-effort: failing to remember the preference must not block the tool the
   // user just allowed. Worst case they get prompted again next time.
   /** Whether later calls of the tool will run unasked. */
   let remembered = false
   if (!mayRemember) {
-    logger.info('Not persisting an always-allow decision withheld by permission group', {
+    logger.info('Not persisting an always-allow decision that may not be remembered', {
       toolCallId,
       toolName: claimed.toolName,
     })

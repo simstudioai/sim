@@ -1,3 +1,4 @@
+import { customSearchSourceOpenApiRoutes } from '@/lib/api/contracts/v2/openapi/custom-search-sources'
 import {
   documentedSchema,
   RATE_LIMIT_HEADERS,
@@ -66,6 +67,7 @@ const searchSourcePermissionResponse = documentedSchema(
 )
 
 export const organizationOpenApiRoutes = [
+  ...customSearchSourceOpenApiRoutes,
   defineOpenApiRoute(
     v2GetSearchSourceDiscoveryContract,
     {

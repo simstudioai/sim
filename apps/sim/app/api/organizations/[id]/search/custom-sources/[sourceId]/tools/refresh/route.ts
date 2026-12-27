@@ -5,10 +5,8 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import {
-  customSourceOperations,
-  refreshOrganizationCustomSourceTools,
-} from '@/ee/sim-search/application/custom-sources'
+import { customSourceOperations } from '@/ee/sim-search/application/custom-source-operations'
+import { refreshOrganizationCustomSourceTools } from '@/ee/sim-search/application/custom-sources'
 
 export const POST = defineInternalJsonRoute({
   contract: refreshCustomSourceToolsContract,

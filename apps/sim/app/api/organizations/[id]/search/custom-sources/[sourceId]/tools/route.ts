@@ -5,10 +5,8 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import {
-  customSourceOperations,
-  sortOrganizationCustomSourceTools,
-} from '@/ee/sim-search/application/custom-sources'
+import { customSourceOperations } from '@/ee/sim-search/application/custom-source-operations'
+import { sortOrganizationCustomSourceTools } from '@/ee/sim-search/application/custom-sources'
 
 export const PUT = defineInternalJsonRoute({
   contract: sortCustomSourceToolsContract,

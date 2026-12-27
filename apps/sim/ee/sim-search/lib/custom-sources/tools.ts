@@ -153,7 +153,7 @@ export async function saveCustomSourceTools(
     if (!tool || toolVersion(tool) !== next.version)
       throw new OrchestrationError(
         'conflict',
-        `The ${next.name} tool changed. Reload the page and review it again.`
+        `The ${next.name} tool changed. Load the source again and review the tool.`
       )
     /** A new revision returns people's saved settings to Ask, so an unchanged decision keeps its own. */
     if (saved?.effect === next.effect && !needsNewDecision(saved, tool)) continue

@@ -1,7 +1,7 @@
 import type { EmbeddedCliIdentity } from 'sim/embed'
 import { getInternalApiBaseUrl } from '@/lib/core/utils/urls'
 import type { AgentCliExecutionContext } from '@/lib/mothership/agent-cli'
-import { runCli } from '@/lib/mothership/agent-cli/run-cli'
+import { type CliFileReader, runCli } from '@/lib/mothership/agent-cli/run-cli'
 import { applySink } from '@/lib/mothership/agent-cli/sink'
 import { createWorkbenchFileProvenance } from '@/lib/mothership/agent-cli/workbench-file-provenance'
 import type {
@@ -19,6 +19,8 @@ interface PreparedCliInvocation {
   sessionKey: string | null
   files?: ReturnType<typeof createWorkbenchFileProvenance>
   resources: ResourceChange[]
+  /** Reads `@path` values in place of the chat's workbench. */
+  readFile?: CliFileReader
   augment(invocation: AgentCliAugmentationInvocation): Promise<AgentCliRawResult>
   curate?(result: AgentCliRawResult): Promise<AgentCliRawResult>
   projectResources?(resources: ResourceChange[]): ResourceChange[]
@@ -52,7 +54,7 @@ export async function executePreparedCliRequest(
     result = await withCopilotSpan(TraceSpan.CopilotCliInvoke, undefined, () =>
       invocation.kind === 'augmentation'
         ? prepared.augment(invocation)
-        : runCli(invocation.argv, identity, sessionKey, files)
+        : runCli(invocation.argv, identity, sessionKey, files, prepared.readFile)
     )
     if (invocation.kind === 'cli' && prepared.curate) result = await prepared.curate(result)
   }
