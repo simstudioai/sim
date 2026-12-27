@@ -24,7 +24,7 @@ import type { ContextMenuState } from '../../types'
  * the action and the selected row count ("Run empty or failed cells on 2 rows"),
  * which does not fit it.
  */
-const CONTENT_WIDTH_CLASS = 'w-auto min-w-60 max-w-[320px]'
+const CONTENT_WIDTH_CLASS = 'w-auto min-w-60 max-w-80'
 
 interface ContextMenuProps {
   contextMenu: ContextMenuState

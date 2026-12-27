@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { ChartFrame, ChipDropdown, LineChart } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { addCalendarDays, getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError, isRefusedReadError, readableData } from '@/lib/api/client/errors'
 import { Widget } from '@/app/o/[organizationId]/home/components/home-widgets/widget'
 import { useOrganizationActivitySummary } from '@/hooks/queries/organization-activity'
@@ -67,13 +67,7 @@ export function ActivityWidget({ organizationId }: ActivityWidgetProps) {
         />
       }
     >
-      {summary.isError && (
-        <ResourceLoadError
-          message="Couldn't load runs"
-          onRetry={() => void summary.refetch()}
-          isRetrying={summary.isFetching}
-        />
-      )}
+      {summary.isError && <QueryLoadError query={summary} fallback="Couldn't load runs" />}
       {!isBlockingQueryError(summary) && (
         <ChartFrame height={CHART_HEIGHT} loading={summary.isPending}>
           <LineChart

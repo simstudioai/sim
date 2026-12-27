@@ -232,12 +232,12 @@ export function LinkHoverCard({ editor, onOpenLink }: LinkHoverCardProps) {
                 dismiss()
               }}
               rel='noopener noreferrer'
-              className='max-w-[260px] min-w-0 px-2 text-sm text-[var(--text-primary)] hover:underline'
+              className='max-w-65 min-w-0 px-2 text-sm text-[var(--text-primary)] hover:underline'
             >
               <OverflowText label={rawHref} focusTarget='nearest-interactive' />
             </a>
           ) : (
-            <span className='max-w-[260px] min-w-0 px-2 text-sm text-[var(--text-muted)]'>
+            <span className='max-w-65 min-w-0 px-2 text-sm text-[var(--text-muted)]'>
               <OverflowText label={rawHref} />
             </span>
           )}

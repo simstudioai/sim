@@ -156,12 +156,8 @@ export function CredentialMembersSection({
         onOpenChange={(open) => {
           if (!open) setPendingRemoval(null)
         }}
-        title='Remove member'
-        text={[
-          { text: pendingRemoval?.name ?? 'This member', bold: true },
-          ' loses access to ',
-          { text: credentialName, bold: true },
-        ]}
+        title={pendingRemoval ? `Remove ${pendingRemoval.name}` : 'Remove member'}
+        text={['They lose access to ', { text: credentialName, bold: true }]}
         confirm={{
           label: 'Remove',
           onClick: () =>

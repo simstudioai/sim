@@ -19,7 +19,7 @@ import {
   Tooltip,
   useFloatingTooltip,
 } from '@sim/emcn'
-import { FileText, OperatorGlyph, Plus, Upload, X } from '@sim/emcn/icons'
+import { Download, FileText, OperatorGlyph, Plus, Upload, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount, formatDate } from '@sim/utils/formatting'
@@ -30,7 +30,7 @@ import { useKnowledgeConnectorAccess } from '@/components/access-requests/use-kn
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
-import type { SettingsAction } from '@/components/settings/settings-header'
+import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { toastError } from '@/lib/api/client/error-toast'
 import { getUserFacingErrorMessage, isBlockingQueryError } from '@/lib/api/client/errors'
 import type { BulkDocumentFilter } from '@/lib/api/contracts/knowledge'
@@ -120,6 +120,7 @@ import {
 } from '@/hooks/queries/kb/connectors'
 import type { DocumentTagFilter } from '@/hooks/queries/kb/knowledge'
 import {
+  downloadKnowledgeBaseExport,
   useBulkDocumentOperation,
   useDeleteDocument,
   useDeleteKnowledgeBase,
@@ -286,6 +287,7 @@ export function KnowledgeBase({
     enabled: userPermissions.hasEditRole,
   })
   const canUploadDocuments = isCapabilityAllowed('knowledge.upload')
+  const canExport = isCapabilityAllowed('knowledge.export')
 
   const { mutate: updateDocumentMutation, mutateAsync: updateDocumentAsync } = useUpdateDocument()
   const { mutateAsync: deleteDocument } = useDeleteDocument()
@@ -939,35 +941,59 @@ export function KnowledgeBase({
     [userPermissions.hasEditRole, kbRename.startRename, id, knowledgeBaseName, canDeleteBase]
   )
 
-  const pageActions: SettingsAction[] = useMemo(
-    () => [
-      ...(canAddConnector && userPermissions.hasEditRole && knowledgeBase
+  const pageActions: SettingsAction[] = useMemo(() => {
+    if (!userPermissions.hasEditRole) return []
+    const loadingState = {
+      disabled: !knowledgeBase,
+      disabledReason: knowledgeBase ? undefined : "The knowledge base hasn't loaded",
+    }
+    return [
+      ...(canAddConnector
         ? [
             {
               label: 'Add source',
               icon: Plus,
               onSelect: () => setShowAddConnectorModal(true),
+              ...loadingState,
             },
           ]
         : []),
-      ...(canUploadDocuments && userPermissions.hasEditRole && knowledgeBase
+      ...(canUploadDocuments
         ? [
             {
               label: 'Upload documents',
               icon: Upload,
               onSelect: handleAddDocuments,
+              ...loadingState,
             },
           ]
         : []),
-    ],
-    [
-      canUploadDocuments,
-      canAddConnector,
-      userPermissions.hasEditRole,
-      knowledgeBase,
-      setShowAddConnectorModal,
-      handleAddDocuments,
     ]
+  }, [
+    canUploadDocuments,
+    canAddConnector,
+    userPermissions.hasEditRole,
+    knowledgeBase,
+    setShowAddConnectorModal,
+    handleAddDocuments,
+  ])
+
+  /** Readers can export too, so the chip follows the capability, not the role. */
+  const exportChip = useMemo(
+    () =>
+      canExport ? (
+        <SettingsActionChip
+          action={{
+            label: 'Export',
+            icon: Download,
+            onSelect: () => downloadKnowledgeBaseExport(id),
+            disabled: !knowledgeBase,
+            disabledReason: knowledgeBase ? undefined : "The knowledge base hasn't loaded",
+          }}
+          mobileIconOnly
+        />
+      ) : undefined,
+    [canExport, id, knowledgeBase]
   )
 
   const sortConfig: SortConfig = useMemo(
@@ -1262,6 +1288,7 @@ export function KnowledgeBase({
               }}
             />
           }
+          trailing={embedded ? undefined : exportChip}
           actions={embedded ? undefined : pageActions}
         />
         {knowledgeBaseError && (
@@ -1703,7 +1730,7 @@ function TagFilterSection({ tagDefinitions, entries, onChange }: TagFilterSectio
 
       <div
         ref={scrollRef}
-        className='flex max-h-[300px] flex-col gap-2 overflow-x-hidden overflow-y-auto'
+        className='flex max-h-75 flex-col gap-2 overflow-x-hidden overflow-y-auto'
       >
         {filtersToShow.map((entry, index) => {
           const operators = getOperatorsForFieldType(entry.fieldType)

@@ -352,7 +352,7 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
         onChange={(e) => search.onChange(e.target.value)}
         onKeyDown={search.onKeyDown}
         placeholder={search.placeholder ?? 'Search…'}
-        className={cn(chipFieldTextClass, 'min-w-[80px] flex-1 bg-transparent')}
+        className={cn(chipFieldTextClass, 'min-w-20 flex-1 bg-transparent')}
       />
       {search.value ? (
         <button

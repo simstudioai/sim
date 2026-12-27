@@ -84,7 +84,7 @@ const WorkflowOutputSection = memo(
     const jsonString = useMemo(() => JSON.stringify(output, null, 2), [output])
     return (
       <div className='relative flex min-w-0 flex-col overflow-hidden'>
-        <SearchableCodeViewer code={jsonString} className='max-h-[300px] min-h-0' />
+        <SearchableCodeViewer code={jsonString} className='max-h-75 min-h-0' />
       </div>
     )
   },

@@ -2650,7 +2650,7 @@ export function useBulkMoveTables(workspaceId: string) {
     },
     onError: (error) => {
       if (isValidationError(error)) return
-      toastError("Couldn't move tables", error, { duration: 5000 })
+      toastError("Couldn't move items", error, { duration: 5000 })
     },
     onSettled: (_data, _error, { tableIds = [] }) => {
       queryClient.invalidateQueries({ queryKey: tableKeys.lists() })

@@ -9,7 +9,7 @@ import { cn, MENU_STYLES } from '@sim/emcn'
 export const SUGGESTION_SURFACE_CLASS = cn(
   MENU_STYLES.surface,
   MENU_STYLES.padding,
-  'max-w-80 min-w-[220px] origin-top-left animate-in duration-100 fade-in-0 zoom-in-95 slide-in-from-top-2 motion-reduce:animate-none'
+  'max-w-80 min-w-55 origin-top-left animate-in duration-100 fade-in-0 zoom-in-95 slide-in-from-top-2 motion-reduce:animate-none'
 )
 
 /**

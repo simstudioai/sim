@@ -25,7 +25,7 @@ interface KnowledgeBaseContextMenuProps {
   onTogglePin?: () => void
   /** Pin state of the right-clicked base, driving the Pin/Unpin label. */
   pinned?: boolean
-  /** Opens the base's name and description dialog. */
+  /** Starts renaming the base inline in its row. */
   onRename?: () => void
   onDelete?: () => void
   /** Files the base under another folder; the value is a folder id or the root sentinel. */

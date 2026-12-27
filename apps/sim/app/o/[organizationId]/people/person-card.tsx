@@ -40,7 +40,7 @@ export function PersonCard({
     <aside
       ref={ref}
       aria-label='Person details'
-      className='order-last mr-4 mb-4 flex min-h-0 w-[354px] flex-none flex-col rounded-lg border border-[var(--border)] bg-[var(--surface-2)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-right-4 md:mr-page-inline @max-[640px]/stage:absolute @max-[640px]/stage:inset-y-0 @max-[640px]/stage:right-0 @max-[640px]/stage:z-10 @max-[640px]/stage:max-w-[calc(100%-2rem)] @max-[640px]/stage:shadow-medium'
+      className='order-last mr-4 mb-page-block flex min-h-0 w-[354px] flex-none flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-right-4 md:mr-page-inline @max-[640px]/stage:absolute @max-[640px]/stage:inset-y-0 @max-[640px]/stage:right-0 @max-[640px]/stage:z-10 @max-[640px]/stage:max-w-[calc(100%-2rem)] @max-[640px]/stage:shadow-medium'
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose()
       }}

@@ -8,9 +8,11 @@ import {
   ChipModal,
   ChipModalBody,
   ChipModalError,
+  ChipModalFooter,
   ChipModalHeader,
+  EmptyLine,
 } from '@sim/emcn'
-import { EmptyState } from '@/components/empty-state/empty-state'
+import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
@@ -31,20 +33,15 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
   const nearby = useMeetingCalendarEvents(organizationId, meetingId)
   const data = readableData(nearby)
   const link = useLinkCalendarEvent(organizationId, meetingId)
-
-  const connect = (label: string) => (
-    <ChipLink variant='border-shadow' href={organizationRoutes(organizationId).integrations}>
-      {label}
-    </ChipLink>
-  )
+  const router = useRouter()
+  const integrationsHref = organizationRoutes(organizationId).integrations
+  const noCalendar = data?.calendars.length === 0 && !nearby.error
 
   const content = () => {
     if (!data) return nearby.error ? null : <LoadingStatus>Loading events…</LoadingStatus>
     const { calendars, events } = data
     if (calendars.length === 0)
-      return nearby.error ? null : (
-        <EmptyState title='No calendar connected' action={connect('Connect calendar')} />
-      )
+      return nearby.error ? null : <EmptyLine>No calendar connected</EmptyLine>
     const unread = calendars.filter(({ status }) => status !== 'read')
     return (
       <>
@@ -60,7 +57,9 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
                 : `${account} can't be reached right now`}
             </p>
             {status === 'reconnect' ? (
-              connect('Reconnect')
+              <ChipLink variant='border-shadow' href={integrationsHref}>
+                Reconnect
+              </ChipLink>
             ) : (
               <Chip
                 variant='border-shadow'
@@ -96,7 +95,7 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
           </ul>
         ) : (
           !nearby.error &&
-          unread.length < calendars.length && <EmptyState title='No events around this meeting' />
+          unread.length < calendars.length && <EmptyLine>No events around this meeting</EmptyLine>
         )}
       </>
     )
@@ -118,6 +117,15 @@ export function LinkEventModal({ organizationId, meetingId, onClose }: LinkEvent
         </div>
         <ChipModalError>{link.error?.message}</ChipModalError>
       </ChipModalBody>
+      {noCalendar && (
+        <ChipModalFooter
+          onCancel={onClose}
+          primaryAction={{
+            label: 'Connect calendar',
+            onClick: () => router.push(integrationsHref),
+          }}
+        />
+      )}
     </ChipModal>
   )
 }

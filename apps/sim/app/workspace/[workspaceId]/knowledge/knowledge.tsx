@@ -1046,8 +1046,8 @@ function KnowledgeContent() {
       try {
         await updateKnowledgeBaseMutation({ knowledgeBaseId, updates: { folderId } })
       } catch (moveError) {
+        // The mutation toasts the failure.
         logger.error('Failed to move knowledge base', moveError)
-        toastError("Couldn't move knowledge base", moveError)
       }
     },
     [updateKnowledgeBaseMutation]

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ChipConfirmModal, toast } from '@sim/emcn'
-import { Download, ShieldCheck, Upload } from '@sim/emcn/icons'
+import { Download, Lock, Upload } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { isEqual } from 'es-toolkit'
 import { useParams, useRouter } from 'next/navigation'
@@ -1376,7 +1376,7 @@ export function Table({
         ? [
             {
               label: 'Security',
-              icon: ShieldCheck,
+              icon: Lock,
               onSelect: () => setShowLockSettings(true),
             },
           ]

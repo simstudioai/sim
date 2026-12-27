@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { Chip, cn } from '@sim/emcn'
+import { Chip, cn, Spinner } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { ReactFlowProvider } from '@xyflow/react'
 import { useParams, useRouter } from 'next/navigation'
@@ -89,8 +89,9 @@ export default function WorkflowsPage() {
                     variant='primary'
                     onClick={handleCreateWorkflow}
                     disabled={isCreatingWorkflow}
+                    leftAdornment={isCreatingWorkflow ? <Spinner /> : undefined}
                   >
-                    {isCreatingWorkflow ? 'Creating…' : 'New workflow'}
+                    New workflow
                   </Chip>
                 )
               }

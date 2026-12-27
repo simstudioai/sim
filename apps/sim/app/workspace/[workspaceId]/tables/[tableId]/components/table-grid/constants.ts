@@ -25,7 +25,7 @@ export const CELL_HEADER_CHECKBOX =
   'sticky left-0 z-12 border-[var(--border)] border-r border-b bg-[var(--bg)] px-0 py-[7px] align-middle'
 /** Fixed height (not min-) so every row is one height: the row virtualizer measures one row and reuses it. */
 export const CELL_CONTENT =
-  'relative flex h-[22px] min-w-0 items-center overflow-clip text-ellipsis whitespace-nowrap text-control'
+  'relative flex h-5.5 min-w-0 items-center overflow-clip text-ellipsis whitespace-nowrap text-control'
 /** Inset shared by every full-cell overlay, so the tints and the selection
  *  outline can't drift apart on a border-geometry change. */
 export const CELL_OVERLAY_INSET = 'pointer-events-none absolute -top-px -right-px -bottom-px'

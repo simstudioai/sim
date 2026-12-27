@@ -1,13 +1,13 @@
 'use client'
 
 import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { activityListClass, EmptyLine } from '@sim/emcn'
+import { activityListClass, Banner, EmptyLine } from '@sim/emcn'
 import { RefreshCw, Upload } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { QueryLoadError } from '@/components/resource-states'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { LoadingStatus } from '@/components/ui'
@@ -108,6 +108,7 @@ export function People({ organizationId }: PeopleProps) {
   const pickHref = (memberId: string) => serializePeopleView(routes.people, { focus: memberId })
   const profileHref = (memberId: string) =>
     `${routes.person(memberId)}${serializePeopleView({ focus: memberId })}`
+  const clearSearch = () => void setView({ search: null })
   const close = () => {
     setPutAway(true)
     void setView({ focus: null }, { history: 'push' })
@@ -155,7 +156,7 @@ export function People({ organizationId }: PeopleProps) {
           value: search,
           maxLength: PEOPLE_SEARCH_MAX_LENGTH,
           onChange: (value) => void setView({ search: value }),
-          onClearAll: () => void setView({ search: null }),
+          onClearAll: clearSearch,
           onKeyDown: (event) => {
             if (event.key !== 'Enter') return
             event.preventDefault()
@@ -172,9 +173,16 @@ export function People({ organizationId }: PeopleProps) {
               role='status'
               className='text-sm whitespace-nowrap text-[var(--text-muted)] @max-4xl/options:ml-2'
             >
-              {matches.length
-                ? countLabel(matches.length, 'person', 'people')
-                : 'No matching people'}
+              {matches.length ? (
+                countLabel(matches.length, 'person', 'people')
+              ) : (
+                <ResourceNoResults
+                  noun='people'
+                  search={search}
+                  filterCount={0}
+                  onClear={clearSearch}
+                />
+              )}
             </span>
           )
         }
@@ -182,17 +190,24 @@ export function People({ organizationId }: PeopleProps) {
       />
       {graph.error && <QueryLoadError query={graph} fallback="Couldn't load people" />}
       {data?.truncated && (
-        <p className='shrink-0 px-4 pb-2 text-sm text-[var(--text-muted)] md:px-page-inline'>
-          The chart shows the top {formatCount(PEOPLE_GRAPH_MAX_PEOPLE)} people by reporting level;
-          search finds everyone
-        </p>
+        <Banner
+          role='status'
+          text={`The chart shows the top ${formatCount(PEOPLE_GRAPH_MAX_PEOPLE)} people by reporting level; search finds everyone`}
+        />
       )}
       {searchesServer ? (
         <div className='min-h-0 flex-1 overflow-y-auto px-4 pb-4 md:px-page-inline'>
           {found.error && !found.isFetchNextPageError ? (
             <QueryLoadError query={found} fallback="Couldn't search people" />
           ) : serverMatches?.length === 0 ? (
-            <EmptyLine>No matching people</EmptyLine>
+            <EmptyLine>
+              <ResourceNoResults
+                noun='people'
+                search={search}
+                filterCount={0}
+                onClear={clearSearch}
+              />
+            </EmptyLine>
           ) : serverMatches ? (
             <>
               <ul className={activityListClass}>

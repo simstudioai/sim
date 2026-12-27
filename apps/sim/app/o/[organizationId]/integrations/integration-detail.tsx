@@ -113,12 +113,19 @@ export function IntegrationDetail({
 
   const startConnection = () => {
     if (!target || 'savedProviderId' in target) return
-    const message = integration.accounts.some(acceptsRepeatLogin)
-      ? `${integration.name} access updated. If you don't see the account you expected, sign in to it with the provider first, then try again.`
-      : `${integration.name} connected`
+    const repeatLogin = integration.accounts.some(acceptsRepeatLogin)
     connect.mutate(
       { organizationId, ...target },
-      { onError, onSuccess: () => toast.success(message) }
+      {
+        onError,
+        onSuccess: () =>
+          repeatLogin
+            ? toast.success(`${integration.name} access updated`, {
+                description:
+                  "If you don't see the account you expected, sign in to it with the provider first, then try again.",
+              })
+            : toast.success(`${integration.name} connected`),
+      }
     )
   }
   /**

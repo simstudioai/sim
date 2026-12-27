@@ -16,7 +16,7 @@ export function deleteTitle(count: number, name: string, nouns: string): string 
  */
 export function selectionLabel(count: number, firstName: string | undefined): string {
   if (count === 1) return firstName ?? 'selected item'
-  return `${count} selected items`
+  return `${formatCount(count)} selected items`
 }
 
 export function selectionActionLabel(

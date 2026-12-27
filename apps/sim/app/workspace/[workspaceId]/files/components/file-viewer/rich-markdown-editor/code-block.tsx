@@ -183,7 +183,7 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: ReactNodeView
     <span
       className={cn(
         'text-caption text-[var(--text-muted)]',
-        !hasHeader && 'flex h-[24px] items-center px-1.5'
+        !hasHeader && 'flex h-6 items-center px-1.5'
       )}
     >
       {label}

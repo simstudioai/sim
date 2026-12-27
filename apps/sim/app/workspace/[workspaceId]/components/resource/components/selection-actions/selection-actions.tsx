@@ -12,6 +12,7 @@ import {
   Trash,
 } from '@sim/emcn'
 import { Download, FolderInput } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
 import { moveDestinationActions } from '@/app/workspace/[workspaceId]/components/folders'
 
@@ -63,7 +64,8 @@ export function ResourceSelectionActions({
 }: ResourceSelectionActionsProps) {
   if (selectedCount === 0) return null
 
-  const exceedsLimit = maxSelectable !== undefined && selectedCount > maxSelectable
+  const limit = maxSelectable !== undefined && selectedCount > maxSelectable ? maxSelectable : null
+  const exceedsLimit = limit !== null
   const actionsDisabled = isLoading || exceedsLimit
 
   return (
@@ -75,9 +77,9 @@ export function ResourceSelectionActions({
           exceedsLimit ? 'text-[var(--text-error)]' : 'text-[var(--text-muted)]'
         )}
       >
-        {exceedsLimit
-          ? `${selectedCount} selected · select ${maxSelectable} or fewer`
-          : (label ?? `${selectedCount} selected`)}
+        {limit !== null
+          ? `${formatCount(selectedCount)} selected · select ${formatCount(limit)} or fewer`
+          : (label ?? `${formatCount(selectedCount)} selected`)}
       </span>
       {actions?.map((action) => (
         <Chip

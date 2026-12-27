@@ -120,6 +120,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
   // reappearing at the old position.
   if (menuMeetingId && !menuMeeting) setMenuMeetingId(null)
   const menuPath = menuMeeting && organizationRoutes(organizationId).meeting(menuMeeting.id)
+  /** Rename works mid-recording, as on the meeting's page; Share and Delete wait until it stops. */
   const canManageMenuMeeting =
     menuMeeting !== undefined && view === 'mine' && !isRecording(menuMeeting.status)
   const baseRows: ResourceRow[] = useMemo(() => {
@@ -294,7 +295,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
               : undefined
           }
           onRename={
-            canManageMenuMeeting
+            view === 'mine'
               ? () => listRename.startRename(menuMeeting.id, menuMeeting.title)
               : undefined
           }

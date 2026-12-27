@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import type { MenuIcon } from '@sim/emcn'
-import { CirclePause, Play, RefreshCw, Settings } from '@sim/emcn/icons'
+import { CirclePause, PlayOutline, RefreshCw, Settings } from '@sim/emcn/icons'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
@@ -99,7 +99,7 @@ export function useConnectorActions({
         {
           id: 'pause',
           label: state.canResume ? 'Resume syncing' : 'Pause syncing',
-          icon: state.canResume ? Play : CirclePause,
+          icon: state.canResume ? PlayOutline : CirclePause,
           disabled: pauseDisabled,
           disabledReason: syncRunning ? 'Wait for the current sync to finish' : undefined,
           onSelect: () => {

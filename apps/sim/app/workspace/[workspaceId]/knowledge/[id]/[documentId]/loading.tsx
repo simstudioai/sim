@@ -15,7 +15,7 @@ import {
 
 const KNOWLEDGE_HEADER = FOLDERED_RESOURCE_HEADERS.knowledge_base
 
-const ACTIONS: ChromeActionSpec[] = [{ label: 'New chunk', icon: Plus }]
+const ACTIONS: ChromeActionSpec[] = [{ label: 'New chunk', icon: Plus, disabled: true }]
 
 const BREADCRUMBS: BreadcrumbItem[] = [
   { label: KNOWLEDGE_HEADER.rootLabel, onClick: noop },

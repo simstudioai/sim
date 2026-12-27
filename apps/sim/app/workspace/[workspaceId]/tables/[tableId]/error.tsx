@@ -9,13 +9,7 @@ export default function TableError({ error, reset }: ErrorBoundaryProps) {
   const { workspaceId } = useParams<{ workspaceId: string }>()
 
   return (
-    <ErrorState
-      error={error}
-      reset={reset}
-      title="Couldn't load table"
-      description='It may have been deleted, or you may not have access'
-      loggerName='TableError'
-    >
+    <ErrorState error={error} reset={reset} title="Couldn't load table" loggerName='TableError'>
       <ChipLink href={`/workspace/${workspaceId}/tables`} leftIcon={ArrowLeft}>
         Back
       </ChipLink>

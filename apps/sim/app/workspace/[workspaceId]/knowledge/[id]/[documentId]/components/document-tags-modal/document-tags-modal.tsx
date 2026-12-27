@@ -586,7 +586,7 @@ export function DocumentTagsModal({
         onOpenChange={(openState) => {
           if (!openState) setRemovingTagSlot(null)
         }}
-        title='Remove tag'
+        title={removingTag ? `Remove ${removingTag.displayName}` : 'Remove tag'}
         defaultAction='dismiss'
         confirm={{
           label: 'Remove',

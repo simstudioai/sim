@@ -6,6 +6,7 @@ import { useQueryStates } from 'nuqs'
 import { DetailsPage } from '@/components/details-header/details-header'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
@@ -142,7 +143,9 @@ export function LiveMemberIntegrations({
         {status ?? (
           <>
             {errors}
-            {policies.isPending || policies.isError || inventory.isPending ? null : (
+            {policies.isError ? null : policies.isPending || inventory.isPending ? (
+              <LoadingStatus>Loading integration…</LoadingStatus>
+            ) : (
               <EmptyState inset='none' title='Integration not found' />
             )}
           </>

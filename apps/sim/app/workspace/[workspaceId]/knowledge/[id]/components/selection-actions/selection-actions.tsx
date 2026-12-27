@@ -1,6 +1,6 @@
 'use client'
 
-import { cn, focusRingOutsetClass } from '@sim/emcn'
+import { cn, focusRingClass } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 import { toggleEnabledAction } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -55,7 +55,7 @@ export function KnowledgeSelectionActions({
                 onClick={onSelectAll}
                 className={cn(
                   'rounded-sm text-[var(--brand-blue)] hover-hover:underline',
-                  focusRingOutsetClass
+                  focusRingClass
                 )}
               >
                 Select all
@@ -70,7 +70,7 @@ export function KnowledgeSelectionActions({
                 onClick={onClearSelectAll}
                 className={cn(
                   'rounded-sm text-[var(--brand-blue)] hover-hover:underline',
-                  focusRingOutsetClass
+                  focusRingClass
                 )}
               >
                 Clear

@@ -8,7 +8,7 @@ import {
   MEETING_REFUSALS,
 } from '@sim/desktop-bridge'
 import { ChipConfirmModal, toast } from '@sim/emcn'
-import { Mic } from '@sim/emcn/icons'
+import { ArrowUpRight, Mic } from '@sim/emcn/icons'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { explainNoRecorder, getMeetingRecorder } from '@/lib/desktop/meetings'
 import { NO_RECORDER } from '@/app/o/[organizationId]/meetings/recording'
@@ -72,7 +72,7 @@ export function useRecordMeeting(organizationId: string) {
       ? {
           id: 'record',
           label: 'Open recording',
-          icon: Mic,
+          icon: ArrowUpRight,
           onSelect: () => void recorder.openWindow(),
         }
       : {

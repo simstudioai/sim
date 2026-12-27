@@ -48,6 +48,7 @@ import {
   isFileBrowserSize,
   isFileBrowserType,
 } from '@/lib/workspace-files/browser'
+import { MAX_WORKSPACE_FILE_BULK_REQUEST_IDS } from '@/lib/workspace-files/limits'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { FindBar, useFindShortcut } from '@/app/workspace/[workspaceId]/components/find-bar'
@@ -2169,6 +2170,7 @@ function FilesContent() {
               moveOptions={hasEditRole ? contextMenuMoveOptions : undefined}
               onDelete={hasEditRole ? handleBulkDelete : undefined}
               isLoading={bulkArchiveItems.isPending || moveItems.isPending || isDownloadingArchive}
+              maxSelectable={MAX_WORKSPACE_FILE_BULK_REQUEST_IDS}
             />
           }
           actions={pageActions}

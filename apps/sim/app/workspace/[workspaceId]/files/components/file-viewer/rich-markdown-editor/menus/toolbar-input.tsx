@@ -50,7 +50,7 @@ export function ToolbarInput({
         }
       }}
       placeholder={placeholder}
-      className='h-7.5 w-[220px] bg-transparent px-2 text-sm text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] max-sm:h-10'
+      className='h-7.5 w-55 bg-transparent px-2 text-sm text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] max-sm:h-10'
     />
   )
 }

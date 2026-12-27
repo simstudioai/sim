@@ -11,7 +11,15 @@ import {
   scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
-import { Calendar, FileText, MessageSquareText, Mic, RefreshCw } from '@sim/emcn/icons'
+import {
+  ArrowUpRight,
+  Calendar,
+  FileText,
+  MessageSquareText,
+  Mic,
+  PlayOutline,
+  RefreshCw,
+} from '@sim/emcn/icons'
 import { formatDay } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -23,7 +31,6 @@ import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
-import { organizationRoutes } from '@/lib/navigation/paths'
 import { AskPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
 import { LinkEventModal } from '@/app/o/[organizationId]/meetings/[meetingId]/link-event-modal'
 import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loading'
@@ -38,13 +45,10 @@ import {
   meetingParsers,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
+import { useMeetingsHref } from '@/app/o/[organizationId]/meetings/[meetingId]/use-meetings-href'
 import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-meeting-modal'
 import { formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
-import {
-  meetingsParsers,
-  serializeMeetingsView,
-} from '@/app/o/[organizationId]/meetings/search-params'
 import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/share-meeting-modal'
 import { resumeAction } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
@@ -86,12 +90,6 @@ function describeMeeting({
   ]
     .filter(Boolean)
     .join(' · ')
-}
-
-/** The meetings list this meeting was opened from, with its view and search. */
-function useMeetingsHref(organizationId: string): string {
-  const [list] = useQueryStates(meetingsParsers)
-  return serializeMeetingsView(organizationRoutes(organizationId).meetings, list)
 }
 
 interface MeetingViewProps {
@@ -259,13 +257,20 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                   {
                     id: 'open-recording',
                     label: 'Open recording',
-                    icon: Mic,
+                    icon: ArrowUpRight,
                     onSelect: () => void recorder.openWindow(),
                   },
                 ]
               : []),
             ...(resume
-              ? [{ id: 'resume', label: 'Resume', icon: Mic, onSelect: () => void resume() }]
+              ? [
+                  {
+                    id: 'resume',
+                    label: 'Resume',
+                    icon: PlayOutline,
+                    onSelect: () => void resume(),
+                  },
+                ]
               : []),
             ...(meeting.isOwner && stopped ? [shareAction(() => setSharing(true))] : []),
           ],
