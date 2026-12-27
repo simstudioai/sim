@@ -116,7 +116,7 @@ interface TestViewProps extends TestTarget {
  * edit and says why in a notification that stays until a save lands.
  */
 export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
-  const canEdit = useUserPermissionsContext().canEdit === true
+  const canEdit = useUserPermissionsContext().hasEditRole
   const query = useWorkflowTest(workspaceId, name)
   const refreshTest = useRefreshWorkflowTest(workspaceId, name)
   const setUnsaved = useTestRunSelectionStore((state) => state.setUnsaved)

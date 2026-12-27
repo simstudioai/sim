@@ -30,7 +30,7 @@ export function Changelog({ workspaceId }: ChangelogProps) {
 }
 
 function ChangelogContent({ workspaceId }: ChangelogProps) {
-  const canEdit = useUserPermissionsContext().canEdit === true
+  const canEdit = useUserPermissionsContext().hasEditRole
   const query = useChangelogReleases(workspaceId)
   const [editing, setEditing] = useState<ChangelogRelease | null>(null)
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)

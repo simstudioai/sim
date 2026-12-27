@@ -587,7 +587,7 @@ function EmbeddedFile({
   previewContextKey,
   enableFind,
 }: EmbeddedFileProps) {
-  const { canEdit, hasEditRole } = useUserPermissionsContext()
+  const { hasEditRole } = useUserPermissionsContext()
   const [previewMode, setPreviewMode] = useState<PreviewMode>('preview')
   const { file, isResolving, error, retry } = useEmbeddedWorkspaceFile(
     workspaceId,
@@ -643,7 +643,7 @@ function EmbeddedFile({
         key={file.id}
         file={file}
         workspaceId={workspaceId}
-        canEdit={canEdit && !isUpload}
+        canEdit={hasEditRole && !isUpload}
         readOnly={isUpload}
         contentSource={contentSource}
         previewMode={viewOptions ? previewMode : undefined}
