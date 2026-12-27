@@ -44,6 +44,7 @@ import { prepareOrganizationPersonalConnection } from '@/lib/credentials/applica
 import { encryptManagedMcpTokens } from '@/lib/credentials/managed-mcp'
 import { listAssistantCustomMcpTools } from '@/lib/custom-mcp/assistant-catalog'
 import { customMcpSourceKey, customMcpToolKey } from '@/lib/custom-mcp/tool-policy'
+import { McpOauthRedirectRequired } from '@/lib/mcp/oauth/provider'
 import { mcpService } from '@/lib/mcp/service'
 import type { McpTool, McpToolCall, McpToolResult } from '@/lib/mcp/types'
 import { TOOL_WATCHDOG_LONG_RUNNING_MS } from '@/lib/mothership/constants'
@@ -418,6 +419,17 @@ describe('running a tool', () => {
     const call = await prepare(writeId, { id: '42' })
     await decide(call.toolCallId, (await pending(call.toolCallId)).proposalVersion, 'allow')
     expect((await deliver(call)).data).toMatchObject({ outcomeUnknown: true, doNotRetry: true })
+  })
+
+  it('asks the person to reconnect when the server turned their sign-in away', async () => {
+    const call = await prepare(writeId, { id: '42' })
+    await decide(call.toolCallId, (await pending(call.toolCallId)).proposalVersion, 'allow')
+    remote.answer = async () => {
+      throw new McpOauthRedirectRequired('https://login.example.com/authorize')
+    }
+    const result = await deliver(call)
+    expect(result.message).toContain('Reconnect your account')
+    expect(result.data ?? {}).not.toHaveProperty('outcomeUnknown')
   })
 
   it('says a write may have happened when it runs out of time', async () => {

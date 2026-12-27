@@ -5,8 +5,7 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { evictReconfiguredMcpServers } from '@/lib/credential-groups/application/configure-organization-mcp'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
-import { ManagedMcpCredentialError } from '@/lib/credentials/managed-mcp'
-import { createCustomMcpConnection } from '@/lib/custom-mcp/connection'
+import { createCustomMcpConnection, isSignInRefusal } from '@/lib/custom-mcp/connection'
 import { knowledgeDelegationPolicy } from '@/lib/knowledge/application/authorization'
 import {
   createCustomSource,
@@ -210,7 +209,7 @@ export const refreshOrganizationCustomSourceTools = defineOrganizationAccountsUs
     try {
       await connection.refreshTools()
     } catch (error) {
-      if (error instanceof ManagedMcpCredentialError && error.statusCode !== 500)
+      if (isSignInRefusal(error))
         throw new OrchestrationError('validation', 'Reconnect your account and try again', {
           cause: error,
         })

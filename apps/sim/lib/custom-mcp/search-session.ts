@@ -3,9 +3,8 @@ import type { ManagedMcpToolSnapshot } from '@sim/db/schema'
 import { truncate } from '@sim/utils/string'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createConcurrencyLimit } from '@/lib/core/utils/concurrency'
-import { ManagedMcpCredentialError } from '@/lib/credentials/managed-mcp'
 import { runCustomMcpCall } from '@/lib/custom-mcp/call'
-import { createCustomMcpConnection } from '@/lib/custom-mcp/connection'
+import { createCustomMcpConnection, isSignInRefusal } from '@/lib/custom-mcp/connection'
 import type { CustomSearchCall } from '@/lib/custom-mcp/search-engine'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { managedMcpPayload } from '@/lib/knowledge/live/managed-mcp-payload'
@@ -60,7 +59,7 @@ function payloadOf(result: McpToolResult): unknown {
 /** What a failed call means to a search, keeping the reason a person or Mothership can act on. */
 function callFailure(error: unknown): unknown {
   if (error instanceof NativeSearchError) return error
-  if (error instanceof ManagedMcpCredentialError && error.statusCode !== 500)
+  if (isSignInRefusal(error))
     return new NativeSearchError('reconnect', 'Reconnect your account to search this source.')
   if (error instanceof OrchestrationError)
     return new NativeSearchError(
@@ -110,7 +109,10 @@ export async function openCustomMcpSearchSession(input: {
         'Your connection changed during this search. Search again.'
       ),
   })
-  const { tools } = connection
+  let listing: Promise<ManagedMcpToolSnapshot[]> | undefined
+  /** An admin's trial keeps the list it saw, so settings judge the setup by the same tools. */
+  const tools = () =>
+    (listing ??= surface === 'search' ? connection.tools() : connection.refreshTools())
   const inputChecks = new Map<string, ReturnType<typeof compileMcpToolSchema>>()
   const inputCheck = async (toolName: string) => {
     const known = inputChecks.get(toolName)

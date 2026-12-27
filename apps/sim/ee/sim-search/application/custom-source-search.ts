@@ -34,7 +34,7 @@ import {
   requireOwnAccount,
   withLockedCustomSource,
 } from '@/ee/sim-search/lib/custom-sources/store'
-import { listCustomSourceTools } from '@/ee/sim-search/lib/custom-sources/tools'
+import { loadOwnListedToolNames } from '@/ee/sim-search/lib/custom-sources/tools'
 
 /** Settings and Mothership acting for an admin run the same operations. */
 export const customSourceSearchOperations = {
@@ -155,24 +155,21 @@ function savedSetup(source: { searchSetup: unknown }): CustomSearchSetup | null 
 }
 
 /**
- * Whether the setup calls a tool that is not an added read tool, or that no recent account lists.
- * With no lists to go by, only the admin's decisions count.
+ * Whether the setup calls a tool an admin has not added as read, or that the admin's own account no
+ * longer lists. Other people's lists are not used, since each account can see different tools.
  */
 async function lacksTool(
   setup: CustomSearchSetup,
   source: { id: string; serverId: string },
   userId: string
 ) {
-  const tools = new Map(
-    (await listCustomSourceTools(source, userId)).map((tool) => [tool.name, tool])
-  )
-  const listed = [...tools.values()].some((tool) => tool.version !== null)
+  const [own, sorted] = await Promise.all([
+    loadOwnListedToolNames(source.serverId, userId),
+    loadSortedCustomMcpTools(source.id),
+  ])
   return setup.recordTypes
-    .flatMap(({ searches, read }) => [...searches, read])
-    .some(({ tool: name }) => {
-      const tool = tools.get(name)
-      return tool?.effect !== 'read' || (listed && tool.version === null)
-    })
+    .flatMap(({ searches, list, read }) => [...searches, ...(list ? [list] : []), read])
+    .some(({ tool }) => sorted.get(tool)?.effect !== 'read' || (own && !own.has(tool)))
 }
 
 export const readCustomSourceSearch = defineOrganizationAccountsUseCase({

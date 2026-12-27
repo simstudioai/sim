@@ -1,10 +1,14 @@
+import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js'
+import { StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { ManagedMcpToolSnapshot } from '@sim/db/schema'
 import {
   loadCustomMcpRuntimeCredential,
+  ManagedMcpCredentialError,
   saveManagedMcpToolSnapshot,
 } from '@/lib/credentials/managed-mcp'
 import type { CustomMcpCallBinding } from '@/lib/custom-mcp/call'
 import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
+import { McpOauthRedirectRequired } from '@/lib/mcp/oauth/provider'
 import { mcpService } from '@/lib/mcp/service'
 import { toManagedMcpToolSnapshots } from '@/lib/mcp/tool-snapshot'
 import type { McpToolCall, McpToolResult } from '@/lib/mcp/types'
@@ -16,6 +20,19 @@ interface CustomMcpConnectionInput {
   signal?: AbortSignal
   /** The error when the person signed in again after the connection opened. */
   signInChanged: () => Error
+}
+
+/**
+ * The server turned the person's sign-in away and it could not be renewed, so it took nothing and
+ * they have to reconnect.
+ */
+export function isSignInRefusal(error: unknown): boolean {
+  return (
+    (error instanceof ManagedMcpCredentialError && error.statusCode !== 500) ||
+    error instanceof McpOauthRedirectRequired ||
+    error instanceof UnauthorizedError ||
+    (error instanceof StreamableHTTPError && error.code === 401)
+  )
 }
 
 /**

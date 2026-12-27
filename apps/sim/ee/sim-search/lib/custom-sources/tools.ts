@@ -64,6 +64,30 @@ async function loadListedTools(serverId: string, userId: string, executor: DbOrT
   return tools
 }
 
+/** The tools the person's own account listed last, or null while it is not connected. */
+export async function loadOwnListedToolNames(
+  serverId: string,
+  userId: string
+): Promise<ReadonlySet<string> | null> {
+  const [account] = await db
+    .select({ tools: credential.mcpTools })
+    .from(credential)
+    .innerJoin(
+      credentialGroupEnrollment,
+      eq(credentialGroupEnrollment.id, credential.credentialGroupEnrollmentId)
+    )
+    .where(
+      and(
+        eq(credential.mcpServerId, serverId),
+        eq(credentialGroupEnrollment.userId, userId),
+        eq(credential.managedOauthStatus, 'active'),
+        isNotNull(credential.mcpTools)
+      )
+    )
+    .limit(1)
+  return account ? new Set(account.tools?.map((tool) => tool.name)) : null
+}
+
 /** A tool whose `effect` is null is off until an admin adds it. */
 export async function listCustomSourceTools(
   source: { id: string; serverId: string },

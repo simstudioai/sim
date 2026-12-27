@@ -131,6 +131,10 @@ let registers: boolean
 let metadataPath: string | undefined
 let tools: Record<string, unknown>[]
 let revokeStatus: number
+/** How the service says a client proves itself when revoking; it need not say. */
+let revokeMethods: string[] | undefined
+/** The service has ended every sign-in and renews none. */
+let signedOut: boolean
 /** How the server answers a tool call, which a test changes to act as a server that changed. */
 let answer: (call: Record<string, unknown>) => Record<string, unknown>
 let issued = 0
@@ -166,6 +170,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
       authorization_endpoint: `${issuer}/authorize`,
       token_endpoint: `${issuer}/token`,
       revocation_endpoint: `${issuer}/revoke`,
+      ...(revokeMethods ? { revocation_endpoint_auth_methods_supported: revokeMethods } : {}),
       ...(registers ? { registration_endpoint: `${issuer}/register` } : {}),
       response_types_supported: ['code'],
       code_challenge_methods_supported: ['S256'],
@@ -176,6 +181,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   if (path.endsWith('/register'))
     return json(response, 201, { ...toRecord(JSON.parse(body)), client_id: 'registered-client' })
   if (path.endsWith('/token')) {
+    if (signedOut) return json(response, 400, { error: 'invalid_grant' })
     issued += 1
     return json(response, 200, {
       access_token: `access-${issued}`,
@@ -186,7 +192,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   }
   if (path.endsWith('/revoke')) return json(response, revokeStatus)
   if (path !== '/mcp' || request.method !== 'POST') return json(response, 405)
-  if (!request.headers.authorization) {
+  if (!request.headers.authorization || signedOut) {
     if (metadataPath)
       response.setHeader('www-authenticate', `Bearer resource_metadata="${base}${metadataPath}"`)
     return json(response, 401)
@@ -233,6 +239,8 @@ beforeEach(async () => {
   metadataPath = undefined
   tools = [READ_TOOL, WRITE_TOOL]
   revokeStatus = 200
+  revokeMethods = undefined
+  signedOut = false
   answer = () => ({ content: [] })
   ids = {
     organization: generateId(),
@@ -804,6 +812,25 @@ describe('disconnecting and removing', () => {
     expect((await connectionRow(connectionId))?.encryptedOauthTokenSet).toBeNull()
   })
 
+  it.each([
+    ['in the header by default', undefined, false],
+    ['in the body when the service takes only that', ['client_secret_post'], true],
+  ])('proves the client %s when revoking', async (_, methods, inBody) => {
+    revokeMethods = methods
+    const { serverId } = await ready()
+    const { connectionId } = await connect(ids.person, serverId)
+    await disconnectPersonalOrganizationAccount.execute({
+      principal: as(ids.person),
+      input: { credentialId: connectionId },
+    })
+    await runDisconnects()
+    const sent = requestsTo('/revoke').map(({ body, authorization }) => ({
+      inBody: new URLSearchParams(body).has('client_secret'),
+      inHeader: Boolean(authorization?.startsWith('Basic ')),
+    }))
+    expect(sent).toEqual(Array(2).fill({ inBody, inHeader: !inBody }))
+  })
+
   it('revokes with the service when an admin ends a person’s accounts', async () => {
     const { serverId } = await ready()
     const { connectionId } = await connect(ids.person, serverId)
@@ -1179,7 +1206,8 @@ describe('setting up Search', () => {
   })
 
   it('needs fixing while a tool it calls is off or gone from the server', async () => {
-    const { sourceId } = await ready()
+    const { sourceId, serverId } = await ready()
+    await connect(ids.person, serverId)
     await save(sourceId)
     const refresh = () =>
       refreshOrganizationCustomSourceTools.execute({
@@ -1191,7 +1219,7 @@ describe('setting up Search', () => {
     const broken = { state: 'broken', brokenReason: 'tool_unavailable' }
     await expect(state(sourceId)).resolves.toMatchObject(broken)
     tools = [LIST, GET, WRITE_TOOL]
-    await refresh()
+    await expect(attempt(sourceId)).resolves.toMatchObject({ passes: true })
     await expect(state(sourceId)).resolves.toMatchObject({ state: 'working', brokenReason: null })
     await sortOrganizationCustomSourceTools.execute({
       principal: as(ids.owner),
@@ -1463,6 +1491,13 @@ describe('setting up Search', () => {
     const trial = await attempt(sourceId)
     expect(trial.recordTypes[0]?.searches[0]?.message).toContain('Quota used up')
     await expect(state(sourceId)).resolves.toMatchObject({ state: 'working' })
+  })
+
+  it('asks the person to reconnect when the service has ended their sign-in', async () => {
+    const { sourceId } = await ready()
+    await save(sourceId)
+    signedOut = true
+    await expect(attempt(sourceId)).rejects.toThrow('Reconnect your account')
   })
 
   it('stops using a sign-in the person has replaced', async () => {

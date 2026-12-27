@@ -70,7 +70,14 @@ export async function revokeMcpOauthTokens(
       }
     }
 
-    await postTokens(revocationEndpoint, row.tokens, clientId, clientSecret, ssrfGuardedFetch)
+    await postTokens(
+      revocationEndpoint,
+      row.tokens,
+      clientId,
+      clientSecret,
+      ssrfGuardedFetch,
+      takesSecretInBodyOnly(info.authorizationServerMetadata)
+    )
   } catch (error) {
     logger.warn(`Token revocation failed for server ${mcpServerId}`, {
       error: toError(error).message,
@@ -114,15 +121,10 @@ function revocationEndpointOf(metadata: object | undefined): string | undefined 
     : undefined
 }
 
-/** A server that lists its methods without Basic; one that lists none takes Basic (RFC 8414). */
+/** Basic is the default for a server that lists no revocation methods (RFC 8414). */
 function takesSecretInBodyOnly(metadata: object | undefined): boolean {
-  if (!metadata) return false
-  const listed =
-    'revocation_endpoint_auth_methods_supported' in metadata
-      ? metadata.revocation_endpoint_auth_methods_supported
-      : 'token_endpoint_auth_methods_supported' in metadata
-        ? metadata.token_endpoint_auth_methods_supported
-        : undefined
+  if (!metadata || !('revocation_endpoint_auth_methods_supported' in metadata)) return false
+  const listed = metadata.revocation_endpoint_auth_methods_supported
   return (
     Array.isArray(listed) &&
     listed.includes('client_secret_post') &&
@@ -136,7 +138,7 @@ async function postTokens(
   clientId: string,
   clientSecret: string | undefined,
   fetchFn: FetchLike,
-  secretInBody = false
+  secretInBody: boolean
 ): Promise<void> {
   if (tokens.refresh_token)
     await postRevoke(

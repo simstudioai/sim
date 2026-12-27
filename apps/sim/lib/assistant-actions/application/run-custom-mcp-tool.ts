@@ -9,10 +9,9 @@ import {
 } from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { parseCustomMcpToolId } from '@/lib/credential-groups/managed-mcp-connectors'
-import { ManagedMcpCredentialError } from '@/lib/credentials/managed-mcp'
 import { approvedCustomMcpBinding } from '@/lib/custom-mcp/assistant-actions'
 import { runCustomMcpCall } from '@/lib/custom-mcp/call'
-import { createCustomMcpConnection } from '@/lib/custom-mcp/connection'
+import { createCustomMcpConnection, isSignInRefusal } from '@/lib/custom-mcp/connection'
 import {
   mcpToolAudit,
   transformToolResult,
@@ -144,8 +143,7 @@ export const runCustomMcpTool = defineAuthorizedOrganizationUseCase({
       if (!result.success) return result
       return { success: true, output: withoutRepeatedText(result.output) }
     } catch (error) {
-      /** The server turned the sign-in away, so it never took the call. */
-      const signInRefused = error instanceof ManagedMcpCredentialError && error.statusCode !== 500
+      const signInRefused = isSignInRefusal(error)
       if (
         sent &&
         binding.effect === 'write' &&
