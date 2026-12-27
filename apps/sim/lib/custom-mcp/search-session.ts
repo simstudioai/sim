@@ -10,7 +10,7 @@ import type { CustomSearchCall } from '@/lib/custom-mcp/search-engine'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { managedMcpPayload } from '@/lib/knowledge/live/managed-mcp-payload'
 import { withSearchRequestDiagnostics } from '@/lib/knowledge/search/diagnostics'
-import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
+import { compileMcpToolSchema, describeMcpArgumentError } from '@/lib/mcp/tool-schema'
 import type { McpToolResult } from '@/lib/mcp/types'
 
 const CALLS_AT_ONCE = 3
@@ -156,9 +156,13 @@ export async function openCustomMcpSearchSession(input: {
                       'unavailable',
                       'This source cannot search for these words. Try others.'
                     )
+                  const [refusal] = accepts?.errors ?? []
                   throw new NativeSearchError(
                     'unavailable',
-                    `${toolName} no longer takes what Search sends it.`,
+                    /** Someone setting Search up wrote these arguments, so they can correct them. */
+                    surface === 'setup_call' && refusal
+                      ? `${toolName} does not take these arguments: ${describeMcpArgumentError(refusal)}.`
+                      : `${toolName} no longer takes what Search sends it.`,
                     undefined,
                     undefined,
                     'mcp_schema_incompatible'

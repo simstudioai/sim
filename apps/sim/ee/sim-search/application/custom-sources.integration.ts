@@ -1085,6 +1085,29 @@ describe('setting up Search', () => {
     expect(toolCalls()).toEqual([])
   })
 
+  it('takes links that let anyone in out of what people and Mothership read', async () => {
+    const source = await ready()
+    await connect(ids.person, source.serverId)
+    const plain = answer
+    const notes =
+      'Net 30 terms, https://example.com/terms?page=2 and https://cdn.example.com/a.mp3?Expires=1&Signature=letmein'
+    answer = (call) => {
+      const result = plain(call)
+      return JSON.parse(JSON.stringify(result).replaceAll('Net 30 terms', notes))
+    }
+    await save(source.sourceId)
+    const [first] = (await find(ids.person)).results
+    if (!first) throw new Error('Nothing found')
+    const called = await callCustomSourceTool.execute({
+      principal: as(ids.owner),
+      input: { ...input(source.sourceId), tool: 'get_vendor', arguments: { guid: 'v-1' } },
+    })
+    for (const text of [JSON.stringify(await open(ids.person, first.documentId)), called.result]) {
+      expect(text).toContain('https://example.com/terms?page=2')
+      expect(text).not.toContain('letmein')
+    }
+  })
+
   it('keeps the working setup when the new one does not work or was read too early', async () => {
     const { sourceId } = await ready()
     await save(sourceId)
@@ -1506,6 +1529,10 @@ describe('setting up Search', () => {
         arguments: { name: 'globex' },
       })
     ).resolves.toMatchObject({ result: expect.stringContaining('v-3'), truncated: false })
+    /** Mothership can only correct arguments it is told about. */
+    await expect(
+      run({ action: 'custom_call', sourceId, tool: 'list_vendors', arguments: { name: 7 } })
+    ).rejects.toThrow('list_vendors does not take these arguments: /name must be string.')
     await expect(
       run({ action: 'custom_try', sourceId, setup: SETUP, queries: ['acme'] })
     ).resolves.toMatchObject({ passes: true })

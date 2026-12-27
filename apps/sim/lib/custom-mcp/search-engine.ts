@@ -45,6 +45,7 @@ const MAX_REFERENCE_CHARACTERS = 1000
 const MAX_CURSOR_BYTES = 2048
 const SERVER_MESSAGE_CHARACTERS = 1000
 const SIGNATURE_PARAMETER = /(^|[_-])(signature|sig)$/i
+const LINK_IN_TEXT = /https?:\/\/[^\s"'<>\\)\]]+/gi
 
 /** The setup reads a field the source did not return. */
 class MissingFieldsError extends NativeSearchError {
@@ -72,18 +73,31 @@ function openingFields({ read }: CustomSearchRecordType): string[] {
   return recordFields([read.arguments, read.title, read.url, read.modifiedAt, read.startsAt])
 }
 
-function allowedLink(url: string | undefined, hosts: readonly string[]): string | undefined {
-  if (!url || !isKnowledgeSourceUrl(url)) return undefined
-  const { protocol, hostname, searchParams, hash } = new URL(url)
+/** Whether the link itself lets whoever holds it in, such as a signed download. */
+function carriesAccess({ searchParams, hash }: URL): boolean {
   /** Some apps keep their route and its parameters in the fragment. */
   const inFragment = new URLSearchParams(hash.slice(1).replace('?', '&'))
-  return protocol === 'https:' &&
-    hosts.some((host) => hostname === host || hostname.endsWith(`.${host}`)) &&
-    ![...searchParams.keys(), ...inFragment.keys()].some(
-      (name) => isSensitiveKey(name) || SIGNATURE_PARAMETER.test(name)
-    )
+  return [...searchParams.keys(), ...inFragment.keys()].some(
+    (name) => isSensitiveKey(name) || SIGNATURE_PARAMETER.test(name)
+  )
+}
+
+function allowedLink(url: string | undefined, hosts: readonly string[]): string | undefined {
+  if (!url || !isKnowledgeSourceUrl(url)) return undefined
+  const link = new URL(url)
+  return link.protocol === 'https:' &&
+    hosts.some((host) => link.hostname === host || link.hostname.endsWith(`.${host}`)) &&
+    !carriesAccess(link)
     ? url
     : undefined
+}
+
+/** Takes out links that let anyone who holds them in, which some servers put in a record's text. */
+export function withoutAccessLinks(text: string): string {
+  return text.replace(LINK_IN_TEXT, (link) => {
+    const url = link.replaceAll('&amp;', '&')
+    return URL.canParse(url) && carriesAccess(new URL(url)) ? '[private link removed]' : link
+  })
 }
 
 function isoDate(value: string | undefined): string | undefined {
@@ -186,7 +200,7 @@ function documentsOf(
         kind: type.name,
         title,
         url,
-        content: readField(results.snippet, lookup) ?? '',
+        content: withoutAccessLinks(readField(results.snippet, lookup) ?? ''),
         modifiedAt: isoDate(readField(results.modifiedAt, lookup)),
         eventStartAt: isoDate(readField(results.startsAt, lookup)),
         author,
@@ -415,7 +429,7 @@ export async function readCustomSource(input: {
       throw unreadable(
         `The opened record has no text in ${(type.read.content ?? ['its answer']).join(', ')}.`
       )
-    const content = parts.join('\n\n') || title
+    const content = withoutAccessLinks(parts.join('\n\n')) || title
     return {
       id: reference.id,
       kind: type.name,

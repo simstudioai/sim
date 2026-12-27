@@ -20,7 +20,7 @@ import { fillTemplate, isKnownFormat, placeholders } from '@/lib/custom-mcp/sear
 import type { DbTransaction } from '@/lib/db/types'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import type { NativeDocument } from '@/lib/knowledge/live/types'
-import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
+import { compileMcpToolSchema, describeMcpArgumentError } from '@/lib/mcp/tool-schema'
 
 const SEARCH_VALUES: Record<string, unknown> = {
   query: ORDINARY_QUERY,
@@ -141,7 +141,7 @@ export function checkSearchSetup(
       if (accepts(args)) continue
       const [error] = accepts.errors ?? []
       issues.push(
-        `${where}: ${step.tool} refuses these arguments with ${label}: ${error?.instancePath ?? ''} ${error?.message ?? 'they do not fit its inputs'}. Sent ${truncate(JSON.stringify(args), SAMPLE_CHARACTERS)}`
+        `${where}: ${step.tool} refuses these arguments with ${label}: ${error ? describeMcpArgumentError(error) : 'they do not fit its inputs'}. Sent ${truncate(JSON.stringify(args), SAMPLE_CHARACTERS)}`
       )
       return
     }

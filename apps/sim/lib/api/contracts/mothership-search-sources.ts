@@ -64,7 +64,9 @@ export const organizationSearchSourcesInputSchema = z.discriminatedUnion('action
     sourceId: sourceIdSchema,
     setup: customSearchSetupSchema
       .optional()
-      .describe('The draft to try. Omit to try the saved setup.'),
+      .describe(
+        'The draft to try. Omit to try the saved setup. A try sends no dates, so check date arguments with custom_call.'
+      ),
     queries: customSearchQueriesSchema,
   }),
   z.strictObject({

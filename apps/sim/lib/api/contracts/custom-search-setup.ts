@@ -10,7 +10,7 @@ const fieldSchema = z.string().min(1).max(500)
 const argumentsSchema = z
   .record(z.string().min(1).max(200), z.json())
   .describe(
-    'The arguments to call the tool with, exactly as the tool takes them, with placeholders where a value changes. Placeholders: {query}, {limit}, {cursor}, {startDate}, {endDate}, {modifiedAfter}, {modifiedBefore}; in read, {record.<path>} takes a value from the search result being opened. A string that is only a placeholder keeps the value’s type; an argument whose placeholder has no value is left out. Formats go after a colon: {startDate:date} is YYYY-MM-DD, {startDate:epoch} is seconds, {limit:max25} caps a number, {record.html_url:segment1} is the first part of a link’s path. {query} is escaped inside quotes, as in text ~ "{query}"; use {query:doubled} where the quote is escaped by doubling it. Always quote {query} in a query language that also carries a fixed condition, or typed words can change that condition. Write any other value, such as an organization slug, literally.'
+    'The arguments to call the tool with, exactly as the tool takes them, with placeholders where a value changes. Placeholders: {query}, {limit}, {cursor}, {startDate}, {endDate}, {modifiedAfter}, {modifiedBefore}; in read, {record.<path>} takes a value from the search result being opened. A string that is only a placeholder keeps the value’s type; an argument whose placeholder has no value is left out, and so is an object or list left with nothing in it. Formats go after a colon: {startDate:date} is YYYY-MM-DD, {startDate:epoch} is seconds, {limit:max25} caps a number, {record.html_url:segment1} is the first part of a link’s path. {query} is escaped inside quotes, as in text ~ "{query}"; use {query:doubled} where the quote is escaped by doubling it. Always quote {query} in a query language that also carries a fixed condition, or typed words can change that condition. Write any other value, such as an organization slug, literally.'
   )
 
 const resultsSchema = z
@@ -33,7 +33,9 @@ const resultsSchema = z
     keepOnly: z
       .strictObject({ field: fieldSchema, equals: z.union([z.string(), z.number(), z.boolean()]) })
       .optional()
-      .describe('Drops results whose field has another value.'),
+      .describe(
+        'Drops results whose field has another value. Use it when the tool can return other kinds of record too.'
+      ),
   })
   .describe(
     'Where each value is. A path joins keys with dots and takes array positions as numbers, such as owner.name or links.0.href.'

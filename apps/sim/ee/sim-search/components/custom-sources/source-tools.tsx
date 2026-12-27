@@ -118,18 +118,23 @@ function OffTools({ tools, query, pending, onSave }: OffToolsProps) {
   const [effects, setEffects] = useState<Readonly<Record<string, 'read' | 'write'>>>({})
   const effectOf = (tool: ListedTool) => effects[tool.version] ?? tool.suggestedEffect
   const visible = tools.filter((tool) => matches(tool, query))
+  const readOnly = visible.filter((tool) => effectOf(tool) === 'read')
+  const addAll = (added: ListedTool[]) => onSave(added.map((tool) => add(tool, effectOf(tool))))
   return (
     <SettingsSection
       label={`Tools that are off (${tools.length})`}
       action={
         visible.length > 1 ? (
-          <Chip
-            variant='primary'
-            disabled={pending}
-            onClick={() => onSave(visible.map((tool) => add(tool, effectOf(tool))))}
-          >
-            {`Add ${visible.length} tools`}
-          </Chip>
+          <div className='flex shrink-0 items-center gap-2'>
+            {readOnly.length > 0 && readOnly.length < visible.length && (
+              <Chip disabled={pending} onClick={() => addAll(readOnly)}>
+                {`Add ${readOnly.length} read-only`}
+              </Chip>
+            )}
+            <Chip variant='primary' disabled={pending} onClick={() => addAll(visible)}>
+              {`Add ${visible.length} tools`}
+            </Chip>
+          </div>
         ) : undefined
       }
     >

@@ -14,7 +14,7 @@ import { defineOrganizationOperation } from '@/lib/core/application/organization
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
 import { loadSortedCustomMcpTools } from '@/lib/custom-mcp/account'
-import { withoutBlanks } from '@/lib/custom-mcp/search-engine'
+import { withoutAccessLinks, withoutBlanks } from '@/lib/custom-mcp/search-engine'
 import {
   type CustomMcpSearchSession,
   openCustomMcpSearchSession,
@@ -216,10 +216,8 @@ export const callCustomSourceTool = defineOrganizationAccountsUseCase({
       context,
       input.sourceId,
       async (session) => {
-        const text = JSON.stringify(
-          withoutBlanks(await session.call(input.tool, input.arguments)),
-          null,
-          1
+        const text = withoutAccessLinks(
+          JSON.stringify(withoutBlanks(await session.call(input.tool, input.arguments)), null, 1)
         )
         return {
           result: truncateAtCodePoint(text, TOOL_RESULT_CHARACTERS, ''),
