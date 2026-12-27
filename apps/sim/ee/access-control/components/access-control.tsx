@@ -264,15 +264,11 @@ export function AccessControl({ isOrganizationAdmin, organizationId }: AccessCon
             type='custom'
             title='Workspaces'
             hint={
-              newGroupIsDefault || newGroupWorkspaces.length > 0
+              newGroupIsDefault
                 ? undefined
-<<<<<<< HEAD
                 : newGroupWorkspaces.length > 0
-                  ? 'Applies to everyone in the selected workspaces except organization owners and admins acting for themselves.'
-                  : 'Without workspaces, the group restricts no one.'
-=======
-                : 'Without workspaces, the group restricts no one'
->>>>>>> 7debf3ba047 (feat(ui): reskin onto Paper and consolidate the product surface (SIM-1933))
+                  ? 'Applies to everyone in the selected workspaces except organization owners and admins acting for themselves'
+                  : 'Without workspaces, the group restricts no one'
             }
           >
             {(aria) => (

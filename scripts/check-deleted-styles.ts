@@ -11,7 +11,10 @@
  *
  * Three rules, over every `apps/*` and `packages/*` source and stylesheet, tracked or new, except
  * the docs site (`apps/docs`, which keeps its own scale):
- * - `deleted-class`: a class from {@link DELETED_CLASSES}, with or without variants (`md:text-base`).
+ * - `deleted-class`: a class from {@link DELETED_CLASSES}, with or without variants (`md:text-base`),
+ *   or a colour utility built from a deleted `--color-*` theme token (`bg-muted/50`,
+ *   `text-muted-foreground`) outside a comment line, which Tailwind only generates while the
+ *   token exists.
  * - `deleted-token`: a read (`var(--x)`, `bg-(--x)`) of a custom property from
  *   {@link DELETED_TOKENS}. A file that declares the property itself (`--text-small: 13px`)
  *   scopes its own copy and is not counted.
@@ -41,9 +44,6 @@ const DELETED_CLASSES: Record<string, string> = {
   'text-base': '`text-sm` (14px), or `text-md` (16px) for the iOS input floor',
   'shadow-card': 'no shadow: a card is a `--border` edge',
   'text-quaternary': '`text-[var(--text-muted)]`',
-  'leading-[18px]': '`text-control`, which carries the 18px leading',
-  'tracking-[-0.02em]': '`tracking-title`',
-  'font-[500]': '`font-medium`',
 }
 
 /**
@@ -100,6 +100,7 @@ const DELETED_TOKENS = [
   'color-secondary-foreground',
   'destructive',
   'destructive-foreground',
+  'divider',
   'error',
   'error-emphasis',
   'error-muted',
@@ -156,6 +157,7 @@ const TOKEN_HINTS: Record<string, string> = {
   background: '`--bg`',
   'border-1': '`--border`',
   'border-muted': '`--border`',
+  divider: '`--border`',
   error: '`--text-error`',
   success: '`--brand-blue`',
   'text-success': '`--brand-blue`',
@@ -173,8 +175,9 @@ const CANVAS_TOKEN_HINTS: Record<string, string> = {
 const CANVAS_TOKENS = Object.keys(CANVAS_TOKEN_HINTS)
 
 /**
- * Where the canvas palette is read: the canvas, its preview's canvas and diff, and the packages
- * drawing it. The preview's editor and chrome are app UI and read app tokens.
+ * Where the canvas palette is read: the canvas and the controls drawn on it, its preview's
+ * canvas and diff, and the packages drawing it. The preview's editor and chrome are app UI and
+ * read app tokens.
  */
 const CANVAS_PATHS = [
   'apps/sim/app/_styles/globals.css',
@@ -184,12 +187,7 @@ const CANVAS_PATHS = [
   'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/action-bar/',
   'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/command-list/',
   'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/connection-block-selector/',
-  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/diff-controls/',
-  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-block/',
   'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-edge/',
-  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/note-block/',
-  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/',
-  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/cursors/',
   'apps/sim/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow/',
   'apps/sim/app/workspace/[workspaceId]/w/components/workflow-diff/',
   'packages/workflow-renderer/',
@@ -204,6 +202,16 @@ const CLASS_PATTERN = new RegExp(
   `(?<![\\w-])(?:[\\w-]+:)*!?(${Object.keys(DELETED_CLASSES).map(escape).join('|')})(?![\\w-])`,
   'g'
 )
+/** Theme colour names whose `--color-*` token is deleted (`muted` for `--color-muted`). */
+const DELETED_COLOR_NAMES = DELETED_TOKENS.filter((token) => token.startsWith('color-')).map(
+  (token) => token.slice('color-'.length)
+)
+/** A colour utility over a deleted colour name, with an optional opacity (`bg-muted/50`). */
+const COLOR_CLASS_PATTERN = new RegExp(
+  `(?<![\\w-])(?:[\\w-]+:)*!?((?:text|bg|border(?:-[trblxyse])?|ring(?:-offset)?|fill|stroke|outline|divide|placeholder|from|via|to|accent|caret|decoration|shadow)-(${DELETED_COLOR_NAMES.map(escape).join('|')})(?:/(?:\\d+|\\[[^\\]]+\\]))?)!?(?![\\w-])`,
+  'g'
+)
+const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/
 /** A read of the property: `var(--x)`, or Tailwind's `bg-(--x)` shorthand. CLI flags (`--input`) are not reads. */
 const tokenPattern = (names: string[]) =>
   new RegExp(`(?:\\bvar\\(\\s*|-\\()--(${names.map(escape).join('|')})(?![\\w-])`, 'g')
@@ -244,6 +252,14 @@ export function auditFile(file: string, source: string): Finding[] {
     const at = (message: string) => findings.push({ file, line: index + 1, message })
     for (const match of text.matchAll(CLASS_PATTERN)) {
       at(`deleted-class \`${match[1]}\`: use ${DELETED_CLASSES[match[1]]}`)
+    }
+    // Prose reads like a colour utility ("text-input rules"), so comment lines are skipped.
+    if (!COMMENT_LINE.test(text)) {
+      for (const match of text.matchAll(COLOR_CLASS_PATTERN)) {
+        if (match[1] in DELETED_CLASSES) continue
+        const hint = TOKEN_HINTS[match[2]] ?? 'the current token in sim-styling.md'
+        at(`deleted-class \`${match[1]}\`: \`--color-${match[2]}\` is not defined; use ${hint}`)
+      }
     }
     for (const match of text.matchAll(TOKEN_PATTERN)) {
       if (declared.has(match[1])) continue

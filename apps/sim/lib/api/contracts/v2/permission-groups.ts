@@ -71,7 +71,16 @@ const v2ListPermissionGroupsQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum permission groups to return per page.' }),
   })
   .strict()
-const configPatchSchema = z.object(releasedPermissionGroupWriteShape).strict()
+const configPatchSchema = z
+  .object({
+    ...releasedPermissionGroupWriteShape,
+    disableLogExport: z.boolean().optional().meta({
+      deprecated: true,
+      description:
+        'Deprecated and ignored: logs export was removed, so there is nothing to withhold.',
+    }),
+  })
+  .strict()
 
 export const v2CreatePermissionGroupBodySchema = createPermissionGroupBodySchema
   .safeExtend({

@@ -2186,7 +2186,6 @@ type CancelOrganizationAccessRequestResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -2587,7 +2586,6 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -4106,7 +4104,6 @@ export type CreateOrganizationAccessRequestBody = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -4199,7 +4196,6 @@ type CreateOrganizationAccessRequestResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -4451,7 +4447,6 @@ export type CreatePermissionGroupBody = {
     hideDeployChatbot?: boolean
     allowedChatDeployAuthTypes?: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys?: boolean
-    disableLogExport?: boolean
     hideCostInfo?: boolean
     disableKnowledgeBaseCreation?: boolean
     disableKnowledgeBaseFileUpload?: boolean
@@ -4506,6 +4501,7 @@ export type CreatePermissionGroupBody = {
     disableBrowserTelemetry?: boolean
     allowSearchApi?: boolean
     disableBrowserSavedLogins?: boolean
+    disableLogExport?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4542,7 +4538,6 @@ type CreatePermissionGroupResponseRef0 = {
     hideDeployChatbot: boolean
     allowedChatDeployAuthTypes: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys: boolean
-    disableLogExport: boolean
     hideCostInfo: boolean
     disableKnowledgeBaseCreation: boolean
     disableKnowledgeBaseFileUpload: boolean
@@ -6009,7 +6004,6 @@ export type CreateWorkspaceAccessRequestBody = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -6102,7 +6096,6 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -7205,7 +7198,6 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -7323,7 +7315,6 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -8932,7 +8923,6 @@ type GetMemberEffectiveAccessResponseRef0 = {
       | 'hideDeployChatbot'
       | 'allowedChatDeployAuthTypes'
       | 'disablePersonalApiKeys'
-      | 'disableLogExport'
       | 'hideCostInfo'
       | 'disableKnowledgeBaseCreation'
       | 'disableKnowledgeBaseFileUpload'
@@ -9347,7 +9337,6 @@ type GetPermissionGroupResponseRef0 = {
     hideDeployChatbot: boolean
     allowedChatDeployAuthTypes: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys: boolean
-    disableLogExport: boolean
     hideCostInfo: boolean
     disableKnowledgeBaseCreation: boolean
     disableKnowledgeBaseFileUpload: boolean
@@ -11945,7 +11934,6 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     hideDeployChatbot: boolean
     allowedChatDeployAuthTypes: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys: boolean
-    disableLogExport: boolean
     hideCostInfo: boolean
     disableKnowledgeBaseCreation: boolean
     disableKnowledgeBaseFileUpload: boolean
@@ -13645,7 +13633,6 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -13781,7 +13768,6 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -13918,7 +13904,6 @@ type ListOrganizationAccessRequestsResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -14416,7 +14401,6 @@ type ListPermissionGroupsResponseRef0 = {
     hideDeployChatbot: boolean
     allowedChatDeployAuthTypes: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys: boolean
-    disableLogExport: boolean
     hideCostInfo: boolean
     disableKnowledgeBaseCreation: boolean
     disableKnowledgeBaseFileUpload: boolean
@@ -17003,7 +16987,6 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
             | 'hideDeployMcp'
             | 'hideDeployChatbot'
             | 'disablePersonalApiKeys'
-            | 'disableLogExport'
             | 'hideCostInfo'
             | 'disableKnowledgeBaseCreation'
             | 'disableKnowledgeBaseFileUpload'
@@ -17120,7 +17103,6 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'hideDeployChatbot'
       | 'allowedChatDeployAuthTypes'
       | 'disablePersonalApiKeys'
-      | 'disableLogExport'
       | 'hideCostInfo'
       | 'disableKnowledgeBaseCreation'
       | 'disableKnowledgeBaseFileUpload'
@@ -17210,7 +17192,6 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
             | 'hideDeployMcp'
             | 'hideDeployChatbot'
             | 'disablePersonalApiKeys'
-            | 'disableLogExport'
             | 'hideCostInfo'
             | 'disableKnowledgeBaseCreation'
             | 'disableKnowledgeBaseFileUpload'
@@ -17327,7 +17308,6 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'hideDeployChatbot'
       | 'allowedChatDeployAuthTypes'
       | 'disablePersonalApiKeys'
-      | 'disableLogExport'
       | 'hideCostInfo'
       | 'disableKnowledgeBaseCreation'
       | 'disableKnowledgeBaseFileUpload'
@@ -17397,7 +17377,6 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
             | 'hideDeployMcp'
             | 'hideDeployChatbot'
             | 'disablePersonalApiKeys'
-            | 'disableLogExport'
             | 'hideCostInfo'
             | 'disableKnowledgeBaseCreation'
             | 'disableKnowledgeBaseFileUpload'
@@ -17514,7 +17493,6 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
       | 'hideDeployChatbot'
       | 'allowedChatDeployAuthTypes'
       | 'disablePersonalApiKeys'
-      | 'disableLogExport'
       | 'hideCostInfo'
       | 'disableKnowledgeBaseCreation'
       | 'disableKnowledgeBaseFileUpload'
@@ -17593,7 +17571,6 @@ type PreviewOrganizationAccessRequestResponseRef3 = {
             | 'hideDeployMcp'
             | 'hideDeployChatbot'
             | 'disablePersonalApiKeys'
-            | 'disableLogExport'
             | 'hideCostInfo'
             | 'disableKnowledgeBaseCreation'
             | 'disableKnowledgeBaseFileUpload'
@@ -17710,7 +17687,6 @@ type PreviewOrganizationAccessRequestResponseRef3 = {
       | 'hideDeployChatbot'
       | 'allowedChatDeployAuthTypes'
       | 'disablePersonalApiKeys'
-      | 'disableLogExport'
       | 'hideCostInfo'
       | 'disableKnowledgeBaseCreation'
       | 'disableKnowledgeBaseFileUpload'
@@ -19552,7 +19528,6 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
           | 'hideDeployMcp'
           | 'hideDeployChatbot'
           | 'disablePersonalApiKeys'
-          | 'disableLogExport'
           | 'hideCostInfo'
           | 'disableKnowledgeBaseCreation'
           | 'disableKnowledgeBaseFileUpload'
@@ -21829,7 +21804,6 @@ export type UpdatePermissionGroupBody = {
     hideDeployChatbot?: boolean
     allowedChatDeployAuthTypes?: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys?: boolean
-    disableLogExport?: boolean
     hideCostInfo?: boolean
     disableKnowledgeBaseCreation?: boolean
     disableKnowledgeBaseFileUpload?: boolean
@@ -21884,6 +21858,7 @@ export type UpdatePermissionGroupBody = {
     disableBrowserTelemetry?: boolean
     allowSearchApi?: boolean
     disableBrowserSavedLogins?: boolean
+    disableLogExport?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -21920,7 +21895,6 @@ type UpdatePermissionGroupResponseRef0 = {
     hideDeployChatbot: boolean
     allowedChatDeployAuthTypes: Array<'public' | 'password' | 'email' | 'sso'> | null
     disablePersonalApiKeys: boolean
-    disableLogExport: boolean
     hideCostInfo: boolean
     disableKnowledgeBaseCreation: boolean
     disableKnowledgeBaseFileUpload: boolean

@@ -28,7 +28,7 @@ export const oauthConnectionsKeys = {
 }
 
 /** OAuth service with connection status and linked accounts. */
-export interface ServiceInfo extends OAuthServiceConfig {
+interface ServiceInfo extends OAuthServiceConfig {
   id: string
   isConnected: boolean
   lastConnected?: string

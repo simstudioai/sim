@@ -75,7 +75,6 @@ const INDIRECT_ZOD_ROUTES = new Set([
   'apps/sim/app/api/desktop/update/latest-mac.yml/route.ts',
   'apps/sim/app/api/desktop/update/latest.yml/route.ts',
   'apps/sim/app/api/invitations/route.ts',
-  'apps/sim/app/api/logs/export/route.ts',
   'apps/sim/app/api/tools/docusign/route.ts',
   // Better Auth handles its own validation for the catch-all route below.
   'apps/sim/app/api/auth/[...all]/route.ts',

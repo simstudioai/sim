@@ -3,7 +3,7 @@ import { auditFile } from './check-deleted-styles'
 
 const APP = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
 const CANVAS =
-  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-block/block.tsx'
+  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-edge/workflow-edge.tsx'
 
 function messages(file: string, source: string) {
   return auditFile(file, source).map(({ line, message }) => `${line} ${message.split(':')[0]}`)
@@ -11,12 +11,37 @@ function messages(file: string, source: string) {
 
 describe('check-deleted-styles', () => {
   it('flags a deleted class behind variants, which Tailwind silently drops', () => {
-    const source = "const a = 'md:text-base text-small'\nconst b = 'hover:!font-[500]'"
+    const source = "const a = 'md:text-base text-small'\nconst b = 'hover:!shadow-card'"
     expect(messages(APP, source)).toEqual([
       '1 deleted-class `text-base`',
       '1 deleted-class `text-small`',
-      '2 deleted-class `font-[500]`',
+      '2 deleted-class `shadow-card`',
     ])
+  })
+
+  it('flags a colour utility over a deleted --color-* token, which Tailwind never generates', () => {
+    const source =
+      "const a = 'hover:bg-muted/50 text-muted-foreground'\nconst b = 'border-input ring-ring'"
+    expect(messages(APP, source)).toEqual([
+      '1 deleted-class `bg-muted/50`',
+      '1 deleted-class `text-muted-foreground`',
+      '2 deleted-class `border-input`',
+      '2 deleted-class `ring-ring`',
+    ])
+    const sided = "const c = 'border-b-border ring-offset-background bg-muted/[0.5] caret-primary!'"
+    expect(messages(APP, sided)).toEqual([
+      '1 deleted-class `border-b-border`',
+      '1 deleted-class `ring-offset-background`',
+      '1 deleted-class `bg-muted/[0.5]`',
+      '1 deleted-class `caret-primary`',
+    ])
+  })
+
+  it('leaves colour utilities over defined tokens and arbitrary values alone', () => {
+    const source =
+      "const a = 'bg-gray-50 text-white bg-muted-tint text-[var(--text-primary)] text-primary-x'"
+    expect(messages(APP, source)).toEqual([])
+    expect(messages(APP, '/** Runs the real text-input rules. */')).toEqual([])
   })
 
   it('leaves the current scale and longer class names alone', () => {

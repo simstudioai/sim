@@ -1,5 +1,35 @@
-import type { DashboardStatsResponse, SegmentStats, WorkflowStats } from '@/lib/api/contracts/logs'
 import type { LogStatsBounds, LogStatsSegmentRow } from '@/lib/logs/stats-queries'
+
+/** One time bucket's run counts. */
+interface SegmentStats {
+  timestamp: string
+  totalExecutions: number
+  successfulExecutions: number
+  avgDurationMs: number
+}
+
+/** One workflow's buckets and totals. */
+interface WorkflowStats {
+  workflowId: string
+  workflowName: string
+  segments: SegmentStats[]
+  overallSuccessRate: number
+  totalExecutions: number
+  totalSuccessful: number
+}
+
+/** The stats read: per-workflow and aggregate buckets, totals, and the window they cover. */
+interface DashboardStatsResponse {
+  workflows: WorkflowStats[]
+  aggregateSegments: SegmentStats[]
+  totalRuns: number
+  totalErrors: number
+  /** Runs holding a handled block error; present only when the read counted them. */
+  handledErrorRuns?: number
+  avgLatency: number
+  timeBounds: { start: string; end: string }
+  segmentMs: number
+}
 
 /** Narrowest segment the stats read will bucket into, so a short window is not sliced into sub-minute noise. */
 const MIN_SEGMENT_MS = 60_000

@@ -24,11 +24,11 @@
  *
  * No retired styling forms in `apps/sim` or `packages/emcn` (`.claude/rules/sim-styling.md`):
  * an arbitrary font weight (`font-[450]`) or a `--font-weight-*` variable, since weight is three
- * stock steps and values between them do not read as hierarchy; `var(--divider)`, a retired token
- * whose job `--border` now does; and a line hand-rolled as `shadow-[inset_0_-1px_0_…]`, which has
- * its own width and renders at double weight beside every `border-*` that follows
- * `--border-width`. React-email templates render without the app's CSS variables, so a file that
- * imports `@react-email/` may use an off-scale weight.
+ * stock steps and values between them do not read as hierarchy; the hand-written `leading-[18px]`
+ * and `tracking-[-0.02em]` that `text-control` and `tracking-title` name; and a line hand-rolled as
+ * `shadow-[inset_0_-1px_0_…]`, which has its own width and renders at double weight beside every
+ * `border-*` that follows `--border-width`. React-email templates render without the app's theme,
+ * so a file that imports `@react-email/` may use an off-scale weight, leading or tracking.
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
@@ -115,7 +115,7 @@ function findDataNextScripts(source: string): number[] {
  * Forms `sim-styling.md` retires, each with the fix its message gives. `needle` is a literal every
  * match contains, so a file without it skips the regex.
  */
-/** `emailExempt`: React Email templates can't use the emcn weight classes, so arbitrary weights stay. */
+/** `emailExempt`: React Email templates can't use the app's theme classes, so arbitrary values stay. */
 const RETIRED_STYLES: Array<{
   needle: string
   pattern: RegExp
@@ -134,9 +134,16 @@ const RETIRED_STYLES: Array<{
     fix: 'use font-normal, font-medium or font-semibold; weight has no variables',
   },
   {
-    needle: '--divider',
-    pattern: /var\(\s*--divider\s*[,)]/g,
-    fix: 'use var(--border); --divider is retired',
+    needle: 'leading-[18px]',
+    pattern: /(?<![\w-])leading-\[18px\]/g,
+    fix: 'use text-control, which carries the 18px leading',
+    emailExempt: true,
+  },
+  {
+    needle: 'tracking-[-0.02em]',
+    pattern: /(?<![\w-])tracking-\[-0\.02em\]/g,
+    fix: 'use tracking-title',
+    emailExempt: true,
   },
   {
     needle: 'shadow-[inset_0_-1px_0',

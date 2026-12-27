@@ -355,9 +355,8 @@ function pollsInFlightWorkUnbounded(fn: string): boolean {
 
 /**
  * A cheap superset of every pattern below, so most files skip the scan. It names the package
- * itself, not only the hooks: a file that only invalidates through `useQueryClient` still writes
- * query keys. `useQueries` is listed before `useQuery` (and `useSuspenseQueries` before
- * `useSuspenseQuery`): the alternation is ordered, and the trailing `\b` would reject the `s`.
+ * itself, not only the hooks: a file that only invalidates through `useQueryClient` imports it
+ * from the package and still writes query keys.
  */
 const SCAN_GATE =
   /\buse(Queries|Query|InfiniteQuery|SuspenseQueries|SuspenseQuery|Mutation)\b|[kK]eys\s*[:=]|\brefetch(Interval|OnMount|OnWindowFocus)\b|\bisLoadingError\b|@tanstack\/react-query/

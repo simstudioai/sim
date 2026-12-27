@@ -366,37 +366,6 @@ const listLogsResponseSchema = z.object({
 
 export type ListLogsResponse = z.output<typeof listLogsResponseSchema>
 
-const segmentStatsSchema = z.object({
-  timestamp: z.string(),
-  totalExecutions: z.number(),
-  successfulExecutions: z.number(),
-  avgDurationMs: z.number(),
-})
-
-const workflowStatsSchema = z.object({
-  workflowId: z.string(),
-  workflowName: z.string(),
-  segments: z.array(segmentStatsSchema),
-  overallSuccessRate: z.number(),
-  totalExecutions: z.number(),
-  totalSuccessful: z.number(),
-})
-
-const dashboardStatsResponseSchema = z.object({
-  workflows: z.array(workflowStatsSchema),
-  aggregateSegments: z.array(segmentStatsSchema),
-  totalRuns: z.number(),
-  totalErrors: z.number(),
-  /** Runs holding a handled block error; present only when the read counted them. */
-  handledErrorRuns: z.number().optional(),
-  avgLatency: z.number(),
-  timeBounds: z.object({
-    start: z.string(),
-    end: z.string(),
-  }),
-  segmentMs: z.number(),
-})
-
 const executionSnapshotDataSchema = z.object({
   executionId: z.string(),
   workflowId: z.string().nullable(),
@@ -412,9 +381,6 @@ const executionSnapshotDataSchema = z.object({
   }),
 })
 
-export type SegmentStats = z.output<typeof segmentStatsSchema>
-export type WorkflowStats = z.output<typeof workflowStatsSchema>
-export type DashboardStatsResponse = z.output<typeof dashboardStatsResponseSchema>
 export type ExecutionSnapshotData = z.output<typeof executionSnapshotDataSchema>
 
 export const listLogsContract = defineRouteContract({
@@ -451,14 +417,6 @@ export const getLogByExecutionIdContract = defineRouteContract({
       data: workflowLogDetailSchema,
     }),
   },
-})
-
-/** The workspace's runs as a streamed CSV download, under the logs list's filters. */
-export const exportLogsContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/logs/export',
-  query: logFilterQuerySchema,
-  response: { mode: 'binary' },
 })
 
 export const getExecutionSnapshotContract = defineRouteContract({

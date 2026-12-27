@@ -147,6 +147,7 @@ const fixtures: readonly CoercionFixture[] = [
       hideDeployChatbot: true,
       allowedChatDeployAuthTypes: ['password'],
       disablePersonalApiKeys: true,
+      // A removed key: stored rows still carry it, and parsing drops it.
       disableLogExport: true,
       hideCostInfo: true,
       disableKnowledgeBaseCreation: true,
@@ -212,7 +213,6 @@ const fixtures: readonly CoercionFixture[] = [
       hideDeployChatbot: true,
       allowedChatDeployAuthTypes: ['password'],
       disablePersonalApiKeys: true,
-      disableLogExport: true,
       hideCostInfo: true,
       disableKnowledgeBaseCreation: true,
       disableKnowledgeBaseFileUpload: true,

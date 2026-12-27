@@ -426,13 +426,6 @@ export const PERMISSION_GROUP_FIELDS = {
     category: 'Credentials & Access',
     hint: "Prevent members from using personal API keys in this group's workspaces.",
   }),
-  disableLogExport: booleanRestriction('capability', {
-    scope: 'workspace',
-    id: 'disable-log-export',
-    label: 'Log Export',
-    category: 'Logs',
-    hint: 'Prevent members from exporting logs.',
-  }),
   hideCostInfo: booleanRestriction('capability', {
     scope: 'workspace',
     id: 'hide-cost-info',
