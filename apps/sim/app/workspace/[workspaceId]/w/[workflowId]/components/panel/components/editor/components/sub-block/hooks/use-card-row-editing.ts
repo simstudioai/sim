@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 
 /**
- * Why the enclosing sub-block is read-only (`Workflow is locked`, `Select account first`, the
+ * Why the enclosing sub-block is read-only (`Workflow is locked`, `Set Account first`, the
  * connection pause), set by `SubBlock` from its dependency gate so a card list names the real cause.
  */
 export const ReadOnlyReasonContext = createContext<string | undefined>(undefined)

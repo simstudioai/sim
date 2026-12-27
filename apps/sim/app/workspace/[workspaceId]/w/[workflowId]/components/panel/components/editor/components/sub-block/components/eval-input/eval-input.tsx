@@ -274,6 +274,7 @@ export function EvalInput({
 
             <MetricTypeFields
               metric={metric}
+              isPreview={isPreview}
               disabled={isPreview || disabled}
               onChange={replaceMetric}
             />

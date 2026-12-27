@@ -150,10 +150,8 @@ export function useDependsOnGate(
     const missingTitle = blockConfig?.subBlocks.find(
       (sb) => sb.id === missingKey || sb.canonicalParamId === missingKey
     )?.title
-    // Lowercase a title's first letter for the sentence, but leave an acronym (`API key`) alone.
-    const missingLabel = missingTitle?.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())
-    disabledReason = missingLabel
-      ? `Select ${missingLabel} first`
+    disabledReason = missingTitle
+      ? `Set ${missingTitle} first`
       : 'Fill in required fields above first'
   }
 

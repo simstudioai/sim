@@ -163,10 +163,8 @@ export function DeployModal({
   const createButtonDisabled =
     isApiKeysLoading || (!allowPersonalApiKeys && !canManageWorkspaceKeys)
 
-  const { data: deploymentInfoData, isLoading: isLoadingDeploymentInfo } = useDeploymentInfo(
-    workflowId,
-    { enabled: open }
-  )
+  const deploymentInfoQuery = useDeploymentInfo(workflowId, { enabled: open })
+  const { data: deploymentInfoData, isLoading: isLoadingDeploymentInfo } = deploymentInfoQuery
 
   const { data: versionsData, isLoading: versionsLoading } = useDeploymentVersions(workflowId, {
     enabled: open,
@@ -596,6 +594,7 @@ export function DeployModal({
               deploymentInfo={deploymentInfo}
               deployedState={deployedState}
               isLoading={isLoadingDeploymentInfo}
+              loadError={deploymentInfoQuery.error ? deploymentInfoQuery : null}
               needsRedeployment={needsRedeployment}
               getInputFormatExample={getInputFormatExample}
               selectedStreamingOutputs={selectedStreamingOutputs}

@@ -2583,12 +2583,12 @@ const WorkflowContent = React.memo(
         if (!event.dataTransfer?.types.includes('application/json')) return
         toast({
           message: 'Workflow is locked',
-          description: effectivePermissions.canAdmin
+          description: userPermissions.hasAdminRole
             ? 'Unlock it to add blocks'
             : 'Ask an admin to unlock it',
         })
       },
-      [effectivePermissions.canAdmin]
+      [userPermissions.hasAdminRole]
     )
 
     const handleCanvasPointerMove = useCallback(

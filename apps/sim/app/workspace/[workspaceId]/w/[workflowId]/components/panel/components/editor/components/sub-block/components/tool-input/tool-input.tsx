@@ -2,6 +2,7 @@ import type React from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Badge,
+  Button,
   cn,
   Combobox,
   type ComboboxOption,
@@ -920,6 +921,7 @@ export const ToolInput = memo(function ToolInput({
 
   const handleDeleteTool = useCallback(
     (toolId: string) => {
+      if (isPreview || disabled) return
       const updatedTools = selectedTools.filter((tool) => {
         if (tool.type !== 'custom-tool') return true
 
@@ -946,7 +948,7 @@ export const ToolInput = memo(function ToolInput({
         setToolsWithReindexedModes(updatedTools)
       }
     },
-    [selectedTools, customTools, setToolsWithReindexedModes]
+    [isPreview, disabled, selectedTools, customTools, setToolsWithReindexedModes]
   )
 
   const handleParamChange = useCallback(
@@ -1744,50 +1746,59 @@ export const ToolInput = memo(function ToolInput({
                       <WorkflowToolDeployBadge workflowId={tool.params.workflowId} />
                     )}
                 </div>
-                {!rowEditing.hidden && (
+                {(isCustomTool || !rowEditing.hidden) && (
                   <div
                     role='presentation'
                     className='flex shrink-0 items-center gap-2'
                     onClick={(event) => event.stopPropagation()}
                     onKeyDown={(event) => event.stopPropagation()}
                   >
-                    <CardRowActions
-                      blockedReason={rowEditing.blockedReason}
-                      actions={[
-                        ...(isCustomTool && hasToolBody
-                          ? [
-                              {
-                                label: 'Edit custom tool',
-                                icon: Pencil,
-                                onClick: () => handleEditCustomTool(toolIndex),
-                              },
-                            ]
-                          : []),
-                        {
-                          label: 'Remove tool',
-                          icon: Trash,
-                          onClick: () => handleRemoveTool(toolIndex),
-                          destructive: true,
-                          onContextMenu: (e) => {
-                            if (
-                              !isMcpTool ||
-                              selectedTools.filter(
-                                (t) =>
-                                  t.type === 'mcp' && t.params?.serverId === tool.params?.serverId
-                              ).length < 2
-                            ) {
-                              return
-                            }
-                            e.preventDefault()
-                            e.stopPropagation()
-                            setMcpRemoveMenu({
-                              toolIndex,
-                              position: { x: e.clientX, y: e.clientY },
-                            })
+                    {/* Viewing a custom tool is never blocked, like the row click; its Save is. */}
+                    {isCustomTool && hasToolBody && (
+                      <Button
+                        variant='quiet'
+                        size='icon-sm'
+                        aria-label={
+                          rowEditing.hidden || rowEditing.blockedReason
+                            ? 'View custom tool'
+                            : 'Edit custom tool'
+                        }
+                        onClick={() => handleEditCustomTool(toolIndex)}
+                        className='-my-1'
+                      >
+                        <Pencil className='size-3.5' />
+                      </Button>
+                    )}
+                    {!rowEditing.hidden && (
+                      <CardRowActions
+                        blockedReason={rowEditing.blockedReason}
+                        actions={[
+                          {
+                            label: 'Remove tool',
+                            icon: Trash,
+                            onClick: () => handleRemoveTool(toolIndex),
+                            destructive: true,
+                            onContextMenu: (e) => {
+                              if (
+                                !isMcpTool ||
+                                selectedTools.filter(
+                                  (t) =>
+                                    t.type === 'mcp' && t.params?.serverId === tool.params?.serverId
+                                ).length < 2
+                              ) {
+                                return
+                              }
+                              e.preventDefault()
+                              e.stopPropagation()
+                              setMcpRemoveMenu({
+                                toolIndex,
+                                position: { x: e.clientX, y: e.clientY },
+                              })
+                            },
                           },
-                        },
-                      ]}
-                    />
+                        ]}
+                      />
+                    )}
                   </div>
                 )}
               </div>

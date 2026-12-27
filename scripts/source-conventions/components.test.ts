@@ -368,6 +368,23 @@ describe('action-icon', () => {
       "'Integrations' with Connections → Integration",
     ])
   })
+
+  it('holds Run and Resume to PlayOutline and Security to Lock, but not Run until block', () => {
+    const source = [
+      "import { Play, PlayOutline, ShieldCheck, Lock } from '@sim/emcn/icons'",
+      "const a = { label: 'Run', icon: Play, onSelect: run }",
+      "const b = { label: 'Resume execution', icon: Play, onSelect: resume }",
+      "const c = { label: 'Security', icon: ShieldCheck, onSelect: open }",
+      "const d = { label: 'Run until block', icon: Play, onSelect: run }",
+      "const e = { label: 'Run from block', icon: PlayOutline, onSelect: run }",
+      "const f = { label: 'Security', icon: Lock, onSelect: open }",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'action-icon')).toEqual([
+      "'Run' with Play → PlayOutline",
+      "'Resume execution' with Play → PlayOutline",
+      "'Security' with ShieldCheck → Lock",
+    ])
+  })
 })
 
 describe('labelled-button', () => {
@@ -548,6 +565,29 @@ describe('offline-pause', () => {
     ].join('\n')
     const file = 'apps/sim/app/workspace/[workspaceId]/tables/tables.tsx'
     expect(lines(file, reads, 'offline-pause')).toEqual([1, 2, 3, 5, 6, 7])
+  })
+
+  it('follows userPermissions destructured under another name from the workspace context', () => {
+    const reads = [
+      'const { userPermissions: perms } = useWorkspacePermissionsContext()',
+      'const a = perms.canEdit',
+      'const b = perms.hasEditRole',
+    ].join('\n')
+    const file = 'apps/sim/app/workspace/[workspaceId]/tables/tables.tsx'
+    expect(lines(file, reads, 'offline-pause')).toEqual([2])
+  })
+
+  it("flags the editor's deploy modal, whose tabs save over HTTP, but not the Deploy button", () => {
+    const deploy =
+      'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy'
+    for (const file of [
+      `${deploy}/components/deploy-modal/deploy-modal.tsx`,
+      `${deploy}/components/deploy-modal/components/mcp/mcp.tsx`,
+    ]) {
+      expect(lines(file, source, 'offline-pause')).toEqual([1, 2, 3])
+      expect(hits(file, 'const a = userPermissions.canEdit', 'offline-pause')).toHaveLength(1)
+    }
+    expect(hits(`${deploy}/deploy.tsx`, source, 'offline-pause')).toEqual([])
   })
 
   it('leaves role flags, renamed role destructures, other objects and tests alone', () => {

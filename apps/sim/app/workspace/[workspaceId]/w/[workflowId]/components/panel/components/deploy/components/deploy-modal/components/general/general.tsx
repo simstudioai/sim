@@ -9,6 +9,7 @@ import {
   ChipModalHeader,
   ChipSwitch,
   cn,
+  EmptyLine,
   Expand,
   Label,
 } from '@sim/emcn'
@@ -254,27 +255,22 @@ export function GeneralDeploy({
                 />
               </>
             ) : (
-              <p className='p-3 text-sm text-[var(--text-muted)]'>
-                Deploy your workflow to see a preview
-              </p>
+              <EmptyLine className='p-3'>Deploy your workflow to see a preview</EmptyLine>
             )}
           </div>
         </div>
 
-        <div>
-          <Label className='mb-2 block text-control font-medium'>Versions</Label>
-          <Versions
-            workflowId={workflowId}
-            versions={versions}
-            versionsLoading={versionsLoading}
-            isPromotingVersion={isPromotingVersion}
-            selectedVersion={selectedVersion}
-            onSelectVersion={handleSelectVersion}
-            onPromoteToLive={handlePromoteToLive}
-            onLoadDeployment={handleLoadDeployment}
-            onCompare={handleCompareVersion}
-          />
-        </div>
+        <Versions
+          workflowId={workflowId}
+          versions={versions}
+          versionsLoading={versionsLoading}
+          isPromotingVersion={isPromotingVersion}
+          selectedVersion={selectedVersion}
+          onSelectVersion={handleSelectVersion}
+          onPromoteToLive={handlePromoteToLive}
+          onLoadDeployment={handleLoadDeployment}
+          onCompare={handleCompareVersion}
+        />
       </div>
 
       <ChipConfirmModal

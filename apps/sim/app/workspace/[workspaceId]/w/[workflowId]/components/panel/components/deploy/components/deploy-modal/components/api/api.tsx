@@ -10,6 +10,7 @@ import {
   EmptyLine,
   Label,
 } from '@sim/emcn'
+import { type LoadErrorQuery, QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
 import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
@@ -39,6 +40,8 @@ interface ApiDeployProps {
   /** The live version, which is what the API checks a public caller's selection against. */
   deployedState?: WorkflowState | null
   isLoading: boolean
+  /** The deployment-info read, when it failed: shown as a load error, never as "not deployed". */
+  loadError: LoadErrorQuery | null
   needsRedeployment: boolean
   getInputFormatExample: (includeStreaming?: boolean) => string
   selectedStreamingOutputs: string[]
@@ -74,6 +77,7 @@ export function ApiDeploy({
   deploymentInfo,
   deployedState,
   isLoading,
+  loadError,
   needsRedeployment,
   getInputFormatExample,
   selectedStreamingOutputs,
@@ -436,6 +440,10 @@ console.log(limits);`
         <LoadingStatus>Loading API details…</LoadingStatus>
       </div>
     )
+  }
+
+  if (loadError && !info) {
+    return <QueryLoadError query={loadError} fallback="Couldn't load API details" />
   }
 
   if (!info) {

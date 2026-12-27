@@ -65,13 +65,15 @@
  *   opens `Delete`/`Remove` without `variant='destructive'`, or a spread-free menu action object
  *   (`label` beside `onSelect`) reading so without `destructive` or `variant`.
  * - `offline-pause` (`sim-styling.md` "Read-only"): any `editPausedReason` in `apps/sim` outside
- *   the workflow editor (`w/[workflowId]/`) and the permissions provider that sets it. Only a write
+ *   the workflow editor (`w/[workflowId]/`, less its deploy modal, whose tabs all save over HTTP)
+ *   and the permissions provider that sets it. Only a write
  *   sent over the realtime workflow connection pauses while that connection is down; everything
  *   else saves over HTTP, so it gates on the role flags and never pauses. Tests are read too, so a
  *   fixture can't keep the old behaviour alive. Outside the same allowlist, and outside tests, it
  *   also flags reading the connection-aware `canEdit`/`canAdmin` from `useUserPermissionsContext()`:
  *   `useUserPermissionsContext().canEdit`, `const { canEdit } = useUserPermissionsContext()`, or
- *   `userPermissions.canEdit` (and any name bound to the hook's result). A renaming destructure of
+ *   `userPermissions.canEdit` (and any name bound to the hook's result, or to `userPermissions`
+ *   destructured under another name from `useWorkspacePermissionsContext()`). A renaming destructure of
  *   a role flag (`{ hasAdminRole: canAdmin }`) is the role, not the connection, and is fine.
  */
 import {
@@ -819,6 +821,18 @@ function findAuthUiAliases(file: string, program: Node): Violation[] {
 const OFFLINE_PAUSE_MODULE =
   /^apps\/sim\/app\/workspace\/\[workspaceId\]\/(?:w\/\[workflowId\]\/|providers\/workspace-permissions-(?:context|provider)\.tsx?$)/
 
+/**
+ * The deploy modal inside the editor: its tabs (API keys, chat, MCP tools, versions) save over
+ * HTTP, so none of it pauses. The Deploy button that does pause reads its reason in
+ * `panel/components/deploy/deploy.tsx`, outside this folder.
+ */
+const OFFLINE_PAUSE_HTTP_ONLY =
+  /^apps\/sim\/app\/workspace\/\[workspaceId\]\/w\/\[workflowId\]\/components\/panel\/components\/deploy\/components\/deploy-modal\//
+
+function mayReadOfflinePause(path: string): boolean {
+  return OFFLINE_PAUSE_MODULE.test(path) && !OFFLINE_PAUSE_HTTP_ONLY.test(path)
+}
+
 /** Each line naming `editPausedReason`, once. */
 function findOfflinePauses(file: string, program: Node): Violation[] {
   const lines = new Set<number>()
@@ -841,10 +855,13 @@ function findOfflinePauses(file: string, program: Node): Violation[] {
 /** The connection-aware flags `useUserPermissionsContext()` turns false while offline. */
 const CONNECTION_FLAGS = new Set(['canEdit', 'canAdmin'])
 
-function isPermissionsHookCall(node: Node | undefined): boolean {
+function isPermissionsHookCall(
+  node: Node | undefined,
+  hook = 'useUserPermissionsContext'
+): boolean {
   if (!node || !isCallExpression(node)) return false
   const callee = unwrap(node.callee as Node)
-  return callee?.type === 'Identifier' && callee.name === 'useUserPermissionsContext'
+  return callee?.type === 'Identifier' && callee.name === hook
 }
 
 /**
@@ -861,6 +878,23 @@ function findConnectionFlagReads(file: string, program: Node): Violation[] {
     const id = node.id as Node | undefined
     if (node.type === 'VariableDeclarator' && id?.type === 'Identifier') {
       if (isPermissionsHookCall(unwrap(node.init as Node))) holders.add(id.name as string)
+    }
+    // `const { userPermissions: perms } = useWorkspacePermissionsContext()` binds the same object.
+    if (
+      node.type === 'VariableDeclarator' &&
+      id?.type === 'ObjectPattern' &&
+      isPermissionsHookCall(unwrap(node.init as Node), 'useWorkspacePermissionsContext')
+    ) {
+      for (const property of id.properties as Node[]) {
+        const value = property.value as Node | undefined
+        if (
+          property.type === 'ObjectProperty' &&
+          propertyKeyName(property) === 'userPermissions' &&
+          value?.type === 'Identifier'
+        ) {
+          holders.add(value.name as string)
+        }
+      }
     }
   })
   walk(program, (node) => {
@@ -965,15 +999,14 @@ const CHECKS: Array<Check<ComponentsRule>> = [
     find: (f, program) => findDestructiveItems(f.path, program),
   },
   {
-    wants: (f) =>
-      f.inSim && !OFFLINE_PAUSE_MODULE.test(f.path) && f.source.includes('editPausedReason'),
+    wants: (f) => f.inSim && !mayReadOfflinePause(f.path) && f.source.includes('editPausedReason'),
     find: (f, program) => findOfflinePauses(f.path, program),
   },
   {
     wants: (f) =>
       f.inSim &&
       !f.test &&
-      !OFFLINE_PAUSE_MODULE.test(f.path) &&
+      !mayReadOfflinePause(f.path) &&
       /\bcan(?:Edit|Admin)\b/.test(f.source) &&
       /useUserPermissionsContext|userPermissions/.test(f.source),
     find: (f, program) => findConnectionFlagReads(f.path, program),

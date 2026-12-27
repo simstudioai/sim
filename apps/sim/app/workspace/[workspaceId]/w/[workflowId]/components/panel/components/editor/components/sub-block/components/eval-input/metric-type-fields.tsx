@@ -1,10 +1,12 @@
-import { Button, Combobox, type ComboboxOption, Input, Label } from '@sim/emcn'
+import { Combobox, type ComboboxOption, Input, Label } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
 import {
   DEFAULT_MIN_PROBABILITY,
   LABEL_LIMITS,
   SCORE_LEVEL_LIMITS,
 } from '@/lib/workflows/evaluator-metrics'
+import { CardRowActions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/card-row-actions'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 
 /** A metric as the editor stores it. A metric without `type` is a legacy number range. */
 export interface EvalMetric {
@@ -74,6 +76,7 @@ interface TextListFieldProps {
   max: number
   placeholder: (index: number) => string
   numbered?: boolean
+  isPreview: boolean
   disabled: boolean
   onEdit: (index: number, text: string) => void
   onRemove: (index: number) => void
@@ -89,11 +92,13 @@ function TextListField({
   max,
   placeholder,
   numbered = false,
+  isPreview,
   disabled,
   onEdit,
   onRemove,
   onAdd,
 }: TextListFieldProps) {
+  const rowEditing = useCardRowEditing(isPreview, disabled)
   return (
     <div className='flex flex-col gap-1.5'>
       <Label className='text-control'>{title}</Label>
@@ -112,41 +117,50 @@ function TextListField({
             disabled={disabled}
             className='min-w-0 flex-1'
           />
-          <Button
-            variant='quiet'
-            size='icon-sm'
-            destructiveHover
-            aria-label={`Remove ${itemName} ${index + 1}`}
-            onClick={() => onRemove(index)}
-            disabled={disabled}
-          >
-            <Trash className='size-3.5' />
-          </Button>
+          {!rowEditing.hidden && (
+            <CardRowActions
+              blockedReason={rowEditing.blockedReason}
+              actions={[
+                {
+                  label: `Delete ${itemName} ${index + 1}`,
+                  icon: Trash,
+                  onClick: () => onRemove(index),
+                  destructive: true,
+                },
+              ]}
+            />
+          )}
         </div>
       ))}
-      <Button
-        variant='quiet'
-        size='icon-sm'
-        aria-label={`Add ${itemName}`}
-        onClick={onAdd}
-        disabled={disabled || items.length >= max}
-        disabledReason={items.length >= max ? `Up to ${max} ${itemName}s` : undefined}
-        className='self-start'
-      >
-        <Plus className='size-3.5' />
-      </Button>
+      {!rowEditing.hidden && (
+        <div className='self-start'>
+          <CardRowActions
+            blockedReason={rowEditing.blockedReason}
+            actions={[
+              {
+                label: `Add ${itemName}`,
+                icon: Plus,
+                onClick: onAdd,
+                disabled: items.length >= max,
+                disabledReason: `Up to ${max} ${itemName}s`,
+              },
+            ]}
+          />
+        </div>
+      )}
     </div>
   )
 }
 
 interface MetricTypeFieldsProps {
   metric: EvalMetric
+  isPreview: boolean
   disabled: boolean
   onChange: (metric: EvalMetric) => void
 }
 
 /** The type picker and the fields of a typed metric; the editor renders a range metric's own fields. */
-export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeFieldsProps) {
+export function MetricTypeFields({ metric, isPreview, disabled, onChange }: MetricTypeFieldsProps) {
   const kind: MetricKind = metric.type ?? 'range'
   const levels = metric.levels ?? []
   const labels = metric.labels ?? []
@@ -186,6 +200,7 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
             max={SCORE_LEVEL_LIMITS.max}
             placeholder={(index) => `What level ${index + 1} means`}
             numbered
+            isPreview={isPreview}
             disabled={disabled}
             onEdit={(index, text) => update({ levels: replaceAt(levels, index, text) })}
             onRemove={(index) => {
@@ -257,6 +272,7 @@ export function MetricTypeFields({ metric, disabled, onChange }: MetricTypeField
             items={labels}
             max={LABEL_LIMITS.max}
             placeholder={(index) => `Label ${index + 1}`}
+            isPreview={isPreview}
             disabled={disabled}
             onEdit={(index, text) =>
               update({
