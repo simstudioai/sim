@@ -27,7 +27,7 @@ import {
   markConversationHistoryNotice,
   retainConversationMessageSource,
 } from '@/providers/conversation-metadata'
-import type { ProviderRequest } from '@/providers/types'
+import type { ProviderRequest, ProviderToolConfig } from '@/providers/types'
 
 const state = vi.hoisted(() => ({ enabled: true, historyTokens: 0 }))
 
@@ -615,6 +615,885 @@ describe('provider generation context boundary', () => {
       payload
     )
     expect(payload.messages).toHaveLength(1)
+  })
+})
+
+const selectionTools: ProviderToolConfig[] = [
+  { id: 'explicit_tool', description: 'Explicitly configured' },
+  {
+    id: 'lookup',
+    description: 'Previously invoked',
+    selectionGroup: { id: 'lookup-service', name: 'Lookup' },
+  },
+  {
+    id: 'weather_forecast',
+    description: 'Get weather forecast',
+    selectionGroup: { id: 'weather-service', name: 'Weather' },
+  },
+  {
+    id: 'translate_text',
+    description: 'Translate text between languages',
+    selectionGroup: { id: 'translation-service', name: 'Translation' },
+  },
+  {
+    id: 'lookup_details',
+    description: 'Retrieve the record details',
+    selectionGroup: { id: 'lookup-service', name: 'Lookup' },
+  },
+  {
+    id: 'weather_observation',
+    description: 'Read a station observation',
+    selectionGroup: { id: 'weather-service', name: 'Weather' },
+  },
+  {
+    id: 'supported_languages',
+    description: 'List available languages',
+    selectionGroup: { id: 'translation-service', name: 'Translation' },
+  },
+  ...Array.from({ length: 40 }, (_, index) => ({
+    id: `warehouse_inventory_${index}`,
+    description: 'Manage warehouse inventory',
+    selectionGroup: { id: 'warehouse-service', name: 'Warehouse' },
+  })),
+].map((tool) => ({
+  ...tool,
+  params: {},
+  parameters: { type: 'object', properties: {}, required: [] },
+}))
+
+function toolsForGroups(
+  tools: ProviderToolConfig[],
+  groups: ReadonlySet<string>
+): ProviderToolConfig[] {
+  return tools.filter((tool) => !tool.selectionGroup || groups.has(tool.selectionGroup.id))
+}
+
+function selectionPayload(
+  fixture: Fixture,
+  tools: ProviderToolConfig[],
+  items: unknown[],
+  force = false
+): Record<string, unknown> {
+  const payload = { [fixture.key]: items }
+  const declarations = tools.map((tool) => ({
+    name: tool.id,
+    description: tool.description,
+    parameters: tool.parameters,
+  }))
+  switch (fixture.protocol) {
+    case 'chat-completions':
+      return {
+        ...payload,
+        tools: [
+          ...declarations.map((definition) => ({ type: 'function', function: definition })),
+          { type: 'web_search' },
+        ],
+        tool_choice: force ? 'required' : 'auto',
+      }
+    case 'responses':
+      return {
+        ...payload,
+        tools: [
+          ...declarations.map((definition) => ({ type: 'function', ...definition })),
+          { type: 'web_search' },
+        ],
+        tool_choice: force ? 'required' : 'auto',
+      }
+    case 'anthropic':
+      return {
+        ...payload,
+        tools: [
+          { type: 'web_search_20250305', name: 'web_search' },
+          ...tools.map((tool, index) => ({
+            name: tool.id,
+            description: tool.description,
+            input_schema: tool.parameters,
+            ...(index === tools.length - 1 ? { cache_control: { type: 'ephemeral' } } : {}),
+          })),
+        ],
+        tool_choice: force ? { type: 'tool', name: 'explicit_tool' } : { type: 'auto' },
+      }
+    case 'gemini':
+      return {
+        ...payload,
+        config: {
+          tools: [{ functionDeclarations: declarations }, { googleSearch: {} }],
+          toolConfig: {
+            functionCallingConfig: {
+              mode: force ? 'ANY' : 'AUTO',
+              ...(force ? { allowedFunctionNames: ['explicit_tool'] } : {}),
+            },
+          },
+        },
+      }
+    case 'bedrock':
+      return {
+        ...payload,
+        toolConfig: {
+          tools: [
+            ...tools.map((tool) => ({
+              toolSpec: {
+                name: tool.id,
+                description: tool.description,
+                inputSchema: { json: tool.parameters },
+              },
+            })),
+            { cachePoint: { type: 'default' } },
+          ],
+          toolChoice: force ? { tool: { name: 'explicit_tool' } } : { auto: {} },
+        },
+      }
+  }
+}
+
+function latestToolResult(fixture: Fixture, text: string): unknown {
+  switch (fixture.protocol) {
+    case 'chat-completions':
+      return { role: 'tool', tool_call_id: 'second', content: text }
+    case 'responses':
+      return { type: 'function_call_output', call_id: 'second', output: text }
+    case 'anthropic':
+      return {
+        role: 'user',
+        content: ['first', 'second'].map((id) => ({
+          type: 'tool_result',
+          tool_use_id: id,
+          content: text,
+        })),
+      }
+    case 'gemini':
+      return {
+        role: 'user',
+        parts: ['first', 'second'].map((id) => ({
+          functionResponse: { id, name: 'lookup', response: { value: text } },
+        })),
+      }
+    case 'bedrock':
+      return {
+        role: 'user',
+        content: ['first', 'second'].map((id) => ({
+          toolResult: { toolUseId: id, content: [{ text }] },
+        })),
+      }
+  }
+}
+
+describe('provider generation tool selection', () => {
+  it.each(fixtures)(
+    'selects individual $protocol tools while retaining native definitions and replay calls',
+    async (fixture) => {
+      state.enabled = false
+      const tools: ProviderToolConfig[] = selectionTools.map((tool) =>
+        tool.selectionGroup ? { ...tool, selectionMode: 'individual' } : tool
+      )
+      const input: ProviderRequest = { model: 'large', tools }
+      const items = [nativeText(fixture, 'Get the weather forecast'), ...fixture.batch]
+      const payload = selectionPayload(fixture, tools, items)
+      const original = structuredClone(payload)
+      const ids = new Set(['explicit_tool', 'lookup', 'weather_forecast', 'weather_observation'])
+      if (fixture.protocol === 'anthropic') ids.add('warehouse_inventory_39')
+
+      expect(await prepareConversationGeneration(input, fixture.protocol, payload)).toEqual(
+        selectionPayload(
+          fixture,
+          tools.filter((tool) => ids.has(tool.id)),
+          items
+        )
+      )
+      expect(payload).toEqual(original)
+      const forced = selectionPayload(fixture, tools, items, true)
+      expect(await prepareConversationGeneration(input, fixture.protocol, forced)).toBe(forced)
+    }
+  )
+
+  it('retains explicitly pinned and exactly referenced individuals without selecting their groups', async () => {
+    state.enabled = false
+    const fixture = fixtures[0]
+    const tools: ProviderToolConfig[] = selectionTools.map((tool) =>
+      tool.selectionGroup
+        ? {
+            ...tool,
+            selectionMode: 'individual',
+            ...(tool.id === 'lookup_details' ? { usageControl: 'force' } : {}),
+          }
+        : tool
+    )
+    const request: ProviderRequest = {
+      model: 'large',
+      tools,
+      systemPrompt: `${'x '.repeat(500)}Use supported_languages. ${'x '.repeat(500)}`,
+    }
+    const items = [nativeText(fixture, 'Get the weather forecast')]
+    const ids = new Set([
+      'explicit_tool',
+      'lookup_details',
+      'weather_forecast',
+      'weather_observation',
+      'supported_languages',
+    ])
+    expect(
+      await prepareConversationGeneration(
+        request,
+        fixture.protocol,
+        selectionPayload(fixture, tools, items)
+      )
+    ).toEqual(
+      selectionPayload(
+        fixture,
+        tools.filter((tool) => ids.has(tool.id)),
+        items
+      )
+    )
+  })
+
+  it('re-ranks individuals on each generation without sticky toolkit carryover', async () => {
+    state.enabled = false
+    const fixture = fixtures[0]
+    const tools: ProviderToolConfig[] = selectionTools.map((tool) =>
+      tool.selectionGroup ? { ...tool, selectionMode: 'individual' } : tool
+    )
+    const input: ProviderRequest = { model: 'large', tools }
+    const items = [nativeText(fixture, 'Get the weather forecast')]
+    const expanded = [...items, { role: 'assistant', content: 'Try translate_text' }]
+    const weather = tools.filter((tool) =>
+      ['explicit_tool', 'weather_forecast', 'weather_observation'].includes(tool.id)
+    )
+    const both = tools.filter((tool) =>
+      ['explicit_tool', 'weather_forecast', 'weather_observation', 'translate_text'].includes(
+        tool.id
+      )
+    )
+    const prepare = (history: unknown[]) =>
+      prepareConversationGeneration(
+        input,
+        fixture.protocol,
+        selectionPayload(fixture, tools, history)
+      )
+
+    expect(await prepare(expanded)).toEqual(selectionPayload(fixture, both, expanded))
+    expect(await prepare(items)).toEqual(selectionPayload(fixture, weather, items))
+  })
+
+  it('retains the complete catalog without a selection mode or with mixed eligible modes', async () => {
+    state.enabled = false
+    const fixture = fixtures[0]
+    const full = selectionTools.map(({ selectionGroup, ...tool }) => tool)
+    const mixed: ProviderToolConfig[] = selectionTools.map((tool) =>
+      tool.id === 'weather_forecast' ? { ...tool, selectionMode: 'individual' } : tool
+    )
+    const items = [nativeText(fixture, 'Get the weather forecast')]
+    for (const tools of [full, mixed]) {
+      const payload = selectionPayload(fixture, tools, items)
+      expect(
+        await prepareConversationGeneration({ model: 'large', tools }, fixture.protocol, payload)
+      ).toBe(payload)
+    }
+  })
+
+  it.each([
+    ['prepare_urgent_weather_forecast', 16],
+    ['Find an urgent weather forecast', 64],
+  ])('retains the benchmarked adaptive individual prefix for %s', async (query, width) => {
+    state.enabled = false
+    const fixture = fixtures[0]
+    const tools: ProviderToolConfig[] = Array.from({ length: 160 }, (_, index) => ({
+      ...selectionTools[1],
+      id:
+        index === 0
+          ? 'prepare_urgent_weather_forecast'
+          : `catalog_${String(index).padStart(3, '0')}`,
+      description: 'Forecast records',
+      selectionMode: 'individual',
+    }))
+    const items = [nativeText(fixture, query)]
+    const payload = selectionPayload(fixture, tools, items)
+    expect(
+      await prepareConversationGeneration({ model: 'large', tools }, fixture.protocol, payload)
+    ).toEqual(selectionPayload(fixture, tools.slice(0, width), items))
+  })
+
+  it.each(fixtures)(
+    'selects whole $protocol toolkits while retaining native definitions and replay calls',
+    async (fixture) => {
+      state.enabled = false
+      const input: ProviderRequest = {
+        model: 'large',
+        tools: selectionTools,
+        messages: [{ role: 'user', content: 'Get the weather forecast' }],
+      }
+      const items = [nativeText(fixture, 'Get the weather forecast'), ...fixture.batch]
+      const payload = selectionPayload(fixture, selectionTools, items)
+      const original = structuredClone(payload)
+      const expected = new Set(['lookup-service', 'weather-service'])
+      if (fixture.protocol === 'anthropic') expected.add('warehouse-service')
+      const selected = toolsForGroups(selectionTools, expected)
+
+      expect(await prepareConversationGeneration(input, fixture.protocol, payload)).toEqual(
+        selectionPayload(fixture, selected, items)
+      )
+      expect(payload).toEqual(original)
+      expect(input.tools).toBe(selectionTools)
+
+      const intent = 'Next I need to translate_text'
+      const assistant =
+        fixture.protocol === 'gemini'
+          ? { role: 'model', parts: [{ text: intent }] }
+          : { role: 'assistant', content: [{ type: 'text', text: intent }] }
+      const nextItems = [...items, assistant]
+      expected.add('translation-service')
+      expect(
+        await prepareConversationGeneration(
+          input,
+          fixture.protocol,
+          selectionPayload(fixture, selectionTools, nextItems)
+        )
+      ).toEqual(selectionPayload(fixture, toolsForGroups(selectionTools, expected), nextItems))
+
+      const forced = selectionPayload(fixture, selectionTools, items, true)
+      expect(await prepareConversationGeneration(input, fixture.protocol, forced)).toBe(forced)
+
+      const discoveredItems = [
+        ...items.slice(0, -1),
+        latestToolResult(fixture, 'Continue with translate_text'),
+      ]
+      expect(
+        await prepareConversationGeneration(
+          { ...input },
+          fixture.protocol,
+          selectionPayload(fixture, selectionTools, discoveredItems)
+        )
+      ).toEqual(
+        selectionPayload(fixture, toolsForGroups(selectionTools, expected), discoveredItems)
+      )
+    }
+  )
+
+  it.each([
+    { content: [], structuredContent: { next: 'translate_text' } },
+    {
+      content: [{ type: 'text', text: 'Lookup complete' }],
+      structuredContent: { data: { next: 'translate_text' } },
+    },
+  ])('selects tools mentioned in a Gemini MCP structured result', async (response) => {
+    state.enabled = false
+    const fixture = fixtures.find(({ protocol }) => protocol === 'gemini') as Fixture
+    const items = [
+      nativeText(fixture, 'Get the weather forecast'),
+      { role: 'model', parts: [{ functionCall: { id: 'first', name: 'lookup', args: {} } }] },
+      {
+        role: 'user',
+        parts: [
+          {
+            functionResponse: {
+              id: 'first',
+              name: 'lookup',
+              response,
+            },
+          },
+        ],
+      },
+    ]
+    const selected = toolsForGroups(
+      selectionTools,
+      new Set(['lookup-service', 'weather-service', 'translation-service'])
+    )
+
+    expect(
+      await prepareConversationGeneration(
+        { model: 'large', tools: selectionTools },
+        fixture.protocol,
+        selectionPayload(fixture, selectionTools, items)
+      )
+    ).toEqual(selectionPayload(fixture, selected, items))
+  })
+
+  it.each([
+    { next: `${'x'.repeat(1000)} translate_text` },
+    { image: { type: 'image', data: 'translate_text' } },
+    { blob: { mimeType: 'image/png', data: 'translate_text' } },
+    { data: Array.from({ length: 128 }, () => null), next: 'translate_text' },
+  ])(
+    'does not select tools from oversized or non-text Gemini structured content',
+    async (structuredContent) => {
+      state.enabled = false
+      const fixture = fixtures.find(({ protocol }) => protocol === 'gemini') as Fixture
+      const items = [
+        nativeText(fixture, 'Get the weather forecast'),
+        { role: 'model', parts: [{ functionCall: { id: 'first', name: 'lookup', args: {} } }] },
+        {
+          role: 'user',
+          parts: [
+            {
+              functionResponse: {
+                id: 'first',
+                name: 'lookup',
+                response: { content: [], structuredContent },
+              },
+            },
+          ],
+        },
+      ]
+      const selected = toolsForGroups(
+        selectionTools,
+        new Set(['lookup-service', 'weather-service'])
+      )
+
+      expect(
+        await prepareConversationGeneration(
+          { model: 'large', tools: selectionTools },
+          fixture.protocol,
+          selectionPayload(fixture, selectionTools, items)
+        )
+      ).toEqual(selectionPayload(fixture, selected, items))
+    }
+  )
+
+  it('retains previously selected groups across turns without leaking them across requests or retry aliases', async () => {
+    state.enabled = false
+    const fixture = fixtures[0]
+    const input: ProviderRequest = { model: 'large', tools: selectionTools }
+    const items = [nativeText(fixture, 'Get the weather forecast')]
+    const expanded = [...items, { role: 'assistant', content: 'Try translate_text' }]
+    const weather = toolsForGroups(selectionTools, new Set(['weather-service']))
+    const both = toolsForGroups(selectionTools, new Set(['weather-service', 'translation-service']))
+
+    const prepare = (request: ProviderRequest, history: unknown[]) =>
+      prepareConversationGeneration(
+        request,
+        fixture.protocol,
+        selectionPayload(fixture, selectionTools, history)
+      )
+
+    expect(await prepare(input, items)).toEqual(selectionPayload(fixture, weather, items))
+    const alias = inheritConversationGenerationContext(input, { ...input, model: 'larger' })
+    expect(await prepare(alias, expanded)).toEqual(selectionPayload(fixture, both, expanded))
+    expect(await prepare(alias, items)).toEqual(selectionPayload(fixture, both, items))
+    expect(await prepare(input, items)).toEqual(selectionPayload(fixture, weather, items))
+    expect(await prepare({ ...input }, items)).toEqual(selectionPayload(fixture, weather, items))
+  })
+
+  it('preserves a confident expansion to the full catalog after its evidence is compacted', async () => {
+    state.enabled = false
+    const fixture = fixtures[0]
+    const tools = toolsForGroups(selectionTools, new Set(['weather-service', 'warehouse-service']))
+    const weather = toolsForGroups(tools, new Set(['weather-service']))
+    const input: ProviderRequest = { model: 'large', tools }
+    const items = [nativeText(fixture, 'Get the weather forecast')]
+    const expanded = [...items, { role: 'assistant', content: 'Next use Warehouse' }]
+    const prepare = (history: unknown[]) =>
+      prepareConversationGeneration(
+        input,
+        fixture.protocol,
+        selectionPayload(fixture, tools, history)
+      )
+
+    expect(await prepare(items)).toEqual(selectionPayload(fixture, weather, items))
+    expect(await prepare(expanded)).toEqual(selectionPayload(fixture, tools, expanded))
+    expect(await prepare(items)).toEqual(selectionPayload(fixture, tools, items))
+  })
+
+  it('retains the whole referenced group and only the eligible members present in the provider payload', async () => {
+    state.enabled = false
+    const fixture = fixtures[0]
+    const input: ProviderRequest = {
+      model: 'large',
+      systemPrompt: `${'x '.repeat(500)}Use supported_languages for locale. ${'x '.repeat(500)}`,
+      tools: selectionTools,
+    }
+    const items = [nativeText(fixture, 'Get the weather forecast'), ...fixture.batch]
+    const tools = selectionTools.filter(
+      (tool) => !['weather_observation', 'lookup'].includes(tool.id)
+    )
+    const expected = toolsForGroups(
+      tools,
+      new Set(['lookup-service', 'weather-service', 'translation-service'])
+    )
+    expect(
+      await prepareConversationGeneration(
+        input,
+        fixture.protocol,
+        selectionPayload(fixture, tools, items)
+      )
+    ).toEqual(selectionPayload(fixture, expected, items))
+  })
+
+  it('keeps the remaining eligible members of a group when one is explicitly pinned', async () => {
+    state.enabled = false
+    const fixture = fixtures[0]
+    const tools = selectionTools.map((tool) =>
+      tool.id === 'lookup_details' ? { ...tool, usageControl: 'force' as const } : tool
+    )
+    const items = [nativeText(fixture, 'Get the weather forecast')]
+    const expected = toolsForGroups(tools, new Set(['lookup-service', 'weather-service']))
+    expect(
+      await prepareConversationGeneration(
+        { model: 'large', tools },
+        fixture.protocol,
+        selectionPayload(fixture, tools, items)
+      )
+    ).toEqual(selectionPayload(fixture, expected, items))
+  })
+
+  it.each([
+    ['catalog count', 2049, '', 0],
+    ['individual tool metadata', 40, 'x'.repeat(4097), 0],
+    ['total metadata', 520, 'x'.repeat(4096), 519],
+  ] as const)(
+    'retains the full catalog and stops projecting schemas at the %s limit',
+    async (_limit, count, description, unreadableIndex) => {
+      state.enabled = false
+      const fixture = fixtures[0]
+      const tools = Array.from({ length: count }, (_, index) => ({
+        ...selectionTools[2],
+        id: `catalog_tool_${index}`,
+        description,
+        parameters: {
+          ...selectionTools[2].parameters,
+          properties:
+            index === unreadableIndex
+              ? new Proxy(
+                  {},
+                  {
+                    ownKeys() {
+                      throw new Error('Schema exceeded the selection budget')
+                    },
+                  }
+                )
+              : {},
+        },
+      }))
+      const payload = selectionPayload(fixture, tools, [nativeText(fixture, 'Use catalog_tool_0')])
+      await expect(
+        prepareConversationGeneration({ model: 'large', tools }, fixture.protocol, payload)
+      ).resolves.toBe(payload)
+    }
+  )
+
+  it.each([
+    ['count', Array.from({ length: 130 }, (_, index) => `field_${index}`), 'field_129'],
+    ['name length', ['x'.repeat(129), 'later_field'], 'later_field'],
+  ] as const)(
+    'retains the full catalog and stops reading schema properties at the parameter %s limit',
+    async (_limit, names, unreadableName) => {
+      state.enabled = false
+      const fixture = fixtures[0]
+      const properties = new Proxy(Object.fromEntries(names.map((name) => [name, {}])), {
+        getOwnPropertyDescriptor(target, name) {
+          if (name === unreadableName) throw new Error('Schema exceeded the selection budget')
+          return Reflect.getOwnPropertyDescriptor(target, name)
+        },
+      })
+      const tools = selectionTools.map((tool) =>
+        tool.id === 'weather_forecast'
+          ? { ...tool, parameters: { ...tool.parameters, properties } }
+          : tool
+      )
+      const payload = selectionPayload(fixture, tools, [
+        nativeText(fixture, 'Get the weather forecast'),
+      ])
+      await expect(
+        prepareConversationGeneration({ model: 'large', tools }, fixture.protocol, payload)
+      ).resolves.toBe(payload)
+    }
+  )
+
+  it('stops reading parameters when the remaining catalog metadata budget is exhausted', async () => {
+    state.enabled = false
+    const fixture = fixtures[0]
+    const properties = new Proxy(
+      { ['x'.repeat(128)]: {}, later_field: {} },
+      {
+        getOwnPropertyDescriptor(target, name) {
+          if (name === 'later_field') throw new Error('Schema exceeded the selection budget')
+          return Reflect.getOwnPropertyDescriptor(target, name)
+        },
+      }
+    )
+    const tools = Array.from({ length: 510 }, (_, index) => ({
+      ...selectionTools[2],
+      id: `size_${String(index).padStart(4, '0')}`,
+      description: 'x'.repeat(index === 509 ? 2020 : 4096),
+      selectionGroup: { id: 'g', name: 'g' },
+      parameters: { ...selectionTools[2].parameters, properties: index === 509 ? properties : {} },
+    }))
+    const payload = selectionPayload(fixture, tools, [nativeText(fixture, 'Use size_0000')])
+    await expect(
+      prepareConversationGeneration({ model: 'large', tools }, fixture.protocol, payload)
+    ).resolves.toBe(payload)
+  })
+
+  it('keeps the full static tool prefix when prompt caching is enabled', async () => {
+    state.enabled = false
+    const fixture = fixtures[0]
+    const items = [nativeText(fixture, 'Get the weather forecast')]
+    const payload = selectionPayload(fixture, selectionTools, items)
+    const input = { model: 'large', tools: selectionTools, promptCaching: true }
+    expect(await prepareConversationGeneration(input, fixture.protocol, payload)).toBe(payload)
+  })
+
+  it.each(fixtures)(
+    'keeps the complete $protocol catalog when the primary task exceeds its text budget',
+    async (fixture) => {
+      state.enabled = false
+      const user = `Get the weather forecast. ${' '.repeat(2500)}Then use Translation. ${' '.repeat(2500)}Finish.`
+      const payload = selectionPayload(fixture, selectionTools, [nativeText(fixture, user)])
+      const input: ProviderRequest = { model: 'large', tools: selectionTools }
+      expect(await prepareConversationGeneration(input, fixture.protocol, payload)).toBe(payload)
+    }
+  )
+
+  it('keeps the catalog when the primary task has too much text across message parts', async () => {
+    state.enabled = false
+    const fixture = fixtures[1]
+    const user = {
+      role: 'user',
+      content: [
+        { type: 'input_text', text: `Get the weather forecast. ${'x'.repeat(2000)}` },
+        { type: 'input_text', text: `${'y'.repeat(1200)}Then use Translation.` },
+      ],
+    }
+    const payload = selectionPayload(fixture, selectionTools, [user])
+    expect(
+      await prepareConversationGeneration(
+        { model: 'large', tools: selectionTools },
+        fixture.protocol,
+        payload
+      )
+    ).toBe(payload)
+  })
+
+  it.each(['prompt', 'messages'] as const)(
+    'keeps the catalog when canonical system %s exceed the reference budget',
+    async (source) => {
+      state.enabled = false
+      const fixture = fixtures[0]
+      const system = `${'x'.repeat(4500)} Use Translation. ${'x'.repeat(4500)}`
+      const payload = selectionPayload(fixture, selectionTools, [
+        nativeText(fixture, 'Get the weather forecast'),
+      ])
+      const input: ProviderRequest = {
+        model: 'large',
+        tools: selectionTools,
+        ...(source === 'prompt'
+          ? { systemPrompt: system }
+          : {
+              messages: [
+                { role: 'system', content: system.slice(0, 4500) },
+                { role: 'system', content: system.slice(4500) },
+              ],
+            }),
+      }
+      expect(await prepareConversationGeneration(input, fixture.protocol, payload)).toBe(payload)
+    }
+  )
+
+  it.each(fixtures)(
+    'keeps the catalog when actual $protocol system instructions exceed the reference budget',
+    async (fixture) => {
+      state.enabled = false
+      const system = `${'x'.repeat(4500)} Use Translation. ${'x'.repeat(4500)}`
+      const user = nativeText(fixture, 'Get the weather forecast')
+      let payload = selectionPayload(fixture, selectionTools, [user])
+      if (fixture.protocol === 'gemini' && isRecordLike(payload.config)) {
+        payload = {
+          ...payload,
+          config: { ...payload.config, systemInstruction: { parts: [{ text: system }] } },
+        }
+      } else if (fixture.protocol === 'anthropic' || fixture.protocol === 'bedrock') {
+        payload = {
+          ...payload,
+          system: [{ ...(fixture.protocol === 'anthropic' ? { type: 'text' } : {}), text: system }],
+        }
+      } else {
+        const message =
+          fixture.protocol === 'responses'
+            ? { role: 'developer', content: [{ type: 'input_text', text: system }] }
+            : { role: 'system', content: system }
+        payload = selectionPayload(fixture, selectionTools, [message, user])
+      }
+
+      const input: ProviderRequest = {
+        model: 'large',
+        tools: selectionTools,
+        systemPrompt: 'Follow the task.',
+      }
+      expect(await prepareConversationGeneration(input, fixture.protocol, payload)).toBe(payload)
+    }
+  )
+
+  it.each([true, false])(
+    'keeps a file-only request from matching generated instructions (canonical system: %s)',
+    async (canonical) => {
+      state.enabled = false
+      const fixture = fixtures[0]
+      const system = { role: 'system' as const, content: 'Current date: 2026-12-25.' }
+      const user = { role: 'user' as const, content: 'See the attached files.' }
+      const tools = selectionTools.map((tool) => {
+        if (tool.id === 'warehouse_inventory_0') return { ...tool, id: 'current_date' }
+        if (tool.id === 'warehouse_inventory_1') return { ...tool, id: 'attached_files' }
+        return tool
+      })
+      const input: ProviderRequest = {
+        model: 'large',
+        tools,
+        ...(canonical ? { messages: [system, user] } : {}),
+      }
+      const payload = selectionPayload(fixture, tools, [system, user])
+      expect(await prepareConversationGeneration(input, fixture.protocol, payload)).toBe(payload)
+    }
+  )
+
+  it.each(
+    fixtures.filter(({ protocol }) => protocol === 'chat-completions' || protocol === 'responses')
+  )('considers earlier results in the latest $protocol parallel batch', async (fixture) => {
+    state.enabled = false
+    const firstResult =
+      fixture.protocol === 'responses'
+        ? { type: 'function_call_output', call_id: 'first', output: 'Continue with translate_text' }
+        : { role: 'tool', tool_call_id: 'first', content: 'Continue with translate_text' }
+    const items = [
+      nativeText(fixture, 'Get the weather forecast'),
+      ...fixture.batch.slice(0, -2),
+      firstResult,
+      fixture.batch.at(-1),
+    ]
+    const input: ProviderRequest = { model: 'large', tools: selectionTools }
+    const selected = toolsForGroups(
+      selectionTools,
+      new Set(['weather-service', 'lookup-service', 'translation-service'])
+    )
+    expect(
+      await prepareConversationGeneration(
+        input,
+        fixture.protocol,
+        selectionPayload(fixture, selectionTools, items)
+      )
+    ).toEqual(selectionPayload(fixture, selected, items))
+  })
+
+  it.each(
+    fixtures.filter(
+      ({ protocol }) => protocol === 'anthropic' || protocol === 'gemini' || protocol === 'bedrock'
+    )
+  )(
+    'requires current $protocol task evidence while preserving raw operation names after aliasing',
+    async (fixture) => {
+      state.enabled = false
+      const system = 'Use weather_forecast'
+      const tools = selectionTools.map((tool) =>
+        tool.id === 'weather_forecast'
+          ? {
+              ...tool,
+              id: 'opaque_sim_alias',
+              canonicalId: 'mcp-catalog-weather_forecast',
+              selectionName: 'weather_forecast',
+              description: 'Execute a service operation',
+            }
+          : tool
+      )
+      const expected = new Set(['weather-service'])
+      if (fixture.protocol === 'anthropic') expected.add('warehouse-service')
+      const selected = toolsForGroups(tools, expected)
+      const withSystem = (catalog: ProviderToolConfig[], user: string) => {
+        const payload = selectionPayload(fixture, catalog, [nativeText(fixture, user)])
+        if (fixture.protocol === 'gemini' && isRecordLike(payload.config)) {
+          return {
+            ...payload,
+            config: { ...payload.config, systemInstruction: { parts: [{ text: system }] } },
+          }
+        }
+        return {
+          ...payload,
+          system: [
+            fixture.protocol === 'anthropic' ? { type: 'text', text: system } : { text: system },
+          ],
+        }
+      }
+      const requestFor = (user: string): ProviderRequest => ({
+        model: 'large',
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+        tools,
+      })
+      const generic = 'Complete the task'
+      const named = 'Use weather_forecast'
+      const systemOnly = withSystem(tools, generic)
+      expect(
+        await prepareConversationGeneration(requestFor(generic), fixture.protocol, systemOnly)
+      ).toBe(systemOnly)
+      expect(
+        await prepareConversationGeneration(
+          requestFor(named),
+          fixture.protocol,
+          withSystem(tools, named)
+        )
+      ).toEqual(withSystem(selected, named))
+    }
+  )
+
+  it('retains the catalog when only a subsequent assistant or tool result names a candidate', async () => {
+    state.enabled = false
+    const fixture = fixtures[0]
+    const prompt = nativeText(fixture, 'Locate the nearest clinic')
+    const items = [prompt, ...fixture.batch]
+    const input: ProviderRequest = { model: 'large', tools: selectionTools }
+    const assistant = { role: 'assistant', content: 'Try weather_forecast' }
+
+    for (const history of [
+      [...items, assistant],
+      [...items.slice(0, -1), latestToolResult(fixture, 'Try weather_forecast')],
+    ]) {
+      const payload = selectionPayload(fixture, selectionTools, history)
+      expect(await prepareConversationGeneration(input, fixture.protocol, payload)).toBe(payload)
+    }
+  })
+
+  it('reduces durable tool overhead before budgeting context', async () => {
+    state.enabled = true
+    state.historyTokens = 0
+    const fixture = fixtures[0]
+    const prompt = { role: 'user' as const, content: 'Get the weather forecast' }
+    const tools = selectionTools.map((tool) => ({
+      ...tool,
+      description: tool.id.startsWith('warehouse_')
+        ? tool.description.repeat(40)
+        : tool.description,
+    }))
+    const items = [retainConversationMessageSource(prompt, { ...prompt })]
+    const input: ProviderRequest = { model: 'small', messages: [prompt], tools, maxTokens: 100 }
+    const payload = selectionPayload(fixture, tools, items)
+    const selected = toolsForGroups(tools, new Set(['weather-service']))
+    await expect(prepareConversationGeneration(input, fixture.protocol, payload)).resolves.toEqual(
+      selectionPayload(fixture, selected, items)
+    )
+  })
+
+  it('does not let an irrelevant tool result or hidden reasoning steer subsequent selection', async () => {
+    state.enabled = false
+    const fixture = fixtures[0]
+    const items = [
+      { role: 'user', content: 'Get the weather forecast' },
+      {
+        role: 'assistant',
+        content: '',
+        reasoning_content: 'warehouse_inventory_0',
+        tool_calls: [
+          { id: 'earlier', type: 'function', function: { name: 'lookup', arguments: '{}' } },
+        ],
+      },
+      { role: 'tool', tool_call_id: 'earlier', content: 'warehouse_inventory_0'.repeat(2000) },
+    ]
+    const input: ProviderRequest = { model: 'large', tools: selectionTools }
+    const selected = toolsForGroups(selectionTools, new Set(['lookup-service', 'weather-service']))
+    await expect(
+      prepareConversationGeneration(
+        input,
+        fixture.protocol,
+        selectionPayload(fixture, selectionTools, items)
+      )
+    ).resolves.toEqual(selectionPayload(fixture, selected, items))
   })
 })
 

@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isPlainRecord, isRecordLike, omit } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
@@ -17,6 +18,7 @@ import {
   readWorkflowInputFieldsForTool,
   readWorkflowMetadataForTool,
 } from '@/lib/internal/workflows/read-tool-enrichment'
+import { normalizeMcpOperationPolicy } from '@/lib/mcp/operation-policy'
 import { assertValidMcpServerToolBindings, MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
 import { resolveMcpToolBinding } from '@/lib/mcp/tool-binding'
 import type { McpToolSchema } from '@/lib/mcp/types'
@@ -156,7 +158,7 @@ import {
   registerProviderToolInputProvenance,
   registerProviderToolModelInputRegistry,
 } from '@/providers/tool-input-provenance'
-import type { ProviderToolConfig } from '@/providers/types'
+import type { ProviderToolConfig, ToolSelectionMode } from '@/providers/types'
 import { getProviderFromModel, transformBlockTool } from '@/providers/utils'
 import type { SerializedBlock } from '@/serializer/types'
 import { buildJsonSchemaParamShapes, decodeToolParams } from '@/tools/param-shape'
@@ -195,6 +197,11 @@ const AGENT_RAW_PROVIDER_ERROR_INPUT_PATHS: readonly ResolvedSecretInputPath[] =
 interface IndexedToolInput {
   tool: ToolInput
   toolIndex: number
+}
+
+function resolveToolSelection(value: AgentInputs['toolSelection']): 'full' | ToolSelectionMode {
+  if (value === 'individual' || value === 'toolkit') return value
+  return toBooleanFromInput(value) === true ? 'toolkit' : 'full'
 }
 
 /**
@@ -581,7 +588,8 @@ export class AgentBlockHandler implements BlockHandler {
         filteredInputs.tools || [],
         block.canonicalModes,
         toolIndexByRef,
-        projectedToolInputs
+        projectedToolInputs,
+        resolveToolSelection(filteredInputs.toolSelection)
       )
 
       const skillInputs = filteredInputs.skills ?? []
@@ -1046,7 +1054,8 @@ export class AgentBlockHandler implements BlockHandler {
     inputTools: ToolInput[],
     canonicalModes?: Record<string, 'basic' | 'advanced'>,
     toolIndexByRef?: Map<ToolInput, number>,
-    projectedToolInputs?: ToolInput[]
+    projectedToolInputs?: ToolInput[],
+    toolSelection: 'full' | ToolSelectionMode = 'full'
   ): Promise<FormattedAgentTools> {
     if (!Array.isArray(inputTools)) {
       return { tools: [], inputProvenance: new Map() }
@@ -1178,7 +1187,8 @@ export class AgentBlockHandler implements BlockHandler {
     const advancedMcpResults = await this.processAdvancedMcpServers(
       ctx,
       advancedMcpServers,
-      trackInputProvenance
+      trackInputProvenance,
+      toolSelection
     )
 
     const allTools = [...otherResults, ...mcpResults, ...advancedMcpResults]
@@ -1460,7 +1470,8 @@ export class AgentBlockHandler implements BlockHandler {
     trackInputProvenance: (
       formattedTool: ProviderToolConfig | null,
       entry: IndexedToolInput
-    ) => ProviderToolConfig | null
+    ) => ProviderToolConfig | null,
+    toolSelection: 'full' | ToolSelectionMode
   ): Promise<Array<ProviderToolConfig | null>> {
     const results = await Promise.all(
       entries.map(async (entry) => {
@@ -1469,6 +1480,11 @@ export class AgentBlockHandler implements BlockHandler {
         const tools = await this.discoverMcpToolsForServer(ctx, serverId)
         if (!tools.length)
           throw new Error(`No permitted MCP operations are available for ${serverId}`)
+        const selectionMode =
+          toolSelection !== 'full' &&
+          normalizeMcpOperationPolicy(entry.tool.operationPolicy).mode !== 'allow'
+            ? toolSelection
+            : undefined
         return Promise.all(
           tools.map(async (tool) => {
             const created = await this.buildMcpTool({
@@ -1479,6 +1495,11 @@ export class AgentBlockHandler implements BlockHandler {
               userProvidedParams: {},
               usageControl: entry.tool.usageControl,
             })
+            if (selectionMode && created.usageControl === 'auto') {
+              created.selectionMode = selectionMode
+              created.selectionGroup = { id: serverId, name: tool.serverName }
+              created.selectionName = tool.name
+            }
             return trackInputProvenance(created, entry)
           })
         )

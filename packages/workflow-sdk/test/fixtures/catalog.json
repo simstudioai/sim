@@ -6866,6 +6866,45 @@
           "defaultValue": []
         },
         {
+          "id": "toolSelection",
+          "type": "dropdown",
+          "valueKind": "string",
+          "storage": "native",
+          "title": "Tool Selection",
+          "mode": "advanced",
+          "condition": {
+            "field": "model",
+            "value": [
+              "jev-latest",
+              "jev-1.16.0",
+              "jev-1.14.0",
+              "jev-1.13.0",
+              "jev-preview",
+              "gpt-6-luna-decisions",
+              "gemini-decision-2",
+              "vertex/gemini-decision-2"
+            ],
+            "not": true
+          },
+          "valueDefault": {
+            "constant": "full"
+          },
+          "options": [
+            {
+              "id": "full",
+              "label": "Full catalog"
+            },
+            {
+              "id": "individual",
+              "label": "Individual tools"
+            },
+            {
+              "id": "toolkit",
+              "label": "Toolkits"
+            }
+          ]
+        },
+        {
           "id": "skills",
           "type": "skill-input",
           "valueKind": "array",

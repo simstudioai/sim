@@ -37,6 +37,7 @@ import {
   vi,
 } from 'vitest'
 import { resetDeploymentShape } from '@/lib/core/config/deployment-shape'
+import type { McpOperationPolicy } from '@/lib/mcp/operation-policy'
 import type { AgentTurnSession } from '@/lib/memory/agent-turn-session'
 import { SIM_AUTO_SYSTEM_PREAMBLE } from '@/lib/model-router/resolve'
 import * as userFileBase64 from '@/lib/uploads/utils/user-file-base64.server'
@@ -45,7 +46,7 @@ import { BlockType } from '@/executor/constants'
 import { isRetryableBlockError } from '@/executor/execution/block-retry'
 import { AgentBlockHandler } from '@/executor/handlers/agent/handler'
 import * as agentMemory from '@/executor/handlers/agent/memory'
-import type { AgentInputs, Message } from '@/executor/handlers/agent/types'
+import type { AgentInputs, Message, ToolInput } from '@/executor/handlers/agent/types'
 import type { BlockLog, ExecutionContext, StreamingExecution } from '@/executor/types'
 import { projectResolvedSecretDiagnosticError } from '@/executor/utils/resolved-secret-content-projection'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -60,6 +61,7 @@ import {
   getProviderToolInputProvenance,
   getProviderToolModelInputRegistry,
 } from '@/providers/tool-input-provenance'
+import type { ProviderToolConfig } from '@/providers/types'
 import { getProviderFromModel, transformBlockTool } from '@/providers/utils'
 import type { SerializedBlock, SerializedWorkflow } from '@/serializer/types'
 import { executeTool } from '@/tools'
@@ -3632,6 +3634,132 @@ describe('AgentBlockHandler', () => {
           id: `${credentialId}-get_transcript`,
           params: {},
         }),
+      ])
+    })
+
+    it('groups a mixed tool list by its attached managed connection, including separate connections to the same server', async () => {
+      const credentialIds = ['mcp-cg-123456789012345678901', 'mcp-cg-123456789012345678902']
+      mockDiscoverMcpToolsForOperation.mockImplementation(
+        async ({ serverId }: { serverId: string }) =>
+          ['slack_send_message', 'calendar_list_events'].map((name) => ({
+            name,
+            description: name,
+            inputSchema: { type: 'object', properties: {} },
+            serverId,
+            canonicalServerId: 'mcp-shared-server',
+            serverName: 'Shared services',
+          }))
+      )
+
+      await handler.execute(mockContext, mockBlock, {
+        model: 'gpt-4o',
+        userPrompt: 'Send a message about an upcoming event',
+        apiKey: 'test-api-key',
+        toolSelection: 'toolkit',
+        tools: credentialIds.map((serverId) => ({
+          type: 'mcp-server-advanced',
+          params: { serverId },
+          usageControl: 'auto' as const,
+        })),
+      })
+
+      const providerTools: ProviderToolConfig[] = mockExecuteProviderRequest.mock.calls[0][1].tools
+      expect(
+        providerTools.map((tool) => [tool.id, tool.selectionGroup, tool.selectionName])
+      ).toEqual(
+        credentialIds.flatMap((id) =>
+          ['slack_send_message', 'calendar_list_events'].map((name) => [
+            `${id}-${name}`,
+            { id, name: 'Shared services' },
+            name,
+          ])
+        )
+      )
+    })
+
+    it.each<{
+      label: string
+      selection?: boolean | string
+      policy?: McpOperationPolicy
+      usageControl?: ToolInput['usageControl']
+      selectionMode?: 'individual' | 'toolkit'
+    }>([
+      { label: 'a legacy workflow with no selection setting' },
+      { label: 'full catalog', selection: 'full' },
+      { label: 'selection turned off', selection: false },
+      { label: 'a resolved false string switch', selection: 'false' },
+      { label: 'an unrecognized selection setting', selection: 'unknown' },
+      { label: 'a resolved true string switch', selection: 'true', selectionMode: 'toolkit' },
+      { label: 'a legacy all-operations binding', selection: true, selectionMode: 'toolkit' },
+      { label: 'individual operations', selection: 'individual', selectionMode: 'individual' },
+      {
+        label: 'all permitted operations in toolkit mode',
+        selection: 'toolkit',
+        policy: { mode: 'all' },
+        selectionMode: 'toolkit',
+      },
+      {
+        label: 'all except selected operations in individual mode',
+        selection: 'individual',
+        policy: { mode: 'deny', operations: ['write_file'] },
+        selectionMode: 'individual',
+      },
+      {
+        label: 'only selected operations in toolkit mode',
+        selection: 'toolkit',
+        policy: { mode: 'allow', operations: ['read_file'] },
+      },
+      {
+        label: 'only selected operations in individual mode',
+        selection: 'individual',
+        policy: { mode: 'allow', operations: ['read_file'] },
+      },
+      { label: 'forced tools in toolkit mode', selection: 'toolkit', usageControl: 'force' },
+      { label: 'forced tools in individual mode', selection: 'individual', usageControl: 'force' },
+    ])('preserves tool selection eligibility for $label', async (testCase) => {
+      mockDiscoverMcpToolsForOperation.mockImplementation(
+        async ({ serverId }: { serverId: string }) => [
+          {
+            name: 'read_file',
+            description: 'Read a file',
+            inputSchema: { type: 'object', properties: { path: { type: 'string' } } },
+            serverId,
+            serverName: 'Files',
+          },
+        ]
+      )
+
+      const inputs = {
+        model: 'gpt-4o',
+        userPrompt: 'Read a file',
+        apiKey: 'test-api-key',
+        toolSelection: testCase.selection,
+        tools: [
+          {
+            type: 'mcp-server-advanced',
+            params: { serverId: 'mcp-search-server' },
+            operationPolicy: testCase.policy,
+            usageControl: testCase.usageControl,
+          },
+          {
+            type: 'mcp',
+            params: { serverId: 'mcp-legacy-server', toolName: 'read_file' },
+            usageControl: 'auto' as const,
+          },
+        ],
+      }
+      await handler.execute(mockContext, mockBlock, inputs)
+
+      const providerTools: ProviderToolConfig[] = mockExecuteProviderRequest.mock.calls[0][1].tools
+      expect(
+        providerTools.map((tool) => [tool.id, tool.selectionMode, tool.selectionGroup])
+      ).toEqual([
+        ['mcp-legacy-server-read_file', undefined, undefined],
+        [
+          'mcp-search-server-read_file',
+          testCase.selectionMode,
+          testCase.selectionMode ? { id: 'mcp-search-server', name: 'Files' } : undefined,
+        ],
       ])
     })
 
