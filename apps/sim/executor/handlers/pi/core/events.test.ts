@@ -84,14 +84,31 @@ describe('applyPiEvent', () => {
     const totals = createPiTotals()
     applyPiEvent(totals, { type: 'text', text: 'a' })
     applyPiEvent(totals, { type: 'text', text: 'b' })
-    applyPiEvent(totals, { type: 'usage', inputTokens: 3, outputTokens: 4 })
-    applyPiEvent(totals, { type: 'usage', inputTokens: 1, outputTokens: 1 })
+    const first = {
+      inputTokens: 3,
+      outputTokens: 4,
+      cacheReadTokens: 900,
+      cacheWriteTokens: 50,
+      cacheWriteOneHourTokens: 0,
+    }
+    const second = {
+      inputTokens: 1,
+      outputTokens: 1,
+      cacheReadTokens: 950,
+      cacheWriteTokens: 0,
+      cacheWriteOneHourTokens: 0,
+    }
+    applyPiEvent(totals, { type: 'usage', ...first })
+    applyPiEvent(totals, { type: 'usage', ...second })
     applyPiEvent(totals, { type: 'tool_end', toolName: 'read', isError: false })
     applyPiEvent(totals, { type: 'error', message: 'boom' })
 
     expect(totals.finalText).toBe('ab')
     expect(totals.inputTokens).toBe(4)
     expect(totals.outputTokens).toBe(5)
+    expect(totals.cacheReadTokens).toBe(1850)
+    expect(totals.cacheWriteTokens).toBe(50)
+    expect(totals.turns).toEqual([first, second])
     expect(totals.toolCalls).toEqual([{ name: 'read', isError: false }])
     expect(totals.errorMessage).toBe('boom')
   })

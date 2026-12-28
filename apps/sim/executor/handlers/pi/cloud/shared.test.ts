@@ -129,7 +129,14 @@ describe('PI_EVENT_FILTER_SOURCE', () => {
       },
       {
         type: 'turn_end',
-        usage: { inputTokens: 3, outputTokens: 4, ignored: 'provider detail' },
+        usage: {
+          inputTokens: 3,
+          outputTokens: 4,
+          cacheRead: 7,
+          cacheWrite: 8,
+          cacheWrite1h: 2,
+          ignored: 'provider detail',
+        },
         message: { usage: { input: 5, output: 6 }, content: 'large message' },
         toolResults: [{ content: 'large tool result' }],
       },
@@ -274,7 +281,14 @@ describe('PI_EVENT_FILTER_SOURCE', () => {
       .map((event) => event.text)
       .join('')
     expect(text).toHaveLength(totalCharacters)
-    expect(events).toContainEqual({ type: 'usage', inputTokens: 10, outputTokens: 20 })
+    expect(events).toContainEqual({
+      type: 'usage',
+      inputTokens: 10,
+      outputTokens: 20,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      cacheWriteOneHourTokens: 0,
+    })
     expect(events).toContainEqual({ type: 'tool_end', toolName: 'read', isError: false })
     expect(events).toContainEqual({ type: 'final', text: 'x'.repeat(totalCharacters) })
   })

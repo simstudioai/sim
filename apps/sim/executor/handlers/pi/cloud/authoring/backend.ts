@@ -333,6 +333,9 @@ function combineAuthoringAndBabysit(
       finalText: `${label}:\n${authoringText}\n\nBabysit:\n${babysit.totals.finalText}`,
       inputTokens: authored.totals.inputTokens + babysit.totals.inputTokens,
       outputTokens: authored.totals.outputTokens + babysit.totals.outputTokens,
+      cacheReadTokens: authored.totals.cacheReadTokens + babysit.totals.cacheReadTokens,
+      cacheWriteTokens: authored.totals.cacheWriteTokens + babysit.totals.cacheWriteTokens,
+      turns: [...authored.totals.turns, ...babysit.totals.turns],
       toolCalls: [...authored.totals.toolCalls, ...babysit.totals.toolCalls],
       ...(authored.totals.errorMessage || babysit.totals.errorMessage
         ? { errorMessage: authored.totals.errorMessage ?? babysit.totals.errorMessage }
@@ -363,6 +366,9 @@ function skippedBabysitResult(reason: 'no_pr_created' | 'startup_failure'): PiRu
           : 'Babysit stopped: startup_failure. GitHub did not return the new pull request number.',
       inputTokens: 0,
       outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      turns: [],
       toolCalls: [],
     },
     rounds: 0,

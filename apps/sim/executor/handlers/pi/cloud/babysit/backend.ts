@@ -64,6 +64,7 @@ import type {
 } from '@/executor/handlers/pi/core/backend'
 import { buildPiPrompt } from '@/executor/handlers/pi/core/context'
 import {
+  addPiRunUsage,
   applyPiEvent,
   createPiTotals,
   parseJsonLine,
@@ -298,12 +299,6 @@ function isQuotedGitPath(path: string): boolean {
  */
 function capDiff(text: string): string {
   return truncate(text, MAX_DIFF_BYTES, '\n[diff truncated]')
-}
-
-function mergeRoundTotals(total: PiRunTotals, round: PiRunTotals): void {
-  total.inputTokens += round.inputTokens
-  total.outputTokens += round.outputTokens
-  total.toolCalls.push(...round.toolCalls)
 }
 
 function reportText(
@@ -960,7 +955,7 @@ export async function runBabysitPiWithOptions(
             keyEnvVar,
             agentTimeoutMs
           )
-          mergeRoundTotals(totals, roundTotals)
+          addPiRunUsage(totals, roundTotals)
         } catch (error) {
           if (signal.aborted) throw error
           progress.notes.push(

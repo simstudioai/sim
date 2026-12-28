@@ -21,7 +21,13 @@
 import type { CreateAgentSessionOptions } from '@earendil-works/pi-coding-agent'
 import { getApiKeyWithBYOK, getBYOKKey } from '@/lib/api-key/byok'
 import type { UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
-import { calculateBillableModelCost } from '@/providers/cost-policy'
+import type { PiTurnUsage } from '@/executor/handlers/pi/core/events'
+import {
+  notBilledCost,
+  type PricedModelCost,
+  priceModelUsage,
+  resolveModelCostPolicy,
+} from '@/providers/cost-policy'
 import type { PiSupportedProvider } from '@/providers/pi-provider-configs'
 import {
   getPiProviderApiKeyEnvVar,
@@ -29,6 +35,7 @@ import {
   isPiByokOnlyMode,
   isPiSupportedProvider,
 } from '@/providers/pi-providers'
+import { roundCost } from '@/providers/pricing'
 
 /** Resolved provider key and BYOK flag for a Pi run. */
 interface PiKeyResolution {
@@ -155,14 +162,51 @@ export function resolvePiSearchKey(params: {
   )
 }
 
-/** Run cost, zeroed for BYOK keys and models Sim does not bill. */
+/** 5-minute cache writes bill at 1.25x the input rate and 1-hour writes at 2x, as Pi prices them. */
+const CACHE_WRITE_MULTIPLIER = 1.25
+const ONE_HOUR_CACHE_WRITE_MULTIPLIER = 2
+
+/**
+ * Run cost, zeroed for BYOK keys and models Sim does not bill.
+ *
+ * Each model call is priced on its own, with cache reads at the cached-input rate and cache writes
+ * at their premium, so a long run's summed tokens never select a long-context tier no single
+ * prompt reached.
+ */
 export function computePiCost(
   model: string,
-  inputTokens: number,
-  outputTokens: number,
+  turns: PiTurnUsage[],
   isBYOK: boolean
-) {
-  return calculateBillableModelCost(model, inputTokens, outputTokens, { isBYOK })
+): PricedModelCost {
+  const policy = resolveModelCostPolicy(model, isBYOK)
+  if (!policy.billable) return notBilledCost()
+  const emptyCost = priceModelUsage(model, { input: 0, output: 0 }, policy)
+  let input = 0
+  let output = 0
+  for (const turn of turns) {
+    const shortWrite = turn.cacheWriteTokens - turn.cacheWriteOneHourTokens
+    const turnCost = priceModelUsage(
+      model,
+      {
+        input: turn.inputTokens,
+        output: turn.outputTokens,
+        cacheRead: turn.cacheReadTokens,
+        cacheWrites: [
+          { tokens: shortWrite, inputRateMultiplier: CACHE_WRITE_MULTIPLIER },
+          {
+            tokens: turn.cacheWriteOneHourTokens,
+            inputRateMultiplier: ONE_HOUR_CACHE_WRITE_MULTIPLIER,
+          },
+        ],
+      },
+      policy
+    )
+    input += turnCost.input
+    output += turnCost.output
+  }
+  input = roundCost(input)
+  output = roundCost(output)
+  return { input, output, total: roundCost(input + output), pricing: emptyCost.pricing }
 }
 
 /**
