@@ -33,14 +33,14 @@ export default async function OrganizationChatPage({
     principal: { kind: 'session', userId: session.user.id, sessionId: session.session.id },
   })
   if (!chat || chat.type !== 'mothership' || chat.organizationId !== organizationId) notFound()
-  const modeHome = await otherModeHomeHref(organizationRoutes(organizationId).home, searchParams)
-  if (modeHome) redirect(modeHome)
   if (chat.mode === 'assistant') {
     if (!context.searchAccess.memberScoped) redirect(organizationRoutes(organizationId).root)
     redirect(organizationRoutes(organizationId).searchChat(chatId))
   }
   const homeRedirect = getOrganizationHomeRedirect(context, organizationId)
   if (homeRedirect) redirect(homeRedirect)
+  const modeHome = await otherModeHomeHref(organizationRoutes(organizationId).home, searchParams)
+  if (modeHome) redirect(modeHome)
 
   return (
     <Suspense fallback={<ChatFallback />}>
