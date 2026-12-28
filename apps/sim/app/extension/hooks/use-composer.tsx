@@ -101,7 +101,7 @@ export function useExtensionComposer(scopeKey: string) {
         snapshots.length > 0 || contexts?.some((context) => context.kind === 'browser_page')
       if (reference && !hasPage && referenceEnabled !== false) {
         if (!connected && window.parent !== window) {
-          toast.info('Connecting to Sim', { description: 'Try again in a moment' })
+          toast.info('Still connecting to Sim, try again in a moment')
           return false
         }
         if (referenceEnabled) {
