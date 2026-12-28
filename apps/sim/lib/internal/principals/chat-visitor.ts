@@ -1,9 +1,11 @@
+import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 /**
- * The organization member whose message to a deployed chat started the run. Membership is read on
- * every call: a paused run can continue long after its visitor left the organization.
+ * The organization member whose message to a deployed chat started the run. Membership and account
+ * standing are read on every call: a paused run can continue long after its visitor left the
+ * organization or was suspended, which ends their sessions but keeps their membership.
  */
 export async function requireChatVisitorUserId(
   visitorUserId: string | undefined,
@@ -18,6 +20,11 @@ export async function requireChatVisitorUserId(
     throw new OrchestrationError(
       'forbidden',
       'The person chatting is not a member of the organization this workflow belongs to, so Sim cannot act as them.'
+    )
+  if ((await getActivelyBannedUserIds([visitorUserId])).length > 0)
+    throw new OrchestrationError(
+      'forbidden',
+      'The account of the person chatting is blocked or suspended, so Sim cannot act as them.'
     )
   return visitorUserId
 }

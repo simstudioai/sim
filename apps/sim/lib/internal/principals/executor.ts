@@ -138,6 +138,16 @@ class ExecutorResumedByAnotherError extends OrchestrationError {
   }
 }
 
+/** A deployed chat's run resumed by hand, which is refused whoever resumed it, as for a Slack run. */
+class ExecutorChatResumedByHandError extends OrchestrationError {
+  constructor() {
+    super(
+      'forbidden',
+      'This tool acts as the person chatting, and it cannot act as them after someone resumes the run by hand'
+    )
+  }
+}
+
 /** A workflow run outside an organization workspace has no organization to act in. */
 class ExecutorOrganizationRequiredError extends OrchestrationError {
   constructor() {
@@ -180,7 +190,7 @@ export async function createExecutorOrganizationPrincipal({
       organizationId,
     })
   } else if (actAsChatVisitor && principal?.kind === 'system' && principal.serviceId === 'chat') {
-    if (resumedBy) throw new ExecutorResumedByAnotherError()
+    if (resumedBy) throw new ExecutorChatResumedByHandError()
     subjectUserId = await requireChatVisitorUserId(chatVisitorUserId, organizationId)
   } else {
     // actorless-unsupported: organization reads act as the run's person; a run without one is refused with subject_user_required, never given another member's access.

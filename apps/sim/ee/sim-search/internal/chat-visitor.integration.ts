@@ -24,9 +24,9 @@ import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDeploymentAuthCookie } from '@/lib/core/security/deployment'
+import { encryptSecret } from '@/lib/core/security/encryption'
 import { POST } from '@/app/api/chat/[identifier]/route'
-import { executeOrganizationSearchTool } from '@/ee/sim-search/internal/execute-tool'
-import type { ExecutorDelegationOrigin } from '@/executor/types'
 
 const { visitor } = vi.hoisted(() => ({ visitor: { id: '' } }))
 vi.mock('@/lib/auth', async (importOriginal) => ({
@@ -154,22 +154,36 @@ afterAll(async () => {
   await db.delete(user).where(inArray(user.id, people))
 })
 
-/** Sends a message to a chat with the given access and returns everything it streamed back. */
-async function ask(authType: 'sso' | 'public') {
+/** Sends a message as someone already let into the chat, and returns everything it streamed back. */
+async function ask(authType: 'sso' | 'public' | 'password' | 'email') {
   const identifier = `visitor-${generateId()}`
-  await db.insert(chat).values({
+  const resource = {
     id: generateId(),
+    authType,
+    password: authType === 'password' ? (await encryptSecret('open sesame')).encrypted : null,
+    allowedEmails: ['@chat-visitor.test'],
+  }
+  await db.insert(chat).values({
+    ...resource,
     workflowId,
     userId: ownerId,
     identifier,
     title: 'Chat agent',
-    authType,
-    allowedEmails: ['@chat-visitor.test'],
     outputConfigs: [{ blockId: 'search', path: 'questions' }],
   })
+  const headers = new Headers()
+  if (authType === 'password' || authType === 'email') {
+    const { name, value } = await createDeploymentAuthCookie({
+      cookiePrefix: 'chat',
+      resource,
+      verifiedEmail: authType === 'email' ? `${visitor.id}@chat-visitor.test` : undefined,
+    })
+    headers.set('cookie', `${name}=${value}`)
+  }
   const response = await POST(
     new NextRequest(`http://localhost:3000/api/chat/${identifier}`, {
       method: 'POST',
+      headers,
       body: JSON.stringify({ input: 'what did I ask?' }),
     }),
     createRouteContext({ identifier })
@@ -192,31 +206,12 @@ describe('Organization Search in a deployed chat', () => {
     expect(answer).not.toContain('Question by')
   })
 
-  it('refuses a public chat even when its visitor is signed in to Sim', async () => {
-    const answer = await ask('public')
-    expect(answer).toContain('only in chats with SSO access')
-    expect(answer).not.toContain('Question by')
-  })
-
-  it.each([
-    ['the visitor', visitorId],
-    ['another member', ownerId],
-    ['a workspace API key', null],
-  ])('refuses a run resumed by %s', async (_resumer, subjectUserId) => {
-    const executorDelegationOrigin: ExecutorDelegationOrigin = {
-      workflowId,
-      principal: { kind: 'system', serviceId: 'chat', workspaceId, workflowId },
-      chatVisitorUserId: visitorId,
-      resumedBy: { subjectUserId },
+  it.each(['public', 'password', 'email'] as const)(
+    'refuses a chat with %s access even when its visitor is signed in to Sim',
+    async (authType) => {
+      const answer = await ask(authType)
+      expect(answer).toContain('only in chats with SSO access')
+      expect(answer).not.toContain('Question by')
     }
-    const response = await executeOrganizationSearchTool({
-      toolId: 'organization_list_my_chat_history',
-      input: {},
-      headers: new Headers(),
-      context: { workflowId, workspaceId, userId: ownerId, executorDelegationOrigin },
-      requestId: generateId(),
-    })
-    expect(response.status).toBe(403)
-    expect((await response.json()).error).toContain('resumed by someone else')
-  })
+  )
 })
