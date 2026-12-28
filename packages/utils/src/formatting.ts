@@ -223,10 +223,10 @@ export function formatReceivedAt(
   if (Number.isNaN(date.getTime())) return ''
   const today = new Date(now)
   if (today.toDateString() === date.toDateString()) {
-    return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
   }
   if (today.getTime() - date.getTime() < 6 * DAY_MS) {
-    return date.toLocaleDateString(undefined, { weekday: 'short' })
+    return date.toLocaleDateString('en-US', { weekday: 'short' })
   }
   return formatDay(date, now)
 }

@@ -21,17 +21,24 @@ export const serializeOrganizationHome = createSerializer(organizationHomeParser
 const loadOrganizationHome = createLoader(organizationHomeParsers)
 
 /**
- * Home keeps a chat's path while another mode shows, so a reload of that URL carries the other
- * mode: send it to Home in that mode instead of reopening the chat.
+ * Home keeps an Agent chat's path while another mode shows, so a reload of that URL carries the
+ * other mode: send it to Home with the same query string (mode, query and Search filters) instead
+ * of reopening the chat.
  */
 export async function otherModeHomeHref(
   home: string,
-  searchParams: Promise<SearchParams>,
-  chatMode: 'agent' | 'assistant'
+  searchParams: Promise<SearchParams>
 ): Promise<string | null> {
-  const { mode, q } = await loadOrganizationHome(searchParams)
-  if (!mode || mode === chatMode) return null
-  return serializeOrganizationHome(home, { mode, q })
+  const params = await searchParams
+  const { mode } = loadOrganizationHome(params)
+  if (!mode || mode === 'agent') return null
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item !== undefined) query.append(key, item)
+    }
+  }
+  return `${home}?${query}`
 }
 
 /** A query is a filter-like view change, not navigation: replace, and clear when empty. */
