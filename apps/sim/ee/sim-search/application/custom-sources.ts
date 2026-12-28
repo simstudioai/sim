@@ -7,6 +7,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { evictReconfiguredMcpServers } from '@/lib/credential-groups/application/configure-organization-mcp'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
 import { createCustomMcpConnection, isSignInRefusal } from '@/lib/custom-mcp/connection'
+import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { customSourceOperations } from '@/ee/sim-search/application/custom-source-operations'
 import {
   createCustomSource,
@@ -71,11 +72,13 @@ export const inspectOrganizationCustomSource = defineOrganizationAccountsUseCase
 
 export const createOrganizationCustomSource = defineOrganizationAccountsUseCase({
   operation: customSourceOperations.create,
-  execute: ({
+  async execute({
     input: { organizationId: _, ...connection },
     context,
-  }: Execution<OrganizationInput & CustomSourceConnectionInput>) =>
-    createCustomSource(context.organizationId, context.userId, connection),
+  }: Execution<OrganizationInput & CustomSourceConnectionInput>) {
+    await requireOrganizationSearchAvailable(context.organizationId)
+    return createCustomSource(context.organizationId, context.userId, connection)
+  },
   projectAudit: (source) => auditCustomSource(source, `Added the custom source ${source.name}`),
 })
 
@@ -187,8 +190,9 @@ export const sortOrganizationCustomSourceTools = defineOrganizationAccountsUseCa
 
 export const setOrganizationCustomSourceOn = defineOrganizationAccountsUseCase({
   operation: customSourceOperations.setOn,
-  execute: ({ input, context }: Execution<SourceInput & { on: boolean }>) =>
-    withLockedCustomSource(
+  async execute({ input, context }: Execution<SourceInput & { on: boolean }>) {
+    if (input.on) await requireOrganizationSearchAvailable(context.organizationId)
+    return withLockedCustomSource(
       context.organizationId,
       context.userId,
       input.sourceId,
@@ -213,7 +217,8 @@ export const setOrganizationCustomSourceOn = defineOrganizationAccountsUseCase({
           changed: (source.status === 'on') !== input.on,
         }
       }
-    ),
+    )
+  },
   projectAudit: (result) =>
     result.changed
       ? auditCustomSource(

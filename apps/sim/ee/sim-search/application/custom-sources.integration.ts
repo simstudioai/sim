@@ -95,6 +95,8 @@ vi.mock('@/lib/uploads/upload-session/provider', async (original) => ({
   deleteProviderObjectVersion: storage.remove,
 }))
 
+const search = vi.hoisted(() => ({ available: true }))
+
 /** The plan checks read billing, which a self-hosted test database does not have. */
 vi.mock('@/lib/credential-groups/scoped-availability', () => ({
   isScopedCredentialGroupsAvailable: async () => true,
@@ -102,7 +104,9 @@ vi.mock('@/lib/credential-groups/scoped-availability', () => ({
 vi.mock('@/lib/knowledge/access/availability', async (original) => ({
   ...(await original<typeof import('@/lib/knowledge/access/availability')>()),
   isKnowledgeMemberAccessAvailable: async () => true,
-  requireOrganizationSearchAvailable: async () => {},
+  requireOrganizationSearchAvailable: async () => {
+    if (!search.available) throw new Error('Search is not enabled for this organization')
+  },
 }))
 
 interface Received {
@@ -238,6 +242,7 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
+  search.available = true
   received = []
   named = 'login'
   registers = true
@@ -1400,6 +1405,17 @@ describe('setting up Search', () => {
     expect(wrong.saved).toBe(false)
   })
 
+  it('adds, turns on and connects nothing where Search is off, and still turns a source off', async () => {
+    const { sourceId, serverId } = await ready()
+    search.available = false
+    const off = 'Search is not enabled'
+    await expect(create()).rejects.toThrow(off)
+    await expect(setOn(sourceId, true)).rejects.toThrow(off)
+    await expect(connect(ids.person, serverId)).rejects.toThrow(off)
+    await setOn(sourceId, false)
+    await expect(read(sourceId)).resolves.toMatchObject({ status: 'off' })
+  })
+
   it('does not try a draft with a tool the admin set to ask first, and still searches with it', async () => {
     const { sourceId, serverId } = await ready()
     const [account] = await db
@@ -1900,6 +1916,14 @@ describe('setting up Search', () => {
           success: false,
           error: expect.stringContaining('leave out --workspace'),
         })
+        const secret = ['--oauth-client-secret', '--headers=[{"name":"X-Key","value":"k"}]']
+        for (const flag of secret)
+          await expect(
+            chat(custom('update', sourceId, '--config-version', '1', flag, 'client-secret'))
+          ).resolves.toMatchObject({
+            success: false,
+            error: expect.stringContaining('Integrations settings'),
+          })
         const usage = await chat(custom('create', '--name', 'Contracts'))
         expect(usage).toMatchObject({ success: false })
         expect(usage.error).toContain('--url')

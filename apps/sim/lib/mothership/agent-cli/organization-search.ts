@@ -27,6 +27,12 @@ const refuseFile = () =>
     )
   )
 
+/** Flags whose value is a secret. A chat keeps the commands it runs, so it never takes one. */
+const SECRET_FLAGS = ['--oauth-client-secret', '--headers']
+
+const namesSecret = (argv: readonly string[]) =>
+  argv.some((arg) => SECRET_FLAGS.some((flag) => arg === flag || arg.startsWith(`${flag}=`)))
+
 /**
  * Runs a Search command on the organization a chat belongs to, as the person in it. It reaches
  * that one organization's routes and nothing else, whatever organization the command names.
@@ -39,6 +45,10 @@ export async function executeOrganizationSearchCliRequest(
   if (changes && !context.toolApprovalsEnabled)
     return agentCliFail(
       'This changes Search for the whole organization, so a person must approve it, and nobody can be asked here. Tell them to run it themselves with the Sim CLI or in Settings.'
+    )
+  if (request.invocation.kind === 'cli' && namesSecret(request.invocation.argv))
+    return agentCliFail(
+      "A chat keeps what is written in it, so it cannot take a client secret or headers. Ask an admin to enter them in the organization's Integrations settings."
     )
   if (!context.chatId)
     throw new OrchestrationError(
