@@ -7,6 +7,7 @@ const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }))
 
 vi.mock('@/lib/core/network/outbound-fetch.server', () => ({ outboundFetch: mockFetch }))
 
+import { MAX_DURABLE_LARGE_VALUE_BYTES } from '@/lib/execution/payloads/limits'
 import { extractErrorMessage } from '@/tools/error-extractors'
 import { spicrawlCrawlTool, spicrawlMapTool, spicrawlScrapeTool } from '@/tools/spicrawl'
 import type { SpicrawlCrawlResponse } from '@/tools/spicrawl'
@@ -151,11 +152,44 @@ describe('Spicrawl crawl polling', () => {
 
     expect(result).toMatchObject({
       success: true,
-      output: { pages: [{ markdown: 'a', title: null }], failedCount: 1, creditsUsed: 3 },
+      output: { pages: [{ markdown: 'a', title: null }], failedCount: 2, creditsUsed: 3 },
     })
     expect(mockFetch.mock.calls[2][0]).toBe(
       'https://api.spicrawl.com/v1/crawl/crawl-1/pages?status=done&cursor=next'
     )
+  })
+
+  it('fails when the site refused every page', async () => {
+    mockFetch.mockResolvedValueOnce(crawl('completed')).mockResolvedValueOnce(
+      Response.json({
+        data: [{ url: 'https://example.com', depth: 0, target_status: 404, content: 'b' }],
+        next_cursor: null,
+      })
+    )
+
+    const result = await poll()
+
+    expect(result).toMatchObject({ success: false, output: { pages: [], failedCount: 2 } })
+    expect(result.error).toContain('returned no pages')
+  })
+
+  it('keeps the output under the stored value limit once escaped as JSON', async () => {
+    // Each newline is one byte of content but two bytes of JSON.
+    const content = '\n'.repeat(Math.floor(MAX_DURABLE_LARGE_VALUE_BYTES * 0.3))
+    const page = (path: string) =>
+      Response.json({
+        data: [{ url: `https://example.com/${path}`, depth: 1, target_status: 200, content }],
+        next_cursor: path === 'a' ? 'next' : null,
+      })
+    mockFetch
+      .mockResolvedValueOnce(crawl('completed'))
+      .mockResolvedValueOnce(page('a'))
+      .mockResolvedValueOnce(page('b'))
+
+    const result = await poll()
+
+    expect(result).toMatchObject({ success: true, output: { truncated: true } })
+    expect(result.output.pages).toHaveLength(1)
   })
 
   it('cancels a running crawl it can no longer read', async () => {

@@ -49,6 +49,8 @@ const DEFAULT_PAGE_LIMIT = 10
 const POLL_INTERVAL_MS = 5000
 const MAX_POLL_FAILURES = 5
 const CANCEL_TIMEOUT_MS = 10_000
+/** Room left under the stored value limit for the rest of the output. */
+const MAX_CRAWL_PAGES_BYTES = MAX_DURABLE_LARGE_VALUE_BYTES - 64 * 1024
 
 /** GETs a crawl resource. A temporary failure resolves to `null` so it can be retried. */
 async function readCrawl<T>(path: string, apiKey: string, signal?: AbortSignal): Promise<T | null> {
@@ -202,6 +204,7 @@ export const spicrawlCrawlTool: ToolConfig<SpicrawlCrawlParams, SpicrawlCrawlRes
 
       const pages: SpicrawlCrawlPage[] = []
       let size = 0
+      let refused = 0
       let cursor: string | null = null
       let capped = false
       do {
@@ -213,20 +216,25 @@ export const spicrawlCrawlTool: ToolConfig<SpicrawlCrawlParams, SpicrawlCrawlRes
         )
         for (const page of batch.data) {
           // A 404 or 410 page is fetched and billed, but its body is not content.
-          if ((page.target_status ?? 0) >= 400) continue
-          size += Buffer.byteLength(page.content ?? '')
-          if (size > MAX_DURABLE_LARGE_VALUE_BYTES) {
-            capped = true
-            break
+          if ((page.target_status ?? 0) >= 400) {
+            refused++
+            continue
           }
-          pages.push({
+          const entry: SpicrawlCrawlPage = {
             url: page.url,
             depth: page.depth,
             statusCode: page.target_status ?? null,
             markdown: page.content ?? '',
             title: page.metadata?.title ?? null,
             description: page.metadata?.description ?? null,
-          })
+          }
+          // Measured as JSON, because that is how the output is stored.
+          size += Buffer.byteLength(JSON.stringify(entry)) + 1
+          if (size > MAX_CRAWL_PAGES_BYTES) {
+            capped = true
+            break
+          }
+          pages.push(entry)
         }
         cursor = batch.next_cursor ?? null
       } while (cursor && !capped)
@@ -235,7 +243,7 @@ export const spicrawlCrawlTool: ToolConfig<SpicrawlCrawlParams, SpicrawlCrawlRes
         crawlId,
         status: crawl.status,
         pages,
-        failedCount: crawl.counts.failed,
+        failedCount: crawl.counts.failed + refused,
         truncated: crawl.truncated || capped,
         creditsUsed: crawl.credits_used,
         crawlError: crawl.error ?? null,
@@ -246,6 +254,14 @@ export const spicrawlCrawlTool: ToolConfig<SpicrawlCrawlParams, SpicrawlCrawlRes
           output,
           success: false,
           error: `Crawl ${crawl.status}${crawl.error ? `: ${crawl.error}` : ''}`,
+        }
+      }
+      if (refused > 0 && pages.length === 0) {
+        return {
+          ...result,
+          output,
+          success: false,
+          error: 'The crawl returned no pages: the site answered every page with an error',
         }
       }
       return { ...result, output }
