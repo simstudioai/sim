@@ -365,20 +365,24 @@ it('still acts as the chat visitor after a timer resumes the run', async () => {
   expect(JSON.stringify(result)).not.toContain(question(starterId))
 })
 
-it('stops acting as a chat visitor suspended while the run was paused', async () => {
+it.each([
+  ['was suspended', { suspendedAt: new Date() }, 'is blocked or suspended'],
+  ['lost their verified email', { emailVerified: false }, 'no longer has a verified email'],
+])('stops acting as a chat visitor who %s during the pause', async (_case, change, refusal) => {
   const workflowId = await deployChain([
     createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
     wait(generateId()),
     chatHistory(generateId()),
   ])
   const { executionId } = await pausedChatRun(workflowId)
-  await db.update(user).set({ suspendedAt: new Date() }).where(eq(user.id, colleagueId))
+  await db.update(user).set(change).where(eq(user.id, colleagueId))
   try {
-    expect(JSON.stringify(await fireTimer(workflowId, executionId))).toContain(
-      'person chatting is blocked or suspended'
-    )
+    expect(JSON.stringify(await fireTimer(workflowId, executionId))).toContain(refusal)
   } finally {
-    await db.update(user).set({ suspendedAt: null }).where(eq(user.id, colleagueId))
+    await db
+      .update(user)
+      .set({ suspendedAt: null, emailVerified: true })
+      .where(eq(user.id, colleagueId))
   }
 })
 
