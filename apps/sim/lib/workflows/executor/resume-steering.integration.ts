@@ -7,6 +7,8 @@
 import { db } from '@sim/db'
 import {
   chat,
+  copilotChats,
+  copilotMessages,
   member,
   organization,
   pausedExecutions,
@@ -26,6 +28,7 @@ import {
   createSessionPrincipal,
 } from '@sim/testing/factories/principal.factory'
 import { createRouteContext } from '@sim/testing/helpers/http'
+import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
 import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { knowledgeAvailabilityMock } from '@sim/testing/mocks/knowledge-availability.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
@@ -41,13 +44,7 @@ import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-m
 import { loadWorkflowDeploymentSnapshot } from '@/lib/workflows/persistence/utils'
 import { POST as sendChatMessage } from '@/app/api/chat/[identifier]/route'
 
-const { chatVisitor } = vi.hoisted(() => ({
-  chatVisitor: { id: '', email: '', emailVerified: true },
-}))
-vi.mock('@/lib/auth', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/auth')>()),
-  getSession: async () => ({ user: chatVisitor }),
-}))
+vi.mock('@/lib/auth', () => authMock)
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 vi.mock('@/lib/realtime/notify', () => realtimeNotifyMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
@@ -56,6 +53,7 @@ const organizationId = generateId()
 const starterId = generateId()
 const colleagueId = generateId()
 const workspaceId = generateId()
+const question = (userId: string) => `Question by ${userId}`
 const REFUSAL = 'this run was resumed by someone else'
 
 const approval = (id: string) =>
@@ -202,6 +200,13 @@ async function fireTimer(workflowId: string, executionId: string) {
 
 /** Starts the workflow from its SSO chat, with the colleague signed in, and waits for its pause. */
 async function pausedChatRun(workflowId: string) {
+  authMockFns.mockGetSession.mockResolvedValue({
+    user: {
+      id: colleagueId,
+      email: `${colleagueId}@resume-steering.invalid`,
+      emailVerified: true,
+    },
+  })
   const identifier = `resume-steering-${generateId()}`
   await db.insert(chat).values({
     id: generateId(),
@@ -230,8 +235,6 @@ async function pausedChatRun(workflowId: string) {
 }
 
 beforeAll(async () => {
-  chatVisitor.id = colleagueId
-  chatVisitor.email = `${colleagueId}@resume-steering.invalid`
   const now = new Date()
   await db.insert(user).values(
     [starterId, colleagueId].map((id) => ({
@@ -270,9 +273,23 @@ beforeAll(async () => {
       permissionType: 'admin' as const,
     }))
   )
+  for (const userId of [starterId, colleagueId]) {
+    const chatId = generateId()
+    await db
+      .insert(copilotChats)
+      .values({ id: chatId, userId, organizationId, type: 'mothership', title: question(userId) })
+    await db.insert(copilotMessages).values({
+      chatId,
+      messageId: generateId(),
+      role: 'user',
+      content: { id: generateId(), role: 'user', content: question(userId) },
+      seq: 0,
+    })
+  }
 })
 
 afterAll(async () => {
+  await db.delete(copilotChats).where(inArray(copilotChats.userId, [starterId, colleagueId]))
   const workflows = await db
     .select({ id: workflow.id })
     .from(workflow)
@@ -342,7 +359,10 @@ it('still acts as the chat visitor after a timer resumes the run', async () => {
     chatHistory(generateId()),
   ])
   const { executionId } = await pausedChatRun(workflowId)
-  expect(await fireTimer(workflowId, executionId)).toMatchObject({ success: true })
+  const result = await fireTimer(workflowId, executionId)
+  expect(result).toMatchObject({ success: true })
+  expect(JSON.stringify(result)).toContain(question(colleagueId))
+  expect(JSON.stringify(result)).not.toContain(question(starterId))
 })
 
 it('stops acting as a chat visitor suspended while the run was paused', async () => {

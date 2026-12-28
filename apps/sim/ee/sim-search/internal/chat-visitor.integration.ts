@@ -20,25 +20,18 @@ import {
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createRouteContext } from '@sim/testing/helpers/http'
+import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
+import { knowledgeAvailabilityMock } from '@sim/testing/mocks/knowledge-availability.mock'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createDeploymentAuthCookie } from '@/lib/core/security/deployment'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { POST } from '@/app/api/chat/[identifier]/route'
 
-const { visitor } = vi.hoisted(() => ({ visitor: { id: '' } }))
-vi.mock('@/lib/auth', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/auth')>()),
-  getSession: async () => ({
-    user: { id: visitor.id, email: `${visitor.id}@chat-visitor.test`, emailVerified: true },
-  }),
-}))
-vi.mock('@/lib/knowledge/access/availability', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/knowledge/access/availability')>()),
-  requireOrganizationSearchAvailable: async () => undefined,
-}))
+vi.mock('@/lib/auth', () => authMock)
+vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
 
 const organizationId = generateId()
 const ownerId = generateId()
@@ -139,10 +132,6 @@ beforeAll(async () => {
   }
 }, 30_000)
 
-beforeEach(() => {
-  visitor.id = visitorId
-})
-
 afterAll(async () => {
   await db.delete(copilotChats).where(inArray(copilotChats.userId, people))
   await db.delete(workflowExecutionLogs).where(eq(workflowExecutionLogs.workflowId, workflowId))
@@ -155,7 +144,11 @@ afterAll(async () => {
 })
 
 /** Sends a message as someone already let into the chat, and returns everything it streamed back. */
-async function ask(authType: 'sso' | 'public' | 'password' | 'email') {
+async function ask(authType: 'sso' | 'public' | 'password' | 'email', visitor = visitorId) {
+  const email = `${visitor}@chat-visitor.test`
+  authMockFns.mockGetSession.mockResolvedValue({
+    user: { id: visitor, email, emailVerified: true },
+  })
   const identifier = `visitor-${generateId()}`
   const resource = {
     id: generateId(),
@@ -176,7 +169,7 @@ async function ask(authType: 'sso' | 'public' | 'password' | 'email') {
     const { name, value } = await createDeploymentAuthCookie({
       cookiePrefix: 'chat',
       resource,
-      verifiedEmail: authType === 'email' ? `${visitor.id}@chat-visitor.test` : undefined,
+      verifiedEmail: authType === 'email' ? email : undefined,
     })
     headers.set('cookie', `${name}=${value}`)
   }
@@ -200,8 +193,7 @@ describe('Organization Search in a deployed chat', () => {
   })
 
   it('refuses a visitor who is not a member of the organization', async () => {
-    visitor.id = outsiderId
-    const answer = await ask('sso')
+    const answer = await ask('sso', outsiderId)
     expect(answer).toContain('not a member of the organization')
     expect(answer).not.toContain('Question by')
   })
