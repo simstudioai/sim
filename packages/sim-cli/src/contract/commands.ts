@@ -1610,7 +1610,8 @@ blocks you add from it.`,
         describe: 'Extra headers, as [{"name":"...","value":"..."}]',
       },
     },
-    confirm: 'Any change besides the name disconnects everyone from the source.',
+    confirm:
+      'Any change besides the name disconnects everyone from the source. A new address also removes its tool choices and search setup.',
   },
   deleteCustomSearchSource: {
     command: 'organizations search custom-sources delete',

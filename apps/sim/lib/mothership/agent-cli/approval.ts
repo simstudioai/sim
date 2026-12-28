@@ -24,6 +24,15 @@ const SHOWN_IN_FULL: ReadonlySet<V2OperationName> = new Set<V2OperationName>([
   'saveCustomSearchSourceSetup',
 ])
 
+/** Why an organization Search change is refused in a turn that cannot ask anyone. */
+export const SEARCH_CHANGE_NEEDS_APPROVAL =
+  'This changes Search for the whole organization, so a person must approve it, and nobody can be asked here. Tell them to run it themselves with the Sim CLI or in Settings.'
+
+/** Whether a service call is `search sources approve`, the older way to change an integration. */
+export function changesSearchIntegration({ name, input }: { name: string; input: object }) {
+  return name === 'search_sources' && 'action' in input && input.action === 'approve'
+}
+
 export interface OrganizationSearchCommand {
   /** A person must have approved it, which only a turn that can ask allows. */
   changes: boolean
@@ -66,7 +75,11 @@ export function cliRequestRequiresApproval(request: unknown): boolean {
   const parsed = AgentCliRequest.safeParse(request)
   if (!parsed.success) return false
   const { invocation } = parsed.data
-  if (invocation.kind === 'service') return TOOL_CATALOG[invocation.name]?.requiresApproval === true
+  if (invocation.kind === 'service')
+    return (
+      TOOL_CATALOG[invocation.name]?.requiresApproval === true ||
+      changesSearchIntegration(invocation)
+    )
   if (invocation.kind !== 'cli') return false
   const command = resolveEmbeddedCliCommand(invocation.argv)
   if (command === undefined) return true

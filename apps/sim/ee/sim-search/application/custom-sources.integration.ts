@@ -39,6 +39,7 @@ import { startOrganizationAccountConnection } from '@/lib/credential-groups/appl
 import {
   disconnectPersonalOrganizationAccount,
   listPersonalOrganizationAccounts,
+  reconnectPersonalOrganizationAccount,
 } from '@/lib/credential-groups/application/personal-organization-accounts'
 import { completePublicCredentialGroupMcpOAuth } from '@/lib/credential-groups/application/public-enrollment'
 import { getCredentialGroupMcpOAuthContextForEnrollment } from '@/lib/credential-groups/enrollments'
@@ -49,6 +50,7 @@ import { customMcpOutboxHandlers } from '@/lib/custom-mcp/disconnect'
 import { CUSTOM_MCP_DISCONNECT_EVENT } from '@/lib/custom-mcp/disconnect-event'
 import { openCustomMcpSearchSession } from '@/lib/custom-mcp/search-session'
 import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
+import { cliRequestRequiresApproval } from '@/lib/mothership/agent-cli/approval'
 import { runCli } from '@/lib/mothership/agent-cli/run-cli'
 import { executeSimCli } from '@/lib/mothership/tools/handlers/sim-cli'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -1412,6 +1414,17 @@ describe('setting up Search', () => {
     await expect(create()).rejects.toThrow(off)
     await expect(setOn(sourceId, true)).rejects.toThrow(off)
     await expect(connect(ids.person, serverId)).rejects.toThrow(off)
+    const [account] = await db
+      .select({ id: credential.id })
+      .from(credential)
+      .where(eq(credential.mcpServerId, serverId))
+    if (!account) throw new Error('Not connected')
+    await expect(
+      reconnectPersonalOrganizationAccount.execute({
+        principal: as(ids.owner),
+        input: { credentialId: account.id, oauthCompletionId: generateId() },
+      })
+    ).rejects.toThrow(off)
     await setOn(sourceId, false)
     await expect(read(sourceId)).resolves.toMatchObject({ status: 'off' })
   })
@@ -1657,11 +1670,13 @@ describe('setting up Search', () => {
         organizationId = ids.organization,
         chatOwner = ids.owner,
         workspaceId,
+        service,
       }: {
         asks?: boolean
         organizationId?: string
         chatOwner?: string
         workspaceId?: string
+        service?: { kind: 'service'; name: string; input: Record<string, unknown> }
       } = {}
     ) {
       const chatId = generateId()
@@ -1675,7 +1690,7 @@ describe('setting up Search', () => {
       return executeSimCli(
         {
           request: {
-            invocation: { kind: 'cli', argv: flags(argv, organizationId) },
+            invocation: service ?? { kind: 'cli', argv: flags(argv, organizationId) },
             ...(workspaceId ? { workspaceId } : {}),
           },
         },
@@ -1684,7 +1699,9 @@ describe('setting up Search', () => {
           workflowId: '',
           organizationId: ids.organization,
           chatId,
+          toolCallId: generateId(),
           copilotToolExecution: true,
+          requestMode: 'agent',
           toolApprovalsEnabled: asks,
           secretActorUserId: ids.owner,
           resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry([]),
@@ -1879,6 +1896,17 @@ describe('setting up Search', () => {
           success: false,
           error: expect.stringContaining('a person must approve it'),
         })
+      const older = {
+        kind: 'service' as const,
+        name: 'search_sources',
+        input: { action: 'approve', connectorType: 'gitlab', approved: true },
+      }
+      expect(cliRequestRequiresApproval({ invocation: older })).toBe(true)
+      await expect(chat([], { asks: false, service: older })).resolves.toMatchObject({
+        success: false,
+        error: expect.stringContaining('a person must approve it'),
+      })
+      await expect(chat([], { service: older })).resolves.toMatchObject({ success: true })
       const prepare = ['--connector-type', 'notion', '--access-mode', 'members']
       await expect(chat(search('sources', 'prepare', ...prepare))).resolves.toMatchObject({
         success: false,

@@ -4479,7 +4479,7 @@ API request and response schemas: [listCustomSearchSources](/api-reference/organ
 
 Update custom search source (OAuth login or personal API key required)
 
-Any change besides the name disconnects everyone from the source.
+Any change besides the name disconnects everyone from the source. A new address also removes its tool choices and search setup.
 
 ```bash
 sim organizations search custom-sources update <sourceId> [options]

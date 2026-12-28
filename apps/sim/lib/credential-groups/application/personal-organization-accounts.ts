@@ -32,6 +32,7 @@ import {
   type CustomMcpDisconnectPayload,
 } from '@/lib/custom-mcp/disconnect-event'
 import type { DbOrTx } from '@/lib/db/types'
+import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { evictMcpServerConnections } from '@/lib/mcp/connection-pool'
 
 /** Contributors retain control of their own grants even without organization or workspace membership. */
@@ -160,14 +161,14 @@ export const reconnectPersonalOrganizationAccount = defineAuthorizedCredentialUs
   }) {
     const [account] = await ownAccounts(principal.userId, input)
     if (!account) throw new OrchestrationError('not_found', 'Connected account not found')
-    if (
-      account.mcpServerId &&
-      account.mcpProvider === CUSTOM_MCP_CONNECTOR_ID &&
-      !(await connectableCustomMcpServerIds(principal.userId, [account.mcpServerId])).has(
-        account.mcpServerId
-      )
-    )
-      throw new OrchestrationError('forbidden', 'This source is not available')
+    if (account.mcpServerId && account.mcpProvider === CUSTOM_MCP_CONNECTOR_ID) {
+      const connectable = await connectableCustomMcpServerIds(principal.userId, [
+        account.mcpServerId,
+      ])
+      if (!connectable.has(account.mcpServerId))
+        throw new OrchestrationError('forbidden', 'This source is not available')
+      await requireOrganizationSearchAvailable(account.organizationId)
+    }
     if (account.groupStatus !== 'active' || account.enrollmentStatus === 'revoked')
       throw new OrchestrationError(
         'forbidden',

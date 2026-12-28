@@ -3,7 +3,10 @@ import { markCopilotOrganizationRequest } from '@/lib/api/server/routes/copilot-
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { knowledgeDelegationPolicy } from '@/lib/knowledge/application/authorization'
 import type { AgentCliExecutionContext } from '@/lib/mothership/agent-cli'
-import type { OrganizationSearchCommand } from '@/lib/mothership/agent-cli/approval'
+import {
+  type OrganizationSearchCommand,
+  SEARCH_CHANGE_NEEDS_APPROVAL,
+} from '@/lib/mothership/agent-cli/approval'
 import { executePreparedCliRequest, prepareCliSession } from '@/lib/mothership/agent-cli/execute'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
 import { createTracedCliTransport } from '@/lib/mothership/agent-cli/traced-transport'
@@ -42,10 +45,7 @@ export async function executeOrganizationSearchCliRequest(
   context: AgentCliExecutionContext,
   { organizationId, changes, shownInFull }: OrganizationSearchCommand & { organizationId: string }
 ): Promise<AgentCliRawResult> {
-  if (changes && !context.toolApprovalsEnabled)
-    return agentCliFail(
-      'This changes Search for the whole organization, so a person must approve it, and nobody can be asked here. Tell them to run it themselves with the Sim CLI or in Settings.'
-    )
+  if (changes && !context.toolApprovalsEnabled) return agentCliFail(SEARCH_CHANGE_NEEDS_APPROVAL)
   if (request.invocation.kind === 'cli' && namesSecret(request.invocation.argv))
     return agentCliFail(
       "A chat keeps what is written in it, so it cannot take a client secret or headers. Ask an admin to enter them in the organization's Integrations settings."
