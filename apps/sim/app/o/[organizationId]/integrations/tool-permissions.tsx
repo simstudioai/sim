@@ -152,13 +152,14 @@ function ToolPermissionGroup({
             if (option) onChange({ kind: 'group', effect, policy: option.value })
           }}
           matchTriggerWidth={false}
+          variant='ghost'
         />
       }
     >
       {visible.map((tool) => (
         <div
           key={tool.toolId}
-          className='flex flex-col items-start gap-3 py-3 sm:flex-row sm:items-center sm:justify-between'
+          className='flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between'
         >
           <div className='flex min-w-0 flex-1 items-center gap-2'>
             <span className='text-sm text-[var(--text-primary)]'>{tool.name}</span>

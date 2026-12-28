@@ -71,7 +71,6 @@ function HourField({ id, title, hint, value, onChange }: HourFieldProps) {
         inputMode='numeric'
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder='No limit'
         className='w-45'
       />
     </SettingsRow>

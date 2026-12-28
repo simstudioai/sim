@@ -276,7 +276,8 @@ export function isStandaloneAdvancedMode(mode: SubBlockConfig['mode']): boolean 
 }
 
 /**
- * Check if any advanced-only or canonical advanced values are present.
+ * Check if any advanced-only or canonical advanced values are present. A standalone advanced
+ * field still at its default (a switch left off) holds nothing the user set, so it doesn't count.
  */
 export function hasAdvancedValues(
   subBlocks: SubBlockConfig[],
@@ -297,7 +298,12 @@ export function hasAdvancedValues(
       continue
     }
 
-    if (isStandaloneAdvancedMode(subBlock.mode) && isNonEmptyValue(values[subBlock.id])) {
+    const value = values[subBlock.id]
+    if (
+      isStandaloneAdvancedMode(subBlock.mode) &&
+      isNonEmptyValue(value) &&
+      !isEqual(value, subBlock.defaultValue)
+    ) {
       return true
     }
   }

@@ -415,8 +415,9 @@ export function WorkspaceChrome({
             'flex shrink-0 items-center gap-1 px-2',
             tabletSidebarOpen ? 'md:hidden' : 'lg:hidden',
             // Over a chat or a top bar it takes that bar's height, so its toggle centres with the bar's.
+            // Above the chat's resource panel (`z-10`), whose expanded tab row reserves this corner.
             navigationOverChat
-              ? 'absolute top-0 left-0 z-10 h-12 max-md:h-11'
+              ? 'absolute top-0 left-0 z-20 h-12 max-md:h-11'
               : cn('bg-[var(--surface-1)]', NAVIGATION_OVER_TOP_BAR)
           )}
         >

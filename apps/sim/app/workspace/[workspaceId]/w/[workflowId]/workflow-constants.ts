@@ -48,7 +48,8 @@ export const reactFlowStyles = [
   '[&_.react-flow__node-subflowNode.selected]:shadow-none!',
 ].join(' ')
 
-export const reactFlowFitViewOptions = { padding: 0.6, maxZoom: 1.0 } as const
+/** The editor opens framed as its Fit to view control frames it: a 10% margin on each side. */
+export const reactFlowFitViewOptions = { padding: '10%', maxZoom: 1.0 } as const
 /**
  * The chat panel's canvas opens at one readable zoom centred on the flow, whatever its size: a
  * long flow pans (or pinch-zooms) rather than shrinking to fit.

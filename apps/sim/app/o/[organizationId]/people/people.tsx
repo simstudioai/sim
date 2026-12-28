@@ -1,8 +1,8 @@
 'use client'
 
 import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { activityListClass, Banner, EmptyLine } from '@sim/emcn'
-import { RefreshCw, Upload } from '@sim/emcn/icons'
+import { activityListClass, Banner, Button, EmptyLine, Tooltip } from '@sim/emcn'
+import { ChevronDown, ChevronUp, RefreshCw, Upload } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
@@ -52,9 +52,9 @@ interface PeopleProps {
  * they had picked themself. Someone with no place in the chart opens on its top levels with no
  * card. Picking someone, by a click or a card's link, does the same for them; closing the card
  * picks no one and puts keyboard focus back on them in the chart. The search lights everyone who
- * matches and flies to the best match, opening its team; Enter and Shift+Enter step through the
- * matches the same way, and Enter on the only match picks it. Over a chart cut short, it lists the
- * server's matches instead, so anyone further down is found.
+ * matches and flies to the best match, opening its team; Enter and Shift+Enter, or the arrows
+ * beside the count, step through the matches the same way, and Enter on the only match picks it.
+ * Over a chart cut short, it lists the server's matches instead, so anyone further down is found.
  * A phone opens on the viewer at a size that reads, with no card, since the card would cover it.
  */
 export function People({ organizationId }: PeopleProps) {
@@ -185,21 +185,56 @@ export function People({ organizationId }: PeopleProps) {
           people &&
           !searchesServer && (
             // On a narrow bar the aside takes its own row, outset for a chip's inset: undo that.
-            <span
-              role='status'
-              className='text-sm whitespace-nowrap text-[var(--text-muted)] @max-4xl/options:ml-2'
-            >
-              {matches.length > 1 ? (
-                `${matchAt + 1} of ${countLabel(matches.length, 'person', 'people')}`
-              ) : matches.length ? (
-                countLabel(matches.length, 'person', 'people')
-              ) : (
-                <ResourceNoResults
-                  noun='people'
-                  search={search}
-                  filterCount={0}
-                  onClear={clearSearch}
-                />
+            <span className='flex items-center gap-1 @max-4xl/options:ml-2'>
+              <span role='status' className='text-sm whitespace-nowrap text-[var(--text-muted)]'>
+                {matches.length > 1 ? (
+                  `${matchAt + 1} of ${countLabel(matches.length, 'person', 'people')}`
+                ) : matches.length ? (
+                  countLabel(matches.length, 'person', 'people')
+                ) : (
+                  <ResourceNoResults
+                    noun='people'
+                    search={search}
+                    filterCount={0}
+                    onClear={clearSearch}
+                  />
+                )}
+              </span>
+              {matches.length > 1 && (
+                <>
+                  <Tooltip.Root>
+                    <Tooltip.Trigger asChild>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label='Previous match'
+                        onClick={() => stepMatch(true)}
+                      >
+                        <ChevronUp className='size-3.5' />
+                      </Button>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>
+                      <Tooltip.Shortcut keys='Shift+Enter'>Previous match</Tooltip.Shortcut>
+                    </Tooltip.Content>
+                  </Tooltip.Root>
+                  <Tooltip.Root>
+                    <Tooltip.Trigger asChild>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label='Next match'
+                        onClick={() => stepMatch(false)}
+                      >
+                        <ChevronDown className='size-3.5' />
+                      </Button>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>
+                      <Tooltip.Shortcut keys='Enter'>Next match</Tooltip.Shortcut>
+                    </Tooltip.Content>
+                  </Tooltip.Root>
+                </>
               )}
             </span>
           )

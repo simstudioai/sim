@@ -21,6 +21,14 @@ export const IMPORT_SOURCES = {
 
 export type ImportSource = keyof typeof IMPORT_SOURCES
 
+/** What each source imports from, under its name in the picker. */
+const SOURCE_DETAILS: Record<ImportSource, string> = {
+  okta: 'With an Okta API token',
+  entra: 'With a Microsoft Graph access token',
+  directory: 'From the accounts your identity provider provisions',
+  file: 'From a CSV, TSV, or Excel file',
+}
+
 interface ImportSourcePickerProps {
   canProvision: boolean
   onChoose: (source: ImportSource) => void
@@ -43,6 +51,7 @@ export function ImportSourcePicker({ canProvision, onChoose }: ImportSourcePicke
                   key={source}
                   leading={<Icon aria-hidden />}
                   title={name}
+                  detail={SOURCE_DETAILS[source]}
                   onOpen={() => onChoose(source)}
                   aria-label={name}
                 />
