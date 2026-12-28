@@ -350,6 +350,7 @@ export const updateCredentialGroupBodySchema = z
   })
 
 export const createCredentialGroupMcpConnectorBodySchema = z.discriminatedUnion('connectorId', [
+  z.object({ connectorId: z.literal('atomicmail') }).strict(),
   z.object({ connectorId: z.literal('fireflies') }).strict(),
   z.object({ connectorId: z.literal('granola') }).strict(),
   z
