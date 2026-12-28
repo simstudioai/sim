@@ -22,7 +22,6 @@ export interface AgentInputs {
   model?: string
   responseFormat?: string | object
   tools?: ToolInput[]
-  /** Tool selection mode: full, individual, toolkit, or the legacy boolean switch. */
   toolSelection?: boolean | string
   skills?: SkillInput[]
   // Legacy inputs (backward compatible)
