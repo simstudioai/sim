@@ -243,6 +243,10 @@
       "modules": 8,
       "gateways": {}
     },
+    "app/workspace/[workspaceId]/integrations/loading.tsx": {
+      "modules": 27,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/integrations/page.tsx": {
       "modules": 256,
       "gateways": {
