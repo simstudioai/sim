@@ -15,7 +15,7 @@ export function ChangelogFeatureGate({ children }: ChangelogFeatureGateProps) {
   return (
     <Resource>
       <Resource.Header title='Changelog' />
-      <EmptyState inset='page' title='Changelog is not enabled' />
+      <EmptyState inset='page' title="Changelog isn't available" />
     </Resource>
   )
 }

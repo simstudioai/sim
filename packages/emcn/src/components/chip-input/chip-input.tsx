@@ -35,7 +35,10 @@ type ChipInputIcon = React.ComponentType<{ className?: string }>
 export interface ChipInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
   /** Leading icon component (e.g. `Search` from `@sim/emcn/icons`). Rendered at 14px in `--text-icon`, with the chip's 1.5 gap. */
   icon?: ChipInputIcon
-  /** Leading content that is not an icon, such as a fixed URL prefix. Takes precedence over `icon`. */
+  /**
+   * Leading text that is not an icon, such as a fixed URL prefix, which the value continues with no
+   * gap. Takes precedence over `icon`.
+   */
   startAdornment?: React.ReactNode
   /** Trailing content rendered after the input (e.g. reveal / copy buttons). */
   endAdornment?: React.ReactNode
@@ -87,7 +90,9 @@ export const ChipInput = React.forwardRef<HTMLInputElement, ChipInputProps>(
         type={type}
         disabled={disabled}
         className={cn(
-          '-ml-1 size-full min-w-0 bg-transparent indent-1 disabled:cursor-not-allowed',
+          'size-full min-w-0 bg-transparent indent-1 disabled:cursor-not-allowed',
+          // A text prefix reads as one string with the value, so the value closes the chip's gap.
+          startAdornment ? '-ml-2.5' : '-ml-1',
           textClass,
           displayValue && 'text-transparent',
           inputClassName

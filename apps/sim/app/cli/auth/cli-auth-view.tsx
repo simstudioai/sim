@@ -47,7 +47,13 @@ export function CliAuthView() {
     return (
       <AuthHeader
         title='Invalid request'
-        description={`${resolution.reason} Run sim login in your terminal to start again.`}
+        description={
+          <>
+            {resolution.reason} Run{' '}
+            <code className='au:whitespace-nowrap au:font-mono'>sim login</code> in your terminal to
+            start again.
+          </>
+        }
       />
     )
   }

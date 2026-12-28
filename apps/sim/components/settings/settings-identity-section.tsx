@@ -197,8 +197,8 @@ export function RenameModal({
           label: 'Save',
           pendingLabel: 'Saving…',
           errorFallback,
-          disabled: !trimmed,
-          onClick: () => (trimmed === currentName ? onOpenChange(false) : onSave(trimmed)),
+          disabled: !trimmed || trimmed === currentName,
+          onClick: () => onSave(trimmed),
         }}
       />
     </ChipModal>

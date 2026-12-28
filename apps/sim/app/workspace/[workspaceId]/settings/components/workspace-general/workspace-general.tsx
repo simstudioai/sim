@@ -75,7 +75,6 @@ export function WorkspaceGeneral() {
           }
           value={deleteConfirmation}
           onChange={setDeleteConfirmation}
-          placeholder={exitName}
         />
       </ChipConfirmModal>
     </>

@@ -132,7 +132,7 @@ export default async function SimLinkPage({ params, searchParams }: SimLinkPageP
   return (
     <AuthShell>
       <AuthStatusContent
-        title={validName ? name : 'Link'}
+        title={validName ? `sim/${name}` : 'Link'}
         description={describeUnresolved(result, validName, name)}
       >
         {creatable && (

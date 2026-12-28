@@ -193,25 +193,25 @@ export const BUILTIN_SKILLS: readonly BuiltinSkill[] = [
   {
     id: 'builtin-connect-integration',
     name: 'connect-integration',
-    description: 'How to connect a service and choose the right account credential.',
+    description: 'How to connect a service and choose the right account credential',
     content: CONNECT_INTEGRATION_CONTENT,
   },
   {
     id: 'builtin-research',
     name: 'research',
-    description: 'How to research well and come back with something genuinely useful.',
+    description: 'How to research well and come back with something genuinely useful',
     content: RESEARCH_CONTENT,
   },
   {
     id: 'builtin-create-table',
     name: 'create-table',
-    description: "How to set up structured data so it's actually useful later, not just a dump.",
+    description: "How to set up structured data so it's actually useful later, not just a dump",
     content: CREATE_TABLE_CONTENT,
   },
   {
     id: 'builtin-deploy-workflow',
     name: 'deploy-workflow',
-    description: 'How to take a finished workflow and make it usable by the outside world.',
+    description: 'How to take a finished workflow and make it usable by the outside world',
     content: DEPLOY_WORKFLOW_CONTENT,
   },
 ] as const

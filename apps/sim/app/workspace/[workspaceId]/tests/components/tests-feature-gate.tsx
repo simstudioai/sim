@@ -10,5 +10,5 @@ interface TestsFeatureGateProps {
 
 export function TestsFeatureGate({ children }: TestsFeatureGateProps) {
   const enabled = useFeatureFlag('workflow-tests')
-  return enabled ? children : <EmptyState title='Tests are not enabled' />
+  return enabled ? children : <EmptyState title="Tests aren't available" />
 }

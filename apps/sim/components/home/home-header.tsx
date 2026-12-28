@@ -29,8 +29,9 @@ export function HomeHeader({ heading, firstName, action }: HomeHeaderProps) {
   return (
     <header className='mb-7 flex items-start justify-between gap-2'>
       <h1 className={cn(pageHeadingClassName, 'min-h-8 min-w-0')}>{title}</h1>
-      {/* The control overhangs the content edge by its own inset, as rows below do. */}
-      {action && <div className='-mr-2 flex shrink-0 items-center'>{action}</div>}
+      {/* The control overhangs the content edge by its own inset, as rows below do, and centres on
+          the greeting's first line whatever its own height. */}
+      {action && <div className='-mr-2 flex h-8 shrink-0 items-center'>{action}</div>}
     </header>
   )
 }

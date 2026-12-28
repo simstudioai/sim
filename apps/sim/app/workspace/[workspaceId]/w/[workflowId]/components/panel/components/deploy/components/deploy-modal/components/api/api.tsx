@@ -148,7 +148,7 @@ export function ApiDeploy({
         return `curl -X POST \\
 ${isPublic ? '' : '  -H "X-API-Key: $SIM_API_KEY" \\\n'}  -H "Content-Type: application/json" \\
   -d '${JSON.stringify(payload)}' \\
-  ${endpoint}`
+  "${endpoint}"`
 
       case 'python':
         return `import os
@@ -212,7 +212,7 @@ console.log(data);`
         return `curl -X POST \\
 ${isPublic ? '' : '  -H "X-API-Key: $SIM_API_KEY" \\\n'}${protocol.curl}  -H "Content-Type: application/json" \\
   -d '${JSON.stringify(payload)}' \\
-  ${endpoint}`
+  "${endpoint}"`
 
       case 'python':
         return `import os
@@ -292,7 +292,7 @@ while (true) {
   -H "X-API-Key: $SIM_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '${JSON.stringify(payload)}' \\
-  ${endpoint}`
+  "${endpoint}"`
 
           case 'python':
             return `import os
