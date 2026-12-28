@@ -182,7 +182,7 @@ export default function ResumeExecutionPage({
     refetch: refetchExecutionDetail,
   } = executionQuery
   const executionBlocked = isBlockingQueryError(executionQuery)
-  const executionDetail = executionBlocked ? undefined : executionQuery.data
+  const executionDetail = readableData(executionQuery)
   const pausePoints = executionDetail?.pausePoints ?? []
 
   const defaultContextId = executionDetail

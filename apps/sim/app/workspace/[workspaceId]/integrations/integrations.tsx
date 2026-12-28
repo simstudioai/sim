@@ -81,7 +81,6 @@ interface ConnectedDisplayItem {
    */
   searchText: string
   integrationType: string | null
-  slug: string
   icon: ComponentType<{ className?: string }>
 }
 
@@ -197,7 +196,6 @@ function IntegrationsContent() {
             .filter(Boolean)
             .join(' '),
           integrationType: display.integration?.integrationType ?? null,
-          slug: display.integration?.slug ?? '',
           icon: display.icon,
         },
       ]

@@ -1,7 +1,6 @@
 'use client'
 
 import { EmptyLine } from '@sim/emcn'
-import { DashboardFeatureGate } from '@/components/dashboards/dashboard-feature-gate'
 import { DashboardPreview } from '@/components/dashboards/dashboard-preview'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
@@ -12,24 +11,22 @@ import { useWorkspaceDashboard } from '@/hooks/queries/dashboards'
 
 interface DashboardResourceProps {
   workspaceId: string
+  /** The page header title, when the dashboard is a whole page rather than a panel. */
+  title?: string
 }
 
-/** The workspace's single dashboard, or an empty state until Sim saves the first one. */
-export function DashboardResource(props: DashboardResourceProps) {
-  return (
-    <DashboardFeatureGate>
-      <EnabledDashboardResource {...props} />
-    </DashboardFeatureGate>
-  )
-}
-
-function EnabledDashboardResource({ workspaceId }: DashboardResourceProps) {
+/**
+ * The workspace's single dashboard, or an empty state until Sim saves the first one.
+ * Callers gate it with `DashboardFeatureGate`.
+ */
+export function DashboardResource({ workspaceId, title }: DashboardResourceProps) {
   useWorkspaceFilesRoom(workspaceId)
   const query = useWorkspaceDashboard(workspaceId)
   const data = readableData(query)
   const dashboard = data?.dashboard ?? null
   return (
     <Resource>
+      {title && <Resource.Header title={title} />}
       {query.error && <QueryLoadError query={query} fallback="Couldn't load dashboard" />}
       {query.isPending ? (
         <LoadingStatus>Loading dashboard…</LoadingStatus>

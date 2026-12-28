@@ -662,6 +662,16 @@ export default function Logs() {
 
   const { data: folders = {} } = useFolderMap(workspaceId)
 
+  const triggerOptions: ChipDropdownOption[] = useMemo(
+    () =>
+      getTriggerOptions().map((t) => ({
+        value: t.value,
+        label: t.label,
+        icon: getTriggerIcon(t.value),
+      })),
+    []
+  )
+
   /**
    * Chips for the filters the Filter panel owns. Time range, workflow and status read on their
    * own dropdowns, so they need none, but they still count as narrowing the list.
@@ -673,10 +683,13 @@ export default function Logs() {
       tags.push({ label: `Folder: ${names.join(', ')}`, onRemove: () => setFolderIds([]) })
     }
     if (triggers.length > 0) {
-      tags.push({ label: `Trigger: ${triggers.join(', ')}`, onRemove: () => setTriggers([]) })
+      const labels = triggers.map(
+        (value) => triggerOptions.find((option) => option.value === value)?.label ?? value
+      )
+      tags.push({ label: `Trigger: ${labels.join(', ')}`, onRemove: () => setTriggers([]) })
     }
     return tags
-  }, [folderIds, setFolderIds, folders, triggers, setTriggers])
+  }, [folderIds, setFolderIds, folders, triggers, setTriggers, triggerOptions])
 
   const filterCount =
     panelFilterTags.length +
@@ -913,16 +926,6 @@ function LogsFilterPanel() {
       : folderIds.length === 1
         ? folderList.find((f) => f.id === folderIds[0])?.name || '1 selected'
         : `${folderIds.length} folders`
-
-  const triggerOptions: ChipDropdownOption[] = useMemo(
-    () =>
-      getTriggerOptions().map((t) => ({
-        value: t.value,
-        label: t.label,
-        icon: getTriggerIcon(t.value),
-      })),
-    []
-  )
 
   const triggerDisplayLabel =
     triggers.length === 0

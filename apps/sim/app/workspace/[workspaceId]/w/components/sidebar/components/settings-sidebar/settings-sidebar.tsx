@@ -86,7 +86,7 @@ export function SettingsSidebar({
   const isSuperUser = session?.user?.role === 'admin'
 
   const navigationItems = useMemo(() => {
-    return allNavigationItems.filter((item) => {
+    const visible = allNavigationItems.filter((item) => {
       /**
        * Organization sections live in the organization's own settings (linked above); a personal
        * workspace has none of them but its own billing.
@@ -156,6 +156,7 @@ export function SettingsSidebar({
 
       return true
     })
+    return visible.sort((left, right) => left.order - right.order)
   }, [
     deployment,
     hosted,
@@ -179,38 +180,36 @@ export function SettingsSidebar({
   const routeSection: SettingsSection =
     (routeSegment && resolveSettingsSection(routeSegment)?.id) || 'general'
 
-  const items: SettingsSidebarItem<SettingsSection>[] = navigationItems
-    .sort((left, right) => left.order - right.order)
-    .map((item) => {
-      const accessFeature = getSettingsPermissionConfigKey(item.id)
-      const permissionRestricted = accessFeature ? permissionConfig[accessFeature] : false
-      const isLocked =
-        !isSelfHostedOverrideEnabled(item.selfHostedOverride, deployment) &&
-        item.requiresMax &&
-        (item.id === 'inbox' ? !inboxEntitled : !subscriptionAccess.hasUsableMaxAccess)
-      return {
-        id: item.id,
-        label: item.label,
-        icon: item.icon,
-        group: item.section,
-        ariaLabel: permissionRestricted ? `${item.label}: access required` : undefined,
-        trailing: (
-          <>
-            {permissionRestricted && (
-              <Lock
-                className={cn('sidebar-collapse-hide ml-auto', chipContentIconClass)}
-                aria-hidden
-              />
-            )}
-            {isLocked && (
-              <Badge variant='mono' className='sidebar-collapse-hide ml-auto shrink-0'>
-                Max
-              </Badge>
-            )}
-          </>
-        ),
-      }
-    })
+  const items: SettingsSidebarItem<SettingsSection>[] = navigationItems.map((item) => {
+    const accessFeature = getSettingsPermissionConfigKey(item.id)
+    const permissionRestricted = accessFeature ? permissionConfig[accessFeature] : false
+    const isLocked =
+      !isSelfHostedOverrideEnabled(item.selfHostedOverride, deployment) &&
+      item.requiresMax &&
+      (item.id === 'inbox' ? !inboxEntitled : !subscriptionAccess.hasUsableMaxAccess)
+    return {
+      id: item.id,
+      label: item.label,
+      icon: item.icon,
+      group: item.section,
+      ariaLabel: permissionRestricted ? `${item.label}: access required` : undefined,
+      trailing: (
+        <>
+          {permissionRestricted && (
+            <Lock
+              className={cn('sidebar-collapse-hide ml-auto', chipContentIconClass)}
+              aria-hidden
+            />
+          )}
+          {isLocked && (
+            <Badge variant='mono' className='sidebar-collapse-hide ml-auto shrink-0'>
+              Max
+            </Badge>
+          )}
+        </>
+      ),
+    }
+  })
   if (organizationSettingsId) {
     items.push({
       id: 'organization',

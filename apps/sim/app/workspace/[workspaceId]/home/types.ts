@@ -1,4 +1,5 @@
 import type { PageSnapshot } from '@sim/browser-extension-protocol'
+import type { ChatMessageAttachment } from '@/components/chat/chat-message-attachments'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge/search'
 import type { MothershipChat } from '@/lib/api/contracts/mothership-chats'
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
@@ -150,14 +151,6 @@ export interface ContentBlock {
    */
   spanId?: string
   parentSpanId?: string
-}
-
-export interface ChatMessageAttachment {
-  id: string
-  filename: string
-  media_type: string
-  size: number
-  previewUrl?: string
 }
 
 export interface ChatMessageContext {

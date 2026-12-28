@@ -1,1 +1,1 @@
-export { IntegrationTabsHeader } from './integration-tabs-header'
+export { IntegrationTabs, IntegrationTabsHeader } from './integration-tabs-header'

@@ -122,7 +122,13 @@ export function CredentialMembersSection({
                           userId: member.userId,
                           name: member.userName || member.userEmail || 'this member',
                         }),
-                      { label: 'Remove', disabled: actionDisabled }
+                      {
+                        label: 'Remove',
+                        disabled: actionDisabled,
+                        disabledReason:
+                          lockReason ??
+                          (roleLocked ? 'Make someone else an admin first' : undefined),
+                      }
                     ),
                   ]
                 : []
@@ -170,12 +176,8 @@ export function CredentialMembersSection({
       <ChipConfirmModal
         open={isLeaveConfirmOpen}
         onOpenChange={setIsLeaveConfirmOpen}
-        title='Leave credential'
-        text={[
-          'You lose access to ',
-          { text: credentialName, bold: true },
-          ' until an admin adds you back',
-        ]}
+        title={`Leave ${credentialName}`}
+        text='You lose access until an admin adds you back'
         confirm={{
           label: 'Leave',
           onClick: handleConfirmLeave,

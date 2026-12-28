@@ -13,7 +13,7 @@ Organization owners and **Admins** manage groups under **Settings → Organizati
 
 1. Open **Settings → Organization → Permission groups** and click **Create group**.
 2. Enter a name, then select its workspaces or make it the organization's **Default group**.
-3. Open the group and configure its **General**, **Model Providers**, **Blocks**, and **Platform** tabs.
+3. Open the group and configure its **General**, **Model providers**, **Blocks**, and **Platform** tabs.
 4. Click **Save**.
 
 <Callout type="warn">
@@ -40,7 +40,7 @@ Groups govern workspaces, not people. Each workspace has one governing group:
 
 A workspace can be listed by only one group. The default group is a fallback: its restrictions are not added to a workspace's group. Making a group the default turns the previous default into an ordinary group with no workspaces.
 
-### Model Providers
+### Model providers
 
 All providers are allowed until you restrict them. Expand a provider to restrict individual models. A workspace's **BYOK** page lists only the allowed providers, plus any that already have a key so it can be removed.
 
@@ -152,7 +152,7 @@ Manage grants in **Settings → Grants**. A grant has a name, a reason, its item
 - Grants apply only to organization members. Leaving the organization removes someone from every grant.
 - A grant applies only when that person is acting: in the editor, in Chat, in Chat tasks they scheduled, and in their own API calls. Workflow runs started by a schedule, webhook, workspace API key, or public chat use the group alone, even when they run under the person's name.
 
-To see why a member has a setting, use **Check access** in **Settings → Grants**, or **View access** on a member. Grants are also available through the [API](/api-reference) and `sim grants`.
+To see why a member has a setting, use **Check access** in **Settings → Grants**. Grants are also available through the [API](/api-reference) and `sim grants`.
 
 ## Access requests
 

@@ -44,7 +44,7 @@ export function getWorkflowSearchSubflowFields(
     const fields: WorkflowSearchSubflowField[] = [
       {
         id: WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.type,
-        title: 'Loop Type',
+        title: 'Loop type',
         type: 'combobox',
         value: String(loopType),
         editable: false,
@@ -56,7 +56,7 @@ export function getWorkflowSearchSubflowFields(
     if (loopType === 'for') {
       fields.push({
         id: WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.iterations,
-        title: 'Loop Iterations',
+        title: 'Loop iterations',
         type: 'short-input',
         value: String(block.data?.count ?? 5),
         editable: true,
@@ -65,7 +65,7 @@ export function getWorkflowSearchSubflowFields(
     } else if (loopType === 'forEach') {
       fields.push({
         id: WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.items,
-        title: 'Collection Items',
+        title: 'Collection items',
         type: 'code',
         value: String(block.data?.collection ?? ''),
         editable: true,
@@ -74,7 +74,7 @@ export function getWorkflowSearchSubflowFields(
     } else {
       fields.push({
         id: WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.condition,
-        title: 'While Condition',
+        title: 'While condition',
         type: 'code',
         value: String(
           loopType === 'doWhile'
@@ -94,7 +94,7 @@ export function getWorkflowSearchSubflowFields(
     return [
       {
         id: WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.type,
-        title: 'Parallel Type',
+        title: 'Parallel type',
         type: 'combobox',
         value: String(parallelType),
         editable: false,
@@ -106,7 +106,7 @@ export function getWorkflowSearchSubflowFields(
           parallelType === 'count'
             ? WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.iterations
             : WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.items,
-        title: parallelType === 'count' ? 'Parallel Iterations' : 'Parallel Items',
+        title: parallelType === 'count' ? 'Parallel iterations' : 'Parallel items',
         type: parallelType === 'count' ? 'short-input' : 'code',
         value:
           parallelType === 'count'

@@ -353,7 +353,14 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     submitRename,
     handleKeyDown: handleRenameKeyDown,
   } = useInlineRename({
-    onSave: (id, name) => updateFolderAsync({ workspaceId, id, updates: { name } }),
+    onSave: async (id, name) => {
+      try {
+        await updateFolderAsync({ workspaceId, id, updates: { name } })
+      } catch (error) {
+        toastError("Couldn't rename folder", error)
+        throw error
+      }
+    },
   })
   const isEditing = editingId !== null
   const handleStartEdit = useCallback(

@@ -6,12 +6,12 @@ import { Chip, cn, ComposerSubmitButton, FieldError } from '@sim/emcn'
 import { Upload } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
+import { AttachedFilesList } from '@/components/chat/attached-files-list'
 import { MAX_CHAT_FILES } from '@/lib/api/contracts/chats'
 import { formatFileSize, resolveFileType } from '@/lib/uploads/utils/file'
 import { CHAT_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { CHAT_MAX_ATTACHMENT_BYTES } from '@/app/(interfaces)/chat/constants'
 import { readFileAsDataUrl } from '@/app/(interfaces)/chat/utils'
-import { AttachedFilesList } from '@/app/workspace/[workspaceId]/home/components/user-input/components/attached-files-list'
 import { isTouchMobileViewport } from '@/hooks/use-is-mobile'
 
 const logger = createLogger('ChatInput')
@@ -195,8 +195,6 @@ export const ChatInput: React.FC<{
                   name: file.name,
                   size: file.size,
                   type: file.type,
-                  path: '',
-                  uploading: false,
                   previewUrl: file.dataUrl,
                 }))}
                 onRemoveFile={handleRemoveFile}
@@ -224,6 +222,9 @@ export const ChatInput: React.FC<{
                 aria-label='Upload files'
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isBusy || attachedFiles.length >= MAX_CHAT_FILES}
+                disabledReason={
+                  attachedFiles.length >= MAX_CHAT_FILES ? `Max ${MAX_CHAT_FILES} files` : undefined
+                }
               />
 
               <input

@@ -326,7 +326,7 @@ export function useSavedConnectionSubmit({
       onClose()
     } catch (submitError) {
       if (isApiClientError(submitError) && submitError.code === 'duplicate_display_name') {
-        setError('A credential with that name already exists. Choose a different display name.')
+        setError('A credential with that name already exists. Choose a different display name')
         return
       }
       const codeMessage =
@@ -337,7 +337,7 @@ export function useSavedConnectionSubmit({
         codeMessage ??
           (isApiClientError(submitError) && submitError.message
             ? submitError.message
-            : "Couldn't verify the credential. Check the details and try again.")
+            : "Couldn't verify the credential. Check the details and try again")
       )
     }
   }

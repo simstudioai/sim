@@ -9,14 +9,15 @@ import {
 } from '@/components/agent-stream/agent-stream-chrome'
 import type { AgentStreamToolCall } from '@/components/agent-stream/tool-call-lifecycle'
 import { ChatMarkdown } from '@/components/chat/chat-markdown'
+import {
+  type ChatMessageAttachment,
+  ChatMessageAttachments,
+} from '@/components/chat/chat-message-attachments'
 import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
 import {
   ChatFileDownload,
   ChatFileDownloadAll,
 } from '@/app/(interfaces)/chat/components/message/components/file-download'
-import { CHAT_STOPPED_NOTICE } from '@/app/(interfaces)/chat/constants'
-import { ChatMessageAttachments } from '@/app/workspace/[workspaceId]/home/components/chat-message-attachments'
-import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
 
 interface ChatAttachment {
   id: string
@@ -43,6 +44,12 @@ export interface ChatToolCall extends AgentStreamToolCall {
   displayName: string
 }
 
+/** A line about a reply: that the visitor stopped it, or that it failed or broke off. */
+export interface ChatNotice {
+  kind: 'stopped' | 'error'
+  text: string
+}
+
 export interface ChatMessage {
   id: string
   content: string | Record<string, unknown>
@@ -61,7 +68,7 @@ export interface ChatMessage {
   attachments?: ChatAttachment[]
   files?: ChatFile[]
   /** Said about the reply, such as that it was stopped or cut off; never part of its text. */
-  notice?: string
+  notice?: ChatNotice
 }
 
 function hasMessageContent({ content }: ChatMessage): boolean {
@@ -179,13 +186,13 @@ export const ClientChatMessage = memo(function ClientChatMessage({
               )}
             </div>
           )}
-          {message.notice === CHAT_STOPPED_NOTICE ? (
+          {message.notice?.kind === 'stopped' ? (
             <div role='status' className={cn('flex items-center gap-2', hasContent && 'mt-3')}>
               <CircleStop className='size-4 shrink-0 text-[var(--text-icon)]' />
-              <span className='text-sm text-[var(--text-muted)]'>{message.notice}</span>
+              <span className='text-sm text-[var(--text-muted)]'>{message.notice.text}</span>
             </div>
           ) : (
-            <FieldError className={cn(hasContent && 'mt-3')}>{message.notice}</FieldError>
+            <FieldError className={cn(hasContent && 'mt-3')}>{message.notice?.text}</FieldError>
           )}
         </div>
         {message.files && message.files.length > 0 && (

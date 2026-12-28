@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { OrganizationLanding } from '@/components/home'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
-import type { SearchResource } from '@/lib/mothership/generated/resources'
 import { HomeSections } from '@/app/o/[organizationId]/home/components/home-sections'
 import {
   CustomizeHomeMenu,
@@ -19,7 +18,6 @@ interface SearchResultsViewProps {
   query: string
   onSummarize?: (message: string, filters: WorkspaceSearchFilters) => void
   onAskAssistant?: (query: string, filters: WorkspaceSearchFilters) => void
-  onSearchChange?: (search: SearchResource) => void
   onClearSearch?: () => void
 }
 
@@ -35,7 +33,6 @@ export function SearchResultsView({
   query,
   onSummarize,
   onAskAssistant,
-  onSearchChange,
   onClearSearch,
 }: SearchResultsViewProps) {
   const { organization } = useOrganizationContext()
@@ -56,7 +53,6 @@ export function SearchResultsView({
               query={query}
               onSummarize={onSummarize}
               onAskAssistant={onAskAssistant}
-              onSearchChange={onSearchChange}
               onClearSearch={onClearSearch}
             />
           </div>

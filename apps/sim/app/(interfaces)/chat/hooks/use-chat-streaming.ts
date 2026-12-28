@@ -27,9 +27,14 @@ import { scopeOutputBlockId } from '@/lib/workflows/streaming/output-selector'
 import type {
   ChatFile,
   ChatMessage,
+  ChatNotice,
   ChatToolCall,
 } from '@/app/(interfaces)/chat/components/message/message'
-import { CHAT_ERROR_MESSAGES, CHAT_STOPPED_NOTICE } from '@/app/(interfaces)/chat/constants'
+import {
+  CHAT_ERROR_MESSAGES,
+  CHAT_INCOMPLETE_NOTICE,
+  CHAT_STOPPED_NOTICE,
+} from '@/app/(interfaces)/chat/constants'
 
 const logger = createLogger('UseChatStreaming')
 
@@ -307,7 +312,7 @@ export function useChatStreaming() {
                   ? {
                       ...msg,
                       content: hasPartialReply ? accumulatedText : errorMessage,
-                      notice: hasPartialReply ? CHAT_ERROR_MESSAGES.INCOMPLETE_REPLY : undefined,
+                      notice: hasPartialReply ? CHAT_INCOMPLETE_NOTICE : undefined,
                       files: outputFiles.size > 0 ? Array.from(outputFiles.values()) : undefined,
                       thinking: accumulatedThinking || msg.thinking,
                       toolCalls: toolsSnapshot ?? msg.toolCalls,
@@ -442,7 +447,7 @@ export function useChatStreaming() {
             }
 
             let finalContent = accumulatedText
-            let notice: string | undefined
+            let notice: ChatNotice | undefined
 
             if (formattedOutputs.length > 0) {
               const nonEmptyOutputs = formattedOutputs.filter((output) => output.trim())
@@ -462,7 +467,7 @@ export function useChatStreaming() {
             if (isEmptyReply && errorText) {
               finalContent = errorText
             } else if (finalData.success === false) {
-              notice = CHAT_ERROR_MESSAGES.INCOMPLETE_REPLY
+              notice = CHAT_INCOMPLETE_NOTICE
             } else if (
               isEmptyReply &&
               !outputConfigs?.length &&
@@ -565,7 +570,7 @@ export function useChatStreaming() {
                   isToolStreaming: false,
                   content: accumulatedText || msg.content,
                   // stopStreaming already set the stop notice; do not clobber it.
-                  notice: wasAborted ? msg.notice : CHAT_ERROR_MESSAGES.INCOMPLETE_REPLY,
+                  notice: wasAborted ? msg.notice : CHAT_INCOMPLETE_NOTICE,
                   thinking: accumulatedThinking || msg.thinking,
                   toolCalls: toolsSnapshot ?? msg.toolCalls,
                 }
@@ -592,7 +597,7 @@ export function useChatStreaming() {
             ? {
                 ...msg,
                 // stopStreaming already set the stop notice; do not clobber it.
-                notice: wasAborted ? msg.notice : CHAT_ERROR_MESSAGES.INCOMPLETE_REPLY,
+                notice: wasAborted ? msg.notice : CHAT_INCOMPLETE_NOTICE,
                 isStreaming: false,
                 isThinkingStreaming: false,
                 isToolStreaming: false,

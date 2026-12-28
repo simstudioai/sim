@@ -16,6 +16,8 @@ import { CircleAlert, Download, Paperclip, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useShallow } from 'zustand/react/shallow'
+import { AttachedFilesList } from '@/components/chat/attached-files-list'
+import type { ChatMessageAttachment } from '@/components/chat/chat-message-attachments'
 import { useSession } from '@/lib/auth/client'
 import {
   extractBlockIdFromOutputId,
@@ -27,8 +29,6 @@ import { CHAT_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import { StartBlockPath, TriggerUtils } from '@/lib/workflows/triggers/triggers'
 import { START_BLOCK_RESERVED_FIELDS } from '@/lib/workflows/types'
-import { AttachedFilesList } from '@/app/workspace/[workspaceId]/home/components/user-input/components/attached-files-list'
-import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
 import {
   ChatMessage,
   OutputSelect,

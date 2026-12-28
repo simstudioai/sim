@@ -175,6 +175,7 @@ export function ContextMenu({
             label: 'New workflow',
             icon: Plus,
             disabled: disableCreate,
+            disabledReason: disableCreate && isLocked ? 'Unlock to add workflows' : undefined,
             onSelect: onCreate,
           },
         showCreateFolder &&
@@ -182,6 +183,7 @@ export function ContextMenu({
             label: 'New folder',
             icon: FolderPlus,
             disabled: disableCreateFolder,
+            disabledReason: disableCreateFolder && isLocked ? 'Unlock to add folders' : undefined,
             onSelect: onCreateFolder,
           },
         showPin && onTogglePin && pinAction(onTogglePin, isPinned),

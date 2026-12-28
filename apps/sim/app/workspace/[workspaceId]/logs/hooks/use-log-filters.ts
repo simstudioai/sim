@@ -29,12 +29,9 @@ export interface UseLogFilters {
   setDateRange: (startDate: string | undefined, endDate: string | undefined) => void
   setLevel: (level: LogLevel) => void
   setWorkflowIds: (workflowIds: string[]) => void
-  toggleWorkflowId: (workflowId: string) => void
   setFolderIds: (folderIds: string[]) => void
-  toggleFolderId: (folderId: string) => void
   setSearchQuery: (query: string) => void
   setTriggers: (triggers: TriggerType[]) => void
-  toggleTrigger: (trigger: TriggerType) => void
   resetFilters: () => void
 }
 
@@ -75,33 +72,7 @@ export function useLogFilters(): UseLogFilters {
     [setFilters]
   )
 
-  const toggleWorkflowId = useCallback(
-    (workflowId: string) => {
-      setFilters((prev) => {
-        const current = prev.workflowIds
-        const next = current.includes(workflowId)
-          ? current.filter((id) => id !== workflowId)
-          : [...current, workflowId]
-        return { workflowIds: next }
-      })
-    },
-    [setFilters]
-  )
-
   const setFolderIds = useCallback((folderIds: string[]) => setFilters({ folderIds }), [setFilters])
-
-  const toggleFolderId = useCallback(
-    (folderId: string) => {
-      setFilters((prev) => {
-        const current = prev.folderIds
-        const next = current.includes(folderId)
-          ? current.filter((id) => id !== folderId)
-          : [...current, folderId]
-        return { folderIds: next }
-      })
-    },
-    [setFilters]
-  )
 
   /**
    * Debounces only the search param's URL write; the returned `filters.search`
@@ -115,19 +86,6 @@ export function useLogFilters(): UseLogFilters {
 
   const setTriggers = useCallback(
     (triggers: TriggerType[]) => setFilters({ triggers }),
-    [setFilters]
-  )
-
-  const toggleTrigger = useCallback(
-    (trigger: TriggerType) => {
-      setFilters((prev) => {
-        const current = prev.triggers
-        const next = current.includes(trigger)
-          ? current.filter((t) => t !== trigger)
-          : [...current, trigger]
-        return { triggers: next }
-      })
-    },
     [setFilters]
   )
 
@@ -159,12 +117,9 @@ export function useLogFilters(): UseLogFilters {
       setDateRange,
       setLevel,
       setWorkflowIds,
-      toggleWorkflowId,
       setFolderIds,
-      toggleFolderId,
       setSearchQuery,
       setTriggers,
-      toggleTrigger,
       resetFilters,
     }),
     [
@@ -173,12 +128,9 @@ export function useLogFilters(): UseLogFilters {
       setDateRange,
       setLevel,
       setWorkflowIds,
-      toggleWorkflowId,
       setFolderIds,
-      toggleFolderId,
       setSearchQuery,
       setTriggers,
-      toggleTrigger,
       resetFilters,
     ]
   )

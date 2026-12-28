@@ -4,6 +4,7 @@ import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { chipVariants, cn, OverflowText, RowActions, rowActionsGroupClass } from '@sim/emcn'
 import { Lock, MoreHorizontal } from '@sim/emcn/icons'
 import Link from 'next/link'
+import { toastError } from '@/lib/api/client/error-toast'
 import { SIM_RESOURCES_DRAG_TYPE } from '@/lib/mothership/resource-types'
 import { copyRecordId } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
@@ -301,8 +302,14 @@ export const WorkflowItem = memo(function WorkflowItem({
     submitRename,
     handleKeyDown,
   } = useInlineRename({
-    onSave: (workflowId, name) =>
-      updateWorkflowAsync({ workspaceId, workflowId, metadata: { name } }),
+    onSave: async (workflowId, name) => {
+      try {
+        await updateWorkflowAsync({ workspaceId, workflowId, metadata: { name } })
+      } catch (error) {
+        toastError("Couldn't rename workflow", error)
+        throw error
+      }
+    },
   })
   const isEditing = editingId !== null
   const handleStartEdit = useCallback(

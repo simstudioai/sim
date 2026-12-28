@@ -69,8 +69,8 @@ const logger = createLogger('ConnectedCredentialDetail')
  */
 function describeWorkflowUsage(total: number): string {
   return total === 1
-    ? '1 deployed workflow in this workspace uses this account and will stop working until it is given another account and redeployed.'
-    : `${total} deployed workflows in this workspace use this account and will stop working until each is given another account and redeployed.`
+    ? '1 deployed workflow in this workspace uses this account and stops working until it is given another account and redeployed.'
+    : `${total} deployed workflows in this workspace use this account and stop working until each is given another account and redeployed.`
 }
 
 interface WorkflowUsageListProps {
@@ -419,7 +419,7 @@ export function ConnectedCredentialDetail({
         )}
         {usageCheckFailed && (
           <p className='px-2 text-sm text-[var(--text-muted)]'>
-            Couldn't check which deployed workflows use this account.
+            Couldn't check which deployed workflows use this account
           </p>
         )}
         {usage && (

@@ -13,6 +13,7 @@ import {
   DropdownMenuItemLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  MENU_STYLES,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
@@ -252,7 +253,6 @@ function WorkspaceHeaderImpl({
    * same object supplies the logo, color, and organization below.
    */
   const inviteDisabledReason = activeWorkspaceFull?.inviteDisabledReason ?? null
-  const isInvitationsDisabled = isInvitationsDisabledByConfig || inviteDisabledReason !== null
 
   const workspaceInitial = getWorkspaceInitial(activeWorkspace?.name)
 
@@ -356,8 +356,8 @@ function WorkspaceHeaderImpl({
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align='start'
-            side={isCollapsed ? 'right' : 'bottom'}
-            sideOffset={isCollapsed ? 16 : 8}
+            side='bottom'
+            sideOffset={8}
             /* Overrides the 240px default cap so the six-row list is not clipped, but
                still bounded by the space Radix measured — at six rows the menu is tall
                enough that a short viewport would otherwise push the footer actions off
@@ -434,9 +434,7 @@ function WorkspaceHeaderImpl({
                   {...scrollFadeAttributes(listEdges)}
                 >
                   {filteredWorkspaces.length === 0 && workspaceSearch && (
-                    <div className='flex h-7.5 items-center px-2 text-caption leading-4.5 text-[var(--text-muted)]'>
-                      No matching workspaces
-                    </div>
+                    <div className={MENU_STYLES.empty}>No matching workspaces</div>
                   )}
                   {filteredWorkspaces.map((workspace, idx) => {
                     const initial = getWorkspaceInitial(workspace.name)
@@ -537,11 +535,18 @@ function WorkspaceHeaderImpl({
                     </DropdownMenuItem>
                   </DisabledReasonTooltip>
                   {userPermissions.hasAdminRole && (
-                    <DisabledReasonTooltip reason={inviteDisabledReason}>
+                    <DisabledReasonTooltip
+                      reason={
+                        isInvitationsDisabledByConfig
+                          ? 'Invitations are disabled'
+                          : inviteDisabledReason
+                      }
+                    >
                       <DropdownMenuItem
+                        disabled={isInvitationsDisabledByConfig}
                         onSelect={() => {
                           setIsWorkspaceMenuOpen(false)
-                          if (isInvitationsDisabled) {
+                          if (inviteDisabledReason !== null) {
                             if (billingEnabled) navigateToSettings({ section: 'billing' })
                             return
                           }
@@ -579,7 +584,7 @@ function WorkspaceHeaderImpl({
           /* Geometry must match the live trigger it stands in for, or the switcher
              shifts when the workspace resolves. Chips carry no margin, so neither
              does this. */
-          className={cn(chipGeometryClass, isCollapsed ? 'flex' : 'inline-flex max-w-full min-w-0')}
+          className={cn(chipGeometryClass, 'inline-flex max-w-full min-w-0')}
           disabled
         >
           {activeWorkspace ? (
@@ -591,7 +596,7 @@ function WorkspaceHeaderImpl({
           ) : (
             <span aria-hidden className='size-4 shrink-0' />
           )}
-          {!isCollapsed && activeWorkspace?.name && (
+          {activeWorkspace?.name && (
             <OverflowText
               label={activeWorkspace.name}
               className={cn('flex-1', chipContentLabelClass)}

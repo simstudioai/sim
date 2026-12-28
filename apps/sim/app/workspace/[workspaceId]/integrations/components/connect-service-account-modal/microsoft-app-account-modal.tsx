@@ -260,8 +260,8 @@ function MicrosoftAppAccountForm({
         {authType === 'federated' && (
           <KeylessTrustFields
             setup={keyless}
-            pasteHint='In the app registration, open Certificates & secrets → Federated credentials → Add credential → Other issuer, and paste these values.'
-            audienceHint="The federated credential's Audience must match it."
+            pasteHint='In the app registration, open Certificates & secrets → Federated credentials → Add credential → Other issuer, and paste these values'
+            audienceHint="The federated credential's Audience must match it"
           />
         )}
 

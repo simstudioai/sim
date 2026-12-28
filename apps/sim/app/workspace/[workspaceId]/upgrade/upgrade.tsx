@@ -281,7 +281,6 @@ export function Upgrade({ workspaceId }: UpgradeProps) {
               />
             </div>
 
-            {/* Show / Hide all features */}
             <div className='flex flex-col items-center gap-6'>
               <Chip
                 onClick={() => setShowAllFeatures((prev) => !prev)}

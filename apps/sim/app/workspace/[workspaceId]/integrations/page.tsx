@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
-import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
+import { IntegrationTabs } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
+import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 import { Integrations } from '@/app/workspace/[workspaceId]/integrations/integrations'
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 /**
  * Integrations page entry. `Integrations` reads URL query params via nuqs (which
  * uses `useSearchParams` internally), so it must sit under a Suspense boundary.
- * The fallback renders the real page chrome (background + tab header) so a
+ * The fallback renders the real page chrome (tabs, search and Category filter) so a
  * suspend never shows a blank frame.
  */
 export default async function IntegrationsPage({
@@ -23,9 +24,13 @@ export default async function IntegrationsPage({
   return (
     <Suspense
       fallback={
-        <div className='flex h-full flex-col bg-[var(--bg)]'>
-          <IntegrationTabsHeader active='integrations' workspaceId={workspaceId} />
-        </div>
+        <ResourceChromeFallback
+          title='Integrations'
+          tabs={<IntegrationTabs active='integrations' workspaceId={workspaceId} />}
+          searchPlaceholder='Search integrations…'
+          hasFilter
+          loadingLabel='Loading integrations…'
+        />
       }
     >
       <Integrations />

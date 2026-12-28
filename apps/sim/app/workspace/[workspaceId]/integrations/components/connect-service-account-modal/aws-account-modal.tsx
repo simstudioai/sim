@@ -189,7 +189,7 @@ function AwsAccountForm({
         {authType === 'oidc_role' && (
           <KeylessTrustFields
             setup={keyless}
-            audienceHint='The IAM identity provider must list it as an audience.'
+            audienceHint='The IAM identity provider must list it as an audience'
           />
         )}
 

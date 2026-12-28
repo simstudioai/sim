@@ -13,6 +13,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  MENU_STYLES,
   MenuLoadingRow,
   NATIVE_SURFACE_OCCLUSION_PREPARE_EVENT,
   TabStripAction,
@@ -391,9 +392,7 @@ function ResourceMenuSearch({
           ) : isHydrating ? (
             <MenuLoadingRow />
           ) : (
-            <div className='px-2 py-1.5 text-center text-sm text-[var(--text-muted)]'>
-              No matching resources
-            </div>
+            <div className={MENU_STYLES.empty}>No matching resources</div>
           )
         ) : (
           children

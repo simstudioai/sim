@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChipLink, cn, EmptyLine, focusRingOutsetClass } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
 import { ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
@@ -8,7 +8,7 @@ import { ActivityStatus } from '@/components/ui/activity-status'
 import { readableData } from '@/lib/api/client/errors'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { useSession } from '@/lib/auth/client'
-import { type ResourceScope, resourceScopeKey } from '@/lib/core/resource-scope'
+import { resourceScopeKey } from '@/lib/core/resource-scope'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { SearchFilters } from '@/app/workspace/[workspaceId]/home/components/knowledge-search-results/search-filters'
 import {
@@ -34,18 +34,14 @@ const UNSEARCHED_STATUSES: ReadonlySet<string> = new Set([
   'reconnect',
 ])
 
-type KnowledgeSearchResultsProps = (
-  { workspaceId: string; scope?: never } | { scope: ResourceScope; workspaceId?: never }
-) &
-  Omit<SearchResultsProps, 'scope' | 'suppliedFilters'> & {
-    /** A tool-owned search keeps its exact scope instead of inheriting page filters. */
-    filters?: WorkspaceSearchFilters
-  }
+type KnowledgeSearchResultsProps = Omit<SearchResultsProps, 'suppliedFilters'> & {
+  /** A tool-owned search keeps its exact scope instead of inheriting page filters. */
+  filters?: WorkspaceSearchFilters
+}
 
 /** A new query or access scope starts a fresh search and rolling-date anchor. */
 export function KnowledgeSearchResults({
-  workspaceId,
-  scope: suppliedScope,
+  scope,
   query,
   filters: suppliedFilters,
   topK,
@@ -53,15 +49,12 @@ export function KnowledgeSearchResults({
   reuseFreshResult,
   onSummarize,
   onAskAssistant,
-  onSearchChange,
   onClearSearch,
 }: KnowledgeSearchResultsProps) {
-  const scope: ResourceScope = suppliedScope ?? { kind: 'workspace', workspaceId: workspaceId! }
   const { data: session } = useSession()
   const trimmed = query.trim()
-  const Results = LiveSearchResults
   return (
-    <Results
+    <LiveSearchResults
       key={JSON.stringify([resourceScopeKey(scope), session?.user?.id, trimmed])}
       scope={scope}
       query={trimmed}
@@ -71,7 +64,6 @@ export function KnowledgeSearchResults({
       reuseFreshResult={reuseFreshResult}
       onSummarize={onSummarize}
       onAskAssistant={onAskAssistant}
-      onSearchChange={onSearchChange}
       onClearSearch={onClearSearch}
     />
   )
@@ -87,7 +79,6 @@ function LiveSearchResults({
   reuseFreshResult,
   onSummarize,
   onAskAssistant,
-  onSearchChange,
   onClearSearch,
 }: SearchResultsProps) {
   const [hasShownFilters, setHasShownFilters] = useState(false)
@@ -111,23 +102,6 @@ function LiveSearchResults({
   )
   const { isPending, isFetching, isError, refetch } = search
   const data = readableData(search)
-  useEffect(() => {
-    onSearchChange?.({
-      scope,
-      query,
-      filters,
-      ...(topK ? { topK } : {}),
-      ...(nativeQueries ? { nativeQueries } : {}),
-    })
-  }, [
-    scope.kind,
-    scope.kind === 'organization' ? scope.organizationId : scope.workspaceId,
-    query,
-    filters,
-    topK,
-    nativeQueries,
-    onSearchChange,
-  ])
   const showFilters = hasShownFilters || data !== undefined || awaitingRange || isError
   if (showFilters && !hasShownFilters) setHasShownFilters(true)
   const documents = groupResultsByDocument(data?.results ?? [])

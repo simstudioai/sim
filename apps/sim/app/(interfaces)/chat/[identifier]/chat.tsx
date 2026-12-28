@@ -227,11 +227,17 @@ export default function ChatClient({ identifier }: ChatClientProps) {
     const timeoutId = setTimeout(() => {
       abortController.abort(new DOMException('Chat request timed out', 'TimeoutError'))
     }, CHAT_REQUEST_TIMEOUT_MS)
-    const showError = (notice: string) => {
+    const showError = (text: string) => {
       setIsLoading(false)
       setMessages((prev) => [
         ...prev,
-        { id: generateId(), content: '', notice, type: 'assistant', timestamp: new Date() },
+        {
+          id: generateId(),
+          content: '',
+          notice: { kind: 'error', text },
+          type: 'assistant',
+          timestamp: new Date(),
+        },
       ])
     }
 

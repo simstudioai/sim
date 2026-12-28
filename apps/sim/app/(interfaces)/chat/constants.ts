@@ -13,7 +13,13 @@ export const CHAT_ERROR_MESSAGES = {
 } as const
 
 /** The one notice that is not a failure: the visitor stopped the reply themselves. */
-export const CHAT_STOPPED_NOTICE = 'Stopped by user'
+export const CHAT_STOPPED_NOTICE = { kind: 'stopped', text: 'Stopped by user' } as const
+
+/** The notice on a reply that broke off partway. */
+export const CHAT_INCOMPLETE_NOTICE = {
+  kind: 'error',
+  text: CHAT_ERROR_MESSAGES.INCOMPLETE_REPLY,
+} as const
 
 /**
  * What a visitor is told when the server refuses a message. Keyed by status because the server's

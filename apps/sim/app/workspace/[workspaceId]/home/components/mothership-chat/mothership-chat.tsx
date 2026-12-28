@@ -32,6 +32,10 @@ import {
   AssistantActionReviewMessage,
   useHasAssistantActionReview,
 } from '@/components/assistant-actions'
+import {
+  type ChatMessageAttachment,
+  ChatMessageAttachments,
+} from '@/components/chat/chat-message-attachments'
 import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
 import { ResourceLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui/loading-status'
@@ -41,7 +45,6 @@ import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import type { TurnOrigin } from '@/lib/mothership/generated/protocol'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import { MessageActions } from '@/app/workspace/[workspaceId]/components/message-actions'
-import { ChatMessageAttachments } from '@/app/workspace/[workspaceId]/home/components/chat-message-attachments'
 import { ChatSurfaceProvider } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import { ComposerScrollArea } from '@/app/workspace/[workspaceId]/home/components/composer-scroll-area'
 import {
@@ -82,7 +85,6 @@ import {
 } from '@/app/workspace/[workspaceId]/home/resolve-resource-ref'
 import type {
   ChatMessage,
-  ChatMessageAttachment,
   ChatMessageContext,
   ContentBlock,
   FileAttachmentForApi,

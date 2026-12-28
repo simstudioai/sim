@@ -47,7 +47,7 @@ export function SourcesResourceContent({ resource, chatId }: SourcesResourceCont
   return (
     <div
       ref={setScrollElement}
-      className={cn('h-full overflow-y-auto px-12 py-4', scrollFadeClass)}
+      className={cn('h-full overflow-y-auto px-4 py-2.5 md:px-page-inline', scrollFadeClass)}
       {...scrollFadeAttributes(edges)}
       aria-label='Cited sources'
     >

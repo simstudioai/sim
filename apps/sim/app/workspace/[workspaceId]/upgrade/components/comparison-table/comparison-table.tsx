@@ -97,9 +97,7 @@ export function ComparisonTable({ proPrice, maxPrice, ctas }: ComparisonTablePro
 
   return (
     <div className='w-full overflow-x-auto rounded-card border border-[var(--border)]'>
-      {/* CSS grid: 1 label col + 4 equal plan cols */}
       <div className='grid min-w-[640px] grid-cols-[1fr_repeat(4,minmax(0,1fr))]'>
-        {/* ── Column headers ── */}
         <div className='flex h-full border-r border-[var(--border)] bg-[var(--surface-1)] px-4 py-4'>
           <span className='text-sm text-[var(--text-primary)]'>Compare plans</span>
         </div>
@@ -133,10 +131,9 @@ export function ComparisonTable({ proPrice, maxPrice, ctas }: ComparisonTablePro
           )
         })}
 
-        {/* ── Sections ── */}
         {COMPARISON_SECTIONS.map((section, sectionIdx) => (
           <div key={section.title} className='contents'>
-            {/* Section header row — split so the left-column separator stays continuous */}
+            {/* Split so the left-column separator stays continuous */}
             <div
               className={cn(
                 'border-r border-[var(--border)] bg-[var(--surface-1)] px-4 py-2',
@@ -152,10 +149,8 @@ export function ComparisonTable({ proPrice, maxPrice, ctas }: ComparisonTablePro
               )}
             />
 
-            {/* Feature rows */}
             {section.rows.map((row, rowIdx) => (
               <div key={row.label} className='contents'>
-                {/* Label */}
                 <div
                   className={cn(
                     'flex items-center border-r border-[var(--border)] bg-[var(--surface-1)] px-4 py-2.5',
@@ -165,7 +160,6 @@ export function ComparisonTable({ proPrice, maxPrice, ctas }: ComparisonTablePro
                   <span className='text-sm text-[var(--text-primary)]'>{row.label}</span>
                 </div>
 
-                {/* Plan cells */}
                 {row.values.map((value, colIdx) => (
                   <div
                     key={PLAN_COLUMNS[colIdx].name}

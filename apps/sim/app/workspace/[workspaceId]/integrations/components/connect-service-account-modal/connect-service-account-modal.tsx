@@ -133,18 +133,18 @@ const ATLASSIAN_COVERAGE_HINT = getServiceAccountCoverageSentence(
  */
 const ATLASSIAN_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials:
-    "Couldn't sign in with that API token. Check the token and that the service account has access to this site.",
+    "Couldn't sign in with that API token. Check the token and that the service account has access to this site",
   site_not_found:
-    'No Atlassian site found at that domain. It should look like your-team.atlassian.net.',
-  duplicate_display_name: 'A credential with that name already exists in this workspace.',
-  atlassian_unavailable: "Couldn't reach Atlassian. Try again in a moment.",
-  provider_unavailable: "Couldn't reach Atlassian. Try again in a moment.",
+    'No Atlassian site found at that domain. It should look like your-team.atlassian.net',
+  duplicate_display_name: 'A credential with that name already exists in this workspace',
+  atlassian_unavailable: "Couldn't reach Atlassian. Try again in a moment",
+  provider_unavailable: "Couldn't reach Atlassian. Try again in a moment",
 }
 
 /** Copy that differs when the service account signs in with an OAuth 2.0 credential. */
 const ATLASSIAN_CLIENT_CREDENTIAL_ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials:
-    "Couldn't sign in with that client ID and secret. Check that they belong to an OAuth 2.0 credential of a service account with access to this site and product.",
+    "Couldn't sign in with that client ID and secret. Check that they belong to an OAuth 2.0 credential of a service account with access to this site and product",
 }
 
 type AtlassianAuthMethod = 'api_token' | typeof CLIENT_CREDENTIALS_AUTH_METHOD
@@ -776,7 +776,7 @@ function GoogleServiceAccountModalForm({
     setError(null)
     const trimmed = jsonInput.trim()
     if (!trimmed) {
-      setError('Paste the service account JSON key.')
+      setError('Paste the service account JSON key')
       return
     }
     const validation = serviceAccountJsonSchema.safeParse(trimmed)
@@ -871,7 +871,7 @@ function GoogleServiceAccountModalForm({
           <ChipModalDescription>
             This keyless credential works only with Google Cloud services (BigQuery, Vertex AI) and,
             through domain-wide delegation, {GOOGLE_DELEGATION_SERVICE_NAMES}. Reconnect it from one
-            of those integrations or from the credential's own page.
+            of those integrations or from the credential's own page
           </ChipModalDescription>
         )}
 
@@ -897,7 +897,7 @@ function GoogleServiceAccountModalForm({
               accept='.json'
               label={
                 uploadedFileName
-                  ? `Uploaded ${uploadedFileName}. Click or drop to replace.`
+                  ? `Uploaded ${uploadedFileName}. Click or drop to replace`
                   : 'Drag & drop a .json file, or click to browse'
               }
               onChange={handleFileUpload}
@@ -1112,8 +1112,8 @@ function AtlassianServiceAccountModalForm({
             }}
             clientIdHint={
               atlassianProduct === 'confluence'
-                ? 'Use an OAuth 2.0 credential with Confluence scopes. Required scopes are listed in the setup guide.'
-                : 'Use an OAuth 2.0 credential with Jira scopes. Jira Service Management needs a scoped API token.'
+                ? 'Use an OAuth 2.0 credential with Confluence scopes. Required scopes are listed in the setup guide'
+                : 'Use an OAuth 2.0 credential with Jira scopes. Jira Service Management needs a scoped API token'
             }
             secretInputName='atlassian_service_account_client_secret'
           />
@@ -1159,9 +1159,7 @@ function AtlassianServiceAccountModalForm({
           autoComplete='off'
           required
           error={
-            showDomainHint
-              ? 'Atlassian sites usually look like your-team.atlassian.net.'
-              : undefined
+            showDomainHint ? 'Atlassian sites usually look like your-team.atlassian.net' : undefined
           }
         />
 

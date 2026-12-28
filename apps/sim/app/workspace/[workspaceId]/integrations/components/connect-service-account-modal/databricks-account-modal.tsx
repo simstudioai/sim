@@ -213,7 +213,7 @@ function DatabricksAccountForm({
         {authType === 'oidc_federation' && (
           <KeylessTrustFields
             setup={keyless}
-            audienceHint='The federation policy must list it as an audience. Your Databricks account ID is a good choice.'
+            audienceHint='The federation policy must list it as an audience. Your Databricks account ID is a good choice'
           />
         )}
 
@@ -221,7 +221,7 @@ function DatabricksAccountForm({
           <ChipModalField
             type='custom'
             title='Federation policy'
-            hint="An account admin runs this once, with the service principal's numeric ID, before you save. Sign in to the account first with `databricks auth login --host <account console URL> --account-id <account ID>` (not a workspace profile or the workspace web terminal)."
+            hint="An account admin runs this once, with the service principal's numeric ID, before you save. Sign in to the account first with `databricks auth login --host <account console URL> --account-id <account ID>` (not a workspace profile or the workspace web terminal)"
           >
             {(aria) => (
               <ChipTextarea

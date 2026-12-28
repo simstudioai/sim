@@ -27,9 +27,9 @@ Billing-enabled deployments require Enterprise; for self-hosted deployments with
 ## Create a fork
 
 1. Open **Settings → Enterprise → Workspace forks** in the source.
-2. Click **Create fork** and name the child.
+2. Click **New fork** and name the child.
 3. Under **Copy resources**, deselect any resource you will reconnect or replace in the child, then click **Fork**.
-4. Open the child, set up credentials and secrets, and check **Activity** for copy results. Deploy its workflows when they are ready.
+4. Open the child, set up credentials and secrets, and check **View activity** for copy results. Deploy its workflows when they are ready.
 
 <Image src="/static/enterprise/forks-create-warning.png" alt="Fork dialog warning that deselected resources clear references in copied workflows" width={1018} height={1078} maxWidth="md" className="mx-auto h-auto w-full" />
 
@@ -37,11 +37,11 @@ Deployed workflows arrive as undeployed drafts of their deployed version; undepl
 
 The child stays in the source's organization and Project, keeps its workspace mode and personal-key policy, and gets a copy of its members and roles, including external members. The creator becomes an **Admin** of the child. Later membership changes don't sync.
 
-The child isn't added to the source's permission group or retention override, so the organization defaults apply to it. Table rows, documents, and files can keep copying after the workspace appears; check **Activity** before relying on them.
+The child isn't added to the source's permission group or retention override, so the organization defaults apply to it. Table rows, documents, and files can keep copying after the workspace appears; check **View activity** before relying on them.
 
 ## Push or pull changes
 
-From the **child**, open **Settings → Enterprise → Workspace forks**, open the **Parent** menu, and choose **Edit mappings**.
+From the **child**, open **Settings → Enterprise → Workspace forks** and select the parent under **Parent** to open its sync view.
 
 ### 1. Choose direction and review workflows
 
@@ -87,7 +87,7 @@ Under **Trigger URLs in** the target, existing triggers keep their URLs. A new t
 
 Click **Sync** and confirm. If the source changed since you reviewed it, reload and review again.
 
-Copying and deployment can finish after the sync is accepted. Check **Activity** for progress, deployment results, and warnings. If a deployment fails, fix the workflow and redeploy. Check the target's deployments and trigger and chat URLs before sending traffic there.
+Copying and deployment can finish after the sync is accepted. Check **View activity** for progress, deployment results, and warnings. If a deployment fails, fix the workflow and redeploy. Check the target's deployments and trigger and chat URLs before sending traffic there.
 
 ### Sync with the API or CLI [#automated-preview-and-retry-protocol]
 
@@ -155,11 +155,11 @@ Copied chats keep their access settings, such as passwords or allowed emails, an
 
 ## Activity, rollback, and disconnect
 
-**See activity** lists forks, pushes, pulls, and rollbacks involving this workspace, from either side, with changed resources, copy progress, and warnings.
+**View activity** lists forks, pushes, pulls, and rollbacks involving this workspace, from either side, with changed resources, copy progress, and warnings.
 
 ### Rollback
 
-Rollback undoes the last sync into the target: it restores previous deployed versions, unarchives workflows the sync archived, and archives the workflows and chats it created. It doesn't restore drafts or remove copied tables, files, or knowledge bases.
+Rollback (**Undo last sync** under the target's **View activity**) undoes the last sync into the target: it restores previous deployed versions, unarchives workflows the sync archived, and archives the workflows and chats it created. It doesn't restore drafts or remove copied tables, files, or knowledge bases.
 
 If restored deployments don't all go live, run rollback again to finish them. Permanently deleted workflows or versions are skipped.
 
@@ -171,7 +171,7 @@ Disconnect permanently deletes the link between the workspaces, with its mapping
 
 - **Sync is disabled:** resolve the listed blockers, credentials, secrets, and required fields, and save edited mappings.
 - **A deployed workflow is missing:** check its **Synced workflows** checkbox.
-- **A copied table or knowledge base is empty:** check **Activity** before forking or syncing again.
+- **A copied table or knowledge base is empty:** check **View activity** before forking or syncing again.
 - **A copied MCP server fails:** sign in to it again in the target.
 - **A copied chat doesn't work:** deploy its workflow, and check the target has no other chat for it.
 

@@ -66,12 +66,12 @@ function messageForClientCredentialError(
     switch (err.code) {
       case 'invalid_credentials':
         return {
-          message: `Couldn't sign in with those credentials. Check that the ${fieldLabels} all belong to the same ${descriptor.serviceLabel} app and that the app is authorized.`,
+          message: `Couldn't sign in with those credentials. Check that the ${fieldLabels} all belong to the same ${descriptor.serviceLabel} app and that the app is authorized`,
         }
       case 'permission_conflict':
         return {
           message:
-            'Use the same permissions for connections to this application, or create a separate application for different permissions.',
+            'Use the same permissions for connections to this application, or create a separate application for different permissions',
         }
       case 'site_not_found': {
         // "host field" named a label no provider renders — Salesforce calls it
@@ -79,39 +79,39 @@ function messageForClientCredentialError(
         const hostFieldLabel =
           descriptor.fields.find((field) => field.id === 'orgId')?.label ?? 'host'
         return {
-          message: `No ${descriptor.serviceLabel} account found at that host. Check the ${hostFieldLabel} field.`,
+          message: `No ${descriptor.serviceLabel} account found at that host. Check the ${hostFieldLabel} field`,
         }
       }
       case 'provider_unavailable':
         return {
-          message: `Couldn't reach ${descriptor.serviceLabel}. Try again in a moment.`,
+          message: `Couldn't reach ${descriptor.serviceLabel}. Try again in a moment`,
         }
       case 'consent_required': {
         const redirectUri = window.location.origin
         const consentUrl = descriptor.consentUrl?.(values, redirectUri)
         return consentUrl
           ? {
-              message: `${descriptor.serviceLabel} needs the impersonated user's consent. Add ${redirectUri} as a redirect URI on the integration key, open the consent page signed in as that user, accept, and try again.`,
+              message: `${descriptor.serviceLabel} needs the impersonated user's consent. Add ${redirectUri} as a redirect URI on the integration key, open the consent page signed in as that user, accept, and try again`,
               link: { href: consentUrl, label: 'Open consent page' },
             }
           : {
-              message: `${descriptor.serviceLabel} needs the impersonated user's consent. See the setup guide.`,
+              message: `${descriptor.serviceLabel} needs the impersonated user's consent. See the setup guide`,
             }
       }
       case 'account_not_found': {
         if (!values.orgId?.trim()) {
           return {
-            message: `That user has no ${descriptor.serviceLabel} account in this environment. Check the environment and user ID.`,
+            message: `That user has no ${descriptor.serviceLabel} account in this environment. Check the environment and user ID`,
           }
         }
         const accountFieldLabel =
           descriptor.fields.find((field) => field.id === 'orgId')?.label ?? 'account'
         return {
-          message: `That user isn't a member of the ${accountFieldLabel} you entered. Check it, or leave it blank to use the user's default account.`,
+          message: `That user isn't a member of the ${accountFieldLabel} you entered. Check it, or leave it blank to use the user's default account`,
         }
       }
       case 'duplicate_display_name':
-        return { message: 'A credential with that name already exists in this workspace.' }
+        return { message: 'A credential with that name already exists in this workspace' }
       default:
         return { message: fallbackMessage }
     }

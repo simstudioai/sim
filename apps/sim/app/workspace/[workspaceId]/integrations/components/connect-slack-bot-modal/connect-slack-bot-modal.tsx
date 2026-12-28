@@ -35,6 +35,7 @@ import {
   getSlackManagedUserAuthorizationManifestConfig,
   SLACK_CAPABILITIES,
   SLACK_MANAGED_USER_AUTHORIZATION_CAPABILITY,
+  SLACK_MAX_SLASH_COMMANDS,
   type SlackSlashCommand,
 } from '@/triggers/slack/capabilities'
 
@@ -443,6 +444,7 @@ interface SlashCommandsEditorProps {
 }
 
 function SlashCommandsEditor({ commands, onChange, error }: SlashCommandsEditorProps) {
+  const atLimit = commands.length >= SLACK_MAX_SLASH_COMMANDS
   const addCommand = () => {
     onChange([...commands, { id: generateId(), command: '', description: '', usageHint: '' }])
   }
@@ -459,7 +461,13 @@ function SlashCommandsEditor({ commands, onChange, error }: SlashCommandsEditorP
 
   return (
     <ChipModalField type='custom' title='Slash commands' error={error}>
-      <Chip className='w-fit' leftIcon={Plus} onClick={addCommand} disabled={commands.length >= 50}>
+      <Chip
+        className='w-fit'
+        leftIcon={Plus}
+        onClick={addCommand}
+        disabled={atLimit}
+        disabledReason={atLimit ? `Max ${SLACK_MAX_SLASH_COMMANDS} slash commands` : undefined}
+      >
         Add
       </Chip>
       {commands.length > 0 && (

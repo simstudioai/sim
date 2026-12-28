@@ -231,7 +231,7 @@ describe('useChatStreaming thinking + abort', () => {
 
     const assistant = messages.find((m) => m.id === 'msg-assistant-1')
     expect(assistant?.content).toBe('Half an answer')
-    expect(assistant?.notice).toBe(CHAT_ERROR_MESSAGES.INCOMPLETE_REPLY)
+    expect(assistant?.notice?.text).toBe(CHAT_ERROR_MESSAGES.INCOMPLETE_REPLY)
   })
 
   it('does not replace Stop notice with server Client cancelled request error', async () => {
@@ -281,7 +281,7 @@ describe('useChatStreaming thinking + abort', () => {
 
     const assistant = messages.find((m) => m.id === 'msg-assistant-1')
     expect(assistant?.content).toBe('partial answer')
-    expect(assistant?.notice).toBe('Stopped by user')
+    expect(assistant?.notice?.kind).toBe('stopped')
     expect(assistant?.isStreaming).toBe(false)
   })
 })

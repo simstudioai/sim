@@ -5,18 +5,30 @@ import {
   describeAttachment,
 } from '@/components/chat/attachment-card'
 import { getDocumentIcon } from '@/components/icons/document-icons'
-import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
+
+/** A file sent with a chat message, as every chat surface displays it. */
+export interface ChatMessageAttachment {
+  id: string
+  filename: string
+  media_type: string
+  size: number
+  previewUrl?: string
+}
 
 const PREVIEW_MEDIA_CLASS = 'absolute inset-0 size-full object-cover'
 
-/** A sent message's attachments, as the same cards the composer shows before sending. */
-export function ChatMessageAttachments(props: {
+interface ChatMessageAttachmentsProps {
   attachments: ChatMessageAttachment[]
   align?: 'start' | 'end'
   className?: string
-}) {
-  const { attachments, align = 'end', className } = props
+}
 
+/** A sent message's attachments, as the same cards the composer shows before sending. */
+export function ChatMessageAttachments({
+  attachments,
+  align = 'end',
+  className,
+}: ChatMessageAttachmentsProps) {
   if (!attachments.length) return null
 
   return (

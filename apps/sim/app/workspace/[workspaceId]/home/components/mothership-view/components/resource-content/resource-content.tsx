@@ -16,6 +16,7 @@ import { ActivityRow, Chip, ChipSwitch, Section, TabStripAction, Tooltip } from 
 import { ArrowUpRight, Workflow as WorkflowIcon } from '@sim/emcn/icons'
 import { type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
+import { DashboardFeatureGate } from '@/components/dashboards/dashboard-feature-gate'
 import { DashboardResource } from '@/components/dashboards/dashboard-resource'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
@@ -291,7 +292,11 @@ export const ResourceContent = memo(function ResourceContent({
       )
 
     case 'dashboard':
-      return <DashboardResource key={resource.id} workspaceId={workspaceId} />
+      return (
+        <DashboardFeatureGate>
+          <DashboardResource key={resource.id} workspaceId={workspaceId} />
+        </DashboardFeatureGate>
+      )
     case 'test':
       return (
         <TestsFeatureGate>

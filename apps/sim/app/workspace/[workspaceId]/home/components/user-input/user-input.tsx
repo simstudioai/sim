@@ -25,6 +25,7 @@ import {
 import { Plus, Slash, Upload } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { useParams } from 'next/navigation'
+import { AttachedFilesList } from '@/components/chat/attached-files-list'
 import {
   getMothershipAttachmentPreviewUrl,
   getMothershipAttachmentUrl,
@@ -41,7 +42,6 @@ import { MOTHERSHIP_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
 import {
   AnimatedPlaceholderEffect,
-  AttachedFilesList,
   DropOverlay,
   MicButton,
   MicrophonePermissionHelp,
@@ -487,8 +487,9 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     filesRef.current.handleFileSelect()
   }, [])
 
-  const handleFileClick = useCallback((file: AttachedFile) => {
-    filesRef.current.handleFileClick(file)
+  const handleFileClick = useCallback((id: string) => {
+    const file = filesRef.current.attachedFiles.find((attached) => attached.id === id)
+    if (file) filesRef.current.handleFileClick(file)
   }, [])
 
   const handleRemoveFile = useCallback(

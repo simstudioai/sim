@@ -22,7 +22,7 @@ For aggregation across many rows, a one-off transform, or a decision tied to an 
 2. In the table, select **New column → Workflow**.
 3. In **Configure workflow**, select **Workflow**, then choose **Output columns**. A single group can write several selected outputs.
 4. Open **Additional fields → Workflow inputs**. Expand each Start field and choose its source **Column**.
-5. Leave **Auto-run workflow** off for manual runs, or enable it and select at least one **Run after** column.
+5. Leave **Auto-run** off for manual runs, or enable it and select at least one **Run after** column.
 6. Select **Save**. Rename the created output columns if needed.
 
 Mapped column values populate the named Start fields. The workflow also receives row context: the row's cells other than this group's output columns, their column headers, the row ID, the table ID and name, and a timestamp. When no input mappings are configured, those cells supply the Start input values by column name. Mappings do not restrict which row data the workflow can read.
@@ -31,7 +31,7 @@ The group writes selected outputs automatically; unselected outputs are not adde
 
 ### Dependencies
 
-**Run after** offers upstream columns to the group's left. It governs automatic runs and manual runs when **Auto-run workflow** is enabled. With auto-run off, manual runs bypass dependency checks.
+**Run after** offers upstream columns to the group's left. It governs automatic runs and manual runs when **Auto-run** is enabled. With auto-run off, manual runs bypass dependency checks.
 
 When dependencies are enforced, values must be nonempty: `null`, missing values, empty strings, and empty arrays are unmet. A Boolean dependency must be `true`; `false` leaves the group waiting.
 

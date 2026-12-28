@@ -1,9 +1,11 @@
 import { useMemo } from 'react'
 import { cn } from '@sim/emcn'
+import {
+  type ChatMessageAttachment,
+  ChatMessageAttachments,
+} from '@/components/chat/chat-message-attachments'
 import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
 import { WorkingIndicator } from '@/components/chat/working-indicator'
-import { ChatMessageAttachments } from '@/app/workspace/[workspaceId]/home/components/chat-message-attachments'
-import type { ChatMessageAttachment } from '@/app/workspace/[workspaceId]/home/types'
 import { useThrottledValue } from '@/hooks/use-throttled-value'
 
 interface ChatMessageProps {

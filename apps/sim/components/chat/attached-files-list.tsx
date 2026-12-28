@@ -18,8 +18,19 @@ import {
   describeAttachment,
 } from '@/components/chat/attachment-card'
 import { getDocumentIcon } from '@/components/icons/document-icons'
-import type { AttachedFile } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
 import type { ChatQuoteContext } from '@/stores/panel'
+
+/** A file in a chat composer before it is sent. */
+interface ChatDraftAttachment {
+  id: string
+  name: string
+  size: number
+  /** MIME type. */
+  type: string
+  previewUrl?: string
+  /** Still uploading: the card shows a spinner and can't be removed yet. */
+  uploading?: boolean
+}
 
 /** Hover layers `--surface-hover` over the card's fill (`tint-hover`), so it shows in both themes. */
 const CARD_INTERACTIVE = `cursor-pointer hover-hover:tint-hover ${focusRingClass}`
@@ -45,9 +56,9 @@ const PREVIEW_MEDIA_CLASS = 'absolute inset-0 size-full object-cover'
 
 interface AttachedFilesListProps {
   additionalAttachments?: React.ReactNode
-  attachedFiles: AttachedFile[]
-  /** Opens a non-image chip. Without it those chips are static labels. */
-  onFileClick?: (file: AttachedFile) => void
+  attachedFiles: ChatDraftAttachment[]
+  /** Opens a non-image chip, by id. Without it those chips are static labels. */
+  onFileClick?: (id: string) => void
   onRemoveFile: (id: string) => void
   /** Excerpts of earlier chat messages this message replies to. */
   quotes?: ChatQuoteContext[]
@@ -111,8 +122,8 @@ const AttachedQuoteChip = React.memo(function AttachedQuoteChip({
 })
 
 interface AttachedFileChipProps {
-  file: AttachedFile
-  onFileClick?: (file: AttachedFile) => void
+  file: ChatDraftAttachment
+  onFileClick?: (id: string) => void
   onRemoveFile: (id: string) => void
 }
 
@@ -175,7 +186,7 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
     <button
       type='button'
       className={cardClass}
-      onClick={lightboxSrc || !onFileClick ? undefined : () => onFileClick(file)}
+      onClick={lightboxSrc || !onFileClick ? undefined : () => onFileClick(file.id)}
       aria-label={lightboxSrc ? `Preview ${file.name}` : `Open ${file.name}`}
     >
       {cardContent}

@@ -611,7 +611,6 @@
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-room-context.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/xlsx-preview.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/files/page.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/home/components/chat-message-attachments/chat-message-attachments.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/question/question.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/credential-workspace.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/organization-secret-input.tsx": 1,

@@ -1,9 +1,8 @@
 'use client'
 
-import type React from 'react'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import {
-  Chip,
+  Button,
   cn,
   Code,
   CopyButton,
@@ -11,13 +10,13 @@ import {
   DropdownMenuSeparator,
   Duplicate,
   PositionedMenu,
-  Search as SearchIcon,
+  Search,
 } from '@sim/emcn'
-import { Search } from '@sim/emcn/icons'
 import { createPortal } from 'react-dom'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import { copyWithToast } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
+import { useContextMenu } from '@/hooks/use-context-menu'
 
 interface SearchableCodeViewerProps {
   /** The JSON text to show. */
@@ -32,8 +31,12 @@ interface SearchableCodeViewerProps {
  */
 export function SearchableCodeViewer({ code, className }: SearchableCodeViewerProps) {
   const contentRef = useRef<HTMLDivElement>(null)
-  const [isContextMenuOpen, setIsContextMenuOpen] = useState(false)
-  const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 })
+  const {
+    isOpen: isContextMenuOpen,
+    position: contextMenuPosition,
+    handleContextMenu,
+    closeMenu: closeContextMenu,
+  } = useContextMenu()
 
   const {
     isSearchActive,
@@ -49,21 +52,14 @@ export function SearchableCodeViewer({ code, className }: SearchableCodeViewerPr
     searchInputRef,
   } = useCodeViewerFeatures({ contentRef })
 
-  function handleContextMenu(e: React.MouseEvent) {
-    e.preventDefault()
-    e.stopPropagation()
-    setContextMenuPosition({ x: e.clientX, y: e.clientY })
-    setIsContextMenuOpen(true)
-  }
-
   function handleCopy() {
     void copyWithToast(code, 'output')
-    setIsContextMenuOpen(false)
+    closeContextMenu()
   }
 
   function handleSearch() {
     activateSearch()
-    setIsContextMenuOpen(false)
+    closeContextMenu()
   }
 
   return (
@@ -84,18 +80,18 @@ export function SearchableCodeViewer({ code, className }: SearchableCodeViewerPr
         {!isSearchActive && (
           <div className='absolute top-[7px] right-[6px] z-10 flex gap-1'>
             <CopyButton value={code} variant='default' />
-            <Chip
-              aria-label='Search'
+            <Button
               type='button'
-              variant='border-shadow'
-              size='sm'
-              iconOnly
+              variant='default'
+              size='icon-sm'
+              aria-label='Search'
               onClick={(e) => {
                 e.stopPropagation()
                 activateSearch()
               }}
-              leftIcon={Search}
-            />
+            >
+              <Search className='size-3.5' />
+            </Button>
           </div>
         )}
       </div>
@@ -121,7 +117,7 @@ export function SearchableCodeViewer({ code, className }: SearchableCodeViewerPr
           <PositionedMenu
             open={isContextMenuOpen}
             position={contextMenuPosition}
-            onClose={() => setIsContextMenuOpen(false)}
+            onClose={closeContextMenu}
           >
             <DropdownMenuItem onSelect={handleCopy}>
               <Duplicate />
@@ -129,7 +125,7 @@ export function SearchableCodeViewer({ code, className }: SearchableCodeViewerPr
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={handleSearch}>
-              <SearchIcon />
+              <Search />
               Search
             </DropdownMenuItem>
           </PositionedMenu>,

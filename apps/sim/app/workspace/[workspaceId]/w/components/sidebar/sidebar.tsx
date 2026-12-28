@@ -14,6 +14,7 @@ import {
   FolderPlus,
   Home,
   Library,
+  MenuLoadingRow,
   OverflowText,
   RowActions,
   rowActionsGroupClass,
@@ -42,6 +43,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { useParams, usePathname, useRouter } from 'next/navigation'
 import { useWorkspaceAccessRequestFeatures } from '@/components/access-requests/permission-access-boundary'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { DesktopChatActivity } from '@/lib/api/contracts/desktop-executor'
 import { useSession } from '@/lib/auth/client'
@@ -794,11 +796,16 @@ export const Sidebar = memo(function Sidebar({
 
   const workflowFlyoutRename = useInlineRename({
     onSave: async (workflowIdToRename, name) => {
-      await updateWorkflowMutation.mutateAsync({
-        workspaceId,
-        workflowId: workflowIdToRename,
-        metadata: { name },
-      })
+      try {
+        await updateWorkflowMutation.mutateAsync({
+          workspaceId,
+          workflowId: workflowIdToRename,
+          metadata: { name },
+        })
+      } catch (error) {
+        toastError("Couldn't rename workflow", error)
+        throw error
+      }
     },
   })
 
@@ -1015,17 +1022,6 @@ export const Sidebar = memo(function Sidebar({
     [workflowFlyoutRename.submitRename]
   )
 
-  const resolveWorkspaceIdFromPath = useCallback((): string | undefined => {
-    if (workspaceId) return workspaceId
-    if (typeof window === 'undefined') return undefined
-
-    const parts = window.location.pathname.split('/')
-    const idx = parts.indexOf('workspace')
-    if (idx === -1) return undefined
-
-    return parts[idx + 1]
-  }, [workspaceId])
-
   useRegisterGlobalCommands(() =>
     createCommands([
       {
@@ -1046,17 +1042,7 @@ export const Sidebar = memo(function Sidebar({
         id: 'goto-logs',
         handler: () => {
           if (focusVisibleBrowserOmnibox()) return
-          try {
-            const pathWorkspaceId = resolveWorkspaceIdFromPath()
-            if (pathWorkspaceId) {
-              router.push(`/workspace/${pathWorkspaceId}/logs`)
-              logger.info('Navigated to logs', { workspaceId: pathWorkspaceId })
-            } else {
-              logger.warn('No workspace ID found, cannot navigate to logs')
-            }
-          } catch (err) {
-            logger.error('Failed to navigate to logs', { err })
-          }
+          router.push(`/workspace/${workspaceId}/logs`)
         },
       },
       {
@@ -1324,9 +1310,9 @@ export const Sidebar = memo(function Sidebar({
                             isEditing={!!workflowFlyoutRename.editingId}
                             primaryAction={hasEditRole ? workflowsPrimaryAction : undefined}
                           >
-                            {workflowsLoading &&
-                            regularWorkflows.length === 0 ? null : workflowsFailed ||
-                              workflowsEmpty ? (
+                            {workflowsLoading && regularWorkflows.length === 0 ? (
+                              <MenuLoadingRow />
+                            ) : workflowsFailed || workflowsEmpty ? (
                               <SectionPlaceholder
                                 noun='workflows'
                                 failed={workflowsFailed}
@@ -1430,7 +1416,9 @@ export const Sidebar = memo(function Sidebar({
                               ariaLabel='Chats'
                               isEditing={!!chatFlyoutRename.editingId}
                             >
-                              {chatsLoading ? null : chats.length === 0 ? (
+                              {chatsLoading ? (
+                                <MenuLoadingRow />
+                              ) : chats.length === 0 ? (
                                 <SectionPlaceholder
                                   noun='chats'
                                   failed={chatsFailed}

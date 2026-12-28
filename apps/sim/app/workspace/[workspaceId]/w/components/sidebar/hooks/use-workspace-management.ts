@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { createLogger } from '@sim/logger'
 import { usePathname, useRouter } from 'next/navigation'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   EMPTY_PINNED_WORKSPACE_IDS,
   useCreateWorkspace,
@@ -87,7 +88,14 @@ export function useWorkspaceManagement({
 
   const toggleWorkspacePin = useCallback(
     (workspaceId: string) => {
-      toggleWorkspacePinMutate({ workspaceId, pinned: !pinnedWorkspaceIds.has(workspaceId) })
+      const pinned = pinnedWorkspaceIds.has(workspaceId)
+      toggleWorkspacePinMutate(
+        { workspaceId, pinned: !pinned },
+        {
+          onError: (error) =>
+            toastError(pinned ? "Couldn't unpin workspace" : "Couldn't pin workspace", error),
+        }
+      )
     },
     [pinnedWorkspaceIds, toggleWorkspacePinMutate]
   )

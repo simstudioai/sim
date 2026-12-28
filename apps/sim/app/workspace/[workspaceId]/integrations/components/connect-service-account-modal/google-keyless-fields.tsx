@@ -225,7 +225,7 @@ export function GoogleKeylessFields({ input, onChange, setup }: GoogleKeylessFie
       <KeylessTrustFields
         setup={setup}
         defaultAudience={providerAudience}
-        audienceHint="The default is the provider's resource name; a custom value must be in the provider's allowed audiences."
+        audienceHint="The default is the provider's resource name; a custom value must be in the provider's allowed audiences"
       />
       {commands && (
         <ChipModalField

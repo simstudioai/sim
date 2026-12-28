@@ -628,8 +628,6 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
   const treeRef = useRef<HTMLDivElement>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [treePaneWidth, setTreePaneWidth] = useState(DEFAULT_TREE_PANE_WIDTH)
-  const treePaneWidthRef = useRef(DEFAULT_TREE_PANE_WIDTH)
-  treePaneWidthRef.current = treePaneWidth
   const isResizingRef = useRef(false)
   const startXRef = useRef(0)
   const startWidthRef = useRef(0)
@@ -901,7 +899,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
           onMouseDown={(e) => {
             isResizingRef.current = true
             startXRef.current = e.clientX
-            startWidthRef.current = treePaneWidthRef.current
+            startWidthRef.current = treePaneWidth
             document.body.style.cursor = 'ew-resize'
             document.body.style.userSelect = 'none'
           }}

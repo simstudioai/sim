@@ -519,7 +519,7 @@ export function BrowserSession({
   )
   /** Whether the find bar is docked above the page. */
   const [findOpen, setFindOpen] = useState(false)
-  // A collapsing panel closes the bar; unmounting it stops the page's find.
+  // Switching to another panel tab closes the bar; unmounting it stops the page's find.
   if (findOpen && !visible) setFindOpen(false)
   const [lastFindQuery, setLastFindQuery] = useState('')
   const {
