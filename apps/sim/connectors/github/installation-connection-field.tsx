@@ -55,7 +55,7 @@ export function GitHubInstallationConnectionField({
         </div>
       ) : error && installations.length === 0 ? (
         <ResourceLoadError
-          message={getUserFacingErrorMessage(error, 'Could not load GitHub connections')}
+          message={getUserFacingErrorMessage(error, "Couldn't load GitHub connections")}
           isRetrying={isFetching}
           onRetry={onRetry}
         />

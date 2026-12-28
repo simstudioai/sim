@@ -153,6 +153,8 @@ export const dataDrainCreateParam = { key: 'create-drain' } as const
 export const generalViewParam = { key: 'view' } as const
 /** The desktop app deep-links `?browserView=passwords`; keep the key. */
 export const browserViewParam = { key: 'browserView' } as const
+/** The desktop app deep-links `?browserImport=1` to start a password import; keep the key. */
+export const browserImportParam = { key: 'browserImport' } as const
 /** The saved password open in Browser › Passwords. */
 export const browserPasswordParam = { key: 'password' } as const
 

@@ -13,6 +13,7 @@ import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { getDesktopBridge } from '@/lib/desktop'
 import {
+  browserImportParam,
   browserPasswordParam,
   browserViewParam,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
@@ -74,7 +75,7 @@ export function Browser() {
   const [credentials, setCredentials] = useState<BrowserCredentialMetadata[] | null>(null)
   /** The desktop app deep-links `?browserView=passwords` and `?browserImport=1`; keep both keys. */
   const passwordsSubview = useSettingsSubview({ idParam: browserViewParam.key })
-  const [importParam, setImportParam] = useQueryState('browserImport')
+  const [importParam, setImportParam] = useQueryState(browserImportParam.key)
   const [passwordParam, setPasswordParam] = useQueryState(browserPasswordParam.key)
   const openImport = importParam === '1'
   const showPasswords =
