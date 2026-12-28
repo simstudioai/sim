@@ -150,6 +150,12 @@ function logSelectionReducer(
   }
 }
 
+const TRIGGER_OPTIONS: ChipDropdownOption[] = getTriggerOptions().map((t) => ({
+  value: t.value,
+  label: t.label,
+  icon: getTriggerIcon(t.value),
+}))
+
 const TIME_RANGE_OPTIONS: ComboboxOption[] = TIME_RANGES.map((value) => ({ value, label: value }))
 
 /** A status option's colored dot; built once per tone at module scope. */
@@ -662,16 +668,6 @@ export default function Logs() {
 
   const { data: folders = {} } = useFolderMap(workspaceId)
 
-  const triggerOptions: ChipDropdownOption[] = useMemo(
-    () =>
-      getTriggerOptions().map((t) => ({
-        value: t.value,
-        label: t.label,
-        icon: getTriggerIcon(t.value),
-      })),
-    []
-  )
-
   /**
    * Chips for the filters the Filter panel owns. Time range, workflow and status read on their
    * own dropdowns, so they need none, but they still count as narrowing the list.
@@ -684,12 +680,12 @@ export default function Logs() {
     }
     if (triggers.length > 0) {
       const labels = triggers.map(
-        (value) => triggerOptions.find((option) => option.value === value)?.label ?? value
+        (value) => TRIGGER_OPTIONS.find((option) => option.value === value)?.label ?? value
       )
       tags.push({ label: `Trigger: ${labels.join(', ')}`, onRemove: () => setTriggers([]) })
     }
     return tags
-  }, [folderIds, setFolderIds, folders, triggers, setTriggers, triggerOptions])
+  }, [folderIds, setFolderIds, folders, triggers, setTriggers])
 
   const filterCount =
     panelFilterTags.length +
@@ -931,7 +927,7 @@ function LogsFilterPanel() {
     triggers.length === 0
       ? 'All triggers'
       : triggers.length === 1
-        ? triggerOptions.find((t) => t.value === triggers[0])?.label || '1 selected'
+        ? TRIGGER_OPTIONS.find((t) => t.value === triggers[0])?.label || '1 selected'
         : `${triggers.length} triggers`
 
   const filtersActive = hasActiveFilters({
@@ -963,7 +959,7 @@ function LogsFilterPanel() {
       <ResourceFilterSection label='Trigger'>
         <ChipDropdown
           aria-label='Trigger'
-          options={triggerOptions}
+          options={TRIGGER_OPTIONS}
           multiple
           value={triggers}
           onChange={setTriggers}

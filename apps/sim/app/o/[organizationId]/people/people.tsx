@@ -78,6 +78,7 @@ export function People({ organizationId }: PeopleProps) {
   // them (`homeIndex`), since the card would cover the chart.
   const isMobile = useIsMobile()
   const [putAway, setPutAway] = useState(false)
+  const [closedIndex, setClosedIndex] = useState(-1)
   const viewerFocus = !focus && !putAway && !isMobile ? data?.viewerId : undefined
   useEffect(() => {
     if (viewerFocus) void setView({ focus: viewerFocus })
@@ -119,6 +120,7 @@ export function People({ organizationId }: PeopleProps) {
   const clearSearch = () => void setView({ search: null })
   const close = () => {
     setPutAway(true)
+    setClosedIndex(focusIndex)
     if (focusIndex >= 0) chart.current?.focus(focusIndex)
     void setView({ focus: null }, { history: 'push' })
   }
@@ -283,6 +285,7 @@ export function People({ organizationId }: PeopleProps) {
               homeIndex={homeIndex}
               matches={matches}
               currentMatch={currentMatch}
+              keepOpen={closedIndex}
               onSelect={pick}
               cover={card}
             />

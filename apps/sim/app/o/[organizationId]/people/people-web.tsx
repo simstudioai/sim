@@ -873,6 +873,8 @@ interface PeopleWebProps {
   matches: readonly number[]
   /** The match the search is on, or -1: its team opens and the camera frames it. */
   currentMatch: number
+  /** Someone whose team stays open with no one picked, so focus can return to them; or -1. */
+  keepOpen: number
   /** Picks someone, opening their card. */
   onSelect: (memberId: string) => void
   /** The details card floating over the chart: the camera frames people clear of it. */
@@ -987,6 +989,7 @@ export function PeopleWeb({
   homeIndex,
   matches,
   currentMatch,
+  keepOpen,
   onSelect,
   cover,
   ref,
@@ -999,11 +1002,11 @@ export function PeopleWeb({
   const [reach, setReach] = useState(0)
   const layout = useMemo(() => {
     const opened = new Set<number>()
-    for (const start of [focusIndex, homeIndex, currentMatch])
+    for (const start of [focusIndex, homeIndex, currentMatch, keepOpen])
       for (let node = start; node !== -1 && !opened.has(node); node = tree.parent[node])
         opened.add(node)
     return layoutPeopleChart(tree, GEOMETRY, opened, reach)
-  }, [tree, focusIndex, homeIndex, currentMatch, reach])
+  }, [tree, focusIndex, homeIndex, currentMatch, keepOpen, reach])
 
   const state = useMemo<WebState>(() => {
     const path = new Set<number>()

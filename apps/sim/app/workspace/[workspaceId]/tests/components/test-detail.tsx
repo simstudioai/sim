@@ -55,7 +55,7 @@ export function TestDetail({ workspaceId, name }: TestTarget) {
             label: 'Tests',
             onClick: () => router.push(`/workspace/${workspaceId}/tests`),
           },
-          { label: query.data?.test.title ?? PENDING_CRUMB_LABEL },
+          { label: query.data?.test.title ?? (query.isPending ? PENDING_CRUMB_LABEL : name) },
         ]}
       />
       <Resource.Options

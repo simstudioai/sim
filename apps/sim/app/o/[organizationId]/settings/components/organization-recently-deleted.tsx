@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { organizationChatHref } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chats'
+import { organizationChatHref } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import {
   DeletedItemsList,
   type DeletedResource,

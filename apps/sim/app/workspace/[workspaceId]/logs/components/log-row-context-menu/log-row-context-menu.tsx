@@ -68,7 +68,7 @@ export const LogRowContextMenu = memo(function LogRowContextMenu({
           disabledReason: hasOpenableWorkflow
             ? undefined
             : log?.workflow?.archivedAt
-              ? "This run's workflow is archived"
+              ? "This run's workflow was deleted"
               : 'This run has no workflow',
         }),
         copyLinkAction(onCopyLink, {

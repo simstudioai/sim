@@ -18,13 +18,13 @@
  * - `deleted-token`: a read (`var(--x)`, `bg-(--x)`) of a custom property from
  *   {@link DELETED_TOKENS}, comments included. A file that declares the property itself
  *   (`--text-small: 13px`) scopes its own copy and is not counted.
- *
- * A comment that names a deleted class or token points the next reader at it, so both rules read
- * comments; say what changed in the commit instead.
  * - `canvas-token`: a read of a canvas-palette name ({@link CANVAS_TOKEN_HINTS}: `--text-secondary`,
  *   `--text-body`, `--brand-accent`, …) outside the workflow canvas and the packages that draw it
  *   ({@link CANVAS_PATHS}). App code uses the replacement each one names
  *   (`.claude/rules/sim-styling.md` → "Color Tokens").
+ *
+ * A comment that names a deleted class or token points the next reader at it, so both rules read
+ * comments; say what changed in the commit instead.
  *
  * Fix a finding by moving to the replacement it names, never by adding the name back to
  * `globals.css` or widening the lists here. The current tokens are in
