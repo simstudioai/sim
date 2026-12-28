@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
+import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
 import { DEFAULT_EXECUTION_TIMEOUT_MS } from '@/lib/core/execution-limits'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { readResponseJsonWithLimit } from '@/lib/core/utils/stream-limits'
@@ -48,21 +49,36 @@ const logger = createLogger('SpicrawlCrawlTool')
 const DEFAULT_PAGE_LIMIT = 10
 const POLL_INTERVAL_MS = 5000
 const MAX_POLL_FAILURES = 5
+/** Longest wait between retries, long enough for a one-minute rate limit window. */
+const MAX_RETRY_DELAY_MS = 60_000
 const CANCEL_TIMEOUT_MS = 10_000
 /** Room left under the stored value limit for the rest of the output. */
 const MAX_CRAWL_PAGES_BYTES = MAX_DURABLE_LARGE_VALUE_BYTES - 64 * 1024
 
-/** GETs a crawl resource. A temporary failure resolves to `null` so it can be retried. */
-async function readCrawl<T>(path: string, apiKey: string, signal?: AbortSignal): Promise<T | null> {
+/** `data` is null after a temporary failure, with the delay the API asked for, if any. */
+interface CrawlRead<T> {
+  data: T | null
+  retryAfterMs: number | null
+}
+
+/** GETs a crawl resource. A temporary failure is returned, not thrown, so it can be retried. */
+async function readCrawl<T>(
+  path: string,
+  apiKey: string,
+  signal?: AbortSignal
+): Promise<CrawlRead<T>> {
   const response = await outboundFetch(`${SPICRAWL_API_BASE}/v1/crawl/${path}`, {
     method: 'GET',
     headers: spicrawlHeaders(apiKey),
     signal,
   }).catch(() => null)
-  if (!response) return null
+  if (!response) return { data: null, retryAfterMs: null }
   if (response.status === 429 || response.status >= 500) {
     await response.body?.cancel()
-    return null
+    return {
+      data: null,
+      retryAfterMs: parseRetryAfter(response.headers.get('retry-after'), MAX_RETRY_DELAY_MS),
+    }
   }
   const data = await readResponseJsonWithLimit<T>(response, {
     maxBytes: MAX_DURABLE_LARGE_VALUE_BYTES,
@@ -74,7 +90,7 @@ async function readCrawl<T>(path: string, apiKey: string, signal?: AbortSignal):
       extractErrorMessage({ status: response.status, data }, ErrorExtractorId.SPICRAWL_ERRORS)
     )
   }
-  return data
+  return { data, retryAfterMs: null }
 }
 
 /** {@link readCrawl}, waiting out a bounded run of temporary failures. */
@@ -83,11 +99,16 @@ async function readCrawlWithRetry<T>(
   apiKey: string,
   signal?: AbortSignal
 ): Promise<T> {
-  for (let attempt = 0; attempt < MAX_POLL_FAILURES; attempt++) {
+  for (let attempt = 1; attempt <= MAX_POLL_FAILURES; attempt++) {
     signal?.throwIfAborted()
-    const data = await readCrawl<T>(path, apiKey, signal)
-    if (data) return data
-    await interruptibleSleep(POLL_INTERVAL_MS, signal)
+    const read = await readCrawl<T>(path, apiKey, signal)
+    if (read.data !== null) return read.data
+    if (attempt === MAX_POLL_FAILURES) break
+    const delayMs = backoffWithJitter(attempt, read.retryAfterMs, {
+      baseMs: POLL_INTERVAL_MS,
+      maxMs: MAX_RETRY_DELAY_MS,
+    })
+    await interruptibleSleep(delayMs, signal)
   }
   throw new Error('Spicrawl is temporarily unavailable')
 }

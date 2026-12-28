@@ -46,6 +46,7 @@ const crawl = (status: string) =>
   Response.json({ status, counts: { failed: 1 }, truncated: false, credits_used: 3, error: null })
 
 afterEach(() => {
+  vi.useRealTimers()
   mockFetch.mockReset()
 })
 
@@ -190,6 +191,35 @@ describe('Spicrawl crawl polling', () => {
 
     expect(result).toMatchObject({ success: true, output: { truncated: true } })
     expect(result.output.pages).toHaveLength(1)
+  })
+
+  it('waits as long as the API asks before it retries', async () => {
+    vi.useFakeTimers()
+    mockFetch
+      .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '45' } }))
+      .mockResolvedValueOnce(crawl('completed'))
+      .mockResolvedValueOnce(Response.json({ data: [], next_cursor: null }))
+
+    const result = poll()
+    await vi.advanceTimersByTimeAsync(44_000)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(await result).toMatchObject({ success: true, output: { status: 'completed' } })
+  })
+
+  it('backs off, then gives up and cancels when the API stays down', async () => {
+    vi.useFakeTimers()
+    mockFetch.mockImplementation(async () => new Response(null, { status: 503 }))
+
+    const result = poll()
+    await vi.advanceTimersByTimeAsync(3_900)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(120_000)
+
+    expect((await result).error).toContain('temporarily unavailable')
+    expect(mockFetch).toHaveBeenCalledTimes(6)
+    expect(mockFetch.mock.calls[5][0]).toBe('https://api.spicrawl.com/v1/crawl/crawl-1/cancel')
   })
 
   it('cancels a running crawl it can no longer read', async () => {
