@@ -1,12 +1,7 @@
-import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
 import { readZoomMcp, searchZoomMcp } from '@/lib/knowledge/live/zoom-mcp'
-import {
-  withSearchDiagnostics,
-  withSearchProviderDiagnostics,
-} from '@/lib/knowledge/search/diagnostics'
 
 const IDS = ['fixtureMeetingAAA1', 'fixtureMeetingBBB2', 'fixtureMeetingCCC3']
 
@@ -176,95 +171,6 @@ describe('searchZoomMcp', () => {
     const searching = expect(searchZoomMcp(client, INPUT)).rejects.toBe(reconnect)
     await vi.advanceTimersByTimeAsync(1000)
     await searching
-  })
-
-  it('logs only allowed key names of the search response, never its values', async () => {
-    const marker = 'privatemarker'
-    const numericKey = '85123456789'
-    const categories = ['scheduled_upcoming', 'history', marker, 'history']
-    const rows = categories.map((category, index) => ({
-      meeting_uuid: IDS[index % IDS.length],
-      meeting_category: category,
-      topic: `${marker} topic`,
-      host_email: `${marker}@example.com`,
-      deep_url: `https://zoom.us/meeting/${marker}`,
-      join_url: `https://zoom.us/j/1?pwd=${marker}`,
-      [numericKey]: marker,
-      // A lowercase key that is data, and an optional link on a single row.
-      ...(index ? {} : { [marker]: marker, recording_url: 'https://zoom.us/rec/share/x' }),
-    }))
-    const client: ManagedSearchMcpClient = {
-      async call(name, args) {
-        if (name === 'search_meetings')
-          return {
-            meetings: rows,
-            next_page_token: marker,
-            [marker]: marker,
-            [numericKey]: marker,
-          }
-        return assetsFor(String(args.meetingId))
-      },
-    }
-    await withSearchDiagnostics({}, () =>
-      withSearchProviderDiagnostics({ provider: 'zoom' }, () =>
-        searchZoomMcp(client, INPUT).catch(() => undefined)
-      )
-    )
-    const logs = getMockLogger('KnowledgeSearchDiagnostics')
-    expect(logs.info).toHaveBeenCalledWith(
-      'Live search provider completed',
-      expect.objectContaining({
-        responseShapes: [
-          {
-            envelopeKeys: ['meetings', 'next_page_token'],
-            rowCount: 4,
-            rowKeys: [
-              'deep_url',
-              'host_email',
-              'join_url',
-              'meeting_category',
-              'meeting_uuid',
-              'recording_url',
-              'topic',
-            ],
-            droppedKeyCount: 4,
-            linkKeys: { deep_url: true, join_url: false, recording_url: true },
-            knownCategories: { history: true, scheduled_upcoming: true, schedule_expired: false },
-            otherCategoryCount: 1,
-          },
-        ],
-      })
-    )
-    const logged = JSON.stringify(
-      Object.values(logs).flatMap((method) => (vi.isMockFunction(method) ? method.mock.calls : []))
-    ).toLowerCase()
-    expect(logged).not.toContain(marker)
-    expect(logged).not.toContain(numericKey)
-  })
-
-  it('logs the row keys of a page that lists its meetings under another field', async () => {
-    const client: ManagedSearchMcpClient = {
-      async call() {
-        return { items: [{ meeting_uuid: IDS[0], topic: 'private' }] }
-      },
-    }
-    await withSearchDiagnostics({}, () =>
-      withSearchProviderDiagnostics({ provider: 'zoom' }, () =>
-        searchZoomMcp(client, INPUT).catch(() => undefined)
-      )
-    )
-    expect(getMockLogger('KnowledgeSearchDiagnostics').info).toHaveBeenCalledWith(
-      'Live search provider completed',
-      expect.objectContaining({
-        responseShapes: [
-          expect.objectContaining({
-            envelopeKeys: ['items'],
-            rowCount: 1,
-            rowKeys: ['meeting_uuid', 'topic'],
-          }),
-        ],
-      })
-    )
   })
 
   it('reports the provider error when it refused every asset read', async () => {

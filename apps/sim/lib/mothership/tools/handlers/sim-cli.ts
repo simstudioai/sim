@@ -1,11 +1,10 @@
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { STILL_RUNNING_EXIT_CODE } from 'sim/embed'
 import { getUserFacingErrorMessage } from '@/lib/core/errors/database-query-error'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { executeAgentCliRequest } from '@/lib/mothership/agent-cli'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { AgentCliRequest } from '@/lib/mothership/generated/agent-cli'
-import { projectToolErrorMessageForCopilot } from '@/lib/mothership/request/tools/resolved-secret-result'
 import type {
   ToolExecutionContext,
   ToolExecutionResult,
@@ -81,10 +80,7 @@ export async function executeSimCli(
   } catch (error) {
     logger.warn('CLI invocation failed', {
       lane: parsed.data.invocation.kind,
-      error: projectToolErrorMessageForCopilot(
-        toError(error).message,
-        context.resolvedSecretTraceRegistry
-      ),
+      error: getSafeErrorDiagnostics(error),
     })
     /**
      * A command's own failure is its stderr, written for the model, so it keeps its message; a

@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { recordContentUse } from '@/lib/content-use/record'
 import { observeContentOutsideModel } from '@/lib/core/application'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { executeCopilotFileUseCase } from '@/lib/mothership/application/execute-file-use-case'
 import type { ExecutionContext } from '@/lib/mothership/request/types'
 import { toAnchoredContentEdit } from '@/lib/mothership/tools/server/files/anchored-edit'
@@ -109,7 +109,7 @@ export async function loadWorkspaceFileTextForPreview(
     logger.warn('Failed to load workspace file text for preview', {
       workspaceId,
       fileId,
-      error: toError(error).message,
+      error: getSafeErrorDiagnostics(error),
     })
     return undefined
   }

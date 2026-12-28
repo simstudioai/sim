@@ -17,10 +17,13 @@ vi.mock('@/lib/mothership/application/execute-file-use-case', () => ({
   executeCopilotFileUseCase: executeFileUseCase,
   resolveCopilotWorkspaceFileReference: vi.fn(async () => undefined),
 }))
-vi.mock('@/lib/mothership/auth/file-delegation', () => ({
-  resolveCopilotFilePrincipal: () => ({ kind: 'session', userId: 'user-1' }),
-  messageForCopilotFileError: (_error: unknown, fallback: string) => fallback,
-}))
+vi.mock('@/lib/mothership/auth/file-delegation', async () => {
+  const { messageForCopilotApplicationError } = await import('@/lib/mothership/application/errors')
+  return {
+    resolveCopilotFilePrincipal: () => ({ kind: 'session', userId: 'user-1' }),
+    messageForCopilotFileError: messageForCopilotApplicationError,
+  }
+})
 vi.mock('@/lib/execution/sandbox/run-task', () => ({ runSandboxTask }))
 vi.mock('@/lib/uploads/documents/compile', () => ({
   compileDoc,

@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { omit, toRecord } from '@sim/utils/object'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import {
   MothershipStreamV1EventType,
   MothershipStreamV1ResourceOp,
@@ -95,7 +95,7 @@ export async function handleResourceSideEffects(
           removeChatResources(chatId, deleted).catch((err) => {
             logger.warn('Failed to remove chat resources after deletion', {
               chatId,
-              error: toError(err).message,
+              error: getSafeErrorDiagnostics(err),
             })
           })
 
@@ -160,7 +160,7 @@ export async function handleResourceSideEffects(
           logger.info('[file-stream-server] Emitting resource upsert events', {
             toolName,
             chatId,
-            resources: resources.map((r) => ({ type: r.type, id: r.id, title: r.title })),
+            resources: resources.map((r) => ({ type: r.type, id: r.id })),
           })
           const upserts = resources.filter(
             (resource) => !('clearViewId' in resource && resource.clearViewId === true)
@@ -168,7 +168,7 @@ export async function handleResourceSideEffects(
           persistChatResources(chatId, upserts).catch((err) => {
             logger.warn('Failed to persist chat resources', {
               chatId,
-              error: toError(err).message,
+              error: getSafeErrorDiagnostics(err),
             })
           })
 

@@ -205,7 +205,7 @@ describe('copilot tool executor fallback', () => {
     )
   })
 
-  it('projects resolved secrets before logging registered handler failures', async () => {
+  it('logs the class of a registered handler failure, never its message', async () => {
     const secret = 'mounted-secret-value'
     const registry = new ResolvedSecretTraceRegistry([
       { name: 'API_KEY', plaintext: secret, encryptedValue: 'encrypted-secret' },
@@ -232,10 +232,12 @@ describe('copilot tool executor fallback', () => {
 
     expect(toolExecutorLogger?.error).toHaveBeenCalledWith('Tool execution failed', {
       toolId: 'throwing_tool',
-      error: 'Provider reflected {{API_KEY}}',
+      error: expect.objectContaining({ name: 'OrchestrationError', code: 'validation' }),
       abortSignalAborted: false,
     })
-    expect(JSON.stringify(vi.mocked(toolExecutorLogger?.error).mock.calls)).not.toContain(secret)
+    expect(JSON.stringify(vi.mocked(toolExecutorLogger?.error).mock.calls)).not.toContain(
+      'Provider reflected'
+    )
   })
 
   it('falls back to app tool executor for dynamic sim tools', async () => {
@@ -417,7 +419,7 @@ describe('copilot tool executor fallback', () => {
     expect(params._context).toMatchObject({ userId: 'user-1', workspaceId: 'ws-1' })
   })
 
-  it('keeps a database failure out of the model and in the server log', async () => {
+  it('keeps a database failure out of the model and its query out of the server log', async () => {
     const queryText = 'Failed query: select "key" from "api_key" where "user_id" = $1'
     isKnownTool.mockReturnValue(true)
     isSimExecuted.mockReturnValue(true)
@@ -440,8 +442,9 @@ describe('copilot tool executor fallback', () => {
     expect(result).toEqual({ success: false, error: COPILOT_APPLICATION_SYSTEM_ERROR_MESSAGE })
     expect(toolExecutorLogger?.error).toHaveBeenCalledWith(
       'Tool execution failed',
-      expect.objectContaining({ error: queryText })
+      expect.objectContaining({ error: expect.objectContaining({ name: 'Error' }) })
     )
+    expect(JSON.stringify(vi.mocked(toolExecutorLogger?.error).mock.calls)).not.toContain('api_key')
   })
 
   it('refuses a Sim block tool on the integration lane, leaving it to its dedicated tool', async () => {

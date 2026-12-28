@@ -95,6 +95,30 @@ describe('Project grep corpus', () => {
     expect(result.stderr).toContain('files/notes.txt (file): text withheld without its secret')
     expect(ctx.resolvedSecretTraceRegistry.isPermanentlyIncomplete()).toBe(false)
   })
+  it('succeeds with the matches it found when another file cannot be read', async () => {
+    list.mockResolvedValue({
+      files: [
+        { id: 'file', name: 'notes.txt', folderPath: '/' },
+        { id: 'other', name: 'notes-2.txt', folderPath: '/' },
+      ],
+      nextKeys: null,
+    })
+    textRead.mockRejectedValueOnce(new Error('extraction failed'))
+    const found = await grepProjectFiles(invocation, context(), 'project')
+    expect(found.exitCode).toBe(0)
+    expect(found.stdout).toBe('files/notes-2.txt (other):2: needle')
+    expect(found.stderr).toContain('Could not read text from 1 file.')
+    expect(found.stderr).toContain('files/notes.txt (file): could not read text')
+
+    textRead.mockRejectedValueOnce(new Error('extraction failed'))
+    const missing = await grepProjectFiles(
+      { ...invocation, positionals: ['absent'] },
+      context(),
+      'project'
+    )
+    expect(missing.exitCode).toBe(1)
+    expect(missing.stderr).toContain('could not read text')
+  })
   it('stops walking the inventory once the file budget is full', async () => {
     list.mockImplementation(async ({ after }: { after?: { value: string }[] }) => ({
       files: Array.from({ length: MAX_GREP_FILES + 1 }, (_, index) => ({

@@ -30,7 +30,7 @@ const v2ChatBodySchema = z.object({
   effort: z
     .enum(['low', 'medium', 'high', 'xhigh', 'max'])
     .optional()
-    .describe('Model effort for this turn; defaults to the deployment default (high).'),
+    .describe('Model effort for this turn; defaults to the deployment default.'),
 })
 
 const v2ChatTokensSchema = z.object({

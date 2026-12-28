@@ -12,9 +12,9 @@ import { isSealed } from '@sim/security/encryption'
 import { isPrivateIp } from '@sim/security/ssrf'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import { captureOutboundScopeFallback } from '@/lib/core/network/context.server'
-import { getMcpSafeErrorDiagnostics } from '@/lib/mcp/error-diagnostics'
 import { McpOauthRedirectRequired } from '@/lib/mcp/oauth'
 import {
   createCoordinatedMcpOauthFetch,
@@ -191,7 +191,7 @@ export class McpClient {
         serverId: this.config.id,
         phase: 'transport',
         sessionIdPresent: Boolean(this.transport.sessionId),
-        error: getMcpSafeErrorDiagnostics(error),
+        error: getSafeErrorDiagnostics(error),
       }
       // Closing the session ends its streams; that is not a fault.
       if (this.closing) {
@@ -253,7 +253,10 @@ export class McpClient {
       if (options.signal?.aborted || options.isCancelled?.()) {
         this.closing = true
         await this.client.close().catch((error) => {
-          logger.warn(`Error closing cancelled connection to ${this.config.name}:`, error)
+          logger.warn('Error closing cancelled MCP connection', {
+            serverName: this.config.name,
+            error: getSafeErrorDiagnostics(error),
+          })
         })
         // The Agent is released by the shared catch below, which this throw enters.
         throw new McpConnectionError('Connection attempt cancelled', this.config.name)
@@ -290,7 +293,7 @@ export class McpClient {
       const fields = {
         ...diagnostics,
         durationMs: Date.now() - startedAt,
-        error: getMcpSafeErrorDiagnostics(error),
+        error: getSafeErrorDiagnostics(error),
         outcome: (aborted ? 'cancelled' : outcome) satisfies ConnectionOutcome,
       }
       // A caller-aborted connect is not a server fault.
@@ -319,7 +322,10 @@ export class McpClient {
     try {
       await this.client.close()
     } catch (error) {
-      logger.warn(`Error during disconnect from ${this.config.name}:`, error)
+      logger.warn('Error during MCP disconnect', {
+        serverName: this.config.name,
+        error: getSafeErrorDiagnostics(error),
+      })
     }
 
     await this.closeTransportAgent()
@@ -343,7 +349,10 @@ export class McpClient {
     try {
       await close()
     } catch (error) {
-      logger.warn(`Error closing pinned transport for ${this.config.name}:`, error)
+      logger.warn('Error closing pinned MCP transport', {
+        serverName: this.config.name,
+        error: getSafeErrorDiagnostics(error),
+      })
     }
   }
 
@@ -412,7 +421,7 @@ export class McpClient {
         pagesFetched++
 
         if (!result.tools || !Array.isArray(result.tools)) {
-          logger.warn(`Invalid tools response from server ${this.config.name}:`, result)
+          logger.warn('Invalid MCP tools response', { serverName: this.config.name })
           reachedEnd = true
           break
         }
@@ -484,7 +493,7 @@ export class McpClient {
         pagesFetched,
         toolsCollected: tools.length,
         sessionIdPresent: Boolean(this.transport.sessionId),
-        error: getMcpSafeErrorDiagnostics(error),
+        error: getSafeErrorDiagnostics(error),
       })
       if (options.requireComplete) throw error
 
@@ -545,10 +554,14 @@ export class McpClient {
         logger.debug('MCP tool call aborted by caller', {
           serverId: this.config.id,
           toolName: toolCall.name,
-          error: getMcpSafeErrorDiagnostics(error),
+          error: getSafeErrorDiagnostics(error),
         })
       } else {
-        logger.error(`Failed to call tool ${toolCall.name} on server ${this.config.name}:`, error)
+        logger.error('MCP tool call failed', {
+          serverId: this.config.id,
+          toolName: toolCall.name,
+          error: getSafeErrorDiagnostics(error),
+        })
       }
       throw error
     }
@@ -569,7 +582,10 @@ export class McpClient {
       logger.info('Ping successful', { serverName: this.config.name })
       return response
     } catch (error) {
-      logger.warn('Ping failed:', error, { serverName: this.config.name })
+      logger.warn('Ping failed', {
+        serverName: this.config.name,
+        error: getSafeErrorDiagnostics(error),
+      })
       throw error
     }
   }

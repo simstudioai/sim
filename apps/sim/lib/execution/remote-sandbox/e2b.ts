@@ -59,6 +59,7 @@ import {
   SandboxProcessOutputBudget,
   tailStreamedSandboxOutput,
 } from '@/lib/execution/remote-sandbox/output-limits'
+import { parseOutputListing } from '@/lib/execution/remote-sandbox/output-listing'
 import { resolveSandboxDirectoryEntryPath } from '@/lib/execution/remote-sandbox/paths'
 import {
   SessionCliStaleError,
@@ -330,9 +331,15 @@ async function listAllSandboxes(paginator: SandboxPaginator): Promise<SandboxInf
   return sandboxes
 }
 
-/** What a session command's launch found when it verified the deployment CLI; absent when it matched. */
+/**
+ * What a session command's launcher recorded: whether the deployment CLI it verified had changed
+ * (absent when it matched), whether it failed to create the output directory (either way it started
+ * nothing), and the output directory's listing once the command exited.
+ */
 interface SessionCommandReceipt {
   cli?: 'stale' | 'failed'
+  output?: 'failed'
+  outputs?: unknown
 }
 
 /** Settles the command; the receipt is the only proof that a refused launch started nothing. */
@@ -352,7 +359,11 @@ async function stopSessionCommand(
   if (result.exitCode !== 0 || !isRecordLike(receipt) || receipt.settled !== true) {
     throw new Error('Sandbox command namespace exit is unconfirmed')
   }
-  return receipt.cli === 'stale' || receipt.cli === 'failed' ? { cli: receipt.cli } : {}
+  return {
+    ...(receipt.cli === 'stale' || receipt.cli === 'failed' ? { cli: receipt.cli } : {}),
+    ...(receipt.output === 'failed' ? { output: receipt.output } : {}),
+    ...(receipt.outputs !== undefined ? { outputs: receipt.outputs } : {}),
+  }
 }
 
 /** Recovers the exact recorded workbench; expiry is absence, while lookup failure stays unresolved. */
@@ -458,6 +469,10 @@ class E2BSandboxHandle implements SandboxHandle {
     return this.sessionKey !== undefined
   }
 
+  get createsOutputDirectoryAtLaunch(): boolean {
+    return this.sessionKey !== undefined
+  }
+
   outlives(lifetimeMs: number, fromMs: number): boolean {
     return (
       this.sessionDeadlineAtMs !== undefined &&
@@ -513,17 +528,21 @@ class E2BSandboxHandle implements SandboxHandle {
     options: RunCommandOptions,
     operation: 'code' | 'command'
   ): Promise<SandboxCommandResult> {
-    let refusal: SessionCommandReceipt['cli']
-    const outcome = await this.runOwnedCommand(command, options, operation, (receipt) => {
-      refusal = receipt.cli
+    let receipt: SessionCommandReceipt | undefined
+    const outcome = await this.runOwnedCommand(command, options, operation, (settled) => {
+      receipt = settled
     }).then(
       (result) => ({ result }),
       (error: unknown) => ({ error })
     )
-    if (refusal === 'stale') throw new SessionCliStaleError()
-    if (refusal === 'failed') throw new SessionCliVerificationError()
+    if (receipt?.cli === 'stale') throw new SessionCliStaleError()
+    if (receipt?.cli === 'failed') throw new SessionCliVerificationError()
+    if (receipt?.output === 'failed')
+      throw new Error('Failed to create the sandbox output directory')
     if ('error' in outcome) throw outcome.error
-    return outcome.result
+    const outputListing =
+      options.outputDirectory && parseOutputListing(options.outputDirectory, receipt?.outputs)
+    return outputListing ? { ...outcome.result, outputListing } : outcome.result
   }
 
   private async runOwnedCommand(
@@ -532,6 +551,11 @@ class E2BSandboxHandle implements SandboxHandle {
     operation: 'code' | 'command',
     onReceipt: (receipt: SessionCommandReceipt) => void
   ): Promise<SandboxCommandResult> {
+    // The launcher creates the directory as the command's user, so that user's code can write
+    // into it; a root command would leave it root-owned.
+    if (options.outputDirectory && (this.sessionKey === undefined || options.rootUser)) {
+      throw new Error('Only an ordinary-user session command creates its output directory')
+    }
     if (this.sessionKey !== undefined) options.signal?.throwIfAborted()
     let commandDeadlineAtMs: number | undefined
     const outputBudget = new SandboxProcessOutputBudget(
@@ -611,7 +635,8 @@ class E2BSandboxHandle implements SandboxHandle {
                 processId,
                 prepared.command,
                 options.rootUser,
-                options.verifyCli
+                options.verifyCli,
+                options.outputDirectory
               )
             : prepared.command,
           {

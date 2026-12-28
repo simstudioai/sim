@@ -3,6 +3,7 @@ import { filterUndefined, isRecordLike } from '@sim/utils/object'
 import { z } from 'zod'
 import { searchExpertsInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
+import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import {
   expertReportingLineHint,
   ORGANIZATION_TOOL_CATALOG,
@@ -13,6 +14,7 @@ import {
   messageForCopilotKnowledgeError,
 } from '@/lib/mothership/application/execute-knowledge-use-case'
 import type { BaseServerTool, ServerToolContext } from '@/lib/mothership/tools/server/base-tool'
+import { attributeKnowledgeFailure } from '@/lib/mothership/tools/server/knowledge/failure'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 
 const logger = createLogger('SearchExpertsTool')
@@ -96,7 +98,9 @@ export const searchExpertsServerTool: BaseServerTool = {
           success: false,
           message: getValidationErrorMessage(error, 'Invalid expert search arguments'),
         }
-      logger.error('Expert search failed', { error })
+      logFailureOnce(logger, 'Expert search failed', attributeKnowledgeFailure(error), {
+        metadata: { error },
+      })
       return { success: false, message: messageForCopilotKnowledgeError(error) }
     }
   },

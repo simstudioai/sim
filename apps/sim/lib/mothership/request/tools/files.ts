@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
 import { RunFunction } from '@/lib/mothership/generated/tool-catalog-v1'
 import { CopilotOutputFileOutcome } from '@/lib/mothership/observability/trace-attribute-values'
@@ -479,11 +480,7 @@ export async function maybeWriteOutputToFile(
         logger.info('Tool output written to file', {
           toolName,
           outputCount: writtenFiles.length,
-          files: writtenFiles.map((file) => ({
-            fileId: file.id,
-            vfsPath: file.vfsPath,
-            size: file.bytes,
-          })),
+          files: writtenFiles.map((file) => ({ fileId: file.id, size: file.bytes })),
         })
 
         return {
@@ -522,8 +519,8 @@ export async function maybeWriteOutputToFile(
         )
         logger.warn('Failed to write tool output to file', {
           toolName,
-          outputPaths: outputFiles.map((file) => file.path),
-          error: projectedMessage,
+          outputCount: outputFiles.length,
+          error: getSafeErrorDiagnostics(err),
         })
         span.setAttribute(TraceAttr.CopilotOutputFileOutcome, CopilotOutputFileOutcome.Failed)
         span.addEvent(TraceEvent.CopilotOutputFileError, {

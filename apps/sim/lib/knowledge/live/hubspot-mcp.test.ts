@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { readHubSpotMcp, searchHubSpotMcp } from '@/lib/knowledge/live/hubspot-mcp'
 import type { ManagedSearchMcpClient } from '@/lib/knowledge/live/managed-mcp'
+import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
+import type { McpToolSchema } from '@/lib/mcp/types'
 
 const ACCOUNT = 12345
-const permissions = {
-  accountId: ACCOUNT,
-  toolInformation: {
-    crmObjectTypeAvailability: {
-      CONTACT: { read: 'AVAILABLE' },
-      COMPANY: { read: 'AVAILABLE' },
-      DEAL: { read: 'AVAILABLE' },
-      TICKET: { read: 'AVAILABLE' },
+const details = { accountId: ACCOUNT }
+/** `get_user_details` as HubSpot documents it now: `include` lists sections; none are required. */
+const userDetailsSchema: McpToolSchema = {
+  type: 'object',
+  properties: {
+    include: {
+      type: 'array',
+      items: { type: 'string', enum: ['USER_INFORMATION', 'TEAMS_AND_ROLES'] },
     },
   },
 }
@@ -29,30 +31,31 @@ const input = {
 }
 const fixture = (responses: Record<string, unknown>): ManagedSearchMcpClient => ({
   async call(name) {
-    if (name === 'get_user_details') return permissions
+    if (name === 'get_user_details') return details
     if (!(name in responses)) throw new Error('Unexpected HubSpot operation')
     return responses[name]
   },
 })
 
 describe('HubSpot member CRM boundary', () => {
-  it('fails closed on missing permission metadata and surfaces scope reauthorization', async () => {
-    for (const details of [
-      { accountId: ACCOUNT },
-      {
-        ...permissions,
-        toolInformation: {
-          crmObjectTypeAvailability: { CONTACT: { read: 'REQUIRES_REAUTHORIZATION' } },
-        },
+  it('identifies the account with arguments HubSpot advertises for get_user_details', async () => {
+    const validate = compileMcpToolSchema(userDetailsSchema)
+    const client: ManagedSearchMcpClient = {
+      async call(name, args) {
+        if (name === 'get_user_details') {
+          if (!validate(args)) throw new Error('Arguments rejected by the advertised schema')
+          return details
+        }
+        return page
       },
-    ]) {
-      const client: ManagedSearchMcpClient = {
-        call: async (name) => (name === 'get_user_details' ? details : page),
-      }
-      await expect(searchHubSpotMcp(client, input)).rejects.toMatchObject({
-        status: 'toolInformation' in details ? 'reconnect' : 'unavailable',
-      })
     }
+    expect((await searchHubSpotMcp(client, input)).documents).toHaveLength(1)
+  })
+  it('fails closed when HubSpot does not return the account identity', async () => {
+    const client: ManagedSearchMcpClient = {
+      call: async (name) => (name === 'get_user_details' ? { userId: 7 } : page),
+    }
+    await expect(searchHubSpotMcp(client, input)).rejects.toMatchObject({ status: 'unavailable' })
   })
   it('rejects foreign-account, wrong-kind, and attacker-origin result links instead of emitting trusted references', async () => {
     for (const template of [
@@ -108,7 +111,7 @@ describe('HubSpot member CRM boundary', () => {
   it('preserves valid collection results with explicit partial coverage when another collection fails', async () => {
     const client: ManagedSearchMcpClient = {
       async call(name, args) {
-        if (name === 'get_user_details') return permissions
+        if (name === 'get_user_details') return details
         if (name === 'search_crm_objects' && args.objectType === 'CONTACT') return page
         throw new Error('Collection unavailable')
       },
@@ -135,7 +138,7 @@ describe('HubSpot member CRM boundary', () => {
         readHubSpotMcp(fixture({ get_crm_objects: { objects: [replacement], notFound: [] } }), id)
       ).rejects.toThrow()
     const otherAccount: ManagedSearchMcpClient = {
-      call: async () => ({ ...permissions, accountId: 99999 }),
+      call: async () => ({ accountId: 99999 }),
     }
     await expect(readHubSpotMcp(otherAccount, id)).rejects.toThrow()
   })

@@ -72,7 +72,7 @@ import {
   type ModelSelection,
   PROTOCOL_VERSION,
 } from '@/lib/mothership/generated/protocol'
-import { PLAN_MODEL_SELECTION, resolveMothershipEffort } from '@/lib/mothership/model-options'
+import { resolveChatTurnModel } from '@/lib/mothership/model-options'
 import { CopilotTransport } from '@/lib/mothership/observability/trace-attribute-values'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
@@ -1009,12 +1009,11 @@ export async function handleUnifiedChatPost(req: NextRequest) {
           return createBadRequestResponse(getErrorMessage(refusal))
         }
       }
-      if (body.mode !== 'assistant')
-        body.effort = resolveMothershipEffort(
-          effortChoice ?? currentChat?.effort ?? undefined,
-          body.mode === 'plan'
-        )
-      const modelSelection = body.mode === 'plan' ? PLAN_MODEL_SELECTION : undefined
+      const { effort, modelSelection } = resolveChatTurnModel(
+        body.mode,
+        effortChoice ?? currentChat?.effort
+      )
+      if (effort) body.effort = effort
 
       let pendingStreamWaitMs = 0
       if (actualChatId) {

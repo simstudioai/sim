@@ -1,6 +1,13 @@
 import { readOpeningKey, unopenedValueDetails, writeSealingKey } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
-import { isSealed, seal, sealedKeyId, sealingKeyId, unseal } from '@sim/security/encryption'
+import {
+  isSealed,
+  isSealedFor,
+  seal,
+  sealedKeyId,
+  sealingKeyId,
+  unseal,
+} from '@sim/security/encryption'
 import { customType } from 'drizzle-orm/pg-core'
 import { sealSecretLeaves, sealSubBlocks, type SecretLeafShape } from './secret-leaves'
 
@@ -142,10 +149,7 @@ function leafSealer(key: Buffer, { keepForeignKeys = false }: { keepForeignKeys?
   return (value: unknown) => {
     if (typeof value === 'string' && isSealed(value)) {
       if (keepForeignKeys && sealedKeyId(value) !== ownKeyId) return value
-      try {
-        unseal(value, key, SEALED_JSON_CONTEXT)
-        return value
-      } catch {}
+      if (isSealedFor(value, key, SEALED_JSON_CONTEXT)) return value
     }
     return seal(JSON.stringify(value), key, SEALED_JSON_CONTEXT)
   }

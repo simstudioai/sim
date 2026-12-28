@@ -149,12 +149,17 @@ const payer = () => resolveBillingAttribution({ actorUserId: userId, workspaceId
 const chatIds: string[] = []
 const JOB_SECRETS = { secretScope: 'selected' as const, mountedSecrets: ['REPORT_TOKEN'] }
 
-async function jobChat() {
+async function jobChat(config: Record<string, unknown> | null = null) {
   const chatId = generateId()
   chatIds.push(chatId)
-  await db
-    .insert(copilotChats)
-    .values({ id: chatId, userId, workspaceId, type: 'mothership', title: 'Nightly triage' })
+  await db.insert(copilotChats).values({
+    id: chatId,
+    userId,
+    workspaceId,
+    type: 'mothership',
+    title: 'Nightly triage',
+    config,
+  })
   return chatId
 }
 
@@ -283,7 +288,7 @@ describe('an unattended turn with no browser attached', () => {
   })
 
   it('survives three Sim process deaths mid-run, finishing once as the same unattended run', async () => {
-    const chatId = await jobChat()
+    const chatId = await jobChat({ effort: 'xhigh' })
     const occurrenceId = generateId()
     const parts = ['Checked the queue. ', 'Two items triaged. ', 'One escalated. ', 'Done.']
     worker.legs.set(occurrenceId, [
@@ -348,6 +353,8 @@ describe('an unattended turn with no browser attached', () => {
       parts[0].length + parts[1].length + parts[2].length,
     ])
     expect(legs.every((leg) => leg.body.origin === 'job' && leg.body.chatId === chatId)).toBe(true)
+    /** Every leg, the recovered ones included, sends the chat's effort pick. */
+    expect(legs.map((leg) => leg.body.effort)).toEqual(['xhigh', 'xhigh', 'xhigh', 'xhigh'])
     expect(worker.requests.filter((r) => r.path === '/api/streams/explicit-abort')).toHaveLength(0)
 
     /** Every leg ran as it was admitted: nobody to prompt, and only the job's mounted secrets. */
@@ -380,6 +387,42 @@ describe('an unattended turn with no browser attached', () => {
     expect(await start()).toBe('duplicate')
     expect(legsFor(occurrenceId)).toHaveLength(4)
   }, 120_000)
+
+  it.each([
+    { pick: 'xhigh', sent: 'xhigh' },
+    { pick: undefined, sent: 'medium' },
+  ])("sends the chat's next typed-turn effort ($sent) and stores it", async ({ pick, sent }) => {
+    const chatId = await jobChat(pick ? { effort: pick } : null)
+    const occurrenceId = generateId()
+    worker.legs.set(occurrenceId, [{ text: 'Done.', end: true }])
+    expect(
+      await startUnattendedTurn({
+        userId,
+        workspaceId,
+        chatId,
+        messageId: occurrenceId,
+        message: 'Triage the overnight queue.',
+        origin: 'job',
+        billingAttribution: await payer(),
+        secretAuthority: {
+          secretMountPolicy: JOB_SECRETS,
+          secretActorUserId: userId,
+          userIsActing: true,
+        },
+      })
+    ).toBe('started')
+    await waitFor(
+      async () => (await storedRun(occurrenceId))?.status === 'complete',
+      'the run to complete'
+    )
+
+    expect(legsFor(occurrenceId).map((leg) => [leg.body.mode, leg.body.effort])).toEqual([
+      ['agent', sent],
+    ])
+    expect(legsFor(occurrenceId)[0].body).not.toHaveProperty('modelSelection')
+    const recovery = toRecord(toRecord((await storedRun(occurrenceId)).requestContext).recovery)
+    expect(toRecord(recovery.request).effort).toBe(sent)
+  })
 
   it('answers busy, admitting nothing, while another turn holds the chat', async () => {
     const chatId = await jobChat()

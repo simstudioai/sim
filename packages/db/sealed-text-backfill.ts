@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { isSealed, seal, sealedKeyId, sealingKeyId, unseal } from '@sim/security/encryption'
+import { isSealedFor, seal, sealedKeyId, sealingKeyId } from '@sim/security/encryption'
 import { getPostgresCancellationReason, isPostgresBatchTimeout } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import type { Sql } from 'postgres'
@@ -88,15 +88,8 @@ export async function backfillSealedTextColumn(
    * that does not open here (sealed for another column, or merely shaped like one) is sealed as the
    * plaintext it is, so the shape alone never lets a value through.
    */
-  const sealStored = (stored: string) => {
-    if (isSealed(stored)) {
-      try {
-        unseal(stored, key, target.context)
-        return stored
-      } catch {}
-    }
-    return seal(stored, key, target.context)
-  }
+  const sealStored = (stored: string) =>
+    isSealedFor(stored, key, target.context) ? stored : seal(stored, key, target.context)
   const result: SealedTextBackfillResult = {
     scanned: 0,
     pending: 0,

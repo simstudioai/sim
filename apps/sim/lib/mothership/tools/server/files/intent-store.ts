@@ -1,8 +1,8 @@
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import type Redis from 'ioredis'
 import { getRedisClient } from '@/lib/core/config/redis'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace/file-manager'
 
 export type PendingFileIntent = {
@@ -94,7 +94,7 @@ async function withRedisRetry<T>(
         operation,
         workspaceId,
         attempt: attempt + 1,
-        error: toError(error).message,
+        error: getSafeErrorDiagnostics(error),
       })
     }
   }
@@ -113,7 +113,7 @@ function parseIntent(raw: string | null | undefined): PendingFileIntent | undefi
     return isStale(parsed) ? undefined : parsed
   } catch (error) {
     logger.warn('Failed to parse file intent', {
-      error: toError(error).message,
+      error: getSafeErrorDiagnostics(error),
     })
     return undefined
   }

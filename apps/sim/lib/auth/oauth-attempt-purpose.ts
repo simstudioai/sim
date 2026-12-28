@@ -74,23 +74,25 @@ export function oauthAttemptPurposePlugin() {
           matcher: ({ path }) => path !== undefined && PURPOSE_BY_CALLBACK_PATH.has(path),
           handler: createAuthMiddleware(async (ctx) => {
             const stateId: unknown = ctx.query?.state
-            /** Better Auth refuses a callback without state itself. */
+            // Better Auth refuses a callback without state itself.
             if (typeof stateId !== 'string' || !stateId) return
             const record = await ctx.context.internalAdapter.findVerificationValue(stateId)
-            /** Expired, already used or never issued: also Better Auth's own refusal. */
+            // Expired, already used or never issued: also Better Auth's own refusal.
             if (!record) return
 
             const state = parseOAuthState(record.value)
             const expected = PURPOSE_BY_CALLBACK_PATH.get(ctx.path)
-            /** Only sign-in providers finish here; a connected app has its own callback. */
+            // Only sign-in providers finish here; a connected app has its own callback.
             const isServedHere =
               ctx.path !== '/callback/:id' || isSignInProviderAllowed(ctx.params?.id)
             if (state?.purpose === expected && isServedHere) return
 
+            const providerId = ctx.params?.providerId ?? ctx.params?.id
+
             logger.warn('Refused an OAuth callback that does not match how its attempt started', {
               expected,
               recorded: state?.purpose,
-              providerId: ctx.params?.providerId ?? ctx.params?.id,
+              providerId,
             })
             const errorURL =
               typeof state?.errorURL === 'string'
@@ -99,7 +101,7 @@ export function oauthAttemptPurposePlugin() {
             const location = `${errorURL}${errorURL.includes('?') ? '&' : '?'}error=${REFUSED_ERROR_CODE}`
             await recordAuthenticationAudit({
               path: ctx.path,
-              providerId: ctx.params?.providerId ?? ctx.params?.id,
+              providerId,
               redirectLocation: location,
               request: ctx.request,
             })

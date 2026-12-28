@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import { previewDrive, readDrive, searchDrive } from '@/lib/knowledge/live/google'
+import type { NativeClient } from '@/lib/knowledge/live/types'
+
+const DOC = {
+  id: 'doc',
+  name: 'Launch plan',
+  mimeType: 'application/vnd.google-apps.document',
+  webViewLink: 'https://docs.google.com/document/d/doc/edit',
+}
+/** What Drive's own `cannotExportFile` refusal of the same export becomes (`http.test.ts`). */
+const OWNER_DISABLED_DOWNLOADS = {
+  status: 'unavailable',
+  message: 'The file owner has disabled downloading for viewers. Open the source.',
+  diagnosticCode: 'provider_policy',
+}
+
+/** A Drive API whose files are `file`, recording each content request it serves. */
+function driveApi(file: Record<string, unknown>) {
+  const contentRequests: string[] = []
+  const api: NativeClient = {
+    async json(path) {
+      if (path.endsWith('/comments')) return { comments: [] }
+      if (path === '/drive/v3/files') return { files: [file] }
+      return file
+    },
+    async text(path) {
+      contentRequests.push(path)
+      return 'Exported text'
+    },
+    async bytes(path) {
+      contentRequests.push(path)
+      return Buffer.from('')
+    },
+  }
+  return { api, contentRequests }
+}
+
+async function previewOf(file: Record<string, unknown>) {
+  const { api, contentRequests } = driveApi(file)
+  const [document] = (await searchDrive(api, { query: 'launch', limit: 5, scopes: [] })).documents
+  return { preview: await previewDrive(api, document), contentRequests }
+}
+
+describe('Drive files whose download Drive blocks for this account', () => {
+  it.each([
+    ['a Doc export', DOC],
+    ['a text file download', { ...DOC, name: 'notes.txt', mimeType: 'text/plain' }],
+  ])('refuses %s the way Drive would, without requesting it', async (_, file) => {
+    const { api, contentRequests } = driveApi({ ...file, capabilities: { canDownload: false } })
+    await expect(readDrive(api, 'doc')).rejects.toMatchObject(OWNER_DISABLED_DOWNLOADS)
+    expect(contentRequests).toEqual([])
+  })
+
+  it('reads a file whose metadata omits the capability, as before', async () => {
+    const { api, contentRequests } = driveApi(DOC)
+    expect((await readDrive(api, 'doc')).content).toContain('Exported text')
+    expect(contentRequests).toEqual(['/drive/v3/files/doc/export'])
+  })
+
+  it('leaves the search preview empty without exporting', async () => {
+    const { preview, contentRequests } = await previewOf({
+      ...DOC,
+      capabilities: { canDownload: false },
+    })
+    expect(preview).toBeUndefined()
+    expect(contentRequests).toEqual([])
+  })
+
+  it.each([
+    ['omits the capability', DOC],
+    ['allows the download', { ...DOC, capabilities: { canDownload: true } }],
+  ])('previews a result whose metadata %s, as before', async (_, file) => {
+    const { preview, contentRequests } = await previewOf(file)
+    expect(preview).toBe('Exported text')
+    expect(contentRequests).toEqual(['/drive/v3/files/doc/export'])
+  })
+})

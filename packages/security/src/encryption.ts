@@ -193,6 +193,20 @@ export function unseal(value: string, key: Buffer, context: string): string {
 }
 
 /**
+ * Whether `value` is an envelope that opens under `key` for `context`. A string with only an
+ * envelope's shape (typed by someone, or sealed for another context or key) is not.
+ */
+export function isSealedFor(value: string, key: Buffer, context: string): boolean {
+  if (!isSealed(value)) return false
+  try {
+    unseal(value, key, context)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
  * A keyed digest of `data` (HMAC-SHA256, hex) under a key derived from `key` for `purpose`. Use it
  * where a stored hash covers values that may hold secrets: an unkeyed hash of a short secret can
  * be brute-forced offline by anyone who reads the database, a keyed one cannot without the key.

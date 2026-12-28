@@ -28,9 +28,11 @@ const REFRESH_TIMEOUT_MS = 10 * 1000
  *
  * `invalid_grant` means the server no longer honours the refresh token — it
  * was revoked from Settings → General → Authorized apps, expired, or was already rotated
- * by a process this one could not see — and the remedy is logout followed by a
- * new login, so it exits as `AUTH_REQUIRED` (13). Any other failure, such as an
- * unreachable server, keeps its own error.
+ * by a process this one could not see — and the remedy is a new login, so it
+ * exits as `AUTH_REQUIRED` (13). The rejected login is removed
+ * from the profile, as `sim logout` would, so later commands stop at "not logged
+ * in" locally instead of presenting the dead token again. Any other failure,
+ * such as an unreachable server, keeps its own error and the stored login.
  */
 export async function refreshStoredOAuth(
   profile: Pick<ResolvedProfile, 'name' | 'endpoint' | 'authProfile'>,
@@ -64,8 +66,13 @@ export async function refreshStoredOAuth(
       }
     } catch (error) {
       if (error instanceof OAuthTokenError && error.oauthError === 'invalid_grant') {
+        // The request can outlast a stale lock that another process reclaimed and wrote a new
+        // login under, so only the login this request presented is cleared.
+        const latest = readStoredOAuth(readCredentialsProfile(profile.authProfile))
+        if (latest?.loginId === current.loginId && latest.refreshToken === current.refreshToken)
+          writeCredentialsProfile(profile.authProfile, null)
         throw new SimApiError(
-          `Your Sim login expired, was revoked, or detected refresh-token reuse. Run sim logout --profile ${profile.authProfile}, then sim login --profile ${profile.authProfile}.`,
+          `Your Sim login expired, was revoked, or detected refresh-token reuse. Run sim login --profile ${profile.authProfile}.`,
           401,
           AUTH_REQUIRED_CODE,
           undefined,

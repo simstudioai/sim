@@ -164,7 +164,7 @@ export async function authorizeSelectorCredential(input: {
       credentialId: suppliedId,
       ...(input.scope.kind === 'workflow' ? { workflowId: input.scope.workflowId } : {}),
       ...(input.scope.kind === 'workspace' ? { workspaceId: input.workspaceId } : {}),
-      viaChat: isCopilotPrincipal(input.principal),
+      direct: isCopilotPrincipal(input.principal),
     }
   )
   if (!access.ok || access.workspaceId !== input.workspaceId) {

@@ -10,6 +10,7 @@ import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/a
 import { resolveOwnedWorkspaceChatContext } from '@/lib/mothership/chat/application/context'
 import { appendCopilotChatMessages } from '@/lib/mothership/chat/messages-store'
 import { buildPersistedUserMessage } from '@/lib/mothership/chat/persisted-message'
+import { type MothershipEffort, resolveMothershipEffort } from '@/lib/mothership/model-options'
 import {
   persistedStreamRecoveryConfig,
   type StreamRecoveryConfigInput,
@@ -31,7 +32,13 @@ interface AdmitUnattendedTurnInput {
 }
 
 type UnattendedAdmission =
-  { kind: 'admitted'; run: Awaited<ReturnType<typeof insertRunSegment>> } | { kind: 'duplicate' }
+  | {
+      kind: 'admitted'
+      run: Awaited<ReturnType<typeof insertRunSegment>>
+      /** The chat's effort, admitted into the recovery request; the first leg sends it too. */
+      effort: MothershipEffort
+    }
+  | { kind: 'duplicate' }
 
 /**
  * Admits a turn nobody is watching (a scheduled job's occurrence) as a durable chat turn: the
@@ -78,7 +85,12 @@ export const admitUnattendedTurn = defineAuthorizedChatUseCase({
   },
   async execute({ context, input }): Promise<UnattendedAdmission> {
     const { userId, workspaceId, chatId } = context
-    const recovery = persistedStreamRecoveryConfig(input.recovery)
+    // The effort the chat's next typed turn would send, so the job reuses the chat's prompt cache.
+    const effort = resolveMothershipEffort(context.effort)
+    const recovery = persistedStreamRecoveryConfig({
+      ...input.recovery,
+      request: { ...input.recovery.request, effort },
+    })
     const request = recovery.request
     if (
       recovery.kind !== 'unattended_stream' ||
@@ -127,7 +139,7 @@ export const admitUnattendedTurn = defineAuthorizedChatUseCase({
           secretAuthority: input.secretAuthority,
         },
       })
-      return { kind: 'admitted', run } as const
+      return { kind: 'admitted', run, effort } as const
     })
   },
 })

@@ -84,7 +84,7 @@ export async function listCredentialsVisibleTo(
     workspaceId,
     userId: requirePrincipalSubjectUserId(principal),
     workspaceAccess,
-    viaChat: isCopilotPrincipal(principal),
+    direct: isCopilotPrincipal(principal),
     types,
     providerId: query.providerId,
     ...(query.ids ? { ids: query.ids } : {}),

@@ -68,26 +68,15 @@ function isCrmKind(value: string): value is CrmKind {
   return Object.hasOwn(CRM_TYPES, value)
 }
 
-async function permissions(client: ManagedSearchMcpClient) {
-  const response = toRecord(
-    await client.call('get_user_details', { include: ['TOOL_INFORMATION'] })
-  )
-  const accountId = identifier(response.accountId)
-  const availability = toRecord(response.toolInformation).crmObjectTypeAvailability
-  if (!accountId || !isRecordLike(availability))
-    fail('HubSpot did not return account identity and CRM read permissions.')
-  return { accountId, availability }
-}
-
-function requireRead(availability: Record<string, unknown>, kind: CrmKind) {
-  const status = toRecord(availability[CRM_TYPES[kind].api]).read
-  if (status === 'AVAILABLE') return
-  throw new NativeSearchError(
-    status === 'REQUIRES_REAUTHORIZATION' ? 'reconnect' : 'unavailable',
-    status === 'REQUIRES_REAUTHORIZATION'
-      ? `Reconnect HubSpot and allow read access to ${kind}.`
-      : `Your HubSpot account does not currently allow reading ${kind}.`
-  )
+/**
+ * The connected account, from `get_user_details` with its default sections. HubSpot's tools act as
+ * that user and apply their HubSpot permissions to every search and read, so Sim does not
+ * pre-check object access.
+ */
+async function accountOf(client: ManagedSearchMcpClient): Promise<string> {
+  const accountId = identifier(toRecord(await client.call('get_user_details', {})).accountId)
+  if (!accountId) fail('HubSpot did not return the account identity.')
+  return accountId
 }
 
 /** URLs are citations only. The account, type, and record must match independently verified identity. */
@@ -171,7 +160,7 @@ function recordDocument(
   }
 }
 
-/** Each collection uses its documented searchable properties and the member's current CRM permissions. */
+/** Each collection uses its documented searchable properties; HubSpot applies the member's permissions. */
 export async function searchHubSpotMcp(
   client: ManagedSearchMcpClient,
   input: NativeSearchInput
@@ -203,9 +192,8 @@ export async function searchHubSpotMcp(
   const bounds = nativeDateBounds(input)
   if (bounds.start && bounds.end && Date.parse(bounds.start) >= Date.parse(bounds.end))
     return { documents: [] }
-  const { accountId, availability } = await permissions(client)
+  const accountId = await accountOf(client)
   const searchKind = async (kind: CrmKind): Promise<NativePage> => {
-    requireRead(availability, kind)
     const type = CRM_TYPES[kind]
     const filters = [
       ...(bounds.start
@@ -293,10 +281,8 @@ export async function readHubSpotMcp(
     !identifier(id)
   )
     fail('HubSpot requires a record reference returned by search.')
-  const current = await permissions(client)
-  if (current.accountId !== accountId)
+  if ((await accountOf(client)) !== accountId)
     fail('The HubSpot account changed. Search again before reading this record.')
-  requireRead(current.availability, kind)
   const response = toRecord(
     await client.call('get_crm_objects', {
       objectType: CRM_TYPES[kind].api,

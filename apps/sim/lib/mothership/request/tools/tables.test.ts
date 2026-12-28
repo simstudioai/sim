@@ -162,7 +162,7 @@ describe('automatic Copilot tool-output table persistence', () => {
       success: false,
       error: 'Failed to write to table: Table operation failed',
     })
-    expect(JSON.stringify(tableLogger?.warn.mock.calls)).toContain('Table operation failed')
+    expect(JSON.stringify(tableLogger?.warn.mock.calls)).not.toContain('database duplicate')
     expect(JSON.stringify(tableLogger?.warn.mock.calls)).not.toContain('secret-value')
     expect(JSON.stringify(mocks.spanAddEvent.mock.calls)).toContain('Table operation failed')
     expect(JSON.stringify(mocks.spanAddEvent.mock.calls)).not.toContain('secret-value')

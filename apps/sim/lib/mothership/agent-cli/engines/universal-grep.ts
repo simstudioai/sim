@@ -1,3 +1,4 @@
+import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
 import { escapeRegExp } from '@sim/utils/string'
@@ -5,6 +6,7 @@ import type { ReadFileTextResponse } from 'sim/embed'
 import { listCatalogTools } from '@/lib/catalog/application/list-tools'
 import { readBlockCatalog } from '@/lib/catalog/application/read-block-catalog'
 import { recordContentUse } from '@/lib/content-use/record'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { compileLinearRegex, isPlainText, literalRegex } from '@/lib/core/security/linear-regex'
 import { enginePrincipal } from '@/lib/mothership/agent-cli/engine-principal'
 import { CONTENT_SCAN_QUERY_PARAM } from '@/lib/mothership/agent-cli/file-read-transport'
@@ -62,11 +64,19 @@ const SCAN_YIELD_INTERVAL_MS = 10
 const PREFIX_SELECTOR = /^\w+:/
 const PLATFORM_SCOPES: ReadonlySet<Scope> = new Set<Scope>(['blocks', 'tools'])
 
+const logger = createLogger('AgentCliGrep')
+
 /**
- * Notes content a search did not cover. `options.bounded` marks a deliberate search bound (a file or
- * listing cap) rather than a failed read: everything searched was read, so its matches stand.
+ * Notes content a search did not cover. `options.readError` marks a file whose text could not be
+ * read: the search counts those files for the model and logs each failure's class, never its text.
  */
-type ReportIncomplete = (message: string, options?: { bounded: true }) => void
+type ReportIncomplete = (message: string, options?: { readError: unknown }) => void
+
+/** A read failure's class, status, and code: enough to diagnose it, with no file content. */
+function readFailureClass(error: unknown): string {
+  const { name, status, code } = getSafeErrorDiagnostics(error)
+  return [name, status, code].filter((part) => part !== undefined).join(':')
+}
 
 interface GrepRuntime extends AgentCliRuntime {
   reportIncomplete: ReportIncomplete
@@ -166,9 +176,7 @@ async function listAll(runtime: GrepRuntime, path: string): Promise<Record<strin
     if (!page.nextCursor) return out
     cursor = page.nextCursor
   }
-  runtime.reportIncomplete(grepListingStoppedMessage(path.slice('/api/v2/'.length)), {
-    bounded: true,
-  })
+  runtime.reportIncomplete(grepListingStoppedMessage(path.slice('/api/v2/'.length)))
   return out
 }
 
@@ -272,8 +280,7 @@ const INDEXERS: Record<Scope, (runtime: GrepRuntime) => Promise<IndexEntry[]>> =
           }),
         runtime.signal
       )
-      if (page.hasMore)
-        runtime.reportIncomplete('tools: catalog exceeds the search limit.', { bounded: true })
+      if (page.hasMore) runtime.reportIncomplete('tools: catalog exceeds the search limit.')
       return page.entries.map((t) => entry(t.id, t.id, t))
     }
     return (await listAll(runtime, '/api/v2/tools')).map((t) =>
@@ -379,10 +386,11 @@ const FETCHERS: Record<
         text: response.data.text,
         usedFileIds: response.data.usedFileIds,
       }
-    } catch {
+    } catch (error) {
       runtime.signal?.throwIfAborted()
       runtime.reportIncomplete(
-        `files/${item.label} (${item.id}): could not read text; use files read to inspect the error.`
+        `files/${item.label} (${item.id}): could not read text; use files read to inspect the error.`,
+        { readError: error }
       )
       return { scope: 'files', id: item.id, label: item.label, text: null }
     }
@@ -432,8 +440,7 @@ async function fetchAll(
   }
   if (readable.length > MAX_GREP_FILES) {
     runtime.reportIncomplete(
-      `files: searched the first ${MAX_GREP_FILES} of ${readable.length} selected files; narrow with --in files/<name-or-id>.`,
-      { bounded: true }
+      `files: searched the first ${MAX_GREP_FILES} of ${readable.length} selected files; narrow with --in files/<name-or-id>.`
     )
   }
   const read = await mapConcurrent(
@@ -676,29 +683,42 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
   const matches = compilePattern(pattern, ignoreCase)
   const issues: string[] = []
   let issueCount = 0
-  let failedReads = false
+  const readFailures = new Map<string, number>()
   const reportIncomplete: ReportIncomplete = (message, options) => {
     issueCount++
-    if (!options?.bounded) failedReads = true
+    if (options) {
+      const failure = readFailureClass(options.readError)
+      readFailures.set(failure, (readFailures.get(failure) ?? 0) + 1)
+    }
     if (issues.length < 10) issues.push(clip(message))
   }
   const candidates = await source.materialize(searched, nameFilter, reportIncomplete)
   source.signal?.throwIfAborted()
+  const unreadableCount = [...readFailures.values()].reduce((sum, count) => sum + count, 0)
+  if (unreadableCount > 0) {
+    logger.warn('Grep could not read file text', {
+      unreadableCount,
+      failures: Object.fromEntries(readFailures),
+    })
+  }
   const nonTextCount = candidates.filter((candidate) => candidate.nonText).length
   /**
-   * Fails a search that could not read something, and an incomplete one that found nothing or
-   * counted (its count is only a lower bound). Matches listed under a search bound alone are
-   * real, so they succeed with the bound on stderr.
+   * Listed matches are real whatever else went unread, so a search that found one succeeds with
+   * the gaps on stderr. An incomplete search fails when it found nothing, or when it counted:
+   * its count is only a lower bound.
    */
   const finish = (stdout: string, total: number) => {
     const skipped = nonTextCount
       ? `Skipped ${nonTextCount} file${nonTextCount === 1 ? '' : 's'} with no searchable text (images, media, archives, and other binary formats).`
       : ''
+    const unreadable = unreadableCount
+      ? `\nCould not read text from ${unreadableCount} file${unreadableCount === 1 ? '' : 's'}.`
+      : ''
     const incomplete =
       issueCount &&
-      `Search incomplete (${issueCount} issue${issueCount === 1 ? '' : 's'}); matches and counts cover only the content read.\n${issues.join('\n')}${issueCount > issues.length ? `\n${issueCount - issues.length} further issues omitted.` : ''}`
+      `Search incomplete (${issueCount} issue${issueCount === 1 ? '' : 's'}); matches and counts cover only the content read.${unreadable}\n${issues.join('\n')}${issueCount > issues.length ? `\n${issueCount - issues.length} further issues omitted.` : ''}`
     return {
-      exitCode: failedReads || (issueCount && (countOnly || total === 0)) ? 1 : 0,
+      exitCode: issueCount && (countOnly || total === 0) ? 1 : 0,
       stdout,
       stderr: [incomplete, skipped].filter(Boolean).join('\n'),
     }

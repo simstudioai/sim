@@ -7,8 +7,8 @@ import {
   sameResourceScope,
 } from '@/lib/core/resource-scope'
 import {
-  canChatUseCredential,
   canUseCredential,
+  canUseCredentialDirectly,
   getCredentialActorContext,
 } from '@/lib/credentials/access'
 import { authorizeOrganizationCredentialUse } from '@/lib/credentials/application/organization-credentials'
@@ -33,7 +33,7 @@ export async function requireConnectorCredential(input: {
   }
 
   const access = await getCredentialActorContext(input.credentialId, input.actingUserId)
-  const canUse = isCopilotPrincipal(input.principal) ? canChatUseCredential : canUseCredential
+  const canUse = isCopilotPrincipal(input.principal) ? canUseCredentialDirectly : canUseCredential
   if (
     !access.credential ||
     !sameResourceScope(resourceScopeFromOwner(access.credential), input.scope) ||

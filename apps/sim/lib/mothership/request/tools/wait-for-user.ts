@@ -1,7 +1,7 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
+import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import {
   ASYNC_TOOL_CONFIRMATION_STATUS,
   type AsyncTerminalCompletionSnapshot,
@@ -95,7 +95,7 @@ function announceWaiting(
   } catch (error) {
     logger.warn('Could not announce the wait for the user', {
       chatId,
-      error: getErrorMessage(error),
+      error: getSafeErrorDiagnostics(error),
     })
   }
 }

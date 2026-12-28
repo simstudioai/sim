@@ -13,11 +13,22 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CodeLanguage } from '@/lib/execution/languages'
-import { SANDBOX_OUTPUT_DIR_SENTINEL } from '@/lib/execution/remote-sandbox/paths'
+import {
+  MAX_SANDBOX_OUTPUT_BYTES,
+  MAX_SANDBOX_OUTPUT_FILES,
+  SandboxOutputDepthError,
+  SandboxOutputFileCountError,
+  SandboxOutputLimitError,
+} from '@/lib/execution/remote-sandbox/output-limits'
+import {
+  SANDBOX_OUTPUT_DIR_MAX_DEPTH,
+  SANDBOX_OUTPUT_DIR_SENTINEL,
+} from '@/lib/execution/remote-sandbox/paths'
 import { SessionCliStaleError } from '@/lib/execution/remote-sandbox/session-cli'
 import type {
   SandboxCodeResult,
   SandboxCommandResult,
+  SandboxDirectoryEntry,
   SandboxHandle,
   SandboxProvider,
   SandboxSessionRequest,
@@ -1398,6 +1409,117 @@ describe('scratch provenance at the actual code boundary', () => {
         () => executeInSandbox({ ...CODE_REQUEST, session: { key: 'history' } })
       )
       expect(initializeSessionFileProvenance).not.toHaveBeenCalled()
+    }
+  )
+})
+
+describe('output directory a session launch creates and reports', () => {
+  const OUTPUT_DIR = '/tmp/sim/outputs/call-launch'
+
+  function file(relativePath: string, size: number): SandboxDirectoryEntry {
+    return { path: `${OUTPUT_DIR}/${relativePath}`, relativePath, kind: 'file', size }
+  }
+
+  /** A session handle whose launch reports `listing` (or nothing) for the requested directory. */
+  function launchListingSandbox(id: string, listing: SandboxDirectoryEntry[] | undefined) {
+    const { handle: base } = fakeSandbox(id)
+    const writes: string[] = []
+    const listed: string[] = []
+    const outputDirectories: Array<string | undefined> = []
+    const reported = listing ? { outputListing: listing } : {}
+    const handle: SandboxHandle = {
+      ...base,
+      createsOutputDirectoryAtLaunch: true,
+      async writeFile(path) {
+        writes.push(path)
+      },
+      async listFiles(directory) {
+        listed.push(directory)
+        return []
+      },
+      async readFileWithLimit(_path, options) {
+        return { content: '', byteLength: Math.min(options.maxBytes, 1) }
+      },
+      async runCode(_code, options) {
+        outputDirectories.push(options.outputDirectory)
+        return { text: `${SIM_RESULT_PREFIX}true`, stdout: '', stderr: '', ...reported }
+      },
+      async runCommand(_command, options) {
+        outputDirectories.push(options.outputDirectory)
+        return { stdout: '', stderr: '', exitCode: 0, ...reported }
+      },
+    }
+    mockFindSessionSandbox.mockResolvedValue(handle)
+    return { writes, listed, outputDirectories }
+  }
+
+  const run = (kind: 'code' | 'shell', key: string) =>
+    kind === 'code'
+      ? executeInSandbox({ ...CODE_REQUEST, session: { key }, outputSandboxDir: OUTPUT_DIR })
+      : executeShellInSandbox({
+          code: 'export',
+          envs: {},
+          timeoutMs: 30_000,
+          session: { key },
+          outputSandboxDir: OUTPUT_DIR,
+        })
+
+  it.each(['code', 'shell'] as const)(
+    'makes no sentinel write or listing request for a %s run that wrote nothing',
+    async (kind) => {
+      const sandbox = launchListingSandbox(`launch-empty-${kind}`, [])
+      const result = await run(kind, `launch-empty-${kind}`)
+      expect(result.error).toBeUndefined()
+      expect(result.collectedFiles).toBeUndefined()
+      expect(sandbox.outputDirectories).toEqual([OUTPUT_DIR])
+      expect(sandbox.writes).toEqual([])
+      expect(sandbox.listed).toEqual([])
+    }
+  )
+
+  it.each(['code', 'shell'] as const)(
+    'lists the directory itself when a %s launch reported no listing',
+    async (kind) => {
+      const sandbox = launchListingSandbox(`launch-missing-${kind}`, undefined)
+      await run(kind, `launch-missing-${kind}`)
+      expect(sandbox.listed).toEqual([OUTPUT_DIR])
+    }
+  )
+
+  it('harvests the files the launch reported', async () => {
+    const sandbox = launchListingSandbox('launch-files', [file('b.csv', 1), file('a.csv', 1)])
+    const result = await run('code', 'launch-files')
+    expect(result.collectedFiles?.map((collected) => collected.relativePath)).toEqual([
+      'a.csv',
+      'b.csv',
+    ])
+    expect(sandbox.listed).toEqual([])
+  })
+
+  it.each([
+    [
+      'too many files',
+      Array.from({ length: MAX_SANDBOX_OUTPUT_FILES + 1 }, (_, i) => file(`f${i}.txt`, 1)),
+      SandboxOutputFileCountError,
+    ],
+    ['an oversized file', [file('big.bin', MAX_SANDBOX_OUTPUT_BYTES + 1)], SandboxOutputLimitError],
+    [
+      'a directory at the traversal limit',
+      [
+        {
+          path: `${OUTPUT_DIR}/${'d/'.repeat(SANDBOX_OUTPUT_DIR_MAX_DEPTH - 1)}d`,
+          relativePath: `${'d/'.repeat(SANDBOX_OUTPUT_DIR_MAX_DEPTH - 1)}d`,
+          kind: 'directory' as const,
+          size: 0,
+        },
+      ],
+      SandboxOutputDepthError,
+    ],
+  ])(
+    'refuses a reported listing with %s, as it refuses a provider listing',
+    async (_case, listing, error) => {
+      launchListingSandbox(`launch-refused-${error.name}`, listing)
+      await expect(run('code', `launch-refused-${error.name}`)).rejects.toBeInstanceOf(error)
     }
   )
 })
