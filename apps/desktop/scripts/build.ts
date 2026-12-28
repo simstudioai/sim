@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { cpSync, readFileSync, rmSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { createLogger } from '@sim/logger'
 import { build, type BuildOptions } from 'esbuild'
 import postcss from 'postcss'
@@ -85,9 +85,9 @@ const renderer: BuildOptions = {
   target: 'chrome146',
   minify: true,
   tsconfig: 'tsconfig.json',
-  external: ['*.woff2'],
   define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}' },
-  loader: { '.module.css': 'local-css' },
+  loader: { '.module.css': 'local-css', '.woff2': 'file' },
+  assetNames: '[name]',
   plugins: [
     {
       name: 'desktop-tailwind',
@@ -98,10 +98,7 @@ const renderer: BuildOptions = {
             from: path,
           })
           return {
-            contents: result.css.replace(
-              /url\(["']?\.\/assets\/(geist(?:-mono)?)-variable\.woff2["']?\)/g,
-              'url(./$1.woff2)'
-            ),
+            contents: result.css,
             loader: path.endsWith('.module.css') ? 'local-css' : 'css',
             resolveDir: dirname(path),
             watchFiles: result.messages.flatMap((message) =>
@@ -118,10 +115,6 @@ async function run(): Promise<void> {
   execFileSync(process.execPath, ['run', 'scripts/build-native.ts', '--computer-use'], {
     stdio: 'inherit',
   })
-  mkdirSync('dist/renderer', { recursive: true })
-  for (const font of ['geist.woff2', 'geist-mono.woff2']) {
-    cpSync(resolve('../../packages/emcn/src/fonts', font), join('dist/renderer', font))
-  }
   if (watch) {
     const { context } = await import('esbuild')
     const rendererCtx = await context(renderer)

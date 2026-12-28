@@ -10,14 +10,14 @@
 
 @font-face {
   font-family: "Sim Auth Geist";
-  src: url("./assets/geist-variable.woff2") format("woff2");
+  src: url("../../emcn/src/fonts/geist.woff2") format("woff2");
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
 }
 @font-face {
   font-family: "Sim Auth Geist Mono";
-  src: url("./assets/geist-mono-variable.woff2") format("woff2");
+  src: url("../../emcn/src/fonts/geist-mono.woff2") format("woff2");
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;

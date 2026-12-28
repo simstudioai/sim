@@ -27,7 +27,7 @@ export {
  * (glyph). This explicit re-export resolves the ambiguity to the COMPONENT —
  * always import the icon from `@sim/emcn/icons`. Rendering the
  * component as an icon paints an empty `w-full` table that squeezes its
- * siblings (shipped as the tables-header "T…" flicker).
+ * siblings.
  */
 export {
   Table,

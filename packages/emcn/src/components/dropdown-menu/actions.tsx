@@ -60,7 +60,10 @@ interface MenuActionBase {
   /** Moved last, behind one rule, and tinted red on hover. */
   destructive?: boolean
   disabled?: boolean
-  /** Why it's disabled: a tooltip, and part of the accessible name (Radix skips disabled rows). */
+  /**
+   * Why it's disabled: a tooltip on pointer hover, and part of the row's accessible name. Radix
+   * leaves disabled rows out of keyboard navigation, so keyboard focus never reaches the reason.
+   */
   disabledReason?: string
   /** A rule above this row, marking a change in what the rows act on. */
   separatorBefore?: boolean
@@ -223,13 +226,13 @@ function withReasonTooltip(row: ReactNode, reason: string) {
 /**
  * The one renderer for a menu's {@link MenuAction} rows, inside any `DropdownMenuContent` or
  * `DropdownMenuSubContent`: rows in the one order, destructive rows last behind one rule, a
- * disabled row's reason in its tooltip and accessible name, `href` rows as links.
+ * disabled row's reason in its hover tooltip and accessible name, `href` rows as links.
  */
 export function MenuActionItems({ actions }: { actions: MenuActions }) {
   const rows = orderActions(typeof actions === 'function' ? actions() : actions)
   if (rows.length === 0) return <div className={MENU_STYLES.empty}>No actions available</div>
   return rows.map((action, index) => (
-    <Fragment key={action.id ?? index}>
+    <Fragment key={action.id ?? action.label}>
       {index > 0 &&
         (action.separatorBefore || (action.destructive && !rows[index - 1].destructive)) && (
           <DropdownMenuSeparator />

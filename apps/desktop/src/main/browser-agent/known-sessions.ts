@@ -134,6 +134,7 @@ export class BrowserKnownSessionRegistry {
     const existing = records.find((record) => record.hostname === hostname)
     if (
       existing &&
+      records[0]?.hostname === hostname &&
       Boolean(existing.insecure) === insecure &&
       now - Date.parse(existing.lastVisitedAt) < VISIT_WRITE_INTERVAL_MS
     ) {

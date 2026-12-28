@@ -884,7 +884,7 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
     setHeights((prev) => (prev[id] === height ? prev : { ...prev, [id]: height }))
   }, [])
 
-  /** Drop measured heights for toasts evicted by `slice(-STACK_LIMIT)` (single dismissal prunes its own entry). */
+  /** Drop measured heights for toasts the reducer evicted or swept (single dismissal prunes its own entry). */
   useEffect(() => {
     setHeights((prev) => {
       const live = new Set(toasts.map((t) => t.id))

@@ -33,7 +33,8 @@
  *   press feedback is not counted.
  * - `arbitrary-radius-shadow` (`sim-styling.md` "Never"): a `rounded-[…]`
  *   or `shadow-[…]` whose value is a literal, not one `var(--…)` or `inherit`. Radii and shadows
- *   are tokens (`rounded-lg`, `rounded-card`, `shadow-kbd`).
+ *   are tokens (`rounded-lg`, `rounded-card`, `shadow-kbd`). It owns the retired
+ *   `shadow-[inset_0_-1px_0…]` line here; `check:source-text` reports that form everywhere else.
  */
 import {
   type Check,

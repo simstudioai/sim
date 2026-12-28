@@ -278,7 +278,7 @@ function PromptBubble({ configuration, api }: PromptBubbleProps) {
       </>
     )
   } else {
-    title = `Let Sim sign in to ${host}?`
+    title = `Let Sim sign in to ${host}`
     account = configuration.account
     actions = (
       <>

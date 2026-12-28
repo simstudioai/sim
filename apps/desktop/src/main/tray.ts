@@ -2,16 +2,23 @@ import { join } from 'node:path'
 import { createLogger } from '@sim/logger'
 import { truncate } from '@sim/utils/string'
 import type { MenuItemConstructorOptions, NativeImage } from 'electron'
-import { app, Menu, nativeImage, session, Tray } from 'electron'
+import { app, Menu, nativeImage, nativeTheme, session, Tray } from 'electron'
 import { newChatRoute } from '@/main/app-routes'
 import { channelForOrigin } from '@/main/config'
 import { CHANNEL_IDENTITIES, type DesktopChannel } from '@/shared/channel-identity'
 
 const logger = createLogger('DesktopTray')
 
-/** Chat status dot colors. A native menu cannot animate the sidebar's loading ring. */
-const ACTIVE_DOT_COLOR = { r: 0xea, g: 0xb3, b: 0x08 } // yellow: stream in progress
-const UNREAD_DOT_COLOR = { r: 0x00, g: 0x66, b: 0xcc } // accent blue: finished, not yet seen
+/**
+ * Chat status dot colors: yellow while a stream runs, then web's `--selection` blue (per menu
+ * appearance) once finished but not yet seen. A native menu cannot animate the sidebar's loading ring.
+ */
+const DOT_COLORS = {
+  active: { r: 0xea, g: 0xb3, b: 0x08 },
+  'unread-light': { r: 0x00, g: 0x66, b: 0xcc },
+  'unread-dark': { r: 0x8a, g: 0xbe, b: 0xff },
+} as const
+type DotKind = keyof typeof DOT_COLORS
 
 /** Chats shown inline at the top of the menu. */
 const RECENT_CHATS_INLINE = 5
@@ -312,19 +319,24 @@ function createDotImage(color: { r: number; g: number; b: number }): NativeImage
   return nativeImage.createFromBitmap(buffer, { width: size, height: size, scaleFactor })
 }
 
-let dotImages: { active: NativeImage; unread: NativeImage } | null = null
+const dotImages = new Map<DotKind, NativeImage>()
 
 function statusDotImage(status: RecentChatStatus): NativeImage | undefined {
   if (status === 'none') {
     return undefined
   }
-  if (!dotImages) {
-    dotImages = {
-      active: createDotImage(ACTIVE_DOT_COLOR),
-      unread: createDotImage(UNREAD_DOT_COLOR),
-    }
+  const kind: DotKind =
+    status === 'active'
+      ? 'active'
+      : nativeTheme.shouldUseDarkColors
+        ? 'unread-dark'
+        : 'unread-light'
+  let image = dotImages.get(kind)
+  if (!image) {
+    image = createDotImage(DOT_COLORS[kind])
+    dotImages.set(kind, image)
   }
-  return status === 'active' ? dotImages.active : dotImages.unread
+  return image
 }
 
 function chatRoute(chat: RecentChat): string {

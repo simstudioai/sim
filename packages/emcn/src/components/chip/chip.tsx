@@ -61,10 +61,8 @@ import {
  * above it while its hover pill still extends past them. It is optical alignment, not spacing, and is a no-op
  * on an `iconOnly` chip, which has no inline padding.
  *
- * The chip carries NO outer margin — spacing between chips belongs to the parent, as a `gap`. It used to ship a
- * default `mx-0.5` "cluster margin" with a `flush` prop to switch it off, which meant a chip's visual box was not
- * its layout box: changing the space between two chips took an edit in two places, and a collapsing container
- * could never close past the margins. Do not reintroduce it.
+ * The chip carries NO outer margin — spacing between chips belongs to the parent, as a `gap`, so a chip's visual
+ * box is its layout box and a collapsing container can close fully.
  *
  * The default/filled hover lives in `active`-keyed compound variants (not the base variant string) so the
  * rest/hover classes are mutually exclusive — a chip renders AT MOST ONE `hover-hover:bg-*`. This keeps raw

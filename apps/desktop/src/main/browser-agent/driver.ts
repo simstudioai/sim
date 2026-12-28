@@ -956,20 +956,23 @@ export function showToolbarMenu(
 ): boolean {
   if (ownerWindow.isDestroyed()) return false
   const resolved = session.resolveBrowserScopeId(scopeId)
-  const contents = session.withBrowserScope(resolved, () => session.activeTab()?.view.webContents)
+  const tab = session.withBrowserScope(resolved, () => session.activeTab())
+  const contents = tab?.view.webContents
   const pageAvailable = Boolean(contents && !contents.isDestroyed())
   const zoomFactor = pageAvailable
     ? (contents?.getZoomFactor() ?? BASE_ZOOM_FACTOR)
     : BASE_ZOOM_FACTOR
   const zoomIn = steppedZoomFactor(zoomFactor, 1)
   const zoomOut = steppedZoomFactor(zoomFactor, -1)
+  const muted = pageAvailable && Boolean(contents?.isAudioMuted())
+  const audible = pageAvailable && Boolean(contents?.isCurrentlyAudible())
   const sendCommand = (command: BrowserToolbarCommand) => {
     if (ownerWindow.isDestroyed()) return
     ownerWindow.webContents.send('browser-agent:toolbar-command', command, resolved)
   }
   const template: MenuItemConstructorOptions[] = [
     {
-      label: 'Find in Page',
+      label: 'Find in page',
       accelerator: 'CommandOrControl+F',
       enabled: pageAvailable,
       click: () => {
@@ -978,34 +981,45 @@ export function showToolbarMenu(
         }
       },
     },
+    {
+      label: 'Ask about this page',
+      accelerator: 'CommandOrControl+E',
+      enabled: pageAvailable,
+      click: () => {
+        if (contents && !contents.isDestroyed()) void session.addPageToChat(contents)
+      },
+    },
+    ...(tab && (audible || muted)
+      ? [
+          {
+            label: muted ? 'Unmute tab' : 'Mute tab',
+            click: () =>
+              session.withBrowserScope(resolved, () => session.setTabAudioMuted(tab.id, !muted)),
+          },
+        ]
+      : []),
     { type: 'separator' },
     {
-      label: `Zoom (${zoomPercentOf(zoomFactor)}%)`,
-      enabled: pageAvailable,
-      submenu: [
-        {
-          label: 'Zoom In',
-          accelerator: 'CommandOrControl+Plus',
-          enabled: zoomIn !== zoomFactor,
-          click: () => contents?.setZoomFactor(zoomIn),
-        },
-        {
-          label: 'Zoom Out',
-          accelerator: 'CommandOrControl+-',
-          enabled: zoomOut !== zoomFactor,
-          click: () => contents?.setZoomFactor(zoomOut),
-        },
-        {
-          label: 'Actual Size',
-          accelerator: 'CommandOrControl+0',
-          enabled: zoomFactor !== BASE_ZOOM_FACTOR,
-          click: () => contents?.setZoomFactor(BASE_ZOOM_FACTOR),
-        },
-      ],
+      label: 'Zoom in',
+      accelerator: 'CommandOrControl+Plus',
+      enabled: pageAvailable && zoomIn !== zoomFactor,
+      click: () => contents?.setZoomFactor(zoomIn),
+    },
+    {
+      label: 'Zoom out',
+      accelerator: 'CommandOrControl+-',
+      enabled: pageAvailable && zoomOut !== zoomFactor,
+      click: () => contents?.setZoomFactor(zoomOut),
+    },
+    {
+      label: 'Actual size',
+      accelerator: 'CommandOrControl+0',
+      enabled: pageAvailable && zoomFactor !== BASE_ZOOM_FACTOR,
+      click: () => contents?.setZoomFactor(BASE_ZOOM_FACTOR),
     },
     { type: 'separator' },
     {
-      label: 'Fill Saved Password',
+      label: 'Fill saved password',
       enabled: pageAvailable,
       click: () => {
         void fillCoordinator()?.showChooser(ownerWindow, anchor, resolved)
@@ -1013,10 +1027,10 @@ export function showToolbarMenu(
     },
     { label: 'Passwords', click: () => sendCommand('passwords') },
     ...(desktopFeatures(process.platform).browserImport
-      ? [{ label: 'Import Passwords', click: () => sendCommand('import') }]
+      ? [{ label: 'Import passwords', click: () => sendCommand('import') }]
       : []),
     { type: 'separator' },
-    { label: 'Browser Settings', click: () => sendCommand('browser-settings') },
+    { label: 'Browser settings', click: () => sendCommand('browser-settings') },
   ]
   Menu.buildFromTemplate(template).popup({
     window: ownerWindow,

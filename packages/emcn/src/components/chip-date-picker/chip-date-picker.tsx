@@ -164,7 +164,7 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
             className={cn(
               POPOVER_ANIMATION_CLASSES,
               MENU_STYLES.surface,
-              'z-[var(--z-popover)] origin-[--radix-popover-content-transform-origin]'
+              'z-[var(--z-popover)] origin-[var(--radix-popover-content-transform-origin)]'
             )}
           >
             <OverlayPresence />

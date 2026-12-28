@@ -2,6 +2,7 @@ import { forwardRef, type HTMLAttributes } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Check, Square, TriangleAlert, X } from '../../icons'
 import { cn } from '../../lib/cn'
+import { focusRingOutsetClass } from '../chip/chrome'
 import { Spinner } from '../spinner/spinner'
 import { Tooltip } from '../tooltip/tooltip'
 
@@ -92,7 +93,10 @@ const ProgressItem = forwardRef<HTMLDivElement, ProgressItemProps>(function Prog
               type='button'
               onClick={trailingAction}
               aria-label={trailingLabel}
-              className='-mr-1 shrink-0 rounded-sm p-1 text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]'
+              className={cn(
+                '-mr-1 shrink-0 rounded-sm p-1 text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]',
+                focusRingOutsetClass
+              )}
             >
               {onCancel ? <Square className='size-3' /> : <X className='size-3.5' />}
             </button>

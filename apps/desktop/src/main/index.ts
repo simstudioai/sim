@@ -255,9 +255,9 @@ function main(): void {
       const result = await dialog.showMessageBox({
         type: 'question',
         title: 'Computer Use',
-        message: `Allow Mothership to use ${target.displayName}?`,
+        message: `Allow Mothership to use ${target.displayName}`,
         detail: `Mothership can read and operate this app, including taking screenshots. App: ${target.bundleId}`,
-        buttons: ['Allow for This Task', 'Always Allow', 'Cancel'],
+        buttons: ['Allow for this task', 'Always allow', 'Cancel'],
         defaultId: 2,
         cancelId: 2,
         noLink: true,
@@ -271,8 +271,8 @@ function main(): void {
         title: 'Computer Use',
         message:
           change === 'update'
-            ? `Let Mothership change this in ${appName}?`
-            : `Let Mothership add this to ${appName}?`,
+            ? `Let Mothership change this in ${appName}`
+            : `Let Mothership add this to ${appName}`,
         detail: summary,
         buttons: [change === 'update' ? 'Change' : 'Add', 'Cancel'],
         defaultId: 1,

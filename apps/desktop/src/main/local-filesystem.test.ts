@@ -567,14 +567,17 @@ describe('LocalFilesystemService', () => {
 
     const offline = new LocalFilesystemService({ grantStore })
     await offline.initialize()
-    expect(dataOf(await offline.handle({ operation: 'list_mounts' }))).toMatchObject({ mounts: [] })
+    expect(dataOf(await offline.handle({ operation: 'list_mounts' }))).toMatchObject({
+      mounts: [],
+      unavailableMounts: [{ id: granted.id }],
+    })
     await expect(
       offline.handle({ operation: 'read', uri: `${granted.uri}README.md` })
     ).resolves.toMatchObject({ ok: false, code: 'NOT_FOUND' })
     expect(grantStore.grants).toMatchObject([{ id: granted.id, rootPath: canonicalRoot }])
 
     await rename(unplugged, canonicalRoot)
-    expect(dataOf(await offline.handle({ operation: 'list_mounts' }))).toMatchObject({
+    expect(dataOf(await offline.handle({ operation: 'list_mounts' }))).toEqual({
       mounts: [granted],
     })
     await expect(
@@ -608,6 +611,7 @@ describe('LocalFilesystemService', () => {
       ).resolves.toMatchObject({ ok: false, code: 'ACCESS_DENIED' })
       expect(dataOf(await remembering.handle({ operation: 'list_mounts' }))).toMatchObject({
         mounts: [],
+        unavailableMounts: [{ id: granted.id }],
       })
       expect(grantStore.grants).toMatchObject([{ id: granted.id, rootPath: canonicalRoot }])
     } finally {
@@ -642,6 +646,7 @@ describe('LocalFilesystemService', () => {
       ).resolves.toMatchObject({ ok: true })
       expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toMatchObject({
         mounts: [granted],
+        unavailableMounts: [{ id: 'stalled-share' }],
       })
     } finally {
       vi.mocked(realpath).mockImplementation(realRealpath)
@@ -721,6 +726,7 @@ describe('LocalFilesystemService', () => {
       await restarted.initialize()
       expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toMatchObject({
         mounts: [granted],
+        unavailableMounts: stalled.map(({ id }) => ({ id })),
       })
       await restarted.handle({ operation: 'list_mounts' })
       await restarted.handle({ operation: 'list_mounts' })
@@ -845,6 +851,7 @@ describe('LocalFilesystemService', () => {
     await restarted.initialize()
     expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toMatchObject({
       mounts: [],
+      unavailableMounts: [{ id: granted.id }],
     })
     await expect(
       restarted.handle({ operation: 'read', uri: `${granted.uri}README.md` })
@@ -872,6 +879,7 @@ describe('LocalFilesystemService', () => {
     await restarted.initialize()
     expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toMatchObject({
       mounts: [],
+      unavailableMounts: [{ id: 'volume-root' }],
     })
     expect(grantStore.grants).toMatchObject([{ id: 'volume-root' }])
   })
@@ -887,6 +895,7 @@ describe('LocalFilesystemService', () => {
     await restarted.initialize()
     expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toMatchObject({
       mounts: [],
+      unavailableMounts: [{ id: granted.id }],
     })
     await expect(
       restarted.handle({ operation: 'read', uri: `${granted.uri}README.md` })
@@ -913,6 +922,7 @@ describe('LocalFilesystemService', () => {
     ).resolves.toMatchObject({ ok: false, code: 'ACCESS_DENIED' })
     expect(dataOf(await remembering.handle({ operation: 'list_mounts' }))).toMatchObject({
       mounts: [],
+      unavailableMounts: [{ id: granted.id }],
     })
     expect(grantStore.grants).toMatchObject([{ id: granted.id, volume: DRIVE_A }])
   })
@@ -929,7 +939,7 @@ describe('LocalFilesystemService', () => {
 
     const restarted = new LocalFilesystemService({ grantStore })
     await restarted.initialize()
-    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toMatchObject({
+    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({
       mounts: [granted],
     })
   })
@@ -945,7 +955,7 @@ describe('LocalFilesystemService', () => {
 
     const restarted = new LocalFilesystemService({ grantStore })
     await restarted.initialize()
-    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toMatchObject({
+    expect(dataOf(await restarted.handle({ operation: 'list_mounts' }))).toEqual({
       mounts: [granted],
     })
     expect(grantStore.grants).toEqual([stored])
@@ -955,6 +965,7 @@ describe('LocalFilesystemService', () => {
     await lookAlike.initialize()
     expect(dataOf(await lookAlike.handle({ operation: 'list_mounts' }))).toMatchObject({
       mounts: [],
+      unavailableMounts: [{ id: granted.id }],
     })
   })
 })

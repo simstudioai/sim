@@ -60,19 +60,19 @@ Write the tokens in `sim-styling.md` (colour, type, spacing, radii, shadows, z-i
 
 ## Buttons and chips
 
-Header and action chrome is `Chip`/`ChipLink` (variants `primary`, `destructive`, `border-shadow`; omit `variant` for the bare chip; `filled` is reserved for chip fields and triggers). Selection and toggles use the `active` prop. A single-resource Delete is a plain chip behind `ChipConfirmModal`; `destructive` is only for at-scale actions (`.claude/rules/sim-settings-pages.md` → "Header actions"). A bare text chip at the content edge takes `edge='start'`, never a negative margin. `Button` is only for icon-only toolbar controls, sized by `size`, never by `className`.
+Header and action chrome is `Chip`/`ChipLink` (variants `primary`, `destructive`, `border-shadow`; omit `variant` for the bare chip; `filled` is reserved for chip fields and triggers). Selection and toggles use the `active` prop. Delete from a record's header is `deleteAction(onSelect)` (destructive, ranked last) behind `ChipConfirmModal` (`.claude/rules/sim-settings-pages.md` → "Header actions"). A bare text chip at the content edge takes `edge='start'`, never a negative margin. `Button` is only for icon-only toolbar controls, sized by `size`, never by `className`.
 
 ## Delete/Remove confirmations
 
-Use `ChipConfirmModal` (title "Delete/Remove {item type}", `confirm={{ label, onClick }}`, destructive by default). Keep its fail-safe `defaultAction='dismiss'` per `.claude/rules/emcn-components.md` "Modal keyboard defaults". `text` is the consequence or nothing, in one ink: segments take only `bold`, and the destructive button carries the warning.
+Use `ChipConfirmModal` (title `Delete {name}` or `Delete N {nouns}` per `sim-ui-copy.md`, `confirm={{ label, onClick }}`, destructive by default). Keep its fail-safe `defaultAction='dismiss'` per `.claude/rules/emcn-components.md` "Modal keyboard defaults". `text` is the consequence or nothing, in one ink: segments take only `bold`, and the destructive button carries the warning.
 
 ## Toast
 
-`toast.success()`, `toast.error()`, `toast()` from `@sim/emcn`, title only (a description only for error detail).
+`toast.success()` / `toast()` from `@sim/emcn`, title only; an error is `toastError("Couldn't …", error)` from `@/lib/api/client/error-toast` (`sim-ui-copy.md` → Toast).
 
 ## Badges
 
-`gray` (default) = neutral metadata, roles, types; `red` = error or failed; `green` = success or active; `amber` = processing; `orange` = paused or warning; `blue` = info. `dot` for live status. `mono`/`field` are content tags (values, mentions, field chips). No size prop (height follows the kind), never restyled through `className`.
+`gray` (default) = neutral metadata, roles, types; `red` = error or failed; `green` = success or active; `amber` = processing; `orange` = paused or warning; `blue` = info. `dot` for live status. `mono` / `field` / `workflow` (+ `tone`) / `brand` are content tags (values, mentions, field chips, workflow and brand marks). No size prop (height follows the kind), never restyled through `className`.
 
 ## Icons and states
 

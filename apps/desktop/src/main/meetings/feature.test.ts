@@ -541,7 +541,7 @@ describe('calls', () => {
     expect([titles(), pill.visible]).toEqual([[], true])
     show({ prompt: 'still_recording', cannotSave: true, unsentLines: 3 })
     show({ prompt: 'still_recording', cannotSave: true, unsentLines: 4 })
-    expect(titles()).toEqual(['Still recording?'])
+    expect(titles()).toEqual(['Still recording'])
   })
 
   it('asks whether it is still recording by notification while the meeting window is open', () => {
@@ -549,7 +549,7 @@ describe('calls', () => {
     show({})
     meetings.openWindow()
     show({ prompt: 'still_recording' })
-    expect(titles()).toEqual(['Still recording?'])
+    expect(titles()).toEqual(['Still recording'])
   })
 
   describe('the offer to record', () => {

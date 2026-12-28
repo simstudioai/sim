@@ -62,8 +62,9 @@
  *   `'icon-sm'` or `iconPadding`). A labelled action is a `Chip`. A `p-0` button (inline text, or an
  *   icon control sized by hand) and one with a spread or a computed `size` are not counted.
  * - `destructive-item` (`emcn-components.md` "DropdownMenu"): a `DropdownMenuItem` whose text
- *   opens `Delete`/`Remove` without `variant='destructive'`, or a spread-free menu action object
- *   (`label` beside `onSelect`) reading so without `destructive` or `variant`.
+ *   opens `Delete`/`Remove` (not `Remove from`, which keeps the item) without
+ *   `variant='destructive'`, or a spread-free menu action object (`label` beside `onSelect`)
+ *   reading so without `destructive` or `variant`.
  * - `offline-pause` (`sim-styling.md` "Read-only"): any `editPausedReason` in `apps/sim` outside
  *   the workflow editor (`w/[workflowId]/`, less its deploy modal, whose tabs all save over HTTP)
  *   and the permissions provider that sets it. Only a write
@@ -703,8 +704,11 @@ function findLabelledButtons(file: string, program: Node): Violation[] {
   return violations
 }
 
-/** Delete and Remove commands: the menu row paints them with `destructive`, never by hand. */
-const DESTRUCTIVE_LABEL = /^(?:Delete|Remove)\b/
+/**
+ * Delete and Remove commands: the menu row paints them with `destructive`, never by hand. `Remove
+ * from …` takes an item out of a container and keeps it (Leave's mark), so it is not destructive.
+ */
+const DESTRUCTIVE_LABEL = /^(?:Delete|Remove(?! from\b))\b/
 
 /**
  * A `DropdownMenuItem` reading `Delete…`/`Remove…` without `variant='destructive'`, or a menu
@@ -823,8 +827,8 @@ const OFFLINE_PAUSE_MODULE =
 
 /**
  * The deploy modal inside the editor: its tabs (API keys, chat, MCP tools, versions) save over
- * HTTP, so none of it pauses. The Deploy button that does pause reads its reason in
- * `panel/components/deploy/deploy.tsx`, outside this folder.
+ * HTTP, so none of it pauses. The Deploy button that does pause gets its reason from
+ * `panel/panel.tsx`, outside this folder.
  */
 const OFFLINE_PAUSE_HTTP_ONLY =
   /^apps\/sim\/app\/workspace\/\[workspaceId\]\/w\/\[workflowId\]\/components\/panel\/components\/deploy\/components\/deploy-modal\//

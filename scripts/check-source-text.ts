@@ -22,16 +22,19 @@
  * native `<script type='application/ld+json'>` whose payload escapes `<`
  * (`serializeJsonLd`), as Next's JSON-LD guide prescribes.
  *
- * No retired styling forms in `apps/sim` or `packages/emcn` (`.claude/rules/sim-styling.md`):
+ * No retired styling forms in `apps/sim`, `packages/emcn` or `packages/workflow-renderer`
+ * (`.claude/rules/sim-styling.md`):
  * an arbitrary font weight (`font-[450]`) or a `--font-weight-*` variable, since weight is three
  * stock steps and values between them do not read as hierarchy; the hand-written `leading-[18px]`
  * and `tracking-[-0.02em]` that `text-control` and `tracking-title` name; and a line hand-rolled as
  * `shadow-[inset_0_-1px_0_…]`, which has its own width and renders at double weight beside every
- * `border-*` that follows `--border-width`. React-email templates render without the app's theme,
+ * `border-*` that follows `--border-width` (in a styled TS module, `check:source-conventions`
+ * `arbitrary-radius-shadow` owns that one, so a line fails one audit, not two). React-email templates render without the app's theme,
  * so a file that imports `@react-email/` may use an off-scale weight, leading or tracking.
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
+import { describeFile } from './source-conventions/core'
 
 const ROOT = path.resolve(import.meta.dir, '..')
 
@@ -115,12 +118,17 @@ function findDataNextScripts(source: string): number[] {
  * Forms `sim-styling.md` retires, each with the fix its message gives. `needle` is a literal every
  * match contains, so a file without it skips the regex.
  */
-/** `emailExempt`: React Email templates can't use the app's theme classes, so arbitrary values stay. */
+/**
+ * `emailExempt`: React Email templates can't use the app's theme classes, so arbitrary values stay.
+ * `styledModuleOwned`: `check:source-conventions` reports it in a styled TS module, so this audit
+ * covers only the rest (emcn, the workflow renderer, CSS and MDX).
+ */
 const RETIRED_STYLES: Array<{
   needle: string
   pattern: RegExp
   fix: string
   emailExempt?: true
+  styledModuleOwned?: true
 }> = [
   {
     needle: 'font-[',
@@ -149,6 +157,7 @@ const RETIRED_STYLES: Array<{
     needle: 'shadow-[inset_0_-1px_0',
     pattern: /shadow-\[inset_0_-1px_0/g,
     fix: 'draw the line with a border-* utility so it follows --border-width',
+    styledModuleOwned: true,
   },
 ]
 const STYLED_SOURCE =
@@ -159,9 +168,11 @@ function findRetiredStyles(file: string, text: string): string[] {
   const present = RETIRED_STYLES.filter(({ needle }) => text.includes(needle))
   if (present.length === 0) return []
   const emailTemplate = text.includes('@react-email/')
+  const styledModule = /\.tsx?$/.test(file) && describeFile(file, text).styled
   const offenders: string[] = []
-  for (const { pattern, fix, emailExempt } of present) {
+  for (const { pattern, fix, emailExempt, styledModuleOwned } of present) {
     if (emailExempt && emailTemplate) continue
+    if (styledModuleOwned && styledModule) continue
     for (const match of text.matchAll(pattern)) {
       const line = text.slice(0, match.index).split('\n').length
       offenders.push(`${file}:${line} ${match[0]} → ${fix}`)

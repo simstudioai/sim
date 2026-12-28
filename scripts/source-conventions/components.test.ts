@@ -440,7 +440,7 @@ describe('destructive-item', () => {
     expect(lines(COMPONENT, source, 'destructive-item')).toEqual([1, 2, 3])
   })
 
-  it('leaves marked rows, computed variants, spread objects and other labels alone', () => {
+  it('leaves marked rows, computed variants, spread objects, Remove from and other labels alone', () => {
     const source = [
       "const a = <DropdownMenuItem variant='destructive'>Delete</DropdownMenuItem>",
       "const b = [{ label: 'Delete', icon: Trash, destructive: true, onSelect: remove }]",
@@ -449,6 +449,8 @@ describe('destructive-item', () => {
       "const e = { label: 'Delete', value: 'delete' }",
       'const f = <DropdownMenuItem>Rename</DropdownMenuItem>',
       'const g = <DropdownMenuItem variant={variant}>Delete</DropdownMenuItem>',
+      "const h = [{ label: 'Remove from subflow', icon: LogOut, onSelect: detach }]",
+      'const i = <DropdownMenuItem onSelect={detach}>Remove from folder</DropdownMenuItem>',
     ].join('\n')
     expect(hits(COMPONENT, source, 'destructive-item')).toEqual([])
   })

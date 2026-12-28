@@ -12,8 +12,8 @@ import { Combobox, type ComboboxProps } from '../combobox/combobox'
  * async loading, per-option icons, and `overlayContent` all work unchanged.
  * Only the trigger chrome is overridden (the `className` merges last in
  * `Combobox`, so `rounded-lg` / height / dark surface and the chip `--text-body`
- * color win over the combobox defaults). Weight is no longer overridden here —
- * `Combobox` inherits the document's 400, which is already the chip weight.
+ * color win over the combobox defaults). Weight is not set here: `Combobox`
+ * inherits the document's 400, which is already the chip weight.
  * The muted placeholder still applies because the combobox tints the inner
  * label span with `--text-muted` independently of the trigger className.
  *

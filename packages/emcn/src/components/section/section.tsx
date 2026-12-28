@@ -4,7 +4,7 @@ import { Children, isValidElement, type ReactNode, useId, useState } from 'react
 import { ChevronDown } from '../../icons'
 import { cn } from '../../lib/cn'
 import { ActivityRow } from '../activity-row/activity-row'
-import { disclosureChevronClass } from '../chip/chrome'
+import { disclosureChevronClass, focusRingClass } from '../chip/chrome'
 import { EmptyLine } from '../empty-line/empty-line'
 import { OverflowText } from '../overflow-text/overflow-text'
 
@@ -148,7 +148,7 @@ export function Section({
                 aria-expanded={open}
                 aria-controls={open ? contentId : undefined}
                 onClick={() => setOpen(!open)}
-                className={cn('group/toggle cursor-pointer', COLLAPSE_TITLE_CLASS)}
+                className={cn('group/toggle cursor-pointer', COLLAPSE_TITLE_CLASS, focusRingClass)}
               >
                 {title}
                 <ChevronDown

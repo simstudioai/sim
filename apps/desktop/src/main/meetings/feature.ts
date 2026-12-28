@@ -280,7 +280,7 @@ export function createMeetings(deps: MeetingsDeps) {
     notified = prompt
     if (prompt === 'still_recording') {
       notifier.show({
-        title: 'Still recording?',
+        title: 'Still recording',
         actions: [{ label: 'Keep recording', run: keepRecording }],
       })
     } else if (prompt === 'stopping_soon') {
@@ -308,7 +308,7 @@ export function createMeetings(deps: MeetingsDeps) {
     const hidden =
       meetingWindow.visible || (pillHidden && (deps.isTrayShown() || !service.isRecording()))
     const shown = recording && !over && !hidden ? pillView(recording, hasAnswer) : null
-    // The pill asks "Still recording?" itself while it shows the question; nothing else does.
+    // The pill shows "Still recording" itself while it shows the question; nothing else does.
     const pillAsks = shown?.message?.actions.some(({ command }) => command === 'keep-recording')
     notifyPrompt(pillAsks ? null : (recording?.prompt ?? null))
     if (!shown) {

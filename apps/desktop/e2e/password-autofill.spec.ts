@@ -544,7 +544,7 @@ test.describe('saved password autofill', () => {
     const prompt = await picker()
     await expect(
       // The fixture is plain http, so it is named with its scheme.
-      prompt.getByRole('dialog', { name: `Let Sim sign in to ${new URL(fixture.site).origin}?` })
+      prompt.getByRole('dialog', { name: `Let Sim sign in to ${new URL(fixture.site).origin}` })
     ).toContainText('account1@example.test')
     // A press in the prompt's first moments is taken as aimed at the page beneath it.
     await prompt.waitForTimeout(1_000)

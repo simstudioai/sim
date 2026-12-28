@@ -147,7 +147,7 @@ function persistSetting<K extends keyof DesktopSettings>(
   config.set(key, value)
   if (config.flush() || config.getLoadProblem()) return
   config.set(key, previous)
-  throw new Error('Could not save desktop settings')
+  throw new Error('Desktop settings write failed')
 }
 
 function readPreferences(
@@ -286,9 +286,7 @@ export function createDesktopSettingsService(
       if (!deps.config.flush()) {
         deps.config.set('fullFileAccess', false)
         deps.onFullFileAccessChanged?.(read())
-        throw new Error(
-          "Couldn't save file access settings. Your previous setting may return after restarting Sim."
-        )
+        throw new Error('File access setting write failed')
       }
       const preferences = read()
       deps.onFullFileAccessChanged?.(preferences)

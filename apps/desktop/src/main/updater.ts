@@ -482,7 +482,7 @@ async function offerMoveToApplications(
         conflict === 'existsAndRunning' ||
         dialog.showMessageBoxSync({
           type: 'question',
-          message: 'Replace the Sim in your Applications folder?',
+          message: 'Replace the Sim in your Applications folder',
           buttons: ['Replace', 'Cancel'],
           defaultId: 0,
           cancelId: 1,

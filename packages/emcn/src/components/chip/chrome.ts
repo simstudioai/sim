@@ -141,11 +141,10 @@ export const chipContentLabelClass =
  * The two row surfaces. Mutually exclusive — a row paints one OR the other,
  * never both, so a selected row holds its surface through hover.
  *
- * Hover used to be `--surface-active` (a hovered row looked selected, so lists
- * appeared to have two selections) and active used to brighten to `--surface-6`
- * on hover (read as the selection changing under the cursor). Do not reintroduce
- * either. `chipVariants` wires this for pills; hand-rolled rows import these
- * rather than restating the literals.
+ * Hover is never `--surface-active` (a hovered row would look selected, so a list
+ * would show two selections), and active never brightens on hover (it would read
+ * as the selection changing under the cursor). `chipVariants` wires this for pills;
+ * hand-rolled rows import these rather than restating the literals.
  */
 export const chipHoverSurfaceClass = 'hover-hover:bg-[var(--surface-hover)]'
 /** @see {@link chipHoverSurfaceClass} — the selected half of the same pair, `Highlight` in forced colours. */

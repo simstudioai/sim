@@ -34,7 +34,7 @@ const MINUTE_MS = 60_000
 /** A meeting spans at most this long from its first start, pauses and resumes included. */
 const MAX_DURATION_MS = 180 * MINUTE_MS
 const STOPPING_SOON_MS = MAX_DURATION_MS - 10 * MINUTE_MS
-/** How long "Still recording?" waits for an answer. */
+/** How long the "Still recording" prompt waits for an answer. */
 const ANSWER_MS = 2 * MINUTE_MS
 /** How long Sim lets a stopped meeting be resumed. */
 const RESUME_WINDOW_MS = 30 * MINUTE_MS
@@ -112,7 +112,7 @@ interface Meeting {
   tracks: DesktopMeetingRecording['tracks']
   notice: DesktopMeetingNotice | null
   prompt: DesktopMeetingRecording['prompt']
-  /** The "Still recording?" nobody has answered yet. */
+  /** The "Still recording" prompt nobody has answered yet. */
   asking: { askedAtMs: number; stopsAt: number } | null
   /** The person said to keep recording, so is not asked again. */
   keeps: boolean

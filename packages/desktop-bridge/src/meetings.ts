@@ -65,7 +65,7 @@ export function describeRecording(recording: DesktopMeetingRecording): MeetingMe
     return { text: "Sim can't save the transcript on this Mac. Free up disk space to keep it." }
   }
   if (prompt === 'still_recording') {
-    return { text: 'Still recording?', remedy: { type: 'keep-recording' } }
+    return { text: 'Still recording', remedy: { type: 'keep-recording' } }
   }
   const { me, others } = recording.tracks
   if (phase === 'recording') {

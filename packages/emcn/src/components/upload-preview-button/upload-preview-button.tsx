@@ -1,6 +1,7 @@
 import { type ComponentPropsWithoutRef, forwardRef } from 'react'
 import { ImageUp } from '../../icons/image-up'
 import { cn } from '../../lib/cn'
+import { focusRingClass } from '../chip/chrome'
 import { Spinner } from '../spinner/spinner'
 
 export interface UploadPreviewButtonProps extends Omit<ComponentPropsWithoutRef<'button'>, 'type'> {
@@ -29,7 +30,8 @@ export const UploadPreviewButton = forwardRef<HTMLButtonElement, UploadPreviewBu
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'group relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-2)] transition-colors hover:bg-[var(--surface-3)] disabled:opacity-40',
+        'group relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-2)] transition-colors hover-hover:tint-hover disabled:opacity-40',
+        focusRingClass,
         className
       )}
     >

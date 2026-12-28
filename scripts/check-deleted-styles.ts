@@ -12,12 +12,15 @@
  * Three rules, over every `apps/*` and `packages/*` source and stylesheet, tracked or new, except
  * the docs site (`apps/docs`, which keeps its own scale):
  * - `deleted-class`: a class from {@link DELETED_CLASSES}, with or without variants (`md:text-base`),
- *   or a colour utility built from a deleted `--color-*` theme token (`bg-muted/50`,
- *   `text-muted-foreground`) outside a comment line, which Tailwind only generates while the
- *   token exists.
+ *   comments included, or a colour utility built from a deleted `--color-*` theme token
+ *   (`bg-muted/50`, `text-muted-foreground`) outside a comment line (prose reads like one), which
+ *   Tailwind only generates while the token exists.
  * - `deleted-token`: a read (`var(--x)`, `bg-(--x)`) of a custom property from
- *   {@link DELETED_TOKENS}. A file that declares the property itself (`--text-small: 13px`)
- *   scopes its own copy and is not counted.
+ *   {@link DELETED_TOKENS}, comments included. A file that declares the property itself
+ *   (`--text-small: 13px`) scopes its own copy and is not counted.
+ *
+ * A comment that names a deleted class or token points the next reader at it, so both rules read
+ * comments; say what changed in the commit instead.
  * - `canvas-token`: a read of a canvas-palette name ({@link CANVAS_TOKEN_HINTS}: `--text-secondary`,
  *   `--text-body`, `--brand-accent`, …) outside the workflow canvas and the packages that draw it
  *   ({@link CANVAS_PATHS}). App code uses the replacement each one names

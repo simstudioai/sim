@@ -186,7 +186,7 @@ describe('preference writes', () => {
     const settings = service(null, { setTrayEnabled }, undefined, { flush: () => false })
 
     expect(() => settings.setPreference('trayEnabled', false)).toThrow(
-      'Could not save desktop settings'
+      'Desktop settings write failed'
     )
     expect(settings.getPreferences().trayEnabled).toBe(true)
     expect(setTrayEnabled).not.toHaveBeenCalled()
