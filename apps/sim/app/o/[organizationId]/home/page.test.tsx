@@ -49,7 +49,7 @@ describe('organization Search page gates', () => {
   it.each([
     ['Home', () => OrganizationHomePage({ params })],
     ['Search', () => OrganizationSearchPage({ params, searchParams: Promise.resolve({}) })],
-    ['chat', () => OrganizationChatPage({ params })],
+    ['chat', () => OrganizationChatPage({ params, searchParams: Promise.resolve({}) })],
     ['organization entry', () => OrganizationPage({ params })],
   ] as const)('denies %s to nonmembers before loading content', async (_name, open) => {
     mocks.context.mockResolvedValue(null)
@@ -58,14 +58,27 @@ describe('organization Search page gates', () => {
   })
 
   it('retains chat authorization and asserted organization checks when enabled', async () => {
-    expect(renderToStaticMarkup(await OrganizationChatPage({ params }))).toContain(
-      'Organization Assistant'
-    )
+    expect(
+      renderToStaticMarkup(
+        await OrganizationChatPage({ params, searchParams: Promise.resolve({}) })
+      )
+    ).toContain('Organization Assistant')
     expect(mockChat).toHaveBeenCalledWith('chat-1', 'viewer', {
       principal: createSessionPrincipal({ userId: 'viewer' }),
     })
     mockChat.mockResolvedValue({ type: 'mothership', organizationId: 'another-org' })
-    await expect(OrganizationChatPage({ params })).rejects.toThrow('NEXT_NOT_FOUND')
+    await expect(
+      OrganizationChatPage({ params, searchParams: Promise.resolve({}) })
+    ).rejects.toThrow('NEXT_NOT_FOUND')
+  })
+
+  it('reopens the Home mode an Agent chat URL carries instead of the chat', async () => {
+    await expect(
+      OrganizationChatPage({ params, searchParams: Promise.resolve({ mode: 'search', q: 'q3' }) })
+    ).rejects.toThrow(/NEXT_REDIRECT:\/o\/org-1\/home\?(?=.*mode=search)(?=.*q=q3)/)
+    await expect(
+      OrganizationChatPage({ params, searchParams: Promise.resolve({ mode: 'agent' }) })
+    ).resolves.toBeTruthy()
   })
 
   it('denies Home when neither Build nor Search is allowed despite Mothership availability', async () => {
@@ -84,13 +97,17 @@ describe('organization Search page gates', () => {
       canBuild: false,
       searchAccess: { memberScoped: false },
     })
-    await expect(OrganizationChatPage({ params })).rejects.toThrow('NEXT_REDIRECT:/o/org-1')
+    await expect(
+      OrganizationChatPage({ params, searchParams: Promise.resolve({}) })
+    ).rejects.toThrow('NEXT_REDIRECT:/o/org-1')
     mocks.context.mockResolvedValue({
       mothershipAvailable: false,
       canBuild: false,
       searchAccess: { memberScoped: true },
     })
-    await expect(OrganizationChatPage({ params })).rejects.toThrow('NEXT_REDIRECT:/o/org-1/home')
+    await expect(
+      OrganizationChatPage({ params, searchParams: Promise.resolve({}) })
+    ).rejects.toThrow('NEXT_REDIRECT:/o/org-1/home')
     expect(mockChat).not.toHaveBeenCalled()
   })
 })

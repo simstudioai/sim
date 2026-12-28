@@ -531,6 +531,8 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
     if (deps.meeting) tray.setTitle(deps.meeting.trayTitle())
   }
   redraw()
+  // The unread dot follows the system theme.
+  nativeTheme.on('updated', redraw)
 
   const replaceCachedChats = (chats: RecentChat[]) => {
     cachedChats = chats
@@ -624,6 +626,7 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
       // Nothing read from here on is wanted.
       sessionGeneration += 1
       stopRefreshing()
+      nativeTheme.off('updated', redraw)
       if (!tray.isDestroyed()) {
         tray.destroy()
       }

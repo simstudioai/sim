@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { cn, EmptyLine, Label, OverflowText, RowActionsMenu } from '@sim/emcn'
 import { Columns2, Pencil, RefreshCw, SendToBack } from '@sim/emcn/icons'
 import { formatRelativeTime } from '@sim/utils/formatting'
@@ -51,6 +51,7 @@ export function Versions({
   const [editingVersion, setEditingVersion] = useState<number | null>(null)
   const [editValue, setEditValue] = useState('')
   const [descriptionModalVersion, setDescriptionModalVersion] = useState<number | null>(null)
+  const renameOnClose = useRef<{ version: number; name: string | null | undefined } | null>(null)
 
   const renameMutation = useUpdateDeploymentVersion()
 
@@ -242,12 +243,22 @@ export function Versions({
                 >
                   <RowActionsMenu
                     label={`Actions for ${formatVersionLabel(v.version, v.name)}`}
+                    // Rename starts once the menu has handed focus back, so the field keeps it.
+                    onCloseAutoFocus={(event) => {
+                      const pending = renameOnClose.current
+                      if (!pending) return
+                      renameOnClose.current = null
+                      event.preventDefault()
+                      handleStartRename(pending.version, pending.name)
+                    }}
                     actions={() => [
                       { label: 'Compare', icon: Columns2, onSelect: () => onCompare(v.version) },
                       {
                         label: 'Rename',
                         icon: Pencil,
-                        onSelect: () => handleStartRename(v.version, v.name),
+                        onSelect: () => {
+                          renameOnClose.current = { version: v.version, name: v.name }
+                        },
                       },
                       {
                         label: v.description ? 'Edit description' : 'Add description',

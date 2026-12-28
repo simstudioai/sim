@@ -1,4 +1,10 @@
-import { createSerializer, parseAsString, parseAsStringLiteral } from 'nuqs/server'
+import {
+  createLoader,
+  createSerializer,
+  parseAsString,
+  parseAsStringLiteral,
+  type SearchParams,
+} from 'nuqs/server'
 
 export const organizationHomeParsers = {
   q: parseAsString.withDefault(''),
@@ -11,6 +17,22 @@ export const organizationHomeParsers = {
 
 /** Links into Home with a mode (and query) chosen. */
 export const serializeOrganizationHome = createSerializer(organizationHomeParsers)
+
+const loadOrganizationHome = createLoader(organizationHomeParsers)
+
+/**
+ * Home keeps a chat's path while another mode shows, so a reload of that URL carries the other
+ * mode: send it to Home in that mode instead of reopening the chat.
+ */
+export async function otherModeHomeHref(
+  home: string,
+  searchParams: Promise<SearchParams>,
+  chatMode: 'agent' | 'assistant'
+): Promise<string | null> {
+  const { mode, q } = await loadOrganizationHome(searchParams)
+  if (!mode || mode === chatMode) return null
+  return serializeOrganizationHome(home, { mode, q })
+}
 
 /** A query is a filter-like view change, not navigation: replace, and clear when empty. */
 export const organizationHomeUrlKeys = {
