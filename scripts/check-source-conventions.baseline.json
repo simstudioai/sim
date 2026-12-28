@@ -89,7 +89,6 @@
     "apps/sim/app/workspace/[workspaceId]/tables/components/import-progress-menu/import-stage.ts": 1,
     "apps/sim/app/workspace/[workspaceId]/tables/page.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/chat/chat.tsx": 2,
-    "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/components/versions.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/general.tsx": 2,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/deploy-modal.tsx": 2,
     "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/hooks/use-deployment.ts": 2,

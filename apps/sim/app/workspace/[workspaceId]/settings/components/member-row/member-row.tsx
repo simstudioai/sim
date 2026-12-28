@@ -100,7 +100,7 @@ export function MemberRow({
       <Link
         href={nameHref}
         prefetch={false}
-        className='block min-w-0 hover-hover:underline focus-visible:underline'
+        className='block min-w-0 focus-visible:underline hover-hover:underline'
       >
         <OverflowText label={displayName} focusTarget='nearest-interactive' />
       </Link>

@@ -190,7 +190,11 @@ describe('organization source detail navigation', () => {
     mockDetail.mockReturnValue({
       data: connector,
       isError: true,
-      error: new ApiClientError({ status: 403, message: 'Access denied', body: null }),
+      error: new ApiClientError({
+        status: 403,
+        message: 'Access denied',
+        body: { error: 'Access denied' },
+      }),
       refetch: vi.fn(),
     })
     await render()
@@ -203,7 +207,11 @@ describe('organization source detail navigation', () => {
     mocks.integrations.mockReturnValue({
       data: [{ connectorType: 'google_drive', approved: true }],
       isError: true,
-      error: new ApiClientError({ status: 403, message: 'Access denied', body: null }),
+      error: new ApiClientError({
+        status: 403,
+        message: 'Access denied',
+        body: { error: 'Access denied' },
+      }),
       refetch: vi.fn(),
     })
     await render()

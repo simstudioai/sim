@@ -269,9 +269,10 @@ describe('dateEditorRawValue', () => {
 
     expect(container.querySelector('input')).toBeNull()
     expect(onCancel).toHaveBeenCalledOnce()
-    expect(mockToastError).toHaveBeenCalledWith(
-      'Your saved timezone “Mars/Olympus” is invalid. Update it in Settings → Preferences before editing Date cells'
-    )
+    expect(mockToastError).toHaveBeenCalledWith("Couldn't edit Date cells", {
+      description:
+        'Your saved timezone “Mars/Olympus” is invalid. Update it in Settings → Preferences',
+    })
     act(() => root.unmount())
     container.remove()
   })

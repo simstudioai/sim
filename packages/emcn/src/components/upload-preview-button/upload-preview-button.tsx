@@ -30,7 +30,7 @@ export const UploadPreviewButton = forwardRef<HTMLButtonElement, UploadPreviewBu
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'group relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-2)] transition-colors hover-hover:tint-hover disabled:opacity-40',
+        'group relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface-2)] transition-colors disabled:opacity-40 hover-hover:tint-hover',
         focusRingClass,
         className
       )}

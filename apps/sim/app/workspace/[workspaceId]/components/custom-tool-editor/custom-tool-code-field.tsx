@@ -28,7 +28,6 @@ import { CodeEditor } from '@/app/workspace/[workspaceId]/w/[workflowId]/compone
 interface CustomToolCodeFieldProps {
   value: string
   onChange: (value: string) => void
-  error: boolean
   schemaParameters: SchemaParameter[]
   workspaceId: string
   /**
@@ -73,7 +72,6 @@ function checkSchemaParamTrigger(
 export function CustomToolCodeField({
   value,
   onChange,
-  error,
   schemaParameters,
   workspaceId,
   blockId,
@@ -246,7 +244,6 @@ export function CustomToolCodeField({
           language='javascript'
           placeholder={CODE_PLACEHOLDER}
           minHeight={resolvedMinHeight}
-          error={error}
           highlightVariables={true}
           disabled={disabled}
           onKeyDown={handleKeyDown}

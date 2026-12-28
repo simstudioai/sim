@@ -350,7 +350,7 @@ export const ColumnHeaderMenu = React.memo(function ColumnHeaderMenu({
               <button
                 type='button'
                 className={cn(
-                  'flex h-full shrink-0 cursor-pointer items-center pr-2.5 pl-0.5 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100 hover-hover:text-[var(--text-primary)] focus-visible:opacity-100 max-md:min-w-8 max-md:justify-center max-md:opacity-100 pointer-coarse:opacity-100',
+                  'flex h-full shrink-0 cursor-pointer items-center pr-2.5 pl-0.5 text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:min-w-8 max-md:justify-center max-md:opacity-100 pointer-coarse:opacity-100 hover-hover:text-[var(--text-primary)]',
                   focusRingClass
                 )}
                 onClick={handleChevronClick}

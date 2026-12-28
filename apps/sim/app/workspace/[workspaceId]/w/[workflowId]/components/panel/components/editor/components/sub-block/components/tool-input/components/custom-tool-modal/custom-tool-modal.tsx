@@ -77,7 +77,6 @@ export function CustomToolModal({
   const [jsonSchema, setJsonSchema] = useState('')
   const [functionCode, setFunctionCode] = useState('')
   const [schemaError, setSchemaError] = useState<string | null>(null)
-  const [codeError, setCodeError] = useState<string | null>(null)
   const [isEditing, setIsEditing] = useState(false)
   const [toolId, setToolId] = useState<string | undefined>(undefined)
   const [initialJsonSchema, setInitialJsonSchema] = useState('')
@@ -123,7 +122,6 @@ export function CustomToolModal({
     setInitialJsonSchema('')
     setInitialFunctionCode('')
     setSchemaError(null)
-    setCodeError(null)
     setActiveSection('schema')
     setIsEditing(false)
     setToolId(undefined)
@@ -135,8 +133,8 @@ export function CustomToolModal({
     onOpenChange(false)
   }
 
-  /** The error lives in the shared tab row, so it follows the visible editor. */
-  const activeError = activeSection === 'schema' ? schemaError : codeError
+  /** The error lives in the shared tab row; only the schema editor raises one. */
+  const activeError = activeSection === 'schema' ? schemaError : null
 
   const isSchemaValid = useMemo(() => validateCustomToolSchema(jsonSchema).isValid, [jsonSchema])
 
@@ -175,7 +173,6 @@ export function CustomToolModal({
       }
 
       setSchemaError(null)
-      setCodeError(null)
 
       const schema = JSON.parse(jsonSchema)
       const name = schema.function.name
@@ -257,11 +254,6 @@ export function CustomToolModal({
     }
   }
 
-  const handleFunctionCodeChange = (value: string) => {
-    setFunctionCode(value)
-    if (codeError) setCodeError(null)
-  }
-
   const handleDelete = async () => {
     if (!toolId || !isEditing) return
 
@@ -314,8 +306,7 @@ export function CustomToolModal({
           {activeSection === 'code' && (
             <CustomToolCodeField
               value={functionCode}
-              onChange={handleFunctionCodeChange}
-              error={!!codeError}
+              onChange={setFunctionCode}
               schemaParameters={schemaParameters}
               workspaceId={workspaceId}
               blockId={blockId}

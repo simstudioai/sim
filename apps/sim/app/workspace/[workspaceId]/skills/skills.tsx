@@ -27,8 +27,12 @@ import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 
 const SKILLS_SEARCH_PLACEHOLDER = 'Search skills…'
 
+interface SkillsFallbackProps {
+  workspaceId: string
+}
+
 /** The Skills page's chrome while its URL state suspends: the tab header, search and New skill. */
-export function SkillsFallback({ workspaceId }: { workspaceId: string }) {
+export function SkillsFallback({ workspaceId }: SkillsFallbackProps) {
   return (
     <ResourceChromeFallback
       title='Integrations'

@@ -570,10 +570,9 @@ try {
       timeout: 180_000,
     })
     await page.getByRole('link', { name: /^Salesforce\b/ }).click()
-    await page
-      .getByRole('link', { name: /^Open .+ account$/ })
-      .first()
-      .click()
+    // A provider with one connected account opens on that account, with no account list.
+    await expect(page.getByRole('button', { name: 'Disconnect', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Open .+ account$/ })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Connect', exact: true })).toHaveCount(0)
     // No Salesforce OAuth client is configured here, so the account can't be reconnected and
     // Reconnect stays hidden rather than disabled.
@@ -602,10 +601,7 @@ try {
       await page
         .getByRole('link', { name: new RegExp(`^${escapeRegExp(account.name)}\\b`) })
         .click()
-      await page
-        .getByRole('link', { name: /^Open .+ account$/ })
-        .first()
-        .click()
+      await expect(page.getByRole('button', { name: 'Disconnect', exact: true })).toBeVisible()
       const permissions = page.getByRole('textbox', { name: 'Search tools', exact: true })
       if (account.supported) {
         await expect(permissions).toBeVisible()
@@ -720,7 +716,11 @@ try {
       await expect(confirmation).toBeHidden()
       await expect(page).toHaveURL((url) => url.searchParams.get('account') === null)
       await expect(secondAccount).toHaveCount(0)
-      await expect(firstAccount).toBeVisible()
+      // The one account left opens directly, with no account list.
+      await expect(firstAccount).toHaveCount(0)
+      await expect(
+        page.getByRole('heading', { name: 'taylor@acme.example', exact: true })
+      ).toHaveCount(1)
       const states =
         await sql`select id, managed_oauth_status from credential where id in (${credentialId}, ${secondCredentialId})`
       assert.equal(
@@ -731,7 +731,6 @@ try {
         states.find((account) => account.id === secondCredentialId)?.managed_oauth_status,
         'revoked'
       )
-      await firstAccount.click()
       await expect(policy.getByRole('radio', { name: 'Ask', exact: true })).toBeChecked()
       await page.goto(accountsUrl)
       await expect(addAccount).toBeVisible()

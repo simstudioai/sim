@@ -149,13 +149,13 @@ export function OrganizationHome({ userId, userName, chatId }: OrganizationHomeP
   }
   const startNew = () => {
     setSummaries([])
-    const { drafts, clearDraft } = useMothershipDraftsStore.getState()
+    const { clearDraft } = useMothershipDraftsStore.getState()
     const draftKey = (surface: string) => organizationDraftKey(userId, organization.id, surface)
     if (activeMode === 'assistant') clearDraft(draftKey('search-assistant'))
     if (activeMode === 'search') {
       clearDraft(draftKey('search'))
-      const queryDrafts = draftKey(SEARCH_QUERY_DRAFT_SURFACE)
-      for (const key of Object.keys(drafts)) if (key.startsWith(queryDrafts)) clearDraft(key)
+      // Only the empty query's draft: each committed query keeps its own, which Back restores.
+      clearDraft(draftKey(SEARCH_QUERY_DRAFT_SURFACE))
     }
     startNewTransition(() => {
       if (activeMode === 'agent' || activeMode === 'assistant')

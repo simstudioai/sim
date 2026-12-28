@@ -34,7 +34,7 @@ export function MenuRetryRow({ onRetry }: { onRetry: () => void }) {
       className={cn(
         MENU_STYLES.rowLayout,
         MENU_STYLES.sizes.md.className,
-        'w-full text-left text-[var(--text-body)] outline-none hover-hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)]'
+        'w-full text-left text-[var(--text-body)] outline-none focus-visible:bg-[var(--surface-hover)] hover-hover:bg-[var(--surface-hover)]'
       )}
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => {
