@@ -429,7 +429,7 @@ function StepUpModal({ action, hasPassword, onClose }: StepUpModalProps) {
     if (action === 'disable') {
       disable.mutate(variables, {
         onSuccess: () => {
-          toast.success('Two-factor authentication is off')
+          toast.success('Two-factor authentication turned off')
           onClose()
         },
       })

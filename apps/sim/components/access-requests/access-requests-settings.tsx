@@ -180,12 +180,16 @@ export function AccessRequestsSettings({
         </>
       ) : !catalogFirstPage?.organizationId ? (
         <EmptyLine>Access requests are available in organization workspaces</EmptyLine>
-      ) : debouncedSearch && catalogEntries.length === 0 && !catalog.hasNextPage ? (
-        <EmptyLine>No matching access</EmptyLine>
       ) : (
         <>
           <SettingsList
-            empty='No access to request'
+            empty={
+              !debouncedSearch
+                ? 'No access to request'
+                : catalog.hasNextPage
+                  ? undefined
+                  : 'No matching access'
+            }
             actions={
               debouncedSearch ? <Chip onClick={() => setSearch('')}>Clear search</Chip> : undefined
             }

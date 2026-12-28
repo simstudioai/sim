@@ -49,13 +49,13 @@ export function RequireSsoSection({ organizationId }: RequireSsoSectionProps) {
 
   const makeSsoRequired = async () => {
     await updatePolicy.mutateAsync({ organizationId, requireSso: true })
-    toast.success('Members must now sign in through SSO')
+    toast.success('SSO required')
   }
 
   const makeSsoOptional = async () => {
     try {
       await updatePolicy.mutateAsync({ organizationId, requireSso: false })
-      toast.success('Members can sign in with any method')
+      toast.success('SSO no longer required')
     } catch (error) {
       toastError("Couldn't update the sign-in requirement", error)
     }

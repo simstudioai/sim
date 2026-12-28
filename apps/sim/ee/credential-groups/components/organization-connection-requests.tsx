@@ -20,6 +20,7 @@ import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { OrganizationConnectionRequestPolicyState } from '@/lib/api/contracts/organization-accounts'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   CONNECTION_REQUEST_DAILY_LIMIT_DEFAULT,
   CONNECTION_REQUEST_DAILY_LIMIT_MAX,
@@ -43,15 +44,13 @@ const TOGGLE_LABEL = 'Allow workflow requests'
 const canEnable = (policy: Policy) =>
   connectionRequestPolicySchema.safeParse({ ...policy, enabled: true }).success
 
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
-
 function summarize(policy: Policy): string {
   return [
     policy.workspaces.mode === 'all'
       ? ALL_WORKSPACES_LABEL
-      : plural(policy.workspaces.workspaceIds.length, 'workspace'),
+      : countLabel(policy.workspaces.workspaceIds.length, 'workspace'),
     policy.emailDomains.join(', '),
-    plural(policy.providers.length, 'integration'),
+    countLabel(policy.providers.length, 'integration'),
     `${policy.dailyLimit} a day`,
     policy.sendEmail ? 'Email on' : 'Email off',
   ].join(' · ')

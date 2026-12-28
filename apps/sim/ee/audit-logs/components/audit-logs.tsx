@@ -361,11 +361,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
   /** The feed can answer the scope the URL asks for — the gate on reading or exporting. */
   const isScopeAnswerable =
     !isWorkspaceScopePending && !isWorkspaceScopeUnresolved && !isWorkspaceScopeUnavailable
-  const auditLogs = useAuditLogs(
-    organizationId,
-    filters,
-    !isWorkspaceScopePending && !isWorkspaceScopeUnresolved
-  )
+  const auditLogs = useAuditLogs(organizationId, filters, isScopeAnswerable)
   const {
     error,
     isLoading,
@@ -542,7 +538,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
           />
         </SettingsSection>
       )}
-      {!loadBlocked && (
+      {!loadBlocked && isScopeAnswerable && (
         <SettingsListPagination
           hasNextPage={hasNextPage}
           isFetchingNextPage={isFetchingNextPage}

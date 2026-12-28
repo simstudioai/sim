@@ -208,6 +208,11 @@ export function UsageMonitoring({
     }
   }
 
+  /** A workspace opened from the Activity breakdown is its own detail page, like a Workspaces row. */
+  if (tab === 'activity' && workspace) {
+    return <ActivityPanel organizationId={organizationId} />
+  }
+
   if (isWorkspaceDetail && workspace) {
     return (
       <SettingsPanel

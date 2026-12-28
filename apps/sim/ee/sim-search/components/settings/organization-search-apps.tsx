@@ -122,16 +122,8 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
           if (!open && !revoke.isPending) setPending(null)
         }}
         defaultAction='none'
-        title='Revoke access'
-        text={[
-          'Revoking ',
-          { text: pending?.label ?? 'this app', bold: true },
-          ' ',
-          {
-            text: 'immediately signs it out for every member who connected it, everywhere in Sim, not only Sim Search.',
-          },
-          ' Members can reconnect it unless OAuth App Access in the default permission group blocks it and none of their grants allows it',
-        ]}
+        title={`Revoke ${pending?.label ?? 'app'}`}
+        text='It is signed out for every member who connected it, everywhere in Sim, not only Sim Search. Members can reconnect it unless OAuth App Access in the default permission group blocks it and none of their grants allows it'
         confirm={{
           label: 'Revoke',
           onClick: confirmRevoke,

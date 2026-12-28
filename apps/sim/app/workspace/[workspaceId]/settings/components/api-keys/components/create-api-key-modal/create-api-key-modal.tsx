@@ -70,17 +70,9 @@ export function CreateApiKeyModal({
     !fullAccessOnly && (keyType === 'workspace' || scopes.some(isGeneralApiScope))
 
   /**
-   * The form is seeded when the modal OPENS, not when this component mounts.
-   *
-   * It mounts with its host page, and on the settings page `defaultKeyType` is
-   * computed from a permission-group policy that is still loading at that
-   * moment — so it starts as the fail-closed `'workspace'` and only becomes
-   * `'personal'` once the query answers. Seeding once at mount left a non-admin
-   * holding `'workspace'`, which they may not create, with no type selector
-   * rendered to change it and Create permanently disabled.
-   *
-   * Adjusting during render off the previous `open` rather than in an effect:
-   * there is no external system to synchronize with, only a prop transition.
+   * The form is seeded each time the modal opens, not once at mount: it mounts with its host
+   * page, so a reopen must start from the current defaults rather than the last draft. Adjusted
+   * during render off the previous `open`, since there is only a prop transition to follow.
    */
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) {

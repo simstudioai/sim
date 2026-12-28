@@ -468,17 +468,9 @@ export function Admin() {
         onOpenChange={(open) => {
           if (!open) closePendingAction()
         }}
-        title='Ban user'
+        title={`Ban ${pendingUser?.email ?? 'user'}`}
         defaultAction='none'
-        text={[
-          'Banning ',
-          { text: pendingUser?.email ?? 'this user', bold: true },
-          ' ',
-          {
-            text: 'signs them out everywhere and blocks them from signing back in.',
-          },
-          ' You can unban them later',
-        ]}
+        text='They are signed out everywhere and blocked from signing back in. You can unban them later'
         confirm={{
           label: 'Ban',
           onClick: handleConfirmBan,
@@ -499,15 +491,12 @@ export function Admin() {
         onOpenChange={(open) => {
           if (!open) closePendingAction()
         }}
-        title={isDemotion ? 'Demote user' : 'Promote user'}
-        text={[
-          isDemotion ? 'Demoting ' : 'Promoting ',
-          { text: pendingUser?.email ?? 'this user', bold: true },
-          ' ',
+        title={`${isDemotion ? 'Demote' : 'Promote'} ${pendingUser?.email ?? 'user'}`}
+        text={
           isDemotion
-            ? 'revokes their platform admin access'
-            : 'grants full platform admin access, including impersonating any user',
-        ]}
+            ? 'They lose platform admin access'
+            : 'They get full platform admin access, including impersonating any user'
+        }
         confirm={{
           label: isDemotion ? 'Demote' : 'Promote',
           onClick: handleConfirmRoleChange,
@@ -521,17 +510,8 @@ export function Admin() {
         onOpenChange={(open) => {
           if (!open) closePendingAction()
         }}
-        srTitle='Reset two-factor'
-        title='Reset two-factor'
-        text={[
-          'Resetting ',
-          { text: pendingUser?.email ?? 'this user', bold: true },
-          ' ',
-          {
-            text: 'removes their two-factor authentication and signs them out everywhere.',
-          },
-          ' If their organization requires it, they set it up again on their next sign-in',
-        ]}
+        title={`Reset two-factor for ${pendingUser?.email ?? 'user'}`}
+        text='Their two-factor authentication is removed and they are signed out everywhere. If their organization requires it, they set it up again on their next sign-in'
         confirm={{
           label: 'Reset',
           onClick: handleConfirmResetTwoFactor,

@@ -95,13 +95,13 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
 
   const makeTwoFactorRequired = async () => {
     await updatePolicy.mutateAsync({ organizationId, requireTwoFactor: true })
-    toast.success('Members must now use two-factor authentication')
+    toast.success('Two-factor authentication required')
   }
 
   const makeTwoFactorOptional = async () => {
     try {
       await updatePolicy.mutateAsync({ organizationId, requireTwoFactor: false })
-      toast.success('Two-factor authentication is now optional')
+      toast.success('Two-factor authentication no longer required')
     } catch (updateError) {
       toastError("Couldn't update the two-factor requirement", updateError)
     }

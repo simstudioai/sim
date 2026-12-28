@@ -1,12 +1,21 @@
 'use client'
 
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { ChipConfirmModal, ChipDropdown, ChipInput, ChipTabs, EmptyLine, Switch } from '@sim/emcn'
+import {
+  ActivityRow,
+  ChipConfirmModal,
+  ChipDropdown,
+  ChipInput,
+  ChipTabs,
+  EmptyLine,
+  Switch,
+} from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsField } from '@/components/settings/settings-field'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
@@ -541,13 +550,13 @@ export function GroupDetail({
     }
   }
 
-  const confirmDelete = useCallback(async () => {
+  const confirmDelete = async () => {
     await deletePermissionGroup.mutateAsync({
       permissionGroupId: viewingGroup.id,
       organizationId,
     })
     onDeleted()
-  }, [viewingGroup.id, organizationId, deletePermissionGroup, onDeleted])
+  }
 
   const editablePlatformFeatures = filteredPlatformFeatures.filter(
     (feature) => !isInherited({ kind: 'feature', configKey: feature.configKey })
@@ -681,6 +690,13 @@ export function GroupDetail({
                   />
                 </div>
               </SettingsSection>
+            )}
+            {!viewingGroup.isDefault && viewingGroup.workspaces.length > 0 && (
+              <SettingsList>
+                {viewingGroup.workspaces.map((workspace) => (
+                  <ActivityRow key={workspace.id} readOnly title={workspace.name} />
+                ))}
+              </SettingsList>
             )}
           </>
         )}

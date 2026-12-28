@@ -143,11 +143,7 @@ export function AccessRequestReview({
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         {preview.isPending && <LoadingStatus>Loading preview…</LoadingStatus>}
-        {preview.isError && (
-          <ChipModalField type='custom' title="Couldn't load preview">
-            <QueryLoadError query={preview} fallback="Couldn't load preview" />
-          </ChipModalField>
-        )}
+        {preview.isError && <QueryLoadError query={preview} fallback="Couldn't load preview" />}
         {data && (
           <>
             <div className='px-2 text-sm'>

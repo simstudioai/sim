@@ -139,11 +139,8 @@ export function SeatClassControl({ organizationId, member, canManage }: SeatClas
         onOpenChange={(open) => {
           if (!updateMember.isPending) setIsConfirming(open)
         }}
-        title='Make Search-only'
-        text={[
-          { text: member.name || member.email, bold: true },
-          ' loses access to every workspace and to Meetings, and their seat is freed. Shared work they own goes to the organization owner. Their member workspace is kept and comes back with Platform access',
-        ]}
+        title={`Make ${member.name || member.email} Search-only`}
+        text='They lose access to every workspace and to Meetings, and their seat is freed. Shared work they own goes to the organization owner. Their member workspace is kept and comes back with Platform access'
         confirm={{
           label: 'Make Search-only',
           pendingLabel: 'Saving…',
@@ -355,8 +352,8 @@ function useInvitationActions<T extends InvitationTarget>({
 const REVOKED_INVITATION_CONSEQUENCE = 'The link in their email stops working'
 
 /**
- * Resend (the row's primary) and withdraw for one workspace's grant of an invitation, as row
- * actions, plus the confirm dialog Withdraw opens (render `dialog` once beside the list).
+ * Resend and withdraw for one workspace's grant of an invitation, as row actions, plus the
+ * confirm dialog Withdraw opens (render `dialog` once beside the list).
  * Withdrawing removes only this workspace, unlike revoking the whole invitation. Every people list
  * of a workspace shares this set; a workspace outside an organization passes `null`.
  */
@@ -381,8 +378,8 @@ export function useWorkspaceInvitationActions(organizationId: string | null) {
 }
 
 /**
- * Resend (the row's primary) and revoke for an organization invitation, as row actions, plus the
- * confirm dialog Revoke opens (render `dialog` once beside the list).
+ * Resend and revoke for an organization invitation, as row actions, plus the confirm dialog
+ * Revoke opens (render `dialog` once beside the list).
  */
 export function useOrganizationInvitationActions(organizationId: string) {
   const resendInvitation = useResendInvitation()

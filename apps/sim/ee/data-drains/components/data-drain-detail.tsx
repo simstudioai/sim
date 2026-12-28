@@ -129,7 +129,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
       disabledReason: !drain.enabled
         ? 'Enable the drain to run it'
         : runDrain.isPending
-          ? 'The drain is running'
+          ? 'Queuing a run'
           : undefined,
     },
     {

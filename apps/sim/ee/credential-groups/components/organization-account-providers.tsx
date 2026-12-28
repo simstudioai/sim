@@ -253,13 +253,7 @@ export function OrganizationAccountProviders({
             actions: <SettingsRowActions subject={name} actions={rowActions} />,
           }
           return configure ? (
-            <ActivityRow
-              key={id}
-              {...shared}
-              onOpen={() => {
-                if (!pending) configure()
-              }}
-            />
+            <ActivityRow key={id} {...shared} disabled={pending} onOpen={configure} />
           ) : (
             <ActivityRow key={id} readOnly {...shared} />
           )

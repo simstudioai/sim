@@ -12,7 +12,7 @@ import { readableData } from '@/lib/api/client/errors'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { ItemHolders, MemberAccess } from '@/ee/access-grants/components/access-views'
 import { GrantEditor } from '@/ee/access-grants/components/grant-editor'
-import { grantRow } from '@/ee/access-grants/components/grant-rows'
+import { GrantRow } from '@/ee/access-grants/components/grant-rows'
 import { MemberPicker } from '@/ee/access-grants/components/member-picker'
 import {
   accessGrantsSearchParams,
@@ -142,7 +142,9 @@ export function AccessGrants({ organizationId }: AccessGrantsProps) {
         <SettingsList
           empty={query && matching.length === 0 ? 'No matching grants' : 'No grants yet'}
         >
-          {matching.map((grant) => grantRow(grant, openGrant))}
+          {matching.map((grant) => (
+            <GrantRow key={grant.id} grant={grant} onOpen={openGrant} />
+          ))}
         </SettingsList>
       )}
       {!grants.isPending && (

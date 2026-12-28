@@ -9,6 +9,7 @@ import { SettingsListPagination } from '@/components/settings/settings-list-pagi
 import { SettingsSection } from '@/components/settings/settings-section'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { BackgroundWorkItem, BackgroundWorkMetadata } from '@/lib/api/contracts/workspace-fork'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   ActivityLog,
   type ActivityLogEntry,
@@ -20,8 +21,6 @@ import { useWorkspaceBackgroundWork } from '@/ee/workspace-forking/hooks/backgro
  * summary, so cap it. The untruncated text stays in the expanded detail box.
  */
 const TOOLTIP_MAX_LENGTH = 240
-
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 
 /** Join "N verb" segments (verbs like "updated" aren't pluralized), dropping zero counts. */
 function countList(pairs: Array<[number | undefined, string]>): string {
@@ -43,7 +42,7 @@ function contentFillCounts(m: NonNullable<BackgroundWorkMetadata>): string[] {
     [m.files, 'file'],
     [m.skills, 'skill'],
   ]
-  return kinds.filter(([n]) => (n ?? 0) > 0).map(([n, noun]) => plural(n as number, noun))
+  return kinds.filter(([n]) => (n ?? 0) > 0).map(([n, noun]) => countLabel(n as number, noun))
 }
 
 /**
@@ -195,7 +194,7 @@ function jobReport(job: BackgroundWorkItem): JobReport {
   }
   const addContentFillWarnings = () => {
     if (m.failed && m.failed > 0) {
-      notes.push({ value: `${plural(m.failed, 'resource')} failed to copy`, warning: true })
+      notes.push({ value: `${countLabel(m.failed, 'resource')} failed to copy`, warning: true })
     }
     if (m.clearingFailed) {
       notes.push({ value: 'Some references were not cleared', warning: true })
@@ -233,7 +232,10 @@ function jobReport(job: BackgroundWorkItem): JobReport {
       }
     }
     if (m.deployFailed && m.deployFailed > 0) {
-      notes.push({ value: `${plural(m.deployFailed, 'workflow')} failed to deploy`, warning: true })
+      notes.push({
+        value: `${countLabel(m.deployFailed, 'workflow')} failed to deploy`,
+        warning: true,
+      })
     }
     for (const warning of m.deployWarnings ?? []) notes.push({ value: warning, warning: true })
     addContentFillWarnings()
@@ -264,7 +266,7 @@ function jobReport(job: BackgroundWorkItem): JobReport {
   // (fork rows carry names), so fall back to the counts when no named group rendered.
   if (groups.length === 0) {
     const counts = [
-      ...(m.workflowsCopied ? [plural(m.workflowsCopied, 'workflow')] : []),
+      ...(m.workflowsCopied ? [countLabel(m.workflowsCopied, 'workflow')] : []),
       ...contentFillCounts(m),
     ].join(' · ')
     if (counts) notes.push({ value: counts })

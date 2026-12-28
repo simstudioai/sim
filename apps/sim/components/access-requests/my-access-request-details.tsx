@@ -44,11 +44,7 @@ export function MyAccessRequestDetails({ scope, requestId, onClose }: MyAccessRe
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
         {details.isPending && <LoadingStatus>Loading request…</LoadingStatus>}
-        {details.isError && (
-          <ChipModalField type='custom' title="Couldn't load request">
-            <QueryLoadError query={details} fallback="Couldn't load request" />
-          </ChipModalField>
-        )}
+        {details.isError && <QueryLoadError query={details} fallback="Couldn't load request" />}
         {request && (
           <>
             <div className='flex flex-wrap items-center gap-2 px-2'>

@@ -36,14 +36,6 @@ export function Copilot() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useSettingsSearch()
 
-  const filteredKeys = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase()
-    if (!term) return keys
-    return keys.filter(
-      (key) => key.name.toLowerCase().includes(term) || key.displayKey.toLowerCase().includes(term)
-    )
-  }, [keys, searchTerm])
-
   const handleCreateKey = async ({ name }: { name: string }) => {
     try {
       const created = await generateKey.mutateAsync({ name })
@@ -54,8 +46,6 @@ export function Copilot() {
       throw new Error("Couldn't create Chat key. Check your connection and try again")
     }
   }
-
-  const showNoResults = searchTerm.trim() && filteredKeys.length === 0 && keys.length > 0
 
   const actions: SettingsAction[] = [
     {
@@ -82,8 +72,9 @@ export function Copilot() {
         {data && (
           <KeysList
             noun='Chat key'
-            empty={showNoResults ? 'No matching Chat keys' : 'No Chat keys yet'}
-            keys={filteredKeys}
+            empty='No Chat keys yet'
+            keys={keys}
+            search={searchTerm}
             onRevoke={async (key) => {
               try {
                 await deleteKeyMutation.mutateAsync({ keyId: key.id })

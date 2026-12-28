@@ -29,7 +29,7 @@ import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/compon
 import { WorkspacePicker } from '@/ee/access-control/components/workspace-select'
 import { useAccessItemCatalog } from '@/ee/access-control/hooks/access-catalog'
 import { useOrganizationWorkspace } from '@/ee/access-control/hooks/permission-groups'
-import { grantRow } from '@/ee/access-grants/components/grant-rows'
+import { GrantRow } from '@/ee/access-grants/components/grant-rows'
 import { MemberPicker } from '@/ee/access-grants/components/member-picker'
 import { formatPeople, formatPlaces } from '@/ee/access-grants/lib/counts'
 import { describeGrantItem } from '@/ee/access-grants/lib/items'
@@ -199,7 +199,9 @@ export function MemberAccess({
             ? null
             : otherPersonalGrants.length > 0 && (
                 <SettingsList title='Other personal grants'>
-                  {otherPersonalGrants.map((grant) => grantRow(grant, onOpenGrant))}
+                  {otherPersonalGrants.map((grant) => (
+                    <GrantRow key={grant.id} grant={grant} onOpen={onOpenGrant} />
+                  ))}
                 </SettingsList>
               )}
           <SettingsSection

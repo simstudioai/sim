@@ -93,7 +93,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
   const handleConfirmPrimary = async () => {
     if (!pendingPrimary?.providerId) return
     await setPrimaryProvider.mutateAsync(pendingPrimary.providerId)
-    toast.success(`${pendingPrimary.providerId} is now the primary provider`)
+    toast.success('Primary provider changed')
   }
 
   const handleConfirmDelete = async () => {
@@ -165,6 +165,7 @@ function OrganizationSsoSettings({ organizationId }: SSOProps) {
             existingProvider={selectedProvider}
             active={tab === 'sign-in'}
             tabs={tabs}
+            onOpenDomains={() => void setParams({ tab: 'domains' })}
             onSaved={providerView.showCreated}
             onBack={providerList.length > 0 ? showList : undefined}
             onDelete={

@@ -198,23 +198,19 @@ export function RecentlyDeleted() {
     router.push(href)
   }
 
-  /** Table, file and file-folder restores toast their own failures; the rest report here. */
   async function restore(resource: DeletedResource) {
-    const reportFailure = {
-      onError: (error: unknown) => toastError(`Couldn't restore ${resource.name}`, error),
-    }
     switch (resource.type) {
       case 'workflow':
-        await restoreWorkflow.mutateAsync({ workflowId: resource.id, workspaceId }, reportFailure)
+        await restoreWorkflow.mutateAsync({ workflowId: resource.id, workspaceId })
         break
       case 'folder':
-        await restoreFolder.mutateAsync({ folderId: resource.id, workspaceId }, reportFailure)
+        await restoreFolder.mutateAsync({ folderId: resource.id, workspaceId })
         break
       case 'table':
         await restoreTable.mutateAsync(resource.id)
         break
       case 'knowledge':
-        await restoreKnowledgeBase.mutateAsync(resource.id, reportFailure)
+        await restoreKnowledgeBase.mutateAsync(resource.id)
         break
       case 'file':
         await restoreWorkspaceFile.mutateAsync({
@@ -232,16 +228,29 @@ export function RecentlyDeleted() {
       case 'table_folder': {
         const tree = FOLDERED_RESOURCE_TREES.find((entry) => entry.type === resource.type)
         if (!tree) break
-        await restoreFolder.mutateAsync(
-          { folderId: resource.id, workspaceId, resourceType: tree.resourceType },
-          reportFailure
-        )
+        await restoreFolder.mutateAsync({
+          folderId: resource.id,
+          workspaceId,
+          resourceType: tree.resourceType,
+        })
         break
       }
       case 'chat':
-        await restoreChat.mutateAsync(resource.id, reportFailure)
+        await restoreChat.mutateAsync(resource.id)
         break
     }
+  }
+
+  /** Table, file and file-folder restores toast their own failures; the rest report here. */
+  function reportRestoreFailure(resource: DeletedResource, error: unknown) {
+    if (
+      resource.type === 'table' ||
+      resource.type === 'file' ||
+      resource.type === 'workspace_folder'
+    ) {
+      return
+    }
+    toastError(`Couldn't restore ${resource.name}`, error)
   }
 
   function handleRestore(resource: DeletedResource) {
@@ -249,7 +258,12 @@ export function RecentlyDeleted() {
       0,
       filtered.findIndex((item) => item.id === resource.id)
     )
-    void track(resource.id, { resource, displayIndex }, () => restore(resource))
+    void track(
+      resource.id,
+      { resource, displayIndex },
+      () => restore(resource),
+      (error) => reportRestoreFailure(resource, error)
+    )
   }
 
   return (

@@ -501,13 +501,7 @@ function GrantForm({
               rows={2}
             />
           </SettingsField>
-          <SettingsField
-            label={
-              <>
-                Ends<span className='ml-1 text-[var(--text-muted)]'>(optional)</span>
-              </>
-            }
-          >
+          <SettingsField label='Ends (optional)'>
             <EndDateField value={draft.endsAt} onChange={(endsAt) => update({ endsAt })} />
           </SettingsField>
         </SettingsSection>

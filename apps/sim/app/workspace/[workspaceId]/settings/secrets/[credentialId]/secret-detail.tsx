@@ -99,9 +99,6 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
    * owner of a personal one. `canEdit` is exactly that predicate. Deliberately not
    * `canEditValue`: a personal secret shadowed by a workspace variable is read-only, but it
    * is still its owner's to audit.
-   *
-   * A member who cannot see it gets a disabled chip rather than no chip, so the capability is
-   * discoverable and the reason is stated instead of silently missing.
    */
   const canViewUsage = valueField.canEdit
 
@@ -160,11 +157,7 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
     return <SettingsPanel back={back} />
   }
 
-  /**
-   * A failed load is not a missing secret. Every outcome used to render "Secret not found",
-   * so a permission failure or an unreachable API was indistinguishable from a deleted
-   * credential — and the one message sent you looking for the wrong problem.
-   */
+  /** A failed load is not a missing secret: only a 404 reads as not found. */
   const errorStatus = isApiClientError(error) ? error.status : undefined
   const loadErrorState =
     error && errorStatus !== 404 ? (

@@ -780,7 +780,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           pendingLabel: 'Starting…',
           onClick: async () => {
             await endProTrial.mutateAsync(undefined)
-            toast.success('Your paid plan has started')
+            toast.success('Paid plan started')
           },
         }}
       />

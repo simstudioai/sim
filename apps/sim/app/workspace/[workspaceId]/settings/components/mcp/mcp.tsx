@@ -81,7 +81,7 @@ interface ServerRowProps {
 }
 
 /** A server's row in the servers list: opens the server's details. */
-function serverRow({
+function ServerRow({
   server,
   tools,
   isConnecting,
@@ -130,7 +130,6 @@ function serverRow({
 
   return (
     <ActivityRow
-      key={server.id}
       leading={<ServerIcon />}
       title={serverName}
       detail={
@@ -390,9 +389,6 @@ export function MCP() {
     return issues
   }
 
-  // Only a failure to load the server LIST replaces the list. A tool-discovery failure must
-  // not blank the page — the servers still render, each row surfacing its own discovery
-  // state via `toolsStateByServer`.
   const showNoResults = searchTerm.trim() && filteredServers.length === 0 && servers.length > 0
 
   // Delete lives in the detail header only; list rows open the detail.
@@ -404,7 +400,7 @@ export function MCP() {
       }}
       title={`Delete ${servers.find((s) => s.id === serverToDeleteId)?.name || 'MCP connection'}`}
       text='Its tools stop working in every workflow that uses them. This cannot be undone'
-      confirm={{ label: 'Delete', onClick: confirmDeleteServer }}
+      confirm={{ label: 'Delete', onClick: confirmDeleteServer, pendingLabel: 'Deleting…' }}
     />
   ) : null
 
@@ -647,19 +643,23 @@ export function MCP() {
                 ? serverToolsState.isLoading || serverToolsState.isFetching
                 : false
 
-              return serverRow({
-                server,
-                tools,
-                isConnecting: connectingOauthServers.has(server.id),
-                isLoadingTools,
-                isRefreshing:
-                  refreshServerMutation.isPending &&
-                  refreshServerMutation.variables?.serverId === server.id,
-                discoveryError: serverToolsState?.error
-                  ? getErrorMessage(serverToolsState.error)
-                  : null,
-                onViewDetails: () => handleViewDetails(server.id),
-              })
+              return (
+                <ServerRow
+                  key={server.id}
+                  server={server}
+                  tools={tools}
+                  isConnecting={connectingOauthServers.has(server.id)}
+                  isLoadingTools={isLoadingTools}
+                  isRefreshing={
+                    refreshServerMutation.isPending &&
+                    refreshServerMutation.variables?.serverId === server.id
+                  }
+                  discoveryError={
+                    serverToolsState?.error ? getErrorMessage(serverToolsState.error) : null
+                  }
+                  onViewDetails={() => handleViewDetails(server.id)}
+                />
+              )
             })}
           </SettingsList>
         )}

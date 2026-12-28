@@ -33,6 +33,7 @@ import {
   useRevokeScimCredential,
   useScimActivity,
 } from '@/ee/scim/hooks/scim'
+import { useOrganizationDomains } from '@/ee/sso/hooks/domains'
 import { useScimConnection } from '@/hooks/queries/scim'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
@@ -147,8 +148,8 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
       const corrections = report.grantsAdded + report.grantsRemoved
       toast.success(
         corrections === 0
-          ? `Checked ${report.reconciledUsers} members`
-          : `Checked ${report.reconciledUsers} members and corrected ${countLabel(corrections, 'grant')}`
+          ? `Checked ${countLabel(report.reconciledUsers, 'member')}`
+          : `Checked ${countLabel(report.reconciledUsers, 'member')} and corrected ${countLabel(corrections, 'grant')}`
       )
     } catch (error) {
       toastError("Couldn't reconcile", error)
@@ -280,6 +281,10 @@ export function ScimSection({ organizationId, active }: ScimSectionProps) {
   const data = readableData(scim)
   const configure = useConfigureScimConnection()
   const navigationBlocked = useSettingsDirtyStore((state) => state.navigationBlocked)
+  const domainsQuery = useOrganizationDomains(organizationId, { enabled: available && active })
+  const domains = readableData(domainsQuery)?.domains
+  const hasNoVerifiedDomain =
+    domains !== undefined && !domains.some((domain) => domain.status === 'verified')
 
   if (!available || isLoading) return null
 
@@ -308,7 +313,11 @@ export function ScimSection({ organizationId, active }: ScimSectionProps) {
         <SettingsRow
           label='Enable directory provisioning'
           htmlFor='scim-enabled'
-          description={enabled ? undefined : 'Verify an email domain on the Domains tab first'}
+          description={
+            !enabled && hasNoVerifiedDomain
+              ? 'Verify an email domain on the Domains tab first'
+              : undefined
+          }
         >
           <Switch
             id='scim-enabled'

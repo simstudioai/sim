@@ -1,7 +1,6 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { EmptyLine } from '@sim/emcn'
 import { SettingsList } from '@/components/settings/settings-list'
 import { KeyRow } from '@/app/workspace/[workspaceId]/settings/components/keys/key-row'
 import { RevokeKeyModal } from '@/app/workspace/[workspaceId]/settings/components/keys/revoke-key-modal'
@@ -23,7 +22,10 @@ interface KeysListProps<T extends KeyListItem> {
   /** What one key is called, such as `API key`: titles the revoke confirmation. */
   noun: string
   keys: readonly T[]
-  /** Shows only the keys whose name contains it, or `No matching …` when keys exist but none do. */
+  /**
+   * Shows only the keys whose name or masked key contains it, or `No matching …` when keys exist
+   * but none do.
+   */
   search?: string
   empty?: ReactNode
   /** Quiet buttons on the title line. */
@@ -51,28 +53,34 @@ export function KeysList<T extends KeyListItem>({
 }: KeysListProps<T>) {
   const [revoking, setRevoking] = useState<T | null>(null)
   const term = search.trim().toLowerCase()
-  const shown = term ? keys.filter((key) => key.name.toLowerCase().includes(term)) : keys
+  const shown = term
+    ? keys.filter(
+        (key) =>
+          key.name.toLowerCase().includes(term) ||
+          key.displayKey?.toLowerCase().includes(term) === true
+      )
+    : keys
 
   return (
     <>
-      {keys.length > 0 && shown.length === 0 ? (
-        <EmptyLine>No matching {noun}s</EmptyLine>
-      ) : (
-        <SettingsList title={title} empty={empty} actions={actions}>
-          {shown.map((key) => (
-            <KeyRow
-              key={key.id}
-              name={key.name}
-              displayKey={key.displayKey}
-              tags={key.tags}
-              createdAt={key.createdAt}
-              lastUsed={key.lastUsed}
-              expiresAt={key.expiresAt}
-              onRevoke={key.canRevoke === false ? undefined : () => setRevoking(key)}
-            />
-          ))}
-        </SettingsList>
-      )}
+      <SettingsList
+        title={title}
+        empty={keys.length > 0 ? `No matching ${noun}s` : empty}
+        actions={actions}
+      >
+        {shown.map((key) => (
+          <KeyRow
+            key={key.id}
+            name={key.name}
+            displayKey={key.displayKey}
+            tags={key.tags}
+            createdAt={key.createdAt}
+            lastUsed={key.lastUsed}
+            expiresAt={key.expiresAt}
+            onRevoke={key.canRevoke === false ? undefined : () => setRevoking(key)}
+          />
+        ))}
+      </SettingsList>
       <RevokeKeyModal
         noun={noun}
         name={revoking?.name ?? null}

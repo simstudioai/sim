@@ -19,7 +19,6 @@ import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { ApiKey } from '@/lib/api/contracts/api-keys'
-import { useSession } from '@/lib/auth/client'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
@@ -43,8 +42,6 @@ interface ApiKeysProps {
 }
 
 export function ApiKeys({ scope }: ApiKeysProps) {
-  const { data: session } = useSession()
-  const userId = session?.user?.id
   const params = useParams<{ workspaceId?: string }>()
   const workspaceId = (params?.workspaceId as string) || ''
   const hostContext = useOptionalWorkspaceHostContext()
@@ -109,7 +106,6 @@ export function ApiKeys({ scope }: ApiKeysProps) {
   const [searchTerm, setSearchTerm] = useSettingsSearch()
 
   const revokeKey = async (key: ApiKey) => {
-    if (!userId) return
     try {
       await deleteApiKeyMutation.mutateAsync({ workspaceId, keyId: key.id, keyType: scope })
     } catch (error) {

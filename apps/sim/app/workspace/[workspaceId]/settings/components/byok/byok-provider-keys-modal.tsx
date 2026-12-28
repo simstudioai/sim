@@ -3,6 +3,7 @@
 import { ActivityRow, ChipModal, ChipModalBody, ChipModalFooter, ChipModalHeader } from '@sim/emcn'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import type {
   BYOKManagerCapabilities,
@@ -70,11 +71,6 @@ export function BYOKProviderKeysModal({
             )
           })}
         </SettingsList>
-        {capabilities.add && atCapacity && (
-          <p className='text-caption text-[var(--text-muted)]'>
-            Key limit reached ({maxKeys} {maxKeys === 1 ? 'key' : 'keys'} for this provider)
-          </p>
-        )}
       </ChipModalBody>
       {capabilities.add && (
         <ChipModalFooter
@@ -83,6 +79,9 @@ export function BYOKProviderKeysModal({
             label: 'Add key',
             onClick: onAddKey,
             disabled: atCapacity,
+            disabledReason: atCapacity
+              ? `Max ${countLabel(maxKeys, 'key')} for this provider`
+              : undefined,
           }}
         />
       )}

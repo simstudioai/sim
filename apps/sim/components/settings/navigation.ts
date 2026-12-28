@@ -1,11 +1,11 @@
 import type { ComponentType } from 'react'
 import {
+  Brain,
   Building,
   ChartColumn,
   ClipboardList,
   Credit,
   Database,
-  Download,
   Globe,
   GridOffset,
   Hammer,
@@ -827,7 +827,7 @@ const ORGANIZATION_ONLY_SECTION_ITEMS: Partial<
   >
 > = {
   identity: { label: 'General', icon: Building },
-  'knowledge-graphs': { label: 'Knowledge graphs', icon: Database },
+  'knowledge-graphs': { label: 'Knowledge graphs', icon: Brain },
   'recently-deleted': { label: 'Recently deleted', icon: Trash },
   'connected-accounts': { label: 'Credential groups', icon: GridOffset },
   integrations: { label: 'Search sources', icon: Integration },
@@ -836,7 +836,7 @@ const ORGANIZATION_ONLY_SECTION_ITEMS: Partial<
   grants: { label: 'Grants', icon: Hand },
   'api-keys': { label: 'API keys', icon: TerminalWindow },
   'search-mcp': { label: 'Search MCP', icon: Server },
-  'glean-import': { label: 'Import', icon: Download },
+  'glean-import': { label: 'Import', icon: Upload },
   'search-slack': { label: 'Sim Search in Slack', icon: MessageSquareText },
 }
 

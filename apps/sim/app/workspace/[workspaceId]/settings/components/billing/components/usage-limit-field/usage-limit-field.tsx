@@ -32,7 +32,7 @@ interface UsageLimitFieldProps {
 /**
  * Editable usage-limit field. Seeds from the resolved limit and saves a
  * validated value to either the user or the organization on blur or Enter
- * (Escape reverts) — matching the Subscription tab's edit logic. When the viewer
+ * (Escape or a blank value reverts) — matching the Subscription tab's edit logic. When the viewer
  * cannot edit (e.g. a non-admin team member) the resolved value is shown
  * read-only.
  */
@@ -74,7 +74,7 @@ export function UsageLimitField({
   const commit = () => {
     if (!canEdit || draft === null || pending) return
     if (draft.trim() === '') {
-      if (currentLimit >= ON_DEMAND_UNLIMITED) setDraft(null)
+      setDraft(null)
       return
     }
     const parsedCredits = Number.parseFloat(draft)

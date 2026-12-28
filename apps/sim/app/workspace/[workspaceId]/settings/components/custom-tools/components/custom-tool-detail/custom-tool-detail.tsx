@@ -71,7 +71,6 @@ export function CustomToolDetail({
   const [jsonSchema, setJsonSchema] = useState(seededSchema)
   const [functionCode, setFunctionCode] = useState(seededCode)
   const [schemaError, setSchemaError] = useState<string | null>(null)
-  const [codeError, setCodeError] = useState<string | null>(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
   const schemaParameters = useMemo(() => extractSchemaParameters(jsonSchema), [jsonSchema])
@@ -101,7 +100,6 @@ export function CustomToolDetail({
     setJsonSchema(seededSchema)
     setFunctionCode(seededCode)
     setSchemaError(null)
-    setCodeError(null)
   }
 
   const handleSave = async () => {
@@ -119,7 +117,6 @@ export function CustomToolDetail({
     }
 
     setSchemaError(null)
-    setCodeError(null)
 
     const schema = JSON.parse(jsonSchema)
     const title = schema.function.name
@@ -208,22 +205,13 @@ export function CustomToolDetail({
           />
         </SettingsSection>
 
-        <SettingsSection
-          label='Code'
-          headerAccessory={
-            codeError ? (
-              <FieldError className='min-w-0 truncate'>{codeError}</FieldError>
-            ) : undefined
-          }
-        >
+        <SettingsSection label='Code'>
           <CustomToolCodeField
             value={functionCode}
             onChange={(value) => {
               if (controlsDisabled) return
               setFunctionCode(value)
-              if (codeError) setCodeError(null)
             }}
-            error={!!codeError}
             schemaParameters={schemaParameters}
             workspaceId={workspaceId}
             disabled={controlsDisabled}

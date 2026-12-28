@@ -72,6 +72,14 @@ import {
 
 const logger = createLogger('WorkflowMcpServers')
 
+/** A server name as an MCP client config key: lowercase, hyphens for spaces, nothing else. */
+function mcpServerSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9-]/g, '')
+}
+
 const SERVER_TABS = [
   { value: 'details', label: 'Details' },
   { value: 'workflows', label: 'Workflows' },
@@ -273,76 +281,74 @@ function ServerDetailView({
     }))
   }, [availableWorkflows])
 
-  const getConfigSnippet = useCallback(
-    (client: McpClientType, isPublic: boolean, serverName: string): string => {
-      const safeName = serverName
-        .toLowerCase()
-        .replace(/\s+/g, '-')
-        .replace(/[^a-z0-9-]/g, '')
+  const getConfigSnippet = (
+    client: McpClientType,
+    isPublic: boolean,
+    serverName: string
+  ): string => {
+    const safeName = mcpServerSlug(serverName)
 
-      if (client === 'sim') {
-        return ''
+    if (client === 'sim') {
+      return ''
+    }
+
+    if (client === 'claude-code') {
+      if (isPublic) {
+        return `claude mcp add "${safeName}" --url "${mcpServerUrl}"`
       }
+      return `claude mcp add "${safeName}" --url "${mcpServerUrl}" --header "X-API-Key:$SIM_API_KEY"`
+    }
 
-      if (client === 'claude-code') {
-        if (isPublic) {
-          return `claude mcp add "${safeName}" --url "${mcpServerUrl}"`
-        }
-        return `claude mcp add "${safeName}" --url "${mcpServerUrl}" --header "X-API-Key:$SIM_API_KEY"`
-      }
+    if (client === 'codex') {
+      return [
+        `[mcp_servers."${safeName}"]`,
+        `url = "${mcpServerUrl}"`,
+        ...(isPublic ? [] : ['env_http_headers = { "X-API-Key" = "SIM_API_KEY" }']),
+      ].join('\n')
+    }
 
-      if (client === 'codex') {
-        return [
-          `[mcp_servers."${safeName}"]`,
-          `url = "${mcpServerUrl}"`,
-          ...(isPublic ? [] : ['env_http_headers = { "X-API-Key" = "SIM_API_KEY" }']),
-        ].join('\n')
-      }
+    if (client === 'cursor') {
+      const cursorConfig = isPublic
+        ? { url: mcpServerUrl }
+        : { url: mcpServerUrl, headers: { 'X-API-Key': '$SIM_API_KEY' } }
 
-      if (client === 'cursor') {
-        const cursorConfig = isPublic
-          ? { url: mcpServerUrl }
-          : { url: mcpServerUrl, headers: { 'X-API-Key': '$SIM_API_KEY' } }
+      return JSON.stringify({ mcpServers: { [safeName]: cursorConfig } }, null, 2)
+    }
 
-        return JSON.stringify({ mcpServers: { [safeName]: cursorConfig } }, null, 2)
-      }
+    const mcpRemoteArgs = isPublic
+      ? ['-y', 'mcp-remote', mcpServerUrl]
+      : ['-y', 'mcp-remote', mcpServerUrl, '--header', 'X-API-Key:$SIM_API_KEY']
 
-      const mcpRemoteArgs = isPublic
-        ? ['-y', 'mcp-remote', mcpServerUrl]
-        : ['-y', 'mcp-remote', mcpServerUrl, '--header', 'X-API-Key:$SIM_API_KEY']
+    const baseServerConfig = {
+      command: 'npx',
+      args: mcpRemoteArgs,
+    }
 
-      const baseServerConfig = {
-        command: 'npx',
-        args: mcpRemoteArgs,
-      }
-
-      if (client === 'vscode') {
-        return JSON.stringify(
-          {
-            servers: {
-              [safeName]: {
-                type: 'stdio',
-                ...baseServerConfig,
-              },
-            },
-          },
-          null,
-          2
-        )
-      }
-
+    if (client === 'vscode') {
       return JSON.stringify(
         {
-          mcpServers: {
-            [safeName]: baseServerConfig,
+          servers: {
+            [safeName]: {
+              type: 'stdio',
+              ...baseServerConfig,
+            },
           },
         },
         null,
         2
       )
-    },
-    [mcpServerUrl]
-  )
+    }
+
+    return JSON.stringify(
+      {
+        mcpServers: {
+          [safeName]: baseServerConfig,
+        },
+      },
+      null,
+      2
+    )
+  }
 
   const handleOpenEditServer = useCallback(() => {
     if (data?.server) {
@@ -370,22 +376,16 @@ function ServerDetailView({
     }
   }
 
-  const getCursorInstallUrl = useCallback(
-    (isPublic: boolean, serverName: string): string => {
-      const safeName = serverName
-        .toLowerCase()
-        .replace(/\s+/g, '-')
-        .replace(/[^a-z0-9-]/g, '')
+  const getCursorInstallUrl = (isPublic: boolean, serverName: string): string => {
+    const safeName = mcpServerSlug(serverName)
 
-      const config = isPublic
-        ? { url: mcpServerUrl }
-        : { url: mcpServerUrl, headers: { 'X-API-Key': '$SIM_API_KEY' } }
+    const config = isPublic
+      ? { url: mcpServerUrl }
+      : { url: mcpServerUrl, headers: { 'X-API-Key': '$SIM_API_KEY' } }
 
-      const base64Config = btoa(JSON.stringify(config))
-      return `cursor://anysphere.cursor-deeplink/mcp/install?name=${encodeURIComponent(safeName)}&config=${encodeURIComponent(base64Config)}`
-    },
-    [mcpServerUrl]
-  )
+    const base64Config = btoa(JSON.stringify(config))
+    return `cursor://anysphere.cursor-deeplink/mcp/install?name=${encodeURIComponent(safeName)}&config=${encodeURIComponent(base64Config)}`
+  }
 
   if (isLoading) {
     return <SettingsPanel back={{ onSelect: onBack }} />
@@ -939,7 +939,7 @@ export function WorkflowMcpServers() {
       onOpenChange={(open) => !open && setServerToDelete(null)}
       title={`Delete ${serverToDelete?.name ?? 'MCP server'}`}
       text='It stops serving its tools to every connected client. This cannot be undone'
-      confirm={{ label: 'Delete', onClick: handleDeleteServer }}
+      confirm={{ label: 'Delete', onClick: handleDeleteServer, pendingLabel: 'Deleting…' }}
     />
   ) : null
 

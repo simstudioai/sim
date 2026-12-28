@@ -1,9 +1,9 @@
 'use client'
 
-import { Chip, ChipDropdown, EmptyLine } from '@sim/emcn'
-import { ArrowLeft } from '@sim/emcn/icons'
+import { ChipDropdown, EmptyLine } from '@sim/emcn'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
+import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { isApiClientError, isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { ActivitySummary } from '@/ee/organization-usage/components/activity-summary'
@@ -45,32 +45,8 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
   const breakdownBlocked = isBlockingQueryError(breakdown)
   const rows = readableData(breakdown)?.pages.flatMap((page) => page.rows)
   const missing = isApiClientError(summary.error) && summary.error.status === 404
-  const backRow = workspace ? (
-    <div className='flex flex-wrap items-center gap-2'>
-      <Chip
-        leftIcon={ArrowLeft}
-        onClick={() => void setState({ workspace: null, activityDimension: 'workspace' })}
-      >
-        All workspaces
-      </Chip>
-      {!missing && (
-        <span className='text-sm text-[var(--text-primary)]'>
-          {summary.data?.workspace?.name ?? 'Workspace activity'}
-        </span>
-      )}
-    </div>
-  ) : null
-  if (workspace && missing) {
-    return (
-      <>
-        {backRow}
-        <EmptyLine>Workspace unavailable</EmptyLine>
-      </>
-    )
-  }
-  return (
+  const body = (
     <>
-      {backRow}
       {!summary.isLoading && (
         <SettingsSection label='Activity'>
           <ActivitySummary
@@ -131,5 +107,18 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
         </div>
       </SettingsSection>
     </>
+  )
+
+  if (!workspace) return body
+
+  return (
+    <SettingsPanel
+      back={{
+        onSelect: () => void setState({ workspace: null, activityDimension: 'workspace' }),
+      }}
+      title={(missing ? undefined : summary.data?.workspace?.name) ?? 'Workspace activity'}
+    >
+      {missing ? <EmptyLine>Workspace unavailable</EmptyLine> : body}
+    </SettingsPanel>
   )
 }

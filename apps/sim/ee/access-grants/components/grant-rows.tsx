@@ -19,14 +19,15 @@ function summarizeGrant(grant: AccessGrant): string {
     .join(' · ')
 }
 
-/**
- * One grant as a selectable list row that opens the grant. Returns the `ActivityRow` element
- * itself, so a `SettingsList` sees its rows and renders them as a list.
- */
-export function grantRow(grant: AccessGrant, onOpen: (grantId: string) => void) {
+interface GrantRowProps {
+  grant: AccessGrant
+  onOpen: (grantId: string) => void
+}
+
+/** One grant as a selectable list row that opens the grant. */
+export function GrantRow({ grant, onOpen }: GrantRowProps) {
   return (
     <ActivityRow
-      key={grant.id}
       title={grant.name}
       detail={grant.reason || undefined}
       textMetadata={<span className='tabular-nums'>{summarizeGrant(grant)}</span>}

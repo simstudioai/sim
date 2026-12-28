@@ -14,6 +14,7 @@ import {
   ChipModalHeader,
   type ChipProps,
   toast,
+  Tooltip,
 } from '@sim/emcn'
 import { useRouter } from 'next/navigation'
 import { getMyAccessRequestHref } from '@/lib/access-requests/navigation'
@@ -67,7 +68,16 @@ export function RequestAccessAction({
   variant,
 }: RequestAccessActionProps) {
   if (pendingRequestId && pendingRequestByAnother)
-    return <Badge title={REQUESTED_BY_ANOTHER_ADMIN}>Request pending</Badge>
+    return (
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+          <span className='flex items-center'>
+            <Badge>Request pending</Badge>
+          </span>
+        </Tooltip.Trigger>
+        <Tooltip.Content>{REQUESTED_BY_ANOTHER_ADMIN}</Tooltip.Content>
+      </Tooltip.Root>
+    )
   if (pendingRequestId) {
     if (onViewRequest) {
       return (

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BROWSER_DATA_KINDS, type BrowserDataKind } from '@sim/browser-protocol'
 import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
-import { Chip, ChipConfirmModal, OverflowText, Switch, toast } from '@sim/emcn'
+import { Chip, ChipConfirmModal, OverflowText, Switch } from '@sim/emcn'
 import { Trash } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
@@ -80,7 +80,6 @@ export function Browser() {
   const showPasswords =
     passwordsSubview.id === PASSWORDS_VIEW || openImport || passwordParam !== null
   const [confirming, setConfirming] = useState<DataRow | 'all' | null>(null)
-  const [clearPending, setClearPending] = useState(false)
 
   // A cancelled chooser resolves without preferences, which the hook skips.
   const { pending: downloadDirectoryPending, mutate: chooseDownloadDirectory } =
@@ -118,17 +117,14 @@ export function Browser() {
       setPreferences
     )
 
+  /** Rejects with a readable message, so the confirmation shows it and stays open. */
   const clear = async (kinds: readonly BrowserDataKind[]) => {
     const desktop = getDesktopBridge()
-    if (!desktop) return
-    setClearPending(true)
+    if (!desktop) throw new Error('Browsing data can only be deleted in the desktop app')
     try {
       await desktop.browserAgent.clearBrowsingData(kinds)
-      setConfirming(null)
     } catch {
-      toast.error("Couldn't delete browsing data")
-    } finally {
-      setClearPending(false)
+      throw new Error("Couldn't delete browsing data")
     }
   }
 
@@ -226,12 +222,7 @@ export function Browser() {
         <SettingsSection
           label='Browsing data'
           actions={
-            <Chip
-              destructiveHover
-              leftIcon={Trash}
-              disabled={clearPending}
-              onClick={() => setConfirming('all')}
-            >
+            <Chip destructiveHover leftIcon={Trash} onClick={() => setConfirming('all')}>
               Delete all
             </Chip>
           }
@@ -242,7 +233,6 @@ export function Browser() {
                 variant='border-shadow'
                 destructiveHover
                 leftIcon={Trash}
-                disabled={clearPending}
                 onClick={() => setConfirming(row)}
                 aria-label={`Delete ${row.label}`}
               >
@@ -270,9 +260,8 @@ export function Browser() {
         ]}
         confirm={{
           label: target ? target.action : 'Delete all',
-          pending: clearPending,
           pendingLabel: 'Deleting…',
-          onClick: () => void clear(target ? [target.kind] : BROWSER_DATA_KINDS),
+          onClick: () => clear(target ? [target.kind] : BROWSER_DATA_KINDS),
         }}
       />
     </>

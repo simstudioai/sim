@@ -384,6 +384,7 @@ export function CustomBlockDetail({
         // Saving an edit keeps you on the block, like the other settings detail views; the
         // mutation settles after the list refetch, so the saved values are already current.
         setDraft(null)
+        toast.success('Block saved')
       } else {
         const { customBlock } = await publish.mutateAsync({
           workspaceId: selectedWorkspaceId,
@@ -395,6 +396,7 @@ export function CustomBlockDetail({
           traceChildRuns,
           ...(iconUrl ? { iconUrl } : {}),
         })
+        toast.success('Block created')
         onCreated(customBlock.id)
       }
     } catch (e) {

@@ -7,7 +7,8 @@ import { QueryLoadError } from '@/components/resource-states'
 import { getOrganizationSettingsHref } from '@/components/settings/navigation'
 import { SettingsList } from '@/components/settings/settings-list'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
-import { grantRow } from '@/ee/access-grants/components/grant-rows'
+import { GrantRow } from '@/ee/access-grants/components/grant-rows'
+import { GRANT_ID_PARAM } from '@/ee/access-grants/components/search-params'
 import { useAccessGrants } from '@/hooks/queries/access-grants'
 
 interface PersonalGrantsProps {
@@ -27,7 +28,11 @@ export function PersonalGrants({ organizationId, userId }: PersonalGrantsProps) 
   )
   const openGrant = (grantId: string) =>
     router.push(
-      getOrganizationSettingsHref(organizationId, 'grants', new URLSearchParams({ grant: grantId }))
+      getOrganizationSettingsHref(
+        organizationId,
+        'grants',
+        new URLSearchParams({ [GRANT_ID_PARAM]: grantId })
+      )
     )
   return (
     <>
@@ -49,7 +54,9 @@ export function PersonalGrants({ organizationId, userId }: PersonalGrantsProps) 
         }
         status={blocked ? loadError : undefined}
       >
-        {rows?.map((grant) => grantRow(grant, openGrant))}
+        {rows?.map((grant) => (
+          <GrantRow key={grant.id} grant={grant} onOpen={openGrant} />
+        ))}
       </SettingsList>
     </>
   )
