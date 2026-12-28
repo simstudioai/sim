@@ -14,11 +14,13 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 With the Spicrawl block, you can:
 
-- **Read a page**: Scrape one URL to markdown, with JavaScript rendering when the page needs it
+- **Read a page**: Scrape one URL to markdown
 - **See what a site holds**: Map a website to a list of its URLs
 - **Collect a whole site**: Crawl from a start URL and get every page as markdown
 
-To connect, create an API key at [app.spicrawl.com](https://app.spicrawl.com) under API Keys and save it as a Spicrawl credential. Scraping and mapping need the `scrape` scope, and crawling needs the `batch` scope. A crawl runs until it finishes, so set a page limit that fits your workflow.
+To connect, create an API key at [app.spicrawl.com](https://app.spicrawl.com) under API Keys and save it as a Spicrawl credential. Scraping and mapping need the `scrape` scope, and crawling needs the `batch` scope. A crawl is cancelled if Sim's execution time limit is reached, so set a page limit that fits your workflow. The start URL is always included, even when it does not match Include Paths.
+
+For JavaScript-heavy sites, use **Always Render JavaScript**. Turn on for pages that build their content with JavaScript. When off, a browser is used only if the plain fetch fails or is blocked.
 
 In Sim, the Spicrawl block lets your agents answer from live pages, watch pages for changes, and fill a knowledge base from a documentation site.
 {/* MANUAL-CONTENT-END */}
@@ -40,7 +42,7 @@ Fetch one URL with Spicrawl and return the page as markdown.
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `url` | string | Yes | The http or https URL to scrape |
-| `jsRender` | boolean | No | Always run the page JavaScript before reading it. When off, Spicrawl renders only if the plain fetch is not enough. |
+| `jsRender` | boolean | No | Turn on for pages that build their content with JavaScript. When off, a browser is used only if the plain fetch fails or is blocked. |
 | `fullPage` | boolean | No | Keep the whole page, including navigation and footer, instead of only the main content |
 
 #### Output
@@ -77,7 +79,7 @@ List the URLs of a website from its sitemaps and start page, without fetching th
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `links` | array | URLs found on the site, the start URL first |
-| `total` | number | Number of URLs returned |
+| `total` | number | Number of URLs that matched, which can be more than the number returned |
 | `truncated` | boolean | Whether more URLs matched than the limit allows |
 | `complete` | boolean | Whether every sitemap of the site was read |
 | `creditsUsed` | number | Spicrawl credits charged |
@@ -99,7 +101,7 @@ Crawl a website from a start URL, wait for the crawl to finish, and return its p
 | `maxDepth` | number | No | How many links to follow from the start URL. Defaults to 3. |
 | `includePaths` | json | No | Path patterns a page must match, e.g. \["/docs/*"\] |
 | `excludePaths` | json | No | Path patterns that drop a page, e.g. \["/blog/*"\] |
-| `jsRender` | boolean | No | Always run the page JavaScript before reading it. When off, Spicrawl renders only if the plain fetch is not enough. |
+| `jsRender` | boolean | No | Turn on for pages that build their content with JavaScript. When off, a browser is used only if the plain fetch fails or is blocked. |
 | `fullPage` | boolean | No | Keep the whole page, including navigation and footer, instead of only the main content |
 
 #### Output

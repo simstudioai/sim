@@ -70,7 +70,10 @@ export const spicrawlMapTool: ToolConfig<SpicrawlMapParams, SpicrawlMapResponse>
       description: 'URLs found on the site, the start URL first',
       items: { type: 'string', description: 'URL' },
     },
-    total: { type: 'number', description: 'Number of URLs returned' },
+    total: {
+      type: 'number',
+      description: 'Number of URLs that matched, which can be more than the number returned',
+    },
     truncated: { type: 'boolean', description: 'Whether more URLs matched than the limit allows' },
     complete: { type: 'boolean', description: 'Whether every sitemap of the site was read' },
     creditsUsed: { type: 'number', description: 'Spicrawl credits charged' },

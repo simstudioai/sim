@@ -60,6 +60,29 @@ describe('Spicrawl request bodies', () => {
     })
   })
 
+  it('splits path boxes on newlines as well as commas', () => {
+    expect(
+      body(spicrawlMapTool, {
+        includePaths: '/docs/*\n/blog/*\r\n/help/*, /faq\n',
+        excludePaths: ['/a\n/b'],
+      })
+    ).toMatchObject({
+      include_paths: ['/docs/*', '/blog/*', '/help/*', '/faq'],
+      exclude_paths: ['/a', '/b'],
+    })
+  })
+
+  it('reads the string "false" as off and "true" as on', () => {
+    for (const tool of [spicrawlScrapeTool, spicrawlCrawlTool]) {
+      const off = JSON.stringify(body(tool, { jsRender: 'false', fullPage: 'false' }))
+      expect(off).not.toContain('js_render')
+      expect(off).not.toContain('main_content_only')
+      const on = JSON.stringify(body(tool, { jsRender: 'true', fullPage: 'true' }))
+      expect(on).toContain('"js_render":true')
+      expect(on).toContain('"main_content_only":false')
+    }
+  })
+
   it('splits path patterns and always bounds a crawl', () => {
     expect(body(spicrawlMapTool, { includePaths: '/docs/*, /blog/*' })).toEqual({
       url: 'https://example.com',

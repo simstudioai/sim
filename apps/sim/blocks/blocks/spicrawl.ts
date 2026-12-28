@@ -105,6 +105,8 @@ export const SpicrawlBlock: BlockConfig = {
       id: 'jsRender',
       title: 'Always Render JavaScript',
       type: 'switch',
+      tooltip:
+        'Turn on for pages that build their content with JavaScript. When off, a browser is used only if the plain fetch fails or is blocked.',
       mode: 'advanced',
       condition: { field: 'operation', value: ['spicrawl_scrape', 'spicrawl_crawl'] },
     },
@@ -134,7 +136,11 @@ export const SpicrawlBlock: BlockConfig = {
     maxDepth: { type: 'number', description: 'Link hops to follow from the start URL' },
     includePaths: { type: 'json', description: 'Path patterns to keep' },
     excludePaths: { type: 'json', description: 'Path patterns to drop' },
-    jsRender: { type: 'boolean', description: 'Always run the page JavaScript' },
+    jsRender: {
+      type: 'boolean',
+      description:
+        'Turn on for pages that build their content with JavaScript. When off, a browser is used only if the plain fetch fails or is blocked.',
+    },
     fullPage: { type: 'boolean', description: 'Keep the whole page, not only the main content' },
   },
   outputs: {
@@ -170,7 +176,7 @@ export const SpicrawlBlock: BlockConfig = {
     },
     total: {
       type: 'number',
-      description: 'Number of URLs returned',
+      description: 'Number of URLs that matched, which can be more than the number returned',
       condition: { field: 'operation', value: 'spicrawl_map' },
     },
     complete: {
