@@ -10,6 +10,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   cn,
+  focusRingOutsetClass,
   OverflowText,
   Spinner,
   Tooltip,
@@ -70,7 +71,10 @@ export function SettingsIdentitySection({
                     aria-label={`Change ${noun} logo`}
                     aria-busy={isUploadingLogo}
                     disabled={isUploadingLogo}
-                    className='group relative flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg'
+                    className={cn(
+                      'group relative flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg',
+                      focusRingOutsetClass
+                    )}
                     onClick={() => logoInputRef.current?.click()}
                   >
                     {logo}

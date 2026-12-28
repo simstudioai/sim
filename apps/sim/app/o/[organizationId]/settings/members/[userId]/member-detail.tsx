@@ -229,7 +229,7 @@ function MemberDetailContent({ detail, back, membersHref }: MemberDetailContentP
                     <Link
                       href={routes.workspacePeople(access.workspaceId)}
                       prefetch={false}
-                      className='block min-w-0 hover:underline focus-visible:underline'
+                      className='block min-w-0 hover-hover:underline focus-visible:underline'
                     >
                       <OverflowText
                         label={access.workspaceName}

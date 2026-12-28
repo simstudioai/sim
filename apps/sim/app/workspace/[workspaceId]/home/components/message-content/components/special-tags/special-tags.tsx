@@ -2247,7 +2247,7 @@ function SecretInputDisplay({ data, divided = false, onSaved }: CredentialContro
               onClick={() => void handleSave()}
               disabled={!canSave}
               aria-label='Save'
-              className='disabled:cursor-default'
+              className={cn('disabled:cursor-default', focusRingOutsetClass)}
             >
               <ArrowRight
                 className={cn(

@@ -7,7 +7,7 @@ import { formatCount, formatDollars } from '@sim/utils/formatting'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { ApiClientError } from '@/lib/api/client/errors'
 import {
   SUBSCRIPTION_OFFER_PLAN_NAMES,

@@ -13,7 +13,7 @@ import {
 import { formatDate } from '@sim/utils/formatting'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/components/access-requests/status'
 import { QueryLoadError } from '@/components/resource-states'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
 import type { AccessRequestScope } from '@/lib/api/contracts/access-requests'
 import { useCancelAccessRequest, useMyAccessRequests } from '@/hooks/queries/access-requests'

@@ -22,6 +22,7 @@ import {
   CollapsibleCard,
   EmptyLine,
   FieldDivider,
+  focusRingOutsetClass,
   Label,
   OverflowText,
 } from '@sim/emcn'
@@ -626,7 +627,10 @@ function MappingKindRow({ controller, group, summary }: MappingKindRowProps) {
         type='button'
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className='flex w-full items-center gap-2 text-left text-sm text-[var(--text-primary)]'
+        className={cn(
+          'flex w-full items-center gap-2 text-left text-sm text-[var(--text-primary)]',
+          focusRingOutsetClass
+        )}
       >
         <OverflowText label={group.label} className='flex-1' />
         <Badge variant={badge.variant} dot>

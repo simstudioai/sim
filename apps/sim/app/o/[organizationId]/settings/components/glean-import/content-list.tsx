@@ -1,7 +1,15 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Checkbox, ChipLink, cn, Expandable, ExpandableContent, Switch } from '@sim/emcn'
+import {
+  Checkbox,
+  ChipLink,
+  cn,
+  Expandable,
+  ExpandableContent,
+  focusRingOutsetClass,
+  Switch,
+} from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
 import { SettingsRow } from '@/components/settings/settings-row'
@@ -129,7 +137,10 @@ function SectionRow({
           />
           <button
             type='button'
-            className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 text-left text-sm disabled:cursor-default sm:grid-cols-[minmax(0,1fr)_152px] sm:grid-rows-[auto_1fr]'
+            className={cn(
+              'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 text-left text-sm disabled:cursor-default sm:grid-cols-[minmax(0,1fr)_152px] sm:grid-rows-[auto_1fr]',
+              focusRingOutsetClass
+            )}
             aria-expanded={open && canChoose}
             disabled={!canChoose}
             onClick={() => setOpen(!open)}

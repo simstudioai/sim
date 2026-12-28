@@ -8,7 +8,7 @@ import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { ChatFallback, HomeFallback, OrganizationLanding } from '@/components/home'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { LandingPromptStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
   addMothershipContexts,

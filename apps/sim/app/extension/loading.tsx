@@ -1,4 +1,4 @@
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 
 export default function ExtensionLoading() {
   return (

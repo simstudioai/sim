@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { Spinner } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { BlockVisibilityLoader } from '@/app/workspace/[workspaceId]/providers/block-visibility-loader'
 import { CustomBlocksLoader } from '@/app/workspace/[workspaceId]/providers/custom-blocks-loader'
 import { ProviderModelsLoader } from '@/app/workspace/[workspaceId]/providers/provider-models-loader'

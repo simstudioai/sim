@@ -12,7 +12,7 @@ import {
   Label,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { ApiClientError } from '@/lib/api/client/errors'
 import {
   extractDescriptionOverrides,

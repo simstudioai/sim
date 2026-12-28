@@ -1,6 +1,6 @@
 'use client'
 
-import { Chip, ChipDropdown, SimWordmark } from '@sim/emcn'
+import { Chip, ChipDropdown, cn, focusRingClass, SimWordmark } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import {
@@ -43,7 +43,10 @@ export function SettingsMobileNavigation<Section extends SettingsSection>({
           type='button'
           aria-label='Sim home'
           onClick={() => requestLeave(() => window.location.assign(LANDING_HREF))}
-          className='flex min-h-11 shrink-0 items-center rounded-md px-2 transition-colors hover-hover:bg-[var(--surface-hover)]'
+          className={cn(
+            'flex min-h-11 shrink-0 items-center rounded-md px-2 transition-colors hover-hover:bg-[var(--surface-hover)]',
+            focusRingClass
+          )}
         >
           <SimWordmark />
         </button>

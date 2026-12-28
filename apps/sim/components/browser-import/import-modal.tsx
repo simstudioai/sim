@@ -11,7 +11,7 @@ import {
   ChipModalHeader,
   EmptyLine,
 } from '@sim/emcn'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 
 interface ImportModalProps {
   open: boolean

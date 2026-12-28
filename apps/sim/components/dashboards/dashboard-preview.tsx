@@ -12,7 +12,7 @@ import {
   dashboardUrlOptions,
 } from '@/components/dashboards/search-params'
 import { useDashboardTime } from '@/components/dashboards/use-dashboard-time'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { type DashboardSpec, dashboardTableIds, parseDashboardSpec } from '@/lib/dashboards/spec'
 
 interface DashboardPreviewProps {

@@ -12,7 +12,7 @@ import {
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import { HexIcon } from '@/components/icons'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
 import {
   useAddOrganizationAccountMcpProvider,

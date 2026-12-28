@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from 'react'
 import { EmptyLine } from '@sim/emcn'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 import { ShortInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/short-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'

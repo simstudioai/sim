@@ -566,7 +566,10 @@ function ServerDetailView({
                               <button
                                 type='button'
                                 onClick={() => setShowCreateApiKeyModal(true)}
-                                className='underline hover-hover:text-[var(--text-primary)]'
+                                className={cn(
+                                  'underline hover-hover:text-[var(--text-primary)]',
+                                  focusRingOutsetClass
+                                )}
                               >
                                 create one now
                               </button>

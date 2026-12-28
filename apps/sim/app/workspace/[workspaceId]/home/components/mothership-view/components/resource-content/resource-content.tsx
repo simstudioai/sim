@@ -20,7 +20,7 @@ import { DashboardFeatureGate } from '@/components/dashboards/dashboard-feature-
 import { DashboardResource } from '@/components/dashboards/dashboard-resource'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { isApiClientError, isNotFoundRead, readableData } from '@/lib/api/client/errors'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import type { GetWorkflowResponseData } from '@/lib/api/contracts/workflows'

@@ -16,6 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  focusRingOutsetClass,
   ListFilter,
   MENU_STYLES,
   OverlayPresence,
@@ -296,7 +297,7 @@ export const ResourceOptions = memo(function ResourceOptions({
                       sideOffset={6}
                       className={cn(
                         POPOVER_ANIMATION_CLASSES,
-                        'z-[var(--z-popover)] w-fit origin-[--radix-popover-content-transform-origin]',
+                        'z-[var(--z-popover)] w-fit origin-[var(--radix-popover-content-transform-origin)]',
                         MENU_STYLES.surface
                       )}
                       data-native-surface-overlay=''
@@ -358,7 +359,10 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
         <button
           type='button'
           aria-label='Clear search'
-          className='mr-0.5 flex size-3.5 shrink-0 items-center justify-center text-[var(--text-muted)] transition-colors max-md:size-11 hover-hover:text-[var(--text-primary)]'
+          className={cn(
+            'mr-0.5 flex size-3.5 shrink-0 items-center justify-center text-[var(--text-muted)] transition-colors max-md:size-11 hover-hover:text-[var(--text-primary)]',
+            focusRingOutsetClass
+          )}
           onClick={search.onClearAll ?? (() => search.onChange(''))}
         >
           <X className='size-3.5' />

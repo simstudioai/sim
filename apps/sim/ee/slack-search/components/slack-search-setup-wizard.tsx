@@ -12,7 +12,7 @@ import {
 } from '@sim/emcn'
 import { SlackIcon } from '@/components/icons'
 import { SlackAppManifest } from '@/components/integrations/slack-app-manifest'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { isDesktopApp } from '@/lib/desktop'
 import {
   useConnectCustomSlackSearch,

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { PublicPageHeader, PublicPageLogo } from '@/components/public-page'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
 
 interface ResumeFrameProps {

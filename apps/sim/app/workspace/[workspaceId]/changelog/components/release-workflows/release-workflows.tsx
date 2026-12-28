@@ -1,7 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipModal, ChipModalBody, ChipModalHeader, OverflowText } from '@sim/emcn'
+import {
+  ChipModal,
+  ChipModalBody,
+  ChipModalHeader,
+  cn,
+  focusRingOutsetClass,
+  OverflowText,
+} from '@sim/emcn'
 import Link from 'next/link'
 import type { ChangelogReleaseWorkflow } from '@/lib/api/contracts/changelog'
 
@@ -22,7 +29,10 @@ export function ReleaseWorkflows({ workspaceId, workflows }: ReleaseWorkflowsPro
       <button
         type='button'
         onClick={() => setOpen(true)}
-        className='w-fit text-left text-sm text-[var(--text-muted)] underline-offset-4 transition-colors hover:text-[var(--text-primary)] hover:underline'
+        className={cn(
+          'w-fit text-left text-sm text-[var(--text-muted)] underline-offset-4 transition-colors hover-hover:text-[var(--text-primary)] hover-hover:underline',
+          focusRingOutsetClass
+        )}
       >
         {label}
       </button>
@@ -37,7 +47,7 @@ export function ReleaseWorkflows({ workspaceId, workflows }: ReleaseWorkflowsPro
               >
                 <Link
                   href={`/workspace/${workspaceId}/w/${workflow.id}`}
-                  className='flex min-w-0 flex-1 underline-offset-4 hover:underline'
+                  className='flex min-w-0 flex-1 underline-offset-4 hover-hover:underline'
                 >
                   <OverflowText
                     label={workflow.name}

@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   cn,
+  focusRingOutsetClass,
   Tooltip,
   X,
 } from '@sim/emcn'
@@ -371,7 +372,7 @@ export function QuestionDisplay({
                     aria-label='Submit answer'
                     disabled={!canSubmitFreeText}
                     onClick={submitSingleFreeText}
-                    className='disabled:cursor-default'
+                    className={cn('disabled:cursor-default', focusRingOutsetClass)}
                   >
                     <ArrowRight
                       className={cn(

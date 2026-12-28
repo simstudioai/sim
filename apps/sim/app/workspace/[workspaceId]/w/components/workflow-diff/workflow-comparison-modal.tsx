@@ -3,7 +3,7 @@
 import { type ReactNode, useId } from 'react'
 import { ChipModal, ChipModalBody, ChipModalHeader } from '@sim/emcn'
 import { type LoadErrorQuery, QueryLoadError } from '@/components/resource-states'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { WorkflowDiffView } from '@/app/workspace/[workspaceId]/w/components/workflow-diff/workflow-diff-view'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 

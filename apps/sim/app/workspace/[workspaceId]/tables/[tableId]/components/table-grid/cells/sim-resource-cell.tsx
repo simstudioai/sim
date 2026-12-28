@@ -88,7 +88,7 @@ export function SimResourceCell({
       <a
         href={href}
         className={cn(
-          'min-w-0 overflow-clip text-ellipsis text-[var(--text-primary)] underline underline-offset-2 hover:opacity-70',
+          'min-w-0 overflow-clip text-ellipsis text-[var(--text-primary)] underline underline-offset-2 hover-hover:opacity-70',
           isEditing && 'pointer-events-none'
         )}
         onClick={(e) => e.stopPropagation()}

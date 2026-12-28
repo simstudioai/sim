@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { Combobox, type ComboboxOptionGroup } from '@sim/emcn'
+import { cn, Combobox, type ComboboxOptionGroup, focusRingOutsetClass } from '@sim/emcn'
 import { Plus, X } from '@sim/emcn/icons'
 import { AgentSkillsIcon } from '@/components/icons'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -184,7 +184,10 @@ export function SkillInput({
                           e.stopPropagation()
                           handleRemove(stored.skillId)
                         }}
-                        className='flex items-center justify-center text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]'
+                        className={cn(
+                          'flex items-center justify-center text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]',
+                          focusRingOutsetClass
+                        )}
                         aria-label='Remove skill'
                       >
                         <X className='size-3.5' />

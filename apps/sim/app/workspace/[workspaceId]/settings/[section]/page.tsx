@@ -7,7 +7,7 @@ import {
   getOrganizationSettingsHref,
   UNIFIED_TO_ORGANIZATION_SECTION,
 } from '@/components/settings/navigation'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { getLegacyAccessRequestsQuery } from '@/lib/access-requests/navigation'
 import { getSession } from '@/lib/auth'
 import { authorizeWorkspaceSettingsSection } from '@/lib/settings/application/workspace-section-access'

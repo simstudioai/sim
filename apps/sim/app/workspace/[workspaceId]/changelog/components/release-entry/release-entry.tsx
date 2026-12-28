@@ -108,7 +108,7 @@ export function ReleaseEntry({ workspaceId, release, canEdit, onEditDetails }: R
                 {change.chatId ? (
                   <Link
                     href={`/workspace/${workspaceId}/chat/${change.chatId}`}
-                    className='min-w-0 flex-1 text-sm text-[var(--text-primary)] underline-offset-4 hover:underline'
+                    className='min-w-0 flex-1 text-sm text-[var(--text-primary)] underline-offset-4 hover-hover:underline'
                   >
                     {change.text}
                   </Link>

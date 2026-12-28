@@ -10,6 +10,7 @@ import {
   ChipLink,
   ChipModalError,
   cn,
+  focusRingOutsetClass,
   OverflowText,
   Spinner,
   Switch,
@@ -263,7 +264,10 @@ export function General() {
             <button
               type='button'
               aria-label='Change profile picture'
-              className='group relative flex size-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full'
+              className={cn(
+                'group relative flex size-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full',
+                focusRingOutsetClass
+              )}
               onClick={handleProfilePictureClick}
             >
               <Avatar

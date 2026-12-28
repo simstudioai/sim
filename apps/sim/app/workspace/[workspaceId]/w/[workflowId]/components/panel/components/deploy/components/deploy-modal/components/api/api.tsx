@@ -11,7 +11,7 @@ import {
   Label,
 } from '@sim/emcn'
 import { type LoadErrorQuery, QueryLoadError } from '@/components/resource-states'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
   AGENT_STREAM_PROTOCOL_V1,

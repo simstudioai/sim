@@ -43,7 +43,7 @@ import {
 } from '@sim/workflow-types/workflow'
 import { useShallow } from 'zustand/react/shallow'
 import { ResourceLoadError } from '@/components/resource-states'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { useSession } from '@/lib/auth/client'
 import { consumeOAuthReturnContext, writeOAuthReturnContext } from '@/lib/credentials/client-state'
 import type { OAuthConnectEventDetail } from '@/lib/mothership/tools/client/base-tool'

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, focusRingOutsetClass } from '@sim/emcn'
 import { Check, ChevronDown, Circle, Square, X } from '@sim/emcn/icons'
 import type {
   AgentStreamToolCall,
@@ -119,7 +119,10 @@ export function AgentStreamThinkingChrome({
     <div className='mb-3'>
       <button
         type='button'
-        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]'
+        className={cn(
+          'flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]',
+          focusRingOutsetClass
+        )}
         onClick={toggle}
         aria-expanded={open}
         data-testid='agent-stream-thinking-toggle'
@@ -216,7 +219,10 @@ export function AgentStreamToolCallsChrome({
     <div className='mb-3'>
       <button
         type='button'
-        className='flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]'
+        className={cn(
+          'flex items-center gap-1 text-sm text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]',
+          focusRingOutsetClass
+        )}
         onClick={toggle}
         aria-expanded={open}
         data-testid='agent-stream-tools-toggle'

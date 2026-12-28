@@ -38,7 +38,7 @@ import {
 } from '@/components/chat/chat-message-attachments'
 import { THREAD_USER_BUBBLE_CLASS } from '@/components/chat/thread-classes'
 import { ResourceLoadError } from '@/components/resource-states'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { SMOOTH_CHASE_RATE } from '@/lib/core/utils/smooth-bottom-chase'
 import { parseAutomatedTurn } from '@/lib/mothership/chat/automated-turn'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'

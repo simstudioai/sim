@@ -1,4 +1,4 @@
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { InviteLayout } from '@/app/invite/components'
 
 export default function UnsubscribeLoading() {

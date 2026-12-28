@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { activityListClass, cn } from '@sim/emcn'
+import { activityListClass, cn, focusRingClass } from '@sim/emcn'
 import { FloatingOverflowText } from '@/app/workspace/[workspaceId]/components/resource/components/floating-overflow-text'
 
 /**
@@ -78,7 +78,7 @@ function ActivityLogRow({ entry }: { entry: ActivityLogEntry }) {
           <button
             type='button'
             aria-expanded={expanded}
-            className={cn(ROW_CLASS, 'flex-1', hasTrailing && 'pr-0')}
+            className={cn(ROW_CLASS, 'flex-1', hasTrailing && 'pr-0', focusRingClass)}
             onClick={() => setExpanded(!expanded)}
           >
             {cells}

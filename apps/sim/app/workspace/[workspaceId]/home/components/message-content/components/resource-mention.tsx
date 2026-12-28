@@ -5,6 +5,7 @@ import {
   chipHoverSurfaceClass,
   cn,
   focusRingClass,
+  focusRingOutsetClass,
   OverflowText,
 } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
@@ -49,7 +50,7 @@ export function ResourceMention({
             type='button'
             onClick={onSelect}
             aria-label={ariaLabel}
-            className='inline-flex min-w-0 items-center gap-0.5'
+            className={cn('inline-flex min-w-0 items-center gap-0.5', focusRingOutsetClass)}
           >
             {content}
           </button>

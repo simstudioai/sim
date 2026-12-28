@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { DetailsPanel, EmptyLine, SearchField } from '@sim/emcn'
+import { cn, DetailsPanel, EmptyLine, focusRingClass, SearchField } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
 import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
@@ -126,7 +126,10 @@ function EnrichmentsSidebarBody({
                   <button
                     type='button'
                     onClick={() => setSelected(enrichment)}
-                    className='flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover-hover:bg-[var(--surface-hover)]'
+                    className={cn(
+                      'flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover-hover:bg-[var(--surface-hover)]',
+                      focusRingClass
+                    )}
                   >
                     <Icon className='mt-0.5 size-3.5 flex-none text-[var(--text-icon)]' />
                     <span className='flex min-w-0 flex-col gap-0.5'>

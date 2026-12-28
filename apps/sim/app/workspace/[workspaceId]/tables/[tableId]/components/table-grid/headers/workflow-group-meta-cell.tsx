@@ -7,6 +7,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
+  focusRingOutsetClass,
   type MenuAction,
   MenuActionItems,
   PositionedMenu,
@@ -527,7 +528,10 @@ export function WorkflowGroupMetaCell({
                 <DropdownMenuTrigger asChild>
                   <button
                     type='button'
-                    className='flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover-hover:bg-[var(--surface-hover)]'
+                    className={cn(
+                      'flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-[var(--text-muted)] transition-colors hover-hover:bg-[var(--surface-hover)]',
+                      focusRingOutsetClass
+                    )}
                     onClick={(e) => e.stopPropagation()}
                     aria-label='Run group'
                   >

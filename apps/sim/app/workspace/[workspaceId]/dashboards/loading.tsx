@@ -1,4 +1,4 @@
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 
 export default function DashboardsLoading() {

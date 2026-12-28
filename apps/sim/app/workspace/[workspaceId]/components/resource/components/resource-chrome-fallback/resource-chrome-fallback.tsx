@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import type { MenuIcon } from '@sim/emcn'
 import { noop } from '@sim/utils/helpers'
 import type { SettingsAction } from '@/components/settings/settings-header'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import {
   Resource,
@@ -22,8 +22,6 @@ export type ChromeActionSpec = Pick<SettingsAction, 'label' | 'variant' | 'disab
 }
 
 interface ResourceChromeFallbackProps {
-  /** The page's own header component, in place of `title`/`breadcrumbs`/`tabs` (Integrations' tab header). */
-  header?: ReactNode
   /** Title-mode label. Omit when `breadcrumbs` is supplied. */
   title?: string
   /**
@@ -63,7 +61,6 @@ interface ResourceChromeFallbackProps {
  * and the row data are unknown at load; everything else matches the loaded page.
  */
 export function ResourceChromeFallback({
-  header,
   title,
   breadcrumbs,
   columns,
@@ -80,7 +77,7 @@ export function ResourceChromeFallback({
   const { hasEditRole } = useUserPermissionsContext()
   return (
     <Resource>
-      {header ?? <Resource.Header title={title} breadcrumbs={breadcrumbs} tabs={tabs} />}
+      <Resource.Header title={title} breadcrumbs={breadcrumbs} tabs={tabs} />
       <Resource.Options
         search={
           searchPlaceholder !== undefined

@@ -6,6 +6,7 @@ import {
   chipContentIconClass,
   chipVariants,
   cn,
+  focusRingClass,
   OverflowText,
   scrollFadeAttributes,
   scrollFadeClass,
@@ -118,7 +119,10 @@ export function SettingsSidebar<SectionKey extends string>({
             type='button'
             aria-label='Sim home'
             onClick={() => requestLeave(() => window.location.assign(LANDING_HREF))}
-            className='flex h-7.5 shrink-0 items-center rounded-md px-2 transition-colors hover-hover:bg-[var(--surface-hover)]'
+            className={cn(
+              'flex h-7.5 shrink-0 items-center rounded-md px-2 transition-colors hover-hover:bg-[var(--surface-hover)]',
+              focusRingClass
+            )}
           >
             <SimWordmark />
           </button>

@@ -3,7 +3,7 @@
 import { EmptyLine } from '@sim/emcn'
 import { DashboardPreview } from '@/components/dashboards/dashboard-preview'
 import { QueryLoadError } from '@/components/resource-states'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { useWorkspaceFilesRoom } from '@/app/workspace/[workspaceId]/files/hooks/use-workspace-files-room'

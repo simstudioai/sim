@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Tooltip } from '@sim/emcn'
+import { cn, focusRingOutsetClass, Tooltip } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { DashboardFeatureGate } from '@/components/dashboards/dashboard-feature-gate'
 import { DashboardInteractionContext } from '@/components/dashboards/dashboard-interactions'
@@ -128,7 +128,10 @@ function EmbedView({ spec, workspaceId }: EmbedViewProps) {
             {' · '}
             <button
               type='button'
-              className='text-[var(--text-muted)] underline-offset-2 transition-colors hover:text-[var(--text-primary)] hover:underline'
+              className={cn(
+                'text-[var(--text-muted)] underline-offset-2 transition-colors hover-hover:text-[var(--text-primary)] hover-hover:underline',
+                focusRingOutsetClass
+              )}
               onClick={time.reset}
             >
               Reset

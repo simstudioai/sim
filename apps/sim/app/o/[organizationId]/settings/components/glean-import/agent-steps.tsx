@@ -8,6 +8,7 @@ import {
   cn,
   Expandable,
   ExpandableContent,
+  focusRingOutsetClass,
   type MenuAction,
   RowActionsMenu,
 } from '@sim/emcn'
@@ -199,7 +200,7 @@ function StepRow({ count, onDone, onGone, ...listProps }: StepRowProps) {
           ref={toggleRef}
           type='button'
           data-step-toggle
-          className='flex w-full items-start gap-3 text-left text-sm'
+          className={cn('flex w-full items-start gap-3 text-left text-sm', focusRingOutsetClass)}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >

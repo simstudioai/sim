@@ -2,7 +2,7 @@
 
 import { DetailsPanel } from '@sim/emcn'
 import dynamic from 'next/dynamic'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
 import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'

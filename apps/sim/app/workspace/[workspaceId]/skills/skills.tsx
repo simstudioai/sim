@@ -8,7 +8,10 @@ import { useQueryState } from 'nuqs'
 import { AgentSkillsIcon } from '@/components/icons'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
-import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
+import {
+  IntegrationTabs,
+  IntegrationTabsHeader,
+} from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
 import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
@@ -28,7 +31,8 @@ const SKILLS_SEARCH_PLACEHOLDER = 'Search skills…'
 export function SkillsFallback({ workspaceId }: { workspaceId: string }) {
   return (
     <ResourceChromeFallback
-      header={<IntegrationTabsHeader active='skills' workspaceId={workspaceId} />}
+      title='Integrations'
+      tabs={<IntegrationTabs active='skills' workspaceId={workspaceId} />}
       searchPlaceholder={SKILLS_SEARCH_PLACEHOLDER}
       actions={[{ label: 'New skill', icon: Plus }]}
       loadingLabel='Loading skills…'

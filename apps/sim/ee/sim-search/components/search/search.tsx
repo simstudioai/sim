@@ -8,6 +8,10 @@ import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { resourceScopeKey } from '@/lib/core/resource-scope'
 import { SearchInputBar } from '@/app/o/[organizationId]/components/search-input-bar'
 import {
+  organizationDraftKey,
+  SEARCH_QUERY_DRAFT_SURFACE,
+} from '@/app/o/[organizationId]/home/drafts'
+import {
   organizationHomeParsers,
   organizationHomeUrlKeys,
 } from '@/app/o/[organizationId]/home/search-params'
@@ -38,10 +42,14 @@ function SearchField({ userId, initialValue, onSubmit }: SearchFieldProps) {
     userId
   )
   const isSearching = useIsFetching({ queryKey }) > 0
-  const latestDraftKey = `${userId}:organization:${organization.id}:search`
+  const surfaceDraftKey = (surface: string) =>
+    organizationDraftKey(userId, organization.id, surface)
+  const queryDraftKey = (query: string) =>
+    surfaceDraftKey(`${SEARCH_QUERY_DRAFT_SURFACE}${encodeURIComponent(query)}`)
+  const latestDraftKey = surfaceDraftKey('search')
   const latestDraft = useMothershipDraftsStore((state) => state.drafts[latestDraftKey])
   const ownerQuery = initialValue || latestDraft?.searchQuery || ''
-  const draftKey = `${latestDraftKey}:query:${encodeURIComponent(ownerQuery)}`
+  const draftKey = queryDraftKey(ownerQuery)
   const draft = useMothershipDraftsStore((state) => state.drafts[draftKey])
   const value =
     draft?.text ?? (latestDraft?.searchQuery === ownerQuery ? latestDraft.text : initialValue)
@@ -58,7 +66,7 @@ function SearchField({ userId, initialValue, onSubmit }: SearchFieldProps) {
       clearDraft(draftKey)
       if (latestDraft?.searchQuery === ownerQuery) clearDraft(latestDraftKey)
     }
-    clearDraft(`${latestDraftKey}:query:${encodeURIComponent(text.trim())}`)
+    clearDraft(queryDraftKey(text.trim()))
     onSubmit(text)
   }
   const voice = useVoiceInput({

@@ -114,7 +114,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
                         data-day-index={index}
                         tabIndex={index === (focusedIndex ?? days.length - 1) ? 0 : -1}
                         className={cn(
-                          'aspect-square rounded-sm outline-offset-2 hover:outline hover:outline-1 hover:outline-[var(--text-muted)]',
+                          'aspect-square rounded-sm outline-offset-2 hover-hover:outline hover-hover:outline-1 hover-hover:outline-[var(--text-muted)]',
                           focusRingOutsetClass,
                           LEVEL_CLASSES[level],
                           day.date === selectedDate &&

@@ -6,7 +6,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { RequestAccessAction } from '@/components/access-requests/request-access-action'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 import { isApiClientError } from '@/lib/api/client/errors'
 import {
   type BooleanPermissionGroupConfigKey,

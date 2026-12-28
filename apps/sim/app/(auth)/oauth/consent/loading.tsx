@@ -1,4 +1,4 @@
-import { LoadingStatus } from '@/components/ui/loading-status'
+import { LoadingStatus } from '@/components/ui'
 
 export function OAuthConsentLoading() {
   return <LoadingStatus>Loading the authorization request…</LoadingStatus>
