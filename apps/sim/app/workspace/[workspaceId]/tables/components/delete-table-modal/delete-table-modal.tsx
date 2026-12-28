@@ -38,7 +38,6 @@ export function DeleteTableModal({
       open={open}
       onOpenChange={onOpenChange}
       title={`Delete ${name ?? 'table'}`}
-      defaultAction='dismiss'
       text={tableDeletionText(rowCount)}
       confirm={confirm}
     />

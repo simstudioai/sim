@@ -568,6 +568,7 @@ export function DocumentTagsModal({
                 leftIcon={Plus}
                 onClick={openTagCreator}
                 disabled={!canAddNewTag}
+                disabledReason='Tag limit reached'
               >
                 Add tag
               </Chip>
@@ -587,7 +588,6 @@ export function DocumentTagsModal({
           if (!openState) setRemovingTagSlot(null)
         }}
         title={removingTag ? `Remove ${removingTag.displayName}` : 'Remove tag'}
-        defaultAction='dismiss'
         confirm={{
           label: 'Remove',
           onClick: () => removingTag && handleRemoveTag(removingTag.slot),

@@ -9,9 +9,10 @@ import { AgentSkillsIcon } from '@/components/icons'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
+import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
-import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   skillIdParam,
   skillIdUrlKeys,
@@ -20,7 +21,20 @@ import {
 } from '@/app/workspace/[workspaceId]/skills/search-params'
 import { useSkills } from '@/hooks/queries/skills'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
-import { useUserPermissions } from '@/hooks/use-user-permissions'
+
+const SKILLS_SEARCH_PLACEHOLDER = 'Search skills…'
+
+/** The Skills page's chrome while its URL state suspends: the tab header, search and New skill. */
+export function SkillsFallback({ workspaceId }: { workspaceId: string }) {
+  return (
+    <ResourceChromeFallback
+      header={<IntegrationTabsHeader active='skills' workspaceId={workspaceId} />}
+      searchPlaceholder={SKILLS_SEARCH_PLACEHOLDER}
+      actions={[{ label: 'New skill', icon: Plus }]}
+      loadingLabel='Loading skills…'
+    />
+  )
+}
 
 export function Skills() {
   const params = useParams()
@@ -31,9 +45,7 @@ export function Skills() {
   const skillsQuery = useSkills(workspaceId)
   const data = readableData(skillsQuery)
   const skills = data ?? []
-  // The host context, not the socket-aware permissions provider: skills save over HTTP, so the role
-  // alone hides their commands, and the page skips the realtime graph.
-  const { canEdit: hasEditRole } = useUserPermissions(useWorkspaceHostContext().viewer.permission)
+  const { hasEditRole } = useUserPermissionsContext()
 
   const [searchTerm, setSearchTermParam] = useQueryState(skillSearchParam.key, {
     ...skillSearchParam.parser,
@@ -73,7 +85,11 @@ export function Skills() {
     <Resource>
       <IntegrationTabsHeader active='skills' workspaceId={workspaceId} />
       <Resource.Options
-        search={{ value: searchTerm, onChange: setSearchTerm, placeholder: 'Search skills…' }}
+        search={{
+          value: searchTerm,
+          onChange: setSearchTerm,
+          placeholder: SKILLS_SEARCH_PLACEHOLDER,
+        }}
         actions={
           hasEditRole
             ? [

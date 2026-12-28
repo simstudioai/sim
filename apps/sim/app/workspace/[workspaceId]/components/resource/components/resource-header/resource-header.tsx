@@ -68,7 +68,7 @@ interface ResourceHeaderProps {
   /**
    * The open record's own commands (Duplicate, Rename, Tags, Share, Security, then Delete), as
    * quiet chips at the right end of the trail's line. Only on a nested page, and only once the
-   * record has loaded: a pending leaf (`'…'`) hides them. Commands that work on what the page
+   * record has loaded: a pending leaf (`PENDING_CRUMB_LABEL`) hides them. Commands that work on what the page
    * holds (its make/add actions, Export, Filter, Sort) belong on `Resource.Options` instead.
    */
   trailActions?: SettingsAction[]
@@ -103,7 +103,7 @@ export const ResourceHeader = memo(function ResourceHeader({
   const isMobile = useIsMobile()
   const hasBreadcrumbs = breadcrumbs != null && breadcrumbs.length > 1
   const leaf = breadcrumbs ? breadcrumbs[breadcrumbs.length - 1] : undefined
-  const leafPending = leaf?.label === PENDING_LEAF_LABEL
+  const leafPending = leaf?.label === PENDING_CRUMB_LABEL
   useRecordTitle(hasBreadcrumbs && !leafPending ? leaf?.label : undefined)
   /**
    * A pending leaf is held back, so the trail lands in one piece once the record is read. On a
@@ -216,10 +216,10 @@ export const ResourceHeader = memo(function ResourceHeader({
 })
 
 /**
- * The leaf a page passes while its record is still loading. The lane shows the ancestors only,
- * with no leaf and no record commands, until the read lands.
+ * The label a page passes for a crumb whose record is still loading. As the leaf, the lane shows
+ * the ancestors only, with no leaf and no record commands, until the read lands.
  */
-const PENDING_LEAF_LABEL = '…'
+export const PENDING_CRUMB_LABEL = '…'
 
 type TrailEntry =
   | { kind: 'crumb'; crumb: BreadcrumbItem; index: number }

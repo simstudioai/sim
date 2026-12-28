@@ -1,7 +1,8 @@
 import { folderAncestorChain } from '@/lib/folders/tree'
-import type {
-  BreadcrumbEditing,
-  BreadcrumbItem,
+import {
+  type BreadcrumbEditing,
+  type BreadcrumbItem,
+  PENDING_CRUMB_LABEL,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 
 /**
@@ -80,7 +81,7 @@ export type FolderBreadcrumbItemsOptions =
 const NO_TRAILING_CRUMBS: BreadcrumbItem[] = []
 
 /** The leaf `Resource.Header` holds back until the record or folder is read. */
-const PENDING_CRUMB: BreadcrumbItem = { label: '…' }
+const PENDING_CRUMB: BreadcrumbItem = { label: PENDING_CRUMB_LABEL }
 
 /**
  * Builds the `BreadcrumbItem[]` for a list page (`Tables / Reports`) or a detail page

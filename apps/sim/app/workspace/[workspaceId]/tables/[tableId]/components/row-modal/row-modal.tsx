@@ -13,7 +13,6 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   Label,
-  toast,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { resolveCurrencyCode } from '@sim/table-cells/currency'
@@ -25,7 +24,7 @@ import { getColumnId } from '@/lib/table/column-keys'
 import { columnTypeOf } from '@/lib/table/column-types'
 import { isEmptyCellValue } from '@/lib/table/deps'
 import { todayAtTtlOffset, ttlValueFromPicker, ttlValueToPickerParts } from '@/lib/table/ttl-picker'
-import { getTimezoneEditBlockedMessage } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
+import { toastTimezoneEditBlocked } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
 import type { RowInsertTarget } from '@/app/workspace/[workspaceId]/tables/[tableId]/types'
 import { type TimezoneState, useTimezoneState } from '@/hooks/queries/general-settings'
 import {
@@ -162,7 +161,6 @@ export function RowModal({
     deleteRowsMutation.isPending
   const isAddMode = mode === 'add'
 
-  const timezoneBlockedMessage = getTimezoneEditBlockedMessage(timezoneState)
   const hasEditableColumn = columns.some(
     (column) => columnTypeOf(column).editor !== 'date' || dateEditorsReady
   )
@@ -255,9 +253,7 @@ export function RowModal({
                 column={column}
                 value={rowData[getColumnId(column)]}
                 status={timezoneState.status}
-                onAttemptEdit={() => {
-                  if (timezoneBlockedMessage) toast.error(timezoneBlockedMessage)
-                }}
+                onAttemptEdit={() => toastTimezoneEditBlocked(timezoneState)}
               />
             ) : (
               <ColumnField

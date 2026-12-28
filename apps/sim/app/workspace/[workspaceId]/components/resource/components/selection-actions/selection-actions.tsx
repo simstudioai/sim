@@ -83,7 +83,7 @@ export function ResourceSelectionActions({
       </span>
       {actions?.map((action) => (
         <Chip
-          key={action.label}
+          key={action.id ?? action.label}
           leftIcon={action.icon}
           mobileIconOnly
           onClick={action.onSelect}

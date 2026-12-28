@@ -7,7 +7,10 @@ import {
   type ChromeActionSpec,
   ResourceChromeFallback,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
-import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
+import {
+  type BreadcrumbItem,
+  PENDING_CRUMB_LABEL,
+} from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import {
   CHUNK_COLUMNS,
   CHUNKS_SEARCH_PLACEHOLDER,
@@ -19,8 +22,8 @@ const ACTIONS: ChromeActionSpec[] = [{ label: 'New chunk', icon: Plus, disabled:
 
 const BREADCRUMBS: BreadcrumbItem[] = [
   { label: KNOWLEDGE_HEADER.rootLabel, onClick: noop },
-  { label: '…' },
-  { label: '…' },
+  { label: PENDING_CRUMB_LABEL },
+  { label: PENDING_CRUMB_LABEL },
 ]
 
 export default function DocumentLoading() {

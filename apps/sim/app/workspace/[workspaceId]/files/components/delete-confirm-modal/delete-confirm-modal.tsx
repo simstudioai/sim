@@ -35,7 +35,6 @@ export const DeleteConfirmModal = memo(function DeleteConfirmModal({
       open={open}
       onOpenChange={onOpenChange}
       title={title}
-      defaultAction={totalCount === 1 && !hasFolders ? 'confirm' : 'dismiss'}
       text={text}
       confirm={{
         label: 'Delete',

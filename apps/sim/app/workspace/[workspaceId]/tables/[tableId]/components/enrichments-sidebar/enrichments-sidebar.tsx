@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { DetailsPanel, EmptyLine, SearchField } from '@sim/emcn'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import type { ColumnDefinition, WorkflowGroup } from '@/lib/table'
 import { useDetailsPanelResize } from '@/app/workspace/[workspaceId]/components/details-panel/use-details-panel-resize'
 import { SidebarHeader } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/sidebar-fields'
@@ -74,10 +75,11 @@ function EnrichmentsSidebarBody({
     return (
       <div className='flex h-full flex-col'>
         <SidebarHeader title='Enrichment' onClose={onClose} />
-        <p className='px-4 pt-3 text-sm text-[var(--text-muted)]'>
-          The enrichment "{editGroup.enrichmentId}" is no longer available. Delete this column and
-          add another enrichment.
-        </p>
+        <EmptyState
+          inset='panel'
+          title='Enrichment not found'
+          description='Delete this column and add another enrichment'
+        />
       </div>
     )
   }

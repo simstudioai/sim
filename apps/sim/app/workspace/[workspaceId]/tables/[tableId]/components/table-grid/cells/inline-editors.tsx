@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   Calendar,
   cn,
@@ -19,7 +19,7 @@ import { isCalendarDateString } from '@sim/table-cells/dates'
 import type { ColumnDefinition } from '@/lib/table'
 import { columnTypeOf } from '@/lib/table/column-types'
 import { todayAtTtlOffset, ttlValueFromPicker, ttlValueToPickerParts } from '@/lib/table/ttl-picker'
-import { getTimezoneEditBlockedMessage } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
+import { toastTimezoneEditBlocked } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
 import { useTimezoneState } from '@/hooks/queries/general-settings'
 import type { SaveReason } from '../../../types'
 import {
@@ -77,13 +77,14 @@ function InlineDateEditor(props: InlineEditorProps) {
   const { onCancel } = props
   const timezoneState = useTimezoneState()
   const timezoneUnavailable = timezoneState.status !== 'ready'
-  const timezoneBlockedMessage = getTimezoneEditBlockedMessage(timezoneState)
+  const cancelBlockedEdit = useEffectEvent(() => {
+    toastTimezoneEditBlocked(timezoneState)
+    onCancel()
+  })
 
   useEffect(() => {
-    if (timezoneState.status !== 'error' && timezoneState.status !== 'invalid') return
-    if (timezoneBlockedMessage) toast.error(timezoneBlockedMessage)
-    onCancel()
-  }, [onCancel, timezoneBlockedMessage, timezoneState.status])
+    if (timezoneState.status === 'error' || timezoneState.status === 'invalid') cancelBlockedEdit()
+  }, [timezoneState.status])
 
   if (timezoneUnavailable) {
     return timezoneState.status === 'loading' ? (

@@ -185,6 +185,15 @@ const TABLE_INSET_CLASS = 'px-2 md:px-[calc(var(--spacing-page-inline)-0.5rem)]'
  * {@link ResourceColumn.dropOrder} instead of squashing them.
  */
 const TABLE_FIRST_COLUMN_FLOOR = 180
+/**
+ * The first column's floor on a phone, where 180px plus the ⋯ lane would push the row past a
+ * ~375px screen once every droppable column is gone. The table sets it under the media query
+ * (see {@link FIRST_COLUMN_FLOOR_CLASS}).
+ */
+const TABLE_PHONE_FIRST_COLUMN_FLOOR = 120
+const PHONE_QUERY = '(width < 768px)'
+const FIRST_COLUMN_FLOOR_TRACK = `var(--resource-first-column-floor,${TABLE_FIRST_COLUMN_FLOOR}px)`
+const FIRST_COLUMN_FLOOR_CLASS = 'max-md:[--resource-first-column-floor:120px]'
 const TABLE_COLUMN_FLOOR = 104
 /** `gap-x-4` and `px-2` of {@link GRID_ROW_CLASS} in rem, which the floors have to clear too. */
 const TABLE_COLUMN_GAP_REM = 1
@@ -221,8 +230,8 @@ function buildGridTemplateColumns(
     (col, colIdx) => (colIdx === 0 ? 2.5 : 1.0) * (col.widthMultiplier ?? 1)
   )
   const tracks = columns.map((_, colIdx) => {
-    const floor = colIdx === 0 ? TABLE_FIRST_COLUMN_FLOOR : TABLE_COLUMN_FLOOR
-    return `minmax(${floor}px, ${weights[colIdx]}fr)`
+    const floor = colIdx === 0 ? FIRST_COLUMN_FLOOR_TRACK : `${TABLE_COLUMN_FLOOR}px`
+    return `minmax(${floor}, ${weights[colIdx]}fr)`
   })
   if (hasCheckbox) tracks.unshift(`${CHECKBOX_COLUMN_WIDTH}px`)
   if (hasRowActions) tracks.push(ROW_ACTIONS_TRACK)
@@ -237,8 +246,12 @@ function endColumnPadding(column: ResourceColumn, index: number, count: number) 
   return column.align === 'end' && index < count - 1 ? 'pr-4' : undefined
 }
 
-/** The lanes a row has besides its columns: the leading checkbox and the trailing ⋯ (its width). */
+/**
+ * The widths a row has besides its other columns' floors: the first column's floor, the leading
+ * checkbox and the trailing ⋯ (its width).
+ */
 interface RowLanes {
+  firstFloor: number
   checkbox: boolean
   actions: number
 }
@@ -247,7 +260,7 @@ interface RowLanes {
 function floorRowWidth(columns: readonly ResourceColumn[], lanes: RowLanes, rem: number) {
   const tracks = columns.length + (lanes.checkbox ? 1 : 0) + (lanes.actions ? 1 : 0)
   const floors =
-    TABLE_FIRST_COLUMN_FLOOR +
+    lanes.firstFloor +
     (columns.length - 1) * TABLE_COLUMN_FLOOR +
     (lanes.checkbox ? CHECKBOX_COLUMN_WIDTH : 0) +
     lanes.actions
@@ -300,6 +313,9 @@ function useVisibleColumns(
       const inset =
         Number.parseFloat(tableStyle.paddingLeft) + Number.parseFloat(tableStyle.paddingRight)
       const lanes = {
+        firstFloor: window.matchMedia(PHONE_QUERY).matches
+          ? TABLE_PHONE_FIRST_COLUMN_FLOOR
+          : TABLE_FIRST_COLUMN_FLOOR,
         checkbox: hasCheckbox,
         actions: !hasRowActions
           ? 0
@@ -581,6 +597,7 @@ const ResourceTable = memo(function ResourceTable({
           className={cn(
             'grid w-full text-control',
             TABLE_INSET_CLASS,
+            FIRST_COLUMN_FLOOR_CLASS,
             hasRowActions && ROW_ACTIONS_LANE_CLASS
           )}
         >
@@ -733,7 +750,7 @@ const Pagination = memo(function Pagination({
         >
           <ChevronLeft className='size-4' />
         </Button>
-        <div className='mx-3 flex items-center gap-4'>
+        <div className='mx-3 flex items-center gap-1'>
           {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
             let page: number
             if (totalPages <= 5) {
@@ -747,18 +764,15 @@ const Pagination = memo(function Pagination({
             }
             if (page < 1 || page > totalPages) return null
             return (
-              <Button
+              <Chip
                 key={page}
-                type='button'
-                variant='ghost'
+                active={page === currentPage}
+                aria-current={page === currentPage ? 'page' : undefined}
+                className='tabular-nums'
                 onClick={() => onPageChange(page)}
-                className={cn(
-                  'h-auto p-0 text-sm hover-hover:bg-transparent hover-hover:text-[var(--text-primary)]',
-                  page === currentPage ? 'text-[var(--text-primary)]' : ''
-                )}
               >
                 {page}
-              </Button>
+              </Chip>
             )
           })}
         </div>

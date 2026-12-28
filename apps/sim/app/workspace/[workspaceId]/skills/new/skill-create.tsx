@@ -10,14 +10,13 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail'
-import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   SkillFields,
   useSkillDraft,
 } from '@/app/workspace/[workspaceId]/skills/components/skill-fields'
 import { SkillImportButton } from '@/app/workspace/[workspaceId]/skills/components/skill-import'
 import { useCreateSkill } from '@/hooks/queries/skills'
-import { useUserPermissions } from '@/hooks/use-user-permissions'
 
 const logger = createLogger('SkillCreate')
 
@@ -33,11 +32,8 @@ interface SkillCreateProps {
 export function SkillCreate({ workspaceId }: SkillCreateProps) {
   const router = useRouter()
   const skillsHref = `/workspace/${workspaceId}/skills`
-  /**
-   * The list hides New skill from read-only members; a direct link gets the reason, not a form that
-   * fails. Read from the host context like the list: skills save over HTTP, so the role alone decides.
-   */
-  const { canEdit: hasEditRole } = useUserPermissions(useWorkspaceHostContext().viewer.permission)
+  /** The list hides New skill from read-only members; a direct link gets the reason, not a form that fails. */
+  const { hasEditRole } = useUserPermissionsContext()
 
   const createSkill = useCreateSkill()
   const skill = useSkillDraft()

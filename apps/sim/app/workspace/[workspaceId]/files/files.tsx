@@ -74,7 +74,10 @@ import {
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { ownerCell } from '@/app/workspace/[workspaceId]/components/resource/components/owner-cell'
 import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
-import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
+import {
+  type BreadcrumbItem,
+  PENDING_CRUMB_LABEL,
+} from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   FilterTag,
   SearchConfig,
@@ -1311,7 +1314,7 @@ function FilesContent() {
       /** A file in a folder waits for the folder chain, so the trail lands in one piece. */
       trailing: [
         selectedFile.folderId && !foldersSettled
-          ? { label: '…' }
+          ? { label: PENDING_CRUMB_LABEL }
           : {
               label: selectedFile.name,
               editing: headerRename.editingId
@@ -1774,7 +1777,7 @@ function FilesContent() {
         breadcrumbs: listFolderChain,
         onNavigate: (folderId) =>
           handleNavigateFromFileDetail(folderedResourceListHref('file', workspaceId, folderId)),
-        trailing: [{ label: '…' }],
+        trailing: [{ label: PENDING_CRUMB_LABEL }],
       }),
     [listFolderChain, handleNavigateFromFileDetail, workspaceId]
   )
@@ -2182,6 +2185,10 @@ function FilesContent() {
           }
           actions={pageActions}
         />
+        {fileListLoadError}
+        {foldersQuery.error ? (
+          <QueryLoadError query={foldersQuery} fallback="Couldn't load folders" />
+        ) : null}
         <Resource.Table
           columns={isSearching ? SEARCH_COLUMNS : FILE_COLUMNS}
           rows={displayRows}
@@ -2193,9 +2200,7 @@ function FilesContent() {
           isFetching={fileList.isFetching}
           loadMoreFailed={fileList.isFetchNextPageError}
           emptyState={
-            fileListLoadError ? (
-              fileListLoadError
-            ) : listState === 'empty' ? (
+            listState === 'empty' ? (
               'No files yet'
             ) : listState === 'no-results' ? (
               <ResourceNoResults
@@ -2236,10 +2241,6 @@ function FilesContent() {
             </>
           }
         />
-        {displayRows.length > 0 && fileListLoadError}
-        {foldersQuery.error ? (
-          <QueryLoadError query={foldersQuery} fallback="Couldn't load folders" />
-        ) : null}
       </Resource>
 
       <PositionedMenu
@@ -2290,12 +2291,9 @@ function FilesContent() {
       <ChipConfirmModal
         open={Boolean(extractTarget)}
         onOpenChange={(open) => !open && setExtractTargetId(null)}
-        title='Unzip archive'
+        title={`Unzip ${extractTarget?.name ?? 'archive'}`}
         defaultAction='confirm'
-        text={[
-          { text: extractTarget?.name ?? 'This archive', bold: true },
-          ' is unzipped into a new folder next to it',
-        ]}
+        text='Its contents are unzipped into a new folder next to it'
         confirm={{
           label: 'Unzip',
           onClick: handleExtract,

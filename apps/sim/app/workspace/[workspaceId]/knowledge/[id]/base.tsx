@@ -19,7 +19,7 @@ import {
   Tooltip,
   useFloatingTooltip,
 } from '@sim/emcn'
-import { Download, FileText, OperatorGlyph, Plus, Upload, X } from '@sim/emcn/icons'
+import { Download, OperatorGlyph, Plus, Upload, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount, formatDate } from '@sim/utils/formatting'
@@ -51,7 +51,10 @@ import {
   folderedResourceListHref,
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
-import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
+import {
+  type BreadcrumbItem,
+  PENDING_CRUMB_LABEL,
+} from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   FilterTag,
   SortConfig,
@@ -69,9 +72,11 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
+import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import {
   copyRecordId,
   deleteAction,
+  editAction,
   renameAction,
   tagsAction,
 } from '@/app/workspace/[workspaceId]/components/row-actions'
@@ -582,7 +587,7 @@ export function KnowledgeBase({
       },
       {
         onSuccess: () => {
-          logger.info(`Document retry initiated successfully for: ${docId}`)
+          logger.info('Document retry started', { documentId: docId })
         },
         onError: (err) => {
           logger.error('Error retrying document:', err)
@@ -713,7 +718,10 @@ export function KnowledgeBase({
         },
         {
           onSuccess: (result) => {
-            logger.info(`Successfully enabled ${result.successCount} documents`)
+            logger.info('Bulk document operation finished', {
+              operation: 'enable',
+              successCount: result.successCount,
+            })
             setSelectedDocuments(new Set())
             setIsSelectAllMode(false)
           },
@@ -739,7 +747,10 @@ export function KnowledgeBase({
           result.updatedDocuments?.forEach((updatedDoc) => {
             updateDocument(updatedDoc.id, { enabled: updatedDoc.enabled })
           })
-          logger.info(`Successfully enabled ${result.successCount} documents`)
+          logger.info('Bulk document operation finished', {
+            operation: 'enable',
+            successCount: result.successCount,
+          })
           setSelectedDocuments(new Set())
         },
       }
@@ -759,7 +770,10 @@ export function KnowledgeBase({
         },
         {
           onSuccess: (result) => {
-            logger.info(`Successfully disabled ${result.successCount} documents`)
+            logger.info('Bulk document operation finished', {
+              operation: 'disable',
+              successCount: result.successCount,
+            })
             setSelectedDocuments(new Set())
             setIsSelectAllMode(false)
           },
@@ -785,7 +799,10 @@ export function KnowledgeBase({
           result.updatedDocuments?.forEach((updatedDoc) => {
             updateDocument(updatedDoc.id, { enabled: updatedDoc.enabled })
           })
-          logger.info(`Successfully disabled ${result.successCount} documents`)
+          logger.info('Bulk document operation finished', {
+            operation: 'disable',
+            successCount: result.successCount,
+          })
           setSelectedDocuments(new Set())
         },
       }
@@ -807,7 +824,10 @@ export function KnowledgeBase({
         },
         {
           onSuccess: (result) => {
-            logger.info(`Successfully deleted ${result.successCount} documents`)
+            logger.info('Bulk document operation finished', {
+              operation: 'delete',
+              successCount: result.successCount,
+            })
             setSelectedDocuments(new Set())
             setIsSelectAllMode(false)
           },
@@ -834,7 +854,10 @@ export function KnowledgeBase({
       },
       {
         onSuccess: (result) => {
-          logger.info(`Successfully deleted ${result.successCount} documents`)
+          logger.info('Bulk document operation finished', {
+            operation: 'delete',
+            successCount: result.successCount,
+          })
           setSelectedDocuments(new Set())
         },
         onSettled: () => {
@@ -895,7 +918,7 @@ export function KnowledgeBase({
         onNavigate: handleNavigateToFolder,
         trailing: [
           {
-            label: trailReady ? knowledgeBaseName : '…',
+            label: trailReady ? knowledgeBaseName : PENDING_CRUMB_LABEL,
             editing: kbRename.editingId
               ? {
                   isEditing: true,
@@ -928,11 +951,7 @@ export function KnowledgeBase({
       ...(userPermissions.hasEditRole
         ? [
             renameAction(() => kbRename.startRename(id, knowledgeBaseName)),
-            {
-              label: 'Description',
-              icon: FileText,
-              onSelect: () => setShowDescriptionModal(true),
-            },
+            editAction(() => setShowDescriptionModal(true), undefined, 'Edit description'),
             tagsAction(() => setShowTagsModal(true)),
           ]
         : []),
@@ -1376,11 +1395,11 @@ export function KnowledgeBase({
       <ChipConfirmModal
         open={showBulkDeleteModal}
         onOpenChange={setShowBulkDeleteModal}
-        title={
-          selectedDocumentCount === 1
-            ? `Delete ${selectedDocumentsList[0]?.filename ?? 'document'}`
-            : `Delete ${selectedDocumentCount} documents`
-        }
+        title={deleteTitle(
+          selectedDocumentCount,
+          selectedDocumentsList[0]?.filename ?? 'document',
+          'documents'
+        )}
         text={
           isSelectAllMode || selectedDocumentsList.some((doc) => doc.connectorId)
             ? 'Synced documents are excluded from future syncs. Other documents cannot be recovered'

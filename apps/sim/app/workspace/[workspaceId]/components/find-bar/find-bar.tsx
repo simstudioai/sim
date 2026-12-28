@@ -195,7 +195,7 @@ export const FindBar = memo(function FindBar({
           inserted together with its text is announced unreliably. */}
         <span
           aria-live='polite'
-          className='flex min-w-[64px] shrink-0 items-center justify-end px-1 text-caption whitespace-nowrap text-[var(--text-muted)] tabular-nums'
+          className='flex min-w-16 shrink-0 items-center justify-end px-1 text-caption whitespace-nowrap text-[var(--text-muted)] tabular-nums'
         >
           {counterContent()}
         </span>

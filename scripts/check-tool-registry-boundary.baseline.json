@@ -519,6 +519,10 @@
         "apps/sim/lib/webhooks/providers/registry.ts": 95
       }
     },
+    "app/workspace/[workspaceId]/tests/[name]/error.tsx": {
+      "modules": 8,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/tests/[name]/loading.tsx": {
       "modules": 21,
       "gateways": {}
@@ -535,6 +539,10 @@
         "apps/sim/app/workspace/[workspaceId]/w/components/preview/preview.tsx": 337,
         "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/index.ts": 326
       }
+    },
+    "app/workspace/[workspaceId]/tests/error.tsx": {
+      "modules": 8,
+      "gateways": {}
     },
     "app/workspace/[workspaceId]/tests/layout.tsx": {
       "modules": 2163,

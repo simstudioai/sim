@@ -3,7 +3,7 @@
  *
  * A resource row opens from the keyboard: it takes focus, and Enter on it does what a click does,
  * while Enter inside one of its controls stays with that control. Shift+F10 opens its menu, since
- * macOS has no key that raises `contextmenu` and its ⋯ shows only at touch widths.
+ * macOS has no key that raises `contextmenu`.
  */
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

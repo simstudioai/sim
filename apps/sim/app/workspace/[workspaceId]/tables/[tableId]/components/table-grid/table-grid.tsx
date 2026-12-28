@@ -37,7 +37,7 @@ import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
-import { getTimezoneEditBlockedMessage } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
+import { toastTimezoneEditBlocked } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
 import type { RemoteTableSelection } from '@/app/workspace/[workspaceId]/tables/[tableId]/hooks/use-table-room'
 import type { BlockedTableAction } from '@/app/workspace/[workspaceId]/tables/[tableId]/lock-copy'
 import {
@@ -3702,13 +3702,7 @@ export function TableGrid({
           return column ? columnTypeOf(column).editor === 'date' : false
         })
       )
-      if (touchesDateEditor) {
-        const message = getTimezoneEditBlockedMessage(timezoneStateRef.current)
-        if (message) {
-          toast.error(message)
-          return
-        }
-      }
+      if (touchesDateEditor && toastTimezoneEditBlocked(timezoneStateRef.current)) return
 
       const undoCells: Array<{ rowId: string; data: Record<string, unknown> }> = []
       const updateBatch: Array<{ rowId: string; data: Record<string, unknown> }> = []
@@ -3893,14 +3887,14 @@ export function TableGrid({
       const oldValue = row.data[columnName] ?? null
       const normalizedValue = value ?? null
       const column = columnsRef.current.find((c) => c.key === columnName)
-      if (column && columnTypeOf(column).editor === 'date') {
-        const message = getTimezoneEditBlockedMessage(timezoneStateRef.current)
-        if (message) {
-          toast.error(message)
-          setEditingCell(null)
-          setInitialCharacter(null)
-          return
-        }
+      if (
+        column &&
+        columnTypeOf(column).editor === 'date' &&
+        toastTimezoneEditBlocked(timezoneStateRef.current)
+      ) {
+        setEditingCell(null)
+        setInitialCharacter(null)
+        return
       }
       const changed = !cellValuesEqual(oldValue, normalizedValue, column)
 

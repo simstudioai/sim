@@ -13,16 +13,17 @@ import {
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 
 /**
- * The static visual shape of a control-bar action chip. The loading fallback only
- * needs the chrome (label/icon/variant, and `disabled` for a chip the page draws
- * disabled while its record loads) — handlers are no-ops during a route transition.
- * The chrome fields of a {@link SettingsAction}.
+ * The chrome fields of a {@link SettingsAction}: the static visual shape of a control-bar action
+ * chip. The loading fallback only needs label/icon/variant, and `disabled` for a chip the page
+ * draws disabled while its record loads; handlers are no-ops during a route transition.
  */
 export type ChromeActionSpec = Pick<SettingsAction, 'label' | 'variant' | 'disabled'> & {
   icon: MenuIcon
 }
 
 interface ResourceChromeFallbackProps {
+  /** The page's own header component, in place of `title`/`breadcrumbs`/`tabs` (Integrations' tab header). */
+  header?: ReactNode
   /** Title-mode label. Omit when `breadcrumbs` is supplied. */
   title?: string
   /**
@@ -45,7 +46,7 @@ interface ResourceChromeFallbackProps {
   aside?: ReactNode
   /** The page's controls after Filter and Sort (`Resource.Options` `asideEnd`), with no-op handlers. */
   asideEnd?: ReactNode
-  /** Paint the Sort chip (its menu never opens during the fallback, so the option list is irrelevant). */
+  /** Paint the Sort chip (the bar is inert during the fallback, so the option list is irrelevant). */
   hasSort?: boolean
   /** Paint the Filter chip. */
   hasFilter?: boolean
@@ -62,6 +63,7 @@ interface ResourceChromeFallbackProps {
  * and the row data are unknown at load; everything else matches the loaded page.
  */
 export function ResourceChromeFallback({
+  header,
   title,
   breadcrumbs,
   columns,
@@ -78,7 +80,7 @@ export function ResourceChromeFallback({
   const { hasEditRole } = useUserPermissionsContext()
   return (
     <Resource>
-      <Resource.Header title={title} breadcrumbs={breadcrumbs} tabs={tabs} />
+      {header ?? <Resource.Header title={title} breadcrumbs={breadcrumbs} tabs={tabs} />}
       <Resource.Options
         search={
           searchPlaceholder !== undefined
@@ -97,7 +99,7 @@ export function ResourceChromeFallback({
           disabled: action.disabled,
           onSelect: noop,
         }))}
-        inert={optionsTrailing !== undefined}
+        inert
       />
       {columns ? (
         <Resource.Table columns={columns} rows={[]} />

@@ -17,9 +17,10 @@ import { formatCount } from '@sim/utils/formatting'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
-import { QueryLoadError, ResourceLoadError, ResourceNoResults } from '@/components/resource-states'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { MAX_KNOWLEDGE_BATCH_ITEMS } from '@/lib/knowledge/constants'
 import type { KnowledgeBaseData } from '@/lib/knowledge/types'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -102,13 +103,13 @@ import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/provide
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
-import { useKnowledgeBasesList } from '@/hooks/kb/use-knowledge'
 import { useCreateFolder, useDeleteFolderMutation, useUpdateFolder } from '@/hooks/queries/folders'
 import {
   downloadKnowledgeBaseExport,
   useBulkDeleteKnowledgeBases,
   useBulkMoveKnowledgeBases,
   useDeleteKnowledgeBase,
+  useKnowledgeBasesQuery,
   useUpdateKnowledgeBase,
 } from '@/hooks/queries/kb/knowledge'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/hooks/queries/pinned-items'
@@ -216,8 +217,10 @@ function KnowledgeContent() {
   const { isCapabilityAllowed } = usePermissionConfig()
   const canCreateBase = isCapabilityAllowed('knowledge.create')
 
-  const { knowledgeBases, isBlocked, isLoading, isPlaceholderData, isFetching, error, refetch } =
-    useKnowledgeBasesList(workspaceId, { includeCounts: true })
+  const knowledgeBasesQuery = useKnowledgeBasesQuery(workspaceId, { includeCounts: true })
+  const { isLoading, isPlaceholderData, error } = knowledgeBasesQuery
+  const isBlocked = isBlockingQueryError(knowledgeBasesQuery)
+  const knowledgeBases = readableData(knowledgeBasesQuery) ?? []
   const { data: members, isError: membersFailed } = useWorkspaceMembersQuery(workspaceId)
   /**
    * Indexed once: `ownerCell` resolves a member per row, so passing the raw array makes the
@@ -1493,11 +1496,7 @@ function KnowledgeContent() {
           actions={pageActions}
         />
         {error && (
-          <ResourceLoadError
-            message={error}
-            isRetrying={isFetching}
-            onRetry={() => void refetch()}
-          />
+          <QueryLoadError query={knowledgeBasesQuery} fallback="Couldn't load knowledge bases" />
         )}
         {foldersRead.error ? (
           <QueryLoadError query={foldersRead} fallback="Couldn't load folders" />
@@ -1604,7 +1603,7 @@ function KnowledgeContent() {
         text={
           selectedFolderIds.length > 0
             ? `Everything inside the selected ${selectedFolderIds.length === 1 ? 'folder is' : 'folders are'} deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
-            : `You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
+            : `${bulkDeleteCount === 1 ? 'Its' : 'Their'} documents are deleted too. You can restore ${bulkDeleteCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
         }
         confirm={{
           label: 'Delete',

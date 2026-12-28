@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Chip, ChipConfirmModal, ChipModalField, toast, useCopyToClipboard } from '@sim/emcn'
 import { Check, Link } from '@sim/emcn/icons'
 import { generateShortId } from '@sim/utils/id'
+import { QueryLoadError } from '@/components/resource-states'
 import { ShareDialog, ShareDialogAccess } from '@/components/share-dialog'
 import { GeneratedPasswordInput } from '@/components/ui/generated-password-input'
 import type { ShareAuthType, ShareRecord } from '@/lib/api/contracts/public-shares'
@@ -57,11 +58,8 @@ export function ShareModal({
   fileName,
   initialShare,
 }: ShareModalProps) {
-  const {
-    data: share,
-    isError: isShareError,
-    isFetchedAfterMount,
-  } = useFileShare(workspaceId, fileId, { enabled: open })
+  const shareQuery = useFileShare(workspaceId, fileId, { enabled: open })
+  const { data: share, isError: isShareError, isFetchedAfterMount } = shareQuery
   const { isCapabilityAllowed } = usePermissionConfig()
   const upsertShare = useUpsertFileShare()
   const { copied, copy } = useCopyToClipboard()
@@ -165,7 +163,6 @@ export function ShareModal({
   }
 
   const accessHint = (() => {
-    if (isShareError) return "Couldn't load sharing settings. Close and try again"
     if (modeDisallowed) return 'This sharing method is disabled by an admin'
     if (enableBlockedByPolicy) return 'Public sharing is disabled for this workspace by an admin'
     if (effectiveMode === 'password')
@@ -213,6 +210,9 @@ export function ShareModal({
             (!isUnshareAction && (passwordMissing || emailsMissing || enableBlockedByPolicy)),
         }}
       >
+        {isShareError && (
+          <QueryLoadError query={shareQuery} fallback="Couldn't load sharing settings" />
+        )}
         <ShareDialogAccess
           value={effectiveMode}
           options={accessModes.map((mode) => ({ value: mode, label: ACCESS_LABELS[mode] }))}

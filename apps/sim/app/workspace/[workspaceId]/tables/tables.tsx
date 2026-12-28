@@ -239,7 +239,7 @@ function TablesContent() {
             updates: { name },
           })
           .catch((err: unknown) => {
-            toastError("Couldn't rename folder", err, { duration: 5000 })
+            toastError("Couldn't rename folder", err)
             throw err
           })
       }
@@ -252,7 +252,7 @@ function TablesContent() {
       updateFolder
         .mutateAsync({ workspaceId, resourceType: 'table', id: folderId, updates: { name } })
         .catch((err: unknown) => {
-          toastError("Couldn't rename folder", err, { duration: 5000 })
+          toastError("Couldn't rename folder", err)
           throw err
         }),
   })
@@ -927,7 +927,7 @@ function TablesContent() {
       updateFolder.mutate(
         { workspaceId, resourceType: 'table', id: folderId, updates: { parentId } },
         {
-          onError: (err) => toastError("Couldn't move folder", err, { duration: 5000 }),
+          onError: (err) => toastError("Couldn't move folder", err),
         }
       )
     },
@@ -1227,7 +1227,7 @@ function TablesContent() {
       startFolderRename(folder)
     } catch (err) {
       logger.error('Failed to create folder:', err)
-      toastError("Couldn't create folder", err, { duration: 5000 })
+      toastError("Couldn't create folder", err)
     }
   }, [workspaceId, folders, currentFolderId, createFolderAsync, setSearchTerm, startFolderRename])
 

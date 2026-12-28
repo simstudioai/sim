@@ -6,10 +6,12 @@ import { PlayOutline } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui/loading-status'
 import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError, isNotFoundRead } from '@/lib/api/client/errors'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
+import { PENDING_CRUMB_LABEL } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   FileViewer,
@@ -53,10 +55,11 @@ export function TestDetail({ workspaceId, name }: TestTarget) {
             label: 'Tests',
             onClick: () => router.push(`/workspace/${workspaceId}/tests`),
           },
-          { label: query.data?.test.title ?? name },
+          { label: query.data?.test.title ?? PENDING_CRUMB_LABEL },
         ]}
       />
       <Resource.Options
+        inert={!query.data}
         aside={
           <ChipSwitch
             aria-label='View mode'
@@ -139,7 +142,7 @@ export function TestView({ workspaceId, name, previewMode }: TestViewProps) {
   if (isNotFoundRead(query) || file.data === null)
     return <EmptyState inset='page' title='Test not found' />
   if (isBlockingQueryError(query) || isBlockingQueryError(file)) return loadError
-  if (!detail || !file.data) return null
+  if (!detail || !file.data) return <LoadingStatus>Loading test…</LoadingStatus>
 
   return (
     <div className='relative flex min-h-0 flex-1 flex-col'>

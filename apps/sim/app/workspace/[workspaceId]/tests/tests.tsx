@@ -128,7 +128,6 @@ export function Tests({ workspaceId }: TestsProps) {
   const sortConfig: SortConfig = { options: SORT_OPTIONS, active: activeSort, onSort, onClear }
   const running = runTests.isPending || (testsData ?? []).some((test) => test.status === 'running')
 
-  const loadError = query.error && <QueryLoadError query={query} fallback="Couldn't load tests" />
   const listState = resourceListState({
     rowCount: rows.length,
     isLoading: query.isLoading,
@@ -165,6 +164,7 @@ export function Tests({ workspaceId }: TestsProps) {
             : undefined
         }
       />
+      {query.error && <QueryLoadError query={query} fallback="Couldn't load tests" />}
       <Resource.Table
         columns={TEST_COLUMNS}
         rows={rows}
@@ -174,9 +174,7 @@ export function Tests({ workspaceId }: TestsProps) {
           contextMenu.handleContextMenu(event)
         }}
         emptyState={
-          !testsData ? (
-            loadError || undefined
-          ) : listState === 'empty' ? (
+          listState === 'empty' ? (
             'No tests yet'
           ) : listState === 'no-results' ? (
             <ResourceNoResults
@@ -188,7 +186,6 @@ export function Tests({ workspaceId }: TestsProps) {
           ) : undefined
         }
       />
-      {testsData && loadError}
       {menuTestName && (
         <PositionedMenu
           open={contextMenu.isOpen}

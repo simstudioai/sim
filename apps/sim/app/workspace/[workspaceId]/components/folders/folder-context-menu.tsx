@@ -37,7 +37,7 @@ interface FolderContextMenuProps {
  * engine — Knowledge and Tables — so a folder offers the same actions on both.
  *
  * Files is deliberately not a consumer: a folder there routes through `FileRowContextMenu`
- * alongside the file rows it is selected with. Converging the two is follow-up work.
+ * alongside the file rows it is selected with.
  *
  * Mirrors the resource-row menus (`KnowledgeBaseContextMenu`, `FileRowContextMenu`): a
  * `PositionedMenu` at the cursor, non-modal so the list behind it stays interactive. Folder

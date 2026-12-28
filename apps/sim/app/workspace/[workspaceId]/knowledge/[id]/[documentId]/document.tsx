@@ -8,6 +8,7 @@ import {
   ChipDropdown,
   cn,
   OverflowText,
+  toast,
 } from '@sim/emcn'
 import { ChevronDown, ChevronUp, FileText, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
@@ -25,6 +26,7 @@ import {
   isBlockingQueryError,
   readableData,
 } from '@/lib/api/client/errors'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { getDocumentIndexingStatus } from '@/lib/knowledge/documents/types'
 import type { ChunkData } from '@/lib/knowledge/types'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
@@ -34,7 +36,10 @@ import {
   folderedResourceListHref,
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
-import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
+import {
+  type BreadcrumbItem,
+  PENDING_CRUMB_LABEL,
+} from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   FilterTag,
   SearchConfig,
@@ -51,6 +56,7 @@ import type {
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { resourceListState } from '@/app/workspace/[workspaceId]/components/resource/resource-list-state'
+import { deleteTitle } from '@/app/workspace/[workspaceId]/components/resource/selection-label'
 import {
   copyWithToast,
   deleteAction,
@@ -347,6 +353,7 @@ export function Document({
 
   const [chunkToDelete, setChunkToDelete] = useState<ChunkData | null>(null)
   const [showDeleteDocumentDialog, setShowDeleteDocumentDialog] = useState(false)
+  const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false)
   const [contextMenuChunkId, setContextMenuChunkId] = useState<string | null>(null)
   /**
    * The id, not the row: the chunk list polls while a document processes, and a menu that
@@ -377,12 +384,12 @@ export function Document({
   const chunksReadOnly = !userPermissions.hasEditRole || isConnectorDocument
   const effectiveDocumentName = documentData?.filename || documentName || 'Document'
   /**
-   * Breadcrumb labels. Fall back to the canonical '…' placeholder while names
+   * Breadcrumb labels. Fall back to the canonical `PENDING_CRUMB_LABEL` placeholder while names
    * load (mirroring loading.tsx) instead of the generic "Knowledge Base" /
    * "Document" labels used elsewhere.
    */
-  const knowledgeBaseCrumbLabel = knowledgeBase?.name || knowledgeBaseName || '…'
-  const documentCrumbLabel = documentData?.filename || documentName || '…'
+  const knowledgeBaseCrumbLabel = knowledgeBase?.name || knowledgeBaseName || PENDING_CRUMB_LABEL
+  const documentCrumbLabel = documentData?.filename || documentName || PENDING_CRUMB_LABEL
   const isCompleted = documentData?.processingStatus === 'completed'
   /** The chunk list's search and checkbox lane, also kept while the document loads so nothing shifts when it arrives. */
   const showsChunkControls = isCompleted || !documentData
@@ -617,7 +624,7 @@ export function Document({
   const breadcrumbs = useMemo<BreadcrumbItem[]>(
     () =>
       documentTrail({
-        label: trailReady ? documentCrumbLabel : '…',
+        label: trailReady ? documentCrumbLabel : PENDING_CRUMB_LABEL,
         editing: docRename.editingId
           ? {
               isEditing: true,
@@ -821,9 +828,13 @@ export function Document({
 
   const performBulkChunkOperation = (
     operation: 'enable' | 'disable' | 'delete',
-    chunks: ChunkData[]
+    chunks: ChunkData[],
+    onSettled?: () => void
   ) => {
-    if (chunks.length === 0) return
+    if (chunks.length === 0) {
+      onSettled?.()
+      return
+    }
 
     bulkChunkMutation(
       {
@@ -839,9 +850,17 @@ export function Document({
               updateChunk(chunk.id, { enabled: operation === 'enable' })
             })
           }
-          logger.info(`Successfully ${operation}d ${result.successCount} chunks`)
+          logger.info('Bulk chunk operation finished', {
+            operation,
+            successCount: result.successCount,
+            errorCount: result.errorCount,
+          })
+          if (result.errorCount > 0) {
+            toast.error(`Couldn't ${operation} ${countLabel(result.errorCount, 'chunk')}`)
+          }
           setSelectedChunks(new Set())
         },
+        onSettled,
       }
     )
   }
@@ -860,9 +879,15 @@ export function Document({
     performBulkChunkOperation('disable', chunksToDisable)
   }
 
+  const chunksToDelete = displayChunks.filter((chunk) => selectedChunks.has(chunk.id))
+
   const handleBulkDelete = () => {
-    const chunksToDelete = displayChunks.filter((chunk) => selectedChunks.has(chunk.id))
-    performBulkChunkOperation('delete', chunksToDelete)
+    if (chunksToDelete.length === 0) return
+    setShowBulkDeleteModal(true)
+  }
+
+  const confirmBulkDelete = () => {
+    performBulkChunkOperation('delete', chunksToDelete, () => setShowBulkDeleteModal(false))
   }
 
   let enabledCount = 0
@@ -1082,7 +1107,7 @@ export function Document({
   )
 
   const loadingBreadcrumbs = useMemo<BreadcrumbItem[]>(
-    () => documentTrail({ label: '…' }, handleClearSelectedChunk),
+    () => documentTrail({ label: PENDING_CRUMB_LABEL }, handleClearSelectedChunk),
     [documentTrail, handleClearSelectedChunk]
   )
 
@@ -1365,6 +1390,23 @@ export function Document({
         documentId={documentId}
         isOpen={chunkToDelete !== null}
         onClose={handleCloseDeleteModal}
+      />
+
+      <ChipConfirmModal
+        open={showBulkDeleteModal}
+        onOpenChange={setShowBulkDeleteModal}
+        title={deleteTitle(
+          chunksToDelete.length,
+          `chunk #${chunksToDelete[0]?.chunkIndex ?? ''}`,
+          'chunks'
+        )}
+        text='This cannot be undone'
+        confirm={{
+          label: 'Delete',
+          onClick: confirmBulkDelete,
+          pending: isBulkOperating,
+          pendingLabel: 'Deleting…',
+        }}
       />
 
       <ChipConfirmModal

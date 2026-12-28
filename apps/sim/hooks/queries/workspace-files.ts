@@ -1563,9 +1563,6 @@ export function useDeleteWorkspaceFile() {
       if (context) restoreWorkspaceFileReads(queryClient, context.previous)
       logger.error('Failed to delete file', { error })
     },
-    onSuccess: () => {
-      toast.success('File moved to trash')
-    },
     onSettled: (_data, _error, variables) => {
       void invalidateAfterFileWrite(queryClient, variables.workspaceId)
       queryClient.removeQueries({

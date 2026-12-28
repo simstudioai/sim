@@ -1,4 +1,5 @@
 import { toast } from '@sim/emcn'
+import { countLabel } from '@/lib/core/utils/count-label'
 
 /** An item the batch reached but could not act on, with a reason worth showing. */
 interface BulkFailure {
@@ -36,7 +37,7 @@ export function reportBulkOutcome(outcome: BulkOutcome, verb: string): void {
     toast.error(
       failed.length === 1
         ? `Couldn't ${verb} "${first.name}"`
-        : `Couldn't ${verb} ${failed.length} items`,
+        : `Couldn't ${verb} ${countLabel(failed.length, 'item')}`,
       {
         description: failed.length === 1 ? first.reason : `${first.name}: ${first.reason}`,
         duration: 5000,
@@ -46,15 +47,9 @@ export function reportBulkOutcome(outcome: BulkOutcome, verb: string): void {
   }
 
   if (notFound.length > 0) {
-    toast.error(
-      notFound.length === 1
-        ? `Couldn't ${verb} 1 item`
-        : `Couldn't ${verb} ${notFound.length} items`,
-      {
-        description:
-          notFound.length === 1 ? 'It is no longer available' : 'They are no longer available',
-        duration: 5000,
-      }
-    )
+    toast.error(`Couldn't ${verb} ${countLabel(notFound.length, 'item')}`, {
+      description: notFound.length === 1 ? 'It was not found' : 'They were not found',
+      duration: 5000,
+    })
   }
 }

@@ -14,6 +14,7 @@ import {
 } from '@sim/emcn'
 import { ArrowUpRight } from '@sim/emcn/icons'
 import { generateId } from '@sim/utils/id'
+import { QueryLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
 import { findValidationIssue, isValidationError } from '@/lib/api/client/errors'
 import type {
@@ -605,8 +606,8 @@ export function WorkflowSidebarBody({
                     )}
                   </>
                 ) : (
-                  <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                    <span className='text-sm text-[var(--text-muted)]'>Couldn't load preview</span>
+                  <div className='flex h-full items-center justify-center bg-[var(--surface-3)] p-2'>
+                    <QueryLoadError inline query={workflowState} fallback="Couldn't load preview" />
                   </div>
                 )}
               </div>

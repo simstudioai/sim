@@ -3,7 +3,10 @@
 import { noop } from '@sim/utils/helpers'
 import { FOLDERED_RESOURCE_HEADERS } from '@/app/workspace/[workspaceId]/components/folders/foldered-resources'
 import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
-import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
+import {
+  type BreadcrumbItem,
+  PENDING_CRUMB_LABEL,
+} from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { PENDING_DOWNLOAD_CHIP } from '@/app/workspace/[workspaceId]/files/components/pending-download-chip/pending-download-chip'
 
 const FILES_HEADER = FOLDERED_RESOURCE_HEADERS.file
@@ -15,7 +18,7 @@ const FILES_HEADER = FOLDERED_RESOURCE_HEADERS.file
  */
 const BREADCRUMBS: BreadcrumbItem[] = [
   { label: FILES_HEADER.rootLabel, onClick: noop },
-  { label: '…' },
+  { label: PENDING_CRUMB_LABEL },
 ]
 
 /**

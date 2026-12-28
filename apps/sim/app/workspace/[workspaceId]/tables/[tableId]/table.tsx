@@ -35,7 +35,10 @@ import {
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { PresenceAvatars } from '@/app/workspace/[workspaceId]/components/presence/presence-avatars'
-import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
+import {
+  type BreadcrumbItem,
+  PENDING_CRUMB_LABEL,
+} from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   ColumnOption,
   FilterTag,
@@ -1350,7 +1353,7 @@ export function Table({
                     }
                   : undefined,
               }
-            : { label: '…' },
+            : { label: PENDING_CRUMB_LABEL },
         ],
       }),
     [
@@ -1416,7 +1419,11 @@ export function Table({
             icon: Download,
             onSelect: () => void handleExportCsv(),
             disabled: rowCount === 0 || rowsBlocked,
-            disabledReason: tableAvailable && rowCount === 0 ? 'No rows to export' : undefined,
+            disabledReason: rowsBlocked
+              ? "Rows haven't loaded"
+              : tableAvailable && rowCount === 0
+                ? 'No rows to export'
+                : undefined,
           }}
           mobileIconOnly
         />
@@ -1894,7 +1901,6 @@ export function Table({
             ? `Delete ${deletingColumns.length} columns`
             : 'Delete column'
         }
-        defaultAction='dismiss'
         text={
           deletingColumns && deletingColumns.length > 1
             ? 'All data in these columns is removed. You can undo this'

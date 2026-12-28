@@ -306,6 +306,7 @@ export function BaseTagsModal({ open, onOpenChange, knowledgeBaseId }: BaseTagsM
                   leftIcon={Plus}
                   onClick={openTagCreator}
                   disabled={!SUPPORTED_FIELD_TYPES.some((type) => hasAvailableSlots(type))}
+                  disabledReason='Tag limit reached'
                 >
                   Add tag
                 </Chip>

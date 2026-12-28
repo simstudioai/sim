@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption, FieldError } from '@sim/emcn'
 import { isEqual } from 'es-toolkit'
 import { useParams } from 'next/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
 import type { SourceSelectionLabel } from '@/lib/knowledge/connectors/source-identity'
 import { projectSelectorContext } from '@/lib/selectors/context'
@@ -243,8 +244,8 @@ export function ConnectorSelectorField({
         context,
         message:
           result.status === 'partial'
-            ? 'Too many results to select all. Select items individually or enter keys.'
-            : "Couldn't load all options. Try again.",
+            ? 'Too many results to select all. Select items individually or enter keys'
+            : "Couldn't load all options",
       })
       return
     }
@@ -298,7 +299,7 @@ export function ConnectorSelectorField({
           onLoadMore={loadMore}
           onLoadAll={loadAll}
           emptyMessage={emptyMessage}
-          error={error ? error.message || "Couldn't load options" : null}
+          error={error ? getUserFacingErrorMessage(error, "Couldn't load options") : null}
           onRetry={() => void refetch()}
         />
         {bulkError && isEqual(bulkError.context, context) && (
@@ -334,7 +335,7 @@ export function ConnectorSelectorField({
       onLoadMore={loadMore}
       onLoadAll={loadAll}
       emptyMessage={emptyMessage}
-      error={error ? error.message || "Couldn't load options" : null}
+      error={error ? getUserFacingErrorMessage(error, "Couldn't load options") : null}
       onRetry={() => void refetch()}
     />
   )

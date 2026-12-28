@@ -231,10 +231,6 @@ export function useBulkArchiveWorkspaceFileItems() {
         body: { fileIds: variables.fileIds, folderIds: variables.folderIds },
       })
     },
-    onSuccess: (_data, variables) => {
-      const total = variables.fileIds.length + variables.folderIds.length
-      toast.success(`${countLabel(total, 'item')} moved to trash`)
-    },
     onSettled: (_data, _error, variables) => {
       invalidateWorkspaceFileBrowsers(queryClient, variables.workspaceId)
     },

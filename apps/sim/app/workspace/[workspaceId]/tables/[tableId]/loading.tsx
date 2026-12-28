@@ -8,10 +8,16 @@ import {
   type ChromeActionSpec,
   ResourceChromeFallback,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
-import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
+import {
+  type BreadcrumbItem,
+  PENDING_CRUMB_LABEL,
+} from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import { VIEWS_MENU_PLACEHOLDER } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/views-menu'
 
-const BREADCRUMBS: BreadcrumbItem[] = [{ label: 'Tables', onClick: noop }, { label: '…' }]
+const BREADCRUMBS: BreadcrumbItem[] = [
+  { label: 'Tables', onClick: noop },
+  { label: PENDING_CRUMB_LABEL },
+]
 
 const ACTIONS: ChromeActionSpec[] = [{ label: 'Import CSV', icon: Upload, disabled: true }]
 
