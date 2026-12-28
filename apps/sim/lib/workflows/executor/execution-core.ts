@@ -1331,6 +1331,7 @@ async function executeWorkflowCoreImpl(
           : { workflowId, mode: 'draft' },
         ...(metadata.resumedBy ? { resumedBy: metadata.resumedBy } : {}),
         ...(metadata.slackAsk ? { slackAsk: metadata.slackAsk } : {}),
+        ...(metadata.chatVisitorUserId ? { chatVisitorUserId: metadata.chatVisitorUserId } : {}),
       },
       isDeployedContext: metadata.useDraftState !== true,
       enforceCredentialAccess: metadata.enforceCredentialAccess ?? false,

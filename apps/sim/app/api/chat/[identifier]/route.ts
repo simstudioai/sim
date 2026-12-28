@@ -394,6 +394,7 @@ export const POST = withRouteHandler(
                       }
                     : {}),
                 },
+                chatVisitorUserId: authResult.authenticatedUserId,
                 selectedOutputs,
                 isSecureMode: true,
                 workflowTriggerType: 'chat',

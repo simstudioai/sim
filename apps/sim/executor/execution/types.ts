@@ -70,6 +70,8 @@ export interface ExecutionMetadata {
   resumedBy?: ExecutionResumer
   /** The Slack message that started the run, for operations that act as its author. */
   slackAsk?: SlackAsk
+  /** See {@link ExecutorDelegationOrigin.chatVisitorUserId}. */
+  chatVisitorUserId?: string
   /** Original workflow block ID, before loop/parallel sentinel resolution. */
   stopAfterBlockId?: string
   /** A resumed pause completed the stop target before the engine starts. */

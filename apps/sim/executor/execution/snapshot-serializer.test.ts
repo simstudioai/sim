@@ -42,6 +42,15 @@ function createContext(overrides: Partial<ExecutionContext> = {}): ExecutionCont
 }
 
 describe('serializePauseSnapshot', () => {
+  it('keeps who was chatting, so a run a timer resumes still acts as its visitor', () => {
+    const context = createContext()
+    const metadata = { ...context.metadata, chatVisitorUserId: 'visitor-1' }
+
+    const snapshot = serializePauseSnapshot({ ...context, metadata }, ['next-block'])
+
+    expect(JSON.parse(snapshot.snapshot).metadata.chatVisitorUserId).toBe('visitor-1')
+  })
+
   it('persists encrypted resolved-secret provenance and the source execution id', () => {
     const registry = new ResolvedSecretTraceRegistry([
       { name: 'TOKEN', plaintext: 'raw-secret', encryptedValue: 'ciphertext' },
