@@ -361,14 +361,13 @@ export function AccountWidgetFrame({
         empty={line}
       >
         {ready && children}
-        {connection.connected &&
-          (read.isError || accounts.some((account) => account.state === 'unavailable')) && (
-            <ResourceLoadError
-              message={`Couldn't load your ${noun}`}
-              onRetry={read.refetch}
-              isRetrying={read.isRetrying}
-            />
-          )}
+        {connection.connected && (read.isError || state === 'unavailable') && (
+          <ResourceLoadError
+            message={`Couldn't load your ${noun}`}
+            onRetry={read.refetch}
+            isRetrying={read.isRetrying}
+          />
+        )}
       </Widget>
       {ready && <AccountNotes accounts={accounts} />}
     </div>

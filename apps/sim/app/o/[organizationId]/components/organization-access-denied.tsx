@@ -10,7 +10,7 @@ export function OrganizationAccessDenied() {
       <ErrorShell
         headingLevel='h1'
         title='Organization access denied'
-        description='Ask an organization admin to add you'
+        description="You aren't a member of this organization. Ask an organization admin to add you."
       >
         <ChipLink href={WORKSPACES_PATH} variant='primary'>
           View your workspaces

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ActivityRow, EmptyLine } from '@sim/emcn'
-import { Plus } from '@sim/emcn/icons'
+import { ArrowUpRight, Plus } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState, useQueryStates } from 'nuqs'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
@@ -106,7 +106,6 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
     back,
     title: meta.name,
     meta: approved && unavailable ? 'Unavailable in this deployment' : undefined,
-    search: searchField,
   }
   const option = accountsData?.credentialGroup?.options.find(
     (item) => item.provider === 'slack' && item.status === 'active'
@@ -135,28 +134,39 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
       addConnector: searchSetupParam.parser.parse(connectorType),
       'source-access': access.admin ? null : 'members',
     })
-  const actions: SettingsAction[] = approved
-    ? [
-        ...(needsSlackSetup ||
-        (connectorAllowed && (access.admin || (connectorType === 'github' && access.members)))
-          ? [
-              {
-                label: needsSlackSetup
-                  ? 'Set up Slack app'
-                  : getSearchConnectionLabels(connectorType, access.admin ? 'admin' : 'members')
-                      .add,
-                icon: Plus,
-                id: 'create',
-                variant: 'primary' as const,
-                disabled: createBlockedReason !== undefined,
-                disabledReason: createBlockedReason,
-                onSelect: needsSlackSetup ? () => void setConnectedAccounts('slack') : startSource,
-              },
-            ]
-          : []),
-        ...removalActions,
-      ]
-    : removalActions
+  const createActions: SettingsAction[] =
+    approved &&
+    (needsSlackSetup ||
+      (connectorAllowed && (access.admin || (connectorType === 'github' && access.members))))
+      ? [
+          {
+            label: needsSlackSetup
+              ? 'Set up Slack app'
+              : getSearchConnectionLabels(connectorType, access.admin ? 'admin' : 'members').add,
+            icon: Plus,
+            id: 'create',
+            variant: 'primary',
+            disabled: createBlockedReason !== undefined,
+            disabledReason: createBlockedReason,
+            onSelect: needsSlackSetup ? () => void setConnectedAccounts('slack') : startSource,
+          },
+        ]
+      : []
+  const { searchDocsUrl } = meta
+  const actions: SettingsAction[] = [
+    ...createActions,
+    ...(searchDocsUrl
+      ? [
+          {
+            id: 'setup-guide',
+            label: 'Setup guide',
+            icon: ArrowUpRight,
+            onSelect: () => window.open(searchDocsUrl, '_blank', 'noopener,noreferrer'),
+          },
+        ]
+      : []),
+    ...removalActions,
+  ]
   if (overviewBlocked)
     return (
       <SettingsPanel {...panel}>
@@ -172,7 +182,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
     ) ?? []
   return (
     <>
-      <SettingsPanel {...panel} actions={actions}>
+      <SettingsPanel {...panel} search={searchField} actions={actions}>
         {overview.error && <QueryLoadError query={overview} fallback="Couldn't load integration" />}
         {availability.integrationAvailabilityError && (
           <ResourceLoadError

@@ -148,6 +148,12 @@ function identityRelations(organizationId: string) {
   `
 }
 
+/**
+ * Which of a person's `links` rows wins when an account matches more than one directory entry: the
+ * same row for the chart and the card, so both name the same manager.
+ */
+const LINK_ORDER = sql`ORDER BY l.id, l.directory_id NULLS LAST, l.manager_id NULLS LAST`
+
 /** Whether the `links` row `l` is the person an account or directory ID names. */
 function isPerson(personId: string) {
   return sql`(l.id = ${personId} OR l.directory_id = ${personId})`
@@ -739,7 +745,7 @@ export async function getChartBranch(
   }
   const [row] = await tx.execute<BranchRow>(sql`
     WITH RECURSIVE ${identityRelations(organizationId)},
-    focus AS (SELECT l.* FROM links l WHERE ${isPerson(memberId)} LIMIT 1),
+    focus AS (SELECT l.* FROM links l WHERE ${isPerson(memberId)} ${LINK_ORDER} LIMIT 1),
     ${withOrgSize ? sql`${descendantRelations(sql`SELECT id FROM focus`)},` : sql``}
     native_ancestors(id, depth) AS (
       SELECT member_id, 0 FROM focus WHERE member_id IS NOT NULL
@@ -827,7 +833,7 @@ export async function getPeopleGraph(
     WITH RECURSIVE ${identityRelations(organizationId)},
     graph_links AS MATERIALIZED (
       SELECT DISTINCT ON (l.id) l.id, l.member_id, l.directory_id, l.manager_id, l.sort_name
-      FROM links l ORDER BY l.id
+      FROM links l ${LINK_ORDER}
     ),
     levels(id, depth) AS (
       SELECT g.id, 0 FROM graph_links g

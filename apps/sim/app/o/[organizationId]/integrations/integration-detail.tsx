@@ -33,6 +33,8 @@ interface IntegrationDetailProps {
   integration: MemberIntegration
   accountId: string | null
   accountHref: (accountId: string) => string
+  /** Whether the Search policies that decide availability are still loading. */
+  availabilityPending: boolean
   /** Where Back goes: the account's integration, or the list. */
   backHref: string
   children?: ReactNode
@@ -75,15 +77,23 @@ export function IntegrationDetail({
   integration,
   accountId,
   accountHref,
+  availabilityPending,
   backHref,
   children,
 }: IntegrationDetailProps) {
   const connect = useConnectOrganizationAccount()
   const reconnect = useReconnectPersonalOrganizationAccount()
   const onError = (error: Error) => toastError("Couldn't connect account", error)
-  const selected = accountId
+  const [disconnecting, setDisconnecting] = useState(false)
+  /** The account being disconnected, kept on screen until Back replaces the page. */
+  const [leaving, setLeaving] = useState<IntegrationAccount | null>(null)
+  const autoSelected = !accountId && !integration.managed && integration.accounts.length === 1
+  const listed = accountId
     ? integration.accounts.find((account) => account.credentialId === accountId)
-    : undefined
+    : autoSelected
+      ? integration.accounts[0]
+      : undefined
+  const selected = listed ?? leaving ?? undefined
   const target = integration.connectionTarget
   const savedProvider = savedProviderIdFor(integration.provider)
   const [savedConnection, setSavedConnection] = useState<{
@@ -92,7 +102,6 @@ export function IntegrationDetail({
     displayName?: string
   } | null>(null)
   const { requestConnect, reviewModal } = useConnectReview()
-  const [disconnecting, setDisconnecting] = useState(false)
   const disconnectManaged = useDisconnectPersonalOrganizationAccount()
   const removeSaved = useRemovePersonalSearchCredential()
   const router = useRouter()
@@ -102,7 +111,7 @@ export function IntegrationDetail({
   const pendingReason = disconnectPending ? 'Disconnecting…' : 'Connecting…'
   /** Why Connect is unavailable: the organization's policy, the account limit, or a connection in flight. */
   const connectReason = !integration.ready
-    ? (integration.availability ?? 'Not available')
+    ? (integration.availability ?? (availabilityPending ? 'Checking access…' : 'Not available'))
     : !target
       ? empty
         ? 'Not available'
@@ -182,7 +191,13 @@ export function IntegrationDetail({
   const disconnectSelected = async () => {
     if (!selected) return
     const body = { credentialId: selected.credentialId, organizationId }
-    await (savedProvider ? removeSaved.mutateAsync(body) : disconnectManaged.mutateAsync(body))
+    setLeaving(selected)
+    try {
+      await (savedProvider ? removeSaved.mutateAsync(body) : disconnectManaged.mutateAsync(body))
+    } catch (error) {
+      setLeaving(null)
+      throw error
+    }
     router.replace(backHref)
   }
 
@@ -204,7 +219,9 @@ export function IntegrationDetail({
               title: selected.displayName,
               detail: `${integration.name} · ${accountSummary(selected)}`,
               leading: <BrandIcon icon={integration.icon} />,
-              actions: accountActions(selected),
+              actions: autoSelected
+                ? [...accountActions(selected), ...(target ? [connectAction] : [])]
+                : accountActions(selected),
             }
           : {
               title: integration.name,

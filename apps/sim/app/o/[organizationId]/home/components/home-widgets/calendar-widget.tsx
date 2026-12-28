@@ -21,7 +21,10 @@ import {
   type AccountWidgetConnection,
   AccountWidgetFrame,
 } from '@/app/o/[organizationId]/home/components/home-widgets/account-widget'
-import { CalendarTimeline } from '@/app/o/[organizationId]/home/components/home-widgets/calendar-timeline'
+import {
+  CalendarTimeline,
+  useMinuteClock,
+} from '@/app/o/[organizationId]/home/components/home-widgets/calendar-timeline'
 import {
   useOrganizationHomeCalendar,
   useOrganizationHomeCalendars,
@@ -122,7 +125,8 @@ export function CalendarWidget({
 }: CalendarWidgetProps) {
   const [timeZone] = useState(getBrowserTimezone)
   const [menuOpen, setMenuOpen] = useState(false)
-  const today = zonedWallClock(new Date(), timeZone).slice(0, 10)
+  const now = useMinuteClock()
+  const today = zonedWallClock(new Date(now), timeZone).slice(0, 10)
   const [offset, setOffset] = useState(0)
   const date = addCalendarDays(today, offset)
   const viewerKey = `${userId}:${organizationId}`
@@ -204,7 +208,7 @@ export function CalendarWidget({
           aria-busy={calendar.isPlaceholderData}
           className={cn('transition-opacity', calendar.isPlaceholderData && 'opacity-60')}
         >
-          <CalendarTimeline calendar={schedule} timeZone={timeZone} />
+          <CalendarTimeline calendar={schedule} timeZone={timeZone} now={now} />
         </div>
       )}
     </AccountWidgetFrame>

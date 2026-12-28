@@ -1,8 +1,10 @@
 import { ResourceLoadError } from '@/components/resource-states'
+import { readableData } from '@/lib/api/client/errors'
 
 interface RefreshFailedProps {
   queries: {
     data: unknown
+    error: unknown
     isError: boolean
     isFetching: boolean
     refetch: () => Promise<unknown>
@@ -15,7 +17,7 @@ interface RefreshFailedProps {
  */
 export function RefreshFailed({ queries }: RefreshFailedProps) {
   const failed = queries.filter(({ isError }) => isError)
-  if (!failed.some(({ data }) => data !== undefined)) return null
+  if (!failed.some((query) => readableData(query) != null)) return null
   return (
     <ResourceLoadError
       message="Couldn't refresh this page, so it may be out of date"

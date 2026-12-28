@@ -2,8 +2,9 @@
 
 import { ChipDropdown, ChipSwitch, EmptyLine, Info, SearchField } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
-import { QueryLoadError } from '@/components/resource-states'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { LoadingStatus } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import type {
@@ -44,6 +45,8 @@ export function AccountToolPermissions({
     setParams({ tools: value }, options)
   )
   const data = readableData(query)
+  const matches = (tool: AssistantToolPermissionsResponse['tools'][number]) =>
+    `${tool.name} ${tool.description}`.toLowerCase().includes(search.trim().toLowerCase())
   const save = (change: UpdateAssistantToolPermissionsBody['change']) => {
     if (!data || update.isPending) return
     update.mutate(
@@ -57,6 +60,7 @@ export function AccountToolPermissions({
   return (
     <>
       {query.error && <QueryLoadError query={query} fallback="Couldn't load tool permissions" />}
+      {query.isPending && <LoadingStatus>Loading tool permissions…</LoadingStatus>}
       {data && (
         <div className='flex flex-col gap-8'>
           {(!data.canAutoApprove || !data.account.active) && (
@@ -81,12 +85,25 @@ export function AccountToolPermissions({
               key={group.effect}
               {...group}
               data={data}
-              search={search}
+              matches={matches}
               pending={update.isPending}
               onChange={save}
             />
           ))}
-          {data.tools.length === 0 && <EmptyLine>No Assistant tools available</EmptyLine>}
+          {data.tools.length === 0 ? (
+            <EmptyLine>No Assistant tools available</EmptyLine>
+          ) : (
+            !data.tools.some(matches) && (
+              <EmptyLine>
+                <ResourceNoResults
+                  noun='tools'
+                  search={search}
+                  filterCount={0}
+                  onClear={() => setSearch('')}
+                />
+              </EmptyLine>
+            )
+          )}
         </div>
       )}
     </>
@@ -97,7 +114,7 @@ interface ToolPermissionGroupProps {
   effect: 'read' | 'write'
   label: string
   data: AssistantToolPermissionsResponse
-  search: string
+  matches: (tool: AssistantToolPermissionsResponse['tools'][number]) => boolean
   pending: boolean
   onChange: (change: UpdateAssistantToolPermissionsBody['change']) => void
 }
@@ -106,16 +123,13 @@ function ToolPermissionGroup({
   effect,
   label,
   data,
-  search,
+  matches,
   pending,
   onChange,
 }: ToolPermissionGroupProps) {
   const tools = data.tools.filter((tool) => tool.effect === effect)
-  const query = search.trim().toLowerCase()
-  const visible = tools.filter((tool) =>
-    `${tool.name} ${tool.description}`.toLowerCase().includes(query)
-  )
-  if (tools.length === 0) return null
+  const visible = tools.filter(matches)
+  if (visible.length === 0) return null
   const groupValue = tools.every((tool) => tool.policy === tools[0].policy)
     ? tools[0].policy
     : undefined
@@ -164,7 +178,6 @@ function ToolPermissionGroup({
           />
         </div>
       ))}
-      {!visible.length && <EmptyLine>No matching tools</EmptyLine>}
     </SettingsSection>
   )
 }

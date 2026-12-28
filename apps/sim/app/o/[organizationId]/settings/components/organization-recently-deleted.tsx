@@ -4,9 +4,9 @@ import { useMemo } from 'react'
 import { compareStrings } from '@sim/utils/string'
 import { useRouter } from 'next/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isBlockingQueryError } from '@/lib/api/client/errors'
-import { organizationRoutes } from '@/lib/navigation/paths'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { organizationChatHref } from '@/app/o/[organizationId]/components/organization-sidebar/hooks/use-organization-chats'
 import {
   DeletedItemsList,
   type DeletedResource,
@@ -44,6 +44,9 @@ export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRece
   const { isLoading, error, isFetching, refetch } = chatsQuery
   const loadBlocked = isBlockingQueryError(chatsQuery)
   const chats = loadBlocked ? undefined : chatsQuery.data
+  /** A restored chat is back in the active list, which says which Home mode opens it. */
+  const activeChatsQuery = useOrganizationMothershipChats(organizationId, 'active')
+  const activeChats = readableData(activeChatsQuery)
   const restoreChat = useRestoreMothershipChat({ organizationId })
   const { restoringIds, restored, restoredIds, track } = useRestoreTracking<DeletedResource>()
 
@@ -93,7 +96,14 @@ export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRece
           (error) => toastError("Couldn't restore chat", error)
         )
       }
-      onView={(resource) => router.push(organizationRoutes(organizationId).chat(resource.id))}
+      onView={(resource) =>
+        router.push(
+          organizationChatHref(
+            organizationId,
+            activeChats?.find((chat) => chat.id === resource.id) ?? resource
+          )
+        )
+      }
     />
   )
 }

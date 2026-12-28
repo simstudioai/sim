@@ -114,7 +114,15 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
       />
     )
   }
-  return <WorkspaceDirectory organizationId={organizationId} onOpenReport={reportView.open} />
+  return (
+    <WorkspaceDirectory
+      organizationId={organizationId}
+      onOpenReport={(workspaceId) => {
+        void setParams({ kind: null })
+        reportView.open(workspaceId)
+      }}
+    />
+  )
 }
 
 interface WorkspaceDirectoryProps extends OrganizationWorkspacesProps {
@@ -163,7 +171,7 @@ function WorkspaceDirectory({ organizationId, onOpenReport }: WorkspaceDirectory
         search={{
           value: params.search,
           onChange: setSearch,
-          placeholder: 'Search workspaces…',
+          placeholder: 'Search workspaces or members…',
           maxLength: 200,
           trailing: (
             <ChipDropdown

@@ -132,6 +132,7 @@ export function LiveMemberIntegrations({
           integration={selected}
           accountId={account}
           accountHref={(credentialId) => href(selected.id, credentialId)}
+          availabilityPending={policies.isPending}
           backHref={backHref}
         >
           {errors}

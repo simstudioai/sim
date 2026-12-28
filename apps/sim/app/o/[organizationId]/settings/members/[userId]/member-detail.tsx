@@ -22,7 +22,7 @@ import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isApiClientError, readableData } from '@/lib/api/client/errors'
+import { isNotFoundRead, readableData } from '@/lib/api/client/errors'
 import type { RosterMemberDetail } from '@/lib/api/contracts/organization'
 import { useSession } from '@/lib/auth/client'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -67,7 +67,7 @@ export function OrganizationMemberDetail({ userId }: OrganizationMemberDetailPro
   if (!detail) {
     return (
       <SettingsPanel back={back} title='Member'>
-        {isApiClientError(query.error) && query.error.status === 404 ? (
+        {isNotFoundRead(query) ? (
           <EmptyLine>Member not found</EmptyLine>
         ) : query.error ? (
           <QueryLoadError query={query} fallback="Couldn't load member" />

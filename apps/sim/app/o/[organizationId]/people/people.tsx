@@ -50,9 +50,11 @@ interface PeopleProps {
 /**
  * People: the whole organization as one chart, opening on the viewer with their card open, as if
  * they had picked themself. Someone with no place in the chart opens on its top levels with no
- * card. Picking someone, by a click, a card's link or Enter in the search, does the same for them;
- * closing the card picks no one. The search lights everyone who matches and flies to the best match;
- * over a chart cut short, it lists the server's matches instead, so anyone further down is found.
+ * card. Picking someone, by a click or a card's link, does the same for them; closing the card
+ * picks no one and puts keyboard focus back on them in the chart. The search lights everyone who
+ * matches and flies to the best match, opening its team; Enter and Shift+Enter step through the
+ * matches the same way, and Enter on the only match picks it. Over a chart cut short, it lists the
+ * server's matches instead, so anyone further down is found.
  * A phone opens on the viewer at a size that reads, with no card, since the card would cover it.
  */
 export function People({ organizationId }: PeopleProps) {
@@ -83,6 +85,8 @@ export function People({ organizationId }: PeopleProps) {
   const picked = focus || viewerFocus
   /** Who is picked; -1 for no one, or for someone the graph doesn't hold. */
   const focusIndex = (picked ? tree?.indexOf.get(picked) : undefined) ?? -1
+  /** A link to someone the chart doesn't hold: a stale link, or someone past a chart cut short. */
+  const missingFocus = focus && tree && !tree.indexOf.has(focus) ? focus : null
   /** Where the chart rests with no one picked: on a phone, the viewer at a size that reads. */
   const homeIndex =
     (isMobile && data?.viewerId ? tree?.indexOf.get(data.viewerId) : undefined) ?? -1
@@ -93,6 +97,10 @@ export function People({ organizationId }: PeopleProps) {
     () => (searchIndex && query ? searchPeople(searchIndex, query) : NO_MATCHES),
     [searchIndex, query]
   )
+  /** Which match Enter has stepped to, for the query it was stepped in; a new query starts over. */
+  const [step, setStep] = useState({ query: '', at: 0 })
+  const matchAt = step.query === query && step.at < matches.length ? step.at : 0
+  const currentMatch = matches[matchAt] ?? -1
   // A chart cut short can't hold everyone, so its search asks the server; one with shortened text
   // asks it only when the chart finds no one, since the match may sit in the cut-off part.
   const searchesServer = Boolean(
@@ -111,6 +119,7 @@ export function People({ organizationId }: PeopleProps) {
   const clearSearch = () => void setView({ search: null })
   const close = () => {
     setPutAway(true)
+    if (focusIndex >= 0) chart.current?.focus(focusIndex)
     void setView({ focus: null }, { history: 'push' })
   }
   const pickFirstMatch = () => {
@@ -129,6 +138,11 @@ export function People({ organizationId }: PeopleProps) {
       void setView({ search: null })
       chart.current?.show(best)
     } else pick(people[best].memberId)
+  }
+  /** Enter steps to the next match and Shift+Enter the one before; with one match, Enter picks it. */
+  const stepMatch = (backward: boolean) => {
+    if (searchesServer || matches.length < 2) return pickFirstMatch()
+    setStep({ query, at: (matchAt + (backward ? matches.length - 1 : 1)) % matches.length })
   }
 
   const actions: SettingsAction[] = viewer.isAdmin
@@ -160,7 +174,7 @@ export function People({ organizationId }: PeopleProps) {
           onKeyDown: (event) => {
             if (event.key !== 'Enter') return
             event.preventDefault()
-            pickFirstMatch()
+            stepMatch(event.shiftKey)
           },
           placeholder: 'Search people…',
         }}
@@ -173,7 +187,9 @@ export function People({ organizationId }: PeopleProps) {
               role='status'
               className='text-sm whitespace-nowrap text-[var(--text-muted)] @max-4xl/options:ml-2'
             >
-              {matches.length ? (
+              {matches.length > 1 ? (
+                `${matchAt + 1} of ${countLabel(matches.length, 'person', 'people')}`
+              ) : matches.length ? (
                 countLabel(matches.length, 'person', 'people')
               ) : (
                 <ResourceNoResults
@@ -193,6 +209,14 @@ export function People({ organizationId }: PeopleProps) {
         <Banner
           role='status'
           text={`The chart shows the top ${formatCount(PEOPLE_GRAPH_MAX_PEOPLE)} people by reporting level; search finds everyone`}
+        />
+      )}
+      {missingFocus && !searchesServer && (
+        <Banner
+          role='status'
+          text="This person isn't in the chart"
+          actionLabel='Open profile'
+          onAction={() => router.push(profileHref(missingFocus))}
         />
       )}
       {searchesServer ? (
@@ -258,6 +282,7 @@ export function People({ organizationId }: PeopleProps) {
               focusIndex={focusIndex}
               homeIndex={homeIndex}
               matches={matches}
+              currentMatch={currentMatch}
               onSelect={pick}
               cover={card}
             />

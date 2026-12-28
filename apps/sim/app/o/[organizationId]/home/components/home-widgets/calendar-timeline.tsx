@@ -69,13 +69,18 @@ function safeUrl(url: string | undefined) {
   return url?.startsWith('https://') ? url : undefined
 }
 
-/** The current minute of the day the window covers, or null when now falls outside it. */
-function useNowMinute(window: OrganizationHomeCalendar['window']) {
+/** The time now, in milliseconds, brought up to date every minute. */
+export function useMinuteClock() {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), MINUTE_MS)
     return () => clearInterval(timer)
   }, [])
+  return now
+}
+
+/** The minute of the day the window covers that `now` falls in, or null when it falls outside it. */
+function nowMinuteOf(window: OrganizationHomeCalendar['window'], now: number) {
   const start = Date.parse(window.startAt)
   if (now < start || now >= Date.parse(window.endAt)) return null
   return Math.floor((now - start) / MINUTE_MS)
@@ -116,6 +121,8 @@ function EventName({ event, time }: EventNameProps) {
 interface CalendarTimelineProps {
   calendar: OrganizationHomeCalendar
   timeZone: string
+  /** The time now, from the widget's {@link useMinuteClock}. */
+  now: number
 }
 
 /**
@@ -124,7 +131,7 @@ interface CalendarTimelineProps {
  * overlapping meetings side by side, and a line at the current time on today. The rail opens
  * centered on now, else on the day's first meeting.
  */
-export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) {
+export function CalendarTimeline({ calendar, timeZone, now }: CalendarTimelineProps) {
   const viewport = useRef<HTMLDivElement>(null)
   const windowStart = Date.parse(calendar.window.startAt)
   /**
@@ -133,7 +140,7 @@ export function CalendarTimeline({ calendar, timeZone }: CalendarTimelineProps) 
    */
   const dayMinutes = Math.round((Date.parse(calendar.window.endAt) - windowStart) / MINUTE_MS)
   const hours = Array.from({ length: Math.ceil(dayMinutes / 60) }, (_, hour) => hour)
-  const nowMinute = useNowMinute(calendar.window)
+  const nowMinute = nowMinuteOf(calendar.window, now)
   const allDay = calendar.events.filter((event) => event.allDay)
   const meetings = calendar.events
     .filter((event) => !event.allDay)

@@ -23,6 +23,7 @@ it('places the last hour of a 25-hour fall-back day on its own rows', async () =
     root.render(
       <CalendarTimeline
         timeZone='America/New_York'
+        now={Date.parse('2026-10-01T00:00:00.000Z')}
         calendar={{
           window: { startAt: '2026-11-01T04:00:00.000Z', endAt: '2026-11-02T05:00:00.000Z' },
           events: [

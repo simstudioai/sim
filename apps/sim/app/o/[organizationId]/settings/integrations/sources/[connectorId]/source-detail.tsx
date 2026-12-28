@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import { ActivityRow, ChipCopyInput, EmptyLine } from '@sim/emcn'
+import { ArrowUpRight } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
@@ -12,8 +13,8 @@ import { SettingsSection } from '@/components/settings/settings-section'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import {
-  isApiClientError,
   isBlockingQueryError,
+  isNotFoundRead,
   isRefusedReadError,
   readableData,
 } from '@/lib/api/client/errors'
@@ -61,7 +62,7 @@ export function OrganizationSourceDetail({ connectorId }: OrganizationSourceDeta
   if (failedQuery && (!hasCanonicalDetail || blockingQuery))
     return (
       <SettingsPanel back={back} title='Connection'>
-        {isApiClientError(failedQuery.error) && failedQuery.error.status === 404 ? (
+        {isNotFoundRead(failedQuery) ? (
           <EmptyLine>Connection not found</EmptyLine>
         ) : (
           <QueryLoadError query={failedQuery} fallback="Couldn't load connection" />
@@ -182,6 +183,8 @@ interface SourcePanelProps {
   back: SettingsBackAction
   title: string
   meta?: string
+  /** The source's setup guide, opened from a header action. */
+  docsUrl?: string
   actions?: SettingsAction[]
   lifecycleDisabled?: boolean
   onRemoved: () => void
@@ -190,6 +193,7 @@ interface SourcePanelProps {
 
 function SourcePanel({
   connector,
+  docsUrl,
   actions,
   lifecycleDisabled,
   onRemoved,
@@ -218,6 +222,16 @@ function SourcePanel({
                 }
               : action
           ),
+        ...(docsUrl
+          ? [
+              {
+                id: 'setup-guide',
+                label: 'Setup guide',
+                icon: ArrowUpRight,
+                onSelect: () => window.open(docsUrl, '_blank', 'noopener,noreferrer'),
+              },
+            ]
+          : []),
         ...(actions ?? []),
       ]}
     >
@@ -289,6 +303,7 @@ function SourceSettingsForm({
       back={{ onSelect: onBack }}
       title={title}
       meta={description}
+      docsUrl={form.docsUrl}
       lifecycleDisabled={form.dirty || form.saving}
       onRemoved={onRemoved}
       actions={saveDiscardActions({

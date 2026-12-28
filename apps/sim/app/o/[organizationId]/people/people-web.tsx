@@ -130,6 +130,8 @@ interface WebState {
   homeIndex: number
   matches: readonly number[]
   matched: ReadonlySet<number>
+  /** The match the search is on, or -1. */
+  currentMatch: number
   /** The person picked and everyone above them; empty with no one picked. */
   path: ReadonlySet<number>
   /**
@@ -372,6 +374,9 @@ function createWebView(
       walked.focus({ preventScroll: true })
       walkTarget = -1
     }
+    // In the graph's order, not naming order: a pan that only reorders who is named re-renders
+    // nothing, and React never moves an element it keeps, so keyboard focus survives the camera.
+    next.sort((a, b) => a - b)
     if (next.length !== shown.length || next.some((index, at) => index !== shown[at])) {
       shown = next
       onShown(next)
@@ -741,7 +746,7 @@ function createWebView(
 
   return {
     /**
-     * Takes the latest props: a new focus flies to it, a new first match flies to it. When teams
+     * Takes the latest props: a new focus flies to it, a new current match flies to it. When teams
      * open or fold, the camera first moves with the person chosen, so they stay where they were
      * clicked while the chart reflows around them.
      */
@@ -792,8 +797,8 @@ function createWebView(
         const active = document.activeElement
         if (active === document.body || host.contains(active)) walkTarget = next.focusIndex
         head(next.focusIndex, false)
-      } else if (next.matches[0] !== undefined && previous.matches[0] !== next.matches[0])
-        head(next.matches[0], true)
+      } else if (next.currentMatch >= 0 && previous.currentMatch !== next.currentMatch)
+        head(next.currentMatch, true)
       else if (
         next.focusIndex < 0 &&
         (previous.focusIndex >= 0 || !kept || previous.homeIndex !== next.homeIndex)
@@ -806,6 +811,15 @@ function createWebView(
     },
     show(index: number) {
       head(index, false)
+    },
+    /** Moves keyboard focus to someone where they are, drawing them if they aren't yet. */
+    focus(index: number) {
+      const node = nodes.get(index)
+      if (node) node.focus({ preventScroll: true })
+      else {
+        walkTarget = index
+        schedule()
+      }
     },
     /** Moves keyboard focus to someone, bringing them into view first. */
     walkTo(index: number) {
@@ -842,6 +856,8 @@ type WebView = ReturnType<typeof createWebView>
 export interface PeopleWebHandle {
   /** Brings someone into view as a focus does, even when they are already in focus. */
   show: (index: number) => void
+  /** Moves keyboard focus to someone, such as the person whose card just closed. */
+  focus: (index: number) => void
 }
 
 interface PeopleWebProps {
@@ -853,8 +869,10 @@ interface PeopleWebProps {
    * whole chart's opening.
    */
   homeIndex: number
-  /** Search matches, best first; empty with no search. The chart lights them and frames the first. */
+  /** Search matches, best first; empty with no search. The chart lights them. */
   matches: readonly number[]
+  /** The match the search is on, or -1: its team opens and the camera frames it. */
+  currentMatch: number
   /** Picks someone, opening their card. */
   onSelect: (memberId: string) => void
   /** The details card floating over the chart: the camera frames people clear of it. */
@@ -968,6 +986,7 @@ export function PeopleWeb({
   focusIndex,
   homeIndex,
   matches,
+  currentMatch,
   onSelect,
   cover,
   ref,
@@ -977,18 +996,14 @@ export function PeopleWeb({
   const caption = useRef<HTMLSpanElement>(null)
   const view = useRef<WebView | null>(null)
   const [shown, setShown] = useState<readonly number[]>([])
-  // In the graph's order, not naming order: React never moves an element it keeps, so keyboard
-  // focus survives the camera moving.
-  const placed = useMemo(() => [...shown].sort((a, b) => a - b), [shown])
   const [reach, setReach] = useState(0)
-  const firstMatch = matches[0] ?? -1
   const layout = useMemo(() => {
     const opened = new Set<number>()
-    for (const start of [focusIndex, homeIndex, firstMatch])
+    for (const start of [focusIndex, homeIndex, currentMatch])
       for (let node = start; node !== -1 && !opened.has(node); node = tree.parent[node])
         opened.add(node)
     return layoutPeopleChart(tree, GEOMETRY, opened, reach)
-  }, [tree, focusIndex, homeIndex, firstMatch, reach])
+  }, [tree, focusIndex, homeIndex, currentMatch, reach])
 
   const state = useMemo<WebState>(() => {
     const path = new Set<number>()
@@ -1011,10 +1026,11 @@ export function PeopleWeb({
       homeIndex,
       matches,
       matched: new Set(matches),
+      currentMatch,
       path,
       anchors: anchors.slice(0, MAX_NAMED),
     }
-  }, [people, tree, layout, focusIndex, homeIndex, matches])
+  }, [people, tree, layout, focusIndex, homeIndex, matches, currentMatch])
 
   useLayoutEffect(() => {
     if (!viewport.current || !canvas.current || !caption.current) return
@@ -1036,7 +1052,14 @@ export function PeopleWeb({
   }, [cover])
   useLayoutEffect(() => view.current?.update(state), [state])
   useLayoutEffect(() => view.current?.draw(), [shown])
-  useImperativeHandle(ref, () => ({ show: (index) => view.current?.show(index) }), [])
+  useImperativeHandle(
+    ref,
+    () => ({
+      show: (index) => view.current?.show(index),
+      focus: (index) => view.current?.focus(index),
+    }),
+    []
+  )
 
   const walk = useCallback(
     (key: string, index: number): boolean => {
@@ -1090,7 +1113,7 @@ export function PeopleWeb({
         >
           No manager
         </span>
-        {placed.map((index) => (
+        {shown.map((index) => (
           <PersonNode
             key={people[index].memberId}
             index={index}

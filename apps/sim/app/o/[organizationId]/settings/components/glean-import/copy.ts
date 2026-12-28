@@ -80,7 +80,7 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
   shared_agent: {
     label: 'Agents shared with you',
     reads: 'Agents shared with you',
-    detail: 'You get your own private copy.',
+    detail: 'Pick the ones you want. Each is your own private copy.',
     landsIn: '“From Glean” folder',
   },
   memory: {

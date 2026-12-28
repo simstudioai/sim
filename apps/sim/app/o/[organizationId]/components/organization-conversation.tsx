@@ -37,6 +37,7 @@ import {
   CustomizeHomeMenu,
   useHomeWidgetChoices,
 } from '@/app/o/[organizationId]/home/components/home-widgets'
+import { organizationDraftKey } from '@/app/o/[organizationId]/home/drafts'
 import {
   organizationHomeParsers,
   organizationHomeUrlKeys,
@@ -214,23 +215,29 @@ function OrganizationConversationContent({
           },
         }),
   })
-  const showHiddenResolvedChat = useEffectEvent(() => {
-    if (!hiddenResolvedChatId.current) return
-    showResolvedChat(hiddenResolvedChatId.current)
+  /**
+   * Shown again, a mode takes back the URL with its own chat: one admitted while it was hidden, or
+   * the one it had before the other mode's chat replaced the URL.
+   */
+  const showActiveChat = useEffectEvent(() => {
+    const id = hiddenResolvedChatId.current ?? chat.resolvedChatId
     hiddenResolvedChatId.current = null
+    if (id && !panelOptions) showResolvedChat(id)
   })
+  const wasActive = useRef(active)
   useEffect(() => {
-    if (active) showHiddenResolvedChat()
+    if (active && !wasActive.current) showActiveChat()
+    wasActive.current = active
   }, [active])
   const newDraftId = !embedded && destinationMode === 'assistant' ? 'search-assistant' : 'home'
   const draftPrefix = panelOptions ? `${panelOptions.draftNamespace}:` : ''
-  const initialDraftKey = `${draftPrefix}${userId}:organization:${organization.id}:${chatId ?? newDraftId}`
-  const draftKey = `${draftPrefix}${userId}:organization:${organization.id}:${chat.resolvedChatId ?? chatId ?? newDraftId}`
+  const initialDraftKey = `${draftPrefix}${organizationDraftKey(userId, organization.id, chatId ?? newDraftId)}`
+  const draftKey = `${draftPrefix}${organizationDraftKey(userId, organization.id, chat.resolvedChatId ?? chatId ?? newDraftId)}`
   /** Moves a draft saved under the old key before the composer's mount-only restore effect reads it. */
   useLayoutEffect(() => {
     if (panelOptions || chatId) return
     const store = useMothershipDraftsStore.getState()
-    const legacyKey = `${userId}:organization:${organization.id}:new`
+    const legacyKey = organizationDraftKey(userId, organization.id, 'new')
     if (!store.drafts[legacyKey]) return
     const persisted = toRecord(BrowserStorage.getItem<unknown>('organization-chat-mode', null))
     const modes = toRecord(toRecord(persisted.state).modes)

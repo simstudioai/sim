@@ -27,6 +27,10 @@ import {
   type OrganizationSummaryRequest,
 } from '@/app/o/[organizationId]/components/organization-conversation'
 import {
+  organizationDraftKey,
+  SEARCH_QUERY_DRAFT_SURFACE,
+} from '@/app/o/[organizationId]/home/drafts'
+import {
   organizationHomeParsers,
   organizationHomeUrlKeys,
   serializeOrganizationHome,
@@ -145,12 +149,13 @@ export function OrganizationHome({ userId, userName, chatId }: OrganizationHomeP
   }
   const startNew = () => {
     setSummaries([])
-    const { clearDraft } = useMothershipDraftsStore.getState()
-    const scope = `${userId}:organization:${organization.id}`
-    if (activeMode === 'assistant') clearDraft(`${scope}:search-assistant`)
+    const { drafts, clearDraft } = useMothershipDraftsStore.getState()
+    const draftKey = (surface: string) => organizationDraftKey(userId, organization.id, surface)
+    if (activeMode === 'assistant') clearDraft(draftKey('search-assistant'))
     if (activeMode === 'search') {
-      clearDraft(`${scope}:search`)
-      clearDraft(`${scope}:search:query:`)
+      clearDraft(draftKey('search'))
+      const queryDrafts = draftKey(SEARCH_QUERY_DRAFT_SURFACE)
+      for (const key of Object.keys(drafts)) if (key.startsWith(queryDrafts)) clearDraft(key)
     }
     startNewTransition(() => {
       if (activeMode === 'agent' || activeMode === 'assistant')

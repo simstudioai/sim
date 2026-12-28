@@ -12,7 +12,7 @@ import { SettingsListPagination } from '@/components/settings/settings-list-pagi
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { RowAction } from '@/components/settings/settings-row-actions'
 import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
-import { isApiClientError, readableData } from '@/lib/api/client/errors'
+import { isNotFoundRead, readableData } from '@/lib/api/client/errors'
 import type {
   OrganizationRoster,
   RosterMember,
@@ -80,9 +80,9 @@ export function WorkspacePeople({ workspaceId }: WorkspacePeopleProps) {
   const rosterData = readableData(roster)
 
   if (!rosterData) {
-    const notFound = isApiClientError(roster.error) && roster.error.status === 404
+    const notFound = isNotFoundRead(roster)
     return (
-      <SettingsPanel back={back} title='Workspace' search={notFound ? undefined : peopleSearch}>
+      <SettingsPanel back={back} title='Workspace'>
         {notFound ? (
           <EmptyLine>Workspace not found</EmptyLine>
         ) : roster.error ? (

@@ -14,6 +14,7 @@ import ExtensionLoading from '@/app/extension/loading'
 import { ExtensionSessionExpired, useExtensionIdentity } from '@/app/extension/providers'
 import { ExtensionUnavailable } from '@/app/extension/unavailable'
 import { OrganizationConversation } from '@/app/o/[organizationId]/components/organization-conversation'
+import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
 import { OrganizationProvider } from '@/app/o/[organizationId]/providers/organization-provider'
 import { resourceParam, resourceUrlKeys } from '@/app/workspace/[workspaceId]/home/search-params'
 import type { ChatRequestMode } from '@/app/workspace/[workspaceId]/home/types'
@@ -223,7 +224,7 @@ function ExtensionOrganizationConversation({
       ? routes.searchChat(selectedChatId)
       : routes.chat(selectedChatId)
     : requestMode === 'assistant'
-      ? `${routes.home}?mode=assistant`
+      ? serializeOrganizationHome(routes.home, { mode: 'assistant' })
       : routes.home
   return (
     <VoiceInputPermissionContext value={composer.openMicrophoneSettings}>

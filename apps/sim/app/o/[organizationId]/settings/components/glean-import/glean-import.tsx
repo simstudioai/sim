@@ -269,7 +269,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const notices = (
     <>
       {!isReportMissing && <RefreshFailed queries={loads} />}
-      {runError && state.enabled && !isGoing && (
+      {runError && state.enabled && (
         <Banner
           role='status'
           variant='destructive'

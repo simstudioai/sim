@@ -28,6 +28,7 @@ export function OrganizationSlackAccountRemoval({
       text="This disconnects your organization's Slack accounts and clears their saved app configuration. Remove any connections using these accounts first"
       confirm={{
         label: 'Remove',
+        pendingLabel: 'Removing…',
         variant: 'destructive',
         onClick: async () => {
           await update.mutateAsync({

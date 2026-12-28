@@ -17,7 +17,7 @@ import {
 import { MessageSquareText, X } from '@sim/emcn/icons'
 import { ResourceLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
-import { readableData } from '@/lib/api/client/errors'
+import { isRefusedReadError, readableData } from '@/lib/api/client/errors'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
 import { organizationChatHref } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -156,7 +156,7 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
       </Section>
     )
   }
-  const failed = reads.find((query) => query.error)
+  const failed = reads.find((query) => query.error && !isRefusedReadError(query.error))
   // Each read stands on its own: one that fails or is refused drops only its own items, and a
   // refused revalidation drops its cached data too, since access may have been revoked.
   const sources = (searchOrganizationId && readableData(history)?.sources) || []

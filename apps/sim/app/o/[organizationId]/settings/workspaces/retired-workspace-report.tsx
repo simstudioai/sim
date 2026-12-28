@@ -3,12 +3,12 @@
 import { useState } from 'react'
 import { ActivityRow, Badge, Checkbox, ChipConfirmModal, ChipTabs, EmptyLine } from '@sim/emcn'
 import { ArrowLeftRight, FolderInput } from '@sim/emcn/icons'
-import { formatDate } from '@sim/utils/formatting'
+import { formatCount, formatDate } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { isApiClientError, isBlockingQueryError } from '@/lib/api/client/errors'
+import { isBlockingQueryError, isNotFoundRead } from '@/lib/api/client/errors'
 import {
   MAX_RETIRED_ITEMS_PER_MOVE,
   MOVABLE_RETIRED_ITEM_KINDS,
@@ -40,11 +40,6 @@ const KIND_LABELS: Record<RetiredWorkspaceReportKind, string> = {
   table: 'Tables',
   file: 'Files',
 }
-
-const KIND_OPTIONS = RETIRED_WORKSPACE_REPORT_KINDS.map((value) => ({
-  value,
-  label: KIND_LABELS[value],
-}))
 
 const DEPLOYMENT_LABELS = {
   api: 'API',
@@ -136,7 +131,7 @@ export function RetiredWorkspaceReport({
   const [selected, setSelected] = useState<SelectedItem[]>([])
   const deleteWorkspace = useDeleteRetiredWorkspace()
 
-  const notFound = isApiClientError(report.error) && report.error.status === 404
+  const notFound = isNotFoundRead(report)
   const reportBlocked = isBlockingQueryError(report)
   const reportData = reportBlocked ? undefined : report.data
   const workspace = reportData?.workspace
@@ -155,7 +150,8 @@ export function RetiredWorkspaceReport({
     counts !== undefined &&
     RETIRED_WORKSPACE_REPORT_KINDS.every((option) => total(counts[option]) === 0)
 
-  if (report.isPending) return <SettingsPanel back={{ onSelect: onClose }} />
+  if (report.isPending)
+    return <SettingsPanel back={{ onSelect: onClose }} title='Retired workspace' />
 
   return (
     <>
@@ -170,7 +166,12 @@ export function RetiredWorkspaceReport({
               aria-label='Kind of item'
               value={kind}
               onChange={onKindChange}
-              options={KIND_OPTIONS}
+              options={RETIRED_WORKSPACE_REPORT_KINDS.map((value) => ({
+                value,
+                label: counts
+                  ? `${KIND_LABELS[value]} ${formatCount(total(counts[value]))}`
+                  : KIND_LABELS[value],
+              }))}
             />
           )
         }
