@@ -1,0 +1,125 @@
+---
+title: Spicrawl
+description: Scrape, map, and crawl websites
+integration:
+  type: "spicrawl"
+  color: "#000000"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Spicrawl](https://spicrawl.com/) is a web scraping API that fetches web pages and returns them as markdown.
+
+With the Spicrawl block, you can:
+
+- **Read a page**: Scrape one URL to markdown, with JavaScript rendering when the page needs it
+- **See what a site holds**: Map a website to a list of its URLs
+- **Collect a whole site**: Crawl from a start URL and get every page as markdown
+
+To connect, create an API key at [app.spicrawl.com](https://app.spicrawl.com) under API Keys and save it as a Spicrawl credential. Scraping and mapping need the `scrape` scope, and crawling needs the `batch` scope. A crawl runs until it finishes, so set a page limit that fits your workflow.
+
+In Sim, the Spicrawl block lets your agents answer from live pages, watch pages for changes, and fill a knowledge base from a documentation site.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Turn any web page into markdown, list the URLs of a website, or crawl a whole site and read every page as markdown.
+
+## Actions
+
+### Spicrawl Scrape
+
+Fetch one URL with Spicrawl and return the page as markdown.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `url` | string | Yes | The http or https URL to scrape |
+| `jsRender` | boolean | No | Always run the page JavaScript before reading it. When off, Spicrawl renders only if the plain fetch is not enough. |
+| `fullPage` | boolean | No | Keep the whole page, including navigation and footer, instead of only the main content |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `markdown` | string | Page content as markdown |
+| `url` | string | The requested URL |
+| `finalUrl` | string | URL after redirects |
+| `statusCode` | number | HTTP status the site answered with |
+| `truncated` | boolean | Whether the page exceeded the size limit and was cut |
+| `creditsUsed` | number | Spicrawl credits charged |
+| `warnings` | array | Warnings about how the page was fetched |
+
+</ReferenceDetails>
+
+### Spicrawl Map
+
+List the URLs of a website from its sitemaps and start page, without fetching their content.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `url` | string | Yes | The start URL of the site |
+| `limit` | number | No | Maximum number of URLs to return. Defaults to 1000. |
+| `includePaths` | json | No | Path patterns a URL must match, e.g. \["/docs/*"\] |
+| `excludePaths` | json | No | Path patterns that drop a URL, e.g. \["/blog/*"\] |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `links` | array | URLs found on the site, the start URL first |
+| `total` | number | Number of URLs returned |
+| `truncated` | boolean | Whether more URLs matched than the limit allows |
+| `complete` | boolean | Whether every sitemap of the site was read |
+| `creditsUsed` | number | Spicrawl credits charged |
+
+</ReferenceDetails>
+
+### Spicrawl Crawl
+
+Crawl a website from a start URL, wait for the crawl to finish, and return its pages as markdown.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `url` | string | Yes | The start URL of the crawl |
+| `limit` | number | No | Maximum number of pages. Defaults to 10; the highest value allowed depends on the Spicrawl plan. |
+| `maxDepth` | number | No | How many links to follow from the start URL. Defaults to 3. |
+| `includePaths` | json | No | Path patterns a page must match, e.g. \["/docs/*"\] |
+| `excludePaths` | json | No | Path patterns that drop a page, e.g. \["/blog/*"\] |
+| `jsRender` | boolean | No | Always run the page JavaScript before reading it. When off, Spicrawl renders only if the plain fetch is not enough. |
+| `fullPage` | boolean | No | Keep the whole page, including navigation and footer, instead of only the main content |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `crawlId` | string | Spicrawl crawl ID |
+| `status` | string | Crawl status |
+| `pages` | array | Pages that were fetched |
+|   ↳ `url` | string | Page URL |
+|   ↳ `depth` | number | Link hops from the start URL |
+|   ↳ `statusCode` | number | HTTP status the site answered with |
+|   ↳ `markdown` | string | Page content as markdown |
+|   ↳ `title` | string | Page title |
+|   ↳ `description` | string | Page meta description |
+| `failedCount` | number | Number of pages that could not be fetched |
+| `truncated` | boolean | Whether pages are missing because of the page limit or the output size limit |
+| `creditsUsed` | number | Spicrawl credits charged |
+| `crawlError` | string | Why the crawl failed or stopped early |
+
+</ReferenceDetails>
+
+

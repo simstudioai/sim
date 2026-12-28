@@ -286,6 +286,7 @@ import {
   SmartleadIcon,
   SmtpIcon,
   SnowflakeIcon,
+  SpicrawlIcon,
   SplunkIcon,
   SportmonksIcon,
   SpotifyIcon,
@@ -3560,6 +3561,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'tools',
     bgColor: '#FFFFFF',
     icon: SnowflakeIcon,
+  },
+  spicrawl: {
+    type: 'spicrawl',
+    name: 'Spicrawl',
+    category: 'tools',
+    bgColor: '#000000',
+    icon: SpicrawlIcon,
   },
   splunk: {
     type: 'splunk',

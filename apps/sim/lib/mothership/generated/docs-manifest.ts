@@ -350,6 +350,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/smtp.mdx',
   'integrations/snowflake-service-account.mdx',
   'integrations/snowflake.mdx',
+  'integrations/spicrawl.mdx',
   'integrations/splunk.mdx',
   'integrations/sportmonks.mdx',
   'integrations/sqs.mdx',

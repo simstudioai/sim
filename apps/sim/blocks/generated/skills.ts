@@ -7674,6 +7674,34 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Ask Snowflake Cortex Analyst\n\nAnswer a data question from a governed semantic view.\n\n## Steps\n1. Ask Cortex Analyst the question with the semantic view (or several views to choose between), passing the previous conversation as history for a follow-up.\n2. If it returns suggestions instead of SQL, surface them so the user can pick a clearer question.\n3. Otherwise run the generated SQL and capture the rows; if the run is still RUNNING, fetch the rows with Get Statement.\n4. Note whether a verified query was used.\n5. Start a new conversation after a handful of turns, since the full history is reprocessed on every question.\n\n## Output\nThe interpretation, a compact table of the key rows, the SQL, and the conversation to continue from.',
     },
   ],
+  spicrawl: [
+    {
+      name: 'read-web-page',
+      description: 'Read one web page as markdown and answer from it. Use when you have a URL.',
+      content:
+        '# Read a Web Page\n\n## Steps\n1. Scrape the URL.\n2. If the scrape fails, report the reason. Never answer from a blocked page.\n3. Answer from the returned markdown.\n\n## Output\nThe answer, with the URL as its source.',
+    },
+    {
+      name: 'find-page-on-site',
+      description:
+        'Find the right page on a website, then read it. Use when you only have a domain.',
+      content:
+        '# Find a Page on a Site\n\n## Steps\n1. Map the site, using include paths if you know the section.\n2. Pick the URLs that fit the question.\n3. Scrape only those pages.\n\n## Output\nThe answer and the URLs it came from.',
+    },
+    {
+      name: 'ingest-documentation-site',
+      description:
+        'Crawl a documentation or help site into markdown. Use when many pages of one site are needed.',
+      content:
+        '# Ingest a Documentation Site\n\n## Steps\n1. Crawl from the section root with include paths and a page limit.\n2. Check the failed count and whether the result was truncated.\n3. Keep each page with its URL and title.\n\n## Output\nThe pages, plus what was left out.',
+    },
+    {
+      name: 'compare-page-with-snapshot',
+      description: 'Check what changed on a page since it was last saved. Use for monitoring.',
+      content:
+        '# Compare a Page With a Snapshot\n\n## Steps\n1. Scrape the page.\n2. Compare the markdown with the saved copy.\n3. Ignore navigation and date stamps.\n\n## Output\nA short list of meaningful changes, or that nothing changed.',
+    },
+  ],
   splunk: [
     {
       name: 'search-splunk-logs',

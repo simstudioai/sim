@@ -285,6 +285,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   smartlead_v2: 'Smartlead',
   smtp: 'SMTP',
   snowflake: 'Snowflake',
+  spicrawl: 'Spicrawl',
   splunk_v2: 'Splunk',
   sportmonks_v2: 'Sportmonks',
   spotify: 'Spotify',

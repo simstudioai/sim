@@ -414,6 +414,7 @@ import { SlackBlock, SlackBlockMeta, SlackV2Block, SlackV2BlockMeta } from '@/bl
 import { SmartleadBlock, SmartleadBlockMeta, SmartleadV2Block } from '@/blocks/blocks/smartlead'
 import { SmtpBlock, SmtpBlockMeta } from '@/blocks/blocks/smtp'
 import { SnowflakeBlock, SnowflakeBlockMeta } from '@/blocks/blocks/snowflake'
+import { SpicrawlBlock, SpicrawlBlockMeta } from '@/blocks/blocks/spicrawl'
 import { SplunkBlock, SplunkBlockMeta, SplunkV2Block } from '@/blocks/blocks/splunk'
 import { SportmonksBlock, SportmonksBlockMeta, SportmonksV2Block } from '@/blocks/blocks/sportmonks'
 import { SpotifyBlock, SpotifyBlockMeta } from '@/blocks/blocks/spotify'
@@ -932,6 +933,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   smartlead_v2: SmartleadV2Block,
   smtp: SmtpBlock,
   snowflake: SnowflakeBlock,
+  spicrawl: SpicrawlBlock,
   splunk: SplunkBlock,
   splunk_v2: SplunkV2Block,
   sportmonks: SportmonksBlock,
@@ -1307,6 +1309,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   smartlead: SmartleadBlockMeta,
   smtp: SmtpBlockMeta,
   snowflake: SnowflakeBlockMeta,
+  spicrawl: SpicrawlBlockMeta,
   splunk: SplunkBlockMeta,
   sportmonks: SportmonksBlockMeta,
   spotify: SpotifyBlockMeta,

@@ -197,6 +197,7 @@ export const BAMBOOHR_SERVICE_ACCOUNT_PROVIDER_ID = 'bamboohr-service-account' a
 export const FLOW_SERVICE_ACCOUNT_PROVIDER_ID = 'flow-service-account' as const
 export const CODA_SERVICE_ACCOUNT_PROVIDER_ID = 'coda-service-account' as const
 export const GAUGE_SERVICE_ACCOUNT_PROVIDER_ID = 'gauge-service-account' as const
+export const SPICRAWL_SERVICE_ACCOUNT_PROVIDER_ID = 'spicrawl-service-account' as const
 export const HIGGSFIELD_SERVICE_ACCOUNT_PROVIDER_ID = 'higgsfield-service-account' as const
 export const THRIVE_SERVICE_ACCOUNT_PROVIDER_ID = 'thrive-service-account' as const
 export const PLANETSCALE_SERVICE_ACCOUNT_PROVIDER_ID = 'planetscale-service-account' as const
@@ -347,6 +348,7 @@ export type TokenServiceAccountProviderId =
   | typeof SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof CODA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GAUGE_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof SPICRAWL_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof HIGGSFIELD_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof THRIVE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof PLANETSCALE_SERVICE_ACCOUNT_PROVIDER_ID
@@ -1950,6 +1952,16 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     docsUrl: 'https://docs.sim.ai/integrations/granola',
     helpText:
       'Create an API key in the Granola desktop app under Settings > Connectors > API keys (Business or Enterprise plan). Workspace admins can create a workspace API key, which does not expire and reads public notes and spaces with API access enabled.',
+  },
+  [SPICRAWL_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: SPICRAWL_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Spicrawl',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [{ id: 'apiToken', label: 'API key', placeholder: 'spicrawl_live_...', secret: true }],
+    docsUrl: 'https://docs.sim.ai/integrations/spicrawl',
+    helpText:
+      'Create an API key at app.spicrawl.com under API Keys. Scraping and mapping need the scrape scope, and crawling needs the batch scope.',
   },
   [LEMLIST_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: LEMLIST_SERVICE_ACCOUNT_PROVIDER_ID,

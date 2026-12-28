@@ -171,6 +171,7 @@ import {
   SlackIcon,
   SmartleadIcon,
   SnowflakeIcon,
+  SpicrawlIcon,
   SplunkIcon,
   SportmonksIcon,
   SpotifyIcon,
@@ -3581,6 +3582,23 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'granola',
+  },
+  spicrawl: {
+    name: 'Spicrawl',
+    icon: SpicrawlIcon,
+    services: {
+      spicrawl: {
+        name: 'Spicrawl',
+        description: 'Scrape, map, and crawl websites with Spicrawl.',
+        providerId: 'spicrawl',
+        serviceAccountProviderId: 'spicrawl-service-account',
+        icon: SpicrawlIcon,
+        baseProviderIcon: SpicrawlIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'spicrawl',
   },
   lemlist: {
     name: 'Lemlist',

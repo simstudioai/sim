@@ -73,6 +73,7 @@ import { SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
 import { SENTRY_REGIONS } from '@/tools/sentry/utils'
 import { SERVICENOW_BEARER_AUTH_STYLE, serviceNowAuthorization } from '@/tools/servicenow/utils'
 import type { CredentialRegions } from '@/tools/shared/credential-regions'
+import { SPICRAWL_API_BASE, spicrawlHeaders } from '@/tools/spicrawl/utils'
 import { buildSplunkHeaders, buildSplunkUrl } from '@/tools/splunk/utils'
 import { SQUARE_ENVIRONMENTS } from '@/tools/square/types'
 import { supabaseBaseUrl } from '@/tools/supabase/utils'
@@ -2147,5 +2148,14 @@ export const validateZepServiceAccount = tokenCheckValidator({
   request: ({ apiToken }) => ({
     url: 'https://api.getzep.com/api/v2/threads?page_size=1&page_number=1',
     headers: { Authorization: `Api-Key ${apiToken}`, Accept: 'application/json' },
+  }),
+})
+
+/** Spicrawl's key info read needs no scope and costs no credits. */
+export const validateSpicrawlServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Spicrawl',
+  request: ({ apiToken }) => ({
+    url: `${SPICRAWL_API_BASE}/v1/key`,
+    headers: spicrawlHeaders(apiToken),
   }),
 })

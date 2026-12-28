@@ -149,6 +149,7 @@ export const SERVICE_ACCOUNT_PROVIDER_BY_OAUTH_SERVICE_ID = {
   sixtyfour: 'sixtyfour-service-account',
   slack: 'slack-custom-bot',
   smartlead: 'smartlead-service-account',
+  spicrawl: 'spicrawl-service-account',
   splunk: 'splunk-service-account',
   sportmonks: 'sportmonks-service-account',
   square: 'square-service-account',
