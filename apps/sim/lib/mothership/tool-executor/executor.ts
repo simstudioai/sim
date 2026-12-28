@@ -1,14 +1,18 @@
 import { createLogger } from '@sim/logger'
 import { permissionSatisfies, type PermissionType } from '@sim/platform-authz/workspace'
 import { openResourceInputSchema } from '@/lib/api/contracts/mothership-resource-tools'
+import { runCustomMcpTool } from '@/lib/assistant-actions/application/run-custom-mcp-tool'
+import { takeAssistantActionExecution } from '@/lib/assistant-actions/execution-scope'
 import { observeContentDelivery } from '@/lib/core/application'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { withResourceOutboundScope } from '@/lib/core/network/resource-scope.server'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import { isNonIntegrationTool } from '@/lib/integrations/tool-catalog'
+import { executeCopilotAssistantAction } from '@/lib/mothership/application/assistant-actions'
 import { messageForCopilotApplicationError } from '@/lib/mothership/application/errors'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
-import { ASSISTANT_TOOLS, isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
+import { ASSISTANT_TOOLS, isAssistantActionTool } from '@/lib/mothership/assistant/tool-policy'
 import { runHoldsGrants } from '@/lib/mothership/auth/run-authority'
 import { isToolAllowed, TOOL_NOT_ALLOWED_MESSAGE } from '@/lib/mothership/chat/policy'
 import { createRegistryContentGate } from '@/lib/mothership/content-delivery'
@@ -17,7 +21,6 @@ import { isOwnerScopedFile } from '@/lib/mothership/file-owners'
 import { recordSecretUsage } from '@/lib/secrets/usage/record'
 import { recordToolRefusal, type ToolRefusalReason } from '@/lib/tool-execution/refusal-audit'
 import { executeTool as executeAppTool } from '@/tools'
-import { getToolMetadata } from '@/tools/metadata'
 import { getToolEntry, isClientExecuted, isKnownTool, isSimExecuted } from './router'
 import type { ToolExecutionContext, ToolExecutionResult, ToolHandler } from './types'
 
@@ -99,7 +102,7 @@ export async function executeTool(
           ]
     if (
       organizationTools.includes(toolId) ||
-      (context.requestMode === 'assistant' && isAssistantIntegrationTool(getToolMetadata(toolId)))
+      (context.requestMode === 'assistant' && isAssistantActionTool(toolId))
     ) {
       if (context.targetWorkspaceId)
         return {
@@ -185,7 +188,7 @@ async function executeBoundTool(
   if (
     context.requestMode === 'assistant' &&
     !ASSISTANT_TOOLS.has(toolId) &&
-    !isAssistantIntegrationTool(getToolMetadata(toolId))
+    !isAssistantActionTool(toolId)
   ) {
     return {
       success: false,
@@ -248,6 +251,7 @@ async function executeGatedTool(
 ): Promise<ToolExecutionResult> {
   const usesHeadlessClientFallback = isClientExecuted(toolId) && hasHandler(toolId)
   return withResourceOutboundScope(context, async () => {
+    if (isCustomMcpKey(toolId)) return executeCustomMcpTool(toolId, params, context)
     const canUseRegisteredHandler =
       hasHandler(toolId) &&
       (!isKnownTool(toolId) || isSimExecuted(toolId) || usesHeadlessClientFallback)
@@ -327,6 +331,34 @@ async function executeGatedTool(
       return { success: false, error: messageForCopilotApplicationError(error) }
     }
   })
+}
+
+/** Runs only the call Assistant admitted for this invocation, on the person's own connection. */
+async function executeCustomMcpTool(
+  toolId: string,
+  params: Record<string, unknown>,
+  context: ToolExecutionContext
+): Promise<ToolExecutionResult> {
+  try {
+    const admitted = takeAssistantActionExecution(context, toolId, params)
+    if (!admitted)
+      return {
+        success: false,
+        error: 'Call this tool directly with call_integration_tool, so it can be checked first.',
+      }
+    return await executeCopilotAssistantAction(context, runCustomMcpTool, {
+      toolId,
+      args: params,
+      ...admitted,
+      signal: context.abortSignal,
+    })
+  } catch (error) {
+    logger.error('Custom source tool failed', {
+      toolCallId: context.toolCallId,
+      error: getSafeErrorDiagnostics(error),
+    })
+    return { success: false, error: messageForCopilotApplicationError(error) }
+  }
 }
 
 /**

@@ -4,6 +4,7 @@ import { copilotAsyncToolCalls, copilotRuns } from '@sim/db/schema'
 import { toRecord } from '@sim/utils/object'
 import { and, eq, isNull } from 'drizzle-orm'
 import {
+  assistantActionCredentialId,
   lockAssistantActionScope,
   requireAssistantRun,
   resolveAssistantActionPolicy,
@@ -33,8 +34,8 @@ export const prepareOrganizationAssistantAction = defineAuthorizedOrganizationUs
   operation: assistantActionOperations.prepare,
   async execute({ principal, input, context }: OrganizationUseCaseContext<ProposalInput>) {
     await requireAssistantRun(principal, input, context.userId)
-    const binding = resolveAssistantActionBinding(input.toolId, input.args)
-    return resolveAssistantActionPolicy({ ...context, credentialId: binding.credentialId }, input)
+    const credentialId = await assistantActionCredentialId(context, input)
+    return resolveAssistantActionPolicy({ ...context, credentialId }, input)
   },
 })
 

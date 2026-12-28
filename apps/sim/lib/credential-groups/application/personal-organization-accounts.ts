@@ -7,11 +7,13 @@ import {
   credentialGroupEnrollment,
   mcpServers,
   organization,
+  organizationMcpSource,
 } from '@sim/db/schema'
 import { and, asc, eq, gt, inArray, isNotNull } from 'drizzle-orm'
 import { defineOperation } from '@/lib/core/application'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { buildCredentialGroupOAuthStartUrl } from '@/lib/credential-groups/connect-url'
 import { lockCredentialGroupEnrollmentLifecycle } from '@/lib/credential-groups/enrollments'
@@ -24,7 +26,13 @@ import {
   startViewerCredentialGroupOAuth,
 } from '@/lib/credential-groups/self-enrollment-oauth'
 import { defineAuthorizedCredentialUserUseCase } from '@/lib/credentials/application/authorized-user-use-case'
+import { connectableCustomMcpServerIds } from '@/lib/custom-mcp/account'
+import {
+  CUSTOM_MCP_DISCONNECT_EVENT,
+  type CustomMcpDisconnectPayload,
+} from '@/lib/custom-mcp/disconnect-event'
 import type { DbOrTx } from '@/lib/db/types'
+import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { evictMcpServerConnections } from '@/lib/mcp/connection-pool'
 
 /** Contributors retain control of their own grants even without organization or workspace membership. */
@@ -76,6 +84,8 @@ function ownAccounts(
       optionId: credential.credentialGroupOptionId,
       mcpProvider: mcpServers.managedConnectorId,
       mcpServerId: credential.mcpServerId,
+      mcpServerName: mcpServers.name,
+      sourceIconUrl: organizationMcpSource.iconUrl,
     })
     .from(credential)
     .innerJoin(
@@ -85,6 +95,7 @@ function ownAccounts(
     .innerJoin(credentialGroup, eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId))
     .innerJoin(organization, eq(organization.id, credentialGroup.organizationId))
     .leftJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
+    .leftJoin(organizationMcpSource, eq(organizationMcpSource.mcpServerId, mcpServers.id))
     .where(
       and(
         eq(credentialGroupEnrollment.userId, userId),
@@ -104,6 +115,12 @@ export const listPersonalOrganizationAccounts = defineAuthorizedCredentialUserUs
   async execute({ principal, input }: { principal: SessionPrincipal; input: { cursor?: string } }) {
     const rows = await ownAccounts(principal.userId, input)
     const page = rows.slice(0, 50)
+    const connectable = await connectableCustomMcpServerIds(
+      principal.userId,
+      page.flatMap((row) =>
+        row.mcpServerId && row.mcpProvider === CUSTOM_MCP_CONNECTOR_ID ? [row.mcpServerId] : []
+      )
+    )
     return {
       accounts: page.map((row) => {
         const providerId = row.type === 'managed_mcp' ? row.mcpProvider : row.providerId
@@ -113,6 +130,9 @@ export const listPersonalOrganizationAccounts = defineAuthorizedCredentialUserUs
           credentialId: row.credentialId,
           displayName: row.displayName,
           providerId,
+          ...(row.mcpProvider === CUSTOM_MCP_CONNECTOR_ID && row.mcpServerName
+            ? { providerName: row.mcpServerName, providerIconUrl: row.sourceIconUrl }
+            : {}),
           kind: row.type === 'managed_mcp' ? ('mcp' as const) : ('oauth' as const),
           status: row.status,
           organizationId: row.organizationId,
@@ -121,7 +141,8 @@ export const listPersonalOrganizationAccounts = defineAuthorizedCredentialUserUs
           canReconnect:
             row.groupStatus === 'active' &&
             row.enrollmentStatus !== 'revoked' &&
-            row.mcpProvider !== CUSTOM_MCP_CONNECTOR_ID,
+            (row.mcpProvider !== CUSTOM_MCP_CONNECTOR_ID ||
+              (row.mcpServerId !== null && connectable.has(row.mcpServerId))),
         }
       }),
       nextCursor: rows.length > 50 ? page.at(-1)!.credentialId : null,
@@ -140,8 +161,14 @@ export const reconnectPersonalOrganizationAccount = defineAuthorizedCredentialUs
   }) {
     const [account] = await ownAccounts(principal.userId, input)
     if (!account) throw new OrchestrationError('not_found', 'Connected account not found')
-    if (account.mcpProvider === CUSTOM_MCP_CONNECTOR_ID)
-      throw new OrchestrationError('validation', 'This account cannot be reconnected here')
+    if (account.mcpServerId && account.mcpProvider === CUSTOM_MCP_CONNECTOR_ID) {
+      const connectable = await connectableCustomMcpServerIds(principal.userId, [
+        account.mcpServerId,
+      ])
+      if (!connectable.has(account.mcpServerId))
+        throw new OrchestrationError('forbidden', 'This source is not available')
+      await requireOrganizationSearchAvailable(account.organizationId)
+    }
     if (account.groupStatus !== 'active' || account.enrollmentStatus === 'revoked')
       throw new OrchestrationError(
         'forbidden',
@@ -227,6 +254,11 @@ export const disconnectPersonalOrganizationAccount = defineAuthorizedCredentialU
         .set({ managedOauthStatus: 'revoked', revokedAt: now, updatedAt: now })
         .where(eq(credential.id, current.credentialId))
       await revokeCredentialGroupEnrollmentLinks(tx, current.enrollmentId, now)
+      if (current.mcpServerId && current.mcpProvider === CUSTOM_MCP_CONNECTOR_ID)
+        await enqueueOutboxEvent<CustomMcpDisconnectPayload>(tx, CUSTOM_MCP_DISCONNECT_EVENT, {
+          serverId: current.mcpServerId,
+          credentialId: current.credentialId,
+        })
     })
     return {
       success: true as const,

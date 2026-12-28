@@ -1,6 +1,7 @@
 import { type ReactNode, useMemo } from 'react'
 import { isPlainRecord } from '@sim/utils/object'
 import { AssistantActionReviewStatus } from '@/components/assistant-actions'
+import { assistantActionEffect } from '@/components/assistant-actions/presentation'
 import { ActivityStatus, type ActivityStatusProps } from '@/components/ui/activity-status'
 import { WAIT_FOR_USER_TOOL } from '@/lib/mothership/generated/protocol'
 import {
@@ -27,7 +28,6 @@ import type { ToolCallData, ToolCallStatus } from '@/app/workspace/[workspaceId]
 import { BrandIcon } from '@/blocks/brand-icon'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { getBlockDisplayByToolId } from '@/blocks/tool-blocks'
-import { getToolMetadata } from '@/tools/metadata'
 
 export interface ToolCallItemProps {
   toolName: string
@@ -149,7 +149,7 @@ export function ToolCallItem({
         params={params}
       />
     )
-    return getToolMetadata(toolName)?.assistant ? (
+    return assistantActionEffect(toolName) ? (
       <AssistantActionReviewStatus toolCallId={toolCallId} title={title} fallback={fallback} />
     ) : (
       fallback
@@ -203,7 +203,7 @@ export function ToolCallItem({
     ),
   }
   const fallback = renderStatus ? renderStatus(activity) : <ActivityStatus {...activity} />
-  return toolCallId && getToolMetadata(toolName)?.assistant ? (
+  return toolCallId && assistantActionEffect(toolName) ? (
     <AssistantActionReviewStatus
       toolCallId={toolCallId}
       title={title}

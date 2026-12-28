@@ -230,7 +230,9 @@ function addFieldOption(
       : wantsJson
         ? JSON_PLACEHOLDER
         : flag.textSource
-          ? '<value|@file>'
+          ? flag.nullable
+            ? '<value|@file|null>'
+            : '<value|@file>'
           : (descriptor.kind === 'number' || descriptor.kind === 'integer') &&
               (descriptor.nullable || descriptor.keywords)
             ? `<${['number', ...(descriptor.keywords ?? []), ...(descriptor.nullable ? ['null'] : [])].join('|')}>`

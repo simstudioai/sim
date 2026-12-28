@@ -48,7 +48,7 @@ export function pinnedClientAuthentication(
   }
 }
 
-/** An OAuth provider that says whether its registration is pinned to its authorization origin. */
+/** An OAuth provider that says whether it is held to one authorization origin or sign-in service. */
 export interface PinnableOauthProvider extends OAuthClientProvider {
   readonly isOriginPinned?: boolean
 }
@@ -71,7 +71,7 @@ function oauthErrorCode(body: unknown): string {
 }
 
 /**
- * Wraps the fetch a provider's token requests go through, when its registration is pinned. Every
+ * Wraps the fetch a provider's token requests go through, when it is pinned. Every
  * other request passes untouched: the SDK sends only token requests as a form.
  *
  * A 5xx is an outage whatever its body says. The SDK picks its error class from the body alone, so

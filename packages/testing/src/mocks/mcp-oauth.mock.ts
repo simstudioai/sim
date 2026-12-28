@@ -13,6 +13,7 @@ import { vi } from 'vitest'
 export const mcpOauthMockFns = {
   mockAssertSafeOauthServerUrl: vi.fn(),
   mockDetectMcpAuthType: vi.fn(),
+  mockFindMcpResourceMetadataUrl: vi.fn(),
   mockOauthCredsChanged: vi.fn(),
   mockMcpAuthGuarded: vi.fn(),
   mockGetOrCreateOauthRow: vi.fn(),
@@ -75,6 +76,7 @@ function buildSimMcpOauthProvider(value: object) {
 export const mcpOauthMock = {
   assertSafeOauthServerUrl: mcpOauthMockFns.mockAssertSafeOauthServerUrl,
   detectMcpAuthType: mcpOauthMockFns.mockDetectMcpAuthType,
+  findMcpResourceMetadataUrl: mcpOauthMockFns.mockFindMcpResourceMetadataUrl,
   oauthCredsChanged: mcpOauthMockFns.mockOauthCredsChanged,
   mcpAuthGuarded: mcpOauthMockFns.mockMcpAuthGuarded,
   getOrCreateOauthRow: mcpOauthMockFns.mockGetOrCreateOauthRow,

@@ -1,4 +1,7 @@
-import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
+import type {
+  OAuthClientProvider,
+  OAuthDiscoveryState,
+} from '@modelcontextprotocol/sdk/client/auth.js'
 import type {
   OAuthClientInformationMixed,
   OAuthClientMetadata,
@@ -24,6 +27,11 @@ interface ManagedMcpOauthProviderInit {
   /** The MCP server being authorized; decides whether Sim offers its metadata document. */
   serverUrl: string
   preregistered?: PreregisteredClient
+  /**
+   * The only sign-in service this server may use, whatever service it names now. Registration, the
+   * authorization redirect, the code exchange and refreshes all go to the one named here.
+   */
+  authorizationServer?: string
   tokens?: OAuthTokens
   codeVerifier?: string
   onSaveTokens: (tokens: OAuthTokens | null) => Promise<void>
@@ -34,6 +42,7 @@ export class ManagedMcpOauthProvider implements PinnableOauthProvider {
   private readonly clientRow: McpOauthRow
   private readonly serverUrl: string
   private readonly preregistered?: PreregisteredClient
+  private readonly authorizationServer?: string
   private readonly onSaveTokens: (tokens: OAuthTokens | null) => Promise<void>
   private currentTokens?: OAuthTokens
   private currentState?: string
@@ -46,6 +55,7 @@ export class ManagedMcpOauthProvider implements PinnableOauthProvider {
     clientRow,
     serverUrl,
     preregistered,
+    authorizationServer,
     tokens,
     codeVerifier,
     onSaveTokens,
@@ -53,10 +63,12 @@ export class ManagedMcpOauthProvider implements PinnableOauthProvider {
     this.clientRow = clientRow
     this.serverUrl = serverUrl
     this.preregistered = preregistered
+    this.authorizationServer = authorizationServer
     this.currentTokens = tokens
     this.currentCodeVerifier = codeVerifier
     this.onSaveTokens = onSaveTokens
-    this.isOriginPinned = preregistered?.authorizationOrigin !== undefined
+    this.isOriginPinned =
+      authorizationServer !== undefined || preregistered?.authorizationOrigin !== undefined
     this.addClientAuthentication = pinnedClientAuthentication(preregistered)
   }
 
@@ -93,6 +105,13 @@ export class ManagedMcpOauthProvider implements PinnableOauthProvider {
   async state(): Promise<string> {
     this.currentState = `mcp_cg_${generateId()}`
     return this.currentState
+  }
+
+  /** The SDK asks the MCP server for its sign-in service only when this names none. */
+  discoveryState(): OAuthDiscoveryState | undefined {
+    return this.authorizationServer
+      ? { authorizationServerUrl: this.authorizationServer }
+      : undefined
   }
 
   clientInformation(): OAuthClientInformationMixed | undefined {
@@ -154,7 +173,7 @@ export class ManagedMcpOauthProvider implements PinnableOauthProvider {
   ): Promise<void> {
     // The SDK asks for 'all' when the server refuses the client itself. A pinned client is the
     // organization's static registration, which discarding a person's grant cannot repair.
-    if (scope === 'all' && this.isOriginPinned) return
+    if (scope === 'all' && this.isOriginPinned && this.preregistered) return
     if (scope === 'all' || scope === 'client') {
       await clearClient(this.clientRow.id)
       this.clientRow.clientInformation = null

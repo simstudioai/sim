@@ -317,15 +317,19 @@ describe('built-in paths beside a custom server', () => {
     expect(group?.mcpServers.map((entry) => entry.id)).toEqual([builtInServerId])
   })
 
-  it('does not offer to reconnect a custom account', async () => {
-    const { accounts } = await listPersonalOrganizationAccounts.execute({ principal, input: {} })
-    expect(accounts).toMatchObject([{ credentialId, canReconnect: false }])
+  it('offers to reconnect a custom account only while its source is on', async () => {
+    const list = () => listPersonalOrganizationAccounts.execute({ principal, input: {} })
+    expect((await list()).accounts).toMatchObject([
+      { credentialId, canReconnect: true, providerName: 'Fixture custom' },
+    ])
+    await setApproved(false)
+    expect((await list()).accounts).toMatchObject([{ credentialId, canReconnect: false }])
     await expect(
       reconnectPersonalOrganizationAccount.execute({ principal, input: { credentialId } })
-    ).rejects.toMatchObject({ code: 'validation' })
+    ).rejects.toMatchObject({ code: 'forbidden' })
   })
 
-  it('does not connect or load a custom account', async () => {
+  it('signs in to a custom source that is on, and never loads one as a built-in account', async () => {
     const identity = {
       organizationId,
       credentialGroupId: groupId,
@@ -333,7 +337,10 @@ describe('built-in paths beside a custom server', () => {
       email: `${ownerId}@example.test`,
       userId: ownerId,
     }
-    expect(await getCredentialGroupMcpOAuthContextForEnrollment(identity, serverId)).toBeNull()
+    const signIn = () => getCredentialGroupMcpOAuthContextForEnrollment(identity, serverId)
+    expect((await signIn())?.server.id).toBe(serverId)
+    await setApproved(false)
+    expect(await signIn()).toBeNull()
     expect(
       (await getCredentialGroupMcpOAuthContextForEnrollment(identity, builtInServerId))?.server.id
     ).toBe(builtInServerId)
@@ -438,7 +445,7 @@ describe('calls to a custom source', () => {
       'the person blocked the tool, even in Search',
       () => setTool(readTool, 'block'),
       () => run(readTool.name, { surface: 'search' }),
-      'This tool is blocked.',
+      'This tool is blocked in your account permissions.',
     ],
     [
       'an admin turned off a tool the person allowed',

@@ -114,6 +114,11 @@ export async function finalizeUploadPurpose({
       return { value: storedAssetResult(session, 'profile-pictures') }
     case 'organization_logo':
       return finalizeOrganizationLogoUpload(principal, session, request)
+    case 'search_source_icon': {
+      const { finalizeCustomSourceIconUpload } =
+        await import('@/ee/sim-search/application/custom-source-icon')
+      return finalizeCustomSourceIconUpload(principal, session, request)
+    }
     case 'workspace_logo':
       return finalizeWorkspaceLogo(session, actor, request)
     case 'mothership_attachment':
@@ -123,7 +128,6 @@ export async function finalizeUploadPurpose({
       return finalizeMothershipAttachment(session)
     case 'execution_attachment':
       return finalizeExecutionAttachment(session)
-    case 'search_source_icon':
     case 'table_import':
     case 'knowledge_import':
     case 'knowledge_document':
@@ -150,12 +154,12 @@ export async function loadCompletedUploadPurpose(
     case 'workspace_file':
       return toV2File(await loadCompletedWorkspaceFileUpload(session))
     case 'organization_logo':
+    case 'search_source_icon':
       return organizationLogoUploadResult(session)
     case 'profile_picture':
     case 'workspace_logo':
     case 'mothership_attachment':
     case 'execution_attachment':
-    case 'search_source_icon':
     case 'table_import':
     case 'knowledge_import':
     case 'knowledge_document':

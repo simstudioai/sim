@@ -35,6 +35,7 @@ import {
 import type { LazyOutboxHandlerGroup } from '@/lib/core/outbox/service'
 import { CONNECTION_REQUEST_EMAIL_EVENT } from '@/lib/credential-groups/connection-request-event'
 import { CONNECTION_RECONNECT_NOTICE_EVENT } from '@/lib/credentials/reconnect-notice-event'
+import { CUSTOM_MCP_DISCONNECT_EVENT } from '@/lib/custom-mcp/disconnect-event'
 import { DATA_DRAIN_FAILING_NOTICE_EVENT } from '@/lib/data-drains/failure-notice-event'
 import { EXECUTION_REMOVAL_STOP_EVENT } from '@/lib/execution/removal-stop-event'
 import { GLEAN_IMPORT_NOTICE_EVENT } from '@/lib/glean/import/events'
@@ -121,6 +122,13 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
       const { memoryCleanupOutboxHandlers } =
         await import('@/lib/mothership/memories/cleanup-outbox')
       return memoryCleanupOutboxHandlers
+    },
+  },
+  {
+    events: [CUSTOM_MCP_DISCONNECT_EVENT],
+    load: async () => {
+      const { customMcpOutboxHandlers } = await import('@/lib/custom-mcp/disconnect')
+      return customMcpOutboxHandlers
     },
   },
   {

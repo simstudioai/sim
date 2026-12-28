@@ -1,10 +1,16 @@
-import type { DelegatedPrincipal, ResourceDelegatedPrincipal } from '@sim/auth/principal'
+import type {
+  DelegatedPrincipal,
+  OrganizationDelegatedPrincipal,
+  ResourceDelegatedPrincipal,
+} from '@sim/auth/principal'
 import { noteContentDeliveryOperation } from '@/lib/core/application'
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import type { ApplicationOperation, OperationUseCase } from '@/lib/core/application/operation'
 import {
+  COPILOT_APPLICATION_DELEGATION_TTL_MS,
   type CopilotChatDelegationContext,
   createCopilotChatPrincipal,
+  createTrustedOrganizationCopilotPrincipal,
 } from '@/lib/mothership/auth/application-delegation'
 
 /**
@@ -17,9 +23,18 @@ type CopilotResourceRequestGrant = (
   audience: string
 ) => ResourceDelegatedPrincipal | undefined
 
+/** An organization chat, whose person acts on the organization itself and no workspace. */
+export interface CopilotOrganizationInvocation {
+  userId: string
+  userIsActing: boolean
+  organizationId: string
+  chatId: string
+}
+
 type CopilotRequestInvocation =
   | { kind: 'resource'; grant: CopilotResourceRequestGrant }
   | { kind: 'workspace'; context: Readonly<CopilotChatDelegationContext> }
+  | { kind: 'organization'; context: Readonly<CopilotOrganizationInvocation> }
 
 /** A private in-process invocation, installed only after current chat/target authorization. Never a wire header. */
 const INVOCATIONS = new WeakMap<Request, CopilotRequestInvocation>()
@@ -29,6 +44,14 @@ export function markCopilotRequest(
   invocation: CopilotChatDelegationContext
 ): void {
   INVOCATIONS.set(request, { kind: 'workspace', context: Object.freeze({ ...invocation }) })
+}
+
+/** Marks a request to run as an organization chat already authorized for its person. */
+export function markCopilotOrganizationRequest(
+  request: Request,
+  invocation: CopilotOrganizationInvocation
+): void {
+  INVOCATIONS.set(request, { kind: 'organization', context: Object.freeze({ ...invocation }) })
 }
 
 /** Binds one request to a domain adapter's resource grant; the use case still reauthorizes current access. */
@@ -67,11 +90,23 @@ export function copilotRouteAudience(
   return useCase.delegationAudience || undefined
 }
 
+/** Whether an operation, or its organization form, lets an organization chat act. */
+function admitsOrganizationChat(operation: ApplicationOperation): boolean {
+  const form = 'organizationOperation' in operation ? operation.organizationOperation : operation
+  return (
+    typeof form === 'object' &&
+    form !== null &&
+    'principalKinds' in form &&
+    Array.isArray(form.principalKinds) &&
+    form.principalKinds.includes('organization_delegated')
+  )
+}
+
 export function copilotRequestPrincipal(
   request: Request,
   operation: ApplicationOperation,
   useCase?: CopilotRouteUseCase
-): DelegatedPrincipal | ResourceDelegatedPrincipal | undefined {
+): DelegatedPrincipal | OrganizationDelegatedPrincipal | ResourceDelegatedPrincipal | undefined {
   const invocation = INVOCATIONS.get(request)
   if (!invocation) return undefined
   const audience = copilotRouteAudience(operation, useCase)
@@ -79,6 +114,15 @@ export function copilotRequestPrincipal(
   if (invocation.kind === 'resource') {
     const principal = invocation.grant(operation, audience)
     if (principal) noteContentDeliveryOperation(operation, principal)
+    return principal
+  }
+  if (invocation.kind === 'organization') {
+    if (!admitsOrganizationChat(operation)) return undefined
+    const principal = createTrustedOrganizationCopilotPrincipal(
+      { ...invocation.context, delegationId: `cli:${invocation.context.chatId}` },
+      { audience, ttlMs: COPILOT_APPLICATION_DELEGATION_TTL_MS }
+    )
+    noteContentDeliveryOperation(operation, principal)
     return principal
   }
   const principal = createCopilotChatPrincipal(

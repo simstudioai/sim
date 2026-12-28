@@ -28,6 +28,7 @@ const INTERNAL_UPLOAD_PURPOSES = new Set<InternalUploadPurpose>([
   'profile_picture',
   'workspace_logo',
   'organization_logo',
+  'search_source_icon',
   'mothership_attachment',
   'execution_attachment',
 ])
@@ -66,6 +67,8 @@ export async function createPurposeUploadSession(
         'validation',
         'Organization logos require organization authorization'
       )
+    case 'search_source_icon':
+      throw new UploadSessionError('forbidden', 'Source icons require organization authorization')
     case 'profile_picture':
       return createUploadSession({
         purpose: body.purpose,
@@ -135,6 +138,8 @@ export async function reauthorizeUploadPurpose(
         'forbidden',
         'Organization logos require organization authorization'
       )
+    case 'search_source_icon':
+      throw new UploadSessionError('forbidden', 'Source icons require organization authorization')
     case 'profile_picture':
       return
     case 'workspace_logo':

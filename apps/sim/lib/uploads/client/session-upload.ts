@@ -40,6 +40,7 @@ type InternalUploadContext =
   | { purpose: 'profile_picture' }
   | { purpose: 'workspace_logo'; workspaceId: string }
   | { purpose: 'organization_logo'; organizationId: string }
+  | { purpose: 'search_source_icon'; organizationId: string; sourceId: string }
   | { purpose: 'mothership_attachment'; workspaceId: string; organizationId?: never }
   | {
       purpose: 'mothership_attachment'
@@ -178,6 +179,13 @@ function internalUploadBody(params: UploadInternalFileSessionParams): CreateInte
       return {
         purpose: params.purpose,
         organizationId: params.organizationId,
+        ...fileFields,
+      }
+    case 'search_source_icon':
+      return {
+        purpose: params.purpose,
+        organizationId: params.organizationId,
+        sourceId: params.sourceId,
         ...fileFields,
       }
     case 'mothership_attachment':

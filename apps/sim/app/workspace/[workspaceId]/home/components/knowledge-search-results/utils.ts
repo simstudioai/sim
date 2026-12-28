@@ -4,7 +4,7 @@ import type {
 } from '@/lib/api/contracts/knowledge'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
+import { searchResultSourceName } from '@/lib/knowledge/connectors/search-connectors'
 import { matchSnippet } from '@/lib/knowledge/search/snippet'
 import type { SearchResource } from '@/lib/mothership/generated/resources'
 import {
@@ -45,7 +45,7 @@ export function toSource(
       : `${getBaseUrl()}${scope.kind === 'organization' ? `/o/${encodeURIComponent(scope.organizationId)}` : `/workspace/${encodeURIComponent(scope.workspaceId)}`}/knowledge/${encodeURIComponent(result.knowledgeBaseId)}/${encodeURIComponent(result.documentId)}`,
     title: result.documentName ?? undefined,
     siteName: result.connectorType
-      ? connectorDisplayName(result.connectorType)
+      ? searchResultSourceName(result.connectorType, result.knowledgeBaseName)
       : result.knowledgeBaseName || undefined,
     connectorType: result.connectorType ?? undefined,
     snippet: matchSnippet(result.content, query),

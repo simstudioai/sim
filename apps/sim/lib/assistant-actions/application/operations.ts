@@ -47,6 +47,15 @@ export const assistantActionOperations = {
     delegatedServices: ['copilot'],
     delegationAudience: 'sim:assistant-actions',
   }),
+  runCustomMcpTool: defineOrganizationOperation({
+    id: 'assistant_actions.run_custom_mcp_tool',
+    minimumRole: 'member',
+    contentDelivery: 'none',
+    capability: 'integrations.manage',
+    principalKinds: ['organization_delegated'],
+    delegatedServices: ['copilot'],
+    delegationAudience: 'sim:assistant-actions',
+  }),
   readPermissions: defineOrganizationOperation({
     id: 'assistant_actions.permissions.read',
     minimumRole: 'member',

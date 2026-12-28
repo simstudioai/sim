@@ -6315,6 +6315,13 @@ export interface AssistantActionBinding {
   operationVersion: number
   effect: 'read' | 'write'
   credentialId: string
+  /** For a tool of a custom MCP source: the sign-in and tool definition it was proposed with. */
+  customMcp?: {
+    serverId: string
+    oauthConfigVersion: number | null
+    grantedAt: string | null
+    definitionHash: string
+  }
 }
 
 /** Stop may arrive before chat creation. Its actor/workspace scope cannot cancel another request. */

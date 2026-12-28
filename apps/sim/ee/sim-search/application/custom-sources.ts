@@ -1,0 +1,241 @@
+import type { Principal } from '@sim/auth/principal'
+import { organizationMcpTool } from '@sim/db/schema'
+import { eq } from 'drizzle-orm'
+import { admitContent } from '@/lib/core/application/content-delivery'
+import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { evictReconfiguredMcpServers } from '@/lib/credential-groups/application/configure-organization-mcp'
+import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
+import { createCustomMcpConnection, isSignInRefusal } from '@/lib/custom-mcp/connection'
+import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
+import { customSourceOperations } from '@/ee/sim-search/application/custom-source-operations'
+import {
+  createCustomSource,
+  type CustomSourceConnectionInput,
+  inspectCustomSource,
+  listCustomSources,
+  loadCustomSource,
+  removeCustomSource,
+  requireOwnAccount,
+  setCustomSourceOn,
+  updateCustomSource,
+  withLockedCustomSource,
+} from '@/ee/sim-search/lib/custom-sources/store'
+import {
+  type CustomSourceToolDecision,
+  listCustomSourceTools,
+  saveCustomSourceTools,
+} from '@/ee/sim-search/lib/custom-sources/tools'
+
+interface OrganizationInput {
+  organizationId: string
+}
+interface SourceInput extends OrganizationInput {
+  sourceId: string
+}
+interface Execution<I> {
+  principal: Principal
+  input: I
+  context: OrganizationMembershipContext
+}
+
+/** Audited against the connected accounts, which hold the source's sign-in and people's grants. */
+export const auditCustomSource = (
+  source: { groupId: string | null; name: string },
+  description: string
+) =>
+  source.groupId
+    ? { resourceId: source.groupId, resourceName: 'Connected accounts', description }
+    : null
+
+/** A person sees sources that are on, or that they still have an account with to disconnect. */
+export const listOrganizationCustomSources = defineOrganizationAccountsUseCase({
+  operation: customSourceOperations.list,
+  async execute({ context }: Execution<OrganizationInput>) {
+    const sources = await listCustomSources(context.organizationId, context.userId)
+    const canManage = context.role === 'owner' || context.role === 'admin'
+    return {
+      canManage,
+      sources: canManage
+        ? sources
+        : sources.filter((source) => source.status === 'on' || source.account),
+    }
+  },
+})
+
+// audit-exempt: asks the server how people sign in and changes nothing
+export const inspectOrganizationCustomSource = defineOrganizationAccountsUseCase({
+  operation: customSourceOperations.inspect,
+  execute: ({ input }: Execution<OrganizationInput & { url: string }>) =>
+    inspectCustomSource(input.url),
+})
+
+export const createOrganizationCustomSource = defineOrganizationAccountsUseCase({
+  operation: customSourceOperations.create,
+  async execute({
+    input: { organizationId: _, ...connection },
+    context,
+  }: Execution<OrganizationInput & CustomSourceConnectionInput>) {
+    await requireOrganizationSearchAvailable(context.organizationId)
+    return createCustomSource(context.organizationId, context.userId, connection)
+  },
+  projectAudit: (source) => auditCustomSource(source, `Added the custom source ${source.name}`),
+})
+
+export const getOrganizationCustomSource = defineOrganizationAccountsUseCase({
+  operation: customSourceOperations.get,
+  async execute({ input, context, principal }: Execution<SourceInput>) {
+    /** What the server says about its tools carries no stored provenance. */
+    await admitContent(principal, [])
+    const source = await loadCustomSource(context.organizationId, input.sourceId)
+    const [tools, listed] = await Promise.all([
+      listCustomSourceTools(source, context.userId),
+      listCustomSources(context.organizationId, context.userId),
+    ])
+    return {
+      source: {
+        sourceId: source.id,
+        serverId: source.serverId,
+        name: source.name,
+        iconUrl: source.iconUrl,
+        status: source.status,
+        url: source.url ?? '',
+        authorizationServer: source.authorizationServer ?? '',
+        headerNames: Object.keys(source.headers),
+        oauthClientId: source.oauthClientId,
+        hasOauthClientSecret: source.oauthClientSecret !== null,
+        configVersion: source.oauthConfigVersion,
+        account: listed.find((entry) => entry.sourceId === source.id)?.account ?? null,
+        tools,
+      },
+    }
+  },
+})
+
+export const updateOrganizationCustomSource = defineOrganizationAccountsUseCase({
+  operation: customSourceOperations.update,
+  execute: ({
+    input: { organizationId: _, sourceId, ...connection },
+    context,
+  }: Execution<SourceInput & Partial<CustomSourceConnectionInput> & { configVersion: number }>) =>
+    updateCustomSource(context.organizationId, context.userId, sourceId, connection),
+  projectAudit: (source) =>
+    auditCustomSource(
+      source,
+      source.reconnect
+        ? `Changed how the custom source ${source.name} connects, so everyone reconnects`
+        : `Renamed the custom source ${source.name}`
+    ),
+  async afterSuccess({ result }) {
+    if (result.reconnect)
+      await evictReconfiguredMcpServers({
+        resetMcpServerIds: [result.serverId],
+        retiredMcpConnectionIds: result.connectionIds,
+      })
+  },
+})
+
+/** Lists the source's tools again with the admin's own account, so new ones appear for sorting. */
+// audit-exempt: refreshes only the admin's own saved tool list; a new tool stays off until sorting it, which is audited
+export const refreshOrganizationCustomSourceTools = defineOrganizationAccountsUseCase({
+  operation: customSourceOperations.refreshTools,
+  async execute({ input, context }: Execution<SourceInput>) {
+    const { organizationId, userId } = context
+    await loadCustomSource(organizationId, input.sourceId)
+    const account = await requireOwnAccount(organizationId, userId, input.sourceId)
+    const connection = createCustomMcpConnection({
+      organizationId,
+      userId,
+      credentialId: account.credentialId,
+      signInChanged: () => new Error('The connection changed while its tools were listed'),
+    })
+    try {
+      await connection.refreshTools()
+    } catch (error) {
+      if (isSignInRefusal(error))
+        throw new OrchestrationError('validation', 'Reconnect your account and try again', {
+          cause: error,
+        })
+      throw new OrchestrationError('unavailable', "The server didn't list its tools. Try again.", {
+        cause: error,
+      })
+    } finally {
+      await connection.close()
+    }
+    return { success: true as const }
+  },
+})
+
+export const sortOrganizationCustomSourceTools = defineOrganizationAccountsUseCase({
+  operation: customSourceOperations.sortTools,
+  execute: ({ input, context }: Execution<SourceInput & { tools: CustomSourceToolDecision[] }>) =>
+    withLockedCustomSource(
+      context.organizationId,
+      context.userId,
+      input.sourceId,
+      async (tx, source) => ({
+        groupId: source.groupId,
+        name: source.name,
+        changed: await saveCustomSourceTools(tx, source, context.userId, input.tools),
+      })
+    ),
+  projectAudit: (result) =>
+    result.changed > 0
+      ? auditCustomSource(
+          result,
+          `Changed ${result.changed} tools of the custom source ${result.name}`
+        )
+      : null,
+})
+
+export const setOrganizationCustomSourceOn = defineOrganizationAccountsUseCase({
+  operation: customSourceOperations.setOn,
+  async execute({ input, context }: Execution<SourceInput & { on: boolean }>) {
+    if (input.on) await requireOrganizationSearchAvailable(context.organizationId)
+    return withLockedCustomSource(
+      context.organizationId,
+      context.userId,
+      input.sourceId,
+      async (tx, source) => {
+        if (input.on) {
+          const [sorted] = await tx
+            .select({ name: organizationMcpTool.name })
+            .from(organizationMcpTool)
+            .where(eq(organizationMcpTool.sourceId, source.id))
+            .limit(1)
+          if (!sorted)
+            throw new OrchestrationError(
+              'validation',
+              'Sort the tools before you turn this source on'
+            )
+        }
+        await setCustomSourceOn(tx, context.organizationId, source.id, input.on)
+        return {
+          groupId: source.groupId,
+          name: source.name,
+          on: input.on,
+          changed: (source.status === 'on') !== input.on,
+        }
+      }
+    )
+  },
+  projectAudit: (result) =>
+    result.changed
+      ? auditCustomSource(
+          result,
+          `Turned the custom source ${result.name} ${result.on ? 'on' : 'off'}`
+        )
+      : null,
+})
+
+export const removeOrganizationCustomSource = defineOrganizationAccountsUseCase({
+  operation: customSourceOperations.remove,
+  execute: ({ input, context }: Execution<SourceInput>) =>
+    removeCustomSource(context.organizationId, context.userId, input.sourceId),
+  projectAudit: (source) => auditCustomSource(source, `Removed the custom source ${source.name}`),
+  afterSuccess: ({ result }) =>
+    evictReconfiguredMcpServers({
+      resetMcpServerIds: [result.serverId],
+      retiredMcpConnectionIds: [],
+    }),
+})

@@ -1,6 +1,6 @@
 import { ChipDatePicker, ChipDropdown } from '@sim/emcn'
 import { useQueryStates } from 'nuqs'
-import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
+import { searchResultSourceName } from '@/lib/knowledge/connectors/search-connectors'
 import {
   resourceUrlKeys,
   searchFilterParsers,
@@ -8,12 +8,15 @@ import {
 } from '@/app/workspace/[workspaceId]/home/search-params'
 
 interface SearchFiltersProps {
-  sourceTypes: readonly string[]
+  /** Each source Search covers, with the name of one the organization added itself. */
+  sources: ReadonlyMap<string, string | undefined>
 }
 
 /** Shared refinements for indexed and live search, backed by the same URL parameters. */
-export function SearchFilters({ sourceTypes }: SearchFiltersProps) {
+export function SearchFilters({ sources }: SearchFiltersProps) {
   const [filters, setFilters] = useQueryStates(searchFilterParsers, resourceUrlKeys)
+  const labelFor = (type: string) =>
+    type === 'upload' ? 'Uploads' : searchResultSourceName(type, sources.get(type))
   return (
     <div
       role='group'
@@ -23,15 +26,12 @@ export function SearchFilters({ sourceTypes }: SearchFiltersProps) {
       <ChipDropdown
         variant='ghost'
         shape='round'
-        aria-label={`Filter by source: ${filters.source ? (filters.source === 'upload' ? 'Uploads' : connectorDisplayName(filters.source)) : 'All sources'}`}
+        aria-label={`Filter by source: ${filters.source ? labelFor(filters.source) : 'All sources'}`}
         matchTriggerWidth={false}
         value={filters.source ?? ''}
         options={[
           { value: '', label: 'All sources' },
-          ...sourceTypes.map((type) => ({
-            value: type,
-            label: type === 'upload' ? 'Uploads' : connectorDisplayName(type),
-          })),
+          ...[...sources.keys()].map((type) => ({ value: type, label: labelFor(type) })),
         ]}
         onChange={(source) => void setFilters({ source: source || null })}
       />

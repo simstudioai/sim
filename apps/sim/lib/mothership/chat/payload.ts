@@ -130,6 +130,8 @@ export interface ToolSchema {
   params?: Record<string, unknown>
   /** Canonical integration service/folder (e.g. "slack"), for server-side grouping. */
   service?: string
+  /** The name people know the service by, when no catalog describes it. */
+  serviceName?: string
   /**
    * Operation stem within the service — the VFS doc filename without `.json`
    * (e.g. "list_users" for id "slack_list_users"). Stamped so the server can

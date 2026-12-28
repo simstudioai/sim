@@ -2,6 +2,7 @@ import type { ManagedMcpToolSnapshot, organizationMcpTool } from '@sim/db/schema
 import { sha256Hex } from '@sim/security/hash'
 import { sortObjectKeysDeep } from '@sim/utils/object'
 import type { AssistantToolPermissions, AssistantToolPolicy } from '@/lib/assistant-actions/types'
+import { CUSTOM_MCP_SOURCE_PREFIX } from '@/lib/credential-groups/managed-mcp-connectors'
 
 /** A tool an admin added to the source, and whether it reads or writes. */
 export type SortedCustomMcpTool = Pick<
@@ -11,7 +12,7 @@ export type SortedCustomMcpTool = Pick<
 
 /** Names the source wherever a built-in source is named by its connector type. */
 export function customMcpSourceKey(sourceId: string) {
-  return `custom_mcp:${sourceId}`
+  return `${CUSTOM_MCP_SOURCE_PREFIX}${sourceId}`
 }
 
 /** The key a person's setting for the tool is saved under, beside built-in tool ids. */

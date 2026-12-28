@@ -44,7 +44,11 @@ import { NativeSearchError } from '@/lib/knowledge/live/http'
 import { joinMessages } from '@/lib/knowledge/live/pages'
 import { loadLiveSearchPolicies } from '@/lib/knowledge/live/policy-store'
 import { supportsActivity } from '@/lib/knowledge/live/providers'
-import type { LiveAccount, NativeActivityEvent } from '@/lib/knowledge/live/types'
+import type {
+  BuiltInLiveAccount,
+  LiveAccount,
+  NativeActivityEvent,
+} from '@/lib/knowledge/live/types'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
 import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/knowledge/search/live-provider-catalog'
 import { liveReferenceOwner } from '@/lib/knowledge/search/live-reference'
@@ -236,7 +240,8 @@ export const listMyActivity = defineAuthorizedKnowledgeUseCase({
     const accounts = connected
       .filter((account) => !parsed.source || account.provider === parsed.source)
       .sort(compareAccounts)
-    const readable = (account: LiveAccount) =>
+    const readable = (account: LiveAccount): account is BuiltInLiveAccount =>
+      account.type !== 'custom_mcp' &&
       supportsActivity(account.provider) &&
       account.type !== 'managed_mcp' &&
       /** GitLab's administrator sources read the viewer's own events, verified per project. */

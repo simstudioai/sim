@@ -24,17 +24,22 @@ import {
 import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 import {
   assertSafeOauthServerUrl,
+  findMcpResourceMetadataUrl,
   getOrCreateOauthRow,
-  loadPreregisteredClient,
   mcpAuthGuarded,
   McpOauthRedirectRequired,
   withMcpOauthRefreshLock,
 } from '@/lib/mcp/oauth'
 import { ManagedMcpOauthProvider } from '@/lib/mcp/oauth/managed-provider'
+import { loadManagedMcpRegistration } from '@/lib/mcp/oauth/managed-registration'
 import { mcpService } from '@/lib/mcp/service'
 import { toManagedMcpToolSnapshots } from '@/lib/mcp/tool-snapshot'
 
 const logger = createLogger('CredentialGroupMcpOAuth')
+
+/** Only a server an organization added can keep its metadata at an address Sim does not know. */
+const resourceMetadataUrlOf = (serverUrl: string, authorizationServer: string | undefined) =>
+  authorizationServer ? findMcpResourceMetadataUrl(serverUrl) : undefined
 
 export async function startCredentialGroupMcpOAuth(
   context: CredentialGroupMcpOAuthContext,
@@ -51,18 +56,24 @@ export async function startCredentialGroupMcpOAuth(
       mcpServerId: context.server.id,
       ...resourceScopeFields(resourceScopeFromOwner(context)),
     })
-    const preregistered = await loadPreregisteredClient(context.server.id)
+    const { preregistered, authorizationServer } = await loadManagedMcpRegistration(
+      context.server.id
+    )
     const provider = new ManagedMcpOauthProvider({
       clientRow,
       serverUrl: context.server.url,
       preregistered,
+      authorizationServer,
       async onSaveTokens() {
         throw new Error('Managed MCP OAuth start cannot persist grant tokens')
       },
     })
 
     try {
-      const result = await mcpAuthGuarded(provider, { serverUrl: context.server.url })
+      const result = await mcpAuthGuarded(provider, {
+        serverUrl: context.server.url,
+        resourceMetadataUrl: await resourceMetadataUrlOf(context.server.url, authorizationServer),
+      })
       if (result === 'AUTHORIZED') {
         throw new Error('Managed MCP OAuth unexpectedly authorized without an enrollment grant')
       }
@@ -155,7 +166,7 @@ export async function completeCredentialGroupMcpOAuth(
     mcpServerId: context.server.id,
     ...resourceScopeFields(resourceScopeFromOwner(context)),
   })
-  const preregistered = await loadPreregisteredClient(context.server.id)
+  const { preregistered, authorizationServer } = await loadManagedMcpRegistration(context.server.id)
   if (expectedConfigurationFingerprint !== preregistered?.configurationFingerprint)
     throw new OrchestrationError('conflict', 'MCP setup changed. Start authorization again.')
   let grantedTokens: OAuthTokens | undefined
@@ -163,6 +174,7 @@ export async function completeCredentialGroupMcpOAuth(
     clientRow,
     serverUrl: context.server.url,
     preregistered,
+    authorizationServer,
     codeVerifier,
     async onSaveTokens(tokens) {
       if (!tokens) {
@@ -175,6 +187,7 @@ export async function completeCredentialGroupMcpOAuth(
   })
   const result = await mcpAuthGuarded(provider, {
     serverUrl: context.server.url,
+    resourceMetadataUrl: await resourceMetadataUrlOf(context.server.url, authorizationServer),
     authorizationCode,
   })
   if (result !== 'AUTHORIZED' || !grantedTokens) {

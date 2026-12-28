@@ -5,13 +5,17 @@ import { createLogger } from '@sim/logger'
 import { isTerminalToolName, resolveRunWaitMs } from '@sim/terminal-protocol'
 import { toError } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
-import { claimOrganizationAssistantAction } from '@/lib/assistant-actions/application/admission'
+import {
+  claimOrganizationAssistantAction,
+  prepareOrganizationAssistantAction,
+} from '@/lib/assistant-actions/application/admission'
 import { resolveAssistantActionBinding } from '@/lib/assistant-actions/binding'
 import { withAssistantActionExecution } from '@/lib/assistant-actions/execution-scope'
 import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import { executeCopilotAssistantAction } from '@/lib/mothership/application/assistant-actions'
-import { isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
+import { isAssistantActionTool } from '@/lib/mothership/assistant/tool-policy'
 import { AsyncToolCallOwnershipError } from '@/lib/mothership/async-runs/errors'
 import {
   ASYNC_TOOL_STATUS,
@@ -128,7 +132,6 @@ import {
 } from '@/lib/mothership/tools/desktop-tools'
 import { withSandboxResourceScope } from '@/lib/mothership/tools/sandbox-resources'
 import { isMcpTool } from '@/executor/constants'
-import { getToolMetadata } from '@/tools/metadata'
 
 const logger = createLogger('CopilotSseToolExecution')
 
@@ -203,7 +206,8 @@ const LONG_RUNNING_TOOL_IDS: ReadonlySet<string> = new Set([
 ])
 
 export function toolWatchdogTimeoutMs(toolName: string | undefined): number {
-  return toolName && (LONG_RUNNING_TOOL_IDS.has(toolName) || isMcpTool(toolName))
+  return toolName &&
+    (LONG_RUNNING_TOOL_IDS.has(toolName) || isMcpTool(toolName) || isCustomMcpKey(toolName))
     ? TOOL_WATCHDOG_LONG_RUNNING_MS
     : TOOL_WATCHDOG_DEFAULT_MS
 }
@@ -336,7 +340,7 @@ async function executeToolWithWatchdog(
   toolContext: ExecutionContext,
   lifetime: ToolExecutionLifetime,
   onEvent: OrchestratorOptions['onEvent'],
-  assistantAction?: AssistantActionBinding | null
+  assistantAction?: { binding: AssistantActionBinding; approved: boolean }
 ) {
   // The frame's wire name can be a display identity (the worker's cli_* names);
   // execution always dispatches on the model's real tool name.
@@ -377,7 +381,7 @@ async function executeToolWithWatchdog(
         toolCallId: toolCall.id,
         toolId: executableName,
         args: toolCall.params ?? {},
-        binding: assistantAction,
+        ...assistantAction,
       },
       executeBound
     )
@@ -430,6 +434,32 @@ async function executeToolWithWatchdog(
     // as an unhandled rejection after a watchdog loss.
     execution.catch(() => {})
   }
+}
+
+/**
+ * What a custom source call was proposed with: its own record when it has one, which claiming it
+ * checks against the person's current settings, or else a proposal made now.
+ */
+async function resolveCustomMcpBinding(
+  toolCall: ToolCallState,
+  context: StreamingContext,
+  execContext: ExecutionContext
+): Promise<AssistantActionBinding> {
+  const recorded = await getAsyncToolCall(toolCall.id)
+  if (recorded?.assistantAction) return recorded.assistantAction
+  if (recorded || !context.runId)
+    throw new OrchestrationError('forbidden', recorded?.error ?? 'This call is not available here.')
+  const { binding } = await executeCopilotAssistantAction(
+    { ...execContext, toolCallId: toolCall.id },
+    prepareOrganizationAssistantAction,
+    {
+      runId: context.runId,
+      toolCallId: toolCall.id,
+      toolId: toolCall.execName ?? toolCall.name,
+      args: toolCall.params ?? {},
+    }
+  )
+  return binding
 }
 
 const TOOL_RESULT_LOST_MESSAGE =
@@ -849,16 +879,18 @@ async function executeToolAndReportInner(
     !bindingRefusal &&
     execContext.requestMode === 'assistant' &&
     execContext.organizationId &&
-    isAssistantIntegrationTool(getToolMetadata(executableName))
+    isAssistantActionTool(executableName)
   ) {
     try {
-      assistantAction = resolveAssistantActionBinding(executableName, executionCall.params)
+      assistantAction = isCustomMcpKey(executableName)
+        ? await resolveCustomMcpBinding(toolCall, context, execContext)
+        : resolveAssistantActionBinding(executableName, executionCall.params)
     } catch (error) {
       bindingRefusal = asOrchestrationError(error)
       if (!bindingRefusal || bindingRefusal.code === 'internal') throw error
     }
   }
-  let admittedAssistantAction: AssistantActionBinding | null | undefined
+  let admittedAssistantAction: Parameters<typeof executeToolWithWatchdog>[4]
   const record = await upsertAsyncToolCall({
     runId: context.runId,
     toolCallId: toolCall.id,
@@ -960,7 +992,11 @@ async function executeToolAndReportInner(
       params: claim.invocation.args,
       deadlineAt: toolCall.deadlineAt,
     }
-    admittedAssistantAction = claim.invocation.assistantAction
+    if (claim.invocation.assistantAction)
+      admittedAssistantAction = {
+        binding: claim.invocation.assistantAction,
+        approved: claim.invocation.approved,
+      }
   } else {
     /** A chatless one-shot has no persisted run and cannot be certified by the chat Stop API. */
     await markAsyncToolRunning(toolCall.id, 'sim-stream')
@@ -1259,9 +1295,18 @@ async function executeToolAndReportInner(
     if (abortRequested(context, execContext, options)) {
       return settleCancelled('Request aborted during tool execution')
     }
+    /** A write on the person's account that ran out of time may still have gone through. */
+    const outcomeUnknown =
+      error instanceof ToolExecutionTimeoutError &&
+      admittedAssistantAction?.binding.effect === 'write'
+    const failure = {
+      error: safeThrownMessage,
+      ...(outcomeUnknown ? { outcomeUnknown, doNotRetry: true } : {}),
+    }
     setTerminalToolCallState(toolCall, {
       status: MothershipStreamV1ToolOutcome.error,
       error: safeThrownMessage,
+      ...(outcomeUnknown ? { output: failure } : {}),
     })
 
     const terminalErrorResult = toolCall.result
@@ -1279,7 +1324,7 @@ async function executeToolAndReportInner(
       toolCallId: toolCall.id,
       ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
       status: ASYNC_TOOL_STATUS.failed,
-      result: { error: toolCall.error },
+      result: failure,
       error: toolCall.error,
     })
     if (toolCall.result !== terminalErrorResult) {
@@ -1288,7 +1333,7 @@ async function executeToolAndReportInner(
     committedCompletion = buildCompletionSignal({
       status: MothershipStreamV1ToolOutcome.error,
       message: toolCall.error,
-      data: { error: toolCall.error },
+      data: failure,
     })
     publishResult = async () => {
       publishTerminalToolConfirmation({
@@ -1296,7 +1341,7 @@ async function executeToolAndReportInner(
         ...(toolCall.targetWorkspaceId ? { targetWorkspaceId: toolCall.targetWorkspaceId } : {}),
         status: MothershipStreamV1ToolOutcome.error,
         message: toolCall.error,
-        data: { error: toolCall.error },
+        data: failure,
       })
 
       const errorEvent: StreamEvent = {
@@ -1311,7 +1356,7 @@ async function executeToolAndReportInner(
           status: MothershipStreamV1ToolOutcome.error,
           success: false,
           error: toolCall.error,
-          output: { error: toolCall.error },
+          output: failure,
         },
       }
       await options?.onEvent?.(errorEvent)

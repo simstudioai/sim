@@ -169,6 +169,8 @@ describe('live account discovery boundaries', () => {
       grantedScopes: null,
       revokedAt: null,
     }))
+    /** Saved credentials, then custom sources. */
+    queueTableRows(schemaMock.credential, [])
     queueTableRows(schemaMock.credential, [])
     queueTableRows(schemaMock.credential, metadata)
     expect(

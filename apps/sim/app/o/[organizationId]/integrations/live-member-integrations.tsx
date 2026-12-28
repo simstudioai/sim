@@ -4,7 +4,10 @@ import type { ReactNode } from 'react'
 import { ChipLink } from '@sim/emcn'
 import { ArrowLeft } from '@sim/emcn/icons'
 import { useQueryStates } from 'nuqs'
-import { memberIntegrationEntries } from '@/lib/credential-groups/member-integrations'
+import {
+  customSourceEntries,
+  memberIntegrationEntries,
+} from '@/lib/credential-groups/member-integrations'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { OrganizationPage } from '@/app/o/[organizationId]/components/organization-page'
 import { IntegrationDetail } from '@/app/o/[organizationId]/integrations/integration-detail'
@@ -27,6 +30,7 @@ import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { useCustomSources } from '@/ee/sim-search/hooks/custom-sources'
 import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
@@ -50,6 +54,7 @@ export function LiveMemberIntegrations({
   const [{ integration, account }] = useQueryStates(integrationViewParsers)
   const inventory = useOrganizationAccounts(organizationId)
   const policies = useSearchIntegrations(organizationId)
+  const customSources = useCustomSources(organizationId)
   const secrets = useOrganizationSecretSource(organizationId)
   const routes = organizationRoutes(organizationId)
   const href = (selected: string | null, selectedAccount: string | null = null) =>
@@ -59,7 +64,10 @@ export function LiveMemberIntegrations({
       account: selectedAccount,
     })
   const entries = inventory.data
-    ? memberIntegrationEntries(inventory.data, policies.isSuccess ? policies.data : undefined)
+    ? [
+        ...memberIntegrationEntries(inventory.data, policies.isSuccess ? policies.data : undefined),
+        ...customSourceEntries(customSources.data ?? [], inventory.data.credentialGroup),
+      ].sort((left, right) => left.name.localeCompare(right.name))
     : []
   const selected = entries.find((entry) => entry.id === integration)
   const status = inventory.error ? (
@@ -81,6 +89,15 @@ export function LiveMemberIntegrations({
           fallback='Failed to load Search connections'
           isRetrying={policies.isFetching}
           onRetry={() => void policies.refetch()}
+          variant='inline'
+        />
+      )}
+      {customSources.error && (
+        <SettingsQueryErrorState
+          error={customSources.error}
+          fallback='Failed to load custom connections'
+          isRetrying={customSources.isFetching}
+          onRetry={() => void customSources.refetch()}
           variant='inline'
         />
       )}
@@ -135,7 +152,7 @@ export function LiveMemberIntegrations({
               )
             ) : (
               <SettingsEmptyState variant='inline'>
-                {policies.isPending
+                {policies.isPending || customSources.isPending
                   ? 'Loading connection...'
                   : 'This integration is no longer available.'}
               </SettingsEmptyState>
@@ -195,11 +212,15 @@ export function LiveMemberIntegrations({
               navigable
             />
           ))}
-          {!visible.length && !showSecrets && policies.isSuccess && secrets.isSuccess && (
-            <SettingsEmptyState variant='inline'>
-              {query ? 'No integrations found' : 'No integrations available'}
-            </SettingsEmptyState>
-          )}
+          {!visible.length &&
+            !showSecrets &&
+            policies.isSuccess &&
+            secrets.isSuccess &&
+            customSources.isSuccess && (
+              <SettingsEmptyState variant='inline'>
+                {query ? 'No integrations found' : 'No integrations available'}
+              </SettingsEmptyState>
+            )}
         </div>
       )}
     </OrganizationPage>

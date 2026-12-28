@@ -6,6 +6,7 @@ import { loadAssistantIntegrationTools } from '@/lib/assistant-actions/catalog'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   findCredentialGroupProviderFromProviderId,
   getCredentialGroupProviderId,
@@ -16,6 +17,7 @@ import { readSearchConnectionCompletion } from '@/lib/credential-groups/search-c
 import { getOrganizationAccountsGroup } from '@/lib/credential-groups/service'
 import { listViewerOrganizationAccounts } from '@/lib/credential-groups/viewer-accounts'
 import { listCredentialProviderCatalog } from '@/lib/credentials/application/provider-catalog'
+import { customMcpSourceKey } from '@/lib/custom-mcp/tool-policy'
 import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/authorized-knowledge-use-case'
 import { resolveKnowledgeOrganizationContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
@@ -28,6 +30,7 @@ import {
 } from '@/lib/knowledge/live/source-catalog'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { listOrganizationSearchApprovals } from '@/lib/knowledge/search/integration-policy'
+import { listCustomSources } from '@/ee/sim-search/lib/custom-sources/store'
 
 export interface ListPersonalSearchIntegrationsInput {
   organizationId: string
@@ -51,11 +54,14 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
     const scope = { kind: 'organization', organizationId: context.organizationId } as const
     if (!(await isScopedCredentialGroupsAvailable(scope)))
       return { completedCredentialId: null, connections: [], available: [], nextCursor: null }
-    const [group, approvals, assistant, providerCatalog] = await Promise.all([
+    const [group, approvals, assistant, providerCatalog, customSources] = await Promise.all([
       getOrganizationAccountsGroup(context.organizationId),
       listOrganizationSearchApprovals(context.organizationId),
       loadAssistantIntegrationTools({ organizationId: context.organizationId, userId }),
       listCredentialProviderCatalog(principal, context),
+      !input.connectorType || isCustomMcpKey(input.connectorType)
+        ? listCustomSources(context.organizationId, userId)
+        : [],
     ])
     const accounts = group
       ? await listViewerOrganizationAccounts({
@@ -168,7 +174,53 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
         },
       ]
     })
-    const allConnections = [...connections, ...savedConnections]
+    const customConnections = customSources.flatMap(
+      ({ sourceId, name, iconUrl, status, account }) => {
+        const connectorType = customMcpSourceKey(sourceId)
+        if (input.connectorType && input.connectorType !== connectorType) return []
+        const ready = viewer.emailVerified && group?.status === 'active' && status === 'on'
+        const target: SearchConnectionTarget = {
+          type: 'link',
+          provider: connectorType,
+          connectorType,
+          connectionMode: 'live',
+        }
+        const connected = account?.status === 'active'
+        return [
+          {
+            name,
+            providerId: connectorType,
+            connectorType,
+            description: 'Added by your organization',
+            iconUrl,
+            accounts: account
+              ? [
+                  {
+                    credentialId: account.credentialId,
+                    displayName: account.displayName,
+                    status: connected ? ('connected' as const) : ('reconnect_needed' as const),
+                    action: ready ? { ...target, credentialId: account.credentialId } : null,
+                  },
+                ]
+              : [],
+            connectionStatus: !ready
+              ? ('unavailable' as const)
+              : !account
+                ? ('not_connected' as const)
+                : connected
+                  ? ('connected' as const)
+                  : ('reconnect_needed' as const),
+            /** A person has one account per source. */
+            action: ready && !account ? target : null,
+          },
+        ]
+      }
+    )
+    const allConnections = [
+      ...connections.map((entry) => ({ ...entry, iconUrl: undefined })),
+      ...savedConnections.map((entry) => ({ ...entry, iconUrl: undefined })),
+      ...customConnections,
+    ]
     return {
       completedCredentialId: input.completionId
         ? await readSearchConnectionCompletion({
@@ -180,7 +232,14 @@ export const listPersonalSearchIntegrations = defineAuthorizedKnowledgeUseCase({
       connections: allConnections.filter((entry) => entry.accounts.length > 0),
       available: allConnections.flatMap((entry) =>
         entry.action
-          ? [{ name: entry.name, description: entry.description, target: entry.action }]
+          ? [
+              {
+                name: entry.name,
+                description: entry.description,
+                iconUrl: entry.iconUrl,
+                target: entry.action,
+              },
+            ]
           : []
       ),
       nextCursor: null,

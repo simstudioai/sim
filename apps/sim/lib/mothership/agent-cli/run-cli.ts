@@ -13,6 +13,8 @@ import type { AgentCliRawResult } from '@/lib/mothership/generated/agent-cli'
 import { projectResolvedSecretModelContent } from '@/executor/utils/resolved-secret-content-projection'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
+export type CliFileReader = (path: string) => Promise<Buffer>
+
 /**
  * Runs one real-CLI invocation in-process through the installed CLI's own command tree,
  * against this deployment's internal API base with the caller's delegated identity.
@@ -25,11 +27,12 @@ export async function runCli(
   argv: string[],
   identity: EmbeddedCliIdentity,
   sessionKey: string | null,
-  files?: { observeDownload: SessionFileObserver; observeUpload: SessionFileObserver }
+  files?: { observeDownload: SessionFileObserver; observeUpload: SessionFileObserver },
+  inputReader?: CliFileReader
 ): Promise<AgentCliRawResult> {
-  const readFile = sessionKey
-    ? (path: string) => readCliInputFile(sessionKey, path, identity.signal)
-    : undefined
+  const readFile =
+    inputReader ??
+    (sessionKey ? (path: string) => readCliInputFile(sessionKey, path, identity.signal) : undefined)
   // Downloads land on the same machine `@path` reads from; without a sandbox session
   // the CLI refuses rather than writing to the server's disk.
   const writeFile = sessionKey

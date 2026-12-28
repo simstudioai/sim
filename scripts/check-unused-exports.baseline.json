@@ -12,7 +12,6 @@
   "apps/sim/blocks/blocks/stagehand.ts#StagehandResponse",
   "apps/sim/blocks/custom/build-config.ts#RESERVED_OUTPUT_NAMES",
   "apps/sim/blocks/custom/custom-block-icon.tsx#DefaultCustomBlockIcon",
-  "apps/sim/blocks/custom/custom-block-icon.tsx#makeImageIcon",
   "apps/sim/blocks/integration-matcher.ts#POPULAR_INTEGRATION_NAMES",
   "apps/sim/blocks/integration-matcher.ts#byIntegrationPopularity",
   "apps/sim/blocks/types.ts#ExtractToolOutput",

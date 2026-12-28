@@ -4,11 +4,15 @@ import { successResponseSchema } from '@/lib/api/contracts/knowledge/shared'
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { searchConnectionTargetSchema } from '@/lib/knowledge/search/connection-target'
 
+/** Set for a source the organization added, which no catalog describes. */
+const customSourceIconUrlSchema = z.string().nullable().optional()
+
 const personalSearchIntegrationSchema = z.object({
   name: z.string().max(200),
   providerId: z.string().min(1).max(100),
   connectorType: z.string().min(1).max(100),
   description: z.string().max(240),
+  iconUrl: customSourceIconUrlSchema,
   accounts: z
     .array(
       z.object({
@@ -25,16 +29,17 @@ const personalSearchIntegrationSchema = z.object({
 
 export const personalSearchIntegrationPageSchema = z.object({
   completedCredentialId: z.string().min(1).max(128).nullable(),
-  connections: z.array(personalSearchIntegrationSchema).max(50),
+  connections: z.array(personalSearchIntegrationSchema).max(150),
   available: z
     .array(
       z.object({
         name: z.string().max(200),
         description: z.string().max(240),
+        iconUrl: customSourceIconUrlSchema,
         target: searchConnectionTargetSchema,
       })
     )
-    .max(200),
+    .max(300),
   nextCursor: z.string().max(1024).nullable(),
 })
 

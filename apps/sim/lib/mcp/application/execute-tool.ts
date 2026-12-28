@@ -1,7 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import type { ErrorObject } from 'ajv'
 import {
   capabilityGovernedPrincipalSubject,
   defineAuthorizedWorkspaceUseCase,
@@ -21,7 +20,7 @@ import {
 } from '@/lib/mcp/application/operation-access'
 import { mcpServerOperations } from '@/lib/mcp/application/operations'
 import { mcpService } from '@/lib/mcp/service'
-import { compileMcpToolSchema } from '@/lib/mcp/tool-schema'
+import { compileMcpToolSchema, describeMcpArgumentError } from '@/lib/mcp/tool-schema'
 import type { McpTool, McpToolCall, McpToolResult, McpToolSchema } from '@/lib/mcp/types'
 import { createMcpToolId } from '@/lib/mcp/utils'
 import {
@@ -132,7 +131,10 @@ export function coerceToolArguments(
 }
 
 /** Validates the complete discovered JSON Schema, including nested constraints and additional properties. */
-export function validateToolArguments(tool: McpTool, args: Record<string, unknown>): void {
+export function validateToolArguments(
+  tool: Pick<McpTool, 'inputSchema'>,
+  args: Record<string, unknown>
+): void {
   const validate = compileMcpToolSchema(tool.inputSchema)
   if (validate(args)) return
   // Ajv stops at the first failure (no allErrors: unbounded work on untrusted input).
@@ -140,21 +142,14 @@ export function validateToolArguments(tool: McpTool, args: Record<string, unknow
   throw new OrchestrationError(
     'validation',
     first
-      ? `Invalid MCP operation arguments: ${describeArgumentError(first)}`
+      ? `Invalid MCP operation arguments: ${describeMcpArgumentError(first)}`
       : 'Invalid MCP operation arguments'
   )
 }
 
-/** Names the failing argument so the caller can correct it; the schema and arguments are not secret. */
-function describeArgumentError(error: ErrorObject): string {
-  const extra =
-    error.keyword === 'additionalProperties' && typeof error.params.additionalProperty === 'string'
-      ? ` '${error.params.additionalProperty}'`
-      : ''
-  return [error.instancePath, `${error.message ?? 'is invalid'}${extra}`].filter(Boolean).join(' ')
-}
-
-export function transformToolResult(result: McpToolResult): ExecuteMcpToolResult {
+export function transformToolResult(
+  result: McpToolResult
+): Exclude<ExecuteMcpToolResult, { checked: true }> {
   if (!result.isError) return { success: true, output: result }
   const firstContent = Array.isArray(result.content) ? result.content[0] : undefined
   const errorText =

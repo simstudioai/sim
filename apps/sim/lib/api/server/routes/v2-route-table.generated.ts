@@ -491,6 +491,71 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
     load: () => import('@/app/api/v2/organizations/[organizationId]/search/route'),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/search/custom-sources',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search/custom-sources/{sourceId}',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search/custom-sources/{sourceId}/disable',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/disable/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search/custom-sources/{sourceId}/enable',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/enable/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search/custom-sources/{sourceId}/setup',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search/custom-sources/{sourceId}/setup/try',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup/try/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search/custom-sources/{sourceId}/tools',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search/custom-sources/{sourceId}/tools/call',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/call/route'),
+  },
+  {
+    pattern:
+      '/api/v2/organizations/{organizationId}/search/custom-sources/{sourceId}/tools/describe',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/describe/route'),
+  },
+  {
+    pattern:
+      '/api/v2/organizations/{organizationId}/search/custom-sources/{sourceId}/tools/refresh',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/refresh/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search/custom-sources/inspect',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/custom-sources/inspect/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search/integrations',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/search/integrations/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search/integrations/{connectorType}',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/integrations/[connectorType]/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/search/sources',
     load: () => import('@/app/api/v2/organizations/[organizationId]/search/sources/route'),
   },

@@ -1,8 +1,13 @@
-import { discoverOAuthServerInfo } from '@modelcontextprotocol/sdk/client/auth.js'
+import {
+  discoverAuthorizationServerMetadata,
+  discoverOAuthServerInfo,
+} from '@modelcontextprotocol/sdk/client/auth.js'
+import type { OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import type { FetchLike } from '@modelcontextprotocol/sdk/shared/transport.js'
 import { db } from '@sim/db'
 import { mcpServers } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { toError } from '@sim/utils/errors'
 import { and, eq } from 'drizzle-orm'
 import { decryptSecret } from '@/lib/core/security/encryption'
@@ -48,9 +53,7 @@ export async function revokeMcpOauthTokens(
     ) {
       return
     }
-    const metadata = info.authorizationServerMetadata as
-      (Record<string, unknown> & { revocation_endpoint?: string }) | undefined
-    const revocationEndpoint = metadata?.revocation_endpoint
+    const revocationEndpoint = revocationEndpointOf(info.authorizationServerMetadata)
     if (!revocationEndpoint) return
 
     const clientInfo = row.clientInformation
@@ -67,22 +70,96 @@ export async function revokeMcpOauthTokens(
       }
     }
 
-    const tokensToRevoke: Array<{ token: string; hint: 'refresh_token' | 'access_token' }> = []
-    if (row.tokens.refresh_token) {
-      tokensToRevoke.push({ token: row.tokens.refresh_token, hint: 'refresh_token' })
-    }
-    if (row.tokens.access_token) {
-      tokensToRevoke.push({ token: row.tokens.access_token, hint: 'access_token' })
-    }
-
-    for (const { token, hint } of tokensToRevoke) {
-      await postRevoke(revocationEndpoint, token, hint, clientId, clientSecret, ssrfGuardedFetch)
-    }
+    await postTokens(
+      revocationEndpoint,
+      row.tokens,
+      clientId,
+      clientSecret,
+      ssrfGuardedFetch,
+      takesSecretInBodyOnly(info.authorizationServerMetadata)
+    )
   } catch (error) {
     logger.warn(`Token revocation failed for server ${mcpServerId}`, {
       error: toError(error).message,
     })
   }
+}
+
+/**
+ * Best-effort revocation of one person's tokens for a custom source. Only the sign-in service an
+ * admin confirmed is contacted, never the MCP server. Never throws.
+ */
+export async function revokeCustomMcpTokens({
+  serverUrl,
+  authorizationServer,
+  tokens,
+  clientId,
+  clientSecret,
+}: {
+  serverUrl: string
+  authorizationServer: string
+  tokens: OAuthTokens
+  clientId: string
+  clientSecret?: string
+}): Promise<void> {
+  try {
+    if (!tokens.issuer || !isSameAuthorizationServer(tokens.issuer, authorizationServer)) return
+    const fetchFn = createSsrfGuardedMcpFetch({ serverUrl, timeoutMs: REVOKE_TIMEOUT_MS })
+    const metadata = await discoverAuthorizationServerMetadata(authorizationServer, { fetchFn })
+    const endpoint = revocationEndpointOf(metadata)
+    const secretInBody = takesSecretInBodyOnly(metadata)
+    if (endpoint) await postTokens(endpoint, tokens, clientId, clientSecret, fetchFn, secretInBody)
+  } catch (error) {
+    logger.warn('Custom MCP token revocation failed', { error: toError(error).message })
+  }
+}
+
+/** The SDK's OpenID metadata type leaves out `revocation_endpoint`, which servers still publish. */
+function revocationEndpointOf(metadata: object | undefined): string | undefined {
+  return metadata && 'revocation_endpoint' in metadata
+    ? (toStringOrNull(metadata.revocation_endpoint) ?? undefined)
+    : undefined
+}
+
+/** Basic is the default for a server that lists no revocation methods (RFC 8414). */
+function takesSecretInBodyOnly(metadata: object | undefined): boolean {
+  if (!metadata || !('revocation_endpoint_auth_methods_supported' in metadata)) return false
+  const listed = metadata.revocation_endpoint_auth_methods_supported
+  return (
+    Array.isArray(listed) &&
+    listed.includes('client_secret_post') &&
+    !listed.includes('client_secret_basic')
+  )
+}
+
+async function postTokens(
+  endpoint: string,
+  tokens: OAuthTokens,
+  clientId: string,
+  clientSecret: string | undefined,
+  fetchFn: FetchLike,
+  secretInBody: boolean
+): Promise<void> {
+  if (tokens.refresh_token)
+    await postRevoke(
+      endpoint,
+      tokens.refresh_token,
+      'refresh_token',
+      clientId,
+      clientSecret,
+      fetchFn,
+      secretInBody
+    )
+  if (tokens.access_token)
+    await postRevoke(
+      endpoint,
+      tokens.access_token,
+      'access_token',
+      clientId,
+      clientSecret,
+      fetchFn,
+      secretInBody
+    )
 }
 
 /**
@@ -106,7 +183,8 @@ async function postRevoke(
   hint: 'refresh_token' | 'access_token',
   clientId: string,
   clientSecret: string | undefined,
-  fetchFn: FetchLike
+  fetchFn: FetchLike,
+  secretInBody: boolean
 ): Promise<void> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REVOKE_TIMEOUT_MS)
@@ -116,10 +194,11 @@ async function postRevoke(
       Accept: 'application/json',
     }
     const params = new URLSearchParams({ token, token_type_hint: hint })
-    if (clientSecret) {
+    if (clientSecret && !secretInBody) {
       headers.Authorization = `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`
     } else {
       params.set('client_id', clientId)
+      if (clientSecret) params.set('client_secret', clientSecret)
     }
     const res = await fetchFn(endpoint, {
       method: 'POST',

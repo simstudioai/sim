@@ -17,6 +17,7 @@ import { and, asc, count, desc, eq, inArray, isNull, lt, or, type SQL, sql } fro
 import { renderCredentialGroupInvitationEmail } from '@/components/emails/credential-groups/render'
 import { getCredentialGroupInvitationSubject } from '@/components/emails/subjects'
 import { searchFilter } from '@/lib/api/list-query'
+import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import {
   type ResourceScope,
   resourceScopeFields,
@@ -39,8 +40,13 @@ import {
   liveEnrollmentLinkCondition,
   revokeCredentialGroupEnrollmentLinks,
 } from '@/lib/credential-groups/links'
-import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
-import { getManagedMcpConnector } from '@/lib/credential-groups/managed-mcp-connectors'
+import {
+  CUSTOM_MCP_CONNECTOR_ID,
+  getManagedMcpConnector,
+  type ManagedMcpConnectorId,
+  type ManagedMcpServerConnectorId,
+  managedMcpServerConnectorId,
+} from '@/lib/credential-groups/managed-mcp-connectors'
 import { requireOrganizationAccountsSetup } from '@/lib/credential-groups/organization-setup'
 import { getCredentialGroupProviderAdapter } from '@/lib/credential-groups/provider-registry'
 import type { CredentialGroupProvider } from '@/lib/credential-groups/providers'
@@ -59,6 +65,11 @@ import type {
   CredentialGroupEnrollmentRecord,
   InviteCredentialGroupEnrollmentsInput,
 } from '@/lib/credential-groups/types'
+import { connectableCustomMcpServerIds } from '@/lib/custom-mcp/account'
+import {
+  CUSTOM_MCP_DISCONNECT_EVENT,
+  type CustomMcpDisconnectPayload,
+} from '@/lib/custom-mcp/disconnect-event'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
 import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
@@ -166,7 +177,7 @@ export interface CredentialGroupMcpOAuthContext {
   email: string
   enrollmentStatus: EnrollmentRow['status']
   server: {
-    connectorId: ManagedMcpConnectorId
+    connectorId: ManagedMcpServerConnectorId
     id: string
     name: string
     url: string
@@ -1193,7 +1204,30 @@ export async function revokeCredentialGroupEnrollment(
           resourceScopeCondition(credential, scope)
         )
       )
-      .returning({ id: credential.id, type: credential.type })
+      .returning({
+        id: credential.id,
+        type: credential.type,
+        mcpServerId: credential.mcpServerId,
+      })
+    const mcpServerIds = credentials.flatMap((row) => row.mcpServerId ?? [])
+    const customServers = mcpServerIds.length
+      ? await tx
+          .select({ id: mcpServers.id })
+          .from(mcpServers)
+          .where(
+            and(
+              inArray(mcpServers.id, mcpServerIds),
+              eq(mcpServers.managedConnectorId, CUSTOM_MCP_CONNECTOR_ID)
+            )
+          )
+      : []
+    const customServerIds = new Set(customServers.map((server) => server.id))
+    for (const { id, mcpServerId } of credentials)
+      if (mcpServerId && customServerIds.has(mcpServerId))
+        await enqueueOutboxEvent<CustomMcpDisconnectPayload>(tx, CUSTOM_MCP_DISCONNECT_EVENT, {
+          serverId: mcpServerId,
+          credentialId: id,
+        })
     await revokeCredentialGroupEnrollmentLinks(tx, enrollmentId, now)
     const [updated] = await tx
       .update(credentialGroupEnrollment)
@@ -1562,7 +1596,6 @@ async function credentialGroupMcpOAuthContextFromRow(
         eq(mcpServers.id, mcpServerId),
         resourceScopeCondition(mcpServers, resourceScopeFromOwner(row)),
         eq(mcpServers.credentialGroupId, row.groupId),
-        builtInMcpServerCondition(),
         eq(mcpServers.authType, 'oauth'),
         eq(mcpServers.enabled, true),
         isNull(mcpServers.deletedAt)
@@ -1573,9 +1606,14 @@ async function credentialGroupMcpOAuthContextFromRow(
   if (!server.managedConnectorId) {
     throw new Error(`Credential Group MCP server ${server.id} has no managed connector ID`)
   }
-  getManagedMcpConnector(server.managedConnectorId)
+  const connectorId = managedMcpServerConnectorId(server.managedConnectorId)
   if (
-    server.managedConnectorId === 'zoom' &&
+    connectorId === CUSTOM_MCP_CONNECTOR_ID &&
+    !(await connectableCustomMcpServerIds(row.enrollment.userId, [server.id])).has(server.id)
+  )
+    return null
+  if (
+    connectorId === 'zoom' &&
     !(await isSearchProviderEnabled('zoom', resourceScopeFromOwner(row)))
   )
     return null
@@ -1588,7 +1626,7 @@ async function credentialGroupMcpOAuthContextFromRow(
     email: row.enrollment.email,
     enrollmentStatus: row.enrollment.status,
     server: {
-      connectorId: getManagedMcpConnector(server.managedConnectorId).id,
+      connectorId,
       id: server.id,
       name: server.name,
       url: server.url,

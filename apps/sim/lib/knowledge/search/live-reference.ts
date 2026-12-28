@@ -1,6 +1,6 @@
 import { sha256Hex } from '@sim/security/hash'
 import { z } from 'zod'
-import { liveSearchProviderSchema } from '@/lib/api/contracts/mothership-assistant-tools'
+import { liveSearchSourceSchema } from '@/lib/api/contracts/mothership-assistant-tools'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   type FirstPartySearchSourceId,
@@ -34,7 +34,7 @@ const CHECKSUM_LENGTH = 6
 
 const fieldsSchema = z
   .object({
-    provider: liveSearchProviderSchema,
+    provider: liveSearchSourceSchema,
     account: z.string().min(1).max(500),
     id: z.string().min(1).max(1000),
     container: z.string().min(1).max(500).optional(),
@@ -66,7 +66,7 @@ const legacySchema = z
     user: z.string().min(1),
     scope: z.string().min(1),
     account: z.string().min(1),
-    provider: liveSearchProviderSchema,
+    provider: liveSearchSourceSchema,
     id: z.string().min(1).max(1000),
     container: z.string().max(500).optional(),
     kind: z.string().max(200).optional(),

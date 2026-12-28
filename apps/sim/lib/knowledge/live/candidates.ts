@@ -1,6 +1,7 @@
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { compareStrings } from '@sim/utils/string'
+import { isCustomSearchSource } from '@/lib/api/contracts/mothership-assistant-tools'
 import type { LiveAccountSession } from '@/lib/knowledge/live/account-session'
 import { NativeSearchError } from '@/lib/knowledge/live/http'
 import type { LiveAccount, NativeDocument } from '@/lib/knowledge/live/types'
@@ -155,9 +156,12 @@ export async function verifyCandidates(
 
 /** Stable account order so equal-rank results from different accounts always merge the same way. */
 export function compareAccounts(left: LiveAccount, right: LiveAccount): number {
+  const position = ({ provider }: LiveAccount) =>
+    isCustomSearchSource(provider)
+      ? LIVE_SEARCH_PROVIDER_IDS.length
+      : LIVE_SEARCH_PROVIDER_IDS.indexOf(provider)
   return (
-    LIVE_SEARCH_PROVIDER_IDS.indexOf(left.provider) -
-      LIVE_SEARCH_PROVIDER_IDS.indexOf(right.provider) ||
+    position(left) - position(right) ||
     compareStrings(left.displayName, right.displayName) ||
     compareStrings(left.id, right.id)
   )

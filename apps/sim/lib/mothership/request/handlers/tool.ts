@@ -5,10 +5,11 @@ import { resolveAssistantActionBinding } from '@/lib/assistant-actions/binding'
 import { getSafeErrorDiagnostics } from '@/lib/core/errors/diagnostics'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { withinDeadline } from '@/lib/core/utils/deadline'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import { ringDesktopInbox } from '@/lib/desktop/executor/doorbell'
 import { getRunDesktopDeviceId } from '@/lib/desktop/executor/repository'
 import { executeCopilotAssistantAction } from '@/lib/mothership/application/assistant-actions'
-import { isAssistantIntegrationTool } from '@/lib/mothership/assistant/tool-policy'
+import { isAssistantActionTool } from '@/lib/mothership/assistant/tool-policy'
 import { AsyncToolCallOwnershipError } from '@/lib/mothership/async-runs/errors'
 import {
   ASYNC_TOOL_STATUS,
@@ -93,7 +94,6 @@ import { isUserLocalVfsToolCall } from '@/lib/mothership/tools/local-filesystem'
 import { extractStreamingStringArgument } from '@/lib/mothership/tools/streaming-args'
 import { resolveWorkflowToolTargetId } from '@/lib/mothership/tools/workflow-tools'
 import { getBlockByToolName } from '@/blocks/registry'
-import { getToolMetadata } from '@/tools/metadata'
 import {
   abortPendingToolIfStreamDead,
   addContentBlock,
@@ -318,7 +318,7 @@ export async function prePersistClientExecutableToolCall(
   const assistantOperation =
     execContext?.requestMode === 'assistant' &&
     execContext.organizationId &&
-    isAssistantIntegrationTool(getToolMetadata(data.execName ?? data.toolName))
+    isAssistantActionTool(data.execName ?? data.toolName)
   let assistantAction:
     Awaited<ReturnType<typeof prepareOrganizationAssistantAction.execute>> | undefined
   let assistantBinding: AssistantActionBinding | undefined
@@ -326,11 +326,19 @@ export async function prePersistClientExecutableToolCall(
   if (assistantOperation) {
     if (!context.runId || !execContext)
       throw new Error('Assistant actions require an active organization conversation.')
+    const customSourceCall = isCustomMcpKey(data.execName ?? data.toolName)
+    /**
+     * A custom source's binding depends on the account and tool as they are now, so a call
+     * delivered again keeps the one it was recorded with; claiming it compares the two.
+     */
+    const recorded = customSourceCall ? await getAsyncToolCall(data.toolCallId) : null
+    assistantBinding = recorded?.assistantAction ?? undefined
     try {
-      assistantBinding = resolveAssistantActionBinding(
-        data.execName ?? data.toolName,
-        data.arguments ?? {}
-      )
+      if (!customSourceCall)
+        assistantBinding = resolveAssistantActionBinding(
+          data.execName ?? data.toolName,
+          data.arguments ?? {}
+        )
       if (isInternal || ui.hidden === true || data.workspaceId)
         throw new OrchestrationError(
           'forbidden',
@@ -346,6 +354,7 @@ export async function prePersistClientExecutableToolCall(
           args: data.arguments ?? {},
         }
       )
+      if (customSourceCall && !recorded) assistantBinding = assistantAction.binding
     } catch (error) {
       assistantRefusal = asOrchestrationError(error)
       if (!assistantRefusal || assistantRefusal.code === 'internal') throw error
@@ -1080,7 +1089,7 @@ async function dispatchToolExecution(
   const assistantAction =
     execContext.requestMode === 'assistant' &&
     execContext.organizationId &&
-    isAssistantIntegrationTool(getToolMetadata(toolCall.execName ?? toolName))
+    isAssistantActionTool(toolCall.execName ?? toolName)
   const gated = assistantAction
     ? frameRequestsApproval
     : toolCallNeedsApproval(

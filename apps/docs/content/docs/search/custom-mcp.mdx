@@ -1,0 +1,69 @@
+---
+title: Custom MCP server
+description: Connect an app that Sim does not support yet through its MCP server
+---
+
+An organization **Admin** can add any MCP server that lets each person sign in with OAuth. Everyone then connects their own account, so the server decides what each person can see and change.
+
+## Before you start
+
+- The server's address must start with `https://`.
+- The server must support sign-in with OAuth. Servers that only accept an API key are not supported.
+- If Sim already supports the app, use its own source instead. Sim refuses the address of a built-in source.
+
+## Add the server
+
+1. Open **Settings → Sources → Add source → Custom MCP server**.
+2. Enter a name and the server address. Add any headers the server needs. Every request carries the same headers, and Sim stores their values encrypted.
+3. Select **Continue**. Sim shows the service people will sign in with. Check that you recognize it.
+4. If the service needs its own OAuth client, create one there with the **Redirect URL** Sim shows, then enter the client ID and secret.
+5. Select **Add source**, then **Sign in** with your own account to load the server's tools.
+6. Mark each tool as **Read** or **Write** and add it. Sim suggests Read only for tools the server marks as read-only. To leave out the tools that can change things, select **Add … read-only**.
+7. Select **Turn on**.
+
+To tell sources apart, select the icon next to the source's name on its page and upload an image. It is optional, and people see it wherever the source is listed.
+
+Until you turn the source on, only admins can see it. Any admin can finish or remove it.
+
+Searches and tool calls sent to this server can include text from your other sources. Only add servers your organization trusts with that text.
+
+## Set up Search
+
+Sim Search finds things in this source only after an admin sets it up. You can do this before or after you turn the source on.
+
+1. On the source's page, select **Set up search** under **Search**.
+2. Enter the setup, which names what people can find, such as vendors and requests, and the **Read** tools that find it.
+3. Enter words to test with and select **Test and save**. Sim saves only a setup that finds results with your account.
+
+Each person's searches use their own account, so they find only what the app lets them see. To check the result, enter words under **Try a search** on the source's page.
+
+To stop Search from using the source, select **Remove from Search**.
+
+If the server changes and a search no longer works, the page shows **Needs fixing**. Select **Fix search** to change the setup. The rest of Search keeps working.
+
+A search that filters by person or a list of recent activity does not cover custom sources.
+
+## Manage the tools
+
+Open the source from **Settings → Sources** to move a tool between Read and Write, or to turn it off for everyone. People do not see tools that are off.
+
+Each person sets **Allow**, **Ask** or **Block** for their own account in **Integrations**, as for any other app. Read tools start at Allow and write tools at Ask. When you move a tool, or turn it off and add it again, the settings people saved for it go back to Ask, unless they blocked it.
+
+## When the server changes its tools
+
+- **New tools** stay off until an admin adds them. Select **Check for new tools** to load the current list.
+- **Changed tools** stay on. A write tool that a person set to Allow asks again until they allow it again.
+- A read tool that the server now marks as able to write turns off until an admin adds it again.
+
+## Change the connection
+
+Select **Edit** under **Connection**. Changing the address, a header, the sign-in service or the OAuth client disconnects every account, and each person reconnects. Changing only the name does not. Changing the address, other than adding or removing a slash at the end, also turns every tool off and removes the Search setup, because it can be a different server. Review its tools and set up Search again.
+
+## Turn off or remove the source
+
+**Turn off** stops all use and keeps the accounts connected. **Remove source** stops all use at once, then disconnects every account. To use the server again, add it again.
+
+## Related docs
+
+- [Connect your account](/search/connect-your-account)
+- [Sim Search overview](/search)

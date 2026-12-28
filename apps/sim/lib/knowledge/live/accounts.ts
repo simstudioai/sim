@@ -18,6 +18,7 @@ import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/org
 import { getPersonalOAuthCredentials } from '@/lib/credentials/personal'
 import { flowHeaders, normalizeFlowOrigin } from '@/lib/flow/client'
 import { resolveKnowledgeWorkspaceContext } from '@/lib/knowledge/application/contexts'
+import { listCustomSearchAccounts } from '@/lib/knowledge/live/custom-source-session'
 import {
   isAdminGitLabAccountId,
   listAdminGitLabAccounts,
@@ -102,13 +103,15 @@ export async function listLiveAccounts(
   /** A workspace's organization is known only after its context loads; an organization's is not. */
   const loadApprovals = (organizationId?: string | null) =>
     organizationId ? listOrganizationSearchApprovals(organizationId) : null
-  const [oauth, saved, workspaceContext, organizationApprovals] = await Promise.all([
+  const [oauth, saved, workspaceContext, organizationApprovals, custom] = await Promise.all([
     listOAuthRows(scope, userId),
     listSavedSearchCredentials(scope, userId),
     scope.kind === 'workspace'
       ? resolveKnowledgeWorkspaceContext({ workspaceId: scope.workspaceId })
       : undefined,
     scope.kind === 'organization' ? loadApprovals(scope.organizationId) : null,
+    /** Organization Search only: a workspace has no sources of its own. */
+    scope.kind === 'organization' ? listCustomSearchAccounts(scope.organizationId, userId) : [],
   ])
   const approvals =
     organizationApprovals ?? (await loadApprovals(workspaceContext?.workspaceOrganizationId))
@@ -161,10 +164,11 @@ export async function listLiveAccounts(
     listManagedMcpSearchAccounts(owner, userId, denied),
     denied.has('gitlab') ? [] : listAdminGitLabAccounts(owner, userId),
   ])
-  if (!metadata || visible.length === 0) return [...mcp, ...admin]
+  if (!metadata || visible.length === 0) return [...mcp, ...custom, ...admin]
   const byId = new Map((await metadata).map((row) => [row.id, row]))
   return [
     ...mcp,
+    ...custom,
     ...admin,
     ...visible
       .filter((candidate) => !mcp.some((managed) => managed.provider === candidate.provider))
@@ -222,7 +226,8 @@ export async function resolveListedLiveAccount(
   pool?: PinnedConnectionPool
 ) {
   if (current.type === 'admin_source') return resolveAdminGitLabAccount(owner, current)
-  if (current.type === 'managed_mcp') return { account: current, accessToken: '', mcp: true }
+  if (current.type === 'managed_mcp' || current.type === 'custom_mcp')
+    return { account: current, accessToken: '', mcp: true }
   const scope = resourceScopeFromOwner(owner)
   if (current.type === 'managed_oauth') {
     const token = await resolveManagedOAuthToken({

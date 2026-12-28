@@ -598,6 +598,7 @@ export async function runCopilotLifecycle(
           : createProviderToolCallIdentity(resolvedRunId ?? generateId()),
       toolPermissions: await resolveToolPermissions(lifecycleOptions),
     })
+    execContext.toolApprovalsEnabled = context.toolPermissions.enabled
     if (options.recovery) {
       const { restoreStreamingContext } = await import('@/lib/mothership/request/context/restore')
       await restoreStreamingContext(options.recovery.events, context, execContext)

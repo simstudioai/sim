@@ -27,7 +27,8 @@ interface AddOrganizationSourceModalProps {
     type: string
     meta: Pick<ConnectorMeta, 'name' | 'icon'> & { auth?: ConnectorMeta['auth'] }
     access: { admin: boolean; members: boolean }
-    availabilityStatus?: 'loading' | 'error'
+    /** `ready` for a source whose availability needs no check. */
+    availabilityStatus?: 'loading' | 'error' | 'ready'
   }[]
   pending: boolean
   ready: boolean
@@ -55,7 +56,7 @@ export function AddOrganizationSourceModal({
     <div className={RESOURCE_LIST_STACK}>
       {visible.map(({ type, meta, access, availabilityStatus }) => {
         const available = access.admin || access.members
-        const sourceReady = ready && !availabilityStatus
+        const sourceReady = availabilityStatus ? availabilityStatus === 'ready' : ready
         return (
           <SettingsResourceRow
             key={type}

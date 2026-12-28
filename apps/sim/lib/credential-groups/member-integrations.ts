@@ -1,9 +1,14 @@
 import type { ComponentType } from 'react'
+import type { CustomSourceSummary } from '@/lib/api/contracts/custom-search-sources'
 import type { SearchIntegrationStatus } from '@/lib/api/contracts/knowledge/search-integrations'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { assistantSearchSourceForProvider } from '@/lib/assistant-actions/providers'
+import { getCustomSourceIcon } from '@/lib/credential-groups/custom-source-icon'
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
-import { managedMcpAccountLimit } from '@/lib/credential-groups/managed-mcp-connectors'
+import {
+  CUSTOM_MCP_CONNECTOR_ID,
+  managedMcpAccountLimit,
+} from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   findCredentialGroupProviderFromProviderId,
   getCredentialGroupProviderId,
@@ -70,6 +75,39 @@ type MemberIntegrationAccount =
   | NonNullable<OrganizationAccountsSettings['viewerAccounts']>[number]
   | NonNullable<OrganizationAccountsSettings['viewerMcpAccounts']>[number]
   | NonNullable<OrganizationAccountsSettings['viewerSavedAccounts']>[number]
+  | NonNullable<CustomSourceSummary['account']>
+
+/** A person has one account per custom source, and may set its tools while the source is on. */
+export function customSourceEntries(
+  sources: CustomSourceSummary[],
+  group: OrganizationAccountsSettings['credentialGroup']
+): MemberIntegration[] {
+  const paused = Boolean(group && group.status !== 'active')
+  return sources
+    .filter((source) => source.status === 'on' || source.account)
+    .map(({ sourceId, serverId, name, iconUrl, status, account }) => {
+      const ready = status === 'on' && !paused
+      const accountIds = ready && account ? [account.credentialId] : []
+      return {
+        id: `custom:${sourceId}`,
+        provider: CUSTOM_MCP_CONNECTOR_ID,
+        name,
+        icon: getCustomSourceIcon(iconUrl),
+        accounts: account ? [account] : [],
+        ready,
+        description: ready
+          ? undefined
+          : status === 'setup'
+            ? 'Setup not finished'
+            : status === 'on'
+              ? 'Connections are paused by your organization'
+              : 'Disabled by your organization',
+        permissionAccountIds: accountIds,
+        reconnectAccountIds: accountIds,
+        connectionTarget: ready && !account ? { mcpServerId: serverId } : undefined,
+      }
+    })
+}
 
 /** One member inventory, preserving native grant and managed MCP server identities. */
 export function memberIntegrationEntries(

@@ -13,6 +13,8 @@ interface AdmittedAction {
   toolId: string
   args: Record<string, unknown>
   binding: AssistantActionBinding
+  /** The person looked at this exact call and allowed it. */
+  approved: boolean
 }
 
 const executions = new AsyncLocalStorage<AdmittedAction & { consumed: boolean }>()
@@ -25,6 +27,30 @@ export function withAssistantActionExecution<T>(
   return executions.run({ ...action, args: structuredClone(action.args), consumed: false }, execute)
 }
 
+/**
+ * Consumes the call admitted for this invocation, which can be used once and only for the same
+ * arguments. Null when none was, such as for a call made from inside another tool.
+ */
+export function takeAssistantActionExecution(
+  context: CopilotExecutionContext,
+  toolId: string,
+  args: Record<string, unknown>
+): Pick<AdmittedAction, 'binding' | 'approved'> | null {
+  const admitted = executions.getStore()
+  if (
+    !admitted ||
+    admitted.userId !== context.userId ||
+    admitted.organizationId !== context.organizationId ||
+    admitted.toolCallId !== context.toolCallId ||
+    admitted.toolId !== toolId
+  )
+    return null
+  if (admitted.consumed || !isDeepStrictEqual(admitted.args, args))
+    throw new Error('This operation does not match its admitted Assistant action.')
+  admitted.consumed = true
+  return { binding: admitted.binding, approved: admitted.approved }
+}
+
 /** The provider boundary consumes one exact invocation, including edits approved in the saved decision. */
 export async function requireAssistantActionExecution(
   context: CopilotExecutionContext,
@@ -32,21 +58,10 @@ export async function requireAssistantActionExecution(
   args: Record<string, unknown>
 ): Promise<void> {
   const binding = resolveAssistantActionBinding(toolId, args)
-  const admitted = executions.getStore()
-  if (
-    admitted &&
-    admitted.userId === context.userId &&
-    admitted.organizationId === context.organizationId &&
-    admitted.toolCallId === context.toolCallId &&
-    admitted.toolId === toolId
-  ) {
-    if (
-      admitted.consumed ||
-      !isDeepStrictEqual(admitted.args, args) ||
-      !isDeepStrictEqual(admitted.binding, binding)
-    )
+  const admitted = takeAssistantActionExecution(context, toolId, args)
+  if (admitted) {
+    if (!isDeepStrictEqual(admitted.binding, binding))
       throw new Error('This operation does not match its admitted Assistant action.')
-    admitted.consumed = true
     return
   }
   if (binding.effect !== 'read')

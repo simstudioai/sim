@@ -4020,12 +4020,12 @@ sim organizations domains verify <domainId> [options]
 
 API request and response schemas: [verifyOrganizationDomain](/api-reference/organizations/verifyOrganizationDomain).
 
-### sim organizations access-requests cancel
+### sim organizations search custom-sources tools call
 
-Cancel organization access request (OAuth login or personal API key required)
+Call custom search source tool (OAuth login or personal API key required)
 
 ```bash
-sim organizations access-requests cancel <requestId> [options]
+sim organizations search custom-sources tools call <sourceId> [options]
 ```
 
 **Arguments**
@@ -4034,7 +4034,7 @@ sim organizations access-requests cancel <requestId> [options]
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `requestId` | Yes | Access request identifier. |
+| `sourceId` | Yes | Custom Search source identifier. |
 
 </CommandTable>
 
@@ -4045,161 +4045,19 @@ sim organizations access-requests cancel <requestId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
+| `--tool <value>` | Yes | Tool name on the MCP server. |
+| `--arguments <json\|@file>` | No | Arguments of the call, as the tool’s input schema describes them. Defaults to &#123;&#125;. (JSON, or @path / @- to read a file or stdin). |
 
 </CommandTable>
 
-API request and response schemas: [cancelOrganizationAccessRequest](/api-reference/access-requests/cancelOrganizationAccessRequest).
+API request and response schemas: [callCustomSearchSourceTool](/api-reference/organizations/callCustomSearchSourceTool).
 
-### sim organizations access-requests create
+### sim organizations search custom-sources tools list
 
-Create organization access request (OAuth login or personal API key required)
-
-```bash
-sim organizations access-requests create [options]
-```
-
-**Options**
-
-<CommandTable>
-
-| Option | Required | Description |
-| --- | --- | --- |
-| `--organization <value>` | Yes | Organization identifier. |
-| `--target <json\|@file>` | Yes | Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable. (JSON, or @path / @- to read a file or stdin). |
-| `--reason <value>` | No | Why the requester needs this access. Shown to reviewers. Defaults to "". |
-| `--requester-user-id <value>` | No | User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member. |
-| `--context <json\|@file>` | No | Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`. (JSON, or @path / @- to read a file or stdin). |
-
-</CommandTable>
-
-API request and response schemas: [createOrganizationAccessRequest](/api-reference/access-requests/createOrganizationAccessRequest).
-
-### sim organizations access-requests discover
-
-Discover organization access requests (OAuth login or personal API key required)
+Describe custom search source tools (OAuth login or personal API key required)
 
 ```bash
-sim organizations access-requests discover [options]
-```
-
-**Options**
-
-<CommandTable>
-
-| Option | Required | Description |
-| --- | --- | --- |
-| `--organization <value>` | Yes | Organization identifier. |
-| `--search <value>` | No | Case-insensitive substring match against the access item label. |
-| `--target-kind <value>` | No | Category of access to discover. Accepted values: `feature`, `integration`, `provider`, `model`, `tool`, `knowledge_connector`, `file_share_auth`, `chat_deploy_auth`, `usage_limit`, `workspace_usage_limit`. |
-| `--state <value>` | No | Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review. Accepted values: `allowed`, `requestable`, `unavailable`. |
-| `--for-user-id <value>` | No | User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member. |
-| `--sort-by <value>` | No | Field used to sort the result. Defaults to "label". Accepted values: `label`. |
-| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
-| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
-| `--cursor <value>` | No | Continue from nextCursor returned by a previous result. |
-
-</CommandTable>
-
-API request and response schemas: [discoverOrganizationAccessRequests](/api-reference/access-requests/discoverOrganizationAccessRequests).
-
-### sim organizations access-requests settings get
-
-Get organization access request settings (OAuth login or personal API key required)
-
-```bash
-sim organizations access-requests settings get [options]
-```
-
-**Options**
-
-<CommandTable>
-
-| Option | Required | Description |
-| --- | --- | --- |
-| `--organization <value>` | Yes | Organization identifier. |
-
-</CommandTable>
-
-API request and response schemas: [getOrganizationAccessRequestSettings](/api-reference/access-requests/getOrganizationAccessRequestSettings).
-
-### sim organizations access-requests settings update
-
-Update organization access request settings (OAuth login or personal API key required)
-
-```bash
-sim organizations access-requests settings update [options]
-```
-
-**Options**
-
-<CommandTable>
-
-| Option | Required | Description |
-| --- | --- | --- |
-| `--organization <value>` | Yes | Organization identifier. |
-| `--allow-requests <true\|false>` | Yes | Allow new requests and approvals. Disabling requests preserves history and still allows cancellation and decline. Accepted values: `true`, `false`. |
-
-</CommandTable>
-
-API request and response schemas: [updateOrganizationAccessRequestSettings](/api-reference/access-requests/updateOrganizationAccessRequestSettings).
-
-### sim organizations access-requests mine
-
-List my organization access requests (OAuth login or personal API key required)
-
-```bash
-sim organizations access-requests mine [options]
-```
-
-**Options**
-
-<CommandTable>
-
-| Option | Required | Description |
-| --- | --- | --- |
-| `--organization <value>` | Yes | Organization identifier. |
-| `--status <value>` | No | Filter by request status; omit to include all statuses. Accepted values: `pending`, `fulfilled`, `declined`, `cancelled`, `closed`. |
-| `--sort-by <value>` | No | Field used to sort the result. Defaults to "createdAt". Accepted values: `createdAt`, `targetLabel`. |
-| `--sort-order <value>` | No | Sort direction. Defaults to "desc". Accepted values: `asc`, `desc`. |
-| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
-| `--cursor <value>` | No | Continue from nextCursor returned by a previous result. |
-
-</CommandTable>
-
-API request and response schemas: [listMyOrganizationAccessRequests](/api-reference/access-requests/listMyOrganizationAccessRequests).
-
-### sim organizations access-requests list
-
-List organization access requests (OAuth login or personal API key required)
-
-```bash
-sim organizations access-requests list [options]
-```
-
-**Options**
-
-<CommandTable>
-
-| Option | Required | Description |
-| --- | --- | --- |
-| `--organization <value>` | Yes | Organization identifier. |
-| `--status <value>` | No | Filter by request status; omit to include all statuses. Accepted values: `pending`, `fulfilled`, `declined`, `cancelled`, `closed`. |
-| `--sort-by <value>` | No | Field used to sort the result. Defaults to "createdAt". Accepted values: `createdAt`, `targetLabel`. |
-| `--sort-order <value>` | No | Sort direction. Defaults to "desc". Accepted values: `asc`, `desc`. |
-| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
-| `--cursor <value>` | No | Continue from nextCursor returned by a previous result. |
-| `--search <value>` | No | Case-insensitive substring match against the target label or requester name or email. |
-
-</CommandTable>
-
-API request and response schemas: [listOrganizationAccessRequests](/api-reference/access-requests/listOrganizationAccessRequests).
-
-### sim organizations access-requests preview
-
-Preview organization access request (OAuth login or personal API key required)
-
-```bash
-sim organizations access-requests preview <requestId> [options]
+sim organizations search custom-sources tools list <sourceId> [options]
 ```
 
 **Arguments**
@@ -4208,7 +4066,7 @@ sim organizations access-requests preview <requestId> [options]
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `requestId` | Yes | Access request identifier. |
+| `sourceId` | Yes | Custom Search source identifier. |
 
 </CommandTable>
 
@@ -4219,18 +4077,18 @@ sim organizations access-requests preview <requestId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--outcome <value>` | No | Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome`. Defaults to `policy`. Accepted values: `grant`, `policy`. |
+| `--tool <value...>` | No | Tool to show with its inputs (repeatable). Omit to list every read tool (space- or comma-separated, a JSON array, or @path / @- with one value per line; @@value for a literal leading @). |
 
 </CommandTable>
 
-API request and response schemas: [previewOrganizationAccessRequest](/api-reference/access-requests/previewOrganizationAccessRequest).
+API request and response schemas: [describeCustomSearchSourceTools](/api-reference/organizations/describeCustomSearchSourceTools).
 
-### sim organizations access-requests resolve
+### sim organizations search custom-sources tools refresh
 
-Resolve organization access request (OAuth login or personal API key required)
+Refresh custom search source tools (OAuth login or personal API key required)
 
 ```bash
-sim organizations access-requests resolve <requestId> [options]
+sim organizations search custom-sources tools refresh <sourceId> [options]
 ```
 
 **Arguments**
@@ -4239,7 +4097,7 @@ sim organizations access-requests resolve <requestId> [options]
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `requestId` | Yes | Access request identifier. |
+| `sourceId` | Yes | Custom Search source identifier. |
 
 </CommandTable>
 
@@ -4250,25 +4108,19 @@ sim organizations access-requests resolve <requestId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--action <value>` | Yes | apply: Apply the reviewed change to the governing group, member credit cap, workspace membership, or workspace credit budget. decline: Decline the request without changing permissions, credit limits, or budgets. Accepted values: `apply`, `decline`. |
-| `--expected-fingerprint <value>` | Conditional | Fingerprint from Preview Organization Access Request. Review its changes and impact before applying; a stale preview returns a conflict. Available when action is apply. Required when action is apply. |
-| `--new-limit-credits <value>` | Conditional | Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for other requests. Available when action is apply. |
-| `--permission <value>` | No | Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission. Available when action is apply. Accepted values: `admin`, `write`, `read`. |
-| `--new-workspace-limit-credits <value>` | Conditional | Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests. Available when action is apply. |
-| `--outcome <value>` | No | Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply. Accepted values: `grant`, `policy`. |
-| `--ends-at <value>` | No | For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end. Available when action is apply. |
-| `--reason <value>` | Conditional | Required explanation for declining this request. Available when action is decline. Required when action is decline. |
 
 </CommandTable>
 
-API request and response schemas: [resolveOrganizationAccessRequest](/api-reference/access-requests/resolveOrganizationAccessRequest).
+API request and response schemas: [refreshCustomSearchSourceTools](/api-reference/organizations/refreshCustomSearchSourceTools).
 
-### sim organizations workspaces usage-limit clear
+### sim organizations search custom-sources tools update
 
-Remove workspace credit budget (OAuth login or personal API key required)
+Update custom search source tools (OAuth login or personal API key required)
+
+This changes which tools everyone in the organization can use.
 
 ```bash
-sim organizations workspaces usage-limit clear <workspaceId> [options]
+sim organizations search custom-sources tools update <sourceId> [options]
 ```
 
 **Arguments**
@@ -4277,7 +4129,7 @@ sim organizations workspaces usage-limit clear <workspaceId> [options]
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `workspaceId` | Yes | Workspace of this organization. Use List Organization Workspaces to find it. |
+| `sourceId` | Yes | Custom Search source identifier. |
 
 </CommandTable>
 
@@ -4288,17 +4140,47 @@ sim organizations workspaces usage-limit clear <workspaceId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
+| `--tools <json\|@file>` | Yes | Marks, as [&#123;"name":"...","effect":"read","version":"..."&#125;]. Use effect null to turn a tool off (JSON, or @path / @- to read a file or stdin). |
+| `-y, --yes` | Yes | Confirm this operation. |
 
 </CommandTable>
 
-API request and response schemas: [clearOrganizationWorkspaceBudget](/api-reference/organizations/clearOrganizationWorkspaceBudget).
+API request and response schemas: [updateCustomSearchSourceTools](/api-reference/organizations/updateCustomSearchSourceTools).
 
-### sim organizations workspaces usage-limit get
+### sim organizations search custom-sources create
 
-Get workspace credit budget (OAuth login or personal API key required)
+Create custom search source (OAuth login or personal API key required)
 
 ```bash
-sim organizations workspaces usage-limit get <workspaceId> [options]
+sim organizations search custom-sources create [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--name <value>` | Yes | Name people see for the source. |
+| `--url <value>` | Yes | Address of the MCP server. |
+| `--authorization-server <value>` | Yes | Sign-in service the server uses, exactly as Inspect custom Search source returns it. |
+| `--headers <json\|@file>` | No | Extra headers, as [&#123;"name":"...","value":"..."&#125;]. Defaults to []. (JSON, or @path / @- to read a file or stdin). |
+| `--oauth-client-id <value>` | No | OAuth client identifier, when the sign-in service needs one. Defaults to null. (--oauth-client-id null sends the word, not JSON null). |
+| `--oauth-client-secret <value\|@file>` | No | OAuth client secret (or @file, @- for stdin) (@path / @- reads a file or stdin verbatim, including trailing newlines; @@value for a literal leading @). |
+
+</CommandTable>
+
+API request and response schemas: [createCustomSearchSource](/api-reference/organizations/createCustomSearchSource).
+
+### sim organizations search custom-sources delete
+
+Delete custom search source (OAuth login or personal API key required)
+
+This removes the source and disconnects everyone from it.
+
+```bash
+sim organizations search custom-sources delete <sourceId> [options]
 ```
 
 **Arguments**
@@ -4307,7 +4189,7 @@ sim organizations workspaces usage-limit get <workspaceId> [options]
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `workspaceId` | Yes | Workspace of this organization. Use List Organization Workspaces to find it. |
+| `sourceId` | Yes | Custom Search source identifier. |
 
 </CommandTable>
 
@@ -4318,17 +4200,20 @@ sim organizations workspaces usage-limit get <workspaceId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
+| `-y, --yes` | Yes | Confirm this operation. |
 
 </CommandTable>
 
-API request and response schemas: [getOrganizationWorkspaceBudget](/api-reference/organizations/getOrganizationWorkspaceBudget).
+API request and response schemas: [deleteCustomSearchSource](/api-reference/organizations/deleteCustomSearchSource).
 
-### sim organizations workspaces usage-limit set
+### sim organizations search custom-sources setup delete
 
-Set workspace credit budget (OAuth login or personal API key required)
+Delete custom search source setup (OAuth login or personal API key required)
+
+This stops Search from using the source.
 
 ```bash
-sim organizations workspaces usage-limit set <workspaceId> [options]
+sim organizations search custom-sources setup delete <sourceId> [options]
 ```
 
 **Arguments**
@@ -4337,7 +4222,7 @@ sim organizations workspaces usage-limit set <workspaceId> [options]
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `workspaceId` | Yes | Workspace of this organization. Use List Organization Workspaces to find it. |
+| `sourceId` | Yes | Custom Search source identifier. |
 
 </CommandTable>
 
@@ -4348,18 +4233,213 @@ sim organizations workspaces usage-limit set <workspaceId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--credit-limit <value>` | Yes | Monthly credit budget in whole credits; 0 prevents further credit-consuming usage in the workspace. |
+| `--expected-revision <value>` | Yes | Revision the setup was read at. A newer one returns 409. |
+| `-y, --yes` | Yes | Confirm this operation. |
 
 </CommandTable>
 
-API request and response schemas: [setOrganizationWorkspaceBudget](/api-reference/organizations/setOrganizationWorkspaceBudget).
+API request and response schemas: [deleteCustomSearchSourceSetup](/api-reference/organizations/deleteCustomSearchSourceSetup).
 
-### sim organizations workspaces create
+### sim organizations search custom-sources setup get
 
-Create organization workspace (OAuth login or personal API key required)
+Get custom search source setup (OAuth login or personal API key required)
 
 ```bash
-sim organizations workspaces create [options]
+sim organizations search custom-sources setup get <sourceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `sourceId` | Yes | Custom Search source identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getCustomSearchSourceSetup](/api-reference/organizations/getCustomSearchSourceSetup).
+
+### sim organizations search custom-sources setup save
+
+Save custom search source setup (OAuth login or personal API key required)
+
+This replaces how everyone in the organization searches the source.
+
+```bash
+sim organizations search custom-sources setup save <sourceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `sourceId` | Yes | Custom Search source identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--setup <json\|@file>` | Yes | Complete replacement setup. (JSON, or @path / @- to read a file or stdin). |
+| `--query <value...>` | Yes | Words to try (repeatable, up to 3) (space- or comma-separated, a JSON array, or @path / @- with one value per line; @@value for a literal leading @). |
+| `--expected-revision <value>` | Yes | Revision the setup was read at. A newer one returns 409. |
+| `-y, --yes` | Yes | Confirm this operation. |
+
+</CommandTable>
+
+API request and response schemas: [saveCustomSearchSourceSetup](/api-reference/organizations/saveCustomSearchSourceSetup).
+
+### sim organizations search custom-sources setup try
+
+Try custom search source setup (OAuth login or personal API key required)
+
+```bash
+sim organizations search custom-sources setup try <sourceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `sourceId` | Yes | Custom Search source identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--setup <json\|@file>` | No | Setup to try without saving it. Omit to try the saved one. (JSON, or @path / @- to read a file or stdin). |
+| `--query <value...>` | Yes | Words to try (repeatable, up to 3) (space- or comma-separated, a JSON array, or @path / @- with one value per line; @@value for a literal leading @). |
+
+</CommandTable>
+
+API request and response schemas: [tryCustomSearchSourceSetup](/api-reference/organizations/tryCustomSearchSourceSetup).
+
+### sim organizations search custom-sources disable
+
+Disable custom search source (OAuth login or personal API key required)
+
+This stops everyone in the organization from using the source.
+
+```bash
+sim organizations search custom-sources disable <sourceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `sourceId` | Yes | Custom Search source identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `-y, --yes` | Yes | Confirm this operation. |
+
+</CommandTable>
+
+API request and response schemas: [disableCustomSearchSource](/api-reference/organizations/disableCustomSearchSource).
+
+### sim organizations search custom-sources enable
+
+Enable custom search source (OAuth login or personal API key required)
+
+This lets everyone in the organization use the source.
+
+```bash
+sim organizations search custom-sources enable <sourceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `sourceId` | Yes | Custom Search source identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `-y, --yes` | Yes | Confirm this operation. |
+
+</CommandTable>
+
+API request and response schemas: [enableCustomSearchSource](/api-reference/organizations/enableCustomSearchSource).
+
+### sim organizations search custom-sources get
+
+Get custom search source (OAuth login or personal API key required)
+
+```bash
+sim organizations search custom-sources get <sourceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `sourceId` | Yes | Custom Search source identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getCustomSearchSource](/api-reference/organizations/getCustomSearchSource).
+
+### sim organizations search custom-sources inspect
+
+Inspect custom search source (OAuth login or personal API key required)
+
+```bash
+sim organizations search custom-sources inspect [options]
 ```
 
 **Options**
@@ -4369,22 +4449,18 @@ sim organizations workspaces create [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--name <value>` | Yes | Workspace display name. |
-| `--owner-user-id <value>` | Yes | User identifier of the organization member who owns the workspace and gets admin access to it. |
-| `--permission-group-id <value>` | No | Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named. |
-| `--credit-limit <value>` | No | The workspace's monthly credit budget in whole credits, set with the workspace. Runs in the workspace then answer to it instead of member credit limits; organization limits still apply. An organization API key needs the usage-limits:write scope to send it. Omit for no budget. |
-| `--context <json\|@file>` | No | The request this workspace fulfils. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
+| `--url <value>` | Yes | Address of the MCP server. |
 
 </CommandTable>
 
-API request and response schemas: [createOrganizationWorkspace](/api-reference/organizations/createOrganizationWorkspace).
+API request and response schemas: [inspectCustomSearchSource](/api-reference/organizations/inspectCustomSearchSource).
 
-### sim organizations workspaces list [#sim-organizations-workspaces]
+### sim organizations search custom-sources list
 
-List organization workspaces (OAuth login or personal API key required)
+List custom search sources (OAuth login or personal API key required)
 
 ```bash
-sim organizations workspaces list [options]
+sim organizations search custom-sources list [options]
 ```
 
 **Options**
@@ -4394,17 +4470,50 @@ sim organizations workspaces list [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--search <value>` | No | Case-insensitive substring match against the workspace name, or the name or email of the member a member workspace belongs to. |
-| `--sort-by <value>` | No | Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`. Defaults to "name". Accepted values: `name`, `id`. |
-| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
-| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `0`. |
-| `--kind <value>` | No | Return only workspaces of this kind. Omit to include every kind. Accepted values: `team`, `member`, `managed`. |
-| `--status <value>` | No | Return only active workspaces, or only retired member workspaces. Omit to include both. Accepted values: `active`, `retired`. |
-| `--member-user-id <value>` | No | Return only the member workspace of this member. |
 
 </CommandTable>
 
-API request and response schemas: [listOrganizationWorkspaces](/api-reference/organizations/listOrganizationWorkspaces).
+API request and response schemas: [listCustomSearchSources](/api-reference/organizations/listCustomSearchSources).
+
+### sim organizations search custom-sources update
+
+Update custom search source (OAuth login or personal API key required)
+
+Any change besides the name disconnects everyone from the source. A new address also removes its tool choices and search setup.
+
+```bash
+sim organizations search custom-sources update <sourceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `sourceId` | Yes | Custom Search source identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--config-version <value>` | Yes | Version the source was read at. A connection changed since returns 409. |
+| `--name <value>` | No | Name people see for the source. |
+| `--url <value>` | No | Address of the MCP server. |
+| `--authorization-server <value>` | No | Sign-in service the server uses, exactly as Inspect custom Search source returns it. |
+| `--headers <json\|@file>` | No | Extra headers, as [&#123;"name":"...","value":"..."&#125;] (JSON, or @path / @- to read a file or stdin). |
+| `--oauth-client-id <value\|null>` | No | OAuth client identifier. Null removes it. |
+| `--oauth-client-secret <value\|@file\|null>` | No | OAuth client secret (or @file, @- for stdin) (@path / @- reads a file or stdin verbatim, including trailing newlines; @@value for a literal leading @). |
+| `-y, --yes` | Yes | Confirm this operation. |
+
+</CommandTable>
+
+API request and response schemas: [updateCustomSearchSource](/api-reference/organizations/updateCustomSearchSource).
 
 ### sim organizations search sources permissions imports complete
 
@@ -4837,6 +4946,62 @@ sim organizations search sources update <sourceId> [options]
 
 API request and response schemas: [updateSearchSource](/api-reference/organizations/updateSearchSource).
 
+### sim organizations search integrations list
+
+List search integrations (OAuth login or personal API key required)
+
+```bash
+sim organizations search integrations list [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [listSearchIntegrations](/api-reference/organizations/listSearchIntegrations).
+
+### sim organizations search integrations update
+
+Update search integration (OAuth login or personal API key required)
+
+This changes what everyone in the organization can search.
+
+```bash
+sim organizations search integrations update <connectorType> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `connectorType` | Yes | Integration identifier, such as `slack`. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--enabled <true\|false>` | Yes | Whether people can search the integration. Accepted values: `true`, `false`. |
+| `--access-mode <value>` | No | How people search the integration. Omit to keep the saved choice. Accepted values: `member`, `service_account`. |
+| `--source-id <value>` | Conditional | Search source whose service account to use. Required with `accessMode` service_account, except for `github` and `gitlab`, which choose their own. |
+| `-y, --yes` | Yes | Confirm this operation. |
+
+</CommandTable>
+
+API request and response schemas: [updateSearchIntegration](/api-reference/organizations/updateSearchIntegration).
+
 ### sim organizations search run
 
 Search organization
@@ -4867,6 +5032,392 @@ sim organizations search run [options]
 </CommandTable>
 
 API request and response schemas: [searchOrganization](/api-reference/organizations/searchOrganization).
+
+### sim organizations access-requests cancel
+
+Cancel organization access request (OAuth login or personal API key required)
+
+```bash
+sim organizations access-requests cancel <requestId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `requestId` | Yes | Access request identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [cancelOrganizationAccessRequest](/api-reference/access-requests/cancelOrganizationAccessRequest).
+
+### sim organizations access-requests create
+
+Create organization access request (OAuth login or personal API key required)
+
+```bash
+sim organizations access-requests create [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--target <json\|@file>` | Yes | Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable. (JSON, or @path / @- to read a file or stdin). |
+| `--reason <value>` | No | Why the requester needs this access. Shown to reviewers. Defaults to "". |
+| `--requester-user-id <value>` | No | User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member. |
+| `--context <json\|@file>` | No | Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`. (JSON, or @path / @- to read a file or stdin). |
+
+</CommandTable>
+
+API request and response schemas: [createOrganizationAccessRequest](/api-reference/access-requests/createOrganizationAccessRequest).
+
+### sim organizations access-requests discover
+
+Discover organization access requests (OAuth login or personal API key required)
+
+```bash
+sim organizations access-requests discover [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--search <value>` | No | Case-insensitive substring match against the access item label. |
+| `--target-kind <value>` | No | Category of access to discover. Accepted values: `feature`, `integration`, `provider`, `model`, `tool`, `knowledge_connector`, `file_share_auth`, `chat_deploy_auth`, `usage_limit`, `workspace_usage_limit`. |
+| `--state <value>` | No | Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review. Accepted values: `allowed`, `requestable`, `unavailable`. |
+| `--for-user-id <value>` | No | User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member. |
+| `--sort-by <value>` | No | Field used to sort the result. Defaults to "label". Accepted values: `label`. |
+| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
+| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
+| `--cursor <value>` | No | Continue from nextCursor returned by a previous result. |
+
+</CommandTable>
+
+API request and response schemas: [discoverOrganizationAccessRequests](/api-reference/access-requests/discoverOrganizationAccessRequests).
+
+### sim organizations access-requests settings get
+
+Get organization access request settings (OAuth login or personal API key required)
+
+```bash
+sim organizations access-requests settings get [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getOrganizationAccessRequestSettings](/api-reference/access-requests/getOrganizationAccessRequestSettings).
+
+### sim organizations access-requests settings update
+
+Update organization access request settings (OAuth login or personal API key required)
+
+```bash
+sim organizations access-requests settings update [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--allow-requests <true\|false>` | Yes | Allow new requests and approvals. Disabling requests preserves history and still allows cancellation and decline. Accepted values: `true`, `false`. |
+
+</CommandTable>
+
+API request and response schemas: [updateOrganizationAccessRequestSettings](/api-reference/access-requests/updateOrganizationAccessRequestSettings).
+
+### sim organizations access-requests mine
+
+List my organization access requests (OAuth login or personal API key required)
+
+```bash
+sim organizations access-requests mine [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--status <value>` | No | Filter by request status; omit to include all statuses. Accepted values: `pending`, `fulfilled`, `declined`, `cancelled`, `closed`. |
+| `--sort-by <value>` | No | Field used to sort the result. Defaults to "createdAt". Accepted values: `createdAt`, `targetLabel`. |
+| `--sort-order <value>` | No | Sort direction. Defaults to "desc". Accepted values: `asc`, `desc`. |
+| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
+| `--cursor <value>` | No | Continue from nextCursor returned by a previous result. |
+
+</CommandTable>
+
+API request and response schemas: [listMyOrganizationAccessRequests](/api-reference/access-requests/listMyOrganizationAccessRequests).
+
+### sim organizations access-requests list
+
+List organization access requests (OAuth login or personal API key required)
+
+```bash
+sim organizations access-requests list [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--status <value>` | No | Filter by request status; omit to include all statuses. Accepted values: `pending`, `fulfilled`, `declined`, `cancelled`, `closed`. |
+| `--sort-by <value>` | No | Field used to sort the result. Defaults to "createdAt". Accepted values: `createdAt`, `targetLabel`. |
+| `--sort-order <value>` | No | Sort direction. Defaults to "desc". Accepted values: `asc`, `desc`. |
+| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
+| `--cursor <value>` | No | Continue from nextCursor returned by a previous result. |
+| `--search <value>` | No | Case-insensitive substring match against the target label or requester name or email. |
+
+</CommandTable>
+
+API request and response schemas: [listOrganizationAccessRequests](/api-reference/access-requests/listOrganizationAccessRequests).
+
+### sim organizations access-requests preview
+
+Preview organization access request (OAuth login or personal API key required)
+
+```bash
+sim organizations access-requests preview <requestId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `requestId` | Yes | Access request identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--outcome <value>` | No | Only for a permission request: preview giving the requester a grant (`grant`) or changing the governing group (`policy`). The fingerprint covers the choice, so resolve with the same `outcome`. Defaults to `policy`. Accepted values: `grant`, `policy`. |
+
+</CommandTable>
+
+API request and response schemas: [previewOrganizationAccessRequest](/api-reference/access-requests/previewOrganizationAccessRequest).
+
+### sim organizations access-requests resolve
+
+Resolve organization access request (OAuth login or personal API key required)
+
+```bash
+sim organizations access-requests resolve <requestId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `requestId` | Yes | Access request identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--action <value>` | Yes | apply: Apply the reviewed change to the governing group, member credit cap, workspace membership, or workspace credit budget. decline: Decline the request without changing permissions, credit limits, or budgets. Accepted values: `apply`, `decline`. |
+| `--expected-fingerprint <value>` | Conditional | Fingerprint from Preview Organization Access Request. Review its changes and impact before applying; a stale preview returns a conflict. Available when action is apply. Required when action is apply. |
+| `--new-limit-credits <value>` | Conditional | Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for other requests. Available when action is apply. |
+| `--permission <value>` | No | Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission. Available when action is apply. Accepted values: `admin`, `write`, `read`. |
+| `--new-workspace-limit-credits <value>` | Conditional | Required only for a workspace credit budget request: the new monthly budget in whole credits, greater than the current budget. Omit for other requests. Available when action is apply. |
+| `--outcome <value>` | No | Only for a permission request, and the same outcome the preview was taken with. `grant` gives only the requester the item and each prerequisite it needs, such as a model’s provider or a tool’s integration, through an access grant and changes no group; `policy` changes the governing group for everyone it governs. Defaults to `policy`. Available when action is apply. Accepted values: `grant`, `policy`. |
+| `--ends-at <value>` | No | For a `grant` outcome: when the requester’s access through the grant ends, in the future. Omit for access that does not end. Available when action is apply. |
+| `--reason <value>` | Conditional | Required explanation for declining this request. Available when action is decline. Required when action is decline. |
+
+</CommandTable>
+
+API request and response schemas: [resolveOrganizationAccessRequest](/api-reference/access-requests/resolveOrganizationAccessRequest).
+
+### sim organizations workspaces usage-limit clear
+
+Remove workspace credit budget (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces usage-limit clear <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Workspace of this organization. Use List Organization Workspaces to find it. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [clearOrganizationWorkspaceBudget](/api-reference/organizations/clearOrganizationWorkspaceBudget).
+
+### sim organizations workspaces usage-limit get
+
+Get workspace credit budget (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces usage-limit get <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Workspace of this organization. Use List Organization Workspaces to find it. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getOrganizationWorkspaceBudget](/api-reference/organizations/getOrganizationWorkspaceBudget).
+
+### sim organizations workspaces usage-limit set
+
+Set workspace credit budget (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces usage-limit set <workspaceId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `workspaceId` | Yes | Workspace of this organization. Use List Organization Workspaces to find it. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--credit-limit <value>` | Yes | Monthly credit budget in whole credits; 0 prevents further credit-consuming usage in the workspace. |
+
+</CommandTable>
+
+API request and response schemas: [setOrganizationWorkspaceBudget](/api-reference/organizations/setOrganizationWorkspaceBudget).
+
+### sim organizations workspaces create
+
+Create organization workspace (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces create [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--name <value>` | Yes | Workspace display name. |
+| `--owner-user-id <value>` | Yes | User identifier of the organization member who owns the workspace and gets admin access to it. |
+| `--permission-group-id <value>` | No | Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named. |
+| `--credit-limit <value>` | No | The workspace's monthly credit budget in whole credits, set with the workspace. Runs in the workspace then answer to it instead of member credit limits; organization limits still apply. An organization API key needs the usage-limits:write scope to send it. Omit for no budget. |
+| `--context <json\|@file>` | No | The request this workspace fulfils. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
+
+</CommandTable>
+
+API request and response schemas: [createOrganizationWorkspace](/api-reference/organizations/createOrganizationWorkspace).
+
+### sim organizations workspaces list [#sim-organizations-workspaces]
+
+List organization workspaces (OAuth login or personal API key required)
+
+```bash
+sim organizations workspaces list [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--search <value>` | No | Case-insensitive substring match against the workspace name, or the name or email of the member a member workspace belongs to. |
+| `--sort-by <value>` | No | Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`. Defaults to "name". Accepted values: `name`, `id`. |
+| `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
+| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `0`. |
+| `--kind <value>` | No | Return only workspaces of this kind. Omit to include every kind. Accepted values: `team`, `member`, `managed`. |
+| `--status <value>` | No | Return only active workspaces, or only retired member workspaces. Omit to include both. Accepted values: `active`, `retired`. |
+| `--member-user-id <value>` | No | Return only the member workspace of this member. |
+
+</CommandTable>
+
+API request and response schemas: [listOrganizationWorkspaces](/api-reference/organizations/listOrganizationWorkspaces).
 
 ### sim organizations invitations create
 

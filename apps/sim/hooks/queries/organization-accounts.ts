@@ -59,6 +59,7 @@ import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
 import { assistantActionKeys } from '@/hooks/queries/assistant-actions'
 import { personalCredentialKeys } from '@/hooks/queries/personal-credentials'
+import { customSourceKeys } from '@/hooks/queries/utils/custom-source-keys'
 import { gleanImportKeys } from '@/hooks/queries/utils/glean-import-keys'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { mcpKeys } from '@/hooks/queries/utils/mcp-keys'
@@ -194,6 +195,9 @@ export function useDisconnectPersonalOrganizationAccount() {
           queryKey: organizationAccountsKeys.detail(organizationId),
         }),
         queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.personal() }),
+        queryClient.invalidateQueries({
+          queryKey: customSourceKeys.organization(organizationId),
+        }),
         queryClient.invalidateQueries({
           queryKey: gleanImportKeys.organization(organizationId),
         }),
@@ -342,6 +346,7 @@ export async function refreshConnectedAccounts(client: ReturnType<typeof useQuer
     client.invalidateQueries({ queryKey: knowledgeKeys.searches() }),
     client.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
     client.invalidateQueries({ queryKey: gleanImportKeys.all }),
+    client.invalidateQueries({ queryKey: customSourceKeys.all }),
     invalidateSelectorQueries(client),
   ])
 }

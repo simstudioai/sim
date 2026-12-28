@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from 'react'
 import { Chip, toast } from '@sim/emcn'
+import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
 import type { MemberIntegration } from '@/lib/credential-groups/member-integrations'
 import {
   credentialGroupGrantSpansSites,
@@ -135,6 +136,7 @@ export function IntegrationDetail({
       organizationId={organizationId}
       integrationName={integration.name}
       account={account}
+      usedByWorkflows={integration.provider !== CUSTOM_MCP_CONNECTOR_ID}
       saved={Boolean(savedProvider)}
       onReconnect={() => handleReconnect(account)}
       canReconnect={integration.reconnectAccountIds.includes(account.credentialId)}

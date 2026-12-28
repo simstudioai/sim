@@ -1,4 +1,4 @@
-import Ajv, { type ValidateFunction } from 'ajv'
+import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv'
 import Ajv2020 from 'ajv/dist/2020'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { McpToolSchema } from '@/lib/mcp/types'
@@ -20,4 +20,13 @@ export function compileMcpToolSchema(schema: McpToolSchema): ValidateFunction {
   } catch {
     throw new OrchestrationError('validation', 'MCP operation schema could not be validated')
   }
+}
+
+/** Names the failing argument so the caller can correct it; the schema and arguments are not secret. */
+export function describeMcpArgumentError(error: ErrorObject): string {
+  const extra =
+    error.keyword === 'additionalProperties' && typeof error.params.additionalProperty === 'string'
+      ? ` '${error.params.additionalProperty}'`
+      : ''
+  return [error.instancePath, `${error.message ?? 'is invalid'}${extra}`].filter(Boolean).join(' ')
 }

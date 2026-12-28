@@ -88,6 +88,23 @@ describe('Copilot tool permission API', () => {
     })
   }
 
+  it('never remembers an answer about an organization Search change', async () => {
+    recordToolPermissionDecision.mockResolvedValueOnce({
+      toolCallId: 'tool-1',
+      runId: 'run-1',
+      toolName: 'cli_organizations_search_custom_sources_setup_save',
+      status: 'pending',
+      permissionDecision: 'always_allow',
+      permissionDecidedAt: new Date('2026-08-01T00:00:00.000Z'),
+    })
+
+    const response = await POST(createRequest('always_allow'))
+
+    expect(response.status).toBe(200)
+    expect(addAutoAllowedTool).not.toHaveBeenCalled()
+    expect(addChatAutoAllowedTool).not.toHaveBeenCalled()
+  })
+
   describe('when the permission group withholds tool auto-approval', () => {
     beforeEach(() => {
       getUserPermissionConfig.mockResolvedValue({ disableToolAutoApproval: true })

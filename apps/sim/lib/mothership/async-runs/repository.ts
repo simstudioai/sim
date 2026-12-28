@@ -932,6 +932,8 @@ export type SimToolExecutionClaim =
         targetWorkspaceId: string | null
         args: Record<string, unknown>
         assistantAction?: typeof copilotAsyncToolCalls.$inferSelect.assistantAction
+        /** The person looked at this exact call and allowed it. */
+        approved: boolean
       }
     }
   | { outcome: 'awaiting_permission' }
@@ -1064,6 +1066,7 @@ async function claimSimToolExecution(
             args: copilotAsyncToolCalls.args,
             approvedArgs: copilotAsyncToolCalls.approvedArgs,
             assistantAction: copilotAsyncToolCalls.assistantAction,
+            permissionDecision: copilotAsyncToolCalls.permissionDecision,
           })
       )
       if (claimed) {
@@ -1076,6 +1079,7 @@ async function claimSimToolExecution(
             targetWorkspaceId: claimed.targetWorkspaceId,
             args,
             assistantAction: claimed.assistantAction,
+            approved: isExecutableToolPermissionDecision(claimed.permissionDecision),
           },
         } as const
       }

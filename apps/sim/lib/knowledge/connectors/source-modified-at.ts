@@ -32,7 +32,7 @@ function validDate(date: Date): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-function toDate(value: unknown): Date | null {
+export function toDate(value: unknown): Date | null {
   if (value instanceof Date) return validDate(value)
   if (typeof value === 'number' && Number.isFinite(value)) {
     /** Seconds-since-epoch values are far too small to be milliseconds after 1990. */

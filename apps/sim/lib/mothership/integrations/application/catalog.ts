@@ -13,11 +13,13 @@ import { stripVersionSuffix } from '@sim/utils/string'
 import { defineWorkspaceOperation } from '@/lib/core/application'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   getAccessibleOAuthCredentials,
   getEnrolledManagedOAuthCredentials,
 } from '@/lib/credentials/environment'
 import { getOwnOrganizationManagedOAuthCredentials } from '@/lib/credentials/organization-managed'
+import { listAssistantCustomMcpTools } from '@/lib/custom-mcp/assistant-catalog'
 import { getIntegrationsForCredentialProvider } from '@/lib/integrations/credential-display'
 import {
   createExecutorPrincipalFromExecutionContext,
@@ -174,7 +176,7 @@ function resolveConnectedServices(
     for (const integration of getIntegrationsForCredentialProvider(providerId))
       services.add(stripVersionSuffix(integration.type).toLowerCase())
     for (const tool of tools)
-      if (tool.service && tool.oauth?.provider === providerId)
+      if (tool.service && (tool.oauth?.provider === providerId || tool.service === providerId))
         services.add(tool.service.toLowerCase())
   }
   return services
@@ -250,12 +252,19 @@ function resolveServiceFilter(
 ): ReadonlySet<string> | undefined {
   const normalized = service?.trim().toLowerCase()
   if (!normalized) return undefined
+  /** A custom source can share a built-in service's name, and then the name means both. */
+  const services = new Set(
+    tools.flatMap((tool) =>
+      tool.service && tool.serviceName?.toLowerCase() === normalized
+        ? [tool.service.toLowerCase()]
+        : []
+    )
+  )
   if (
     normalized.startsWith('mcp:') ||
     tools.some((tool) => tool.service?.toLowerCase() === normalized)
-  ) {
-    return new Set([normalized])
-  }
+  )
+    return services.add(normalized)
 
   const named = INTEGRATION_METADATA.filter((integration) =>
     [
@@ -266,9 +275,7 @@ function resolveServiceFilter(
     ].some((name) => name.toLowerCase() === normalized)
   )
   const integrations = named.length ? named : getIntegrationsForCredentialProvider(normalized)
-  const services = new Set(
-    integrations.map((integration) => stripVersionSuffix(integration.type).toLowerCase())
-  )
+  for (const { type } of integrations) services.add(stripVersionSuffix(type).toLowerCase())
   /** Callable preview integrations may not yet appear in the public metadata. */
   if (!named.length) {
     for (const tool of tools) {
@@ -339,8 +346,9 @@ const catalogUseCase = defineAuthorizedChatUseCase({
       ).workspaceId
     }
     const mcpOnly = input.toolId?.startsWith('mcp-') || input.service?.startsWith('mcp:')
-    const [tools, connectedProviderIds]: [ToolSchema[], string[]] = await Promise.all([
-      mcpOnly
+    const customOnly = isCustomMcpKey(input.toolId ?? '') || isCustomMcpKey(input.service ?? '')
+    const [builtIn, connected, custom]: [ToolSchema[], string[], ToolSchema[]] = await Promise.all([
+      mcpOnly || customOnly
         ? []
         : buildIntegrationToolSchemas(
             context.userId,
@@ -355,7 +363,20 @@ const catalogUseCase = defineAuthorizedChatUseCase({
       mcpOnly || input.toolId || !input.query?.trim()
         ? []
         : listConnectedProviderIds(context.userId, workspaceId, context.organizationId),
+      context.mode === 'assistant' && context.organizationId && !mcpOnly
+        ? listAssistantCustomMcpTools({
+            organizationId: context.organizationId,
+            userId: context.userId,
+            toolId: input.toolId,
+            service: input.service,
+          })
+        : [],
     ])
+    const tools = [...builtIn, ...custom]
+    const connectedProviderIds = [
+      ...connected,
+      ...new Set(custom.flatMap((tool) => (tool.service ? [tool.service] : []))),
+    ]
     const includeMcp =
       context.mode !== 'assistant' &&
       (!input.toolId || input.toolId.startsWith('mcp-')) &&

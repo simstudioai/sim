@@ -27,12 +27,15 @@ import {
   CUSTOM_MCP_CONNECTOR_ID,
   getManagedMcpConnector,
   managedMcpAccountLimit,
+  type ManagedMcpServerConnectorId,
+  managedMcpServerConnectorId,
   requireManagedMcpConnectorUrl,
 } from '@/lib/credential-groups/managed-mcp-connectors'
 import type { ManagedMcpAccountIdentity } from '@/lib/credential-groups/mcp-account-identity'
 import type { CredentialGroupConnectionIntent } from '@/lib/credential-groups/oauth-intent'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { enqueueConnectionReconnectNotices } from '@/lib/credentials/reconnect-notice-queue'
+import { connectableCustomMcpServerIds } from '@/lib/custom-mcp/account'
 import { isSearchProviderEnabled } from '@/lib/knowledge/live/provider-rollout'
 import { loadPreregisteredClient } from '@/lib/mcp/oauth/provider'
 import { generateManagedMcpConnectionId } from '@/lib/mcp/utils'
@@ -212,12 +215,49 @@ export async function loadManagedMcpRuntimeCredential(
   return { ...(await loadScopedManagedMcpRuntimeCredential(credentialId, scope)), workspaceId }
 }
 
+export async function decryptManagedMcpTokens(encrypted: string): Promise<OAuthTokens> {
+  return (await decryptManagedMcpEnvelope(encrypted)).tokens
+}
+
 /** The caller authorizes the resource scope; supplying userId also requires their own enrollment. */
 export async function loadScopedManagedMcpRuntimeCredential(
   credentialId: string,
   scope: ResourceScope,
   userId?: string
 ): Promise<Omit<ManagedMcpRuntimeCredential, 'workspaceId'>> {
+  const { connectorId, ...runtime } = await loadRuntimeCredential(credentialId, scope, {
+    custom: false,
+    userId,
+  })
+  return { ...runtime, credentialType: `mcp:${getManagedMcpConnector(connectorId).id}` }
+}
+
+/**
+ * A person's own connection to a custom source. It proves only that the connection works: the
+ * caller decides whether the person may use it, and every tool call goes through `lib/custom-mcp`.
+ */
+export async function loadCustomMcpRuntimeCredential(input: {
+  credentialId: string
+  organizationId: string
+  userId: string
+}): Promise<Omit<ManagedMcpRuntimeCredential, 'workspaceId' | 'credentialType'>> {
+  const { connectorId: _, ...runtime } = await loadRuntimeCredential(
+    input.credentialId,
+    { kind: 'organization', organizationId: input.organizationId },
+    { custom: true, userId: input.userId }
+  )
+  return runtime
+}
+
+async function loadRuntimeCredential(
+  credentialId: string,
+  scope: ResourceScope,
+  { custom, userId }: { custom: boolean; userId?: string }
+): Promise<
+  Omit<ManagedMcpRuntimeCredential, 'workspaceId' | 'credentialType'> & {
+    connectorId: ManagedMcpServerConnectorId
+  }
+> {
   if (!(await isScopedCredentialGroupsAvailable(scope))) {
     throw new ManagedMcpCredentialError(
       'Managed MCP credentials are not available for this workspace',
@@ -272,14 +312,14 @@ export async function loadScopedManagedMcpRuntimeCredential(
   if (!row.managedConnectorId) {
     throw new ManagedMcpCredentialError('Managed MCP connector metadata is missing', 500)
   }
-  if (row.managedConnectorId === CUSTOM_MCP_CONNECTOR_ID) {
-    throw new ManagedMcpCredentialError('Custom MCP servers are not available here', 403)
-  }
-  const connector = getManagedMcpConnector(row.managedConnectorId)
-  if (connector.id === 'zoom' && !(await isSearchProviderEnabled('zoom', scope)))
+  const connectorId = managedMcpServerConnectorId(row.managedConnectorId)
+  if (custom !== (connectorId === CUSTOM_MCP_CONNECTOR_ID))
+    throw new ManagedMcpCredentialError('This connection is not available here', 403)
+  if (connectorId === 'zoom' && !(await isSearchProviderEnabled('zoom', scope)))
     throw new ManagedMcpCredentialError('Zoom Search is not available for this organization', 403)
   if (!row.serverUrl) throw new ManagedMcpCredentialError('Managed MCP endpoint is missing', 500)
-  requireManagedMcpConnectorUrl(connector.id, row.serverUrl)
+  if (connectorId !== CUSTOM_MCP_CONNECTOR_ID)
+    requireManagedMcpConnectorUrl(connectorId, row.serverUrl)
   if (
     row.status !== 'active' ||
     (userId !== undefined && row.enrollmentUserId !== userId) ||
@@ -299,7 +339,7 @@ export async function loadScopedManagedMcpRuntimeCredential(
     throw new ManagedMcpCredentialError('Managed MCP grant version is missing', 500)
   const envelope = await decryptManagedMcpEnvelope(row.encryptedTokens)
   const client =
-    connector.id === 'hubspot' || connector.id === 'zoom'
+    connectorId === 'hubspot' || connectorId === 'zoom'
       ? await loadPreregisteredClient(row.mcpServerId)
       : undefined
   if (envelope.configurationFingerprint !== client?.configurationFingerprint)
@@ -308,7 +348,7 @@ export async function loadScopedManagedMcpRuntimeCredential(
       401
     )
   return {
-    credentialType: `mcp:${connector.id}`,
+    connectorId,
     configurationFingerprint: envelope.configurationFingerprint,
     credentialId: row.credentialId,
     oauthConfigVersion: row.serverOauthConfigVersion,
@@ -393,13 +433,19 @@ export async function persistManagedMcpCredential(params: {
     if (
       !source ||
       !source.managedConnectorId ||
-      source.managedConnectorId === CUSTOM_MCP_CONNECTOR_ID ||
       source.groupStatus !== 'active' ||
       source.linkedCredentialGroupId !== source.credentialGroupId
     ) {
       throw new ManagedMcpCredentialError('Managed MCP connection is no longer available', 404)
     }
-    getManagedMcpConnector(source.managedConnectorId)
+    const connectorId = managedMcpServerConnectorId(source.managedConnectorId)
+    if (
+      connectorId === CUSTOM_MCP_CONNECTOR_ID &&
+      !(await connectableCustomMcpServerIds(params.userId, [params.mcpServerId], tx)).has(
+        params.mcpServerId
+      )
+    )
+      throw new ManagedMcpCredentialError('This source is no longer available', 404)
     if (source.managedConnectorId === 'zoom' && !(await isSearchProviderEnabled('zoom', scope)))
       throw new ManagedMcpCredentialError('Zoom Search is not available for this organization', 403)
 

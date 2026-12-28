@@ -1,8 +1,13 @@
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { AgentCliExecutionContext } from '@/lib/mothership/agent-cli'
+import {
+  changesSearchIntegration,
+  SEARCH_CHANGE_NEEDS_APPROVAL,
+} from '@/lib/mothership/agent-cli/approval'
 import { readCliInputFile } from '@/lib/mothership/agent-cli/run-cli'
 import { applySink } from '@/lib/mothership/agent-cli/sink'
+import { agentCliFail } from '@/lib/mothership/agent-cli/types'
 import { createWorkbenchFileProvenance } from '@/lib/mothership/agent-cli/workbench-file-provenance'
 import { resolveInvocationWorkspace } from '@/lib/mothership/application/workspace-target'
 import {
@@ -37,6 +42,12 @@ export async function executeAgentCliService(
   const invocation = request.invocation
   if (invocation.kind !== 'service' && invocation.kind !== 'stdout')
     throw new OrchestrationError('validation', 'Invalid service invocation')
+  if (
+    invocation.kind === 'service' &&
+    changesSearchIntegration(invocation) &&
+    !context.toolApprovalsEnabled
+  )
+    return agentCliFail(SEARCH_CHANGE_NEEDS_APPROVAL)
   if (request.fileOwner)
     throw new OrchestrationError('validation', 'Service invocations do not take a file owner')
   const scope =

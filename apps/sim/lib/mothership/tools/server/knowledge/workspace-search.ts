@@ -7,7 +7,7 @@ import {
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
 import { logFailureOnce, markFailureKind } from '@/lib/core/errors/failure-log'
 import { EmbeddingConfigurationError } from '@/lib/embeddings/configuration-error'
-import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
+import { searchResultSourceName } from '@/lib/knowledge/connectors/search-connectors'
 import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
 import { parseDocumentLinks } from '@/lib/knowledge/live/links'
 import { LiveReadError } from '@/lib/knowledge/live/read-error'
@@ -113,7 +113,7 @@ export const searchWorkspaceServerTool: BaseServerTool = {
               ...data,
               results: data.results.map((item) => ({
                 ...item,
-                siteName: connectorDisplayName(item.connectorType ?? ''),
+                siteName: searchResultSourceName(item.connectorType ?? '', item.knowledgeBaseName),
                 citationId: liveCitationId(item.documentId),
                 citationUrl: item.sourceUrl ?? item.sourceContainerUrl ?? null,
               })),

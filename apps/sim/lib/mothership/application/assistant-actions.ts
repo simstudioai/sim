@@ -3,6 +3,7 @@ import {
   claimOrganizationAssistantAction,
   prepareOrganizationAssistantAction,
 } from '@/lib/assistant-actions/application/admission'
+import { runCustomMcpTool } from '@/lib/assistant-actions/application/run-custom-mcp-tool'
 import type { OperationUseCase } from '@/lib/core/application'
 import {
   COPILOT_APPLICATION_DELEGATION_TTL_MS,
@@ -16,6 +17,7 @@ const operations = [
   prepareOrganizationAssistantAction.operation,
   claimOrganizationAssistantAction.operation,
   authorizeOrganizationAssistantRead.operation,
+  runCustomMcpTool.operation,
 ] as const
 
 /** Account policy is authorized for the authenticated private conversation, never model identity fields. */

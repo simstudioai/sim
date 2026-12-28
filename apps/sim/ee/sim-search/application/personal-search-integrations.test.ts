@@ -48,6 +48,7 @@ vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
 vi.mock('@/ee/sim-search/application/search-sources', () => ({
   listSearchSources: { execute: hoisted.sources },
 }))
+vi.mock('@/ee/sim-search/lib/custom-sources/store', () => ({ listCustomSources: async () => [] }))
 vi.mock('@/lib/knowledge/search/integration-policy', () => knowledgeSearchIntegrationPolicyMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
 vi.mock('@/lib/integrations/availability.server', () => integrationsAvailabilityMock)

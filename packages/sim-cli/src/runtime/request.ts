@@ -640,6 +640,7 @@ export async function coerce(
   if (flag.rowCap) return coerceRowCap(raw, flagName)
 
   if (flag.textSource && typeof raw === 'string') {
+    if (flag.nullable && raw === 'null') return null
     return (await readArgumentSource(raw, flagName)).text
   }
 

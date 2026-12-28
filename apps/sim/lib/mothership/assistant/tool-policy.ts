@@ -1,6 +1,7 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import { projectAssistantConnectedAccountTool } from '@/lib/mothership/assistant/connected-account-tool'
-import type { ToolMetadata } from '@/tools/metadata'
+import { getToolMetadata, type ToolMetadata } from '@/tools/metadata'
 
 export const ASSISTANT_TOOLS = new Set([
   'search_workspace',
@@ -36,6 +37,11 @@ export function isAssistantIntegrationTool(tool: ToolMetadata | undefined): bool
         name !== tokenBinding?.hostParam
     )
   )
+}
+
+/** Whether Assistant may call this on the person's own account: a built-in or a custom source tool. */
+export function isAssistantActionTool(toolId: string): boolean {
+  return isCustomMcpKey(toolId) || isAssistantIntegrationTool(getToolMetadata(toolId))
 }
 
 export function isAssistantIntegrationParameter(tool: ToolMetadata, name: string): boolean {

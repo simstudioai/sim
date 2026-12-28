@@ -126,6 +126,8 @@ const PAGED_LISTS = [
  * - A table's saved views and its dispatchable groups are capped per table.
  * - An organization registers at most ten webhook endpoints, and holds at most
  *   `MAX_ACCESS_GRANTS_PER_ORGANIZATION` access grants.
+ * - The built-in Search integrations are a code-defined catalog, and an organization adds at most
+ *   `CUSTOM_SOURCE_LIMIT` custom Search sources.
  * - A table's ACTIVE run dispatches are capped by the dispatcher itself: it
  *   keeps at most a handful in flight per table and cancels the rest, so the
  *   set cannot grow with a workspace's size. Settled dispatches are read by id,
@@ -148,6 +150,8 @@ const FULL_SET_LISTS = [
   'GET /api/v2/workflows/[workflowId]/triggers',
   'GET /api/v2/organizations/[organizationId]/access-grants',
   'GET /api/v2/organizations/[organizationId]/webhooks',
+  'GET /api/v2/organizations/[organizationId]/search/integrations',
+  'GET /api/v2/organizations/[organizationId]/search/custom-sources',
 ] as const
 
 /**

@@ -3,7 +3,10 @@ import type { ManagedMcpToolSnapshot } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { sortObjectKeysDeep } from '@sim/utils/object'
 import { loadAssistantToolPermissions } from '@/lib/assistant-actions/tool-permissions'
-import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types'
+import type {
+  AssistantToolPermissions,
+  AssistantToolPermissionScope,
+} from '@/lib/assistant-actions/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { loadCustomMcpAccount, loadSortedCustomMcpTools } from '@/lib/custom-mcp/account'
@@ -12,14 +15,19 @@ import {
   customMcpToolKey,
   needsNewDecision,
   resolveCustomMcpToolPolicy,
+  type SortedCustomMcpTool,
 } from '@/lib/custom-mcp/tool-policy'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 
 interface CustomMcpCall extends AssistantToolPermissionScope {
   toolName: string
   args: Record<string, unknown>
-  /** `unattended` is a run with nobody there to answer an approval. */
-  surface: 'search' | 'assistant' | 'unattended'
+  /**
+   * `setup` is an admin trying a Search setup, which may be before the source is on, and
+   * `setup_call` is one from a draft nobody has saved. `unattended` is a run with
+   * nobody there to answer an approval.
+   */
+  surface: 'search' | 'setup' | 'setup_call' | 'assistant' | 'unattended'
 }
 
 /** Everything an approval was given for. Any difference later means asking again. */
@@ -35,6 +43,47 @@ export interface CustomMcpCallBinding {
   argumentsHash: string
 }
 
+export function customMcpArgumentsHash(args: Record<string, unknown>) {
+  return sha256Hex(JSON.stringify(sortObjectKeysDeep(args)))
+}
+
+interface CustomMcpToolCheck {
+  connection: Pick<
+    CustomMcpCallBinding,
+    'credentialId' | 'serverId' | 'oauthConfigVersion' | 'grantedAt'
+  >
+  tool: SortedCustomMcpTool
+  current: ManagedMcpToolSnapshot
+  override: AssistantToolPermissions['overrides'][string] | undefined
+  /** The organization does not let this person allow tools without being asked. */
+  approvalRequired: boolean
+  args: Record<string, unknown>
+}
+
+/** What an added tool may do for the person, and everything an approval of this call covers. */
+export function decideCustomMcpTool({
+  connection,
+  tool,
+  current,
+  override,
+  approvalRequired,
+  args,
+}: CustomMcpToolCheck): { binding: CustomMcpCallBinding; policy: 'allow' | 'ask' } {
+  const saved = resolveCustomMcpToolPolicy(tool, current, override)
+  if (saved === 'block') throw refuse('This tool is blocked in your account permissions.')
+  return {
+    binding: {
+      ...connection,
+      toolName: tool.name,
+      effect: tool.effect,
+      toolRevision: tool.revision,
+      definitionHash: customMcpDefinitionHash(current),
+      argumentsHash: customMcpArgumentsHash(args),
+    },
+    policy: saved === 'allow' && approvalRequired ? 'ask' : saved,
+  }
+}
+
 const refuse = (message: string) => new OrchestrationError('forbidden', message)
 
 async function requireUsableAccount(call: CustomMcpCall) {
@@ -47,7 +96,9 @@ async function requireUsableAccount(call: CustomMcpCall) {
   ])
   if (!available) throw refuse('Organization connected accounts are unavailable.')
   if (!account) throw new OrchestrationError('not_found', 'Connected account not found')
-  if (!account.sourceOn) throw refuse('This source is not available.')
+  const settingUp = call.surface === 'setup' || call.surface === 'setup_call'
+  if (settingUp ? !account.adminCanTry : !account.sourceOn)
+    throw refuse('This source is not available.')
   if (!account.connected) throw refuse('Reconnect your account to use this source.')
   return account
 }
@@ -69,29 +120,26 @@ async function checkCustomMcpCall(call: CustomMcpCall, tools: readonly ManagedMc
   const tool = sorted.get(call.toolName)
   if (!tool || needsNewDecision(tool, current)) throw refuse('An admin has not added this tool.')
 
-  const saved = resolveCustomMcpToolPolicy(
+  const { binding, policy } = decideCustomMcpTool({
+    connection: {
+      credentialId: account.credentialId,
+      serverId: account.serverId,
+      oauthConfigVersion: account.oauthConfigVersion,
+      grantedAt: account.grantedAt?.toISOString() ?? null,
+    },
     tool,
     current,
-    permissions.overrides[customMcpToolKey(account.sourceId, tool.name)]
-  )
-  if (saved === 'block') throw refuse('This tool is blocked.')
-  const binding: CustomMcpCallBinding = {
-    credentialId: account.credentialId,
-    serverId: account.serverId,
-    oauthConfigVersion: account.oauthConfigVersion,
-    grantedAt: account.grantedAt?.toISOString() ?? null,
-    toolName: tool.name,
-    effect: tool.effect,
-    toolRevision: tool.revision,
-    definitionHash: customMcpDefinitionHash(current),
-    argumentsHash: sha256Hex(JSON.stringify(sortObjectKeysDeep(call.args))),
-  }
-  if (call.surface === 'search') {
-    if (tool.effect !== 'read' || !account.hasSearchSetup)
+    override: permissions.overrides[customMcpToolKey(account.sourceId, tool.name)],
+    approvalRequired,
+    args: call.args,
+  })
+  if (call.surface === 'setup_call' && policy === 'ask')
+    throw refuse('You set this tool to ask first, so it cannot be called while setting up Search.')
+  if (call.surface !== 'assistant' && call.surface !== 'unattended') {
+    if (tool.effect !== 'read' || (call.surface === 'search' && !account.searchSetup))
       throw refuse('This tool cannot be used in Search.')
     return { binding, policy: 'allow' as const }
   }
-  const policy = saved === 'allow' && approvalRequired ? 'ask' : saved
   if (policy === 'ask' && call.surface === 'unattended')
     throw refuse('This tool needs approval, so it cannot run unattended.')
   return { binding, policy }
@@ -114,8 +162,8 @@ export async function runCustomMcpCall<Result>({
   approved?: CustomMcpCallBinding
   /** The tools the server lists for this account now, never a saved snapshot. */
   listTools: () => Promise<ManagedMcpToolSnapshot[]>
-  /** Sends exactly the arguments that were checked. */
-  send: (args: Record<string, unknown>) => Promise<Result>
+  /** Sends exactly the arguments that were checked, on the connection they were checked for. */
+  send: (args: Record<string, unknown>, binding: CustomMcpCallBinding) => Promise<Result>
 }): Promise<
   | { status: 'completed'; result: Result }
   | { status: 'needs_approval'; binding: CustomMcpCallBinding }
@@ -127,7 +175,7 @@ export async function runCustomMcpCall<Result>({
     throw new OrchestrationError('conflict', 'This changed after you approved it. Review it again.')
   if (policy === 'ask' && !approved) return { status: 'needs_approval', binding }
 
-  const result = await send(call.args)
+  const result = await send(call.args, binding)
   const withhold = (code: 'forbidden' | 'internal', cause?: unknown) =>
     new OrchestrationError(
       code,

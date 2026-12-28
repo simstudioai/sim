@@ -57,6 +57,8 @@ export function organizationRoutes(organizationId: string) {
     settings: `${root}/settings`,
     searchProvider: (connectorType: string) =>
       `${root}/settings/integrations/providers/${encodeURIComponent(connectorType)}`,
+    customSource: (sourceId: string) =>
+      `${root}/settings/integrations/custom/${encodeURIComponent(sourceId)}`,
     searchSource: (connectorId: string) =>
       `${root}/settings/integrations/sources/${encodeURIComponent(connectorId)}`,
     gleanImport: `${root}/settings/glean-import`,

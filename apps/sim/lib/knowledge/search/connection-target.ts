@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isCustomMcpKey } from '@/lib/credential-groups/managed-mcp-connectors'
 import { organizationRoutes } from '@/lib/navigation/paths'
 
 /** A requested personal Search connection; authority always comes from the current session. */
@@ -14,7 +15,13 @@ export const searchConnectionTargetSchema = z
   })
   .strict()
   .refine(
-    (target) => Boolean(target.optionId) !== Boolean(target.savedProviderId),
+    ({ connectorType, optionId, savedProviderId }) =>
+      [
+        /** A custom source has one way to connect, so its key says everything. */
+        isCustomMcpKey(connectorType),
+        Boolean(optionId),
+        Boolean(savedProviderId),
+      ].filter(Boolean).length === 1,
     'Select exactly one connection method'
   )
 

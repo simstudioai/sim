@@ -8,6 +8,7 @@
   "apps/sim/app/api/audit-logs/route.ts": ["audit-logs"],
   "apps/sim/app/api/cron/run-data-drains/route.ts": ["data-drains"],
   "apps/sim/app/api/cron/scim-reconcile/route.ts": ["scim"],
+  "apps/sim/app/api/files/uploads/finalizers.ts": ["sim-search (on demand)"],
   "apps/sim/app/api/knowledge/sim-search/index/route.ts": ["sim-search"],
   "apps/sim/app/api/knowledge/sim-search/integrations/route.ts": ["sim-search"],
   "apps/sim/app/api/knowledge/sim-search/personal-integrations/route.ts": ["sim-search"],
@@ -34,6 +35,27 @@
   "apps/sim/app/api/organizations/[id]/scim/mappings/route.ts": ["scim"],
   "apps/sim/app/api/organizations/[id]/scim/reconcile/route.ts": ["scim"],
   "apps/sim/app/api/organizations/[id]/scim/route.ts": ["scim"],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/icon/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/on/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/route.ts": ["sim-search"],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/search/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/search/try/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/tools/refresh/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/[sourceId]/tools/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/inspect/route.ts": ["sim-search"],
+  "apps/sim/app/api/organizations/[id]/search/custom-sources/route.ts": ["sim-search"],
   "apps/sim/app/api/organizations/[id]/search/history/route.ts": ["sim-search"],
   "apps/sim/app/api/organizations/[id]/search/opens/route.ts": ["sim-search"],
   "apps/sim/app/api/organizations/[id]/usage/activity/breakdown/route.ts": ["organization-usage"],
@@ -62,6 +84,43 @@
   "apps/sim/app/api/v2/audit-logs/format.ts": ["audit-logs"],
   "apps/sim/app/api/v2/audit-logs/route.ts": ["audit-logs"],
   "apps/sim/app/api/v2/organizations/[organizationId]/assistant/route.ts": ["sim-search"],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/disable/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/enable/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/setup/try/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/call/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/describe/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/refresh/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/custom-sources/[sourceId]/tools/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/custom-sources/inspect/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/custom-sources/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/integrations/[connectorType]/route.ts": [
+    "sim-search"
+  ],
+  "apps/sim/app/api/v2/organizations/[organizationId]/search/integrations/route.ts": ["sim-search"],
   "apps/sim/app/api/v2/organizations/[organizationId]/search/route.ts": ["sim-search"],
   "apps/sim/app/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions/imports/[importId]/complete/route.ts": [
     "sim-search"
@@ -144,6 +203,9 @@
   "apps/sim/app/o/[organizationId]/settings/components/integrations/slack-account-setup.tsx": [
     "credential-groups"
   ],
+  "apps/sim/app/o/[organizationId]/settings/integrations/custom/[sourceId]/page.tsx": [
+    "sim-search"
+  ],
   "apps/sim/app/o/[organizationId]/settings/integrations/providers/[connectorType]/provider-detail.tsx": [
     "sim-search"
   ],
@@ -178,6 +240,7 @@
   "apps/sim/components/settings/organization-security.tsx": ["session-policy (on demand)"],
   "apps/sim/lib/api/contracts/data-drains.ts": ["data-drains"],
   "apps/sim/lib/api/contracts/scim.ts": ["scim"],
+  "apps/sim/lib/api/contracts/v2/openapi/custom-search-sources.ts": ["sim-search"],
   "apps/sim/lib/api/contracts/v2/openapi/files-audit.ts": ["audit-logs"],
   "apps/sim/lib/api/contracts/v2/openapi/organization-usage.ts": ["organization-usage"],
   "apps/sim/lib/billing/core/organization-adoption.ts": ["sim-search"],
@@ -212,6 +275,7 @@
   "apps/sim/lib/organizations/member-activity/backfill.ts": ["sim-search"],
   "apps/sim/lib/people/application/use-cases.ts": ["scim (on demand)"],
   "apps/sim/lib/people/sync/runner.ts": ["scim (on demand)"],
+  "apps/sim/lib/uploads/upload-session/application.ts": ["sim-search (on demand)"],
   "apps/sim/lib/workspace-forking/application/authorized-fork-use-case.ts": [
     "workspace-forking (on demand)"
   ]
