@@ -67,6 +67,31 @@ describe('toast-error-helper', () => {
   })
 })
 
+describe('toast-title-only', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('flags an info or success toast that carries a description', () => {
+    const source = [
+      "toast.info('Export cut short', { description: 'Narrow the date range' })",
+      "toast.success('Continuing on Pro', {",
+      '  duration: 5000,',
+      "  description: 'The first charge is on Jan 5',",
+      '})',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'toast-title-only')).toEqual([1, 2])
+  })
+
+  it('leaves warning and error descriptions and title-only toasts alone', () => {
+    const source = [
+      "toast.warning('Export cut short', { description: 'Narrow the date range' })",
+      'toast.error("Couldn\'t export", { description: detail })',
+      "toast.success('Link copied', { duration: 2000 })",
+      "toast.info('Draft changed; send again')",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'toast-title-only')).toEqual([])
+  })
+})
+
 describe('ui-copy', () => {
   const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
 

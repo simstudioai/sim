@@ -34,3 +34,6 @@ export const skillSearchUrlKeys = {
   shallow: true,
   clearOnDefault: true,
 } as const
+
+/** The search field's placeholder, shared by the page and its loading chrome. */
+export const SKILLS_SEARCH_PLACEHOLDER = 'Search skills…'

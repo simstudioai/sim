@@ -104,9 +104,9 @@ export function useSponsorshipActions(
             void setSetupSessionId(null, { history: 'replace', scroll: false })
             const next = data.sponsorship
             if (!next) return
-            toast.success(`Continuing on ${next.planName}`, {
-              description: `The first charge is on ${formatSponsorshipDate(next.endsAt, 'short')}.`,
-            })
+            toast.success(
+              `Continuing on ${next.planName} from ${formatSponsorshipDate(next.endsAt, 'short')}`
+            )
           },
           onError: (error) => {
             logger.error('Failed to confirm sponsorship continuation', { error })

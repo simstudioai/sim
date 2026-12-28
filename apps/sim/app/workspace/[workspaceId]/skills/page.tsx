@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
-import { Skills, SkillsFallback } from '@/app/workspace/[workspaceId]/skills/skills'
+import SkillsLoading from '@/app/workspace/[workspaceId]/skills/loading'
+import { Skills } from '@/app/workspace/[workspaceId]/skills/skills'
 
 export const metadata: Metadata = {
   title: 'Skills',
@@ -8,14 +9,12 @@ export const metadata: Metadata = {
 
 /**
  * Skills page entry. `Skills` reads URL query params via nuqs (which uses
- * `useSearchParams` internally), so it must sit under a Suspense boundary. The
- * fallback renders the real page chrome so a suspend never shows a blank frame.
+ * `useSearchParams` internally), so it must sit under a Suspense boundary whose
+ * fallback is the route's loading chrome, so a suspend never shows a blank frame.
  */
-export default async function SkillsPage({ params }: { params: Promise<{ workspaceId: string }> }) {
-  const { workspaceId } = await params
-
+export default function SkillsPage() {
   return (
-    <Suspense fallback={<SkillsFallback workspaceId={workspaceId} />}>
+    <Suspense fallback={<SkillsLoading />}>
       <Skills />
     </Suspense>
   )

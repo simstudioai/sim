@@ -22,6 +22,9 @@
  *   `getUserFacingErrorMessage(error, '')` (what `toastError` does) or a caught error's raw
  *   `error.message` (transport text `toastError` filters out). `lib/api/client/error-toast.ts` is
  *   the helper and is exempt. Covers all of `apps/sim`, hooks included.
+ * - `toast-title-only` (`sim-ui-copy.md` "Toast"): `toast.info(…)` or `toast.success(…)` whose
+ *   options carry a `description`. Only an error or warning toast has a second line, for the
+ *   failure detail or what to do next; a partial failure is a `toast.warning`. Every non-test file.
  * - `ascii-ellipsis` (`.claude/rules/sim-ui-copy.md`): a string, template or JSX text literal in an
  *   `apps/sim` UI module (`app/` outside `app/api/`, `components/`, `ee/` outside a feature's server
  *   folders) writes three dots where the copy means `…`: dots that trail a word (`Loading...`) or
@@ -62,6 +65,8 @@ const FIXES = {
     'Reword the copy the detail line quotes as .claude/rules/sim-ui-copy.md says ("By kind of copy" and "Wording").',
   'toast-error-helper':
     'Call `toastError(title, error)` from `@/lib/api/client/error-toast`; it already puts `getUserFacingErrorMessage(error, \'\')` in the description (.claude/rules/sim-ui-copy.md "Toast").',
+  'toast-title-only':
+    'Fold the description into a title-only line, or raise a partial failure as `toast.warning` with its detail (.claude/rules/sim-ui-copy.md "Toast").',
   'ascii-ellipsis':
     'Write the ellipsis character `…` in UI copy, never three dots (.claude/rules/sim-ui-copy.md).',
   'locale-format':
@@ -178,6 +183,41 @@ function findHandRolledErrorToasts(file: string, program: Node): Violation[] {
           detail: 'toast.error',
         })
       }
+    }
+  })
+  return violations
+}
+
+/** Toast kinds that are title-only: only an error or warning toast carries a description. */
+const TITLE_ONLY_TOASTS = new Set(['info', 'success'])
+
+function findDescribedPlainToasts(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    if (node.type !== 'CallExpression') return
+    const callee = node.callee as Node
+    if (
+      callee.type !== 'MemberExpression' ||
+      callee.computed ||
+      (callee.object as Node).type !== 'Identifier' ||
+      (callee.object as Node).name !== 'toast' ||
+      !TITLE_ONLY_TOASTS.has((callee.property as Node).name as string)
+    ) {
+      return
+    }
+    const options = unwrap((node.arguments as Node[])[1])
+    if (options?.type !== 'ObjectExpression') return
+    const described = (options.properties as Node[]).some(
+      (property) =>
+        property.type === 'ObjectProperty' && propertyKeyName(property) === 'description'
+    )
+    if (described) {
+      violations.push({
+        rule: 'toast-title-only',
+        file,
+        line: lineOf(node),
+        detail: `toast.${(callee.property as Node).name as string}`,
+      })
     }
   })
   return violations
@@ -401,6 +441,10 @@ const CHECKS: Array<Check<CopyRule>> = [
       f.path !== ERROR_TOAST_HELPER &&
       /getUserFacingErrorMessage|\.message\b/.test(f.source),
     find: (f, program) => findHandRolledErrorToasts(f.path, program),
+  },
+  {
+    wants: (f) => !f.test && /\btoast\.(?:info|success)\(/.test(f.source),
+    find: (f, program) => findDescribedPlainToasts(f.path, program),
   },
   {
     wants: (f) => f.ui && f.source.includes('...'),

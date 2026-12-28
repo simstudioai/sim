@@ -457,6 +457,10 @@
       "modules": 8,
       "gateways": {}
     },
+    "app/workspace/[workspaceId]/skills/loading.tsx": {
+      "modules": 28,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/skills/new/page.tsx": {
       "modules": 1657,
       "gateways": {
@@ -471,10 +475,11 @@
       }
     },
     "app/workspace/[workspaceId]/skills/page.tsx": {
-      "modules": 185,
+      "modules": 180,
       "gateways": {
-        "apps/sim/app/workspace/[workspaceId]/skills/skills.tsx": 173,
-        "apps/sim/hooks/queries/skills.ts": 117
+        "apps/sim/app/workspace/[workspaceId]/skills/skills.tsx": 151,
+        "apps/sim/hooks/queries/skills.ts": 136,
+        "apps/sim/lib/api/contracts/index.ts": 130
       }
     },
     "app/workspace/[workspaceId]/tables/[tableId]/error.tsx": {

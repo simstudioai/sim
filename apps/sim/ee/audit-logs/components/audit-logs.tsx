@@ -419,7 +419,7 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
         return
       }
       if (response.headers.get('X-Export-Truncated') === '1') {
-        toast.info('Export cut short', {
+        toast.warning('Export cut short', {
           description: 'Narrow the date range to get everything',
         })
       }

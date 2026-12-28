@@ -8,41 +8,19 @@ import { useQueryState } from 'nuqs'
 import { AgentSkillsIcon } from '@/components/icons'
 import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
 import { readableData } from '@/lib/api/client/errors'
-import {
-  IntegrationTabs,
-  IntegrationTabsHeader,
-} from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
-import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback'
+import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   skillIdParam,
   skillIdUrlKeys,
+  SKILLS_SEARCH_PLACEHOLDER,
   skillSearchParam,
   skillSearchUrlKeys,
 } from '@/app/workspace/[workspaceId]/skills/search-params'
 import { useSkills } from '@/hooks/queries/skills'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
-
-const SKILLS_SEARCH_PLACEHOLDER = 'Search skills…'
-
-interface SkillsFallbackProps {
-  workspaceId: string
-}
-
-/** The Skills page's chrome while its URL state suspends: the tab header, search and New skill. */
-export function SkillsFallback({ workspaceId }: SkillsFallbackProps) {
-  return (
-    <ResourceChromeFallback
-      title='Integrations'
-      tabs={<IntegrationTabs active='skills' workspaceId={workspaceId} />}
-      searchPlaceholder={SKILLS_SEARCH_PLACEHOLDER}
-      actions={[{ label: 'New skill', icon: Plus }]}
-      loadingLabel='Loading skills…'
-    />
-  )
-}
 
 export function Skills() {
   const params = useParams()

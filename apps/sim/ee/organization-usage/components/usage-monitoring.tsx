@@ -190,7 +190,7 @@ export function UsageMonitoring({
         return
       }
       if (response.headers.get('X-Export-Truncated') === '1') {
-        toast.info('Export cut short', {
+        toast.warning('Export cut short', {
           description: isAdoption
             ? 'It includes the most active members'
             : 'Narrow the date range to get everything',
