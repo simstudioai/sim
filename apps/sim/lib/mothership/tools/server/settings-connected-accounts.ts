@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import {
-  createCredentialGroupMcpConnectorBodySchema,
   managedMcpConnectorIdSchema,
+  settingsMcpProviderBodySchema,
   updateCredentialGroupBodySchema,
 } from '@/lib/api/contracts/credential-groups'
 import {
@@ -163,10 +163,7 @@ export const connectedAccountSettingsActions = {
   ),
   add_mcp_provider: settingsOperation(
     'write',
-    z.union([
-      createCredentialGroupMcpConnectorBodySchema.options[0],
-      createCredentialGroupMcpConnectorBodySchema.options[1],
-    ]),
+    settingsMcpProviderBodySchema,
     async (context, input) => ({
       mcpServer: (
         await addOrganizationAccountMcpProvider.execute({

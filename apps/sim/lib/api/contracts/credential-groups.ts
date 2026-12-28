@@ -349,10 +349,15 @@ export const updateCredentialGroupBodySchema = z
     }
   })
 
-export const createCredentialGroupMcpConnectorBodySchema = z.discriminatedUnion('connectorId', [
+/** Providers the Settings tool can add without collecting setup fields or credentials. */
+export const settingsMcpProviderBodySchema = z.union([
   z.object({ connectorId: z.literal('atomicmail') }).strict(),
   z.object({ connectorId: z.literal('fireflies') }).strict(),
   z.object({ connectorId: z.literal('granola') }).strict(),
+])
+
+export const createCredentialGroupMcpConnectorBodySchema = z.discriminatedUnion('connectorId', [
+  ...settingsMcpProviderBodySchema.options,
   z
     .object({
       connectorId: z.literal('hex'),

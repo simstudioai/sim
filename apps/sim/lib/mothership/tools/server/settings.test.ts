@@ -18,6 +18,7 @@ vi.mock('@/lib/mothership/application/settings-context', () => ({
 }))
 
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { addOrganizationAccountMcpProvider } from '@/lib/credential-groups/application/organization-account-management'
 import { startOrganizationAccountConnection } from '@/lib/credential-groups/application/organization-accounts'
 import { settingsServerTool } from '@/lib/mothership/tools/server/settings'
 import { readOrganizationRoster } from '@/lib/organizations/application/member-roster'
@@ -330,6 +331,43 @@ describe('settings tool dispatch', () => {
       })
     ).rejects.toThrow()
   })
+
+  it.each(['granola', 'fireflies', 'atomicmail'] as const)(
+    'dispatches %s through connected accounts without allowing an endpoint override',
+    async (connectorId) => {
+      vi.spyOn(addOrganizationAccountMcpProvider, 'execute').mockImplementation(
+        async ({ input }) => ({
+          credentialGroupId: 'group',
+          description: 'Added provider',
+          mcpServer: {
+            id: 'server',
+            name: input.connectorId,
+            managedConnectorId: input.connectorId,
+            description: null,
+            authType: 'oauth',
+            enabled: true,
+          },
+          retiredMcpConnectionIds: [],
+          resetMcpServerIds: [],
+        })
+      )
+      const request = {
+        scope: 'organization',
+        section: 'connected-accounts',
+        action: 'execute',
+        operation: 'add_mcp_provider',
+      } as const
+      await expect(
+        settingsServerTool.execute({ ...request, input: { connectorId } })
+      ).resolves.toMatchObject({
+        result: { mcpServer: { managedConnectorId: connectorId } },
+      })
+      const input = { connectorId, url: 'https://other.example.com/mcp' }
+      await expect(settingsServerTool.execute({ ...request, input })).rejects.toMatchObject({
+        code: 'validation',
+      })
+    }
+  )
 
   it('returns the existing organization account authorization link as a user setup step', async () => {
     const connect = vi.spyOn(startOrganizationAccountConnection, 'execute').mockResolvedValue({
