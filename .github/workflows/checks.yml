@@ -238,7 +238,9 @@ jobs:
         name: Checkout code (mirror)
         if: (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
-      # Time limit and second attempt: see the changes job.
+      # Time limit and second attempt: see the changes job. Most of this step is the fetch of a
+      # commit GitHub has not served before (merge queue and dispatched runs); Blacksmith's
+      # Colocated Git proxy org setting (Settings > Caching) serves it from next to the runners.
       - &checkout-plain
         name: Checkout code
         id: checkout
