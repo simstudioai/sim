@@ -37,7 +37,10 @@ export function SecretsManager() {
   })
   const byKey = new Map(credentials.map((credential) => [credential.envKey, credential]))
   const rowAccess = new Map<string, SecretRowAccess>()
-  for (const key of Object.keys(workspace.data?.workspace ?? {})) {
+  for (const key of [
+    ...Object.keys(workspace.data?.workspace ?? {}),
+    ...(workspace.data?.unsetWorkspace ?? []),
+  ]) {
     const credential = byKey.get(key)
     rowAccess.set(key, {
       canEdit: isAdmin || credential?.role === 'admin',
@@ -53,6 +56,7 @@ export function SecretsManager() {
       sectionLabel='Workspace'
       workspaceId={workspaceId}
       variables={workspace.data?.workspace}
+      unsetNames={workspace.data?.unsetWorkspace}
       canCreate={canCreate}
       rowAccess={rowAccess}
       personal={{
@@ -65,10 +69,12 @@ export function SecretsManager() {
           }
         },
       }}
-      save={async ({ upsert, remove }) => {
+      save={async ({ upsert, remove }, expectUnset, onUpserted) => {
         try {
-          if (Object.keys(upsert).length)
-            await upsertWorkspace.mutateAsync({ workspaceId, variables: upsert })
+          if (Object.keys(upsert).length) {
+            await upsertWorkspace.mutateAsync({ workspaceId, variables: upsert, expectUnset })
+            onUpserted()
+          }
           if (remove.length) await removeWorkspace.mutateAsync({ workspaceId, keys: remove })
         } finally {
           void queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() })

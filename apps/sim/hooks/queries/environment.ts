@@ -1,10 +1,12 @@
 import { createLogger } from '@sim/logger'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   removeWorkspaceEnvironmentContract,
   savePersonalEnvironmentContract,
   upsertWorkspaceEnvironmentContract,
+  workspaceEnvironmentConflictSchema,
 } from '@/lib/api/contracts/environment'
 import type { ContractBodyInput } from '@/lib/api/contracts/types'
 import type { WorkspaceEnvironmentData } from '@/lib/environment/api'
@@ -110,10 +112,14 @@ export function useUpsertWorkspaceEnvironment() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ workspaceId, variables }: UpsertWorkspaceEnvironmentParams) => {
+    mutationFn: async ({
+      workspaceId,
+      variables,
+      expectUnset,
+    }: UpsertWorkspaceEnvironmentParams) => {
       const data = await requestJson(upsertWorkspaceEnvironmentContract, {
         params: { id: workspaceId },
-        body: { variables },
+        body: { variables, expectUnset },
       })
       logger.info(`Upserted workspace environment variables for workspace: ${workspaceId}`)
       return data
@@ -126,6 +132,12 @@ export function useUpsertWorkspaceEnvironment() {
         invalidateSelectorQueries(queryClient),
       ]),
   })
+}
+
+/** The `expectUnset` names a workspace save was refused for; empty for any other failure. */
+export function getAlreadySetNames(error: unknown): string[] {
+  if (!isApiClientError(error)) return []
+  return workspaceEnvironmentConflictSchema.safeParse(error.body).data?.alreadySet ?? []
 }
 
 /**

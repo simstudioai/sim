@@ -3,7 +3,7 @@ import { credential, environment, workspaceEnvironment } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { encryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { lockCredentialForAdminWrite } from '@/lib/credentials/access'
 import { lockPersonalEnvMap, lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
 import {
@@ -260,6 +260,25 @@ export async function deleteWorkspaceSecret(params: {
 }
 
 /**
+ * The `expectUnset` names that already store a different value than the one being saved. The same
+ * value means a retry of a save that landed without the caller hearing back, which replaces nothing.
+ */
+async function getAlreadySetKeys(
+  existing: Record<string, string>,
+  variables: Record<string, string>,
+  expectUnset: readonly string[] = []
+): Promise<string[]> {
+  const expected = new Set(expectUnset)
+  const alreadySet: string[] = []
+  for (const [key, value] of Object.entries(variables)) {
+    if (!expected.has(key) || !Object.hasOwn(existing, key)) continue
+    const stored = await decryptSecret(existing[key]).catch(() => null)
+    if (stored?.decrypted !== value) alreadySet.push(key)
+  }
+  return alreadySet
+}
+
+/**
  * Stores several workspace secrets at once: the values merge into the workspace's map, each new
  * key gets its credential row and each overwritten one its rotation (a legacy key with no record
  * gets one, an existing record its new `updatedAt`), all in one transaction under the map lock,
@@ -267,13 +286,16 @@ export async function deleteWorkspaceSecret(params: {
  *
  * The caller has already checked the keys against what it read; the lock-held recheck returns the
  * keys `userId` may not write when a concurrent change made any unwritable, and writes nothing.
+ * It also writes nothing, and returns the names, when any in `expectUnset` already has a different
+ * value.
  */
 export async function setWorkspaceSecrets(params: {
   workspaceId: string
   variables: Record<string, string>
+  expectUnset?: readonly string[]
   userId: string
-}): Promise<{ unwritable: string[] } | { totalKeys: number }> {
-  const { workspaceId, variables, userId } = params
+}): Promise<{ unwritable: string[] } | { alreadySet: string[] } | { totalKeys: number }> {
+  const { workspaceId, variables, expectUnset, userId } = params
   const encryptedIncoming = Object.fromEntries(
     await Promise.all(
       Object.entries(variables).map(async ([key, value]) => {
@@ -298,6 +320,9 @@ export async function setWorkspaceSecrets(params: {
       .where(eq(workspaceEnvironment.workspaceId, workspaceId))
       .limit(1)
     const existing = (existingRow?.variables as Record<string, string> | null) ?? {}
+    const alreadySet = await getAlreadySetKeys(existing, variables, expectUnset)
+    if (alreadySet.length > 0) return { alreadySet }
+
     const merged = { ...existing, ...encryptedIncoming }
     const names = Object.keys(variables)
     const rotatedKeys = names.filter((key) => Object.hasOwn(existing, key))

@@ -7,6 +7,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useSession } from '@/lib/auth/client'
 import type { WorkspaceCredential } from '@/hooks/queries/credentials'
 import {
+  getAlreadySetNames,
   usePersonalEnvironment,
   useSavePersonalEnvironment,
   useUpsertWorkspaceEnvironment,
@@ -36,6 +37,8 @@ interface UseSecretValueParams {
  *   `isConflicted` (read-only), since editing it would have no runtime effect.
  * - The draft seeds from the resolved value but preserves unsaved edits when the
  *   value changes upstream (e.g. a concurrent save by another admin).
+ * - A workspace save typed while the page showed no value is refused if the name
+ *   has one by now; saving again after that refusal replaces it.
  */
 export function useSecretValue({ workspaceId, credential }: UseSecretValueParams) {
   const { data: session } = useSession()
@@ -67,6 +70,15 @@ export function useSecretValue({ workspaceId, credential }: UseSecretValueParams
   }
 
   const isDirty = draft !== currentValue
+
+  /**
+   * Whether the page showed no value when editing began: it follows the loaded environment only
+   * while the draft is clean, so a refresh in between can't hide a value saved since.
+   */
+  const isUnset = !Object.hasOwn(workspaceEnvData?.workspace ?? {}, envKey)
+  const [expectsUnset, setExpectsUnset] = useState(isUnset)
+  if (!isDirty && expectsUnset !== isUnset) setExpectsUnset(isUnset)
+
   const isSaving = savePersonal.isPending || upsertWorkspace.isPending
 
   const save = useCallback(async (): Promise<boolean> => {
@@ -87,10 +99,16 @@ export function useSecretValue({ workspaceId, credential }: UseSecretValueParams
         merged[envKey] = draft
         await savePersonal.mutateAsync({ variables: merged })
       } else {
-        await upsertWorkspace.mutateAsync({ workspaceId, variables: { [envKey]: draft } })
+        await upsertWorkspace.mutateAsync({
+          workspaceId,
+          variables: { [envKey]: draft },
+          expectUnset: expectsUnset ? [envKey] : [],
+        })
+        setExpectsUnset(false)
       }
       return true
     } catch (error) {
+      if (getAlreadySetNames(error).length > 0) setExpectsUnset(false)
       toast.error("Couldn't save value", {
         description: getErrorMessage(error, 'Try again in a moment.'),
       })
@@ -104,6 +122,7 @@ export function useSecretValue({ workspaceId, credential }: UseSecretValueParams
     isDirty,
     isSaving,
     isPersonal,
+    expectsUnset,
     envKey,
     draft,
     workspaceId,
