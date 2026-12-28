@@ -2,6 +2,7 @@ import {
   AffinityIcon,
   AgentMailIcon,
   AgentPhoneIcon,
+  HumanlessIcon,
   AhrefsIcon,
   AirtableIcon,
   AlgoliaIcon,
@@ -2488,6 +2489,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'agentphone',
+  },
+  humanless: {
+    name: 'Humanless',
+    icon: HumanlessIcon,
+    services: {
+      humanless: {
+        name: 'Humanless',
+        description:
+          'Create and inspect test email inboxes.',
+        providerId: 'humanless',
+        serviceAccountProviderId: 'humanless-service-account',
+        icon: HumanlessIcon,
+        baseProviderIcon: HumanlessIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'humanless',
   },
   ahrefs: {
     name: 'Ahrefs',

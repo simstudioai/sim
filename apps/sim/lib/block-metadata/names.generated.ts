@@ -138,6 +138,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   hubspot: 'HubSpot',
   huggingface_v2: 'Hugging Face',
   human_in_the_loop_v2: 'Human',
+  humanless: 'Humanless',
   hunter: 'Hunter.io',
   iam_v2: 'AWS IAM',
   icypeas: 'Icypeas',

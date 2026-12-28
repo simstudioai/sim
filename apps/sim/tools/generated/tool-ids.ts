@@ -5836,6 +5836,10 @@ const toolIds: string[] = JSON.parse(
 ,\
 "huggingface_chat"\
 ,\
+"humanless_create_inbox"\
+,\
+"humanless_get_inbox"\
+,\
 "hunter_companies_find"\
 ,\
 "hunter_discover"\

@@ -180,6 +180,15 @@ export function AgentMailIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+export function HumanlessIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox='0 0 32 32' fill='none' xmlns='http://www.w3.org/2000/svg'>
+      <rect width='32' height='32' rx='8' fill='#f7f8f8' />
+      <path d='M11 10v12M21 10v12M11 16h10' stroke='#08090a' strokeWidth='2.6' strokeLinecap='round' />
+    </svg>
+  )
+}
+
 export function AgentPhoneIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...props} viewBox='0 0 236 240' fill='none' xmlns='http://www.w3.org/2000/svg'>

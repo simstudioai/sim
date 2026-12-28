@@ -1,0 +1,79 @@
+---
+title: Humanless
+description: Check agent identities or create a temporary inbox
+integration:
+  type: "humanless"
+  color: "#F7F8F8"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Humanless](https://usehumanless.com/) manages identities for agents working with authorized accounts.
+
+## Connect an account
+
+Create an API key in the [Humanless dashboard](https://app.usehumanless.com/?via=sim). Save it under **Humanless Account**. The key needs read access to validate the connection and create access to provision an inbox.
+
+## Check an identity before a scheduled job
+
+For a daily portal export, pass the assigned identity UUID to **Get Identity Status**. Stop if the identity has expired, is deleted or is paused. Check the required channel (email, SMS or TOTP) before dispatching the job. A TOTP channel alone does not establish enrollment at the portal. If owner approval is required, plan a human review step. A null approval flag means the policy is unknown.
+
+For a new signup test, use **Create Inbox** once. This creates an email-only identity for one hour and uses plan allowance or prepaid credits. The status operation reads no messages and returns no authenticator seeds.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Check email, SMS and TOTP channels, expiry, pause status and owner approval before an agent runs. Create a temporary email identity for a new task.
+
+## Actions
+
+### Humanless Create Inbox
+
+Create a one-hour email inbox for a staging test. Uses plan allowance or prepaid credits.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `identityId` | string | Inbox UUID |
+| `email` | string | Email address for the test |
+| `expiresAt` | string | Expiration time in ISO 8601 format |
+
+</ReferenceDetails>
+
+### Humanless Get Identity Status
+
+Check identity status, channels, expiry and approval policy before an agent task.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `identityId` | string | Yes | Humanless identity UUID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `hasEmail` | boolean | Email channel enabled |
+| `hasSms` | boolean | SMS channel enabled |
+| `hasTotp` | boolean | TOTP channel enabled |
+| `paused` | boolean | Identity reported as paused |
+| `requiresApproval` | boolean | Owner approval required for incoming codes, or null if unknown |
+| `status` | string | Identity status \(active, expired, or deleted\) |
+| `expiresAt` | string | Expiration time, or null for a persistent identity |
+
+</ReferenceDetails>
+
+
