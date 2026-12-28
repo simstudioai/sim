@@ -179,7 +179,7 @@ export const WorkflowControls = memo(function WorkflowControls({
         </>
       )}
 
-      <div aria-hidden className='mx-1 h-5 w-px bg-[var(--border)]' />
+      {(!isMobile || canEdit) && <div aria-hidden className='mx-1 h-5 w-px bg-[var(--border)]' />}
       <ToolbarButton
         label='Fit to view'
         icon={SelectAll}

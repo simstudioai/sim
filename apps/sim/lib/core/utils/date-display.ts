@@ -10,6 +10,7 @@
  */
 
 import { formatDay } from '@sim/utils/formatting'
+import { LRUCache } from 'lru-cache'
 
 const MONTHS = [
   'Jan',
@@ -42,13 +43,32 @@ export function formatDateShort(dateStr: string): string {
   return dateLabel
 }
 
-const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
+const ZONED_PATTERNS = {
+  time: { hour: 'numeric', minute: '2-digit' },
+  hour: { hour: 'numeric' },
+  day: { month: 'short', day: 'numeric' },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>
+
+const zonedFormats = new LRUCache<string, Intl.DateTimeFormat>({ max: 500 })
+
+/**
+ * The formatter for `pattern` in an IANA `timeZone`, built once per zone: building one is slow,
+ * and a calendar formats every hour mark on each render.
+ */
+function zonedFormat(pattern: keyof typeof ZONED_PATTERNS, timeZone: string): Intl.DateTimeFormat {
+  const key = `${pattern}:${timeZone}`
+  const cached = zonedFormats.get(key)
+  if (cached !== undefined) return cached
+  const format = new Intl.DateTimeFormat('en-US', { timeZone, ...ZONED_PATTERNS[pattern] })
+  zonedFormats.set(key, format)
+  return format
+}
+
+const timeFormat = new Intl.DateTimeFormat('en-US', ZONED_PATTERNS.time)
 
 /** `6:00 PM`, in the viewer's zone or the given IANA `timeZone` (a calendar's own). */
 export function formatTime(value: Date | string | number, timeZone?: string): string {
-  const format = timeZone
-    ? new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' })
-    : timeFormat
+  const format = timeZone ? zonedFormat('time', timeZone) : timeFormat
   return format.format(new Date(value))
 }
 
@@ -63,13 +83,11 @@ export function formatPreciseTime(value: Date | string | number): string {
   return preciseTimeFormat.format(new Date(value))
 }
 
-const hourFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric' })
+const hourFormat = new Intl.DateTimeFormat('en-US', ZONED_PATTERNS.hour)
 
 /** `6 AM`: an hour mark on a schedule rail, in the viewer's zone or the given `timeZone`. */
 export function formatHour(value: Date | string | number, timeZone?: string): string {
-  const format = timeZone
-    ? new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric' })
-    : hourFormat
+  const format = timeZone ? zonedFormat('hour', timeZone) : hourFormat
   return format.format(new Date(value))
 }
 
@@ -114,11 +132,7 @@ export function formatMonth(date: string): string {
  * `timeZone` (a schedule's own), both read in that zone and the year is left out.
  */
 export function formatDayTime(iso: Date | string | number, timeZone?: string): string {
-  const day = timeZone
-    ? new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric' }).format(
-        new Date(iso)
-      )
-    : formatDay(iso)
+  const day = timeZone ? zonedFormat('day', timeZone).format(new Date(iso)) : formatDay(iso)
   return `${day} ${formatTime(iso, timeZone)}`
 }
 

@@ -137,37 +137,35 @@ const FallbackRow = memo(function FallbackRow({
       <div className='flex items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2.5 py-1.25'>
         <span className='text-sm text-[var(--text-muted)]'>{ordinalChoiceLabel(index)}</span>
         {!actionsHidden && (
-          <div className='flex shrink-0 items-center gap-2'>
-            <CardRowActions
-              blockedReason={actionsBlockedReason}
-              actions={[
-                ...(canMove
-                  ? [
-                      {
-                        label: 'Move up',
-                        icon: ChevronUp,
-                        onClick: () => onMove(row.id, -1),
-                        disabled: index === 0,
-                        disabledReason: 'Already first',
-                      },
-                      {
-                        label: 'Move down',
-                        icon: ChevronDown,
-                        onClick: () => onMove(row.id, 1),
-                        disabled: isLast,
-                        disabledReason: 'Already last',
-                      },
-                    ]
-                  : []),
-                {
-                  label: 'Delete fallback model',
-                  icon: Trash,
-                  onClick: () => onRemove(row.id),
-                  destructive: true,
-                },
-              ]}
-            />
-          </div>
+          <CardRowActions
+            blockedReason={actionsBlockedReason}
+            actions={[
+              ...(canMove
+                ? [
+                    {
+                      label: 'Move up',
+                      icon: ChevronUp,
+                      onClick: () => onMove(row.id, -1),
+                      disabled: index === 0,
+                      disabledReason: 'Already first',
+                    },
+                    {
+                      label: 'Move down',
+                      icon: ChevronDown,
+                      onClick: () => onMove(row.id, 1),
+                      disabled: isLast,
+                      disabledReason: 'Already last',
+                    },
+                  ]
+                : []),
+              {
+                label: 'Delete fallback model',
+                icon: Trash,
+                onClick: () => onRemove(row.id),
+                destructive: true,
+              },
+            ]}
+          />
         )}
       </div>
 

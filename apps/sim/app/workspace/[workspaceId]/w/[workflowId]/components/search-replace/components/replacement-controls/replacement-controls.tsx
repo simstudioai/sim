@@ -1,6 +1,7 @@
 'use client'
 
 import { Chip, Combobox, Input } from '@sim/emcn'
+import { countLabel } from '@/lib/core/utils/count-label'
 import type { WorkflowSearchReplacementOption } from '@/lib/workflows/search-replace/types'
 
 interface ReplacementControlsProps {
@@ -12,8 +13,10 @@ interface ReplacementControlsProps {
   /** Why the replace buttons are disabled, when a temporary state does it. */
   disabledReason?: string
   isApplying?: boolean
-  canReplaceActive: boolean
-  canReplaceAll: boolean
+  /** Why Replace can't run on the current match; unset when it can. */
+  replaceActiveBlockedReason?: string
+  /** Why Replace all can't run; unset when it can. */
+  replaceAllBlockedReason?: string
   onReplacementChange: (replacement: string) => void
   /** Hears what is typed in the resource picker, which file options are searched by. */
   onReplacementSearchChange: (query: string) => void
@@ -29,8 +32,8 @@ export function ReplacementControls({
   disabled,
   disabledReason,
   isApplying,
-  canReplaceActive,
-  canReplaceAll,
+  replaceActiveBlockedReason,
+  replaceAllBlockedReason,
   onReplacementChange,
   onReplacementSearchChange,
   onReplaceActive,
@@ -64,14 +67,14 @@ export function ReplacementControls({
 
       <div className='flex items-center justify-between gap-2 max-md:flex-wrap'>
         <span className='text-caption text-[var(--text-muted)]'>
-          {eligibleCount} replaceable match{eligibleCount === 1 ? '' : 'es'}
+          {countLabel(eligibleCount, 'replaceable match', 'replaceable matches')}
         </span>
         <div className='flex shrink-0 gap-1.5 max-md:ml-auto'>
           <Chip
             size='md'
             className='max-md:pointer-coarse:min-h-11'
-            disabled={disabled || isApplying || !canReplaceActive}
-            disabledReason={disabled ? disabledReason : undefined}
+            disabled={disabled || isApplying || Boolean(replaceActiveBlockedReason)}
+            disabledReason={disabled ? disabledReason : replaceActiveBlockedReason}
             onClick={onReplaceActive}
           >
             Replace
@@ -79,8 +82,8 @@ export function ReplacementControls({
           <Chip
             className='max-md:pointer-coarse:min-h-11'
             variant='primary'
-            disabled={disabled || isApplying || !canReplaceAll}
-            disabledReason={disabled ? disabledReason : undefined}
+            disabled={disabled || isApplying || Boolean(replaceAllBlockedReason)}
+            disabledReason={disabled ? disabledReason : replaceAllBlockedReason}
             onClick={onReplaceAll}
           >
             {isApplying ? 'Replacing…' : 'Replace all'}

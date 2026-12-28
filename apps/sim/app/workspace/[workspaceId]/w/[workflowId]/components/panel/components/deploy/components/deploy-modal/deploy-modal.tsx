@@ -692,7 +692,6 @@ export function DeployModal({
             primaryAction={{
               label: 'New MCP server',
               onClick: () => setIsCreateMcpServerOpen(true),
-              disabled: !userPermissions.hasAdminRole,
             }}
           />
         )}

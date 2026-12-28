@@ -12,7 +12,7 @@ import {
   Tooltip,
   Trash,
 } from '@sim/emcn'
-import { CircleAlert, Download, Paperclip, X } from '@sim/emcn/icons'
+import { CircleAlert, Download, Upload, X } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { useShallow } from 'zustand/react/shallow'
@@ -1072,9 +1072,12 @@ export function Chat({ canEditWorkflow }: ChatProps) {
                 <Chip
                   shape='round'
                   iconOnly
-                  leftIcon={Paperclip}
-                  aria-label='Attach file'
+                  leftIcon={Upload}
+                  aria-label='Upload files'
                   disabled={!activeWorkflowId || isExecuting || chatFiles.length >= MAX_CHAT_FILES}
+                  disabledReason={
+                    chatFiles.length >= MAX_CHAT_FILES ? `Max ${MAX_CHAT_FILES} files` : undefined
+                  }
                   onClick={() => document.getElementById('floating-chat-file-input')?.click()}
                 />
 

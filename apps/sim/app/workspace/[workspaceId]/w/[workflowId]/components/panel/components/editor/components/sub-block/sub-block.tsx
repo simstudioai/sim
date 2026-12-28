@@ -91,7 +91,6 @@ interface SubBlockProps {
   disabled?: boolean
   /** Why `disabled` is set; defaults to the enclosing sub-block's reason (a tool's params). */
   disabledReason?: string
-  allowExpandInPreview?: boolean
   canonicalToggle?: {
     mode: 'basic' | 'advanced'
     disabled?: boolean
@@ -213,6 +212,7 @@ const textDefault = (
  * @param isPreview - Whether the sub-block renders a read-only preview
  * @param canonicalToggle - Metadata and handlers for the basic/advanced mode toggle
  * @param canonicalToggleIsDisabled - Whether the canonical toggle is disabled (includes dependsOn gating)
+ * @param canonicalToggleDisabledReason - Why the canonical toggle is disabled, shown on hover
  * @param copyValue - The webhook URL the copy button copies; omitted to hide the button
  * @param labelSuffix - Additional content rendered after the label text
  * @returns The label JSX element, or `null` for switch types or when no title is defined
@@ -228,6 +228,7 @@ const renderLabel = (
     onToggle?: () => void
   },
   canonicalToggleIsDisabled?: boolean,
+  canonicalToggleDisabledReason?: string,
   copyValue?: string,
   labelSuffix?: React.ReactNode,
   externalLink?: {
@@ -293,6 +294,7 @@ const renderLabel = (
             }
             onToggle={() => canonicalToggle.onToggle?.()}
             disabled={canonicalToggleDisabledResolved}
+            disabledReason={canonicalToggleDisabledReason}
           />
         )}
       </div>
@@ -337,7 +339,6 @@ const arePropsEqual = (prevProps: SubBlockProps, nextProps: SubBlockProps): bool
     valueEqual &&
     prevProps.disabled === nextProps.disabled &&
     prevProps.disabledReason === nextProps.disabledReason &&
-    prevProps.allowExpandInPreview === nextProps.allowExpandInPreview &&
     canonicalToggleEqual &&
     prevProps.labelSuffix === nextProps.labelSuffix &&
     prevProps.dependencyContext === nextProps.dependencyContext
@@ -353,7 +354,6 @@ const arePropsEqual = (prevProps: SubBlockProps, nextProps: SubBlockProps): bool
  * @param subBlockValues - Current values of all subblocks
  * @param disabled - Whether the input is disabled
  * @param disabledReason - Why it is disabled, shown on the card lists' row controls
- * @param allowExpandInPreview - Whether to allow expanding in preview mode
  * @param canonicalToggle - Metadata and handlers for the basic/advanced mode toggle
  * @param labelSuffix - Additional content rendered after the label text
  * @param dependencyContext - Sibling values for dependency resolution in non-preview contexts (e.g. tool-input)
@@ -365,7 +365,6 @@ function SubBlockComponent({
   subBlockValues,
   disabled = false,
   disabledReason: disabledReasonProp,
-  allowExpandInPreview,
   canonicalToggle,
   labelSuffix,
   dependencyContext,
@@ -620,8 +619,7 @@ function SubBlockComponent({
             subBlockId={config.id}
             isPreview={isPreview}
             previewValue={previewValue}
-            disabled={allowExpandInPreview ? false : isDisabled}
-            allowExpandInPreview={allowExpandInPreview}
+            disabled={isDisabled}
           />
         )
 
@@ -1065,6 +1063,7 @@ function SubBlockComponent({
         isPreview,
         canonicalToggle,
         Boolean(canonicalToggle?.disabled || disabled || isPreview),
+        disabled ? disabledReason : undefined,
         config.showCopyButton && (config.useWebhookUrl || config.providerWebhookUrl)
           ? (webhookManagement?.webhookUrl ?? '')
           : undefined,

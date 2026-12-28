@@ -908,52 +908,47 @@ export function ConditionInput({
                 {isRouterMode ? `Route ${index + 1}` : block.title}
               </span>
               {!rowEditing.hidden && (
-                <div className='flex items-center gap-2'>
-                  <CardRowActions
-                    blockedReason={rowEditing.blockedReason}
-                    actions={[
-                      {
-                        label: isRouterMode ? 'Add route' : 'Add condition',
-                        icon: Plus,
-                        onClick: () => addBlock(block.id),
-                        disabled: !isRouterMode && isElseConditionTitle(block.title),
-                        disabledReason: 'Else stays last',
-                      },
-                      {
-                        label: 'Move up',
-                        icon: ChevronUp,
-                        onClick: () => moveBlock(block.id, 'up'),
-                        disabled:
-                          index === 0 || (!isRouterMode && isElseConditionTitle(block.title)),
-                        disabledReason: index === 0 ? 'Already first' : 'Else stays last',
-                      },
-                      {
-                        label: 'Move down',
-                        icon: ChevronDown,
-                        onClick: () => moveBlock(block.id, 'down'),
-                        disabled:
-                          index === conditionalBlocks.length - 1 ||
-                          (!isRouterMode &&
-                            isElseConditionTitle(conditionalBlocks[index + 1]?.title)) ||
-                          (!isRouterMode && isElseConditionTitle(block.title)),
-                        disabledReason:
-                          index === conditionalBlocks.length - 1
-                            ? 'Already last'
-                            : 'Else stays last',
-                      },
-                      {
-                        label: isRouterMode ? 'Delete route' : 'Delete condition',
-                        icon: Trash,
-                        onClick: () => removeBlock(block.id),
-                        disabled: conditionalBlocks.length <= (isRouterMode ? 1 : 2),
-                        disabledReason: isRouterMode
-                          ? 'At least one route is required'
-                          : 'At least one condition is required',
-                        destructive: true,
-                      },
-                    ]}
-                  />
-                </div>
+                <CardRowActions
+                  blockedReason={rowEditing.blockedReason}
+                  actions={[
+                    {
+                      label: isRouterMode ? 'Add route' : 'Add condition',
+                      icon: Plus,
+                      onClick: () => addBlock(block.id),
+                      disabled: !isRouterMode && isElseConditionTitle(block.title),
+                      disabledReason: 'Else stays last',
+                    },
+                    {
+                      label: 'Move up',
+                      icon: ChevronUp,
+                      onClick: () => moveBlock(block.id, 'up'),
+                      disabled: index === 0 || (!isRouterMode && isElseConditionTitle(block.title)),
+                      disabledReason: index === 0 ? 'Already first' : 'Else stays last',
+                    },
+                    {
+                      label: 'Move down',
+                      icon: ChevronDown,
+                      onClick: () => moveBlock(block.id, 'down'),
+                      disabled:
+                        index === conditionalBlocks.length - 1 ||
+                        (!isRouterMode &&
+                          isElseConditionTitle(conditionalBlocks[index + 1]?.title)) ||
+                        (!isRouterMode && isElseConditionTitle(block.title)),
+                      disabledReason:
+                        index === conditionalBlocks.length - 1 ? 'Already last' : 'Else stays last',
+                    },
+                    {
+                      label: isRouterMode ? 'Delete route' : 'Delete condition',
+                      icon: Trash,
+                      onClick: () => removeBlock(block.id),
+                      disabled: conditionalBlocks.length <= (isRouterMode ? 1 : 2),
+                      disabledReason: isRouterMode
+                        ? 'At least one route is required'
+                        : 'At least one condition is required',
+                      destructive: true,
+                    },
+                  ]}
+                />
               )}
             </div>
             {/* Router mode: show description textarea with tag/env var support */}

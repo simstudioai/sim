@@ -393,22 +393,33 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
     controlTargetMatches,
     resourceOptions
   )
-  const hasReplacement = replacement.trim().length > 0
-  const activeReplacementIssue = activeMatch
-    ? getWorkflowSearchReplacementIssue({
-        matches: [activeMatch],
-        replacement,
-        resourceOptions,
-      })
-    : 'No current match.'
-  const allReplacementIssue =
-    replaceAllTargetMatches.length > 0
-      ? getWorkflowSearchReplacementIssue({
+  const missingReplacementReason =
+    replacement.trim().length > 0
+      ? undefined
+      : usesResourceReplacement
+        ? 'Select a replacement'
+        : 'Enter a replacement'
+  const replaceActiveBlockedReason = !activeMatch
+    ? 'No current match'
+    : !activeMatch.editable
+      ? 'Match is read-only'
+      : (missingReplacementReason ??
+        getWorkflowSearchReplacementIssue({
+          matches: [activeMatch],
+          replacement,
+          resourceOptions,
+        }) ??
+        undefined)
+  const replaceAllBlockedReason =
+    replaceAllTargetMatches.length === 0
+      ? 'No replaceable matches'
+      : (missingReplacementReason ??
+        getWorkflowSearchReplacementIssue({
           matches: replaceAllTargetMatches,
           replacement,
           resourceOptions,
-        })
-      : 'No replaceable matches.'
+        }) ??
+        undefined)
 
   const applySubflowUpdate = (update: WorkflowSearchReplaceSubflowUpdate) => {
     if (update.fieldId === WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.iterations) {
@@ -684,12 +695,8 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
                 disabled={searchReadOnly || !userPermissions.canEdit}
                 disabledReason={userPermissions.editPausedReason}
                 isApplying={isApplying}
-                canReplaceActive={Boolean(
-                  activeMatch?.editable && hasReplacement && !activeReplacementIssue
-                )}
-                canReplaceAll={Boolean(
-                  eligibleMatchIds.length > 0 && hasReplacement && !allReplacementIssue
-                )}
+                replaceActiveBlockedReason={replaceActiveBlockedReason}
+                replaceAllBlockedReason={replaceAllBlockedReason}
                 onReplacementChange={handleReplacementChange}
                 onReplacementSearchChange={setReplacementSearch}
                 onReplaceActive={handleReplaceActive}

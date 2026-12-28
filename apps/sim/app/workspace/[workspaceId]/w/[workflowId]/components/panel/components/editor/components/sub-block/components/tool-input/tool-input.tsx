@@ -212,8 +212,6 @@ interface ToolInputProps {
   previewValue?: any
   /** Whether the input is disabled */
   disabled?: boolean
-  /** Allow expanding tools in preview mode */
-  allowExpandInPreview?: boolean
 }
 
 /**
@@ -383,7 +381,6 @@ export const ToolInput = memo(function ToolInput({
   isPreview = false,
   previewValue,
   disabled = false,
-  allowExpandInPreview,
 }: ToolInputProps) {
   const { workspaceId, workflowId } = useWorkflowScope()
   const activeSearchTarget = useActiveSearchTarget()
@@ -1053,9 +1050,9 @@ export const ToolInput = memo(function ToolInput({
   const [localExpanded, setLocalExpanded] = useState<Record<number, boolean>>({})
 
   const toggleToolExpansion = (toolIndex: number) => {
-    if (isPreview && !allowExpandInPreview) return
+    if (isPreview) return
 
-    if (isPreview || disabled) {
+    if (disabled) {
       setLocalExpanded((prev) => ({
         ...prev,
         [toolIndex]: !(prev[toolIndex] ?? !!selectedTools[toolIndex]?.isExpanded),
@@ -1746,7 +1743,7 @@ export const ToolInput = memo(function ToolInput({
                       <WorkflowToolDeployBadge workflowId={tool.params.workflowId} />
                     )}
                 </div>
-                {(isCustomTool || !rowEditing.hidden) && (
+                {((isCustomTool && hasToolBody) || !rowEditing.hidden) && (
                   <div
                     role='presentation'
                     className='flex shrink-0 items-center gap-2'
@@ -1815,6 +1812,7 @@ export const ToolInput = memo(function ToolInput({
                         mode={toolUsageControlMode}
                         supportsForce={supportsForce}
                         disabled={disabled || isPreview}
+                        disabledReason={rowEditing.hidden ? undefined : rowEditing.blockedReason}
                         onFixedChange={(usageControl) =>
                           handleUsageControlChange(toolIndex, usageControl)
                         }

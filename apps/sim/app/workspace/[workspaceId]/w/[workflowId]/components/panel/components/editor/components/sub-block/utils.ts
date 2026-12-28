@@ -1,5 +1,4 @@
 import { toArray } from '@sim/utils/object'
-
 /**
  * Extracts the raw value from a preview context entry.
  *

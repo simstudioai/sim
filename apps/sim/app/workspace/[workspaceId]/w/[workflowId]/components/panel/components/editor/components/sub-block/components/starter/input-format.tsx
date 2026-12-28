@@ -178,6 +178,7 @@ function FieldFormat({
           }))
         }
         disabled={isReadOnly}
+        disabledReason={rowEditing.hidden ? undefined : rowEditing.blockedReason}
       />
     )
   }

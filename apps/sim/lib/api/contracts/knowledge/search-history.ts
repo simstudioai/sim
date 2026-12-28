@@ -16,10 +16,14 @@ const viewedSearchSourceSchema = z.object({
 })
 export type ViewedSearchSource = z.output<typeof viewedSearchSourceSchema>
 
-const recordSearchHistoryBodySchema = z.object({
-  kind: z.literal('source'),
-  source: viewedSearchSourceSchema,
-})
+const recordSearchHistoryBodySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('source'), source: viewedSearchSourceSchema }),
+  /**
+   * Sent by tabs from before search queries stopped being recorded; accepted and ignored so they
+   * don't fail during a deploy. Remove with `queries` after the next release.
+   */
+  z.object({ kind: z.literal('query') }),
+])
 
 const searchHistoryResponseSchema = z.object({
   sources: z

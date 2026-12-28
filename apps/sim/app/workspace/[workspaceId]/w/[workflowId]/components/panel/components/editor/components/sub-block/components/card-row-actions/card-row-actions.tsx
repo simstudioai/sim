@@ -29,7 +29,7 @@ interface CardRowActionsProps {
  */
 export function CardRowActions({ blockedReason, actions }: CardRowActionsProps) {
   return (
-    <>
+    <div className='flex shrink-0 items-center gap-2'>
       {actions.map(
         ({ label, icon: Icon, onClick, disabled, disabledReason, destructive, onContextMenu }) => (
           <Button
@@ -48,6 +48,6 @@ export function CardRowActions({ blockedReason, actions }: CardRowActionsProps) 
           </Button>
         )
       )}
-    </>
+    </div>
   )
 }

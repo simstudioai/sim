@@ -46,7 +46,9 @@ export function usePeople(
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     staleTime: PEOPLE_STALE_TIME,
     placeholderData: (previous, query) =>
-      query?.queryKey[1] === organizationId ? previous : undefined,
+      query?.queryKey[1] === organizationId && query.queryKey[3] === options.scope
+        ? previous
+        : undefined,
   })
 }
 

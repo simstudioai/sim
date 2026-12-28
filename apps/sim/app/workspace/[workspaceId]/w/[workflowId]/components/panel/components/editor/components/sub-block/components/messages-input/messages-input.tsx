@@ -477,40 +477,38 @@ export function MessagesInput({
                   </DropdownMenu>
 
                   {!rowEditing.hidden && (
-                    <div className='flex items-center gap-2'>
-                      <CardRowActions
-                        blockedReason={rowEditing.blockedReason}
-                        actions={[
-                          {
-                            label: 'Add message below',
-                            icon: Plus,
-                            onClick: () => addMessageAfter(index),
-                          },
-                          {
-                            label: 'Move up',
-                            icon: ChevronUp,
-                            onClick: () => moveMessageUp(index),
-                            disabled: index === 0,
-                            disabledReason: 'Already first',
-                          },
-                          {
-                            label: 'Move down',
-                            icon: ChevronDown,
-                            onClick: () => moveMessageDown(index),
-                            disabled: index === currentMessages.length - 1,
-                            disabledReason: 'Already last',
-                          },
-                          {
-                            label: 'Delete message',
-                            icon: Trash,
-                            onClick: () => deleteMessage(index),
-                            disabled: currentMessages.length <= 1,
-                            disabledReason: 'At least one message is required',
-                            destructive: true,
-                          },
-                        ]}
-                      />
-                    </div>
+                    <CardRowActions
+                      blockedReason={rowEditing.blockedReason}
+                      actions={[
+                        {
+                          label: 'Add message below',
+                          icon: Plus,
+                          onClick: () => addMessageAfter(index),
+                        },
+                        {
+                          label: 'Move up',
+                          icon: ChevronUp,
+                          onClick: () => moveMessageUp(index),
+                          disabled: index === 0,
+                          disabledReason: 'Already first',
+                        },
+                        {
+                          label: 'Move down',
+                          icon: ChevronDown,
+                          onClick: () => moveMessageDown(index),
+                          disabled: index === currentMessages.length - 1,
+                          disabledReason: 'Already last',
+                        },
+                        {
+                          label: 'Delete message',
+                          icon: Trash,
+                          onClick: () => deleteMessage(index),
+                          disabled: currentMessages.length <= 1,
+                          disabledReason: 'At least one message is required',
+                          destructive: true,
+                        },
+                      ]}
+                    />
                   )}
                 </div>
 

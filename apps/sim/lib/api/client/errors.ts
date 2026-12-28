@@ -169,14 +169,24 @@ export function isValidationError(error: unknown): boolean {
   return extractValidationIssues(error).length > 0
 }
 
+/** The `message` (or `error`) string an error response body carries, if it has one. */
+export function readErrorBodyMessage(body: unknown): string | undefined {
+  if (!body || typeof body !== 'object') return undefined
+  const record = body as Record<string, unknown>
+  const message = record.message ?? record.error
+  return typeof message === 'string' && message.length > 0 ? message : undefined
+}
+
 /**
- * The message to show a person for a failed request: a 4xx's own message (a name already taken,
- * a limit reached) or a client-side error the code raised on purpose, and `fallback` ("Couldn't …
- * Try again.") for a server fault or a dropped connection, whose text is not written for people.
+ * The message to show a person for a failed request: the message a 4xx response body carries (a
+ * name already taken, a limit reached) or a client-side error the code raised on purpose, and
+ * `fallback` ("Couldn't … Try again.") otherwise: a server fault, a dropped connection, a 4xx with
+ * no message, or a response that failed its contract, whose text is not written for people.
  */
 export function getUserFacingErrorMessage(error: unknown, fallback: string): string {
   if (isApiClientError(error)) {
-    return error.status < 500 && error.message ? error.message : fallback
+    const isClientError = error.status >= 400 && error.status < 500
+    return (isClientError && readErrorBodyMessage(error.body)) || fallback
   }
   if (error instanceof TypeError) return fallback
   if (error instanceof Error && error.message) return error.message

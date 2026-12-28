@@ -195,7 +195,6 @@ export const Code = memo(function Code({
   const activeSearchTarget = useActiveSearchTarget()
   const { workspaceId } = useWorkflowScope()
 
-  const [code, setCode] = useState<string>('')
   const [showTags, setShowTags] = useState(false)
   const [showEnvVars, setShowEnvVars] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
@@ -204,6 +203,24 @@ export const Code = memo(function Code({
   const [visualLineHeights, setVisualLineHeights] = useState<number[]>([])
   const [activeLineNumber, setActiveLineNumber] = useState(1)
   const [isFocused, setIsFocused] = useState(false)
+
+  const [storeValue, setStoreValue] = useSubBlockValue(blockId, subBlockId)
+
+  const getDefaultValueString = () => {
+    if (defaultValue === undefined || defaultValue === null) return ''
+    if (typeof defaultValue === 'string') return defaultValue
+    return JSON.stringify(defaultValue, null, 2)
+  }
+
+  const value = isPreview
+    ? previewValue
+    : propValue !== undefined
+      ? propValue
+      : readOnly && defaultValue !== undefined
+        ? getDefaultValueString()
+        : storeValue
+
+  const code = value?.toString() ?? ''
 
   const editorRef = useRef<HTMLDivElement>(null)
   const codeRef = useRef(code)
@@ -265,22 +282,6 @@ export const Code = memo(function Code({
     isReadOnly: readOnly || disabled || isPreview,
   })
 
-  const [storeValue, setStoreValue] = useSubBlockValue(blockId, subBlockId)
-
-  const getDefaultValueString = () => {
-    if (defaultValue === undefined || defaultValue === null) return ''
-    if (typeof defaultValue === 'string') return defaultValue
-    return JSON.stringify(defaultValue, null, 2)
-  }
-
-  const value = isPreview
-    ? previewValue
-    : propValue !== undefined
-      ? propValue
-      : readOnly && defaultValue !== undefined
-        ? getDefaultValueString()
-        : storeValue
-
   useEffect(() => {
     if (!onValidationChange) return
 
@@ -325,13 +326,6 @@ export const Code = memo(function Code({
       observer.disconnect()
     }
   }, [readOnly])
-
-  useEffect(() => {
-    const valueString = value?.toString() ?? ''
-    if (valueString !== code) {
-      setCode(valueString)
-    }
-  }, [value, code])
 
   useEffect(() => {
     const textarea = editorRef.current?.querySelector('textarea')
@@ -435,8 +429,6 @@ export const Code = memo(function Code({
       const textarea = editorRef.current?.querySelector('textarea')
       const dropPosition = textarea?.selectionStart ?? code.length
       const newValue = `${code.slice(0, dropPosition)}<${code.slice(dropPosition)}`
-
-      setCode(newValue)
       setStoreValue(newValue)
       recordChange(newValue)
       const newCursorPosition = dropPosition + 1
@@ -468,7 +460,6 @@ export const Code = memo(function Code({
     const textarea = editorRef.current?.querySelector('textarea') as HTMLTextAreaElement | null
 
     if (!isPreview && !readOnly) {
-      setCode(newValue)
       emitTagSelection(newValue)
       recordChange(newValue)
       restoreCursorAfterInsertion(textarea, newCursorPosition)
@@ -488,7 +479,6 @@ export const Code = memo(function Code({
     const textarea = editorRef.current?.querySelector('textarea') as HTMLTextAreaElement | null
 
     if (!isPreview && !readOnly) {
-      setCode(newValue)
       emitTagSelection(newValue)
       recordChange(newValue)
       restoreCursorAfterInsertion(textarea, newCursorPosition)
@@ -563,7 +553,6 @@ export const Code = memo(function Code({
   const handleValueChange = useCallback(
     (newCode: string) => {
       if (!isPreview && !disabled && !readOnly) {
-        setCode(newCode)
         setStoreValue(newCode)
         recordChange(newCode)
 

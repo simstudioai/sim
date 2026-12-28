@@ -640,7 +640,6 @@ export function Editor() {
                             subBlockValues={subBlockState}
                             disabled={!canEditBlock}
                             disabledReason={readOnlyReason}
-                            allowExpandInPreview={false}
                             canonicalToggle={
                               isCanonicalSwap && canonicalMode && canonicalId
                                 ? {
@@ -742,7 +741,6 @@ export function Editor() {
                             subBlockValues={subBlockState}
                             disabled={!canEditBlock}
                             disabledReason={readOnlyReason}
-                            allowExpandInPreview={false}
                           />
                           {(index < advancedOnlySubBlocks.length - 1 || showRetrySettings) && (
                             <FieldDivider

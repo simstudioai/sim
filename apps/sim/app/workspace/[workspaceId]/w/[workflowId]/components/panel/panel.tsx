@@ -629,11 +629,10 @@ export const Panel = memo(function Panel() {
         params: { id: activeWorkflowId },
         query: { functionCode: 'inline' },
       })
+      const source = data.files[SOURCE_ENTRY_FILE]
+      if (source === undefined) throw new Error('Workflow source has no entry file')
       const filename = `${sanitizePathSegment(currentWorkflow.name)}.ts`
-      saveBlob(
-        new Blob([data.files[SOURCE_ENTRY_FILE] ?? ''], { type: 'text/typescript' }),
-        filename
-      )
+      saveBlob(new Blob([source], { type: 'text/typescript' }), filename)
     } catch (error) {
       logger.error('Failed to download workflow source', { error })
       toastError("Couldn't download code", error)

@@ -457,6 +457,9 @@ export function VariablesInput({
                               }))
                             }
                             disabled={isReadOnly}
+                            disabledReason={
+                              rowEditing.hidden ? undefined : rowEditing.blockedReason
+                            }
                           />
                         )}
                       </div>

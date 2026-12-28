@@ -8,6 +8,8 @@ interface ModeToggleProps {
   label: string
   onToggle: () => void
   disabled?: boolean
+  /** Why the toggle is disabled (a lock, the connection pause), shown on hover. */
+  disabledReason?: string
 }
 
 /**
@@ -15,7 +17,7 @@ interface ModeToggleProps {
  * (selector ↔ manual ID, uploader ↔ JSON). The same 24px quiet icon button as
  * the row's copy action, pulled into the row so it never grows the label line.
  */
-export function ModeToggle({ active, label, onToggle, disabled }: ModeToggleProps) {
+export function ModeToggle({ active, label, onToggle, disabled, disabledReason }: ModeToggleProps) {
   return (
     <Button
       variant='quiet'
@@ -23,6 +25,7 @@ export function ModeToggle({ active, label, onToggle, disabled }: ModeToggleProp
       aria-label={label}
       onClick={onToggle}
       disabled={disabled}
+      disabledReason={disabledReason}
       className='-my-1'
     >
       <ArrowLeftRight className={cn('size-3.5', active && 'text-[var(--text-primary)]')} />

@@ -15,6 +15,8 @@ interface ToolUsageControlProps {
   mode: CanonicalMode
   supportsForce: boolean
   disabled: boolean
+  /** Why `disabled` is set, shown on the mode toggle. */
+  disabledReason?: string
   onFixedChange: (value: UsageControlValue) => void
   onExpressionChange: (value: string) => void
   onModeToggle: () => void
@@ -52,6 +54,7 @@ export function ToolUsageControl({
   mode,
   supportsForce,
   disabled,
+  disabledReason,
   onFixedChange,
   onExpressionChange,
   onModeToggle,
@@ -68,6 +71,7 @@ export function ToolUsageControl({
             label={toggleLabel}
             onToggle={onModeToggle}
             disabled={disabled}
+            disabledReason={disabledReason}
           />
         </div>
       </div>

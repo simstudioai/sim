@@ -1,6 +1,6 @@
 import { CLIENT_ID_HEADER, getClientId } from '@/lib/api/client-id'
 import { CLIENT_INFO_HEADER, getClientInfoHeader } from '@/lib/api/client-info'
-import { ApiClientError } from '@/lib/api/client/errors'
+import { ApiClientError, readErrorBodyMessage } from '@/lib/api/client/errors'
 import type {
   AnyApiRouteContract,
   ApiSchema,
@@ -143,13 +143,7 @@ async function readResponseBody(response: Response): Promise<{ parsed: unknown; 
 }
 
 function messageFromErrorBody(body: unknown, fallback: string): string {
-  if (body && typeof body === 'object') {
-    const record = body as Record<string, unknown>
-    const message = record.message ?? record.error
-    if (typeof message === 'string' && message.length > 0) return message
-  }
-
-  return fallback
+  return readErrorBodyMessage(body) ?? fallback
 }
 
 function codeFromErrorBody(body: unknown): string | undefined {

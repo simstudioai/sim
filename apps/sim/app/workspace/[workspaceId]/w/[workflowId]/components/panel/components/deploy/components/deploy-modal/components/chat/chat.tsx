@@ -445,7 +445,7 @@ export function ChatDeploy({
         open={showDeleteConfirmation}
         onOpenChange={setShowDeleteConfirmation}
         title={`Delete ${existingChat?.title || 'chat'}`}
-        text={`The chat at ${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')} stops working for everyone and can't be undone`}
+        text={`The chat at ${buildChatDeploymentUrl(existingChat?.identifier ?? '').replace(/^https?:\/\//, '')} stops working for everyone. This cannot be undone`}
         confirm={{
           label: 'Delete',
           onClick: handleDelete,

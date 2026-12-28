@@ -21,7 +21,7 @@ import {
 } from '@/lib/permission-groups/resolve.server'
 import { loadActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { workspaceOperations } from '@/lib/workspaces/application/operations'
-import { resolveWorkspaceConfigsForUser } from '@/lib/workspaces/application/personal-key-workspaces'
+import { resolveWorkspaceConfigsForUser } from '@/lib/workspaces/application/permission-configs'
 import {
   getPublicWorkspaceDetail,
   getPublicWorkspaceDetails,

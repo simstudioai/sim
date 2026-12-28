@@ -17,6 +17,9 @@ import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 import { useDependencyBlockType } from './use-dependency-block-type'
 
+/** Names an any-of dependency group: `Set Account or Token first`. */
+const ANY_OF_LIST = new Intl.ListFormat('en', { type: 'disjunction' })
+
 /**
  * Centralized dependsOn gating for sub-block components.
  * - Computes dependency values from the active workflow/block
@@ -145,14 +148,15 @@ export function useDependsOnGate(
   if (disabledProp) {
     disabledReason = opts?.disabledReason
   } else if (blocked) {
-    const missingKey =
-      allFields.find((key) => !isNonEmptyValue(dependencyValuesMap[key])) ?? anyFields[0]
-    const missingTitle = blockConfig?.subBlocks.find(
-      (sb) => sb.id === missingKey || sb.canonicalParamId === missingKey
-    )?.title
-    disabledReason = missingTitle
-      ? `Set ${missingTitle} first`
-      : 'Fill in required fields above first'
+    const titleOf = (key: string) =>
+      blockConfig?.subBlocks.find((sb) => sb.id === key || sb.canonicalParamId === key)?.title
+    const missingAllKey = allFields.find((key) => !isNonEmptyValue(dependencyValuesMap[key]))
+    const missingKeys = missingAllKey !== undefined ? [missingAllKey] : anyFields
+    const titles = missingKeys.map(titleOf).filter((title): title is string => Boolean(title))
+    disabledReason =
+      titles.length > 0 && titles.length === missingKeys.length
+        ? `Set ${ANY_OF_LIST.format([...new Set(titles)])} first`
+        : 'Fill in required fields above first'
   }
 
   return {

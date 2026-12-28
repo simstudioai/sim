@@ -430,7 +430,8 @@ export function useOrganizationMothershipChats(
 
 /**
  * A chat's name as its owner's chat list carries it (the list a rename or a generated title
- * refreshes): `undefined` while that list loads, `New chat` once it has loaded without the chat.
+ * refreshes), else as the chat's own history carries it (an archived chat, or one created since
+ * the list loaded): `undefined` while either loads, `New chat` for a chat with no title.
  */
 export function useMothershipChatName(owner: MothershipChatOwner, chatId: string | undefined) {
   const organizationId = typeof owner === 'object' ? owner.organizationId : undefined
@@ -440,10 +441,17 @@ export function useMothershipChatName(owner: MothershipChatOwner, chatId: string
   const organizationChats = useOrganizationMothershipChats(organizationId ?? '', 'active', {
     enabled: Boolean(organizationId && chatId),
   })
-  if (!chatId) return 'New chat'
   const list = organizationId ? organizationChats : workspaceChats
-  if (list.isPending) return undefined
-  return list.data?.find((chat) => chat.id === chatId)?.name ?? 'New chat'
+  const listed = chatId ? list.data?.find((chat) => chat.id === chatId) : undefined
+  const history = useQuery({
+    ...mothershipChatHistoryQueryOptions(chatId),
+    select: (chat) => chat.title,
+    enabled: Boolean(chatId) && !list.isPending && !listed,
+  })
+  if (!chatId) return 'New chat'
+  if (listed) return listed.name
+  if (list.isPending || history.isPending) return undefined
+  return history.data ?? 'New chat'
 }
 
 const ORGANIZATION_CHAT_SEARCH_STALE_TIME = 30 * 1000

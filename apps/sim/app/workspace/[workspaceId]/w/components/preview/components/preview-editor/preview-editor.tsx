@@ -20,6 +20,7 @@ import {
 import { ArrowUpRight, ChevronDown, Key, X } from '@sim/emcn/icons'
 import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
 import { ReactFlowProvider } from '@xyflow/react'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { extractReferencePrefixes } from '@/lib/workflows/sanitization/references'
 import {
@@ -686,9 +687,7 @@ function PreviewEditorContent({
             {block.name || 'Unknown block'}
           </span>
         </div>
-        <div className='p-3'>
-          <p className='text-control text-[var(--text-muted)]'>Block settings not found</p>
-        </div>
+        <EmptyState inset='panel' title='Block not found' />
       </div>
     )
   }

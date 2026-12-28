@@ -267,7 +267,7 @@ function getBlockSunset(
       return {
         status: 'deprecated',
         kind: 'model',
-        tooltip: `${model} is no longer available. Click to switch models`,
+        tooltip: `${model} was retired. Click to switch models`,
         prompt: `The "${name}" block uses "${model}", which the provider has retired — calls to it now fail. Switch it to the latest equivalent model.`,
       }
     }

@@ -140,22 +140,20 @@ export function EvalInput({
     <div className='flex items-center justify-between overflow-hidden rounded-t-sm border-b border-[var(--border)] bg-[var(--surface-4)] px-2.5 py-1.25'>
       <span className='text-sm text-[var(--text-muted)]'>Metric {index + 1}</span>
       {!rowEditing.hidden && (
-        <div className='flex items-center gap-2'>
-          <CardRowActions
-            blockedReason={rowEditing.blockedReason}
-            actions={[
-              { label: 'Add metric', icon: Plus, onClick: addMetric },
-              {
-                label: 'Delete metric',
-                icon: Trash,
-                onClick: () => removeMetric(metric.id),
-                disabled: metrics.length === 1,
-                disabledReason: 'An evaluator needs at least one metric',
-                destructive: true,
-              },
-            ]}
-          />
-        </div>
+        <CardRowActions
+          blockedReason={rowEditing.blockedReason}
+          actions={[
+            { label: 'Add metric', icon: Plus, onClick: addMetric },
+            {
+              label: 'Delete metric',
+              icon: Trash,
+              onClick: () => removeMetric(metric.id),
+              disabled: metrics.length === 1,
+              disabledReason: 'At least one metric is required',
+              destructive: true,
+            },
+          ]}
+        />
       )}
     </div>
   )
