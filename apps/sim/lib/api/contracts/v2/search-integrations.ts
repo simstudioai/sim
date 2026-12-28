@@ -45,7 +45,8 @@ export const v2ListSearchIntegrationsContract = defineRouteContract({
         serviceAccountReady: z
           .boolean()
           .describe('Whether the service account it searches through is connected.'),
-      })
+      }),
+      { paged: false }
     ),
   },
 })

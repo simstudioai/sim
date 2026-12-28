@@ -122,7 +122,7 @@ export const v2ListCustomSearchSourcesContract = defineRouteContract({
   path: collectionPath,
   params: organizationParams,
   query: noInputSchema,
-  response: { mode: 'json', schema: v2CursorListResponse(sourceSummarySchema) },
+  response: { mode: 'json', schema: v2CursorListResponse(sourceSummarySchema, { paged: false }) },
 })
 
 export const v2InspectCustomSearchSourceContract = defineRouteContract({

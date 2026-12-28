@@ -45,6 +45,7 @@ import { supportsLiveSearchMode } from '@/lib/knowledge/search/live-provider-cat
 import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
 import { getConnectorMeta } from '@/connectors/registry'
 import {
   addOrganizationSearchMcpProvider,
@@ -220,11 +221,12 @@ export const approveSearchIntegration = defineAuthorizedKnowledgeUseCase({
       : null
     const mcpProvider = input.approved ? liveSearchMcpConnector(input.connectorType) : null
     if (memberProvider || mcpProvider) {
+      const subjectUserId = resolvePrincipalSubjectUserId(principal)
       /** permission-group-enforced: integrations.manage — adding sign-in is part of this explicit source action. */
       if (
         await isOrganizationCapabilityWithheld(
           context.organizationId,
-          resolvePrincipalSubjectUserId(principal) ?? null,
+          subjectUserId && principalHoldsGrants(principal, subjectUserId) ? subjectUserId : null,
           'integrations.manage'
         )
       )

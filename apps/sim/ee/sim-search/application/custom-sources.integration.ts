@@ -51,6 +51,7 @@ import { openCustomMcpSearchSession } from '@/lib/custom-mcp/search-session'
 import { readLiveDocument, searchLiveKnowledge } from '@/lib/knowledge/live/application'
 import { runCli } from '@/lib/mothership/agent-cli/run-cli'
 import { executeSimCli } from '@/lib/mothership/tools/handlers/sim-cli'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { cleanupExpiredUploadSessions } from '@/lib/uploads/upload-session/service'
 import { connectPersonalSearchIntegration } from '@/ee/sim-search/application/connect-personal-search-integration'
 import {
@@ -1635,18 +1636,33 @@ describe('setting up Search', () => {
     /** Runs a command as Mothership does in the owner's organization chat. */
     async function chat(
       argv: string[],
-      { asks = true, organizationId = ids.organization, owner = ids.owner } = {}
+      {
+        asks = true,
+        organizationId = ids.organization,
+        chatOwner = ids.owner,
+        workspaceId,
+      }: {
+        asks?: boolean
+        organizationId?: string
+        chatOwner?: string
+        workspaceId?: string
+      } = {}
     ) {
       const chatId = generateId()
       await db.insert(copilotChats).values({
         id: chatId,
-        userId: owner,
+        userId: chatOwner,
         organizationId: ids.organization,
         type: 'mothership',
         config: { conversationMode: 'agent' },
       })
       return executeSimCli(
-        { request: { invocation: { kind: 'cli', argv: flags(argv, organizationId) } } },
+        {
+          request: {
+            invocation: { kind: 'cli', argv: flags(argv, organizationId) },
+            ...(workspaceId ? { workspaceId } : {}),
+          },
+        },
         {
           userId: ids.owner,
           workflowId: '',
@@ -1808,6 +1824,20 @@ describe('setting up Search', () => {
       expect(JSON.parse((await cli(custom('list'), ids.person)).stdout)).toEqual([])
     })
 
+    it('sends a member to a page they can open to connect', async () => {
+      const { sourceId } = await ready()
+      const link = async (userId: string) => {
+        const { stdout } = await cli(custom('list'), userId)
+        return JSON.parse(stdout).map(({ webUrl }: { webUrl: string }) => new URL(webUrl).pathname)
+      }
+      await expect(link(ids.owner)).resolves.toEqual([
+        organizationRoutes(ids.organization).customSource(sourceId),
+      ])
+      await expect(link(ids.person)).resolves.toEqual([
+        organizationRoutes(ids.organization).integrations,
+      ])
+    })
+
     it('lets an organization chat read, and change only when it can ask', async () => {
       const { sourceId } = await ready()
       const setup = ['--setup', JSON.stringify(SETUP), '--query', 'acme']
@@ -1861,8 +1891,14 @@ describe('setting up Search', () => {
           success: false,
           error: expect.stringContaining('Organization not found'),
         })
-        await expect(chat(custom('get', sourceId), { owner: ids.admin })).resolves.toMatchObject({
+        await expect(
+          chat(custom('get', sourceId), { chatOwner: ids.admin })
+        ).resolves.toMatchObject({
           success: false,
+        })
+        await expect(chat(custom('list'), { workspaceId: generateId() })).resolves.toMatchObject({
+          success: false,
+          error: expect.stringContaining('leave out --workspace'),
         })
         const usage = await chat(custom('create', '--name', 'Contracts'))
         expect(usage).toMatchObject({ success: false })

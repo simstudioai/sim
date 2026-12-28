@@ -4,7 +4,7 @@ import {
 } from '@/lib/api/contracts/v2/custom-search-sources'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2OrganizationErrorPolicy } from '@/lib/api/server/routes/organizations'
-import { customSearchSourceWebUrl } from '@/ee/sim-search/api/custom-source-url'
+import { accountsWebUrl, customSearchSourceWebUrl } from '@/ee/sim-search/api/custom-source-url'
 import { customSourceOperations } from '@/ee/sim-search/application/custom-source-operations'
 import {
   createOrganizationCustomSource,
@@ -19,13 +19,15 @@ export const GET = defineV2JsonRoute({
   errorPolicy: v2OrganizationErrorPolicy,
   mapInput: ({ params }) => params,
   useCase: listOrganizationCustomSources,
-  present: ({ sources }, { params }) => ({
+  present: ({ sources, canManage }, { params }) => ({
     data: sources.map(({ sourceId, name, status, account }) => ({
       id: sourceId,
       name,
       status,
       account,
-      webUrl: customSearchSourceWebUrl(params.organizationId, sourceId),
+      webUrl: canManage
+        ? customSearchSourceWebUrl(params.organizationId, sourceId)
+        : accountsWebUrl(params.organizationId),
     })),
     nextCursor: null,
   }),

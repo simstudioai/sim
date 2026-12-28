@@ -54,6 +54,7 @@ export const listOrganizationCustomSources = defineOrganizationAccountsUseCase({
     const sources = await listCustomSources(context.organizationId, context.userId)
     const canManage = context.role === 'owner' || context.role === 'admin'
     return {
+      canManage,
       sources: canManage
         ? sources
         : sources.filter((source) => source.status === 'on' || source.account),
