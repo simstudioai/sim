@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createLogger } from '@sim/logger'
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import {
   MAX_JSON_API_RESPONSE_BYTES,
   secureFetchWithValidation,
@@ -60,7 +60,7 @@ export class AzureDataExplorerOperationError extends Error {
 }
 
 function resolveResource(input: AzureDataExplorerRequest, clusterUrl: URL): string {
-  return (input.resource || clusterUrl.origin).replace(/\/+$/, '')
+  return stripTrailingSlashes(input.resource || clusterUrl.origin)
 }
 
 function tokenCacheKey(input: AzureDataExplorerInput, authority: string, resource: string): string {

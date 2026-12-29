@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { validateExternalUrl } from '@/lib/core/security/input-validation'
 import {
   type SecureFetchRetryOptions,
@@ -103,7 +104,7 @@ interface MintlifySite {
  * synchronous string check cannot.
  */
 function resolveSite(rawUrl: string | undefined): MintlifySite {
-  let url = (rawUrl || '').trim().replace(/\/+$/, '')
+  let url = stripTrailingSlashes((rawUrl || '').trim())
   if (!url) {
     throw new Error('Documentation site URL is required')
   }
@@ -121,7 +122,7 @@ function resolveSite(rawUrl: string | undefined): MintlifySite {
     origin: parsed.origin,
     baseUrl: url,
     hostKey: parsed.hostname.replace(/^www\./, ''),
-    basePath: parsed.pathname.replace(/\/+$/, ''),
+    basePath: stripTrailingSlashes(parsed.pathname),
   }
 }
 
@@ -142,7 +143,7 @@ function resolveMaxPages(value: unknown): number {
  */
 function resolvePathPrefix(value: unknown): string {
   const trimmed = typeof value === 'string' ? value.trim() : ''
-  const prefix = trimmed.replace(/\/+$/, '')
+  const prefix = stripTrailingSlashes(trimmed)
   if (!prefix) return ''
   return prefix.startsWith('/') ? prefix : `/${prefix}`
 }
@@ -208,7 +209,7 @@ function toPagePath(rawHref: string, site: MintlifySite): string | null {
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
   if (parsed.hostname.replace(/^www\./, '') !== site.hostKey) return null
 
-  let path = parsed.pathname.replace(/\.md$/i, '').replace(/\/+$/, '')
+  let path = stripTrailingSlashes(parsed.pathname.replace(/\.md$/i, ''))
   if (!path) path = '/'
   if (/\.(xml|json|ya?ml|txt|png|jpe?g|svg|gif|webp|pdf|zip|css|js)$/i.test(path)) return null
   return path

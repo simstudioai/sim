@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { type Attributes, type Client, type SFTPWrapper, utils as ssh2Utils } from 'ssh2'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { decodeTextBuffer } from '@/lib/file-parsers/utils'
@@ -254,7 +255,7 @@ function getExtension(filePath: string): string {
 function normalizeRemotePath(raw: string): string {
   const sanitized = raw.replace(/\0/g, '').replace(/\\/g, '/').replace(/\/+/g, '/').trim()
   const absolute = sanitized.startsWith('/') ? sanitized : `/${sanitized}`
-  const trimmed = absolute.replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(absolute)
   return trimmed === '' ? '/' : trimmed
 }
 

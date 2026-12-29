@@ -4,7 +4,7 @@ import { isPrivateIpHost } from '@sim/security/ssrf'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import { env } from '@/lib/core/config/env'
 import {
   MAX_JSON_API_RESPONSE_BYTES,
@@ -140,7 +140,7 @@ function rememberToken(key: string, token: CachedToken): void {
 
 function normalizeGeolocation(raw: string | undefined, fallback: string): string {
   if (!raw) return `https://${fallback}`
-  const trimmed = raw.replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(raw)
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed
   return `https://${trimmed}`
 }
@@ -377,7 +377,7 @@ export interface SapConcurInvocation {
 }
 
 function buildApiUrl(geolocation: string, input: SapConcurApiInput): string {
-  const base = geolocation.replace(/\/+$/, '')
+  const base = stripTrailingSlashes(geolocation)
   const subPath = input.path.startsWith('/') ? input.path : `/${input.path}`
   const url = `${base}${subPath}`
   if (!input.query || Object.keys(input.query).length === 0) return url

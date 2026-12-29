@@ -1,5 +1,6 @@
 import { toBooleanOrNull } from '@sim/utils/coerce'
 import { toRecordOrNull } from '@sim/utils/object'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import type {
   HarmonicContact,
   HarmonicDroppedIdentifier,
@@ -832,7 +833,7 @@ function linkedinProfileKey(canonicalUrl: string): string {
   try {
     const parsed = new URL(canonicalUrl)
     const host = parsed.hostname.toLowerCase().replace(/^www\./, '')
-    return `${host}${parsed.pathname.replace(/\/+$/, '')}`
+    return `${host}${stripTrailingSlashes(parsed.pathname)}`
   } catch {
     return canonicalUrl
   }

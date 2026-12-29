@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { getEnv } from '@/lib/core/config/env'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 
@@ -13,6 +14,6 @@ export const SIM_MCP_ROUTE_PATH = '/api/mcp'
  * is served from the app's own origin.
  */
 export function getSimMcpUrl(): string {
-  const configured = getEnv('SIM_MCP_URL')?.trim().replace(/\/+$/, '')
+  const configured = stripTrailingSlashes(getEnv('SIM_MCP_URL')?.trim() ?? '')
   return configured || `${getBaseUrl()}${SIM_MCP_ROUTE_PATH}`
 }

@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { validateExternalUrl } from '@/lib/core/security/input-validation'
 import { PayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { secureFetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
@@ -60,7 +61,7 @@ function resolveVaultEndpoint(rawUrl: string | undefined): string {
    * of every endpoint path. A reverse-proxy base path is preserved.
    */
   const parsed = new URL(url)
-  return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '')
+  return stripTrailingSlashes(`${parsed.origin}${parsed.pathname}`)
 }
 
 /**

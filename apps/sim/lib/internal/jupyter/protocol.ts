@@ -1,4 +1,5 @@
 import { isPlainRecord } from '@sim/utils/object'
+import { stripTrailingSlashes } from '@sim/utils/string'
 
 const PROTOCOL_PATTERN = /^https?:\/\//i
 
@@ -28,7 +29,7 @@ export function normalizeJupyterServerUrl(rawUrl: unknown): string {
     throw new InvalidJupyterServerUrlError(raw)
   }
 
-  return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`
+  return `${parsed.origin}${stripTrailingSlashes(parsed.pathname)}`
 }
 
 /** Builds the token authorization header expected by Jupyter Server. */

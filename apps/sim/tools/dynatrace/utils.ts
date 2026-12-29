@@ -1,5 +1,5 @@
 import { toArray, toRecord, toRecordOrNull } from '@sim/utils/object'
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import type {
   DynatraceAttack,
   DynatraceAuditLog,
@@ -32,10 +32,7 @@ type QueryValue = QueryScalar | QueryScalar[]
 
 /** Strips a trailing slash and a trailing `/api/v1` or `/api/v2` from the environment URL. */
 function normalizeEnvironmentUrl(environmentUrl: string): string {
-  return environmentUrl
-    .trim()
-    .replace(/\/+$/, '')
-    .replace(/\/api\/v[12]$/i, '')
+  return stripTrailingSlashes(environmentUrl.trim()).replace(/\/api\/v[12]$/i, '')
 }
 
 function buildUrl(

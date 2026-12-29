@@ -1,4 +1,4 @@
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 import type { ModalApiModel, ModalModelSummary, ModalProxyTokenParams } from '@/tools/modal/types'
 
@@ -44,7 +44,7 @@ export function modalProxyAuthHeaders(
  * so a cleartext URL is always a misconfiguration that would leak the token.
  */
 function parseModalUrl(rawUrl: string | undefined, label: string): URL {
-  const trimmed = rawUrl?.trim().replace(/\/+$/, '')
+  const trimmed = stripTrailingSlashes(rawUrl?.trim() ?? '')
   if (!trimmed) {
     throw new Error(`${label} is required`)
   }
@@ -67,7 +67,7 @@ function parseModalUrl(rawUrl: string | undefined, label: string): URL {
 
 /** Resolves the URL of a deployed Modal Web Function or Server. */
 export function modalWebFunctionUrl(rawUrl: string): string {
-  return parseModalUrl(rawUrl, 'Modal function URL').toString().replace(/\/+$/, '')
+  return stripTrailingSlashes(parseModalUrl(rawUrl, 'Modal function URL').toString())
 }
 
 /**
@@ -77,7 +77,7 @@ export function modalWebFunctionUrl(rawUrl: string): string {
  */
 export function modalOpenAiUrl(rawUrl: string | undefined, path: string): string {
   const parsed = parseModalUrl(rawUrl, 'Modal endpoint URL')
-  const base = parsed.toString().replace(/\/+$/, '')
+  const base = stripTrailingSlashes(parsed.toString())
   const root = base.endsWith('/v1') ? base : `${base}/v1`
   return `${root}${path}`
 }

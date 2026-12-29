@@ -703,7 +703,7 @@ export function summarizeWorkflowLintIssues(lint: WorkflowLintIssueView) {
  * normalization.
  */
 const BLOCK_REF_TOKEN = /<([^<>]+)>/g
-const REF_TOKEN_SHAPE = /^[A-Za-z_][\w-]*(?:[\w\s-]*[\w-])?\.[A-Za-z0-9_.[\]]+$/
+const REF_TOKEN_SHAPE = /^[A-Za-z_](?:[\w\s-]*[\w-])?\.[A-Za-z0-9_.[\]]+$/
 
 /** Candidate `block.path` bodies in one string leaf; code goes through the runtime scanner. */
 function referenceCandidates(leaf: string, isCode: boolean): string[] {
@@ -739,8 +739,11 @@ function isErrorOutputKey(block: BlockState, key: string): boolean {
   return errorOutputs !== undefined && Object.hasOwn(errorOutputs, key)
 }
 
-/** Trailing `[n]` index suffixes, so `items[0]` compares as the key `items`. */
-const INDEX_SUFFIX = /(?:\[\d+\])+$/
+/**
+ * Trailing `[n]` index suffixes, so `items[0]` compares as the key `items`. The lookbehind starts
+ * a match only at the first index of a run, so a run that does not end the segment is read once.
+ */
+const INDEX_SUFFIX = /(?<!\[\d+\])(?:\[\d+\])+$/
 
 /**
  * The first path segment of a `block.path` token as an output key, or

@@ -105,9 +105,14 @@ function normalizeEmailList(
   return normalized
 }
 
-/** `emails[type eq "work"].value` and the `primary eq true` variant Entra sends. */
+/**
+ * `emails[type eq "work"].value` and the `primary eq true` variant Entra sends.
+ *
+ * The compared value starts and ends with a non-space, here and in {@link EXTRA_PATH_PATTERN}: if
+ * it could also match the spaces around it, a long run of them would be divided every possible way.
+ */
 const FILTERED_EMAIL_PATTERN =
-  /^emails\[\s*(?<selector>type|primary)\s+eq\s+(?<quote>"|')?(?<match>[^"'\]]+)\k<quote>?\s*\]\.value$/i
+  /^emails\[\s*(?<selector>type|primary)\s+eq\s+(?<quote>"|')?(?<match>[^\s"'\]](?:[^"'\]]*[^\s"'\]])?)\k<quote>?\s*\]\.value$/i
 
 function applyOperation(
   user: ScimUserAttributes,
@@ -277,7 +282,7 @@ function applyOperation(
 
 /** `attr`, `attr.sub`, or `attr[type eq "x"].sub` on an attribute Sim does not model. */
 const EXTRA_PATH_PATTERN =
-  /^(?<attribute>[A-Za-z][\w-]*)(?:\[\s*type\s+eq\s+(?<quote>"|')?(?<type>[^"'\]]+)\k<quote>?\s*\])?(?:\.(?<sub>[A-Za-z][\w-]*))?$/i
+  /^(?<attribute>[A-Za-z][\w-]*)(?:\[\s*type\s+eq\s+(?<quote>"|')?(?<type>[^\s"'\]](?:[^"'\]]*[^\s"'\]])?)\k<quote>?\s*\])?(?:\.(?<sub>[A-Za-z][\w-]*))?$/i
 
 /** Uses the resource's schema keys to distinguish an extension from one of its attributes. */
 function extensionTarget(

@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { htmlToText } from 'html-to-text'
 import { contentDispositionFileName } from '@/tools/shared/headers'
 import { DEFAULT_ZOHO_DESK_BASE, safeZohoDeskBase } from '@/tools/zoho_desk/host-allowlist'
@@ -132,7 +133,7 @@ export function getZohoDeskApiBase(params: Pick<ZohoDeskBaseParams, 'apiDomain'>
 export function resolveZohoAttachmentUrl(href: string, apiBase: string): URL {
   if (/^https?:\/\//i.test(href)) return new URL(href)
   const path = href.replace(/^\/+/, '').replace(/^api\/v1\//i, '')
-  return new URL(`${apiBase.replace(/\/+$/, '')}/${path}`)
+  return new URL(`${stripTrailingSlashes(apiBase)}/${path}`)
 }
 
 /**

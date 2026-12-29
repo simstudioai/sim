@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from '@sim/utils/string'
 /**
  * Normalizes a server root or versioned OpenAI-compatible URL to the `/v1` API base.
  *
@@ -9,7 +10,7 @@ export function getOpenAICompatibleApiBaseUrl(baseUrl: string): string {
     throw new Error('OpenAI-compatible base URL must not include query parameters or a fragment')
   }
 
-  const pathname = url.pathname.replace(/\/+$/, '')
+  const pathname = stripTrailingSlashes(url.pathname)
   url.pathname = pathname.endsWith('/v1') ? pathname : `${pathname}/v1`
   return url.toString()
 }

@@ -1114,12 +1114,13 @@ function createSelfHopResolver(program: SyntaxNode, file: string): SelfHopResolv
 }
 
 function resolveImportFile(importerFile: string, source: string): string | undefined {
-  if (!source.startsWith('@/') && !source.startsWith('./') && !source.startsWith('../')) {
-    return undefined
-  }
-  const base = source.startsWith('@/')
-    ? join(APP, source.slice(2))
-    : resolve(dirname(importerFile), source)
+  const workspaceModule = /^@sim\/([^/]+)\/(.+)$/.exec(source)
+  let base: string
+  if (workspaceModule) base = join(ROOT, 'packages', workspaceModule[1], 'src', workspaceModule[2])
+  else if (source.startsWith('@/')) base = join(APP, source.slice(2))
+  else if (source.startsWith('./') || source.startsWith('../')) {
+    base = resolve(dirname(importerFile), source)
+  } else return undefined
   const candidates = [
     base,
     ...[...SOURCE_EXTENSIONS].map((extension) => `${base}${extension}`),

@@ -7,7 +7,7 @@
 
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import type { Client, SFTPWrapper } from 'ssh2'
 import {
   createSSHConnection,
@@ -75,7 +75,7 @@ function writeRemoteFile(sftp: SFTPWrapper, path: string, content: string): Prom
 /** Resolves a tool-supplied path against `repoPath`, rejecting traversal/escape. */
 function resolveRepoPath(repoPath: string, candidate: string): string {
   const clean = sanitizePath(candidate)
-  const root = repoPath.replace(/\/+$/, '')
+  const root = stripTrailingSlashes(repoPath)
   if (clean.startsWith('/')) {
     if (clean !== root && !clean.startsWith(`${root}/`)) {
       throw new Error(`Path is outside the repository: ${candidate}`)

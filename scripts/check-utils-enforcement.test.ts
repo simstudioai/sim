@@ -94,3 +94,19 @@ describe('record coercion', () => {
     expect(descriptions('apps/sim/lib/example.ts', source)).toEqual([])
   })
 })
+
+describe('trailing slash trimming', () => {
+  it('rejects the quadratic inline regex, wrapped or not, and leaves other slash rules alone', () => {
+    const source = [
+      "const a = url.replace(/\\/+$/, '')",
+      'const b = url.replace(',
+      '  /\\/+$/gi,',
+      '  ""',
+      ')',
+      "const e = url.replace(/^\\/+|\\/+$/g, '')",
+      "const c = url.replace(/^\\/+/, '')",
+      "const d = url.replace(/\\/$/, '')",
+    ].join('\n')
+    expect(descriptions('apps/sim/lib/example.ts', source)).toHaveLength(3)
+  })
+})

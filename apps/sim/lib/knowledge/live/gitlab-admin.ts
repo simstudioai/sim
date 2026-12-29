@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { describeError } from '@sim/utils/errors'
 import { canonicalJson, omit } from '@sim/utils/object'
-import { compareStrings } from '@sim/utils/string'
+import { compareStrings, stripSurroundingSlashes } from '@sim/utils/string'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { z } from 'zod'
@@ -522,7 +522,7 @@ function namedProjectPath(named: string, host: string): string {
     )
       path = url.pathname.split('/-/')[0] ?? ''
   } catch {}
-  return path.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '')
+  return stripSurroundingSlashes(path).replace(/\.git$/i, '')
 }
 
 /**
@@ -714,7 +714,7 @@ async function createProjectSession(
       path.split('/').some((part) => !part || part === '..' || part === '.')
     )
       return false
-    const prefix = string(config.pathPrefix).replace(/^\/+|\/+$/g, '')
+    const prefix = stripSurroundingSlashes(string(config.pathPrefix))
     if (prefix && !path.startsWith(`${prefix}/`)) return false
     const extensions = string(config.fileExtensions)
       .split(',')

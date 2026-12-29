@@ -17,6 +17,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { getAwsCredentials } from '@/lib/core/config/aws'
 import { awsRequestHandler } from '@/lib/core/network/proxy-agent.server'
 import {
@@ -621,7 +622,7 @@ function buildObjectFallbackUrl(bucket: string, region: string, key: string): st
     .map((segment) => encodeURIComponent(segment))
     .join('/')
   if (S3_CONFIG.endpoint) {
-    const base = S3_CONFIG.endpoint.replace(/\/+$/, '')
+    const base = stripTrailingSlashes(S3_CONFIG.endpoint)
     if (S3_CONFIG.forcePathStyle) {
       return `${base}/${bucket}/${encodedKey}`
     }

@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { DEFAULT_MAX_JSON_BODY_BYTES } from '@/lib/api/server/validation'
 import {
   isPayloadSizeLimitError,
@@ -303,7 +304,7 @@ export async function executeSapConcurUploadOperation(
   context.signal?.throwIfAborted()
   const upload = buildUploadForm(input, file)
   const url = assertSafeExternalUrl(
-    `${token.geolocation.replace(/\/+$/, '')}${upload.urlPath}`,
+    `${stripTrailingSlashes(token.geolocation)}${upload.urlPath}`,
     'apiUrl'
   ).toString()
   const invocation = await invokeSapConcurMultipart(

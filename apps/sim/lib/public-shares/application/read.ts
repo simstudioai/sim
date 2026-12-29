@@ -56,7 +56,6 @@ interface PublicReadInput {
 interface PublicManifest {
   snapshot: PublicFileShareSnapshot
   dependencies: WorkspaceFileRow[]
-  pageHtml?: string
 }
 
 function present(snapshot: PublicFileShareSnapshot) {
@@ -75,8 +74,14 @@ function present(snapshot: PublicFileShareSnapshot) {
     },
   }
 }
-/** A Project page embedding another owner's file reads as a missing input, as for members. */
-function renderSharedPage(source: string, snapshot: PublicFileShareSnapshot) {
+/**
+ * The document a Sim page source renders to, or `undefined` for any other source. A Project page
+ * embedding another owner's file reads as a missing input, as for members. Rendering and reference
+ * scans take time that depends on the author's text, so readers run them before opening their
+ * transaction, never while holding its connection and row locks.
+ */
+function renderSharedPage(source: string, snapshot: PublicFileShareSnapshot): string | undefined {
+  if (!isSimPageSource(source)) return undefined
   try {
     return renderSimPageDocument(source, snapshot.adapter.pageOptions(snapshot.owner.entityId))
   } catch (error) {
@@ -424,24 +429,31 @@ export async function readPublicFileShareContent({
     })
     const format = await getE2BDocFormat(initial.file.originalName)
     const generated = Boolean(format && !isCompiledDocumentBuffer(initial.file.originalName, raw))
-    const source =
-      generated ||
+    const isHtml =
       initial.file.contentType === SIM_PAGE_CONTENT_TYPE ||
       initial.file.originalName.toLowerCase().endsWith('.html')
-        ? raw.toString('utf8')
-        : ''
+    const source = generated || isHtml ? raw.toString('utf8') : ''
+    const pageHtml = isHtml ? renderSharedPage(source, initial) : undefined
+    const references = pageHtml ? collectSimPageFileReferences(pageHtml) : []
+    const ids = [
+      ...new Set(
+        pageHtml
+          ? references.map((ref) => ref.fileId)
+          : generated && format
+            ? collectReferencedFileIds(
+                source,
+                isDocSandboxEnabled
+                  ? getDocumentSourceLanguage(source, format, initial.file.contentType)
+                  : 'javascript'
+              )
+            : []
+      ),
+    ]
     const manifest = await withPublicFileShareGrant(
       grant,
       operation,
       async (tx, snapshot): Promise<PublicManifest> => {
         requireRevision(snapshot.file, initial.file)
-        const pageHtml =
-          (snapshot.file.contentType === SIM_PAGE_CONTENT_TYPE ||
-            snapshot.file.originalName.toLowerCase().endsWith('.html')) &&
-          isSimPageSource(source)
-            ? renderSharedPage(source, snapshot)
-            : undefined
-        const references = pageHtml ? collectSimPageFileReferences(pageHtml) : []
         if (
           references.some(
             (ref) =>
@@ -450,29 +462,15 @@ export async function readPublicFileShareContent({
           )
         )
           throw new OrchestrationError('not_found', 'Document input not found')
-        const ids = [
-          ...new Set(
-            pageHtml
-              ? references.map((ref) => ref.fileId)
-              : generated && format
-                ? collectReferencedFileIds(
-                    source,
-                    isDocSandboxEnabled
-                      ? getDocumentSourceLanguage(source, format, initial.file.contentType)
-                      : 'javascript'
-                  )
-                : []
-          ),
-        ]
-        return { snapshot, pageHtml, dependencies: await dependencies(tx, snapshot, ids) }
+        return { snapshot, dependencies: await dependencies(tx, snapshot, ids) }
       }
     )
     let buffer = raw
     let contentType = resolveEffectiveMimeType(undefined, initial.file.originalName)
-    if (manifest.pageHtml) {
+    if (pageHtml) {
       const byId = new Map(manifest.dependencies.map((file) => [file.id, file]))
       const page = await inlineSimPageImages(
-        manifest.pageHtml,
+        pageHtml,
         async ({ fileId }, maxBytes) => {
           const file = byId.get(fileId)
           if (!file) throw new OrchestrationError('not_found', 'Document input not found')
@@ -536,32 +534,31 @@ export async function readPublicFileShareInline({
       throw error
     })
     const source = raw.toString('utf8')
+    const pageHtml = renderSharedPage(source, initial)
+    const reference = fileId ? { fileId } : key ? { key } : null
+    const embedded =
+      reference &&
+      (pageHtml
+        ? collectSimPageFileReferences(pageHtml).some(
+            (ref) =>
+              ref.fileId === fileId &&
+              (!ref.projectId ||
+                (initial.owner.entityType === 'project' &&
+                  ref.projectId === initial.owner.entityId))
+          )
+        : hasEmbeddedFileRef(
+            source,
+            reference,
+            initial.owner,
+            embedScanFormat(
+              resolveEffectiveMimeType(initial.file.contentType, initial.file.originalName)
+            )
+          ))
     const manifest = await withPublicFileShareGrant(
       grant,
       operation,
       async (tx, snapshot): Promise<PublicManifest> => {
         requireRevision(snapshot.file, initial.file)
-        const pageHtml = isSimPageSource(source) ? renderSharedPage(source, snapshot) : undefined
-        const reference = fileId ? { fileId } : key ? { key } : null
-        const references = pageHtml ? collectSimPageFileReferences(pageHtml) : []
-        const embedded =
-          reference &&
-          (pageHtml
-            ? references.some(
-                (ref) =>
-                  ref.fileId === fileId &&
-                  (!ref.projectId ||
-                    (snapshot.owner.entityType === 'project' &&
-                      ref.projectId === snapshot.owner.entityId))
-              )
-            : hasEmbeddedFileRef(
-                source,
-                reference,
-                snapshot.owner,
-                embedScanFormat(
-                  resolveEffectiveMimeType(snapshot.file.contentType, snapshot.file.originalName)
-                )
-              ))
         if (!embedded) throw new OrchestrationError('not_found', 'Embedded image not found')
         const [file] = await tx
           .select()

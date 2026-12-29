@@ -1,6 +1,10 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { compileLinearRegex } from '@/lib/core/security/linear-regex'
+import {
+  compileLinearRegex,
+  RegexTimeoutError,
+  RegexTooLongError,
+} from '@/lib/core/security/linear-regex'
 
 const logger = createLogger('ValidateRegex')
 
@@ -59,7 +63,8 @@ export function validateRegexPattern(pattern: string): RegexPatternValidation {
  * shared event loop, so matching goes through RE2 — a backtracking engine here
  * lets one guardrail rule stall every other request on the instance. Patterns
  * RE2 cannot represent (lookaround, backreferences) are reported rather than
- * run on the built-in engine, which would reintroduce that exposure.
+ * run on the built-in engine, which would reintroduce that exposure. A pattern
+ * that is too long, or runs past its time limit, fails the check.
  */
 export function validateRegex(inputStr: string, pattern: string): ValidationResult {
   try {
@@ -68,22 +73,24 @@ export function validateRegex(inputStr: string, pattern: string): ValidationResu
     return { passed: false, error: `Invalid regex pattern: ${getErrorMessage(error)}` }
   }
 
-  const regex = compileLinearRegex(pattern)
-  if (!regex) {
-    // A rule that used lookaround worked before this became RE2-only and now
-    // fails closed, which reads to the workspace as the guardrail tripping on
-    // every input. Log it so an operator can find and rewrite the rule from
-    // logs rather than from user reports.
-    logger.warn('Guardrail regex uses syntax RE2 cannot evaluate; failing closed', { pattern })
-    return {
-      passed: false,
-      error:
-        'Regex pattern uses syntax that cannot be evaluated safely (lookahead, lookbehind and backreferences are unsupported). Rewrite it without those constructs.',
+  try {
+    const regex = compileLinearRegex(pattern)
+    if (!regex) {
+      // A rule that used lookaround worked before this became RE2-only and now
+      // fails closed, which reads to the workspace as the guardrail tripping on
+      // every input. Log it so an operator can find and rewrite the rule from
+      // logs rather than from user reports.
+      logger.warn('Guardrail regex uses syntax RE2 cannot evaluate; failing closed', { pattern })
+      return {
+        passed: false,
+        error:
+          'Regex pattern uses syntax that cannot be evaluated safely (lookahead, lookbehind and backreferences are unsupported). Rewrite it without those constructs.',
+      }
     }
-  }
-
-  if (regex.test(inputStr)) {
-    return { passed: true }
+    if (regex.test(inputStr)) return { passed: true }
+  } catch (error) {
+    if (!(error instanceof RegexTimeoutError || error instanceof RegexTooLongError)) throw error
+    return { passed: false, error: error.message }
   }
   return { passed: false, error: 'Input does not match regex pattern' }
 }
