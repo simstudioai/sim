@@ -804,10 +804,13 @@ class McpService {
     for (let attempt = 0; attempt < maxRetries; attempt++) {
       options.signal?.throwIfAborted()
       try {
-        logger.info(
-          `Executing MCP tool ${toolCall.name} on server ${serverId} for user ${userId}${attempt > 0 ? ` (attempt ${attempt + 1})` : ''}`,
-          { requestId }
-        )
+        logger.info('Executing MCP tool', {
+          requestId,
+          toolName: toolCall.name,
+          serverId,
+          userId,
+          attempt: attempt + 1,
+        })
 
         const config = await this.getServerConfig(serverId, workspaceId)
         if (!config) {
@@ -1340,10 +1343,12 @@ class McpService {
       signal?.throwIfAborted()
       let authType: McpServerConfig['authType']
       try {
-        logger.info(
-          `Discovering tools from server ${serverId} for user ${identity.userId}${attempt > 0 ? ` (attempt ${attempt + 1})` : ''}`,
-          { requestId }
-        )
+        logger.info('Discovering tools from MCP server', {
+          requestId,
+          serverId,
+          userId: identity.userId,
+          attempt: attempt + 1,
+        })
 
         const config = requesterConfig ?? (await this.getServerConfig(serverId, workspaceId))
         if (!config) {
@@ -1491,8 +1496,9 @@ class McpService {
 
       return summaries
     } catch (error) {
-      logger.error(`Failed to get server summaries for user ${identity.userId}:`, error, {
+      logger.error('Failed to get MCP server summaries', error, {
         requestId,
+        userId: identity.userId,
       })
       throw error
     }
