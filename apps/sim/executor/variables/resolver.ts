@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, omit } from '@sim/utils/object'
 import { isFilePathReference } from '@sim/utils/workflow-references'
 import { JSON_TEXT_CONTAINER_TYPES } from '@sim/workflow-code/json-text'
 import { isUserFileWithMetadata } from '@/lib/core/utils/user-file'
@@ -395,6 +395,47 @@ export function isToolInputField(block: SerializedBlock | undefined, key: string
 /** The prefix of a Python string literal, matched against the text before its opening quote. */
 const PYTHON_STRING_PREFIX = /(?<!\w)(?:[rbfu]|br|rb|fr|rf)$/i
 
+/** Whether the character at `index` follows an odd run of backslashes. */
+function isEscaped(text: string, index: number): boolean {
+  let backslashes = 0
+  while (text[index - 1 - backslashes] === '\\') backslashes++
+  return backslashes % 2 === 1
+}
+
+/**
+ * Where the text of an f-string ends: in the expression of a `{field}`, in a string within that
+ * expression, in the field's format spec, or, as null, in the literal's own text.
+ */
+function getOpenPythonField(text: string): 'expression' | 'string' | 'format' | null {
+  const fields: { brackets: number; inFormat: boolean }[] = []
+  let openQuote: string | null = null
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]
+    const field = fields.at(-1)
+    if (openQuote) {
+      if (char === openQuote && !isEscaped(text, i)) openQuote = null
+    } else if (!field || field.inFormat) {
+      if (!field && (char === '{' || char === '}') && text[i + 1] === char) i++
+      else if (char === '{') fields.push({ brackets: 0, inFormat: false })
+      else if (char === '}') fields.pop()
+    } else if (char === "'" || char === '"') {
+      openQuote = char
+    } else if ('([{'.includes(char)) {
+      field.brackets++
+    } else if (char === '}' && field.brackets === 0) {
+      fields.pop()
+    } else if (')]}'.includes(char)) {
+      field.brackets--
+    } else if (char === ':' && field.brackets === 0) {
+      field.inFormat = true
+    }
+  }
+  const field = fields.at(-1)
+  if (!field) return null
+  if (openQuote) return 'string'
+  return field.inFormat ? 'format' : 'expression'
+}
+
 /** The value that unquoted text stands for in code: what it spells if it is JSON, else a string. */
 function parsePastedText(value: unknown): unknown {
   if (typeof value !== 'string' || !mayBeJsonText(value.trim())) return value
@@ -645,11 +686,10 @@ export class VariableResolver {
     block: SerializedBlock | undefined,
     inputPath: readonly string[]
   ): Promise<{ params: Record<string, unknown> }> {
-    const { code: _code, ...otherParams } = tool.params
     const resolved = await this.resolveValue(
       ctx,
       currentNodeId,
-      { ...tool, params: otherParams },
+      { ...tool, params: omit(tool.params, ['code']) },
       undefined,
       block,
       { inputPath }
@@ -1177,33 +1217,34 @@ export class VariableResolver {
     if (this.canInlineResolvedCodeLiteral(value, provenance.authoredWorkflowVariable)) {
       return { replacement: text, display: text }
     }
+    const bind = (bound: unknown, keyQuote: string) => {
+      const varName = `__blockRef_${Object.keys(contextVarAccumulator).length}`
+      contextVarAccumulator[varName] = bound
+      return `[${keyQuote}${varName}${keyQuote}]`
+    }
+    if (quoteContext === 'template') {
+      // An interpolation reads the same in a tagged template, whose tag sees escapes unprocessed.
+      return { replacement: `\${globalThis${bind(text, '"')}}`, display: text }
+    }
     if (language !== 'python' || !this.isPythonStringQuoteContext(quoteContext)) {
       return { replacement: escapeEveryCharacter(text), display: text }
     }
 
     const quote = this.getCodeStringQuoteToken(quoteContext)
-    const literalStart = template.lastIndexOf(quote, matchIndex - 1)
+    let literalStart = template.lastIndexOf(quote, matchIndex - 1)
+    while (literalStart > 0 && isEscaped(template, literalStart)) {
+      literalStart = template.lastIndexOf(quote, literalStart - 1)
+    }
     const prefix = PYTHON_STRING_PREFIX.exec(template.slice(0, literalStart))?.[0].toLowerCase()
-    const isFormatted = prefix?.includes('f')
-    const before = template.slice(literalStart + quote.length, matchIndex).replace(/\{\{|\}\}/g, '')
-    const openBrace = before.lastIndexOf('{')
-
-    if (isFormatted && openBrace > before.lastIndexOf('}')) {
-      const nestedQuote = quote.startsWith('"') ? "'" : '"'
-      const isNestedString = before.slice(openBrace).split(nestedQuote).length % 2 === 0
-      // Python before 3.12 allows no backslash here, and a bare word or number needs no escaping.
-      if (isNestedString) {
-        const replacement = /^\w*$/.test(text) ? text : escapeEveryCharacter(text, 'python')
-        return { replacement, display: text }
-      }
-      const pasted = parsePastedText(value)
-      if (typeof pasted === 'number') return { replacement: String(pasted), display: text }
-      const varName = `__blockRef_${Object.keys(contextVarAccumulator).length}`
-      contextVarAccumulator[varName] = pasted
-      return {
-        replacement: `globals()[${nestedQuote}${varName}${nestedQuote}]`,
-        display: text,
-      }
+    const field = prefix?.includes('f')
+      ? getOpenPythonField(template.slice(literalStart + quote.length, matchIndex))
+      : null
+    const keyQuote = quote.startsWith('"') ? "'" : '"'
+    if (field === 'expression') {
+      return { replacement: `globals()${bind(parsePastedText(value), keyQuote)}`, display: text }
+    }
+    if (field === 'format') {
+      return { replacement: `{globals()${bind(text, keyQuote)}}`, display: text }
     }
 
     const isBytes = prefix?.includes('b')

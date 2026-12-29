@@ -1430,6 +1430,7 @@ describe('VariableResolver Function tool code', () => {
 
   it.each([
     ['a method call', 'return "<producer.text>".split(",")', 'a,b', ['a', 'b']],
+    ['a tagged template', 'return String.raw`<producer.text>`', 'a\\n', 'a\\n'],
     ['an object key', 'return { "<producer.text>": 1 }', 'k', { k: 1 }],
     ['unquoted JSON text', 'return <producer.text>.a + 1', '{"a":1}', 2],
     [
@@ -1462,7 +1463,14 @@ describe('VariableResolver Function tool code', () => {
       'exit()',
       `x = f"{len(globals()['__blockRef_0'])}"`,
     ],
-    ['a string in an f-string', `x = f"{d['<producer.text>']}"`, 'k', `x = f"{d['k']}"`],
+    ['a string in an f-string', `x = f"{d['<producer.text>']}"`, 'k', `x = f"{d['\\x6b']}"`],
+    [
+      'a format spec',
+      'x = f"{n:<producer.text>}"',
+      '03d',
+      `x = f"{n:{globals()['__blockRef_0']}}"`,
+    ],
+    ['an escaped quote', 'x = r"\\"<producer.text>"', 'k', 'x = r"\\"" "\\x6b" r""'],
   ])('writes Python that parses for %s', async (_name, code, text, expected) => {
     expect((await resolveTool({ code, language: 'python' }, { text })).code).toBe(expected)
   })
