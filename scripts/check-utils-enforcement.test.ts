@@ -100,7 +100,7 @@ describe('trailing slash trimming', () => {
     const source = [
       "const a = url.replace(/\\/+$/, '')",
       'const b = url.replace(',
-      '  /\\/+$/g,',
+      '  /\\/+$/gi,',
       '  ""',
       ')',
       "const e = url.replace(/^\\/+|\\/+$/g, '')",

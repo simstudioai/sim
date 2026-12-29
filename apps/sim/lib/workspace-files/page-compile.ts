@@ -119,7 +119,12 @@ function splitDocTabs(body: string): { intro: string; tabs: DocTab[] } {
       if (!fenceChar) fenceChar = char
       else if (char === fenceChar) fenceChar = null
     }
-    const title = !fenceChar && line.startsWith('# ') ? line.slice(2).trim() : ''
+    const title = fenceChar
+      ? undefined
+      : line
+          .trimEnd()
+          .match(/^# (.*)$/)?.[1]
+          .trim()
     if (title) {
       tabs.push({ title, lines: [] })
       continue

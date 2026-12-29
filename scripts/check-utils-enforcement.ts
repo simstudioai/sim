@@ -213,7 +213,7 @@ const BANNED_PATTERNS: Array<{
     replacesHelper: true,
   },
   {
-    pattern: /\.replace\(\s*\/(?:\^\\\/\+\|)?\\\/\+\$\/g?,\s*(['"])\1\s*\)/g,
+    pattern: /\.replace\(\s*\/(?:\^\\\/\+\|)?\\\/\+\$\/[dgisuv]*,\s*(['"])\1\s*\)/g,
     description:
       "s.replace(/\\/+$/, ''), quadratic in a run of slashes that does not end the string",
     suggestion:
