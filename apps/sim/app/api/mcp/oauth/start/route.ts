@@ -20,6 +20,7 @@ import {
   mcpAuthGuarded,
   McpOauthInsecureUrlError,
   McpOauthRedirectRequired,
+  McpOauthSignInRefusedError,
   OauthStepTimeoutError,
   setOauthRowUser,
   SimMcpOauthProvider,
@@ -195,6 +196,9 @@ export const GET = withRouteHandler(
               message: DCR_UNSUPPORTED_MESSAGE,
             }
           }
+          if (e instanceof McpOauthSignInRefusedError) {
+            return { kind: 'rejected' as const, error: e, message: e.message }
+          }
           if (e instanceof OAuthError) {
             return { kind: 'rejected' as const, error: e, message: surfaceOauthError(e) }
           }
@@ -209,7 +213,7 @@ export const GET = withRouteHandler(
         })
       }
       if (authOutcome.kind === 'rejected') {
-        logger.warn(`Authorization server refused the MCP OAuth flow for server ${serverId}`, {
+        logger.warn(`MCP OAuth flow refused for server ${serverId}`, {
           error: authOutcome.error.message,
         })
         return createMcpErrorResponse(authOutcome.error, authOutcome.message, 422)

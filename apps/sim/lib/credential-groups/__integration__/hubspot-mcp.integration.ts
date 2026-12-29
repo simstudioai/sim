@@ -42,6 +42,7 @@ import {
   McpOauthRedirectRequired,
   SimMcpOauthProvider,
 } from '@/lib/mcp/oauth/provider'
+import { McpOauthSignInRefusedError } from '@/lib/mcp/oauth/sign-in-binding'
 import { getOrCreateOauthRow, saveClientInformation } from '@/lib/mcp/oauth/storage'
 import { mcpService } from '@/lib/mcp/service'
 
@@ -458,10 +459,12 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
       const attempt = oauth.mcpAuthGuarded(provider, {
         serverUrl: connector.url,
         fetchFn,
-        ...(phase === 'code exchange' ? { authorizationCode: 'fixture-code' } : {}),
+        ...(phase === 'code exchange'
+          ? { authorizationResponse: { code: 'fixture-code', state: 'fixture-state' } }
+          : {}),
       })
       if (phase === 'code exchange')
-        await expect(attempt).rejects.toThrow(/Existing OAuth client information is required/)
+        await expect(attempt).rejects.toBeInstanceOf(McpOauthSignInRefusedError)
       else await expect(attempt).rejects.toBeInstanceOf(McpOauthRedirectRequired)
       expect(reached.has('/.well-known/oauth-authorization-server')).toBe(true)
       expect(disclosed).toEqual([])

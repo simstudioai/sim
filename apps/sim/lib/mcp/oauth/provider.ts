@@ -1,4 +1,7 @@
-import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
+import type {
+  OAuthClientProvider,
+  OAuthDiscoveryState,
+} from '@modelcontextprotocol/sdk/client/auth.js'
 import type {
   OAuthClientInformationMixed,
   OAuthClientMetadata,
@@ -25,6 +28,7 @@ import {
 } from '@/lib/mcp/oauth/origin-pin'
 import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
 import { getSharedHubSpotMcpClient, getSharedZoomMcpClient } from '@/lib/mcp/oauth/shared-clients'
+import { type McpAuthorizationResponse, McpSignInBinding } from '@/lib/mcp/oauth/sign-in-binding'
 import {
   clearClient,
   clearState,
@@ -112,6 +116,7 @@ export class SimMcpOauthProvider implements PinnableOauthProvider {
   private readonly scope?: string
   private readonly preregistered?: PreregisteredClient
   private readonly preserveGrant: boolean
+  private readonly signIn: McpSignInBinding
   readonly isOriginPinned: boolean
   /** Defined only for a pinned registration, so every other client keeps the SDK's own handling. */
   addClientAuthentication?: OAuthClientProvider['addClientAuthentication']
@@ -128,6 +133,7 @@ export class SimMcpOauthProvider implements PinnableOauthProvider {
     this.scope = preregistered?.scope ?? scope
     this.preregistered = preregistered
     this.preserveGrant = preserveGrant
+    this.signIn = new McpSignInBinding(serverUrl)
     this.isOriginPinned = preregistered?.authorizationOrigin !== undefined
     this.addClientAuthentication = pinnedClientAuthentication(preregistered)
   }
@@ -168,9 +174,18 @@ export class SimMcpOauthProvider implements PinnableOauthProvider {
     return meta
   }
 
+  saveDiscoveryState(discovery: OAuthDiscoveryState): void {
+    this.signIn.discovered(discovery)
+  }
+
+  /** Must be called before exchanging the code this response carries. */
+  expectAuthorizationResponse(response: McpAuthorizationResponse): void {
+    this.signIn.expectResponse(response)
+  }
+
   async state(): Promise<string> {
     this.assertMayChangeGrant('authorization')
-    const state = generateId()
+    const state = this.signIn.bind(generateId())
     await saveState(this.row.id, state, 'provider.state')
     return state
   }
