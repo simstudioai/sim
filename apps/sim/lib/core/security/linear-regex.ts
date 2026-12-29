@@ -60,6 +60,16 @@ export class RegexTimeoutError extends Error {
   }
 }
 
+/** A pattern refused because compiling it could hold the thread. */
+export class RegexTooLongError extends Error {
+  constructor() {
+    super(
+      `Regex pattern is too long. The limit is ${MAX_PATTERN_LENGTH.toLocaleString('en-US')} characters.`
+    )
+    this.name = 'RegexTooLongError'
+  }
+}
+
 /**
  * Text that throws {@link RegexTimeoutError} when read past a deadline.
  *
@@ -340,8 +350,8 @@ function parseSplitShape(pattern: string): SplitShape | null {
  * sentence splitter — consumes the whitespace between them.
  *
  * Returns `null` for negative lookaround, backreferences, a middle that
- * alternates at the top level, a pattern over {@link MAX_PATTERN_LENGTH}, or any
- * body RE2 cannot represent.
+ * alternates at the top level, or any body RE2 cannot represent. Throws
+ * {@link RegexTooLongError} for a pattern over {@link MAX_PATTERN_LENGTH}.
  *
  * Two details make the reconstruction faithful rather than approximate. The
  * middle is captured by *name*, so a capturing group inside `behind` cannot
@@ -364,7 +374,7 @@ export function compileLookaroundSplit(
   pattern: string,
   options: LinearRegexOptions = {}
 ): LinearRegex | null {
-  if (pattern.length > MAX_PATTERN_LENGTH) return null
+  if (pattern.length > MAX_PATTERN_LENGTH) throw new RegexTooLongError()
   const shape = parseSplitShape(pattern)
   if (!shape) return null
 
@@ -443,17 +453,19 @@ export function literalRegex(pattern: string, options: LinearRegexOptions = {}):
 /**
  * Compile `pattern` into a matcher that cannot backtrack.
  *
- * Returns `null` when RE2 cannot represent the pattern — invalid syntax,
+ * Returns `null` when RE2 cannot represent the pattern — invalid syntax, or
  * constructs RE2 does not implement (lookaround, backreferences, repeat counts
- * above 1000), or a pattern over {@link MAX_PATTERN_LENGTH}. Callers must handle
- * `null` explicitly rather than silently falling back to the built-in engine,
- * which would reintroduce the exposure this exists to remove.
+ * above 1000). Callers must handle `null` explicitly rather than silently
+ * falling back to the built-in engine, which would reintroduce the exposure
+ * this exists to remove. Throws {@link RegexTooLongError} for a pattern over
+ * {@link MAX_PATTERN_LENGTH}: a caller that takes `null` as "search for the
+ * literal text" would otherwise miss its matches.
  */
 export function compileLinearRegex(
   pattern: string,
   options: LinearRegexOptions = {}
 ): LinearRegex | null {
-  if (pattern.length > MAX_PATTERN_LENGTH) return null
+  if (pattern.length > MAX_PATTERN_LENGTH) throw new RegexTooLongError()
   const compiled = compileTimed(translateToRe2(pattern), options)
   if (!compiled) return null
   const { program, timed } = compiled

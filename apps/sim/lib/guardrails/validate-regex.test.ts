@@ -19,6 +19,12 @@ describe('validateRegex', () => {
     expect(result.error).toContain('took too long')
   })
 
+  it('fails closed on a pattern too long to compile', () => {
+    const result = validateRegex('a', '[ab]'.repeat(5_000))
+    expect(result.passed).toBe(false)
+    expect(result.error).toContain('too long')
+  })
+
   it('runs a word list over long text, however large its program', () => {
     const words = Array.from({ length: 1_000 }, (_, i) => `word${i}`).join('|')
     const text = `${'the quick brown fox '.repeat(5_000)}word7`

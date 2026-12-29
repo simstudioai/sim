@@ -5,6 +5,7 @@ import {
   isPlainText,
   literalRegex,
   RegexTimeoutError,
+  RegexTooLongError,
 } from '@/lib/core/security/linear-regex'
 
 /**
@@ -100,9 +101,9 @@ describe('time limit', () => {
     expect(regex?.test('a')).toBe(false)
   })
 
-  it('returns null for a pattern too long to compile cheaply', () => {
-    expect(compileLinearRegex('[ab]'.repeat(5_000))).toBeNull()
-    expect(compileLookaroundSplit(`(?=${'[ab]'.repeat(5_000)})`)).toBeNull()
+  it('refuses a pattern too long to compile cheaply', () => {
+    expect(() => compileLinearRegex('[ab]'.repeat(5_000))).toThrow(RegexTooLongError)
+    expect(() => compileLookaroundSplit(`(?=${'[ab]'.repeat(5_000)})`)).toThrow(RegexTooLongError)
   })
 })
 
