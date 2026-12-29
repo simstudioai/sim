@@ -1,4 +1,4 @@
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
 /**
@@ -52,7 +52,7 @@ export interface TemporalRawHistoryEvent {
  * (e.g. `http://localhost:7243/` → `http://localhost:7243/api/v1/namespaces/default`).
  */
 export function temporalNamespaceUrl(serverUrl: string, namespace: string): string {
-  const base = serverUrl.trim().replace(/\/+$/, '')
+  const base = stripTrailingSlashes(serverUrl.trim())
   return `${base}/api/v1/namespaces/${safeUrlPathSegment(namespace, 'namespace', { allowSeparators: true })}`
 }
 

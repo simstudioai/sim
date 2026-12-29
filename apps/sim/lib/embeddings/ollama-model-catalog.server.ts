@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import {
   ollamaShowUpstreamResponseSchema,
   ollamaUpstreamResponseSchema,
@@ -54,7 +55,7 @@ export class OllamaEmbeddingWidthUnknownError extends Error {
 
 async function fetchOllamaJson(path: string, init: RequestInit, signal?: AbortSignal) {
   // egress-direct: operator-local Ollama server named by the deployment
-  const response = await fetch(`${getOllamaUrl().replace(/\/+$/, '')}${path}`, {
+  const response = await fetch(`${stripTrailingSlashes(getOllamaUrl())}${path}`, {
     headers: { 'Content-Type': 'application/json' },
     signal,
     ...init,

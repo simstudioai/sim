@@ -2,7 +2,7 @@ import crypto from 'crypto'
 import { createLogger } from '@sim/logger'
 import { isLoopbackHostname } from '@sim/security/ssrf'
 import { getErrorMessage, toError } from '@sim/utils/errors'
-import { truncate } from '@sim/utils/string'
+import { stripTrailingSlashes, truncate } from '@sim/utils/string'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { decodeTextBuffer } from '@/lib/file-parsers/utils'
 import { secureFetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
@@ -193,7 +193,7 @@ function parseEndpoint(raw: string): S3Endpoint {
   if (url.search || url.hash) {
     throw new Error('Endpoint must not contain a query string or fragment')
   }
-  const path = url.pathname.replace(/\/+$/, '')
+  const path = stripTrailingSlashes(url.pathname)
   if (path !== '') {
     throw new Error('Endpoint must not contain a path — provide only the host, e.g. https://host')
   }

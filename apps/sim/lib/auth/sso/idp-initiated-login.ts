@@ -1,9 +1,10 @@
 import { db, ssoProvider } from '@sim/db'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { and, eq, isNull } from 'drizzle-orm'
 
 /** Issuers compare without trailing slashes, which identity providers add or drop freely. */
 function normalizeIssuer(issuer: string): string {
-  return issuer.trim().replace(/\/+$/, '')
+  return stripTrailingSlashes(issuer.trim())
 }
 
 /** The issuer's origin, so an Okta custom authorization server matches its organization URL. */

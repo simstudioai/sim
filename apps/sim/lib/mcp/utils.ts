@@ -2,6 +2,7 @@ import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js'
 import { StreamableHTTPError } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { McpError as McpSdkError } from '@modelcontextprotocol/sdk/types.js'
 import { generateShortId } from '@sim/utils/id'
+import { stripTrailingSlashes } from '@sim/utils/string'
 import { NextResponse } from 'next/server'
 import { DEFAULT_EXECUTION_TIMEOUT_MS, isTimeoutError } from '@/lib/core/execution-limits'
 import { isMcpEgressRefusal, McpDnsResolutionError } from '@/lib/mcp/domain-check'
@@ -296,10 +297,10 @@ export function isSameMcpServerDestination(a: string, b: string): boolean {
 function normalizeUrlForHashing(url: string): string {
   try {
     const parsed = new URL(url)
-    const normalized = `${parsed.origin}${parsed.pathname}`.toLowerCase().replace(/\/+$/, '')
+    const normalized = stripTrailingSlashes(`${parsed.origin}${parsed.pathname}`.toLowerCase())
     return normalized
   } catch {
-    return url.toLowerCase().trim().replace(/\/+$/, '')
+    return stripTrailingSlashes(url.toLowerCase().trim())
   }
 }
 

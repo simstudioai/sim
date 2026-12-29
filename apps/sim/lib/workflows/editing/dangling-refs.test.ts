@@ -1,3 +1,4 @@
+import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
 import type { Mock } from 'vitest'
 import { describe, expect, it, vi } from 'vitest'
 import { createMcpToolOutputSnapshot } from '@/lib/mcp/output-schema'
@@ -106,6 +107,20 @@ describe('collectDanglingBlockOutputReferences', () => {
       kind: 'block-output',
       value: ['<attachformspec.result>'],
     })
+  })
+
+  it.each([
+    ['one long word', (n: number) => `<${'a'.repeat(n)}>`],
+    ['one long word and a bad path', (n: number) => `<${'a'.repeat(n)}.!>`],
+    ['a long run of indices', (n: number) => `<api1.data${'[1]'.repeat(n)}x>`],
+  ])('checks a reference made of %s in linear time', (_name, reference) => {
+    expectLinearGrowth((n) => {
+      const blocks = graph({
+        a1: { type: 'api', name: 'API1' },
+        b1: { type: 'api', name: 'PostBack', subBlocks: { body: { value: reference(n) } } },
+      })
+      return () => collectDanglingBlockOutputReferences(blocks)
+    }, 10_000)
   })
 
   it('resolves heads by normalized block name, id, and special prefixes', () => {

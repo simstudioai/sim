@@ -1,5 +1,10 @@
 import { isRecordLike } from '@sim/utils/object'
-import { stripVersionSuffix, truncate } from '@sim/utils/string'
+import {
+  stripSurroundingSlashes,
+  stripTrailingSlashes,
+  stripVersionSuffix,
+  truncate,
+} from '@sim/utils/string'
 import { CLI_TOOL_TITLES } from '@/lib/mothership/tools/cli-tool-display'
 
 /**
@@ -251,7 +256,7 @@ function decodePathSegment(segment: string): string {
 }
 
 function pathLeaf(path: string): string {
-  const normalized = path.replace(/\/+$/, '')
+  const normalized = stripTrailingSlashes(path)
   const leaf = normalized.split('/').filter(Boolean).at(-1) || normalized
   return decodePathSegment(leaf)
 }
@@ -542,11 +547,7 @@ function mvDisplayVerb(
 ): 'Renaming' | 'Moving' {
   if (!source || !destination || /\/\s*$/.test(destination)) return 'Moving'
   const segments = (path: string) =>
-    path
-      .trim()
-      .replace(/^\/+|\/+$/g, '')
-      .split('/')
-      .map(decodePathSegment)
+    stripSurroundingSlashes(path.trim()).split('/').map(decodePathSegment)
   const src = segments(source)
   const dst = segments(destination)
   if (src.length < 2 || dst.length < 2) return 'Moving'

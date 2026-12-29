@@ -10,7 +10,7 @@ export function telegramApiUrl(botToken: string, method: string): string {
  * ignores attributes it does not know, but rejects a `<span>` whose class is not `tg-spoiler`.
  */
 const SUPPORTED_TAG =
-  /<\/?(?:b|strong|i|em|u|ins|s|strike|del|tg-spoiler|a|tg-emoji|tg-time|code|pre|blockquote)(?:\s[^<>]*)?>|<span\s(?:[^<>]*\s)?class\s*=\s*(?:"tg-spoiler"|'tg-spoiler'|tg-spoiler(?=[\s>]))[^<>]*>|<\/span\s*>/gi
+  /<\/?(?:b|strong|i|em|u|ins|s|strike|del|tg-spoiler|a|tg-emoji|tg-time|code|pre|blockquote)(?:\s[^<>]*)?>|<span(?=[^<>]*>)\s(?:[^<>]*\s)?class\s*=\s*(?:"tg-spoiler"|'tg-spoiler'|tg-spoiler(?=[\s>]))[^<>]*>|<\/span\s*>/gi
 
 /** Entities Telegram's HTML parse mode accepts: any numeric one plus `&lt;`, `&gt;`, `&amp;`, `&quot;`. */
 const SUPPORTED_ENTITY = /&(?!(?:#\d+|#x[\da-f]+|lt|gt|amp|quot);)/gi
@@ -20,6 +20,16 @@ const WORD_EDGE_BEFORE = '(?<![\\p{L}\\p{N}_])'
 const WORD_EDGE_AFTER = '(?![\\p{L}\\p{N}_])'
 const UNDERSCORE_BOLD = new RegExp(`${WORD_EDGE_BEFORE}__(.*?)__${WORD_EDGE_AFTER}`, 'gu')
 const UNDERSCORE_ITALIC = new RegExp(`${WORD_EDGE_BEFORE}_(.*?)_${WORD_EDGE_AFTER}`, 'gu')
+const LINK = /\[([^[\]]+)\]\(([^)]+)\)/g
+
+/**
+ * The text each rule above can match in: up to its last closing delimiter. An opener past that
+ * point would scan to the end for a closer that is not there, so running the rule on the whole
+ * text costs the square of its length when a message repeats an unclosed opener.
+ */
+const UNDERSCORE_BOLD_REACH = new RegExp(`^.*__${WORD_EDGE_AFTER}`, 'gmu')
+const UNDERSCORE_ITALIC_REACH = new RegExp(`^.*_${WORD_EDGE_AFTER}`, 'gmu')
+const LINK_REACH = /^[\s\S]*\)/
 
 const PLACEHOLDER = /\u0000(\d+)\u0000/g
 
@@ -60,17 +70,19 @@ export function convertMarkdownToHTML(input: string): string {
       // Code: `text` -> <code>text</code>
       .replace(/`(.*?)`/g, (_match, code: string) => protect(`<code>${asLiteral(code)}</code>`))
       // Links: [text](url) -> <a href="url">text</a>
-      .replace(
-        /\[([^\]]+)\]\(([^)]+)\)/g,
-        (_match, label: string, url: string) =>
-          `${protect(`<a href="${asLiteral(url).replace(/"/g, '&quot;')}">`)}${label}</a>`
+      .replace(LINK_REACH, (reach) =>
+        reach.replace(
+          LINK,
+          (_match, label: string, url: string) =>
+            `${protect(`<a href="${asLiteral(url).replace(/"/g, '&quot;')}">`)}${label}</a>`
+        )
       )
       // Bold: **text** or __text__ -> <b>text</b>
       .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
-      .replace(UNDERSCORE_BOLD, '<b>$1</b>')
+      .replace(UNDERSCORE_BOLD_REACH, (reach) => reach.replace(UNDERSCORE_BOLD, '<b>$1</b>'))
       // Italic: *text* or _text_ -> <i>text</i>
       .replace(/\*(.*?)\*/g, '<i>$1</i>')
-      .replace(UNDERSCORE_ITALIC, '<i>$1</i>'),
+      .replace(UNDERSCORE_ITALIC_REACH, (reach) => reach.replace(UNDERSCORE_ITALIC, '<i>$1</i>')),
     (segment) => segment
   )
 }

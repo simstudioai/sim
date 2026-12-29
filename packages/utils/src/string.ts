@@ -408,6 +408,11 @@ export function stripTrailingSlashes(value: string): string {
   return value.slice(0, end)
 }
 
+/** Removes every leading and trailing `/`, in linear time like {@link stripTrailingSlashes}. */
+export function stripSurroundingSlashes(value: string): string {
+  return stripTrailingSlashes(value.replace(/^\/+/, ''))
+}
+
 /**
  * Escapes the SQL LIKE/ILIKE metacharacters `%`, `_`, and `\` in `value` so
  * each matches itself. Postgres uses `\` as the default LIKE escape character,
