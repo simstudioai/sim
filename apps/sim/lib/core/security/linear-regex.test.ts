@@ -95,6 +95,11 @@ describe('time limit', () => {
     expect(performance.now() - start).toBeLessThan(1_000)
   })
 
+  it('spends no time preparing a large program that the text barely uses', () => {
+    const regex = compileLinearRegex(`${'\\p{L}{0,1000}'.repeat(600)}[^a]`, { timeoutMs: 500 })
+    expect(regex?.test('a')).toBe(false)
+  })
+
   it('returns null for a pattern too long to compile cheaply', () => {
     expect(compileLinearRegex('[ab]'.repeat(5_000))).toBeNull()
     expect(compileLookaroundSplit(`(?=${'[ab]'.repeat(5_000)})`)).toBeNull()

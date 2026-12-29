@@ -65,7 +65,8 @@ export class RegexTimeoutError extends Error {
  *
  * Nothing else can stop a synchronous search. RE2JS accepts any character
  * sequence and reads one character per step, visiting at most the whole program
- * between reads, so a deadline here holds whichever engine it picks.
+ * between reads. The exception is `RE2JS.test`, whose DFA first builds tables for
+ * the whole program (3s for repeated `\p{L}`), so searches go through a matcher.
  */
 class TimedText {
   readonly length: number
@@ -399,7 +400,7 @@ export function compileLookaroundSplit(
   }
 
   return {
-    test: (text) => program.test(timed(text)),
+    test: (text) => program.matcher(timed(text)).find(),
     find: (text) => delimiterAt(timed(text), 0)?.start ?? -1,
     iterateSplits,
     split: (text) => Array.from(iterateSplits(text)),
@@ -470,7 +471,7 @@ export function compileLinearRegex(
   }
 
   return {
-    test: (text) => program.test(timed(text)),
+    test: (text) => program.matcher(timed(text)).find(),
     find: (text) => {
       const matcher = program.matcher(timed(text))
       return matcher.find() ? matcher.start() : -1
