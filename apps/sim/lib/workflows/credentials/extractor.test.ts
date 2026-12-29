@@ -424,6 +424,7 @@ describe('a file picker and its text twin', () => {
     '{{REPORT_URL}}',
     'https://example.com/workspace/report.pdf',
     'logs/daily.md',
+    'wf_metrics.md',
     'workspace/2026 plan/notes.md',
     '',
   ])('keeps %j, which names no stored file', (value) => {

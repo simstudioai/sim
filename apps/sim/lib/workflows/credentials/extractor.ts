@@ -231,6 +231,9 @@ function isGeneratedKeySegment(segment: string): boolean {
   return isUuid(segment.slice(0, 36)) || /^\d{13}-/.test(segment)
 }
 
+/** A generated file id, not a file named `wf_metrics.md`. */
+const WORKSPACE_FILE_ID = /^wf_[\w-]{21}$/
+
 /**
  * Whether a file field's value names a file stored in Sim, by URL, storage key or file id. A block
  * reference, variable, outside URL or workspace file path (such as `logs/daily.md`) does not.
@@ -242,7 +245,7 @@ function namesStoredFile(value: unknown): boolean {
     .some(
       (token) =>
         isInternalFileUrl(token) ||
-        token.startsWith('wf_') ||
+        WORKSPACE_FILE_ID.test(token) ||
         isUuid(token) ||
         (tryInferContextFromKey(token) !== null && token.split('/').some(isGeneratedKeySegment))
     )
