@@ -19,6 +19,7 @@ import {
   MAX_INLINE_MATERIALIZATION_BYTES,
 } from '@/lib/execution/payloads/limits'
 import { ExecutionResourceLimitError } from '@/lib/execution/resource-errors'
+import { isRunOfUser } from '@/lib/internal/tool-operations/personal-files.server'
 import { createKnowledgeAccessProvider } from '@/lib/knowledge/access/scope'
 import type { StorageContext } from '@/lib/uploads'
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
@@ -55,6 +56,8 @@ export interface ExecutionMaterializationContext {
   fileKeys?: string[]
   allowLargeValueWorkflowScope?: boolean
   userId?: string
+  /** Whether `userId`'s personal files count. By default, only when `principal` is that user. */
+  personalFiles?: boolean
   requestId?: string
   logger?: Logger
 }
@@ -370,9 +373,10 @@ export async function assertUserFileContentAccess(
 
   const { verifyFileAccess } = await import('@/app/api/files/authorization')
   /**
-   * A knowledge-base file is read as the principal behind the run, when there
-   * is one; `options.userId` alone may be the workflow owner standing in for an
-   * actorless run and must not widen what the run can read.
+   * `options.userId` alone may be the workflow owner standing in for an actorless
+   * run and must not widen what the run can read. With a principal behind the run,
+   * a knowledge-base file is read as it, and the user's personal files are read
+   * only when the user is its subject.
    */
   const knowledgeAccess =
     context === 'knowledge-base' && options.principal
@@ -381,6 +385,7 @@ export async function assertUserFileContentAccess(
   const hasAccess = await verifyFileAccess(file.key, options.userId, undefined, context, {
     knowledgeAccess,
     workspaceId: options.workspaceId,
+    personalFiles: options.personalFiles ?? isRunOfUser(options.principal, options.userId),
   })
   if (!hasAccess) {
     throw new Error('File is not available in this execution.')
