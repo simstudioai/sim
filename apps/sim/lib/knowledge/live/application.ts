@@ -1595,6 +1595,7 @@ async function readLinkedDocument(
     )
   let failure: unknown
   let hostReached = false
+  let sourceReached = false
   for (const account of candidates) {
     annotateSearchDiagnostics({ provider: account.provider })
     try {
@@ -1613,7 +1614,9 @@ async function readLinkedDocument(
             for (const link of links) {
               const located = await session.locate(link)
               if (located) return located
-              hostReached ||= session.sharesHost(link)
+              const shares = session.sharesHost(link)
+              hostReached ||= shares
+              sourceReached ||= shares && account.type === 'admin_source'
             }
             return undefined
           },
@@ -1648,15 +1651,19 @@ async function readLinkedDocument(
       if (signal.aborted) break
     }
   }
+  // A project the sources hold but the reader isn't granted reads as one no source holds: a link
+  // never reveals which projects an organization's sources hold.
   throw (
     failure ??
     new OrchestrationError(
       'not_found',
       matching.length > candidates.length
         ? `None of the first ${MAX_LINK_ACCOUNTS} of your ${matching.length} connected ${sourceNames} accounts reaches this link. Search for the document instead.`
-        : hostReached
-          ? `Search cannot open this link with your connected ${sourceNames} account. Search for the document instead.`
-          : `This link is not on a site, workspace or host your connected ${sourceNames} account reaches. Search for the document instead.`
+        : sourceReached
+          ? 'This GitLab project isn’t available to you in Search. It may not be shared with you, or your organization’s GitLab sources may not include it. Search for the document instead.'
+          : hostReached
+            ? `Search cannot open this link with your connected ${sourceNames} account. Search for the document instead.`
+            : `This link is not on a site, workspace or host your connected ${sourceNames} account reaches. Search for the document instead.`
     )
   )
 }
