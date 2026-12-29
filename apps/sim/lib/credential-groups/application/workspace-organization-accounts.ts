@@ -9,6 +9,7 @@ import {
   organizationAccountAccessPolicyCodec,
   organizationAccountPolicyAllowsWorkspace,
 } from '@/lib/credential-groups/application/workspace-access-policy'
+import { builtInMcpServerCondition } from '@/lib/credential-groups/built-in-mcp-servers'
 import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
 import { getManagedMcpConnector } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
@@ -107,6 +108,7 @@ export const getWorkspaceOrganizationAccounts = defineAuthorizedWorkspaceUseCase
         and(
           eq(mcpServers.organizationId, organizationId),
           eq(mcpServers.credentialGroupId, group.credentialGroupId),
+          builtInMcpServerCondition(),
           eq(mcpServers.enabled, true),
           isNull(mcpServers.deletedAt)
         )

@@ -84,7 +84,7 @@ export function AccountToolPermissionsContent({
   const save = (change: UpdateAssistantToolPermissionsBody['change']) => {
     if (!data || update.isPending) return
     update.mutate(
-      { revision: data.revision, change },
+      { revision: data.revision, toolsVersion: data.toolsVersion, change },
       { onError: (error) => toast.error(error.message) }
     )
   }

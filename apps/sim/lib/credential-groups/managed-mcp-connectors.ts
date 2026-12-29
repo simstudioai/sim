@@ -16,6 +16,13 @@ export const MANAGED_MCP_CONNECTOR_IDS = [
 
 export type ManagedMcpConnectorId = (typeof MANAGED_MCP_CONNECTOR_IDS)[number]
 
+/**
+ * Stored as the connector of a server an organization added itself. It is not a
+ * `ManagedMcpConnectorId`: such a server has no catalog entry, cannot be granted to a workspace,
+ * and is called only through `lib/custom-mcp`.
+ */
+export const CUSTOM_MCP_CONNECTOR_ID = 'custom'
+
 interface ManagedMcpConnectorMetadata {
   name: string
   description: string

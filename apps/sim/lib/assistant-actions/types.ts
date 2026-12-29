@@ -1,4 +1,4 @@
-type AssistantToolPolicy = 'allow' | 'ask' | 'block'
+export type AssistantToolPolicy = 'allow' | 'ask' | 'block'
 
 export interface AssistantToolPermissionScope {
   organizationId: string
@@ -10,7 +10,15 @@ export interface AssistantToolPermissions {
   revision: number
   readPolicy: AssistantToolPolicy
   writePolicy: AssistantToolPolicy
-  overrides: Record<string, { version: number; policy: AssistantToolPolicy }>
+  overrides: Record<
+    string,
+    {
+      version: number
+      policy: AssistantToolPolicy
+      /** Custom sources only: the write tool's definition an Allow was given for. */
+      definitionHash?: string
+    }
+  >
 }
 
 export type AssistantToolPermissionChange =

@@ -1,0 +1,123 @@
+import { db } from '@sim/db'
+import {
+  credential,
+  credentialGroup,
+  credentialGroupEnrollment,
+  mcpServers,
+  member,
+  organizationMcpSource,
+  organizationMcpTool,
+  organizationSearchIntegration,
+  user,
+} from '@sim/db/schema'
+import { and, eq, sql } from 'drizzle-orm'
+import type { AssistantToolPermissionScope } from '@/lib/assistant-actions/types'
+import { sameResourceScopeCondition } from '@/lib/core/resource-scope.server'
+import { CUSTOM_MCP_CONNECTOR_ID } from '@/lib/credential-groups/managed-mcp-connectors'
+import { customMcpSourceKey, type SortedCustomMcpTool } from '@/lib/custom-mcp/tool-policy'
+import type { DbOrTx } from '@/lib/db/types'
+
+/**
+ * A current member's own connection to a custom source, found through their enrollment because an
+ * MCP connection records no creator. Returns disconnected accounts too, so their settings stay
+ * readable; callers that run a tool check `sourceOn` and `connected`.
+ */
+export async function loadCustomMcpAccount(
+  scope: AssistantToolPermissionScope,
+  executor: DbOrTx = db
+) {
+  const [row] = await executor
+    .select({
+      credentialId: credential.id,
+      displayName: credential.displayName,
+      status: credential.managedOauthStatus,
+      grantedAt: credential.grantedAt,
+      revokedAt: credential.revokedAt,
+      oauthConfigVersion: credential.mcpOauthConfigVersion,
+      snapshot: credential.mcpTools,
+      enrollmentStatus: credentialGroupEnrollment.status,
+      groupStatus: credentialGroup.status,
+      serverId: mcpServers.id,
+      serverEnabled: mcpServers.enabled,
+      serverDeletedAt: mcpServers.deletedAt,
+      serverOauthConfigVersion: mcpServers.oauthConfigVersion,
+      sourceId: organizationMcpSource.id,
+      setupCompletedAt: organizationMcpSource.setupCompletedAt,
+      searchSetup: organizationMcpSource.searchSetup,
+      approved: organizationSearchIntegration.approved,
+    })
+    .from(credential)
+    .innerJoin(
+      credentialGroupEnrollment,
+      eq(credentialGroupEnrollment.id, credential.credentialGroupEnrollmentId)
+    )
+    .innerJoin(credentialGroup, eq(credentialGroup.id, credentialGroupEnrollment.credentialGroupId))
+    .innerJoin(user, eq(user.id, credentialGroupEnrollment.userId))
+    .innerJoin(
+      member,
+      and(eq(member.userId, user.id), eq(member.organizationId, scope.organizationId))
+    )
+    .innerJoin(mcpServers, eq(mcpServers.id, credential.mcpServerId))
+    .innerJoin(organizationMcpSource, eq(organizationMcpSource.mcpServerId, mcpServers.id))
+    .leftJoin(
+      organizationSearchIntegration,
+      and(
+        eq(organizationSearchIntegration.organizationId, organizationMcpSource.organizationId),
+        eq(
+          organizationSearchIntegration.connectorType,
+          sql`${customMcpSourceKey('')} || ${organizationMcpSource.id}`
+        )
+      )
+    )
+    .where(
+      and(
+        eq(credential.id, scope.credentialId),
+        eq(credential.organizationId, scope.organizationId),
+        eq(credential.type, 'managed_mcp'),
+        eq(credentialGroupEnrollment.userId, scope.userId),
+        eq(user.emailVerified, true),
+        eq(mcpServers.managedConnectorId, CUSTOM_MCP_CONNECTOR_ID),
+        eq(mcpServers.credentialGroupId, credentialGroup.id),
+        sameResourceScopeCondition(credential, credentialGroup),
+        sameResourceScopeCondition(credential, mcpServers)
+      )
+    )
+    .limit(1)
+  if (!row?.status) return null
+  return {
+    credentialId: row.credentialId,
+    displayName: row.displayName,
+    status: row.status,
+    serverId: row.serverId,
+    sourceId: row.sourceId,
+    oauthConfigVersion: row.oauthConfigVersion,
+    grantedAt: row.grantedAt,
+    snapshot: row.snapshot ?? [],
+    hasSearchSetup: row.searchSetup !== null,
+    /** Admins switch a source with its approval row; a source with no row was never turned on. */
+    sourceOn:
+      row.approved === true &&
+      row.setupCompletedAt !== null &&
+      row.serverEnabled &&
+      !row.serverDeletedAt,
+    connected:
+      row.status === 'active' &&
+      !row.revokedAt &&
+      row.grantedAt !== null &&
+      row.groupStatus === 'active' &&
+      ['in_progress', 'completed'].includes(row.enrollmentStatus) &&
+      row.oauthConfigVersion === row.serverOauthConfigVersion,
+  }
+}
+
+/** The tools an admin has added, by name. A tool that is absent allows nothing. */
+export async function loadSortedCustomMcpTools(
+  sourceId: string,
+  executor: DbOrTx = db
+): Promise<Map<string, SortedCustomMcpTool>> {
+  const rows = await executor
+    .select()
+    .from(organizationMcpTool)
+    .where(eq(organizationMcpTool.sourceId, sourceId))
+  return new Map(rows.map((row) => [row.name, row]))
+}

@@ -123,6 +123,7 @@ export async function finalizeUploadPurpose({
       return finalizeMothershipAttachment(session)
     case 'execution_attachment':
       return finalizeExecutionAttachment(session)
+    case 'search_source_icon':
     case 'table_import':
     case 'knowledge_import':
     case 'knowledge_document':
@@ -154,6 +155,7 @@ export async function loadCompletedUploadPurpose(
     case 'workspace_logo':
     case 'mothership_attachment':
     case 'execution_attachment':
+    case 'search_source_icon':
     case 'table_import':
     case 'knowledge_import':
     case 'knowledge_document':

@@ -10,6 +10,7 @@ export type UploadSessionPurpose =
   | 'profile_picture'
   | 'workspace_logo'
   | 'organization_logo'
+  | 'search_source_icon'
   | 'mothership_attachment'
   | 'execution_attachment'
 
