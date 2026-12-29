@@ -456,15 +456,20 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
           return Response.json({ access_token: 'substitute-access', token_type: 'Bearer' })
         throw new Error(`Unexpected OAuth fixture request: ${url.origin}${url.pathname}`)
       }
+      const redirect = await oauth
+        .mcpAuthGuarded(provider, { serverUrl: connector.url, fetchFn })
+        .catch((error: unknown) => error)
+      if (!(redirect instanceof McpOauthRedirectRequired)) throw redirect
+      const state = new URL(redirect.authorizationUrl).searchParams.get('state') ?? ''
       const attempt = oauth.mcpAuthGuarded(provider, {
         serverUrl: connector.url,
         fetchFn,
         ...(phase === 'code exchange'
-          ? { authorizationResponse: { code: 'fixture-code', state: 'fixture-state' } }
+          ? { authorizationResponse: { code: 'fixture-code', state } }
           : {}),
       })
       if (phase === 'code exchange')
-        await expect(attempt).rejects.toBeInstanceOf(McpOauthSignInRefusedError)
+        await expect(attempt).rejects.toThrow(/Existing OAuth client information is required/)
       else await expect(attempt).rejects.toBeInstanceOf(McpOauthRedirectRequired)
       expect(reached.has('/.well-known/oauth-authorization-server')).toBe(true)
       expect(disclosed).toEqual([])

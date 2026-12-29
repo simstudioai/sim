@@ -2,6 +2,7 @@ import type { OAuthDiscoveryState } from '@modelcontextprotocol/sdk/client/auth.
 import type { OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { sha256Hex } from '@sim/security/hash'
 import { parse } from 'tldts'
+import { isSafeOauthUrl } from '@/lib/mcp/oauth/url-validation'
 
 /** What the authorization server sent back to Sim's callback. */
 export interface McpAuthorizationResponse {
@@ -96,9 +97,15 @@ export class McpSignInBinding {
 
   constructor(private readonly mcpServerUrl: string) {}
 
-  /** Records discovery, and refuses before the exchange when a response is waiting for it. */
+  /** Records discovery, and refuses before any code or refresh token is sent when it is unsafe. */
   discovered(discovery: OAuthDiscoveryState): void {
     this.server = toSignInServer(discovery)
+    const { authorizationEndpoint, tokenEndpoint } = this.server
+    if (![authorizationEndpoint, tokenEndpoint].every((url) => isSafeOauthUrl(new URL(url)))) {
+      throw new McpOauthSignInRefusedError(
+        "This server's sign-in or token address doesn't use HTTPS, so Sim can't sign in safely."
+      )
+    }
     if (this.response) this.assertResponse(this.server, this.response)
   }
 

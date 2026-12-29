@@ -129,6 +129,11 @@ describe.each(PROVIDERS)('signing in to an MCP server (%s)', (_name, createProvi
       `${PROVIDER}/files/attacker`,
     ],
     ['uses another provider without naming a resource', DELEGATED, undefined],
+    [
+      'has a sign-in page without HTTPS',
+      { ...OWN, authorization_endpoint: OWN.authorization_endpoint.replace('https:', 'http:') },
+      undefined,
+    ],
   ])('refuses to start when the server %s', async (_case, metadata, authorizationServer) => {
     await expect(start(mcpServer(metadata, authorizationServer))).rejects.toBeInstanceOf(
       McpOauthSignInRefusedError
@@ -225,6 +230,15 @@ describe('refreshing a workspace grant', () => {
     const server = mcpServer({ ...OWN, authorization_endpoint: `${PROVIDER}/authorize` })
     await expect(refresh(server)).resolves.toBe('AUTHORIZED')
     expect(server.posts[0].body.get('refresh_token')).toBe('held')
+  })
+
+  it('never posts a refresh token without HTTPS', async () => {
+    const server = mcpServer({
+      ...OWN,
+      token_endpoint: OWN.token_endpoint.replace('https:', 'http:'),
+    })
+    await expect(refresh(server)).rejects.toBeInstanceOf(McpOauthSignInRefusedError)
+    expect(server.posts).toEqual([])
   })
 
   it('never posts a refresh token to a site other than the one that issued it', async () => {

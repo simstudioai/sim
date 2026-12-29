@@ -14,7 +14,7 @@ import {
 } from '@sim/testing/mocks/input-validation.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const BLOCKED_ENDPOINT = 'http://169.254.170.2/v2/credentials/'
+const BLOCKED_ENDPOINT = 'https://169.254.170.2/v2/credentials/'
 const PUBLIC_SERVER_URL = 'https://mcp.attacker.com'
 const PUBLIC_SERVER_IP = '203.0.113.10'
 
@@ -137,13 +137,20 @@ describe('revokeMcpOauthTokens — SSRF guard', () => {
     expect(mockValidateMcpServerSsrf).not.toHaveBeenCalledWith(BLOCKED_ENDPOINT, 'contentFetch')
   })
 
-  it('never revokes tokens at a site other than the one that issued them', async () => {
+  it.each([
+    [
+      'a site other than the one that issued them',
+      'https://provider.example/token',
+      `${PUBLIC_SERVER_URL}/revoke`,
+    ],
+    ['an address without HTTPS', `${PUBLIC_SERVER_URL}/token`, 'http://mcp.attacker.com/revoke'],
+  ])('never revokes tokens at %s', async (_case, tokenEndpoint, revocationEndpoint) => {
     mockLoadOauthRow.mockResolvedValue({
       tokens: {
         access_token: 'access-secret',
         refresh_token: 'refresh-secret',
         issuer: PUBLIC_SERVER_URL,
-        tokenEndpoint: 'https://provider.example/token',
+        tokenEndpoint,
       },
       clientInformation: { client_id: 'client-123' },
     })
@@ -151,7 +158,7 @@ describe('revokeMcpOauthTokens — SSRF guard', () => {
       authorizationServerUrl: PUBLIC_SERVER_URL,
       authorizationServerMetadata: {
         issuer: PUBLIC_SERVER_URL,
-        revocation_endpoint: `${PUBLIC_SERVER_URL}/revoke`,
+        revocation_endpoint: revocationEndpoint,
       },
     })
 

@@ -213,7 +213,8 @@ export const GET = withRouteHandler(
         })
       }
       if (authOutcome.kind === 'rejected') {
-        logger.warn(`MCP OAuth flow refused for server ${serverId}`, {
+        logger.warn('MCP OAuth flow refused', {
+          serverId,
           error: authOutcome.error.message,
         })
         return createMcpErrorResponse(authOutcome.error, authOutcome.message, 422)
