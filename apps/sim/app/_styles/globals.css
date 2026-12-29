@@ -697,6 +697,14 @@ html[data-sim-desktop-title-bar="inset"]
     --plot-6: #c46b6b;
     --plot-neutral: #77848f;
 
+    /* Plot, soft: a series as a fill behind text, where neighbouring runs are told apart (the
+     * tokenizer's tokens). Derived from the series and the page, so one declaration holds in
+     * either theme. */
+    --plot-1-soft: color-mix(in srgb, var(--plot-1) 30%, var(--bg));
+    --plot-2-soft: color-mix(in srgb, var(--plot-2) 30%, var(--bg));
+    --plot-3-soft: color-mix(in srgb, var(--plot-3) 30%, var(--bg));
+    --plot-4-soft: color-mix(in srgb, var(--plot-4) 30%, var(--bg));
+
     /* Search/highlight. Find (chat, files, code) paints every hit in a light warning tint and
      * the current hit in a stronger one with a warning underline, text in `--text-primary`. */
     --highlight-search-active: color-mix(in srgb, var(--warning) 38%, transparent);

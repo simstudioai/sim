@@ -81,7 +81,8 @@ export function lockedNouns(locks: TableLocks): string[] {
  * (the announcement shown once when a restricted table is opened); the rest are
  * actions the user just tried and couldn't do.
  */
-export type BlockedTableAction = 'add-row' | 'add-column' | 'delete-column' | 'edit-cell' | 'status'
+export type BlockedTableAction =
+  'add-row' | 'add-column' | 'delete-column' | 'delete-table' | 'edit-cell' | 'status'
 
 /**
  * Copy for the action the user attempted, in the modal's vocabulary: each
@@ -115,6 +116,11 @@ export function describeBlockedAction(
             title: 'Deleting rows is disabled',
             text: 'Removing a column clears its value from every row, so Deleting rows must be set to Allow in Table security',
           }
+    case 'delete-table':
+      return {
+        title: 'Deleting rows is disabled',
+        text: 'Deleting the table removes every row, so Deleting rows must be set to Allow in Table security',
+      }
     case 'edit-cell':
       return {
         title: 'Updating rows is disabled',

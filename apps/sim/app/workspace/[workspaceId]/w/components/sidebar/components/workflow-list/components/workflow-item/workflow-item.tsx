@@ -193,6 +193,7 @@ export const WorkflowItem = memo(function WorkflowItem({
     position,
     menuRef,
     handleContextMenu: handleContextMenuBase,
+    openMenuAt,
     closeMenu,
     preventDismiss,
   } = useContextMenu()
@@ -282,14 +283,9 @@ export const WorkflowItem = memo(function WorkflowItem({
 
       captureSelectionState()
       const rect = e.currentTarget.getBoundingClientRect()
-      handleContextMenuBase({
-        preventDefault: () => {},
-        stopPropagation: () => {},
-        clientX: rect.right,
-        clientY: rect.top,
-      } as React.MouseEvent)
+      openMenuAt({ x: rect.right, y: rect.top })
     },
-    [isContextMenuOpen, closeMenu, captureSelectionState, handleContextMenuBase]
+    [isContextMenuOpen, closeMenu, captureSelectionState, openMenuAt]
   )
 
   const {

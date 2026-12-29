@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect } from 'react'
 import { Chip, ChipLink, pageHeadingClassName } from '@sim/emcn'
+import { ArrowLeft } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { HEADER_ACTION_CLUSTER, PAGE_HEADER_BAR } from '@/components/page-header-bar'
 import { useCanGoBack } from '@/hooks/use-can-go-back'
@@ -15,7 +16,6 @@ export interface ErrorBoundaryProps {
 
 export interface ErrorStateProps extends ErrorBoundaryProps {
   title: string
-  description?: string
   loggerName: string
   /** Extra action buttons rendered before the default "Try again". */
   children?: ReactNode
@@ -80,7 +80,7 @@ export function NotFoundState({ homeHref }: NotFoundStateProps) {
       description="This page doesn't exist or has been moved."
     >
       {canGoBack && (
-        <Chip size='md' onClick={() => window.history.back()}>
+        <Chip leftIcon={ArrowLeft} onClick={() => window.history.back()}>
           Back
         </Chip>
       )}
@@ -93,17 +93,10 @@ export function NotFoundState({ homeHref }: NotFoundStateProps) {
 
 /**
  * Workspace error boundary view. Logs and reports the error once per occurrence and renders
- * `ErrorShell` with a primary "Try again" action. Pass extra buttons (e.g. "Go
- * back") via `children` — they render before the "Try again" button.
+ * `ErrorShell` with a primary "Try again" action. Pass extra chips (a Back link) via `children`;
+ * they render before "Try again".
  */
-export function ErrorState({
-  error,
-  reset,
-  title,
-  description,
-  loggerName,
-  children,
-}: ErrorStateProps) {
+export function ErrorState({ error, reset, title, loggerName, children }: ErrorStateProps) {
   useEffect(() => {
     createLogger(loggerName).error(`${loggerName} error:`, {
       error: error.message,
@@ -113,7 +106,7 @@ export function ErrorState({
   useReportBoundaryError({ error, boundary: loggerName })
 
   return (
-    <ErrorShell title={title} description={description}>
+    <ErrorShell title={title}>
       {children}
       <Chip variant='primary' onClick={reset}>
         Try again

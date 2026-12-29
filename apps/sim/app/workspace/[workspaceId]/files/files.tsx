@@ -574,6 +574,7 @@ function FilesContent() {
   const [extractTargetId, setExtractTargetId] = useState<string | null>(null)
   const extractTarget = extractTargetId ? (fileById.get(extractTargetId) ?? null) : null
   const contextMenuItemRef = useRef<FileResourceItem | null>(null)
+  /** Kept after the confirm closes so its title holds through the exit; every open sets it. */
   const [deleteTarget, setDeleteTarget] = useState<{
     fileIds: string[]
     folderIds: string[]
@@ -1171,7 +1172,6 @@ function FilesContent() {
     } else {
       return
     }
-    setDeleteTarget(null)
     clearSelection()
     if (target.fileIds.includes(fileIdFromRouteRef.current ?? '')) {
       setIsDirty(false)
@@ -1857,6 +1857,35 @@ function FilesContent() {
     [folders, selectedFolderIds, descendantFolderIdsByFolderId]
   )
 
+  const canDownloadSelection =
+    canDownloadArchive || (selectedFileIds.length === 1 && selectedFolderIds.length === 0)
+  /** Memoized element, not inline JSX, so the memoized `Resource.Options` can bail. */
+  const selectionActions = useMemo(
+    () => (
+      <ResourceSelectionActions
+        selectedCount={selectedRowIds.size}
+        onDownload={canDownloadSelection ? handleBulkDownload : undefined}
+        onMove={hasEditRole ? handleContextMenuMove : undefined}
+        moveOptions={hasEditRole ? contextMenuMoveOptions : undefined}
+        onDelete={hasEditRole ? handleBulkDelete : undefined}
+        isLoading={bulkArchiveItems.isPending || moveItems.isPending || isDownloadingArchive}
+        maxSelectable={MAX_WORKSPACE_FILE_BULK_REQUEST_IDS}
+      />
+    ),
+    [
+      selectedRowIds.size,
+      canDownloadSelection,
+      handleBulkDownload,
+      hasEditRole,
+      handleContextMenuMove,
+      contextMenuMoveOptions,
+      handleBulkDelete,
+      bulkArchiveItems.isPending,
+      moveItems.isPending,
+      isDownloadingArchive,
+    ]
+  )
+
   const sortConfig: SortConfig = useMemo(
     () => ({
       options: [
@@ -2045,7 +2074,7 @@ function FilesContent() {
   }
 
   const fileLoadError = selectedFileRecord.error && (
-    <QueryLoadError query={selectedFileRecord} fallback="Couldn't load this file" />
+    <QueryLoadError query={selectedFileRecord} fallback="Couldn't load file" />
   )
 
   if (routedFile === 'failed') {
@@ -2145,7 +2174,6 @@ function FilesContent() {
    * this re-reads on the render that shows it.
    */
   const contextMenuItem = contextMenuItemRef.current
-  const isSingleFileSelected = selectedFileIds.length === 1 && selectedFolderIds.length === 0
   const isContextMenuItemPinned = contextMenuItem
     ? (contextMenuItem.kind === 'folder' ? pinnedFolderIds : pinnedFileIds).has(contextMenuItem.id)
     : false
@@ -2170,19 +2198,7 @@ function FilesContent() {
           sort={sortConfig}
           filterTags={filterTags}
           filter={filterConfig}
-          selection={
-            <ResourceSelectionActions
-              selectedCount={selectedRowIds.size}
-              onDownload={
-                canDownloadArchive || isSingleFileSelected ? handleBulkDownload : undefined
-              }
-              onMove={hasEditRole ? handleContextMenuMove : undefined}
-              moveOptions={hasEditRole ? contextMenuMoveOptions : undefined}
-              onDelete={hasEditRole ? handleBulkDelete : undefined}
-              isLoading={bulkArchiveItems.isPending || moveItems.isPending || isDownloadingArchive}
-              maxSelectable={MAX_WORKSPACE_FILE_BULK_REQUEST_IDS}
-            />
-          }
+          selection={selectionActions}
           actions={pageActions}
         />
         {fileListLoadError}

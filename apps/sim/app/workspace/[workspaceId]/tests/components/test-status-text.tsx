@@ -9,7 +9,7 @@ type TestStatus = WorkflowTestRecord['status']
 const TEST_STATUS: Record<TestStatus, { label: string; tone: StatusTone }> = {
   passing: { label: 'Passed', tone: 'settled' },
   failing: { label: 'Failed', tone: 'failed' },
-  error: { label: "Didn't run", tone: 'failed' },
+  error: { label: "Didn't finish", tone: 'failed' },
   running: { label: 'Running', tone: 'active' },
   changed: { label: 'Changed', tone: 'settled' },
   not_run: { label: 'Not run', tone: 'settled' },

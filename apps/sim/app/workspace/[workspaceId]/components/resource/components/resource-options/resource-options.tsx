@@ -49,7 +49,6 @@ type SortDirection = 'asc' | 'desc'
 export interface ColumnOption {
   id: string
   label: string
-  type?: string
   icon?: React.ElementType
 }
 
@@ -155,7 +154,10 @@ export const ResourceOptions = memo(function ResourceOptions({
   const isToggleFilter = filter?.mode === 'toggle'
   const popoverFilter = filter && filter.mode !== 'toggle' ? filter : null
 
-  const sortChip = sort?.active && sort.onClear ? sort : null
+  const sortChip =
+    sort?.active && sort.onClear
+      ? { options: sort.options, active: sort.active, onClear: sort.onClear }
+      : null
   const hasChips = Boolean(filterTags?.length) || sortChip !== null
   const hasEnd = Boolean(trailing) || Boolean(actions?.length)
   const hasContent =
@@ -200,7 +202,7 @@ export const ResourceOptions = memo(function ResourceOptions({
                 </Chip>
               )
             )}
-            {sortChip && <SortChip config={sortChip} />}
+            {sortChip && <SortChip {...sortChip} />}
           </div>
         )}
         {selection && (
@@ -251,7 +253,7 @@ export const ResourceOptions = memo(function ResourceOptions({
                 menusRight && 'ml-auto'
               )}
             >
-              {isToggleFilter && filter.mode === 'toggle' ? (
+              {filter?.mode === 'toggle' ? (
                 <Chip
                   active={filter.active}
                   leftIcon={ListFilter}
@@ -373,13 +375,13 @@ const SearchSection = memo(function SearchSection({ search }: SearchSectionProps
 })
 
 interface SortChipProps {
-  config: SortConfig
+  options: SortConfig['options']
+  active: NonNullable<SortConfig['active']>
+  onClear: () => void
 }
 
 /** The applied sort as a chip: its column and direction; pressing it clears the sort. */
-function SortChip({ config }: SortChipProps) {
-  const { active, options, onClear } = config
-  if (!active || !onClear) return null
+function SortChip({ options, active, onClear }: SortChipProps) {
   const label = options.find((option) => option.id === active.column)?.label ?? active.column
   return (
     <Chip

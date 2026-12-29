@@ -27,7 +27,7 @@ function tryParseMcpToolName(toolId: string): string | null {
   return toolName.length > 0 ? toolName : null
 }
 
-export interface BlockIconAndColor {
+interface BlockIconAndColor {
   icon: React.ComponentType<{ className?: string }> | null
   bgColor: string
 }

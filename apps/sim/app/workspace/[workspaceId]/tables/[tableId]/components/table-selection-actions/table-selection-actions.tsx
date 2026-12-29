@@ -2,6 +2,7 @@
 
 import { Eye, PlayOutline, RefreshCw, Square } from '@sim/emcn/icons'
 import { formatCount } from '@sim/utils/formatting'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 
 /** Stop's label wherever a table stops its running workflows: the selection bar and the cell menu. */
@@ -13,7 +14,7 @@ export function stopRunningLabel(runningCount: number): string {
 
 interface TableSelectionActionsProps {
   /** Number of (row × group) cells the run/stop buttons would target. Drives
-   *  the bar's leading label ("N cells"). */
+   *  the bar's leading label ("N cells selected"). */
   selectedCellCount: number
   /** Total running/queued workflow cells in the selection. Drives Stop. */
   runningCount: number
@@ -38,8 +39,6 @@ interface TableSelectionActionsProps {
    *  cells in the same row + group), surface a "View execution" affordance
    *  alongside the run buttons. Omit when no single-execution view applies. */
   onViewExecution?: () => void
-  /** Disables actions while a bulk mutation is in flight. */
-  isLoading?: boolean
 }
 
 /**
@@ -57,7 +56,6 @@ export function TableSelectionActions({
   onRefresh,
   onStopWorkflows,
   onViewExecution,
-  isLoading = false,
 }: TableSelectionActionsProps) {
   const visible =
     hasWorkflowColumns &&
@@ -73,7 +71,7 @@ export function TableSelectionActions({
   return (
     <ResourceSelectionActions
       selectedCount={visible ? selectedCellCount : 0}
-      isLoading={isLoading}
+      label={`${countLabel(selectedCellCount, 'cell')} selected`}
       actions={[
         ...(showPlay ? [{ id: 'run', icon: PlayOutline, label: playLabel, onSelect: onPlay }] : []),
         ...(showRefresh

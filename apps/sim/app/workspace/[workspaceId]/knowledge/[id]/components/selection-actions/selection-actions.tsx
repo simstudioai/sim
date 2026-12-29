@@ -4,8 +4,8 @@ import { cn, focusRingClass } from '@sim/emcn'
 import { formatCount } from '@sim/utils/formatting'
 import { ResourceSelectionActions } from '@/app/workspace/[workspaceId]/components/resource/components/selection-actions'
 import { toggleEnabledAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 
+/** Selection commands for documents and chunks; the page shows checkboxes only to an editor. */
 interface KnowledgeSelectionActionsProps {
   selectedCount: number
   onEnable?: () => void
@@ -35,7 +35,6 @@ export function KnowledgeSelectionActions({
   onSelectAll,
   onClearSelectAll,
 }: KnowledgeSelectionActionsProps) {
-  const { hasEditRole } = useUserPermissionsContext()
   const showSelectAllOption =
     isAllPageSelected && !isAllSelected && totalCount > selectedCount && onSelectAll
   const count = isAllSelected ? totalCount : selectedCount
@@ -80,14 +79,12 @@ export function KnowledgeSelectionActions({
         </>
       }
       actions={[
-        ...(disabledCount > 0 && onEnable && hasEditRole
-          ? [toggleEnabledAction({ enable: true }, onEnable)]
-          : []),
-        ...(enabledCount > 0 && onDisable && hasEditRole
+        ...(disabledCount > 0 && onEnable ? [toggleEnabledAction({ enable: true }, onEnable)] : []),
+        ...(enabledCount > 0 && onDisable
           ? [toggleEnabledAction({ enable: false }, onDisable)]
           : []),
       ]}
-      onDelete={hasEditRole ? onDelete : undefined}
+      onDelete={onDelete}
     />
   )
 }

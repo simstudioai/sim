@@ -13,7 +13,6 @@ import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
 import { readableData } from '@/lib/api/client/errors'
-import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { deleteAction, shareAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { SkillEditorsCard } from '@/app/workspace/[workspaceId]/skills/[skillId]/components/skill-editors-card'
 import {
@@ -22,6 +21,7 @@ import {
   useSkillDraft,
 } from '@/app/workspace/[workspaceId]/skills/components/skill-fields'
 import { useSkillEditorsController } from '@/app/workspace/[workspaceId]/skills/components/skill-members'
+import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/skills/hooks/use-unsaved-changes-guard'
 import { useDeleteSkill, useSkills, useUpdateSkill } from '@/hooks/queries/skills'
 
 const logger = createLogger('SkillDetail')
@@ -34,7 +34,7 @@ interface SkillDetailProps {
 /**
  * Full-page skill detail: Back, the skill with its commands (Share, Discard, Save, then Delete),
  * its editable Details, and the Skill editors roster. Non-editors and
- * built-in template skills render read-only; commands pause while the connection is down.
+ * built-in template skills render read-only.
  */
 export function SkillDetail({ workspaceId, skillId }: SkillDetailProps) {
   const router = useRouter()

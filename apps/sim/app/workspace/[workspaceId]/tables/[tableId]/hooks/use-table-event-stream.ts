@@ -349,7 +349,7 @@ export function useTableEventStream({
             .catch((err) => {
               logger.error('Export download failed', { tableId, jobId, err })
               toast.error("Couldn't download export", {
-                description: 'Try again from the table menu',
+                description: 'Try again with Export CSV',
               })
             })
         } else if (status === 'failed' && jobId && consumeInitiatedExport(jobId)) {

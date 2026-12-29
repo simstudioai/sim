@@ -10,7 +10,7 @@ export function WorkspaceAccessDenied() {
       <ErrorShell
         headingLevel='h1'
         title='Workspace access denied'
-        description='Ask a workspace admin for access, or choose another workspace'
+        description='Ask a workspace admin for access, or choose another workspace.'
       >
         <ChipLink href={WORKSPACES_PATH} variant='primary'>
           View your workspaces

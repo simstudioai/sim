@@ -19,21 +19,20 @@ import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components
 export default function MeetingsLoading() {
   const [{ view }] = useQueryStates(meetingsParsers, meetingsUrlKeys)
   return (
-    <div inert aria-busy className='contents'>
-      <ResourceChromeFallback
-        title='Meetings'
-        tabs={
-          <ChipTabs
-            aria-label='Meetings shown'
-            value={view}
-            options={MEETING_VIEWS}
-            onChange={noop}
-          />
-        }
-        columns={MEETING_COLUMNS[view]}
-        actions={[{ label: 'Record', icon: Mic }]}
-        searchPlaceholder={MEETINGS_SEARCH_PLACEHOLDER}
-      />
-    </div>
+    <ResourceChromeFallback
+      showActions
+      title='Meetings'
+      tabs={
+        <ChipTabs
+          aria-label='Meetings shown'
+          value={view}
+          options={MEETING_VIEWS}
+          onChange={noop}
+        />
+      }
+      columns={MEETING_COLUMNS[view]}
+      actions={[{ label: 'Record', icon: Mic }]}
+      searchPlaceholder={MEETINGS_SEARCH_PLACEHOLDER}
+    />
   )
 }

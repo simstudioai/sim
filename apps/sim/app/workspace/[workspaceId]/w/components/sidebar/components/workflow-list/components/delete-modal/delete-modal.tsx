@@ -24,7 +24,7 @@ interface DeleteModalProps {
    * Type of item being deleted
    * - 'mixed' is used when both workflows and folders are selected
    */
-  itemType: 'workflow' | 'folder' | 'mixed' | 'task'
+  itemType: 'workflow' | 'folder' | 'mixed' | 'chat'
   /**
    * Name(s) of the item(s) being deleted (optional, for display)
    * Can be a single name or an array of names for multiple items
@@ -35,7 +35,7 @@ interface DeleteModalProps {
 const ITEM_NOUNS: Record<DeleteModalProps['itemType'], { one: string; many: string }> = {
   workflow: { one: 'workflow', many: 'workflows' },
   folder: { one: 'folder', many: 'folders' },
-  task: { one: 'chat', many: 'chats' },
+  chat: { one: 'chat', many: 'chats' },
   mixed: { one: 'item', many: 'items' },
 }
 
@@ -59,7 +59,7 @@ export function DeleteModal({
 
   const displayNames = Array.isArray(itemName) ? itemName : itemName ? [itemName] : []
 
-  const defaultAction = isSingle && itemType === 'task' ? 'confirm' : 'dismiss'
+  const defaultAction = isSingle && itemType === 'chat' ? 'confirm' : 'dismiss'
 
   const title = deleteTitle(
     Math.max(displayNames.length, 1),

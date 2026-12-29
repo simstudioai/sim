@@ -16,9 +16,9 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { resolveCurrencyCode } from '@sim/table-cells/currency'
-import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount } from '@sim/utils/formatting'
 import { useParams } from 'next/navigation'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { ColumnDefinition, TableInfo, TableRow } from '@/lib/table'
 import { getColumnId } from '@/lib/table/column-keys'
 import { columnTypeOf } from '@/lib/table/column-types'
@@ -196,8 +196,8 @@ export function RowModal({
       onSuccess()
     } catch (err) {
       const action = isAddMode ? 'add' : 'edit'
-      logger.error(`Failed to ${action} row:`, err)
-      setError(getErrorMessage(err, `Couldn't ${action} row. Try again.`))
+      logger.error('Failed to save row', { action, error: err })
+      setError(getUserFacingErrorMessage(err, `Couldn't ${action} row. Try again`))
     }
   }
 

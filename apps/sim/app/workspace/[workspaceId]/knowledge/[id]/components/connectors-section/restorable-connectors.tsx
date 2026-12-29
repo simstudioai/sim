@@ -1,7 +1,9 @@
 'use client'
 
-import { ActivityRow, Chip } from '@sim/emcn'
+import { ActivityRow } from '@sim/emcn'
+import { Undo } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { describeSearchSource } from '@/lib/knowledge/connectors/source-identity'
@@ -56,6 +58,7 @@ function RestorableConnectorRow({
     ? describeSearchSource(connectorDef, connector.sourceConfig)
     : ''
   const Icon = connectorDef?.icon
+  const name = connectorDef?.name || connector.connectorType
 
   return (
     <div className='flex min-w-0 flex-col gap-2 py-2 first:pt-0 last:pb-0'>
@@ -63,21 +66,26 @@ function RestorableConnectorRow({
         readOnly
         flush
         leading={Icon && <BrandIcon icon={Icon} />}
-        title={connectorDef?.name || connector.connectorType}
+        title={name}
         detail={sourceDescription || undefined}
         actions={
           canEdit && (
-            <Chip
-              disabled={restore.isPending}
-              onClick={() =>
-                restore.mutate(
-                  { knowledgeBaseId, connectorId: connector.id },
-                  { onError: (error) => toastError("Couldn't restore the connection", error) }
-                )
-              }
-            >
-              {restore.isPending ? 'Restoring…' : 'Restore'}
-            </Chip>
+            <SettingsRowActions
+              subject={name}
+              actions={[
+                {
+                  label: restore.isPending ? 'Restoring…' : 'Restore',
+                  icon: Undo,
+                  primary: true,
+                  disabled: restore.isPending,
+                  onSelect: () =>
+                    restore.mutate(
+                      { knowledgeBaseId, connectorId: connector.id },
+                      { onError: (error) => toastError("Couldn't restore the connection", error) }
+                    ),
+                },
+              ]}
+            />
           )
         }
       />

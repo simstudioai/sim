@@ -18,10 +18,6 @@ interface DeleteKnowledgeBaseModalProps {
    */
   onConfirm: () => unknown
   /**
-   * Whether a delete the caller tracks itself is in progress
-   */
-  isDeleting?: boolean
-  /**
    * Name of the knowledge base being deleted
    */
   knowledgeBaseName?: string
@@ -35,7 +31,6 @@ export const DeleteKnowledgeBaseModal = memo(function DeleteKnowledgeBaseModal({
   isOpen,
   onClose,
   onConfirm,
-  isDeleting,
   knowledgeBaseName,
 }: DeleteKnowledgeBaseModalProps) {
   return (
@@ -47,7 +42,6 @@ export const DeleteKnowledgeBaseModal = memo(function DeleteKnowledgeBaseModal({
       confirm={{
         label: 'Delete',
         onClick: onConfirm,
-        pending: isDeleting,
         pendingLabel: 'Deleting…',
       }}
     />

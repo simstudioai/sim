@@ -63,7 +63,7 @@ interface ResourceCellEditing {
   /**
    * Disables the rename field while the save is in flight, mirroring the
    * sidebar's `disabled={isRenaming}`. Threaded from `useInlineRename`'s
-   * `isSaving`. Optional so existing consumers keep working unchanged.
+   * `isSaving`.
    */
   disabled?: boolean
 }
@@ -445,7 +445,7 @@ interface ResourceTableProps {
    * header (past the checkbox lane when the list is selectable), rendered below
    * the column headers when `rows` is empty. It never replaces the table region or the
    * headers — the chrome guarantee holds. Pass the copy
-   * ("No tables yet"), a `ResourceNoResults`, or a `ResourceLoadError`.
+   * ("No tables yet") or a `ResourceNoResults` from `@/components/resource-states`.
    */
   emptyState?: ReactNode
 }
@@ -540,7 +540,7 @@ const ResourceTable = memo(function ResourceTable({
 
   const handleSelectAll = useCallback(
     (checked: boolean | 'indeterminate') => {
-      selectable?.onSelectAll(checked as boolean)
+      selectable?.onSelectAll(checked === true)
     },
     [selectable]
   )
@@ -957,7 +957,7 @@ const DataRow = memo(function DataRow({
 
   const handleSelectRow = useCallback(
     (checked: boolean | 'indeterminate') => {
-      selectable?.onSelectRow(row.id, checked as boolean, shiftKeyRef.current)
+      selectable?.onSelectRow(row.id, checked === true, shiftKeyRef.current)
       shiftKeyRef.current = false
     },
     [selectable, row.id]

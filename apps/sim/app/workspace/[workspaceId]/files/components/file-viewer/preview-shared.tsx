@@ -132,7 +132,7 @@ export class PreviewErrorBoundary extends Component<
 const DAMAGED_FILE = "This file is damaged or can't be displayed"
 
 /** A file whose bytes could not be fetched, for a reason the reader cannot act on. */
-export const FILE_LOAD_FAILED = "Couldn't load this file"
+export const FILE_LOAD_FAILED = "Couldn't load file"
 
 /**
  * A viewer's own code, or the PDF worker, that failed to download, as after a deploy or on a
@@ -156,7 +156,7 @@ function isCodeLoadFailure(error: unknown): boolean {
 export function previewFailureReason(error: unknown): string {
   if (error instanceof FileDisplayError) return error.message
   if (error instanceof ZipBombError) return 'This file is too large to preview'
-  if (isCodeLoadFailure(error)) return "Couldn't load the viewer. Reload the page."
+  if (isCodeLoadFailure(error)) return "Couldn't load the viewer. Reload the page"
   return DAMAGED_FILE
 }
 

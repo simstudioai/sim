@@ -12,17 +12,12 @@ import { getAccurateTokenCount, getTokenStrings } from '@/lib/tokenization/accur
 import { useCreateChunk, useUpdateChunk } from '@/hooks/queries/kb/knowledge'
 import { useAutosave } from '@/hooks/use-autosave'
 
+/** Neighbouring tokens alternate soft fills of the chart series, never status colours. */
 const TOKEN_BG_COLORS = [
-  'rgba(239, 68, 68, 0.55)',
-  'rgba(249, 115, 22, 0.55)',
-  'rgba(234, 179, 8, 0.55)',
-  'rgba(132, 204, 22, 0.55)',
-  'rgba(34, 197, 94, 0.55)',
-  'rgba(20, 184, 166, 0.55)',
-  'rgba(6, 182, 212, 0.55)',
-  'rgba(59, 130, 246, 0.55)',
-  'rgba(139, 92, 246, 0.55)',
-  'rgba(217, 70, 239, 0.55)',
+  'var(--plot-1-soft)',
+  'var(--plot-3-soft)',
+  'var(--plot-2-soft)',
+  'var(--plot-4-soft)',
 ] as const
 
 /**
@@ -264,7 +259,7 @@ export function ChunkEditor({
         }}
       >
         {tokenizerOn ? (
-          <div className='mx-auto min-h-full w-full max-w-reading cursor-default px-8 py-6 font-sans text-sm break-words whitespace-pre-wrap text-[var(--text-primary)]'>
+          <div className='min-h-full w-full cursor-default px-4 py-6 font-sans text-sm break-words whitespace-pre-wrap text-[var(--text-primary)] md:px-page-inline'>
             {tokenStrings.map((token, index) => (
               <span
                 key={index}
@@ -289,7 +284,7 @@ export function ChunkEditor({
                   ? 'This chunk is synced from a connector and cannot be edited'
                   : 'Read-only view'
             }
-            className='mx-auto block min-h-full w-full max-w-reading resize-none overflow-hidden border-0 bg-transparent px-8 py-6 font-sans text-sm text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)]'
+            className='block min-h-full w-full resize-none overflow-hidden border-0 bg-transparent px-4 py-6 font-sans text-sm text-[var(--text-primary)] outline-hidden placeholder:text-[var(--text-muted)] md:px-page-inline'
             disabled={!canEdit}
             readOnly={!canEdit}
             spellCheck={false}

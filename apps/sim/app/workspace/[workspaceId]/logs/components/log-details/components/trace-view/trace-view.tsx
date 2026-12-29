@@ -32,7 +32,11 @@ import {
   isIterationType,
   parseTime,
 } from '@/app/workspace/[workspaceId]/logs/components/log-details/utils'
-import { RunStatusText } from '@/app/workspace/[workspaceId]/logs/utils'
+import {
+  LIST_KEYS_OWNER_SELECTOR,
+  type LogStatus,
+  RunStatusText,
+} from '@/app/workspace/[workspaceId]/logs/utils'
 import { BlockTile } from '@/blocks/block-tile'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
 import { getBlockDisplay } from '@/blocks/display'
@@ -56,6 +60,8 @@ const MIN_BAR_PCT = 0.5
 
 interface TraceViewProps {
   traceSpans: TraceSpan[]
+  /** The run's display status, so the Trace tab names it as the Overview does (Cancelled, too). */
+  status: LogStatus
   /**
    * Authoritative, multiplier-inclusive run cost (dollars) from the persisted
    * execution log. When provided it drives the header credit chip so the Trace
@@ -624,7 +630,11 @@ function PreciseTime({ ms }: PreciseTimeProps) {
  * in a way that mirrors the executor's internal structure so investigators can
  * follow block-by-block and segment-by-segment what happened and why.
  */
-export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }: TraceViewProps) {
+export const TraceView = memo(function TraceView({
+  traceSpans,
+  status,
+  runCostDollars,
+}: TraceViewProps) {
   const treeRef = useRef<HTMLDivElement>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [treePaneWidth, setTreePaneWidth] = useState(DEFAULT_TREE_PANE_WIDTH)
@@ -718,17 +728,6 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
     [normalizedSpans, selectedId]
   )
 
-  const runStatus =
-    normalizedSpans.length === 0
-      ? ('empty' as const)
-      : normalizedSpans.some((span) =>
-            span.type?.toLowerCase() === 'workflow'
-              ? hasUnhandledErrorInTree(span)
-              : hasErrorInTree(span)
-          )
-        ? ('error' as const)
-        : ('success' as const)
-
   const handleSelect = useCallback((id: string) => setSelectedId(id), [])
 
   const handleToggleExpand = useCallback((id: string) => {
@@ -742,12 +741,12 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // Ignore while typing in inputs / contentEditable (filter box, etc.).
-      const target = e.target as HTMLElement | null
-      if (target) {
-        const tag = target.tagName
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable) return
-      }
+      // An open menu, listbox or dialog owns its arrows; so does a field being typed in.
+      if (e.defaultPrevented) return
+      const target = e.target instanceof HTMLElement ? e.target : null
+      if (target?.closest(LIST_KEYS_OWNER_SELECTOR)) return
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return
       if (!selectedId) return
       const currentIndex = flatList.findIndex((entry) => getSpanId(entry.span) === selectedId)
       if (currentIndex === -1) return
@@ -803,10 +802,7 @@ export const TraceView = memo(function TraceView({ traceSpans, runCostDollars }:
     <div className='-mx-3.5 flex h-full min-h-0 flex-col'>
       {/* Header strip */}
       <div className='flex items-center gap-2 border-b border-[var(--border)] px-3.5 pb-2'>
-        <RunStatusText
-          status={runStatus === 'error' ? 'error' : 'info'}
-          className='shrink-0 text-caption'
-        />
+        <RunStatusText status={status} className='shrink-0 text-caption' />
         {firstErrorId && (
           <Chip size='sm' onClick={() => setSelectedId(firstErrorId)}>
             Jump to error

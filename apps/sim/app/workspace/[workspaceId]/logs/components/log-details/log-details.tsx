@@ -21,6 +21,7 @@ import {
 } from '@sim/emcn'
 import { ChevronDown, ChevronUp, Workflow, Wrench, X } from '@sim/emcn/icons'
 import { formatDuration } from '@sim/utils/formatting'
+import { isRecordLike } from '@sim/utils/object'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
@@ -169,19 +170,16 @@ export function LogDetailsContent({
   }, [resolvedTab, onActiveTabChange])
 
   const workflowOutput = useMemo(() => {
-    const executionData = log.executionData as { finalOutput?: Record<string, unknown> } | undefined
-    if (!executionData?.finalOutput) return null
-    return filterHiddenOutputKeys(executionData.finalOutput) as Record<string, unknown>
+    const raw = log.executionData?.finalOutput
+    if (!raw) return null
+    const output = filterHiddenOutputKeys(raw)
+    return isRecordLike(output) ? output : { output }
   }, [log.executionData])
 
   const workflowInput = useMemo(() => {
-    const executionData = log.executionData as { workflowInput?: unknown } | undefined
-    const raw = executionData?.workflowInput
+    const raw = log.executionData?.workflowInput
     if (raw === undefined || raw === null) return null
-    if (typeof raw === 'object' && !Array.isArray(raw)) {
-      return raw as Record<string, unknown>
-    }
-    return { input: raw } as Record<string, unknown>
+    return isRecordLike(raw) ? raw : { input: raw }
   }, [log.executionData])
 
   // Cost breakdown, sourced solely from the usage_log ledger (single source of
@@ -425,7 +423,7 @@ export function LogDetailsContent({
 
               {/* Files */}
               {log.files && log.files.length > 0 && (
-                <FileCards files={log.files} isExecutionFile run={finishedRunOf(log)} />
+                <FileCards files={log.files} run={finishedRunOf(log)} />
               )}
 
               {/* Cost Breakdown */}
@@ -481,7 +479,11 @@ export function LogDetailsContent({
                 isRetrying={traceContent.isRetrying}
               />
             ) : (
-              <TraceView traceSpans={traceSpans ?? []} runCostDollars={log.cost?.total} />
+              <TraceView
+                traceSpans={traceSpans ?? []}
+                status={logStatus}
+                runCostDollars={log.cost?.total}
+              />
             )}
           </div>
         )}

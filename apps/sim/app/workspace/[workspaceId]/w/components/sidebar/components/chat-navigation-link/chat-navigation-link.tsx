@@ -74,7 +74,6 @@ function IntentAwareChatNavigationLink({
    * reload the transcript for every chat the pointer crosses.
    */
   const prefetchHistory = () => {
-    if (chatId === 'new') return
     const options = mothershipChatHistoryQueryOptions(chatId)
     if (queryClient.getQueryData(options.queryKey) === undefined) {
       void queryClient.prefetchQuery(options)

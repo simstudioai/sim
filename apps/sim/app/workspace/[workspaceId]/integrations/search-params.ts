@@ -23,3 +23,6 @@ export const integrationsUrlKeys = {
   history: 'replace',
   clearOnDefault: true,
 } as const
+
+/** The search field's placeholder, shared by the page and its loading chrome. */
+export const INTEGRATIONS_SEARCH_PLACEHOLDER = 'Search integrations…'

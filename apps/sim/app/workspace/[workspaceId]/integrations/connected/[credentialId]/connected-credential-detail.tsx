@@ -1,6 +1,6 @@
 'use client'
 
-import { type ComponentType, useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   Badge,
   ChipCopyInput,
@@ -13,7 +13,7 @@ import {
   scrollFadeClass,
   useScrollEdges,
 } from '@sim/emcn'
-import { RefreshCw, Unlink } from '@sim/emcn/icons'
+import { Integration, RefreshCw, Unlink } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
@@ -368,18 +368,20 @@ export function ConnectedCredentialDetail({
               readOnly={!isAdmin}
             />
           </SettingsField>
-          <SettingsField label='Description' htmlFor='credential-description'>
-            <ChipTextarea
-              id='credential-description'
-              rows={4}
-              value={form.descriptionDraft}
-              onChange={(event) => form.setDescriptionDraft(event.target.value)}
-              maxLength={500}
-              autoComplete='off'
-              data-lpignore='true'
-              viewOnly={!isAdmin}
-            />
-          </SettingsField>
+          {(isAdmin || credential.description) && (
+            <SettingsField label='Description' htmlFor='credential-description'>
+              <ChipTextarea
+                id='credential-description'
+                rows={4}
+                value={form.descriptionDraft}
+                onChange={(event) => form.setDescriptionDraft(event.target.value)}
+                maxLength={500}
+                autoComplete='off'
+                data-lpignore='true'
+                viewOnly={!isAdmin}
+              />
+            </SettingsField>
+          )}
           {credential.type === 'personal_token' && credential.instanceUrl && (
             <SettingsField label='GitLab instance'>
               <ChipCopyInput value={credential.instanceUrl} copyLabel='Copy GitLab instance' />
@@ -406,17 +408,11 @@ export function ConnectedCredentialDetail({
         open={showDeleteConfirmDialog}
         onOpenChange={setShowDeleteConfirmDialog}
         name={credential.displayName}
-        text={[
-          usage && { text: `${describeWorkflowUsage(usage.total)} ` },
-          'This cannot be undone',
-        ]}
+        text={usage ? `${describeWorkflowUsage(usage.total)} You can reconnect later` : undefined}
         onConfirm={handleConfirmDelete}
         disabled={checkingUsage}
         disabledReason='Checking which deployed workflows use this account'
       >
-        {checkingUsage && (
-          <p className='px-2 text-sm text-[var(--text-muted)]'>Checking deployed workflows…</p>
-        )}
         {usageCheckFailed && (
           <p className='px-2 text-sm text-[var(--text-muted)]'>
             Couldn't check which deployed workflows use this account
@@ -455,7 +451,7 @@ export function ConnectedCredentialDetail({
           workspaceId={workspaceId}
           serviceAccountProviderId={credential.providerId as ServiceAccountProviderId}
           serviceName={display?.familyName || serviceConfig?.name || credential.displayName}
-          serviceIcon={display?.icon as ComponentType<{ className?: string }>}
+          serviceIcon={display?.icon ?? Integration}
           credentialId={credential.id}
           credentialDisplayName={credential.displayName}
           credentialDescription={credential.description ?? undefined}
@@ -469,7 +465,7 @@ export function ConnectedCredentialDetail({
           mode='reauthorize'
           providerId={credential.providerId}
           serviceName={display?.familyName || serviceConfig?.name || credential.displayName}
-          serviceIcon={display?.icon as ComponentType<{ className?: string }>}
+          serviceIcon={display?.icon ?? undefined}
           requiredScopes={serviceConfig?.scopes ?? []}
           reconnectTarget={{
             workspaceId,

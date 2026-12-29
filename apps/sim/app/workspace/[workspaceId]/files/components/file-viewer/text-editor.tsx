@@ -274,14 +274,14 @@ export const TextEditor = memo(function TextEditor({
    */
   const runClipboardCommand = (command: 'cut' | 'copy') => {
     editorRef.current?.focus()
-    if (!document.execCommand(command)) toast.error(`Couldn't ${command}`)
+    if (!document.execCommand(command)) toast.error(`Couldn't ${command} text`)
   }
 
   const copyAll = async () => {
     try {
       await writeTextToClipboard(editorRef.current?.getText() ?? '')
     } catch {
-      toast.error("Couldn't copy")
+      toast.error("Couldn't copy text")
     }
   }
 

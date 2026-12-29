@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ActivityRow, Chip } from '@sim/emcn'
+import { ActivityRow } from '@sim/emcn'
+import { RefreshCw, Settings } from '@sim/emcn/icons'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { type ResourceScope, resourceScopeFields } from '@/lib/core/resource-scope'
 import {
@@ -72,9 +74,12 @@ export function ConnectorRecovery({
     }
   }, [showOAuthModal, requiresAccountSettings])
 
+  const name = connectorDef?.name || connector.connectorType
+  /** The connector's account hasn't loaded, so there is nothing to reauthorize yet. */
+  const accountLoading = Boolean(connector.credentialId && !selectedCredential)
+
   function openReconnect() {
-    if (!canEdit || requiresAccountSettings) return
-    if (connector.credentialId && !selectedCredential) return
+    if (!canEdit || requiresAccountSettings || accountLoading) return
     setShowOAuthModal(true)
   }
 
@@ -125,14 +130,24 @@ export function ConnectorRecovery({
           }
           actions={
             canEdit && requiresAccountSettings && onEdit ? (
-              <Chip onClick={onEdit}>Settings</Chip>
+              <SettingsRowActions
+                subject={name}
+                actions={[{ label: 'Settings', icon: Settings, primary: true, onSelect: onEdit }]}
+              />
             ) : canEdit && canReconnect && !requiresAccountSettings && serviceId && providerId ? (
-              <Chip
-                disabled={Boolean(connector.credentialId && !selectedCredential)}
-                onClick={openReconnect}
-              >
-                Reconnect
-              </Chip>
+              <SettingsRowActions
+                subject={name}
+                actions={[
+                  {
+                    label: 'Reconnect',
+                    icon: RefreshCw,
+                    primary: true,
+                    disabled: accountLoading,
+                    disabledReason: accountLoading ? 'Loading the account' : undefined,
+                    onSelect: openReconnect,
+                  },
+                ]}
+              />
             ) : undefined
           }
         />
@@ -141,7 +156,21 @@ export function ConnectorRecovery({
           readOnly
           flush
           title='Additional permissions required'
-          actions={canEdit ? <Chip onClick={openReconnect}>Update access</Chip> : undefined}
+          actions={
+            canEdit ? (
+              <SettingsRowActions
+                subject={name}
+                actions={[
+                  {
+                    label: 'Update access',
+                    icon: RefreshCw,
+                    primary: true,
+                    onSelect: openReconnect,
+                  },
+                ]}
+              />
+            ) : undefined
+          }
         />
       ) : null}
       {showOAuthModal &&

@@ -12,7 +12,7 @@ import {
   MenuActionItems,
   RowActionsTrigger,
 } from '@sim/emcn'
-import { Clock } from '@sim/emcn/icons'
+import { Eye, EyeOff } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import type { ConnectorActionState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
 
@@ -40,8 +40,8 @@ export function ConnectorActions({ subject, state, triggerRef, history }: Connec
             ...state.actions.map(({ variant, onPrefetch, ...action }) => action),
             history && {
               id: 'history',
-              label: history.expanded ? 'Hide history' : 'Sync history',
-              icon: Clock,
+              label: history.expanded ? 'Hide history' : 'View history',
+              icon: history.expanded ? EyeOff : Eye,
               onSelect: history.onToggle,
             },
           ]}
@@ -64,7 +64,7 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
       <ChipConfirmModal
         open={removal.open}
         onOpenChange={removal.onOpenChange}
-        title='Remove connection'
+        title={`Remove ${removal.subject}`}
         text={
           removal.requiresDocumentDeletion || removal.deleteDocuments
             ? 'Syncing stops and its synced documents are deleted from Sim'

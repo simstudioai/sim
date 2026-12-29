@@ -982,7 +982,7 @@ function KnowledgeContent() {
     if (currentFolderIdRef.current === folder.id) {
       setCurrentFolderId(folder.parentId, { history: 'replace' })
     }
-  }, [workspaceId, openFolder, hasEditRole, canDeleteFolder])
+  }, [workspaceId, deleteFolder.mutateAsync, setCurrentFolderId, hasEditRole, canDeleteFolder])
 
   const descendantsByFolderId = useMemo(() => buildDescendantIndex(folders), [folders])
 

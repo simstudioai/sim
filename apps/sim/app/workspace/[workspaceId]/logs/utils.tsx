@@ -29,7 +29,7 @@ import { CORE_TRIGGER_TYPES, type CoreTriggerType } from '@/stores/logs/filters/
  *
  * Single source of truth for "is this log's workflow reachable" — the list row,
  * its context menu, and the details panel must agree, or a row can render as
- * "Deleted Workflow" while still linking somewhere.
+ * "Deleted workflow" while still linking somewhere.
  */
 export function resolveLogWorkflowId(log: {
   trigger?: string | null
@@ -78,6 +78,10 @@ export function isRetryableLog(log: {
 export function workflowEditorPath(workspaceId: string, workflowId: string): string {
   return `/workspace/${workspaceId}/w/${workflowId}`
 }
+
+/** Focus inside these keeps Arrow keys and Enter from moving the selected log or span. */
+export const LIST_KEYS_OWNER_SELECTOR =
+  '[role="menu"],[role="listbox"],[role="dialog"],[role="alertdialog"]'
 
 export type LogStatus =
   'error' | 'pending' | 'running' | 'redacting' | 'info' | 'cancelled' | 'cancelling'

@@ -267,7 +267,7 @@ export function InviteModal({
         },
         onError: (error) => {
           logger.error('Failed to invite teammates', { error })
-          setErrorMessage(error.message || "Couldn't send invites. Try again.")
+          setErrorMessage(error.message || "Couldn't send invites. Try again")
         },
       }
     )

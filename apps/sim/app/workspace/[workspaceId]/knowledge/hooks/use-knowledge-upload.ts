@@ -244,7 +244,7 @@ export function useKnowledgeUpload(options: UseKnowledgeUploadOptions = {}) {
             ? { message: err.message, code: err.code, timestamp: Date.now() }
             : err instanceof Error
               ? { message: err.message, timestamp: Date.now() }
-              : { message: "Couldn't upload files. Try again.", timestamp: Date.now() }
+              : { message: "Couldn't upload files. Try again", timestamp: Date.now() }
 
       setUploadError(error)
       options.onError?.(error)

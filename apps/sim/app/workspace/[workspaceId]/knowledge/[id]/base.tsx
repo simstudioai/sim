@@ -19,7 +19,18 @@ import {
   Tooltip,
   useFloatingTooltip,
 } from '@sim/emcn'
-import { Download, OperatorGlyph, Plus, Upload, X } from '@sim/emcn/icons'
+import {
+  CircleAlert,
+  Clock,
+  Download,
+  HelpCircle,
+  Loader,
+  OperatorGlyph,
+  Plus,
+  SkipForward,
+  Upload,
+  X,
+} from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount, formatDate } from '@sim/utils/formatting'
@@ -63,7 +74,10 @@ import {
   FILTER_SECTION_LABEL_CLASS,
   ResourceFilterSection,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
-import { StatusText } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
+import {
+  type StatusIcon,
+  StatusText,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { timeCell } from '@/app/workspace/[workspaceId]/components/resource/components/time-cell'
 import type {
   ResourceCell,
@@ -102,6 +116,7 @@ import {
 import {
   DeleteKnowledgeBaseModal,
   EditKnowledgeBaseModal,
+  EnabledStatusText,
 } from '@/app/workspace/[workspaceId]/knowledge/components'
 import { canDeleteKnowledgeBase } from '@/app/workspace/[workspaceId]/knowledge/permissions'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
@@ -175,22 +190,24 @@ interface KnowledgeBaseProps {
 /** A document's indexing state as {@link StatusText}: processing moves, a failure needs a look. */
 function DocumentStatusText({ doc }: { doc: DocumentData }) {
   const status = getDocumentIndexingStatus(doc)
-  const label =
-    status === 'completed'
-      ? doc.enabled
-        ? 'Enabled'
-        : 'Disabled'
-      : (DOCUMENT_STATUS_LABELS[status] ?? 'Unknown')
+  if (status === 'completed') return <EnabledStatusText enabled={doc.enabled} />
+  const { label, icon } = DOCUMENT_STATUSES[status] ?? UNKNOWN_DOCUMENT_STATUS
   const tone = status === 'processing' ? 'active' : status === 'failed' ? 'failed' : 'settled'
-  return <StatusText tone={tone}>{label}</StatusText>
+  return (
+    <StatusText tone={tone} icon={icon}>
+      {label}
+    </StatusText>
+  )
 }
 
-const DOCUMENT_STATUS_LABELS: Partial<Record<string, string>> = {
-  pending: 'Pending',
-  processing: 'Processing',
-  skipped: 'Skipped',
-  failed: 'Failed',
+const DOCUMENT_STATUSES: Partial<Record<string, { label: string; icon: StatusIcon }>> = {
+  pending: { label: 'Pending', icon: Clock },
+  processing: { label: 'Processing', icon: Loader },
+  skipped: { label: 'Skipped', icon: SkipForward },
+  failed: { label: 'Failed', icon: CircleAlert },
 }
+
+const UNKNOWN_DOCUMENT_STATUS = { label: 'Unknown', icon: HelpCircle }
 
 interface TagValue {
   slot: AllTagSlot
@@ -593,7 +610,7 @@ export function KnowledgeBase({
           logger.error('Error retrying document:', err)
           updateDocument(docId, {
             processingStatus: 'failed',
-            processingError: getErrorMessage(err, "Couldn't retry processing. Try again."),
+            processingError: getErrorMessage(err, "Couldn't retry processing. Try again"),
           })
         },
       }
@@ -1369,7 +1386,6 @@ export function KnowledgeBase({
         isOpen={showDeleteDialog}
         onClose={() => setShowDeleteDialog(false)}
         onConfirm={handleDeleteKnowledgeBase}
-        isDeleting={isDeleting}
         knowledgeBaseName={knowledgeBaseName}
       />
 

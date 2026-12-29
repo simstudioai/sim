@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ActivityRow, ChipDropdown, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
+import { noop } from '@sim/utils/helpers'
 import { stripVersionSuffix } from '@sim/utils/string'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
@@ -285,7 +286,7 @@ function IntegrationBlockDetailContent({ integration, workspaceId }: Integration
           disabledReason: canConnectPersonal
             ? 'Unavailable in this deployment'
             : "Your organization doesn't allow personal accounts",
-          onSelect: () => {},
+          onSelect: noop,
         }
       : !oauthService && chatEnabled
         ? { id: 'connect', label: 'Add to Sim', icon: Plus, onSelect: handleAddInChat }

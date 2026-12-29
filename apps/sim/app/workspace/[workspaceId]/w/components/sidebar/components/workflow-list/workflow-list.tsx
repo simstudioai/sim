@@ -562,12 +562,7 @@ export const WorkflowList = memo(function WorkflowList({
 
   const handleContainerContextMenu = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      const target = e.target as HTMLElement
-      const isOnEmptyArea =
-        target === e.currentTarget ||
-        target.classList.contains('space-y-0.5') ||
-        target.closest('[data-empty-area]')
-      if (!isOnEmptyArea) return
+      if (!(e.target instanceof Element) || !e.target.matches('[data-empty-area]')) return
       if (!onCreateWorkflow && !onCreateFolder) return
       handleEmptyAreaContextMenu(e)
     },

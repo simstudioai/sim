@@ -23,13 +23,13 @@ import { SidebarRenameInput } from '@/app/workspace/[workspaceId]/w/components/s
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
 import { DeleteModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/delete-modal/delete-modal'
+import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import {
   useFolderExpand,
   useItemDrag,
   useRowMove,
   useSidebarListContext,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/hooks'
-import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
 import {
   buildDragResources,
   createSidebarDragGhost,
@@ -282,6 +282,7 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
     position,
     menuRef,
     handleContextMenu: handleContextMenuBase,
+    openMenuAt,
     closeMenu,
     preventDismiss,
   } = useContextMenu()
@@ -425,14 +426,9 @@ export const FolderItem = memo(function FolderItem({ workspaceId, folder }: Fold
 
       captureSelectionState()
       const rect = e.currentTarget.getBoundingClientRect()
-      handleContextMenuBase({
-        preventDefault: () => {},
-        stopPropagation: () => {},
-        clientX: rect.right,
-        clientY: rect.top,
-      } as React.MouseEvent)
+      openMenuAt({ x: rect.right, y: rect.top })
     },
-    [isContextMenuOpen, closeMenu, captureSelectionState, handleContextMenuBase]
+    [isContextMenuOpen, closeMenu, captureSelectionState, openMenuAt]
   )
 
   const handleOpenDeleteModal = useCallback(() => {

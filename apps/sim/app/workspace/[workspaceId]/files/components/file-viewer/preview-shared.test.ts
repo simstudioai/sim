@@ -14,7 +14,7 @@ describe('resolvePreviewError', () => {
     [
       'a viewer chunk that failed to download',
       Object.assign(new Error('Loading chunk 812 failed.'), { name: 'ChunkLoadError' }),
-      "Couldn't load the viewer. Reload the page.",
+      "Couldn't load the viewer. Reload the page",
     ],
     [
       'an archive over the preview limit',
@@ -36,7 +36,7 @@ describe('resolvePreviewError', () => {
       new ApiClientError({ status: 404, message: 'FileNotFoundError', body: null }),
       'This file is no longer available',
     ],
-    ['a failed request', new TypeError('Failed to fetch'), "Couldn't load this file"],
+    ['a failed request', new TypeError('Failed to fetch'), "Couldn't load file"],
   ])('words %s for the reader when fetching fails', (_case, error, reason) => {
     expect(resolvePreviewError(error, null)).toBe(reason)
   })

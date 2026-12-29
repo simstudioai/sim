@@ -1,9 +1,10 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import { ActivityRow, Chip, toast } from '@sim/emcn'
+import { ActivityRow, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { AgentSkillsIcon } from '@/components/icons'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { toastError } from '@/lib/api/client/error-toast'
 import { captureEvent } from '@/lib/posthog/client'
 import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
@@ -23,13 +24,14 @@ interface SkillRowProps {
   skill: SuggestedSkill
   added: boolean
   pending: boolean
-  disabled: boolean
+  /** The workspace's skills haven't loaded, so whether this one is added isn't known yet. */
+  loading: boolean
   /** Readers can't create skills, so they see only the Added state. */
   canAdd: boolean
   onAdd: () => void
 }
 
-function SkillRow({ skill, added, pending, disabled, canAdd, onAdd }: SkillRowProps) {
+function SkillRow({ skill, added, pending, loading, canAdd, onAdd }: SkillRowProps) {
   return (
     <ActivityRow
       readOnly
@@ -39,14 +41,19 @@ function SkillRow({ skill, added, pending, disabled, canAdd, onAdd }: SkillRowPr
       textMetadata={added ? 'Added' : undefined}
       actions={
         !added && canAdd ? (
-          <Chip
-            leftIcon={Plus}
-            onClick={onAdd}
-            disabled={disabled}
-            aria-label={`${pending ? 'Adding' : 'Add'} ${skill.name}`}
-          >
-            {pending ? 'Adding…' : 'Add'}
-          </Chip>
+          <SettingsRowActions
+            subject={skill.name}
+            actions={[
+              {
+                label: pending ? 'Adding…' : 'Add',
+                icon: Plus,
+                primary: true,
+                disabled: pending || loading,
+                disabledReason: loading ? 'Loading skills' : undefined,
+                onSelect: onAdd,
+              },
+            ]}
+          />
         ) : undefined
       }
     />
@@ -117,7 +124,7 @@ export function IntegrationSkillsSection({
           skill={skill}
           added={skillsReady && existingNames.has(skill.name)}
           pending={pendingNames.has(skill.name)}
-          disabled={pendingNames.has(skill.name) || !skillsReady}
+          loading={!skillsReady}
           canAdd={hasEditRole}
           onAdd={() => handleAdd(skill, index)}
         />

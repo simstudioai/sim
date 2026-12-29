@@ -3,6 +3,7 @@
 import { chipFieldSurfaceClass, ChipInput, ChipTextarea, cn } from '@sim/emcn'
 import dynamic from 'next/dynamic'
 import { SettingsField } from '@/components/settings/settings-field'
+import { SKILL_DESCRIPTION_MAX_LENGTH } from '@/lib/api/contracts/skills'
 import type { SkillDraftState } from '@/app/workspace/[workspaceId]/skills/components/skill-fields/use-skill-draft'
 
 const RichMarkdownField = dynamic(
@@ -15,9 +16,6 @@ const RichMarkdownField = dynamic(
     loading: () => <div className={cn('min-h-65', chipFieldSurfaceClass)} />,
   }
 )
-
-/** Mirrors `skillDescriptionSchema` in the contract. */
-const SKILL_DESCRIPTION_MAX_LENGTH = 1024
 
 interface SkillFieldsProps {
   skill: SkillDraftState

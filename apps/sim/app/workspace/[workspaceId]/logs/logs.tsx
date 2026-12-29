@@ -32,6 +32,7 @@ import { countLabel } from '@/lib/core/utils/count-label'
 import { hasActiveFilters } from '@/lib/logs/filters'
 import { getTriggerOptions } from '@/lib/logs/get-trigger-options'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { DateRangeFilter } from '@/app/workspace/[workspaceId]/components/date-range-filter'
 import {
   type FilterTag,
@@ -58,6 +59,7 @@ import {
 import {
   executionIdParam,
   executionIdWriteOptions,
+  isTimeRange,
   logDetailsTabParam,
   logDetailsTabUrlKeys,
   logFilterUrlKeys,
@@ -87,6 +89,7 @@ import {
   getDisplayStatus,
   getLogWorkflowLabel,
   getTriggerIcon,
+  LIST_KEYS_OWNER_SELECTOR,
   type LogStatus,
   parseDurationMs,
   resolveLogWorkflowId,
@@ -107,10 +110,6 @@ const STEPPED_DETAIL_SETTLE_MS = 250
  * the last row it entered.
  */
 const HOVER_PREFETCH_DWELL_MS = 150
-
-/** Focus inside these keeps Arrow keys and Enter from moving or opening the selected log. */
-const LIST_KEYS_OWNER_SELECTOR =
-  '[role="menu"],[role="listbox"],[role="dialog"],[role="alertdialog"]'
 
 const LOG_COLUMNS_WITHOUT_COST = LOG_COLUMNS.filter((column) => column.id !== 'cost')
 
@@ -752,15 +751,14 @@ export default function Logs() {
           }}
           filterTags={panelFilterTags}
         />
+        {logsLoadError}
         <Resource.Table
           apiRef={resourceTableRef}
           virtualized
           columns={canViewCost ? LOG_COLUMNS : LOG_COLUMNS_WITHOUT_COST}
           rows={rows}
           emptyState={
-            !logsData ? (
-              logsLoadError || undefined
-            ) : listState === 'empty' ? (
+            listState === 'empty' ? (
               'No logs yet'
             ) : listState === 'no-results' ? (
               <ResourceNoResults
@@ -781,7 +779,6 @@ export default function Logs() {
           loadMoreFailed={logsQuery.isFetchNextPageError}
           overlay={sidebarOverlay}
         />
-        {logsData && logsLoadError}
       </Resource>
 
       <LogRowContextMenu
@@ -835,7 +832,7 @@ function LogsScopeControls() {
   if (workflowsLoaded) {
     for (const id of workflowIds) {
       if (!workflowOptions.some((option) => option.value === id)) {
-        workflowOptions.push({ value: id, label: 'Deleted workflow', icon: WorkflowOptionIcon })
+        workflowOptions.push({ value: id, label: DELETED_WORKFLOW_LABEL, icon: WorkflowOptionIcon })
       }
     }
   }
@@ -850,7 +847,9 @@ function LogsScopeControls() {
         startDate={startDate}
         endDate={endDate}
         showTime
-        onPresetChange={(val) => setTimeRange(val as typeof timeRange)}
+        onPresetChange={(val) => {
+          if (isTimeRange(val)) setTimeRange(val)
+        }}
         onRangeChange={setDateRange}
       />
       <ChipDropdown

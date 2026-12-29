@@ -79,6 +79,7 @@ import {
   documentUrlKeys,
 } from '@/app/workspace/[workspaceId]/knowledge/[id]/[documentId]/search-params'
 import { KnowledgeSelectionActions } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/selection-actions'
+import { EnabledStatusText } from '@/app/workspace/[workspaceId]/knowledge/components/enabled-status-text'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { useDocument, useDocumentChunks, useKnowledgeBase } from '@/hooks/kb/use-knowledge'
 import {
@@ -1069,7 +1070,7 @@ export function Document({
           tokens: {
             label: formatCount(chunk.tokenCount),
           },
-          status: { label: chunk.enabled ? 'Enabled' : 'Disabled' },
+          status: { content: <EnabledStatusText enabled={chunk.enabled} /> },
         },
       }
     })
@@ -1229,7 +1230,13 @@ export function Document({
   )
 
   if (documentError && !documentData) {
-    return loadErrors
+    return (
+      <Resource>
+        <Resource.Header breadcrumbs={loadingBreadcrumbs} />
+        <Resource.Options inert />
+        {loadErrors}
+      </Resource>
+    )
   }
 
   if (isCreatingNewChunk && documentData) {

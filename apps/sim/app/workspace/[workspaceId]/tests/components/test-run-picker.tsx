@@ -1,8 +1,12 @@
 'use client'
 
-import { Badge, ChipDropdown, cn } from '@sim/emcn'
+import { Badge, ChipDropdown } from '@sim/emcn'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
+import {
+  STATUS_TONE_COLOR,
+  type StatusTone,
+} from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
 import { testRunSelectionKey, useTestRunSelectionStore } from '@/stores/workflow-tests/store'
 
 type Run = WorkflowTestDetail['history'][number]
@@ -63,11 +67,11 @@ function runResult(run: Run): string {
   return run.status === 'error' ? "Didn't finish" : 'Running'
 }
 
-const RUN_DOT: Record<Run['status'], string> = {
-  passed: 'bg-[var(--badge-success-text)]',
-  running: 'bg-[var(--badge-amber-text)]',
-  failed: 'bg-[var(--badge-error-text)]',
-  error: 'bg-[var(--badge-error-text)]',
+const RUN_TONE: Record<Run['status'], StatusTone> = {
+  passed: 'settled',
+  running: 'active',
+  failed: 'failed',
+  error: 'failed',
 }
 
 interface RunDotProps {
@@ -75,5 +79,11 @@ interface RunDotProps {
 }
 
 function RunDot({ run }: RunDotProps) {
-  return <span aria-hidden className={cn('size-2 shrink-0 rounded-full', RUN_DOT[run.status])} />
+  return (
+    <span
+      aria-hidden
+      className='size-2 shrink-0 rounded-full'
+      style={{ backgroundColor: STATUS_TONE_COLOR[RUN_TONE[run.status]] }}
+    />
+  )
 }

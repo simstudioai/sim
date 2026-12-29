@@ -1,6 +1,8 @@
 'use client'
 
-import { ActivityRow, Chip } from '@sim/emcn'
+import { ActivityRow } from '@sim/emcn'
+import { Plus, RefreshCw } from '@sim/emcn/icons'
+import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { toastError } from '@/lib/api/client/error-toast'
 import type { ViewerConnectorMembership } from '@/lib/api/contracts/knowledge/connectors'
 import { useStartConnectorMemberEnrollment } from '@/hooks/queries/kb/connectors'
@@ -17,6 +19,8 @@ const MEMBERSHIP_STATES: Record<UnconnectedMembership, { title: string; action?:
 }
 
 interface ConnectorMemberEnrollmentProps {
+  /** The connection's name, for the action's accessible name. */
+  subject: string
   knowledgeBaseId: string
   connectorId: string
   isSearchIndex: boolean
@@ -24,6 +28,7 @@ interface ConnectorMemberEnrollmentProps {
 }
 
 export function ConnectorMemberEnrollment({
+  subject,
   knowledgeBaseId,
   connectorId,
   isSearchIndex,
@@ -39,17 +44,22 @@ export function ConnectorMemberEnrollment({
       title={title}
       actions={
         action ? (
-          <Chip
-            disabled={enrollment.isPending}
-            onClick={() =>
-              enrollment.mutate(
-                { knowledgeBaseId, connectorId, directOAuth: isSearchIndex },
-                { onError: (error) => toastError("Couldn't connect your account", error) }
-              )
-            }
-          >
-            {action}
-          </Chip>
+          <SettingsRowActions
+            subject={subject}
+            actions={[
+              {
+                label: action,
+                icon: action === 'Reconnect' ? RefreshCw : Plus,
+                primary: true,
+                disabled: enrollment.isPending,
+                onSelect: () =>
+                  enrollment.mutate(
+                    { knowledgeBaseId, connectorId, directOAuth: isSearchIndex },
+                    { onError: (error) => toastError("Couldn't connect your account", error) }
+                  ),
+              },
+            ]}
+          />
         ) : undefined
       }
     />

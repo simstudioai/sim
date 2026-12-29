@@ -3,6 +3,7 @@
 import {
   chipVariants,
   cn,
+  MenuLoadingRow,
   OverflowText,
   RowActions,
   rowActionsGroupClass,
@@ -18,11 +19,10 @@ import {
   ChatNavigationLink,
   CollapsedChatFlyoutItem,
   CollapsedSidebarMenu,
+  SidebarChatMenus,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components'
 import { SidebarRenameRow } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-rename-row'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
-import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
-import { DeleteModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/delete-modal/delete-modal'
 import {
   SIDEBAR_ITEM_GAP_CLASS,
   SIDEBAR_SECTION_GAP_CLASS,
@@ -117,7 +117,7 @@ export function ChatsSection({
         : routes.home
     },
   })
-  const { menu, hover, rename, selectedChat, selectedChats, menuOpenChatId } = actions
+  const { hover, rename, selectedChats, menuOpenChatId } = actions
   const collapse = useSidebarSectionCollapse(isCollapsed)('Chats')
   const saveRename = () => {
     void rename.submitRename()
@@ -139,7 +139,9 @@ export function ChatsSection({
               ariaLabel='Chats'
               isEditing={rename.editingId !== null}
             >
-              {isLoading ? null : chats.length === 0 ? (
+              {isLoading ? (
+                <MenuLoadingRow />
+              ) : chats.length === 0 ? (
                 <SectionPlaceholder noun='chats' failed={isFailed} onRetry={onRetry} inMenu />
               ) : (
                 chats.map((chat) => (
@@ -203,35 +205,7 @@ export function ChatsSection({
           </div>
         )}
       </Section>
-      <ContextMenu
-        isOpen={menu.isOpen}
-        position={menu.position}
-        menuRef={menu.menuRef}
-        onClose={menu.closeMenu}
-        onOpenInNewTab={actions.openInNewTab}
-        onRename={actions.startRename}
-        renameInputRef={rename.inputRef}
-        onTogglePin={actions.togglePin}
-        onMarkAsRead={actions.markRead}
-        onMarkAsUnread={actions.markUnread}
-        showOpenInNewTab={Boolean(selectedChat)}
-        showRename={Boolean(selectedChat)}
-        showPin={Boolean(selectedChat)}
-        isPinned={Boolean(selectedChat?.isPinned)}
-        showMarkAsRead={Boolean(selectedChat?.isUnread)}
-        showMarkAsUnread={Boolean(selectedChat) && !selectedChat?.isUnread}
-        onDelete={actions.startDelete}
-        showDelete={actions.selectedCount > 0}
-        selectedCount={actions.selectedCount}
-      />
-      <DeleteModal
-        isOpen={actions.chatsToDelete.length > 0}
-        onClose={actions.cancelDelete}
-        onConfirm={actions.confirmDelete}
-        isDeleting={actions.isDeleting}
-        itemType='task'
-        itemName={actions.chatsToDelete.map((chat) => chat.name)}
-      />
+      <SidebarChatMenus actions={actions} />
     </>
   )
 }

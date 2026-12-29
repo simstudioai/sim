@@ -12,10 +12,9 @@ interface UseUnsavedChangesGuardParams {
 }
 
 /**
- * Guards a detail surface against losing unsaved edits: warns on browser unload
- * while dirty, intercepts the in-app back link, and traps the browser
- * back/forward button to confirm before leaving. Shared by every credential
- * detail surface so the behavior is identical.
+ * Guards a skill's create and detail pages against losing unsaved edits: warns on browser
+ * unload while dirty, intercepts the in-app back link, and traps the browser back/forward
+ * button to confirm before leaving.
  *
  * Native Back is trapped by seeding a single same-URL history entry while dirty,
  * so Back pops that entry (no route change) and fires popstate. The seed is

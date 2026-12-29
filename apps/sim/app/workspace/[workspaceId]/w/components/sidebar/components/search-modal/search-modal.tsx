@@ -92,7 +92,7 @@ import {
   SEARCH_SECTIONS,
   SECTION_LABELS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
-import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/sidebar'
+import { SIDEBAR_SCROLL_EVENT } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { useKnowledgeBasesQuery } from '@/hooks/queries/kb/knowledge'
 import { useTablesList } from '@/hooks/queries/tables'
@@ -103,6 +103,7 @@ import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 import type { WorkflowFolder } from '@/stores/folders/types'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import type { SearchBlockItem, SearchToolOperationItem } from '@/stores/modals/search/types'
+import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 const logger = createLogger('SearchModal')
 
@@ -112,7 +113,6 @@ const logger = createLogger('SearchModal')
  * exists purely to bound render cost when the combined lists are huge.
  * Currently disabled (Infinity); set a finite number to re-enable the bound.
  */
-const MAX_BROWSE_RESULTS = Number.POSITIVE_INFINITY
 const MAX_SEARCH_RESULTS = 50
 
 /** Stable empty default so a pending folder map does not remount the memos below. */
@@ -121,6 +121,11 @@ const EMPTY_FOLDER_MAP: Record<string, WorkflowFolder> = {}
 export type { SearchModalProps } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 
 type SearchModalContentProps = Omit<SearchModalProps, 'open'>
+
+/** Every palette navigation asks first when a settings page has unsaved edits. */
+function navigateAfterLeave(router: { push: (href: string) => void }, href: string) {
+  useSettingsDirtyStore.getState().requestLeave(() => router.push(href))
+}
 
 interface ResultListProps {
   search: string
@@ -163,6 +168,7 @@ function SearchModalContent({
   onCreateWorkflow,
   onCreateFolder,
   onImportWorkflow,
+  onSwitchWorkspace,
 }: SearchModalContentProps) {
   const params = useParams()
   const router = useRouter()
@@ -395,15 +401,17 @@ function SearchModalContent({
         run: onImportWorkflow,
       })
     }
-    list.push({
-      id: 'invite-teammates',
-      allowed: !isInvitationsDisabled,
-      name: 'Invite teammates',
-      keywords: 'members people add user organization',
-      icon: UserPlus,
-      context: 'global',
-      run: () => navigateToSettings({ section: 'teammates' }),
-    })
+    if (hasAdminRole) {
+      list.push({
+        id: 'invite-teammates',
+        allowed: !isInvitationsDisabled,
+        name: 'Invite teammates',
+        keywords: 'members people add user organization',
+        icon: UserPlus,
+        context: 'global',
+        run: () => navigateToSettings({ section: 'teammates' }),
+      })
+    }
 
     if (hasEditRole && pageContext === 'tables') {
       list.push(
@@ -515,6 +523,20 @@ function SearchModalContent({
       )
     }
     if (pageContext === 'fileDetail') {
+      if (openFileId) {
+        list.push({
+          id: 'file-copy-link',
+          name: 'Copy link',
+          keywords: 'file url share clipboard',
+          icon: Link,
+          context: 'fileDetail',
+          run: () =>
+            void copyWithToast(
+              `${window.location.origin}/workspace/${workspaceId}/files/${openFileId}`,
+              'link'
+            ),
+        })
+      }
       list.push(...copyIdItem('fileDetail', openFileId), {
         id: 'file-download',
         name: 'Download',
@@ -744,7 +766,7 @@ function SearchModalContent({
   const handleWorkflowSelect = useCallback(
     (workflow: WorkflowItem) => {
       if (!workflow.isCurrent && workflow.href) {
-        routerRef.current.push(workflow.href)
+        navigateAfterLeave(routerRef.current, workflow.href)
         window.dispatchEvent(
           new CustomEvent(SIDEBAR_SCROLL_EVENT, { detail: { itemId: workflow.id } })
         )
@@ -761,9 +783,7 @@ function SearchModalContent({
 
   const handleWorkspaceSelect = useCallback(
     (workspace: WorkspaceItem) => {
-      if (!workspace.isCurrent && workspace.href) {
-        routerRef.current.push(workspace.href)
-      }
+      if (!workspace.isCurrent) onSwitchWorkspace?.(workspace.id)
       captureEvent(posthogRef.current, 'search_result_selected', {
         result_type: 'workspace',
         query_length: searchRef.current.length,
@@ -771,12 +791,12 @@ function SearchModalContent({
       })
       onOpenChangeRef.current(false)
     },
-    [workspaceId]
+    [workspaceId, onSwitchWorkspace]
   )
 
   const handleChatSelect = useCallback(
     (chat: TaskItem) => {
-      routerRef.current.push(chat.href)
+      navigateAfterLeave(routerRef.current, chat.href)
       captureEvent(posthogRef.current, 'search_result_selected', {
         result_type: 'task',
         query_length: searchRef.current.length,
@@ -789,7 +809,7 @@ function SearchModalContent({
 
   const handleTableSelect = useCallback(
     (item: TaskItem) => {
-      routerRef.current.push(item.href)
+      navigateAfterLeave(routerRef.current, item.href)
       captureEvent(posthogRef.current, 'search_result_selected', {
         result_type: 'table',
         query_length: searchRef.current.length,
@@ -802,7 +822,7 @@ function SearchModalContent({
 
   const handleFileSelect = useCallback(
     (item: FileItem) => {
-      routerRef.current.push(item.href)
+      navigateAfterLeave(routerRef.current, item.href)
       captureEvent(posthogRef.current, 'search_result_selected', {
         result_type: 'file',
         query_length: searchRef.current.length,
@@ -815,7 +835,7 @@ function SearchModalContent({
 
   const handleKbSelect = useCallback(
     (item: TaskItem) => {
-      routerRef.current.push(item.href)
+      navigateAfterLeave(routerRef.current, item.href)
       captureEvent(posthogRef.current, 'search_result_selected', {
         result_type: 'knowledge_base',
         query_length: searchRef.current.length,
@@ -834,7 +854,7 @@ function SearchModalContent({
         if (page.href.startsWith('http')) {
           window.open(page.href, '_blank', 'noopener,noreferrer')
         } else {
-          routerRef.current.push(page.href)
+          navigateAfterLeave(routerRef.current, page.href)
         }
       }
       captureEvent(posthogRef.current, 'search_result_selected', {
@@ -849,7 +869,7 @@ function SearchModalContent({
 
   const handleLogSelect = useCallback(
     (item: LogItem) => {
-      routerRef.current.push(item.href)
+      navigateAfterLeave(routerRef.current, item.href)
       captureEvent(posthogRef.current, 'search_result_selected', {
         result_type: 'log',
         query_length: searchRef.current.length,
@@ -862,7 +882,7 @@ function SearchModalContent({
 
   const handleConnectedAccountSelect = useCallback(
     (item: IntegrationSearchItem) => {
-      routerRef.current.push(item.href)
+      navigateAfterLeave(routerRef.current, item.href)
       captureEvent(posthogRef.current, 'search_result_selected', {
         result_type: 'connected_account',
         query_length: searchRef.current.length,
@@ -875,7 +895,7 @@ function SearchModalContent({
 
   const handleIntegrationSelect = useCallback(
     (item: IntegrationSearchItem) => {
-      routerRef.current.push(item.href)
+      navigateAfterLeave(routerRef.current, item.href)
       captureEvent(posthogRef.current, 'search_result_selected', {
         result_type: 'integration',
         query_length: searchRef.current.length,
@@ -920,7 +940,7 @@ function SearchModalContent({
         })
         return
       }
-      routerRef.current.push(homeHref)
+      navigateAfterLeave(routerRef.current, homeHref)
     }
 
     onOpenChangeRef.current(false)
@@ -938,7 +958,7 @@ function SearchModalContent({
       handleNewChatFromQuery()
       return
     }
-    routerRef.current.push(`/workspace/${workspaceId}/home`)
+    navigateAfterLeave(routerRef.current, `/workspace/${workspaceId}/home`)
     onOpenChangeRef.current(false)
     captureEvent(posthogRef.current, 'search_result_selected', {
       result_type: 'action',
@@ -1176,7 +1196,7 @@ function SearchModalContent({
       ...(hoistedSection ? [hoistedSection] : []),
     ])
 
-    const groups = [
+    return [
       { key: 'destinations', heading: 'Navigation', entries: entriesBySection.pages },
       { key: 'page-actions', heading: 'This page', entries: actionEntries('This page') },
       ...CANVAS_SECTIONS.map(entityGroup),
@@ -1186,17 +1206,6 @@ function SearchModalContent({
       entityGroup('workspaces'),
       entityGroup('chats'),
     ]
-
-    let remaining = MAX_BROWSE_RESULTS
-    return groups.map((group) => {
-      if (group.entries.length <= remaining) {
-        remaining -= group.entries.length
-        return group
-      }
-      const truncated = { ...group, entries: group.entries.slice(0, remaining) }
-      remaining = 0
-      return truncated
-    })
   }, [entriesBySection, hoistedSection, isSearching])
 
   const entryHandlers = useMemo(

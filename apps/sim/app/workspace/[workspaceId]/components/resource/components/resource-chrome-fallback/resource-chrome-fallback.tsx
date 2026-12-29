@@ -36,6 +36,11 @@ interface ResourceChromeFallbackProps {
   loadingLabel?: string
   /** The page's control-bar action chips (handlers wired to a no-op); every one is an editor's, so a reader gets none. */
   actions?: readonly ChromeActionSpec[]
+  /**
+   * Whether the viewer gets `actions`. Defaults to the workspace edit role; a route outside a
+   * workspace (an organization list), whose actions every member gets, passes `true`.
+   */
+  showActions?: boolean
   /** The page's view tabs under the title, with a static value and a no-op handler. */
   tabs?: ReactNode
   /** Search placeholder. Omit to hide the search box (matches a page with no search). */
@@ -66,6 +71,7 @@ export function ResourceChromeFallback({
   columns,
   loadingLabel,
   actions,
+  showActions,
   tabs,
   searchPlaceholder,
   aside,
@@ -89,7 +95,7 @@ export function ResourceChromeFallback({
         sort={hasSort ? { options: [], active: null, onSort: noop } : undefined}
         filter={hasFilter ? { content: null } : undefined}
         trailing={optionsTrailing}
-        actions={(hasEditRole ? actions : undefined)?.map((action) => ({
+        actions={((showActions ?? hasEditRole) ? actions : undefined)?.map((action) => ({
           label: action.label,
           icon: action.icon,
           variant: action.variant,

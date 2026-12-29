@@ -2,8 +2,8 @@
 
 import { useId } from 'react'
 import { ChipModal, ChipModalBody, ChipModalHeader } from '@sim/emcn'
-import { ResourceLoadError } from '@/components/resource-states'
-import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
+import { QueryLoadError } from '@/components/resource-states'
+import { readableData } from '@/lib/api/client/errors'
 import { Preview } from '@/app/workspace/[workspaceId]/w/components/preview'
 import { useDeploymentVersionState } from '@/hooks/queries/workflows'
 
@@ -23,7 +23,6 @@ export function WorkflowVersionPreview({
 }: WorkflowVersionPreviewProps) {
   const descriptionId = useId()
   const versionQuery = useDeploymentVersionState(workflowId, version)
-  const { error } = versionQuery
   const workflowState = readableData(versionQuery)
   return (
     <ChipModal
@@ -40,13 +39,9 @@ export function WorkflowVersionPreview({
         <p id={descriptionId} className='sr-only'>
           The workflow version this test ran against.
         </p>
-        {error && (
+        {versionQuery.error && (
           <div className='p-6'>
-            <ResourceLoadError
-              message={getUserFacingErrorMessage(error, "Couldn't load this version")}
-              isRetrying={versionQuery.isFetching}
-              onRetry={() => void versionQuery.refetch()}
-            />
+            <QueryLoadError query={versionQuery} fallback="Couldn't load this version" />
           </div>
         )}
         {workflowState && <Preview workflowState={workflowState} />}

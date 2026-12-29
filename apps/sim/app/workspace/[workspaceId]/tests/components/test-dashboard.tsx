@@ -23,6 +23,7 @@ import { QueryLoadError } from '@/components/resource-states'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import type { WorkflowTestDetail } from '@/lib/api/contracts/workflow-tests'
+import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import {
   StatusText,
   type StatusTone,
@@ -262,7 +263,7 @@ function WorkflowsSection({ workspaceId, workflows }: WorkflowsSectionProps) {
       <Table>
         <TableBody>
           {workflows.map((workflow) => {
-            const name = workflow.name ?? 'Deleted workflow'
+            const name = workflow.name ?? DELETED_WORKFLOW_LABEL
             const { version } = workflow
             const preview =
               workflow.name === null

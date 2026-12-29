@@ -387,7 +387,7 @@ export function ImportCsvDialog({
                     {parsed.file.name}
                   </span>
                   <span className='text-caption text-[var(--text-muted)]'>
-                    {parsed.headers.length} columns
+                    {countLabel(parsed.headers.length, 'column')}
                   </span>
                 </div>
                 <Chip size='sm' onClick={resetState}>
@@ -480,9 +480,7 @@ export function ImportCsvDialog({
               </div>
               <span className='text-caption text-[var(--text-muted)]'>
                 {mappedCount} mapped
-                {createCount > 0
-                  ? ` · ${createCount} new column${createCount === 1 ? '' : 's'}`
-                  : ''}
+                {createCount > 0 ? ` · ${countLabel(createCount, 'new column')}` : ''}
                 {' · '}
                 {skipCount} skipped
               </span>
@@ -501,7 +499,7 @@ export function ImportCsvDialog({
 
             {mode === 'replace' && !hasWarning && (
               <ChipModalError>
-                This permanently deletes the {countLabel(table.rowCount, 'existing row')}.
+                This permanently deletes the {countLabel(table.rowCount, 'existing row')}
               </ChipModalError>
             )}
 

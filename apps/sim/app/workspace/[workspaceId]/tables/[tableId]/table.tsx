@@ -7,6 +7,7 @@ import { createLogger } from '@sim/logger'
 import { isEqual } from 'es-toolkit'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
 import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -28,6 +29,7 @@ import type {
 import { getColumnId } from '@/lib/table/column-keys'
 import { withCellValueFilter } from '@/lib/table/query-builder/cell-filter'
 import { resolveWorkflowGroupDeploymentMode } from '@/lib/table/workflow-groups/deployment-mode'
+import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import {
   folderBreadcrumbItems,
   FOLDERED_RESOURCE_HEADERS,
@@ -256,7 +258,6 @@ export function Table({
   } | null>(null)
   const [deletingColumns, setDeletingColumns] = useState<string[] | null>(null)
   const [selection, setSelection] = useState<SelectionSnapshot>({
-    selectionRowIds: [],
     runningInSelection: 0,
     totalRunning: 0,
     hasRunningCell: false,
@@ -393,6 +394,7 @@ export function Table({
     tableWorkflowGroups,
     workflows,
     rowsBlocked,
+    isTableNotFound,
     // Server-bound scopes use this: a filter condition the current schema
     // invalidated is pruned from the rows query, so the delete must target the
     // same predicate the grid is displaying.
@@ -969,12 +971,6 @@ export function Table({
 
   const handleDeleteView = useCallback(
     (viewId: string) => {
-      if (views.some((view) => view.id === viewId && view.isDefault)) {
-        toast.error("Couldn't delete view", {
-          description: 'Set another view as default first',
-        })
-        return
-      }
       deleteViewMutation.mutate(viewId, {
         onSuccess: () => {
           if (viewId !== activeViewId) return
@@ -1251,7 +1247,7 @@ export function Table({
       handler: () => {
         if (!userPermissions.hasEditRole) return
         if (tableDataRef.current?.locks.deleteLocked) {
-          toast.error("Couldn't delete table", { description: LOCK_TOOLTIPS.delete })
+          showBlockedToast('delete-table')
           return
         }
         onRequestDeleteTable()
@@ -1265,7 +1261,6 @@ export function Table({
         // `id` is the filter/sort field key (column id); `label` is what the user sees.
         id: getColumnId(col),
         label: col.name,
-        type: col.type,
         icon: columnTypeIcon(col.type),
       })),
     [columns]
@@ -1593,6 +1588,14 @@ export function Table({
     effectiveFilter,
     queryOptions.sort,
   ])
+
+  if (isTableNotFound) {
+    return embedded ? (
+      <EmptyState inset='page' title='Table not found' />
+    ) : (
+      <ErrorShell title='Table not found' />
+    )
+  }
 
   return (
     <Resource>

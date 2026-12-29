@@ -119,17 +119,16 @@ export const ResourceHeader = memo(function ResourceHeader({
    * Only a crumb that names a folder is a destination; a trailing detail segment has no
    * `folderId` and stays inert.
    */
-  const dragFor = (crumb: BreadcrumbItem, index: number) =>
-    breadcrumbDrop && crumb.folderId !== undefined
-      ? {
-          isActive: breadcrumbDrop.activeIndex === index,
-          onDragOver: (e: DragEvent<HTMLElement>) =>
-            breadcrumbDrop.onDragOver(e, crumb.folderId as string | null, index),
-          onDragLeave: (e: DragEvent<HTMLElement>) => breadcrumbDrop.onDragLeave(e, index),
-          onDrop: (e: DragEvent<HTMLElement>) =>
-            breadcrumbDrop.onDrop(e, crumb.folderId as string | null),
-        }
-      : undefined
+  const dragFor = (crumb: BreadcrumbItem, index: number) => {
+    const { folderId } = crumb
+    if (!breadcrumbDrop || folderId === undefined) return undefined
+    return {
+      isActive: breadcrumbDrop.activeIndex === index,
+      onDragOver: (e: DragEvent<HTMLElement>) => breadcrumbDrop.onDragOver(e, folderId, index),
+      onDragLeave: (e: DragEvent<HTMLElement>) => breadcrumbDrop.onDragLeave(e, index),
+      onDrop: (e: DragEvent<HTMLElement>) => breadcrumbDrop.onDrop(e, folderId),
+    }
+  }
 
   return (
     <div className={cn('flex shrink-0 flex-col', hasBreadcrumbs || tabs ? 'pb-2' : 'pb-6')}>

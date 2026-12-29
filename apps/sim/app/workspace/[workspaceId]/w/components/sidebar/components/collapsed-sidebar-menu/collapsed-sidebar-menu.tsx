@@ -238,6 +238,8 @@ export function CollapsedSidebarMenu({
   navLink,
   isEditing = false,
 }: CollapsedSidebarMenuProps) {
+  const navHref = navLink?.item.href
+  const onNavContextMenu = navLink?.onContextMenu
   return (
     <DropdownMenu
       open={hover.isOpen}
@@ -254,9 +256,7 @@ export function CollapsedSidebarMenu({
               item={navLink.item}
               active={navLink.active}
               onContextMenu={
-                navLink.onContextMenu && navLink.item.href
-                  ? (e) => navLink.onContextMenu?.(e, navLink.item.href as string)
-                  : undefined
+                onNavContextMenu && navHref ? (e) => onNavContextMenu(e, navHref) : undefined
               }
               onKeyDown={activateLinkOnEnter}
             />
@@ -319,7 +319,7 @@ export function CollapsedChatFlyoutItem({
   onMorePointerDown,
   onMoreClick,
 }: CollapsedChatFlyoutItemProps) {
-  const showActions = chat.id !== 'new' && onMoreClick
+  const showActions = Boolean(onMoreClick)
 
   if (isEditing) {
     return (
@@ -331,7 +331,6 @@ export function CollapsedChatFlyoutItem({
         onKeyDown={onEditKeyDown}
         onBlur={onEditBlur}
         disabled={isRenaming}
-        onClick={(e) => e.preventDefault()}
       />
     )
   }
@@ -358,9 +357,7 @@ export function CollapsedChatFlyoutItem({
         href={chat.href}
         isCurrentRoute={isCurrentRoute}
         onSelectChat={onSelectChat}
-        onContextMenu={
-          chat.id !== 'new' && onContextMenu ? (e) => onContextMenu(e, chat.id) : undefined
-        }
+        onContextMenu={onContextMenu ? (e) => onContextMenu(e, chat.id) : undefined}
       >
         <ConversationListItem
           title={chat.name}
@@ -401,7 +398,6 @@ export function CollapsedWorkflowFlyoutItem({
         onKeyDown={onEditKeyDown}
         onBlur={onEditBlur}
         disabled={isRenaming}
-        onClick={(e) => e.preventDefault()}
       />
     )
   }

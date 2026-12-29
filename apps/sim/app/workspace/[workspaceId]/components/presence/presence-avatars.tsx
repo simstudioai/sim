@@ -101,9 +101,7 @@ export function PresenceAvatars({
               </AvatarFallback>
             </Avatar>
           </Tooltip.Trigger>
-          <Tooltip.Content>
-            {overflowCount} more user{overflowCount > 1 ? 's' : ''}
-          </Tooltip.Content>
+          <Tooltip.Content>{countLabel(overflowCount, 'more user')}</Tooltip.Content>
         </Tooltip.Root>
       )}
       {visibleUsers.map((user, index) => (

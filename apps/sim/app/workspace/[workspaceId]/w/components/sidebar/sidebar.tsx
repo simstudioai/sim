@@ -79,6 +79,7 @@ import {
   NavItemContextMenu,
   SearchModal,
   SettingsSidebar,
+  SidebarChatMenus,
   SidebarEdge,
   SidebarFooter,
   SidebarNavChip,
@@ -99,12 +100,11 @@ import type {
   PageItem,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 import { SidebarRowAction } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/sidebar-row-actions'
-import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
-import { DeleteModal } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/delete-modal/delete-modal'
 import {
   SIDEBAR_EDGE_PAD_ABOVE_CLASS,
   SIDEBAR_EDGE_PAD_BELOW_CLASS,
   SIDEBAR_ITEM_GAP_CLASS,
+  SIDEBAR_SCROLL_EVENT,
   SIDEBAR_SECTION_GAP_CLASS,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/constants'
 import {
@@ -287,30 +287,28 @@ const SidebarChatItem = memo(function SidebarChatItem({
         onDragEnd={handleDragEnd}
       >
         <OverflowText label={chat.name} className='flex-1' />
-        {chat.id !== 'new' && (
-          <RowActions
-            open={isMenuOpen}
-            indicator={
-              desktopActivity ? (
-                <DesktopActivityIndicator activity={desktopActivity} />
-              ) : (
-                chatStatusIndicator({ isActive, isUnread: isUnread && !isCurrentRoute, isPinned })
-              )
-            }
+        <RowActions
+          open={isMenuOpen}
+          indicator={
+            desktopActivity ? (
+              <DesktopActivityIndicator activity={desktopActivity} />
+            ) : (
+              chatStatusIndicator({ isActive, isUnread: isUnread && !isCurrentRoute, isPinned })
+            )
+          }
+        >
+          <SidebarRowAction
+            aria-label={`Actions for ${chat.name}`}
+            onPointerDown={onMorePointerDown}
+            onClick={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              onMoreClick(e, chat.id)
+            }}
           >
-            <SidebarRowAction
-              aria-label={`Actions for ${chat.name}`}
-              onPointerDown={onMorePointerDown}
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                onMoreClick(e, chat.id)
-              }}
-            >
-              <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
-            </SidebarRowAction>
-          </RowActions>
-        )}
+            <MoreHorizontal className='size-4 text-[var(--text-icon)]' />
+          </SidebarRowAction>
+        </RowActions>
       </ChatNavigationLink>
     </SidebarTooltip>
   )
@@ -327,30 +325,19 @@ const SidebarNavItem = memo(function SidebarNavItem({
   showCollapsedTooltips: boolean
   onContextMenu?: (e: React.MouseEvent, href: string) => void
 }) {
-  if (!item.href && !item.onClick) return null
+  const { href } = item
+  if (!href && !item.onClick) return null
 
   return (
     <SidebarTooltip label={item.label} enabled={showCollapsedTooltips}>
       <SidebarNavChip
         item={item}
         active={active}
-        onContextMenu={
-          onContextMenu && item.href ? (e) => onContextMenu(e, item.href as string) : undefined
-        }
+        onContextMenu={onContextMenu && href ? (e) => onContextMenu(e, href) : undefined}
       />
     </SidebarTooltip>
   )
 })
-
-/** Event name for sidebar scroll operations - centralized for consistency */
-export const SIDEBAR_SCROLL_EVENT = 'sidebar-scroll-to-item'
-
-/**
- * Opts a control out of the desktop shell's window-drag region. The header row is
- * draggable chrome, so anything clickable inside it has to say so or the click is
- * swallowed by the drag handler.
- */
-const DRAG_EXEMPT_CLASS = '[-webkit-app-region:no-drag]'
 
 interface SidebarProps {
   /** The viewer's organization root, `null` when they belong to no organization. */
@@ -405,8 +392,6 @@ export const Sidebar = memo(function Sidebar({
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const { getSettingsHref, navigateToSettings } = useSettingsNavigation()
 
-  const showCollapsedTooltips = isCollapsed
-
   const { isImporting, handleFileChange: handleImportFileChange } = useImportWorkflow({
     workspaceId,
   })
@@ -423,9 +408,9 @@ export const Sidebar = memo(function Sidebar({
 
   /** Listens for scroll events and scrolls items into view if off-screen */
   useEffect(() => {
-    const handleScrollToItem = (e: CustomEvent<{ itemId: string }>) => {
-      const { itemId } = e.detail
-      if (!itemId) return
+    const handleScrollToItem = (e: Event) => {
+      const itemId: unknown = e instanceof CustomEvent ? e.detail?.itemId : undefined
+      if (typeof itemId !== 'string' || !itemId) return
 
       const tryScroll = (retriesLeft: number) => {
         requestAnimationFrame(() => {
@@ -448,9 +433,8 @@ export const Sidebar = memo(function Sidebar({
 
       tryScroll(10)
     }
-    window.addEventListener(SIDEBAR_SCROLL_EVENT, handleScrollToItem as EventListener)
-    return () =>
-      window.removeEventListener(SIDEBAR_SCROLL_EVENT, handleScrollToItem as EventListener)
+    window.addEventListener(SIDEBAR_SCROLL_EVENT, handleScrollToItem)
+    return () => window.removeEventListener(SIDEBAR_SCROLL_EVENT, handleScrollToItem)
   }, [])
 
   const isSearchModalOpen = useSearchModalStore((state) => state.isOpen)
@@ -784,10 +768,8 @@ export const Sidebar = memo(function Sidebar({
     getDeleteRedirect: () => `/workspace/${workspaceId}/home`,
   })
   const {
-    menu: chatMenu,
     hover: chatsHover,
     rename: chatFlyoutRename,
-    selectedChat: chatMenuChat,
     selectedChats,
     handleChatClick,
     menuOpenChatId,
@@ -985,6 +967,14 @@ export const Sidebar = memo(function Sidebar({
     [workspaceId, switchWorkspace, requestLeave]
   )
 
+  const handleSearchWorkspaceSwitch = useCallback(
+    (targetWorkspaceId: string) => {
+      const workspace = workspaces.find((candidate) => candidate.id === targetWorkspaceId)
+      if (workspace) handleWorkspaceSwitch(workspace)
+    },
+    [workspaces, handleWorkspaceSwitch]
+  )
+
   const handleSidebarClick = (e: React.MouseEvent<HTMLElement>) => {
     if (!isSidebarBackgroundClick(e)) return
     const { selectOnly, clearAllSelection } = useFolderStore.getState()
@@ -1155,7 +1145,6 @@ export const Sidebar = memo(function Sidebar({
                     onPointerEnter={prefetchSearchData}
                     onFocus={prefetchSearchData}
                     tabIndex={isCollapsed ? -1 : undefined}
-                    className={DRAG_EXEMPT_CLASS}
                   />
                 </SidebarTooltip>
                 <SidebarTooltip
@@ -1168,20 +1157,14 @@ export const Sidebar = memo(function Sidebar({
                     aria-label='Collapse sidebar'
                     onClick={toggleCollapsed}
                     tabIndex={isCollapsed ? -1 : undefined}
-                    className={cn(
-                      DRAG_EXEMPT_CLASS,
-                      'max-md:hidden [[data-sim-desktop-title-bar=inset]_&]:hidden'
-                    )}
+                    className='max-md:hidden [[data-sim-desktop-title-bar=inset]_&]:hidden'
                   />
                 </SidebarTooltip>
               </div>
             </div>
 
             {isOnSettingsPage ? (
-              <SettingsSidebar
-                isCollapsed={isCollapsed}
-                showCollapsedTooltips={showCollapsedTooltips}
-              />
+              <SettingsSidebar isCollapsed={isCollapsed} showCollapsedTooltips={isCollapsed} />
             ) : (
               <>
                 <div
@@ -1197,7 +1180,7 @@ export const Sidebar = memo(function Sidebar({
                       key={item.id}
                       item={item}
                       active={isNavItemActive(item, pathname)}
-                      showCollapsedTooltips={showCollapsedTooltips}
+                      showCollapsedTooltips={isCollapsed}
                       onContextMenu={item.href ? handleNavItemContextMenu : undefined}
                     />
                   ))}
@@ -1245,7 +1228,7 @@ export const Sidebar = memo(function Sidebar({
                               key={item.id}
                               item={item}
                               active={active}
-                              showCollapsedTooltips={showCollapsedTooltips}
+                              showCollapsedTooltips={isCollapsed}
                               onContextMenu={handleNavItemContextMenu}
                             />
                           )
@@ -1469,9 +1452,7 @@ export const Sidebar = memo(function Sidebar({
                                   const isCurrentRoute = pathname === chat.href
                                   const isRenaming = chatFlyoutRename.editingId === chat.id
                                   const isSelected =
-                                    chat.id !== 'new' &&
-                                    hasChatMultiSelection &&
-                                    selectedChats.has(chat.id)
+                                    hasChatMultiSelection && selectedChats.has(chat.id)
 
                                   if (isRenaming) {
                                     return (
@@ -1485,6 +1466,7 @@ export const Sidebar = memo(function Sidebar({
                                         }
                                         onKeyDown={chatFlyoutRename.handleKeyDown}
                                         onBlur={handleChatRenameBlur}
+                                        disabled={chatFlyoutRename.isSaving}
                                       />
                                     )
                                   }
@@ -1500,7 +1482,7 @@ export const Sidebar = memo(function Sidebar({
                                       isPinned={!!chat.isPinned}
                                       desktopActivity={desktopActivityByChat.get(chat.id)}
                                       isMenuOpen={menuOpenChatId === chat.id}
-                                      showCollapsedTooltips={showCollapsedTooltips}
+                                      showCollapsedTooltips={isCollapsed}
                                       onMultiSelectClick={handleChatClick}
                                       onContextMenu={chatActions.onContextMenu}
                                       onMorePointerDown={chatActions.onMorePointerDown}
@@ -1525,41 +1507,12 @@ export const Sidebar = memo(function Sidebar({
                   onOpenInNewTab={handleNavOpenInNewTab}
                 />
 
-                <ContextMenu
-                  isOpen={chatMenu.isOpen}
-                  position={chatMenu.position}
-                  menuRef={chatMenu.menuRef}
-                  onClose={chatMenu.closeMenu}
-                  onOpenInNewTab={chatActions.openInNewTab}
-                  onMarkAsRead={chatActions.markRead}
-                  onMarkAsUnread={chatActions.markUnread}
-                  onTogglePin={chatActions.togglePin}
-                  onRename={chatActions.startRename}
-                  renameInputRef={chatFlyoutRename.inputRef}
-                  onDelete={chatActions.startDelete}
-                  showOpenInNewTab={Boolean(chatMenuChat)}
-                  showMarkAsRead={Boolean(chatMenuChat?.isUnread)}
-                  showMarkAsUnread={Boolean(chatMenuChat) && !chatMenuChat?.isUnread}
-                  showPin={Boolean(chatMenuChat)}
-                  isPinned={Boolean(chatMenuChat?.isPinned)}
-                  showRename={hasEditRole && Boolean(chatMenuChat)}
-                  showDelete={hasEditRole && chatActions.selectedCount > 0}
-                  selectedCount={chatActions.selectedCount}
-                />
-
-                <DeleteModal
-                  isOpen={chatActions.chatsToDelete.length > 0}
-                  onClose={chatActions.cancelDelete}
-                  onConfirm={chatActions.confirmDelete}
-                  isDeleting={chatActions.isDeleting}
-                  itemType='task'
-                  itemName={chatActions.chatsToDelete.map((chat) => chat.name)}
-                />
+                <SidebarChatMenus actions={chatActions} />
               </>
             )}
             <SidebarFooter
               isCollapsed={isCollapsed}
-              showCollapsedTooltips={showCollapsedTooltips}
+              showCollapsedTooltips={isCollapsed}
               accountSettingsHref={getSettingsHref({ section: 'general' })}
               onOpenAccountSettings={() => handleOpenSettings('general')}
               onOpenDocs={handleOpenDocs}
@@ -1590,6 +1543,7 @@ export const Sidebar = memo(function Sidebar({
         onCreateWorkflow={handleCreateWorkflow}
         onCreateFolder={handleCreateFolder}
         onImportWorkflow={handleImportWorkflow}
+        onSwitchWorkspace={handleSearchWorkspaceSwitch}
       />
 
       <HelpModal

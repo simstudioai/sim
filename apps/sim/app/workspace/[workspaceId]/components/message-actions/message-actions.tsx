@@ -24,6 +24,7 @@ import {
 } from '@sim/emcn'
 import { useParams, useRouter } from 'next/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useChatSurface } from '@/app/workspace/[workspaceId]/home/components/chat-surface-context'
@@ -120,9 +121,7 @@ export const MessageActions = memo(function MessageActions({
     try {
       const result = await forkChat.mutateAsync({ chatId, upToMessageId: messageId })
       if (result.failedFileCopies) {
-        toast.warning(
-          `Couldn't copy ${result.failedFileCopies} file${result.failedFileCopies === 1 ? '' : 's'} to the fork`
-        )
+        toast.warning(`Couldn't copy ${countLabel(result.failedFileCopies, 'file')} to the fork`)
       }
       if (onNavigateToChat) {
         onNavigateToChat(result.id)

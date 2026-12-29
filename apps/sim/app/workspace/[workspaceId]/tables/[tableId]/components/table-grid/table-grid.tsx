@@ -10,11 +10,9 @@ import { formatCount } from '@sim/utils/formatting'
 import { assessTextPaste, formatPasteLimit, PASTE_LIMITS } from '@sim/utils/paste'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useParams } from 'next/navigation'
-import { EmptyState } from '@/components/empty-state/empty-state'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { toastError } from '@/lib/api/client/error-toast'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { RunLimit, RunMode, TableFindMatch } from '@/lib/api/contracts/tables'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { attachSelectionContextToClipboard } from '@/lib/mothership/chat/selection-clipboard'
@@ -34,7 +32,6 @@ import { TABLE_LIMITS } from '@/lib/table/constants'
 import { isEmptyCellValue } from '@/lib/table/deps'
 import { cellValueFilterConditions } from '@/lib/table/query-builder/cell-filter'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { FindBar } from '@/app/workspace/[workspaceId]/components/find-bar'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { toastTimezoneEditBlocked } from '@/app/workspace/[workspaceId]/tables/[tableId]/components/timezone-editing'
@@ -124,9 +121,7 @@ const COLUMN_DRAG_SCROLL_MAX_VELOCITY_PX = 14
  * Fired from a `useEffect` so the callback identity doesn't drive re-renders.
  */
 export interface SelectionSnapshot {
-  /** Row ids in the selection (checkbox-row union with multi-row range). */
-  selectionRowIds: string[]
-  /** Total running/queued workflow runs across `selectionRowIds`. */
+  /** Total running/queued workflow runs across the selected rows. */
   runningInSelection: number
   /** Total running/queued workflow runs across ALL rows. Drives the page-header
    *  RunStatusControl ("N running, Stop all"). */
@@ -598,7 +593,6 @@ export function TableGrid({
     tableData,
     isLoadingTable,
     tableError,
-    isTableNotFound,
     isFetchingTable,
     refetchTable,
     rows,
@@ -3389,9 +3383,12 @@ export function TableGrid({
           // clipboard — either way nothing landed, so report a plain failure
           // rather than implying a size cap was hit. Log the message explicitly:
           // a DOMException (e.g. lost transient activation) serializes to `{}`.
-          logger.error(`Failed to ${baseVerb} rows`, { error: getErrorMessage(error) })
+          logger.error('Failed to write rows to the clipboard', {
+            verb: baseVerb,
+            error: getErrorMessage(error),
+          })
           dismissToastRef.current(loadingToastId)
-          toast.error(`Couldn't ${baseVerb}`)
+          toast.error(`Couldn't ${baseVerb} rows`)
           return
         }
         // The clipboard now holds the data; a clear failure must not be reported
@@ -3406,8 +3403,8 @@ export function TableGrid({
         }
         dismissToastRef.current(loadingToastId)
         if (truncated) {
-          toast({
-            message: `First ${formatCount(TABLE_LIMITS.MAX_COPY_ROWS)} rows ${opts.verb}. Export to CSV for the rest.`,
+          toast.warning(`First ${formatCount(TABLE_LIMITS.MAX_COPY_ROWS)} rows ${opts.verb}`, {
+            description: 'Export to CSV for the rest',
           })
         } else {
           toast.success(`${countLabel(rowCount, 'row')} ${opts.verb}`)
@@ -4664,14 +4661,11 @@ export function TableGrid({
       prev.totalRunning === totalRunning &&
       prev.hasRunningCell === hasRunningCell &&
       prev.hasActiveDispatch === hasActiveDispatch &&
-      prev.hasWorkflowColumns === hasWorkflowColumns &&
-      prev.selectionRowIds.length === selectionRowIds.length &&
-      prev.selectionRowIds.every((id, i) => id === selectionRowIds[i])
+      prev.hasWorkflowColumns === hasWorkflowColumns
     ) {
       return
     }
     const next: SelectionSnapshot = {
-      selectionRowIds,
       runningInSelection,
       totalRunning,
       hasRunningCell,
@@ -4684,7 +4678,6 @@ export function TableGrid({
     lastSelectionSnapshotRef.current = next
     onSelectionChangeRef.current(next)
   }, [
-    selectionRowIds,
     runningInSelection,
     totalRunning,
     hasRunningCell,
@@ -4695,19 +4688,10 @@ export function TableGrid({
     singleWorkflowCell,
   ])
 
-  if (isTableNotFound) {
-    return embedded ? (
-      <EmptyState inset='page' title='Table not found' />
-    ) : (
-      <ErrorShell title='Table not found' />
-    )
-  }
-
   const tableLoadError = tableError && (
-    <ResourceLoadError
-      message={getUserFacingErrorMessage(tableError, "Couldn't load table")}
-      isRetrying={isFetchingTable}
-      onRetry={refetchTable}
+    <QueryLoadError
+      query={{ error: tableError, isFetching: isFetchingTable, refetch: refetchTable }}
+      fallback="Couldn't load table"
     />
   )
 
@@ -5137,10 +5121,9 @@ export function TableGrid({
           </div>
           {tableLoadError}
           {rowsError && (
-            <ResourceLoadError
-              message={getUserFacingErrorMessage(rowsError, "Couldn't load rows")}
-              isRetrying={isFetchingRows}
-              onRetry={refetchRows}
+            <QueryLoadError
+              query={{ error: rowsError, isFetching: isFetchingRows, refetch: refetchRows }}
+              fallback="Couldn't load rows"
             />
           )}
           {!rowsHidden && userPermissions.hasEditRole && (

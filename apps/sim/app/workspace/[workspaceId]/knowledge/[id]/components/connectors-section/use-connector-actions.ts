@@ -8,6 +8,7 @@ import { toastError } from '@/lib/api/client/error-toast'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-state'
+import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import {
   useDeleteConnector,
   useTriggerSync,
@@ -136,6 +137,8 @@ export function useConnectorActions({
     actionsDisabled,
     canEdit,
     removal: {
+      /** The connection's name, which the confirm is titled with. */
+      subject: CONNECTOR_META_REGISTRY[connector.connectorType]?.name || connector.connectorType,
       open: confirmRemove,
       onOpenChange: setRemoveOpen,
       requiresDocumentDeletion,

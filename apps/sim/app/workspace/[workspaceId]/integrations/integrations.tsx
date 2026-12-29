@@ -25,6 +25,7 @@ import { useSavedTokenExpiryLabel } from '@/app/workspace/[workspaceId]/integrat
 import { useScrollRestoration } from '@/app/workspace/[workspaceId]/integrations/hooks/use-scroll-restoration'
 import {
   ALL_CATEGORY,
+  INTEGRATIONS_SEARCH_PLACEHOLDER,
   integrationsParsers,
   integrationsUrlKeys,
 } from '@/app/workspace/[workspaceId]/integrations/search-params'
@@ -261,7 +262,7 @@ function IntegrationsContent() {
         search={{
           value: urlSearchTerm,
           onChange: setSearchTerm,
-          placeholder: 'Search integrations…',
+          placeholder: INTEGRATIONS_SEARCH_PLACEHOLDER,
         }}
         filter={categoryFilter.filter}
         filterTags={categoryFilter.filterTags}

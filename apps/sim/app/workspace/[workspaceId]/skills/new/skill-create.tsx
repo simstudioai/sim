@@ -9,13 +9,13 @@ import { AgentSkillsIcon } from '@/components/icons'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { UnsavedChangesModal } from '@/components/unsaved-changes-modal/unsaved-changes-modal'
-import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/components/credential-detail'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   SkillFields,
   useSkillDraft,
 } from '@/app/workspace/[workspaceId]/skills/components/skill-fields'
 import { SkillImportButton } from '@/app/workspace/[workspaceId]/skills/components/skill-import'
+import { useUnsavedChangesGuard } from '@/app/workspace/[workspaceId]/skills/hooks/use-unsaved-changes-guard'
 import { useCreateSkill } from '@/hooks/queries/skills'
 
 const logger = createLogger('SkillCreate')

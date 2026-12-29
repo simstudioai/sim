@@ -12,14 +12,13 @@ import { ResourceChromeFallback } from '@/app/workspace/[workspaceId]/components
 export default function SimLinksLoading() {
   const { hosted } = useDeploymentShape()
   return (
-    <div inert aria-busy className='contents'>
-      <ResourceChromeFallback
-        title='Links'
-        columns={SIM_LINK_COLUMNS}
-        actions={hosted ? [INSTALL_EXTENSION_ACTION, NEW_SIM_LINK_ACTION] : [NEW_SIM_LINK_ACTION]}
-        searchPlaceholder={SIM_LINKS_SEARCH_PLACEHOLDER}
-        hasSort
-      />
-    </div>
+    <ResourceChromeFallback
+      showActions
+      title='Links'
+      columns={SIM_LINK_COLUMNS}
+      actions={hosted ? [INSTALL_EXTENSION_ACTION, NEW_SIM_LINK_ACTION] : [NEW_SIM_LINK_ACTION]}
+      searchPlaceholder={SIM_LINKS_SEARCH_PLACEHOLDER}
+      hasSort
+    />
   )
 }

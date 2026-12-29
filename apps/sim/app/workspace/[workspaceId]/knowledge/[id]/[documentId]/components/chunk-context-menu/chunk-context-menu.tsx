@@ -24,8 +24,6 @@ interface ChunkContextMenuProps {
   onAddChunk?: () => void
   isChunkEnabled?: boolean
   hasChunk: boolean
-  /** New chunk waits on a document whose processing failed. */
-  disableAddChunk?: boolean
   /** The chunk can't be edited (a synced document, or a reader): its open reads View. */
   readOnly?: boolean
   selectedCount: number
@@ -50,7 +48,6 @@ export function ChunkContextMenu({
   onAddChunk,
   isChunkEnabled = true,
   hasChunk,
-  disableAddChunk = false,
   readOnly = false,
   selectedCount,
   enabledCount = 0,
@@ -79,15 +76,7 @@ export function ChunkContextMenu({
               onToggleEnabled && toggleEnabledAction(toggle, onToggleEnabled),
               onDelete && deleteAction(onDelete, { count: selectedCount }),
             ]
-          : [
-              onAddChunk && {
-                label: 'New chunk',
-                icon: Plus,
-                disabled: disableAddChunk,
-                disabledReason: 'Processing failed',
-                onSelect: onAddChunk,
-              },
-            ]
+          : [onAddChunk && { label: 'New chunk', icon: Plus, onSelect: onAddChunk }]
       }
     />
   )

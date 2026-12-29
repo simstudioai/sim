@@ -127,9 +127,9 @@ export function useWorkspaceManagement({
       try {
         switchToWorkspace(workspace.id)
         routerRef.current.push(href)
-        logger.info(`Switched to workspace: ${workspace.name} (${workspace.id})`)
+        logger.info('Switched workspace', { workspaceId: workspace.id })
       } catch (error) {
-        logger.error('Error switching workspace:', error)
+        logger.error('Error switching workspace', { error })
       }
     },
     [pathname, switchToWorkspace]
@@ -138,14 +138,12 @@ export function useWorkspaceManagement({
   const handleCreateWorkspace = useCallback(
     async (name: string) => {
       try {
-        logger.info(`Creating new workspace: ${name}`)
-
         const newWorkspace = await createWorkspaceMutation.mutateAsync({ name })
-        logger.info('Created new workspace:', newWorkspace)
+        logger.info('Created workspace', { workspaceId: newWorkspace.id })
 
         await switchWorkspace(newWorkspace)
       } catch (error) {
-        logger.error('Error creating workspace:', error)
+        logger.error('Error creating workspace', { error })
         throw error
       }
     },

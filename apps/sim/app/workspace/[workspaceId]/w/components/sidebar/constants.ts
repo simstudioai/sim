@@ -44,3 +44,6 @@ export const SIDEBAR_RAIL_CHIP_CLASS = 'group-data-[collapsed]/rail:w-[32px]'
 /** Disables sidebar motion, including flyouts that portal outside the sidebar shell. */
 export const SIDEBAR_NO_MOTION_CLASS =
   'animate-none! transition-none! [&_*]:animate-none! [&_*]:transition-none!'
+
+/** Window event that asks the sidebar to scroll a workflow or folder row into view. */
+export const SIDEBAR_SCROLL_EVENT = 'sidebar-scroll-to-item'

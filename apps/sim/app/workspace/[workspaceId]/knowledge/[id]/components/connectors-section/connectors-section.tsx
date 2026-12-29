@@ -187,6 +187,7 @@ function ConnectorCard({
       )}
       {connector.viewerMembership && connector.viewerMembership !== 'connected' && (
         <ConnectorMemberEnrollment
+          subject={connectorDef?.name || connector.connectorType}
           knowledgeBaseId={knowledgeBaseId}
           connectorId={connector.id}
           isSearchIndex={isSearchIndex}
