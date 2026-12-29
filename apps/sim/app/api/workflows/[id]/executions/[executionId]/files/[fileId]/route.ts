@@ -36,5 +36,6 @@ export const GET = defineInternalBinaryRoute({
       contentType,
       contentLength,
       cacheControl: FILE_CACHE_CONTROL.noStore,
+      attachment: true,
     }),
 })
