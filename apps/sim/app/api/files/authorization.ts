@@ -850,8 +850,9 @@ async function verifyRegularFileAccess(
  * access and, for a workspace-owned file, the file belongs to the run's workspace. An unattended
  * run's user is the workspace's billed account, whose grants can reach other workspaces, so every
  * caller must state the workspace, and a read with none gets no workspace grant. The user's
- * personal files pass only when the call runs for them ({@link mayReadPersonalFiles}). Returns a 404 `NextResponse` on any failure so callers can
- * `return` it immediately; returns `null` when access is granted.
+ * personal files pass only when the call runs for them ({@link mayReadPersonalFiles}). Returns a
+ * 404 `NextResponse` on any failure so callers can `return` it immediately; returns `null` when
+ * access is granted.
  */
 export async function assertToolFileAccess(
   key: unknown,

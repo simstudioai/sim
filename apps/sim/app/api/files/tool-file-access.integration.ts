@@ -18,11 +18,12 @@ vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/core/network/outbound-fetch.server', () => ({ outboundFetch: providerFetch }))
 
 import { assertUserFileContentAccess } from '@/lib/execution/payloads/materialization.server'
+import { withPersonalFileOwner } from '@/lib/internal/tool-operations/personal-files.server'
 import { getInternalToolOperationHandler } from '@/lib/internal/tool-operations/registry.server'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
 import { uploadCopilotFile } from '@/lib/uploads/contexts/copilot'
 import { uploadExecutionFile } from '@/lib/uploads/contexts/execution'
-import { resolveInternalFileUrl } from '@/lib/uploads/utils/file.server'
+import { resolveFileInputToUrl, resolveInternalFileUrl } from '@/lib/uploads/utils/file.server'
 import { assertToolFileAccess } from '@/app/api/files/authorization'
 import { FileToolProcessor } from '@/executor/utils/file-tool-processor'
 import type { ToolDefinition } from '@/tools/types'
@@ -263,6 +264,38 @@ it('keeps a stand-in user personal files out of the run', async () => {
       })
     await expect(read(schedule)).rejects.toThrow('File is not available in this execution.')
     await expect(read(ownerSession)).resolves.toBeUndefined()
+  })
+  await check('an unattended run cannot mint a link to it, and the owner can', async () => {
+    const reader = { userId: ownerId, workspaceId: runWorkspaceId }
+    const statuses = (principal: WorkflowExecutionPrincipal) =>
+      withPersonalFileOwner(runContext(ownerId, principal), async () => {
+        const links = [
+          await resolveInternalFileUrl(personal.url, reader, 'request', logger),
+          await resolveFileInputToUrl({ ...reader, file: personal, requestId: 'request', logger }),
+        ]
+        return links.map(({ fileUrl, error }) => (fileUrl ? 200 : error?.status))
+      })
+    expect(await statuses(schedule)).toEqual([404, 404])
+    expect(await statuses(ownerSession)).toEqual([200, 200])
+  })
+  await check('a personal upload with no workspace is held to the same rule', async () => {
+    const legacyKey = `${Date.now()}-${generateId()}-upload.txt`
+    await db.insert(workspaceFiles).values({
+      id: generateId(),
+      key: legacyKey,
+      userId: ownerId,
+      workspaceId: null,
+      context: 'copilot',
+      originalName: 'upload.txt',
+      contentType: 'text/plain',
+      sizeBytes: 1,
+    })
+    const canRead = (principal: WorkflowExecutionPrincipal) =>
+      withPersonalFileOwner(runContext(ownerId, principal), () =>
+        readerCanRead(legacyKey, ownerId, runWorkspaceId)
+      )
+    expect(await canRead(schedule)).toBe(false)
+    expect(await canRead(ownerSession)).toBe(true)
   })
   await check('the owner, their Assistant turns and their direct calls still send it', async () => {
     const sent = { status: 200, sent: personalBytes }
