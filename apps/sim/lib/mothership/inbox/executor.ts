@@ -2,7 +2,7 @@ import { copilotChats, db, mothershipInboxTask, user, workspace } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm'
 import { getActivelyBannedUserIds, isEmailBlocked } from '@/lib/auth/ban'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
 import { chatPubSub } from '@/lib/mothership/chat-status'
@@ -365,11 +365,12 @@ export async function executeInboxTask(taskId: string): Promise<void> {
 /**
  * The chat a task continues, only when it is a live chat in the task's workspace that belongs to
  * this actor. An external sender runs as the workspace owner, so owning the chat is not enough: an
- * external run continues only a chat an external run started, and a member only one of their own.
+ * external run continues only a chat marked as external, and a member only one of their own. The mark
+ * does not say which sender started the chat, so one holding another sender's mail is refused too.
  * Any other chat is dropped and the run starts a fresh one.
  */
 async function resolveContinuedChatId(
-  inboxTask: Pick<InboxTask, 'id' | 'workspaceId' | 'chatId'>,
+  inboxTask: Pick<InboxTask, 'id' | 'workspaceId' | 'chatId' | 'fromEmail'>,
   actor: InboxExecutionActor
 ): Promise<string | null> {
   if (!inboxTask.chatId) return null
@@ -382,7 +383,18 @@ async function resolveContinuedChatId(
         eq(copilotChats.id, inboxTask.chatId),
         eq(copilotChats.workspaceId, inboxTask.workspaceId),
         eq(copilotChats.userId, actor.executionUserId),
-        isNull(copilotChats.deletedAt)
+        isNull(copilotChats.deletedAt),
+        notExists(
+          db
+            .select({ id: mothershipInboxTask.id })
+            .from(mothershipInboxTask)
+            .where(
+              and(
+                eq(mothershipInboxTask.chatId, copilotChats.id),
+                ne(mothershipInboxTask.fromEmail, inboxTask.fromEmail)
+              )
+            )
+        )
       )
     )
     .limit(1)

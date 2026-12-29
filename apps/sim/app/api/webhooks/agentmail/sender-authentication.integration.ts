@@ -54,6 +54,7 @@ import {
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
+import { markStandInChat } from '@/lib/mothership/chat/stand-in'
 import type { AgentMailAuthenticationResults } from '@/lib/mothership/inbox/types'
 import { POST } from '@/app/api/webhooks/agentmail/route'
 
@@ -364,6 +365,10 @@ describe('inbox sender authentication', () => {
     ['the owner', ownerEmail, partnerFrom],
   ])('never runs %s in a chat that is not theirs', async (_case, fromEmail, starter) => {
     const { chatId } = await converse(starter)
+    await db
+      .update(mothershipInboxTask)
+      .set({ fromEmail })
+      .where(eq(mothershipInboxTask.chatId, chatId))
     const taskId = generateId()
     await db.insert(mothershipInboxTask).values({
       id: taskId,
@@ -379,5 +384,18 @@ describe('inbox sender authentication', () => {
     await executeInboxTask(taskId)
 
     expect(await chatOf(taskId)).not.toBe(chatId)
+  })
+
+  /** Before replies were matched by sender, joining a thread also marked it as external. */
+  it('does not return an outside sender to a thread they once joined', async () => {
+    const { chatId } = await converse(ownerFrom)
+    const joined = await converse(partnerFrom)
+    await db
+      .update(mothershipInboxTask)
+      .set({ chatId })
+      .where(eq(mothershipInboxTask.chatId, joined.chatId))
+    await markStandInChat(chatId)
+
+    expect((await converse(partnerFrom, joined.responseMessageId)).chatId).not.toBe(chatId)
   })
 })
