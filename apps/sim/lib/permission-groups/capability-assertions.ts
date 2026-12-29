@@ -23,9 +23,9 @@ interface WorkspaceCapabilityOptions extends PermissionResolutionOptions {
 }
 
 /**
- * Throws when the group governing `workspaceId` withholds `capability`, counting the workspace's grants, and `userId`'s
- * own when `grants` says they are the person acting. `null` for `userId` is a caller with no
- * person, such as a workspace API key.
+ * Throws when the group governing `workspaceId` withholds `capability`, counting the workspace's
+ * grants, and `userId`'s own when `grants` says they are the person acting. `null` for `userId` is
+ * a caller with no person, such as a workspace API key.
  *
  * A no-op when no group governs the user, so a personal workspace or a
  * non-enterprise organization is unaffected. An explicit executor reads current

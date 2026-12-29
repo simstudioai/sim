@@ -532,7 +532,8 @@ export async function validateInvitationsAllowed(
  * omitted only the feature-flag check runs (no permission-group gate).
  *
  * `grants` is true only when `userId` is the person enabling it. An anonymous public call is
- * gated on the workspace's billed account, which stands in for nobody, so only the workspace's grants count.
+ * gated on the workspace's billed account, which stands in for nobody, so only the workspace's
+ * grants count.
  */
 /** permission-group-enforced: public_api.use — gates the public execution surface, which has no workspace operation */
 export async function validatePublicApiAllowed(

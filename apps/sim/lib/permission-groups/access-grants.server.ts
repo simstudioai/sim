@@ -38,7 +38,8 @@ export interface HeldAccessGrantItem extends ApplicableAccessGrantItem {
 }
 
 /**
- * Every item of the live grants that apply in `organizationId` at `place`, in one indexed query: one row per item, so at most `MAX_ACCESS_GRANTS_PER_ORGANIZATION` grants of
+ * Every item of the live grants that apply in `organizationId` at `place`, in one indexed query:
+ * one row per item, so at most `MAX_ACCESS_GRANTS_PER_ORGANIZATION` grants of
  * `MAX_ACCESS_GRANT_ITEMS` items each, however many workspaces the place names.
  *
  * A people grant applies to a person it names by hand until their own end date, and to every
@@ -49,8 +50,8 @@ export interface HeldAccessGrantItem extends ApplicableAccessGrantItem {
  * A workspace grant applies in its workspaces whoever acts there, a person from outside the
  * organization and an automated run included, and never outside them.
  *
- * Either stops once the grant itself has ended. Expiry is decided here, at read time, so a grant stops
- * applying the moment it ends. Nothing is cached across requests.
+ * Either stops the moment the grant itself ends, because expiry is decided here, at read time.
+ * Nothing is cached across requests.
  */
 export async function loadHeldAccessGrantItems(
   userId: string | null,
@@ -66,7 +67,6 @@ export async function loadHeldAccessGrantItems(
       .from(accessGrantScope)
       .where(and(eq(accessGrantScope.grantId, accessGrant.id), filter))
   const everywhere = eq(accessGrant.appliesEverywhere, true)
-  const isWorkspaceGrant = eq(accessGrant.audience, 'workspaces')
   const inDirectoryGroup =
     userId === null
       ? sql`false`
@@ -103,6 +103,13 @@ export async function loadHeldAccessGrantItems(
         )
   const placeScope =
     place.kind === 'workspaces' ? inArray(accessGrantScope.workspaceId, place.workspaceIds) : null
+  /**
+   * Only people grants apply everywhere, so with nobody acting the workspace index alone finds the
+   * grants, however many personal ones the organization has.
+   */
+  const appliesAtPlace = placeScope
+    ? or(userId === null ? undefined : everywhere, exists(scopeRows(placeScope)))
+    : everywhere
   const rows = await executor
     .select({
       grantId: accessGrant.id,
@@ -136,8 +143,8 @@ export async function loadHeldAccessGrantItems(
       and(
         eq(accessGrant.organizationId, organizationId),
         or(isNull(accessGrant.endsAt), gt(accessGrant.endsAt, now)),
-        or(isWorkspaceGrant, heldByPerson),
-        placeScope ? or(everywhere, exists(scopeRows(placeScope))) : everywhere
+        or(eq(accessGrant.audience, 'workspaces'), heldByPerson),
+        appliesAtPlace
       )
     )
     .orderBy(asc(accessGrant.createdAt), asc(accessGrant.id), asc(accessGrantItem.targetKey))
@@ -146,10 +153,7 @@ export async function loadHeldAccessGrantItems(
     grantId: row.grantId,
     grantName: row.grantName,
     reason: row.reason,
-    endsAt:
-      row.audience === 'workspaces' || row.viaDirectoryGroup
-        ? row.grantEndsAt
-        : earliest(row.memberEndsAt, row.grantEndsAt),
+    endsAt: row.viaDirectoryGroup ? row.grantEndsAt : earliest(row.memberEndsAt, row.grantEndsAt),
     targetKey: row.targetKey,
     parentKeys: row.parentKeys,
     personal: row.personalUserId !== null,

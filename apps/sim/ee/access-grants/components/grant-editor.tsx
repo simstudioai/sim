@@ -28,6 +28,7 @@ import {
   MAX_ACCESS_GRANT_MEMBERS_PER_CALL,
 } from '@/lib/access-grants/constants'
 import { describeEnd, hasEnded } from '@/lib/access-grants/end-date'
+import type { PermissionGroupAccessState } from '@/lib/access-requests/targets'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { MemberRow } from '@/app/workspace/[workspaceId]/settings/components/member-list'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
@@ -84,6 +85,13 @@ const AUDIENCE_OPTIONS = [
   { value: 'people', label: 'People' },
   { value: 'workspaces', label: 'Workspaces' },
 ] as const
+
+/** What a workspace grant's item would do there, when that is not simply giving it. */
+const STATE_NOTES = {
+  allowed: 'Already allowed',
+  unavailable: 'Unavailable in these workspaces',
+  requestable: null,
+} as const
 
 const WHERE_OPTIONS = [
   { value: 'everywhere', label: 'Everywhere' },
@@ -258,34 +266,48 @@ function GrantForm({
   const name = draft.name.trim()
   const reason = draft.reason.trim()
   const workspaceIds = draft.workspaces.map((workspace) => workspace.id)
-  /** The groups deciding what these workspaces need; none until workspaces and groups are known. */
-  const governing =
-    forWorkspaces && groups.data ? governingConfigs(groups.data.groups, workspaceIds) : []
-  const stateOf = (key: string) =>
-    governing.length > 0 ? itemStateAcross(key, governing, access.catalog) : 'requestable'
-  /** Why this grant cannot hold an item, as the server refuses it; null when it can. */
+  /**
+   * What the groups governing these workspaces make of an item; requestable until workspaces and
+   * groups are known. Each answer is kept: the picker asks about thousands of items per render.
+   */
+  const stateOf = useMemo(() => {
+    const governing =
+      forWorkspaces && groups.data
+        ? governingConfigs(
+            groups.data.groups,
+            draft.workspaces.map((workspace) => workspace.id)
+          )
+        : []
+    const states = new Map<string, PermissionGroupAccessState>()
+    return (key: string) => {
+      if (governing.length === 0) return 'requestable'
+      const known = states.get(key)
+      if (known) return known
+      const state = itemStateAcross(key, governing, access.catalog)
+      states.set(key, state)
+      return state
+    }
+  }, [forWorkspaces, groups.data, draft.workspaces, access.catalog])
+  /**
+   * Why this grant cannot hold an item, as the server refuses it; null when it can. A people grant
+   * saved before workspace grants existed may keep an item meant for automated runs.
+   */
   const misplacedReason = (key: string) => {
     const description = describe(key)
     if (description.organizationOnly && forWorkspaces) return 'Needs a people grant'
     if (description.organizationOnly && !everywhere) return 'Needs Everywhere'
-    if (description.automatedRunsOnly && !forWorkspaces) return 'Needs a workspace grant'
+    if (description.automatedRunsOnly && !forWorkspaces && !baseline.items.includes(key))
+      return 'Needs a workspace grant'
     return null
   }
-  /** A people grant saved before workspace grants existed may keep what only automated runs use. */
-  const isHeldWithoutEffect = (key: string) =>
-    !forWorkspaces && describe(key).automatedRunsOnly && baseline.items.includes(key)
-  const misplaced = draft.items.filter(
-    (key) => misplacedReason(key) !== null && !isHeldWithoutEffect(key)
-  )
-  const misplacedReasons = [...new Set(misplaced.map(misplacedReason))]
-  const itemNote = (key: string) => {
-    if (isHeldWithoutEffect(key)) return 'Has no effect on automated runs'
-    const reason = misplacedReason(key)
-    if (reason) return reason
-    const state = stateOf(key)
-    if (state === 'allowed') return 'Already allowed'
-    return state === 'unavailable' ? 'Unavailable in these workspaces' : null
-  }
+  const misplacedReasons = [
+    ...new Set(draft.items.map(misplacedReason).filter((reason) => reason !== null)),
+  ]
+  /** Why choosing an item for this grant would give nothing; null when it gives it. */
+  const blockedReason = (key: string) => misplacedReason(key) ?? STATE_NOTES[stateOf(key)]
+  const itemNote = (key: string) =>
+    blockedReason(key) ??
+    (!forWorkspaces && describe(key).automatedRunsOnly ? 'Has no effect on automated runs' : null)
   const changed = {
     audience: draft.audience !== baseline.audience,
     name: name !== baseline.name.trim(),
@@ -312,7 +334,10 @@ function GrantForm({
       `A grant holds at most ${MAX_ACCESS_GRANT_ITEMS} items, prerequisites included.`,
     ],
     [!everywhere && draft.workspaces.length === 0, 'Choose at least one workspace.'],
-    [misplaced.length > 0, `Some items can't be on this grant: ${misplacedReasons.join(', ')}.`],
+    [
+      misplacedReasons.length > 0,
+      `Some items can't be on this grant: ${misplacedReasons.join(', ')}.`,
+    ],
     [endsAtPast, 'Pick today or a later date.'],
   ]
   const blocker = blockers.find(([blocked]) => blocked)?.[1] ?? null
@@ -354,6 +379,16 @@ function GrantForm({
     forWorkspaces ? [reachedPlaces, reachedItems] : [reachedPeople, reachedItems, reachedPlaces]
   ).join(' × ')
 
+  const workspaceSelect = (
+    <WorkspaceSelect
+      aria-label='Workspaces'
+      organizationId={organizationId}
+      selected={draft.workspaces}
+      onChange={(workspaces) => update({ workspaces })}
+      allowAllWorkspaces={false}
+    />
+  )
+
   const handleSave = async () => {
     if (blocker) return
     try {
@@ -363,7 +398,7 @@ function GrantForm({
           body: {
             name,
             reason,
-            audience: draft.audience,
+            ...(forWorkspaces ? { audience: draft.audience } : {}),
             items: draft.items,
             ...(everywhere ? { appliesEverywhere: true } : { workspaceIds }),
             ...(draft.endsAt ? { endsAt: draft.endsAt } : {}),
@@ -552,15 +587,7 @@ function GrantForm({
                   : 'The people you add, when they act themselves. Automated runs never use it.'}
                 {creating && " You can't change this after creating the grant."}
               </p>
-              {forWorkspaces && (
-                <WorkspaceSelect
-                  aria-label='Workspaces'
-                  organizationId={organizationId}
-                  selected={draft.workspaces}
-                  onChange={(workspaces) => update({ workspaces })}
-                  allowAllWorkspaces={false}
-                />
-              )}
+              {forWorkspaces && workspaceSelect}
             </div>
           </SettingsSection>
         )}
@@ -688,15 +715,7 @@ function GrantForm({
                   Every workspace, and outside workspaces.
                 </p>
               ) : (
-                <div className='flex flex-col gap-2'>
-                  <WorkspaceSelect
-                    aria-label='Workspaces'
-                    organizationId={organizationId}
-                    selected={draft.workspaces}
-                    onChange={(workspaces) => update({ workspaces })}
-                    allowAllWorkspaces={false}
-                  />
-                </div>
+                workspaceSelect
               )}
             </SettingsSection>
 
@@ -820,10 +839,7 @@ function GrantForm({
           unavailableFeatures={groups.data?.unavailableFeatures ?? NO_FEATURES}
           selected={new Set(draft.items)}
           onChange={(selected) => update({ items: [...selected] })}
-          blockedReason={(key) =>
-            misplacedReason(key) ??
-            (stateOf(key) === 'unavailable' ? 'Unavailable in these workspaces' : null)
-          }
+          blockedReason={blockedReason}
           isAlreadyAllowed={(key) => misplacedReason(key) === null && stateOf(key) === 'allowed'}
         />
       )}

@@ -31,7 +31,7 @@ interface GrantItemDescription {
   kind: string
   /** Takes effect only outside workspaces, so a grant limited to workspaces cannot give it. */
   organizationOnly: boolean
-  /** Used only by automated runs, so only a grant for workspaces can give it. */
+  /** Meant for automated runs, so only a grant for workspaces can give it. */
   automatedRunsOnly: boolean
 }
 

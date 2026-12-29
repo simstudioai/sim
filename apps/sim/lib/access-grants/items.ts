@@ -43,7 +43,7 @@ function canonicalItem(key: string, catalog: AccessRequestCatalog): AccessItem {
  * A grant limited to workspaces cannot hold an item that only takes effect outside them, such as
  * Search API or an OAuth app: it would never apply.
  *
- * Nor can a grant for people hold an item only automated runs use, since they count no person's
+ * Nor can a grant for people hold an item meant for automated runs, since they count no person's
  * grants. One stored before workspace grants existed, in `heldKeys`, may stay.
  */
 export function expandAccessGrantItems(
@@ -82,7 +82,7 @@ export function expandAccessGrantItems(
     )
       refuseItem(
         entry.key,
-        `${entry.label} is only used by automated runs, which never use a person’s grant; give it with a workspace grant`
+        `${entry.label} is for automated runs, which never use a person’s grant; give it with a workspace grant`
       )
     expanded.set(entry.key, entry)
   }

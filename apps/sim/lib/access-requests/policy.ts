@@ -39,8 +39,8 @@ export async function loadMemberLimit(
 }
 
 /**
- * The requester's governing group at the request's place, and the grants that reach them there. The group alone
- * is what a `policy` approval changes; the requester has the group's config with those grants.
+ * The requester's governing group at the request's place, and the grants that reach them there. The
+ * group alone is what a `policy` approval changes; the requester has its config with those grants.
  */
 export async function loadAccessRequestPolicy(
   executor: DbOrTx,

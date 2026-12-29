@@ -3,7 +3,7 @@
  * people, which everyone working there and every automated run there gets.
  */
 
-import type { SessionPrincipal, WorkflowExecutionPrincipal } from '@sim/auth/principal'
+import type { WorkflowExecutionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   accessGrant,
@@ -18,6 +18,10 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import {
+  createSessionPrincipal,
+  createWorkspaceApiKeyPrincipal,
+} from '@sim/testing/factories/principal.factory'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { getPostgresConstraintName } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -77,11 +81,7 @@ const GROUP_CONFIG = {
   deniedAccessRequests: ['feature:hideFilesTab'],
 }
 
-const session = (userId: string): SessionPrincipal => ({
-  kind: 'session',
-  userId,
-  sessionId: `fixture-${userId}`,
-})
+const session = (userId: string) => createSessionPrincipal({ userId })
 const admin = session(adminId)
 
 function create(input: Partial<CreateAccessGrantInput> & { items: string[] }) {
@@ -233,12 +233,7 @@ describe('workspace grants', () => {
         workspaceId,
         workflowId,
       }),
-      workspaceApiKey: automatedRun({
-        kind: 'workspace_api_key',
-        keyId: generateId(),
-        access: 'write',
-        workspaceId,
-      }),
+      workspaceApiKey: automatedRun(createWorkspaceApiKeyPrincipal({ workspaceId })),
       tableCellWithoutPerson: automatedRun(system('table'), { capabilityGovernedUserId: null }),
       tableCellForBilledAccount: automatedRun(system('table'), {
         capabilityGovernedUserId: adminId,
@@ -391,11 +386,18 @@ describe('workspace grants', () => {
         reason: 'Need schedules',
       },
     })
-    const preview = await previewAccessRequest.execute({
-      principal: admin,
-      input: { requestId: request.id, organizationId, outcome: 'grant' },
+    const preview = () =>
+      previewAccessRequest.execute({
+        principal: admin,
+        input: { requestId: request.id, organizationId, outcome: 'grant' },
+      })
+    expect(await preview()).toMatchObject({
+      canApply: false,
+      unavailableReason: expect.stringContaining('workspace grant'),
     })
-    expect(JSON.stringify(preview)).toContain('workspace grant')
+
+    await workspaceGrant([SCHEDULE])
+    expect(await preview()).toMatchObject({ canApply: true, alreadyAvailable: true, changes: [] })
   })
 
   it('applies nowhere once its last workspace is gone', async () => {

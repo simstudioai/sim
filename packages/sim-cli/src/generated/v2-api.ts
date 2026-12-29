@@ -24138,7 +24138,7 @@ export const V2_OPERATIONS = {
         kind: 'array',
         required: true,
         describe:
-          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items only automated runs use, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own.',
+          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items meant for automated runs, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own.',
       },
       appliesEverywhere: {
         kind: 'boolean',
@@ -33147,7 +33147,7 @@ export const V2_OPERATIONS = {
       items: {
         kind: 'array',
         describe:
-          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items only automated runs use, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own.',
+          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items meant for automated runs, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own.',
       },
       appliesEverywhere: {
         kind: 'boolean',

@@ -127,7 +127,9 @@ interface GrantItemPickerProps {
   unavailableFeatures: readonly string[]
   selected: ReadonlySet<string>
   onChange: (selected: Set<string>) => void
-  /** Why an item cannot be added to this grant, shown beside its row; null when it can. */
+  /**
+   * Why there is no use choosing an item for this grant, shown beside its row; null when there is.
+   */
   blockedReason: (key: string) => string | null
   /** Whether every workspace the grant is for already allows the item, so it is not offered. */
   isAlreadyAllowed: (key: string) => boolean
@@ -245,11 +247,7 @@ export function GrantItemPicker({
   const toggleExpanded = (key: string) => setExpanded((previous) => toggled(previous, key))
 
   const renderRow = (item: PickerItem, nested: boolean, isExpanded: boolean) => {
-    const reason = selected.has(item.key)
-      ? null
-      : isAlreadyAllowed(item.key)
-        ? 'Already allowed'
-        : blockedReason(item.key)
+    const reason = selected.has(item.key) ? null : blockedReason(item.key)
     const chosenChildren = item.children?.filter((child) => selected.has(child.key)).length ?? 0
     return (
       <div

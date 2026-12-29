@@ -81,7 +81,7 @@ const accessGrantItemsSchema = z
   .min(1, 'items cannot be empty')
   .max(MAX_ACCESS_GRANT_ITEMS)
   .describe(
-    'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items only automated runs use, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own.'
+    'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items meant for automated runs, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own.'
   )
 const directoryGroupIdSchema = idSchema.describe(
   'A directory (SCIM) group of the organization whose members the grant also applies to, as the directory syncs them.'

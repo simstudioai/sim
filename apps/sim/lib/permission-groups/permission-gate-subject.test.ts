@@ -69,7 +69,7 @@ describe('the subject a run’s permission gate is decided about', () => {
   })
 
   /** A declared `null` is the actorless run: the workspace's group applies alone, never the payer. */
-  it('holds a run that declares no acting person to the workspace group alone', async () => {
+  it('holds a run that declares no acting person to the workspace group and grants', async () => {
     await expect(
       assertPermissionsAllowed({
         userId: 'workspace-billing-owner',

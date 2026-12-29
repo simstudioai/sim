@@ -92,7 +92,7 @@ export interface AccessRequestCatalogItem {
 
 /** A built-in block people can be allowed to use. */
 export interface AccessRequestIntegrationItem extends AccessRequestCatalogItem {
-  /** Whether the block only starts workflows, so nobody acting in person ever runs it. */
+  /** Whether the block starts workflows, so it matters to runs no person started. */
   isTrigger?: boolean
 }
 
@@ -472,13 +472,13 @@ export interface AccessGrantTargetDescription {
   label: string
   scope: PermissionGroupCapabilityScope
   /**
-   * Whether only runs with no person behind them use it, such as the Schedule block or the public
+   * Whether it exists for runs with no person behind them, such as the Schedule block or the public
    * API. No such run counts anybody's own grants, so only a workspace grant can give it.
    */
   automatedRunsOnly: boolean
 }
 
-/** What a grant item is called, where it takes effect, and whether only automated runs use it. */
+/** What a grant item is called, where it takes effect, and whether it exists for automated runs. */
 export function describeAccessGrantTarget(
   target: AccessItem,
   catalog: AccessRequestCatalog

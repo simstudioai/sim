@@ -2,7 +2,7 @@
  * `/api/v1/tables/[tableId]/**` shares `checkAccess` with the raw internal
  * `/api/table/**` routes, and `checkAccess` gates `tables.use` inside itself.
  * v1 authenticates with an API key, and a WORKSPACE key reports its creator's
- * user id: the gate must hold it to the workspace's group alone, never the
+ * user id: the gate must hold it to the workspace's group and grants, never the
  * creator's grants, as the `workspace_api_key` branch of
  * `authorizeWorkspaceOperation` does.
  *

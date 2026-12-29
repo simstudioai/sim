@@ -87,7 +87,7 @@ describe('listLogsUseCase', () => {
   })
 
   /** A workspace key has no person: its workspace's group applies alone, never a stand-in's grants. */
-  it("holds a workspace key to the workspace's group alone", async () => {
+  it("holds a workspace key to the workspace's group and grants", async () => {
     resolveGroupConfigMock.mockResolvedValue({ hideCostInfo: true })
 
     await listLogsUseCase.execute({

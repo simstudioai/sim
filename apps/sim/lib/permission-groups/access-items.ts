@@ -115,13 +115,13 @@ export function isAccessItemRestricted(item: AccessItem, config: PermissionGroup
   switch (item.kind) {
     case 'feature':
       return config[item.configKey]
-    case 'integration':
-      return (
-        config.allowedIntegrations !== null &&
-        !config.allowedIntegrations.some(
-          (id) => normalizeAccessIntegrationId(id) === normalizeAccessIntegrationId(item.id)
-        )
+    case 'integration': {
+      if (config.allowedIntegrations === null) return false
+      const integration = normalizeAccessIntegrationId(item.id)
+      return !config.allowedIntegrations.some(
+        (id) => normalizeAccessIntegrationId(id) === integration
       )
+    }
     case 'provider': {
       const vendor = asModelVendorId(item.id)
       if (vendor) return config.deniedModelVendors.includes(vendor)

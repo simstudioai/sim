@@ -71,9 +71,9 @@ export function mergeEnvAllowlist(
 
 /**
  * The config in force at a place: the config of the group governing it, with each access grant that
- * applies there ({@link applyAccessGrants}), then the env allowlist, which no grant can widen. Every
- * resolution of a config ends here, so the workspace, account-level
- * and batch reads cannot disagree about what a grant gives.
+ * applies there ({@link applyAccessGrants}), then the env allowlist, which no grant can widen.
+ * Every resolution of a config ends here, so the workspace, account-level and batch reads cannot
+ * disagree about what a grant gives.
  */
 function effectiveConfig(
   groupConfig: PermissionGroupConfig | null,

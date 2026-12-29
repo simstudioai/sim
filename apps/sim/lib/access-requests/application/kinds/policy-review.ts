@@ -32,10 +32,7 @@ import {
 import type { AccessRequestOutcomeChoice, AccessRequestPreview } from '@/lib/access-requests/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { applyAccessGrants } from '@/lib/permission-groups/access-grants'
-import { isAccessItemRestricted, parseAccessItemKey } from '@/lib/permission-groups/access-items'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
-import { loadGroupAndGrants } from '@/lib/permission-groups/place-access.server'
 
 /**
  * Loads the deployment catalog a group-policy or credit-cap review evaluates against, before any
@@ -94,30 +91,6 @@ export interface GrantOutcomePlan {
 }
 
 /**
- * Whether the requester can already use every item at the request's place, through their group or
- * grants there: the workspace they asked from, or their account-level access for a request made
- * outside any workspace.
- */
-async function isAvailableToRequester(
-  executor: DbOrTx,
-  row: StoredAccessRequest,
-  items: readonly ExpandedAccessGrantItem[]
-): Promise<boolean> {
-  const [group, held] = await loadGroupAndGrants(
-    row.requesterId,
-    row.organizationId,
-    row.workspaceId,
-    executor
-  )
-  const config = applyAccessGrants(group?.config ?? null, held).config
-  if (!config) return true
-  return items.every((entry) => {
-    const item = parseAccessItemKey(entry.key)
-    return item !== null && !isAccessItemRestricted(item, config)
-  })
-}
-
-/**
  * Whether approval can give the requester the items on a personal grant: they are under the
  * personal-grant cap, or one of theirs at this place has room. Whichever end date the approver
  * picks is not known yet, so any of theirs here counts; approval itself rechecks with it.
@@ -146,22 +119,27 @@ async function hasPersonalGrantRoom(
  * What approving with the `grant` outcome would do: the requester's personal grant gives them the
  * item and its prerequisites, in the request's workspace, or for a request outside any workspace
  * everywhere: in every workspace whose group marks the item requestable, and outside workspaces.
+ * With the item already available, by a workspace grant for example, it gives nothing, so nothing
+ * about a personal grant can stand in its way.
  */
 async function planGrantOutcome(
   executor: DbOrTx,
   row: StoredAccessRequest,
   target: PolicyAccessRequestTarget,
-  catalog: AccessRequestCatalog
+  catalog: AccessRequestCatalog,
+  alreadyAvailable: boolean
 ): Promise<GrantOutcomePlan> {
   const places = {
     appliesEverywhere: row.workspaceId === null,
     workspaceIds: row.workspaceId ? [row.workspaceId] : [],
   }
+  if (alreadyAvailable) return { items: [], places, problem: null }
   if (!(await isOrganizationMember(executor, row.organizationId, row.requesterId)))
     return {
       items: [],
       places,
-      problem: 'Grants are only for organization members. Change the group instead.',
+      problem:
+        'Personal grants are only for organization members. Give the workspace a grant or change the group instead.',
     }
   try {
     const items = expandAccessGrantItems([getAccessRequestTargetKey(target)], catalog, {
@@ -242,14 +220,12 @@ export async function loadPolicyReview({
   const enabled = await isAccessRequestEnabled(row.organizationId, executor)
   const outcomeChoice = target.kind === 'usage_limit' ? null : (choice ?? null)
   const grantOutcome = outcomeChoice?.outcome === 'grant'
+  /** The requester's own answer: their group and every grant that reaches them, prerequisites too. */
+  const alreadyAvailable = grantOutcome && policy.state === 'allowed'
   const grantPlan =
     grantOutcome && target.kind !== 'usage_limit' && target.kind !== 'workspace_usage_limit'
-      ? await planGrantOutcome(executor, row, target, catalog)
+      ? await planGrantOutcome(executor, row, target, catalog, alreadyAvailable)
       : null
-  const alreadyAvailable =
-    grantPlan !== null &&
-    !grantPlan.problem &&
-    (await isAvailableToRequester(executor, row, grantPlan.items))
   const personalGrantFull =
     grantPlan !== null &&
     !grantPlan.problem &&

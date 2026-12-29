@@ -148,7 +148,7 @@ Manage grants in **Settings → Grants**. A grant has a name, a reason, its item
 | A workflow run started by a schedule, webhook, workspace API key, public API call, or public chat | The group and the workspace's grants, even when it runs under a person's name |
 
 - A grant only unlocks items the group marks **Can request**. **Unavailable** items stay unavailable.
-- Trigger blocks, such as **Schedule** and **Webhook Trigger**, and **Public API** need a workspace grant, because only automated runs use them.
+- Trigger blocks, such as **Schedule** and **Webhook Trigger**, and **Public API** need a workspace grant, because automated runs never use a person's grants.
 - Search API, OAuth apps, and other account-level items need a people grant that applies everywhere.
 - A people grant applies only to organization members. Leaving the organization removes someone from every grant.
 

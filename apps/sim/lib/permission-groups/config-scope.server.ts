@@ -33,7 +33,7 @@ const resolveCached = cache(
 /**
  * The permission-group config governing `userId` in `workspaceId`, resolved at
  * most once per scope. `null` for `userId` is the workspace acting with no person, so the group
- * alone applies. An explicit executor bypasses both caches so transaction
+ * and the workspace's grants apply. An explicit executor bypasses both caches so transaction
  * reauthorization cannot reuse policy read before acquiring its locks.
  *
  * Caches the promise rather than the value, so concurrent callers share one

@@ -82,7 +82,10 @@ export async function invitationNeedsApproval(
   if (needsInvitationApproval(approval)) return true
   const { organizationId } = approval
   if (!organizationId || approval.isApprover) return false
-  /** The group governing them now is the workspace's; `invitationApproval` is never lifted by a grant. */
+  /**
+   * The group governing them now is the workspace's; `invitationApproval` is never lifted by a
+   * grant.
+   */
   if (await readOrganizationRole(inviterId, organizationId, { executor })) return false
   if (
     (await resolveEffectiveWorkspacePermission(

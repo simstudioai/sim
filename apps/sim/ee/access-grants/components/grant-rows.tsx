@@ -13,18 +13,11 @@ import type { AccessGrant } from '@/hooks/queries/access-grants'
 function summarizeGrant(grant: AccessGrant): string {
   const places = formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length)
   const items = plural(grant.items.length, 'item')
-  const end = describeEnd(grant.endsAt, '')
-  if (grant.audience === 'workspaces') return [places, items, end].filter(Boolean).join(' · ')
-  return [
-    grant.directoryGroup
-      ? `${formatPeople(grant.memberCount)} + ${grant.directoryGroup.displayName}`
-      : formatPeople(grant.memberCount),
-    items,
-    places,
-    end,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const people = grant.directoryGroup
+    ? `${formatPeople(grant.memberCount)} + ${grant.directoryGroup.displayName}`
+    : formatPeople(grant.memberCount)
+  const reach = grant.audience === 'workspaces' ? [places, items] : [people, items, places]
+  return [...reach, describeEnd(grant.endsAt, '')].filter(Boolean).join(' · ')
 }
 
 interface GrantRowsProps {

@@ -847,7 +847,9 @@ function workspaceGrantNamesNobodyError(): OrchestrationError {
   )
 }
 
-/** Refuses a workspace grant that names a directory group or no workspace; no places leave it as is. */
+/**
+ * Refuses a workspace grant that names a directory group or no workspace; no places leave it as is.
+ */
 function requireAudienceShape(
   audience: AccessGrantAudience,
   shape: Partial<Pick<AccessGrantWrite, 'workspaceIds' | 'directoryGroupId'>>
