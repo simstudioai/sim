@@ -518,14 +518,10 @@ export function VariablesInput({
                             }
                             disabled={isReadOnly}
                             className={cn(
-                              'min-h-30 font-mono text-sm [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
+                              'min-h-30 font-mono text-sm break-words whitespace-pre-wrap [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
                               dragHighlight[assignment.id] &&
                                 'ring-2 ring-[var(--focus-ring)] ring-offset-2'
                             )}
-                            style={{
-                              wordBreak: 'break-word',
-                              whiteSpace: 'pre-wrap',
-                            }}
                             onDrop={(e) => handleDrop(e, assignment.id)}
                             onDragOver={(e) => handleDragOver(e, assignment.id)}
                             onDragLeave={(e) => handleDragLeave(e, assignment.id)}

@@ -693,7 +693,7 @@ function WorkflowSearchReplacePanel({ focusRef }: WorkflowSearchReplacePanelProp
                 usesResourceReplacement={usesResourceReplacement}
                 eligibleCount={eligibleMatchIds.length}
                 disabled={searchReadOnly || !userPermissions.canEdit}
-                disabledReason={userPermissions.editPausedReason}
+                disabledReason={readonlyReason ?? userPermissions.editPausedReason}
                 isApplying={isApplying}
                 replaceActiveBlockedReason={replaceActiveBlockedReason}
                 replaceAllBlockedReason={replaceAllBlockedReason}

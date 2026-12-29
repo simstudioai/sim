@@ -665,8 +665,7 @@ export function SubflowNodeView({
           <div
             role='separator'
             aria-orientation='horizontal'
-            className='absolute right-2 bottom-2 z-20 flex size-8 cursor-se-resize items-center justify-center text-[var(--text-muted)]'
-            style={{ pointerEvents: 'auto' }}
+            className='pointer-events-auto absolute right-2 bottom-2 z-20 flex size-8 cursor-se-resize items-center justify-center text-[var(--text-muted)]'
           />
         )}
 

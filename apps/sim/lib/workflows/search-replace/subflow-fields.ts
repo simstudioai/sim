@@ -117,7 +117,7 @@ export function getWorkflowSearchSubflowFields(
       },
       {
         id: WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.batchSize,
-        title: 'Parallel Batch Size',
+        title: 'Parallel batch size',
         type: 'short-input',
         value: String(block.data?.batchSize ?? 20),
         editable: true,

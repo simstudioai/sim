@@ -1,17 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Button,
-  Chip,
-  EmptyLine,
-  FieldDivider,
-  Label,
-  OverflowText,
-  Spinner,
-  Tooltip,
-} from '@sim/emcn'
-import { ArrowUpRight, BookOpen, Check, Lock, Pencil, Unlock } from '@sim/emcn/icons'
+import { Button, EmptyLine, FieldDivider, OverflowText, Tooltip } from '@sim/emcn'
+import { BookOpen, Check, Lock, Pencil, Unlock } from '@sim/emcn/icons'
 import {
   buildCanonicalIndex,
   evaluateSubBlockCondition,
@@ -57,12 +48,12 @@ import { LoopTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/component
 import { ParallelTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/parallel/parallel-config'
 import { getSubBlockStableKey } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-block/utils'
 import { useCurrentWorkflow } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks'
-import { PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/preview'
+import { ChildWorkflowPreview } from '@/app/workspace/[workspaceId]/w/components/preview'
 import { BlockTile } from '@/blocks/block-tile'
 import { getBlock } from '@/blocks/registry'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
-import { useWorkflowMap, useWorkflowState } from '@/hooks/queries/workflows'
+import { useWorkflowMap } from '@/hooks/queries/workflows'
 import { useCollaborativeWorkflow } from '@/hooks/use-collaborative-workflow'
 import { usePostHog } from '@/hooks/use-posthog'
 import { usePanelEditorSearchStore, usePanelEditorStore } from '@/stores/panel'
@@ -83,6 +74,7 @@ export function Editor() {
   const {
     currentBlockId,
     connectionsHeight,
+    setConnectionsHeight,
     toggleConnectionsCollapsed,
     registerRenameCallback,
     clearCurrentBlock,
@@ -90,6 +82,7 @@ export function Editor() {
     useShallow((state) => ({
       currentBlockId: state.currentBlockId,
       connectionsHeight: state.connectionsHeight,
+      setConnectionsHeight: state.setConnectionsHeight,
       toggleConnectionsCollapsed: state.toggleConnectionsCollapsed,
       registerRenameCallback: state.registerRenameCallback,
       clearCurrentBlock: state.clearCurrentBlock,
@@ -204,10 +197,11 @@ export function Editor() {
    * still opens expanded.
    */
   const [additionalFieldsExpanded, setAdditionalFieldsExpanded] = useState(advancedMode)
-
-  useEffect(() => {
+  const [disclosureSeed, setDisclosureSeed] = useState({ blockId: currentBlockId, advancedMode })
+  if (disclosureSeed.blockId !== currentBlockId || disclosureSeed.advancedMode !== advancedMode) {
+    setDisclosureSeed({ blockId: currentBlockId, advancedMode })
     setAdditionalFieldsExpanded(advancedMode)
-  }, [advancedMode, currentBlockId])
+  }
 
   const displayAdvancedOptions = canEditBlock
     ? additionalFieldsExpanded || activeSearchTargetNeedsAdvanced
@@ -266,10 +260,10 @@ export function Editor() {
   const { incomingConnections, hasIncomingConnections } = useBlockConnections(currentBlockId || '')
 
   const {
-    handleMouseDown: handleConnectionsResizeMouseDown,
+    handlePointerDown: handleConnectionsResizePointerDown,
     handleStep: handleConnectionsResizeStep,
     isResizing,
-  } = useConnectionsResize({ subBlocksRef })
+  } = useConnectionsResize(connectionsHeight, setConnectionsHeight)
 
   const {
     collaborativeSetBlockCanonicalMode,
@@ -418,18 +412,6 @@ export function Editor() {
 
   const childWorkflowId = isWorkflowBlock ? blockSubBlockValues?.workflowId : null
 
-  const { data: childWorkflowState, isLoading: isLoadingChildWorkflow } =
-    useWorkflowState(childWorkflowId)
-
-  /**
-   * Handles opening the child workflow in a new tab.
-   */
-  const handleOpenChildWorkflow = useCallback(() => {
-    if (childWorkflowId && workspaceId) {
-      window.open(`/workspace/${workspaceId}/w/${childWorkflowId}`, '_blank', 'noopener,noreferrer')
-    }
-  }, [childWorkflowId, workspaceId])
-
   const isConnectionsAtMinHeight = connectionsHeight <= 35
 
   if (isNoteBlock) return null
@@ -543,7 +525,7 @@ export function Editor() {
             isResizing={isResizing}
             hasIncomingConnections={hasIncomingConnections}
             incomingConnections={incomingConnections}
-            handleConnectionsResizeMouseDown={handleConnectionsResizeMouseDown}
+            handleConnectionsResizePointerDown={handleConnectionsResizePointerDown}
             handleConnectionsResizeStep={handleConnectionsResizeStep}
             toggleConnectionsCollapsed={toggleConnectionsCollapsed}
             userCanEdit={canEditBlock}
@@ -557,51 +539,8 @@ export function Editor() {
               className='subblocks-section flex flex-1 flex-col overflow-hidden'
             >
               <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
-                {/* Workflow Preview - only for workflow blocks with a selected child workflow */}
                 {isWorkflowBlock && childWorkflowId && (
-                  <>
-                    <div className='subblock-content flex flex-col gap-2'>
-                      <Label className='pl-0.5'>Workflow preview</Label>
-                      <div className='relative h-40 overflow-hidden rounded-sm border border-[var(--border)]'>
-                        {isLoadingChildWorkflow ? (
-                          <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                            <Spinner />
-                          </div>
-                        ) : childWorkflowState ? (
-                          <>
-                            <div className='size-full [&_*]:cursor-grab! [&_*:active]:cursor-grabbing! [&_.react-flow__handle]:hidden!'>
-                              <PreviewWorkflow
-                                workflowState={childWorkflowState}
-                                height={160}
-                                width='100%'
-                                defaultZoom={0.6}
-                                fitPadding={0.15}
-                                cursorStyle='grab'
-                                lightweight
-                              />
-                            </div>
-                            <Chip
-                              aria-label='Open workflow'
-                              type='button'
-                              variant='border-shadow'
-                              size='sm'
-                              iconOnly
-                              onClick={handleOpenChildWorkflow}
-                              className='absolute right-1.5 bottom-1.5 z-10'
-                              leftIcon={ArrowUpRight}
-                            />
-                          </>
-                        ) : (
-                          <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                            <span className='text-control text-[var(--text-muted)]'>
-                              Couldn't load preview
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <FieldDivider subblockMarker />
-                  </>
+                  <ChildWorkflowPreview workspaceId={workspaceId} workflowId={childWorkflowId} />
                 )}
                 {subBlocks.length === 0 && !isWorkflowBlock ? (
                   <EmptyLine className='pl-0.5'>This block has no settings</EmptyLine>
@@ -774,7 +713,7 @@ export function Editor() {
                 height={connectionsHeight}
                 isResizing={isResizing}
                 isAtMinHeight={isConnectionsAtMinHeight}
-                onResizeMouseDown={handleConnectionsResizeMouseDown}
+                onResizePointerDown={handleConnectionsResizePointerDown}
                 onResizeStep={handleConnectionsResizeStep}
                 onToggleCollapsed={toggleConnectionsCollapsed}
               >

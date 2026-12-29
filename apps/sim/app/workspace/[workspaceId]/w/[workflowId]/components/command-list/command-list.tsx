@@ -127,11 +127,7 @@ export function CommandList() {
             alt='Sim'
             width={99.56}
             height={48.56}
-            className='opacity-70'
-            style={{
-              filter:
-                'brightness(0) saturate(100%) invert(69%) sepia(0%) saturate(0%) hue-rotate(202deg) brightness(94%) contrast(89%)',
-            }}
+            className='opacity-70 brightness-0 invert-[63%]'
           />
         </div>
 

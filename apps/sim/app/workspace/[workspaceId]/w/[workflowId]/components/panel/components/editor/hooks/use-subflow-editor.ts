@@ -7,6 +7,7 @@ import {
 } from '@/lib/workflows/sanitization/references'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { checkTagTrigger } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
+import { getSubflowTypeOptions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/subflow-editor/subflow-fields'
 import {
   type HighlightPlaceholder,
   restoreCursorAfterInsertion,
@@ -25,12 +26,6 @@ import type { BlockState } from '@/stores/workflows/workflow/types'
  */
 const SUBFLOW_CONFIG = {
   loop: {
-    typeLabels: {
-      for: 'For loop',
-      forEach: 'For each',
-      while: 'While loop',
-      doWhile: 'Do while loop',
-    },
     typeKey: 'loopType' as const,
     storeKey: 'loops' as const,
     configKeys: {
@@ -40,7 +35,6 @@ const SUBFLOW_CONFIG = {
     } as any,
   },
   parallel: {
-    typeLabels: { count: 'Parallel count', collection: 'Parallel each' },
     typeKey: 'parallelType' as const,
     storeKey: 'parallels' as const,
     configKeys: {
@@ -353,14 +347,7 @@ export function useSubflowEditor(currentBlock: BlockState | null, currentBlockId
   const batchSizeValue = batchSizeBuffer ?? parallelBatchSize.toString()
   const editorValue = isConditionMode ? conditionString : collectionString
 
-  // Type options for combobox
-  const typeOptions =
-    isSubflow && subflowConfig
-      ? Object.entries(subflowConfig.typeLabels).map(([value, label]) => ({
-          value,
-          label,
-        }))
-      : []
+  const typeOptions = isSubflow ? getSubflowTypeOptions(currentBlock.type) : []
 
   return {
     // State

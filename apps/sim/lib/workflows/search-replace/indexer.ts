@@ -35,7 +35,10 @@ import type {
 } from '@/lib/workflows/search-replace/types'
 import { pathToKey, walkStringValues } from '@/lib/workflows/search-replace/value-walker'
 import { getTransitiveSubBlockDependents } from '@/lib/workflows/subblocks/dependencies'
-import { resolveStoredToolName } from '@/lib/workflows/subblocks/display'
+import {
+  formatTimeInputDisplayLabel,
+  resolveStoredToolName,
+} from '@/lib/workflows/subblocks/display'
 import {
   buildCanonicalIndexForSurface,
   buildSubBlockValues,
@@ -305,15 +308,6 @@ function getStaticOptionLabels(subBlockConfig?: WorkflowSearchSubBlockConfig): M
       return [[option.id, option.label] as const]
     })
   )
-}
-
-export function formatTimeInputDisplayLabel(value: string): string {
-  const [hours, minutes] = value.split(':')
-  const hour = Number.parseInt(hours ?? '', 10)
-  if (!Number.isFinite(hour) || !minutes) return value
-  const ampm = hour >= 12 ? 'PM' : 'AM'
-  const displayHour = hour % 12 || 12
-  return `${displayHour}:${minutes} ${ampm}`
 }
 
 function getOptionLabelLeaves(

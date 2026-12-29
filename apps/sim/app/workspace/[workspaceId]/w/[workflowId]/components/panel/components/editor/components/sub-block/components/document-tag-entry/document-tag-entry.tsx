@@ -325,7 +325,7 @@ export function DocumentTagEntry({
             !isReadOnly && 'pointer-events-none'
           )}
         >
-          <div className='w-full whitespace-pre' style={{ minWidth: 'fit-content' }}>
+          <div className='w-full min-w-fit whitespace-pre'>
             {formatDisplayText(
               fieldValue,
               accessiblePrefixes

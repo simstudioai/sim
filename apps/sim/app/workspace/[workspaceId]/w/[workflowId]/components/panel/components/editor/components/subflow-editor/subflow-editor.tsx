@@ -20,6 +20,11 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import {
+  getSubflowConfigLabel,
+  PARALLEL_BATCH_SIZE_HINT,
+  SUBFLOW_ITERATIONS_HINT,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/subflow-editor/subflow-fields'
 import type { ConnectedBlock } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/hooks/use-block-connections'
 import { useSubflowEditor } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/hooks/use-subflow-editor'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
@@ -36,7 +41,7 @@ interface SubflowEditorProps {
   isResizing: boolean
   hasIncomingConnections: boolean
   incomingConnections: ConnectedBlock[]
-  handleConnectionsResizeMouseDown: (e: React.MouseEvent) => void
+  handleConnectionsResizePointerDown: (e: React.PointerEvent<HTMLElement>) => void
   handleConnectionsResizeStep: (key: PanelResizerKey) => void
   toggleConnectionsCollapsed: () => void
   userCanEdit: boolean
@@ -57,7 +62,7 @@ export function SubflowEditor({
   isResizing,
   hasIncomingConnections,
   incomingConnections,
-  handleConnectionsResizeMouseDown,
+  handleConnectionsResizePointerDown,
   handleConnectionsResizeStep,
   toggleConnectionsCollapsed,
   userCanEdit,
@@ -148,11 +153,7 @@ export function SubflowEditor({
             className='rounded-md'
           >
             <Label className='mb-2 block pl-0.5'>
-              {isCountMode
-                ? `${currentBlock.type === 'loop' ? 'Loop' : 'Parallel'} iterations`
-                : isConditionMode
-                  ? 'While condition'
-                  : `${currentBlock.type === 'loop' ? 'Collection' : 'Parallel'} items`}
+              {getSubflowConfigLabel(currentBlock.type, currentType)}
             </Label>
 
             {isCountMode ? (
@@ -171,7 +172,7 @@ export function SubflowEditor({
                   })}
                 </div>
                 <div className='text-caption text-[var(--text-muted)]'>
-                  Whole number greater than 0
+                  {SUBFLOW_ITERATIONS_HINT}
                 </div>
               </div>
             ) : (
@@ -236,7 +237,7 @@ export function SubflowEditor({
                   })}
                 </div>
                 <div className='text-caption text-[var(--text-muted)]'>
-                  Run 1 to 20 parallel branches at a time
+                  {PARALLEL_BATCH_SIZE_HINT}
                 </div>
               </div>
             </div>
@@ -249,7 +250,7 @@ export function SubflowEditor({
           height={connectionsHeight}
           isResizing={isResizing}
           isAtMinHeight={isConnectionsAtMinHeight}
-          onResizeMouseDown={handleConnectionsResizeMouseDown}
+          onResizePointerDown={handleConnectionsResizePointerDown}
           onResizeStep={handleConnectionsResizeStep}
           onToggleCollapsed={toggleConnectionsCollapsed}
         >

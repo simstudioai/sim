@@ -21,6 +21,7 @@ import {
   handleKeyboardActivation,
   Info,
   OverflowText,
+  Tooltip,
 } from '@sim/emcn'
 import { Lock, Search } from '@sim/emcn/icons'
 import { RequestAccessModal } from '@/components/access-requests/request-access-action'
@@ -75,6 +76,8 @@ interface ToolbarItemProps {
   onClick?: (type: string, enableTriggerMode: boolean) => void
   onContextMenu: (e: React.MouseEvent, type: string, isTrigger: boolean, docsLink?: string) => void
   itemRef: (el: HTMLDivElement | null) => void
+  /** Why adding is paused (offline): the item stays listed and focusable, disabled. */
+  pausedReason?: string
 }
 
 const ToolbarItem = memo(function ToolbarItem({
@@ -84,11 +87,13 @@ const ToolbarItem = memo(function ToolbarItem({
   onClick,
   onContextMenu,
   itemRef,
+  pausedReason,
 }: ToolbarItemProps) {
   const Icon = item.icon
   const isTriggerCapable = isTrigger && item.config ? hasTriggerCapability(item.config) : false
 
-  const draggable = !item.restricted && onDragStart !== undefined
+  const paused = Boolean(pausedReason) && !item.restricted && onClick !== undefined
+  const draggable = !item.restricted && !paused && onDragStart !== undefined
 
   const handleDragStart = useCallback(
     (e: React.DragEvent<HTMLElement>) => {
@@ -122,7 +127,7 @@ const ToolbarItem = memo(function ToolbarItem({
     [item.type, isTriggerCapable, onClick]
   )
 
-  return (
+  const row = (
     <div
       ref={itemRef}
       role={onClick ? 'button' : undefined}
@@ -133,17 +138,22 @@ const ToolbarItem = memo(function ToolbarItem({
             ? `View or request access to ${item.name}`
             : `Add ${item.name}`
       }
+      aria-disabled={paused || undefined}
       tabIndex={-1}
       draggable={draggable}
       onDragStart={draggable ? handleDragStart : undefined}
-      onClick={onClick ? addBlockToPanel : undefined}
+      onClick={onClick && !paused ? addBlockToPanel : undefined}
       onContextMenu={item.restricted ? undefined : handleContextMenu}
       className={cn(
         chipVariants({ fullWidth: true }),
         'focus-visible:bg-[var(--surface-active)] focus-visible:outline-hidden',
-        draggable ? 'active:cursor-grabbing' : !onClick && 'cursor-default'
+        paused
+          ? 'cursor-not-allowed opacity-40'
+          : draggable
+            ? 'active:cursor-grabbing'
+            : !onClick && 'cursor-default'
       )}
-      onKeyDown={onClick ? handleKeyDown : undefined}
+      onKeyDown={onClick && !paused ? handleKeyDown : undefined}
     >
       <BlockTile
         blockType={item.type}
@@ -154,6 +164,15 @@ const ToolbarItem = memo(function ToolbarItem({
       <OverflowText label={item.name} className='flex-1 text-[var(--text-primary)]' />
       {item.restricted && <Lock className='size-3.5 text-[var(--text-icon)]' aria-hidden />}
     </div>
+  )
+
+  if (!paused) return row
+
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>{row}</Tooltip.Trigger>
+      <Tooltip.Content>{pausedReason}</Tooltip.Content>
+    </Tooltip.Root>
   )
 })
 
@@ -302,6 +321,7 @@ interface ToolbarSectionProps {
   onDragStart: ToolbarItemProps['onDragStart']
   onItemClick: ToolbarItemProps['onClick']
   onContextMenu: ToolbarItemProps['onContextMenu']
+  pausedReason?: string
 }
 
 const ToolbarSection = memo(function ToolbarSection({
@@ -317,6 +337,7 @@ const ToolbarSection = memo(function ToolbarSection({
   onDragStart,
   onItemClick,
   onContextMenu,
+  pausedReason,
 }: ToolbarSectionProps) {
   const toggle = useCallback(() => onToggle(sectionKey), [onToggle, sectionKey])
 
@@ -345,6 +366,7 @@ const ToolbarSection = memo(function ToolbarSection({
                 onClick={onItemClick}
                 onContextMenu={onContextMenu}
                 itemRef={getItemRef(index)}
+                pausedReason={pausedReason}
               />
             ))}
           </div>
@@ -483,9 +505,8 @@ export const Toolbar = memo(
     const isContextMenuOpen = activeItemInfo !== null
 
     const { handleDragStart, handleItemClick } = useToolbarItemInteractions()
-    const canAddNow = canAddBlocks && !addPausedReason
-    const addDragStart = canAddNow ? handleDragStart : undefined
-    const addItemClick = canAddNow ? handleItemClick : undefined
+    const addDragStart = canAddBlocks ? handleDragStart : undefined
+    const addItemClick = canAddBlocks ? handleItemClick : undefined
 
     const { workspaceId, workflowId: currentWorkflowId } = useWorkflowScope()
     const { data: customBlocksData } = useCustomBlocks(workspaceId)
@@ -914,6 +935,7 @@ export const Toolbar = memo(
             onDragStart={addDragStart}
             onItemClick={addItemClick}
             onContextMenu={handleItemContextMenu}
+            pausedReason={addPausedReason}
           />
           <ToolbarSection
             label='Core blocks'
@@ -928,6 +950,7 @@ export const Toolbar = memo(
             onDragStart={addDragStart}
             onItemClick={addItemClick}
             onContextMenu={handleItemContextMenu}
+            pausedReason={addPausedReason}
           />
           {allCustomBlocks.length > 0 && (
             <ToolbarSection
@@ -943,6 +966,7 @@ export const Toolbar = memo(
               onDragStart={addDragStart}
               onItemClick={addItemClick}
               onContextMenu={handleItemContextMenu}
+              pausedReason={addPausedReason}
             />
           )}
           <ToolbarSection
@@ -958,6 +982,7 @@ export const Toolbar = memo(
             onDragStart={addDragStart}
             onItemClick={addItemClick}
             onContextMenu={handleItemContextMenu}
+            pausedReason={addPausedReason}
           />
           {filteredRestrictedItems.length > 0 && (
             <section aria-label='Access required'>

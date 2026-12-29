@@ -16,6 +16,7 @@ import {
   cn,
   CollapsibleCard,
   disclosureChevronClass,
+  EmptyLine,
   InfoCard,
   Label,
   OverflowText,
@@ -117,9 +118,7 @@ export function ChangeList({
   }, [selectedBlockId])
 
   if (!summary.hasChanges) {
-    return (
-      <p className='px-4 py-3 text-sm text-[var(--text-muted)]'>These versions are identical</p>
-    )
+    return <EmptyLine className='px-4 py-3'>These versions are identical</EmptyLine>
   }
 
   const hasConnectionChanges = summary.edgeChanges.added > 0 || summary.edgeChanges.removed > 0

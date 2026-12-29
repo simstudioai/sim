@@ -666,3 +666,13 @@ export function resolveFolderPathLabel(
   })
   return summarizeNames(names)
 }
+
+/** A time field's stored `HH:mm` value as the 12-hour label its picker shows (`14:30` → `2:30 PM`). */
+export function formatTimeInputDisplayLabel(value: string): string {
+  const [hours, minutes] = value.split(':')
+  const hour = Number.parseInt(hours ?? '', 10)
+  if (!Number.isFinite(hour) || !minutes) return value
+  const ampm = hour >= 12 ? 'PM' : 'AM'
+  const displayHour = hour % 12 || 12
+  return `${displayHour}:${minutes} ${ampm}`
+}

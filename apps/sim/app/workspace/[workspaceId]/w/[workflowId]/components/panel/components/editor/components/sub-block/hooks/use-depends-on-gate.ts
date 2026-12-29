@@ -10,12 +10,12 @@ import {
   parseDependsOn,
   resolveDependencyValue,
 } from '@/lib/workflows/subblocks/visibility'
+import { useDependencyBlockType } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-dependency-block-type'
 import { getBlock } from '@/blocks/registry'
 import type { SubBlockConfig } from '@/blocks/types'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
-import { useDependencyBlockType } from './use-dependency-block-type'
 
 /** Names an any-of dependency group: `Set Account or Token first`. */
 const ANY_OF_LIST = new Intl.ListFormat('en', { type: 'disjunction' })

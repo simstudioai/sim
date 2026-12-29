@@ -8,7 +8,7 @@ interface ConnectionsSectionProps {
   isResizing: boolean
   /** Collapsed to the header: the toggle expands instead of collapsing. */
   isAtMinHeight: boolean
-  onResizeMouseDown: (event: React.MouseEvent) => void
+  onResizePointerDown: (event: React.PointerEvent<HTMLElement>) => void
   /** An arrow or Home/End key on the focused resize handle. */
   onResizeStep: (key: PanelResizerKey) => void
   onToggleCollapsed: () => void
@@ -23,7 +23,7 @@ export function ConnectionsSection({
   height,
   isResizing,
   isAtMinHeight,
-  onResizeMouseDown,
+  onResizePointerDown,
   onResizeStep,
   onToggleCollapsed,
   children,
@@ -44,7 +44,7 @@ export function ConnectionsSection({
           aria-valuemin={EDITOR_CONNECTIONS_HEIGHT.MIN}
           aria-valuemax={EDITOR_CONNECTIONS_HEIGHT.MAX}
           onStep={onResizeStep}
-          onMouseDown={onResizeMouseDown}
+          onPointerDown={onResizePointerDown}
           className='absolute -top-1 right-0 left-0 z-30 h-2'
         />
       </div>

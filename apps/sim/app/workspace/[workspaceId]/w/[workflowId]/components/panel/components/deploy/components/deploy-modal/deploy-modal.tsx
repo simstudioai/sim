@@ -27,6 +27,14 @@ import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/provide
 import { CreateApiKeyModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
 import { CreateWorkflowMcpServerModal } from '@/app/workspace/[workspaceId]/settings/components/workflow-mcp-servers/components/create-workflow-mcp-server-modal'
 import {
+  ApiDeploy,
+  ChatDeploy,
+  type ExistingChat,
+  GeneralDeploy,
+  McpDeploy,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components'
+import { ApiInfoModal } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/components/api-info-modal'
+import {
   releaseDeployAction,
   tryAcquireDeployAction,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/hooks/deploy-action-lock'
@@ -54,8 +62,6 @@ import { syncLocalDraftFromServer } from '@/stores/workflows/sync-local-draft'
 import { mergeSubblockState } from '@/stores/workflows/utils'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
-import { ApiDeploy, ChatDeploy, type ExistingChat, GeneralDeploy, McpDeploy } from './components'
-import { ApiInfoModal } from './components/general/components/api-info-modal'
 
 const logger = createLogger('DeployModal')
 
@@ -653,10 +659,12 @@ export function DeployModal({
             onCancel={handleCloseModal}
             hideCancel
             defaultAction='none'
-            primaryAdjacentAction={{
-              label: 'Edit API info',
-              onClick: () => setIsApiInfoModalOpen(true),
-            }}
+            secondaryActions={[
+              {
+                label: 'Edit API info',
+                onClick: () => setIsApiInfoModalOpen(true),
+              },
+            ]}
             primaryAction={{
               label: 'New API key',
               onClick: () => setIsCreateKeyModalOpen(true),
@@ -668,13 +676,16 @@ export function DeployModal({
           <ChipModalFooter
             onCancel={handleCloseModal}
             hideCancel
-            primaryAdjacentAction={
+            secondaryActions={
               chatExists
-                ? {
-                    label: 'Delete',
-                    onClick: handleChatDelete,
-                    disabled: chatSubmitting,
-                  }
+                ? [
+                    {
+                      label: 'Delete',
+                      onClick: handleChatDelete,
+                      disabled: chatSubmitting,
+                      destructiveHover: true,
+                    },
+                  ]
                 : undefined
             }
             primaryAction={{
@@ -699,14 +710,16 @@ export function DeployModal({
           <ChipModalFooter
             onCancel={handleCloseModal}
             hideCancel
-            primaryAdjacentAction={{
-              label: 'Manage',
-              onClick: () =>
-                navigateToSettings({
-                  section: 'workflow-mcp-servers',
-                  mcpServerId: mcpActiveServerId ?? undefined,
-                }),
-            }}
+            secondaryActions={[
+              {
+                label: 'Manage',
+                onClick: () =>
+                  navigateToSettings({
+                    section: 'workflow-mcp-servers',
+                    mcpServerId: mcpActiveServerId ?? undefined,
+                  }),
+              },
+            ]}
             primaryAction={{
               label: mcpToolSubmitting ? 'Saving…' : 'Save',
               type: 'submit',
@@ -900,13 +913,14 @@ function GeneralFooter({
     label: isUndeploying ? 'Undeploying…' : 'Undeploy',
     onClick: onUndeploy,
     disabled: isUndeploying || isSubmitting,
+    destructiveHover: true,
   }
 
   return hasUpdateAction ? (
     <ChipModalFooter
       hideCancel
       leadingContent={status}
-      primaryAdjacentAction={undeployAction}
+      secondaryActions={[undeployAction]}
       primaryAction={{
         label: 'Update',
         onClick: () => void onRedeploy(),
@@ -919,7 +933,7 @@ function GeneralFooter({
       hideCancel
       defaultAction='none'
       leadingContent={status}
-      primaryAdjacentAction={undeployAction}
+      secondaryActions={[undeployAction]}
     />
   )
 }

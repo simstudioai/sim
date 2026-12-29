@@ -323,7 +323,7 @@ export function CustomToolModal({
                     {
                       label: 'Delete',
                       onClick: () => setShowDeleteConfirm(true),
-                      variant: 'destructive',
+                      destructiveHover: true,
                     },
                   ]
                 : undefined
@@ -344,7 +344,7 @@ export function CustomToolModal({
                 ? {
                     label: 'Delete',
                     onClick: () => setShowDeleteConfirm(true),
-                    variant: 'destructive',
+                    destructiveHover: true,
                   }
                 : { label: 'Back', onClick: () => setActiveSection('schema') },
             ]}

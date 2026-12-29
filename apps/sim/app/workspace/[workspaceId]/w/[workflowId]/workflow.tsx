@@ -1075,15 +1075,21 @@ const WorkflowContent = React.memo(
      * it runs, and locked blocks give the menus' reason.
      */
     const handleAutoLayout = useCallback(async () => {
-      if (!effectivePermissions.canEdit || isExecuting || !hasBlocks) return
+      if (!roleCanEdit) return
       await autoLayoutWithFitView(
-        getAutoLayoutBlockedReason({ hasBlocks, hasLockedBlocks, isExecuting })
+        getAutoLayoutBlockedReason({
+          hasBlocks,
+          hasLockedBlocks,
+          isExecuting,
+          editPausedReason: userPermissions.editPausedReason,
+        })
       )
     }, [
-      effectivePermissions.canEdit,
+      roleCanEdit,
       isExecuting,
       hasBlocks,
       hasLockedBlocks,
+      userPermissions.editPausedReason,
       autoLayoutWithFitView,
     ])
 
@@ -4877,7 +4883,7 @@ const WorkflowContent = React.memo(
             isInsideLoop: Boolean(parentLoopId),
             parentLoopId,
             sourceHandle: edge.sourceHandle,
-            onDelete: handleEdgeDelete,
+            onDelete: effectivePermissions.canEdit ? handleEdgeDelete : undefined,
             ...(targetContainerZIndex !== undefined ? { labelZIndex: zIndex } : {}),
           },
         }
@@ -4898,6 +4904,7 @@ const WorkflowContent = React.memo(
       selectedNodeIds,
       selectedEdges,
       handleEdgeDelete,
+      effectivePermissions.canEdit,
       editorOpenBlockId,
       panelActiveTab,
     ])
@@ -4948,6 +4955,10 @@ const WorkflowContent = React.memo(
           return
         }
 
+        if (!effectivePermissions.canEdit) {
+          return
+        }
+
         // Handle edge deletion first (edges take priority if selected)
         if (selectedEdges.size > 0) {
           const edgeIds = Array.from(selectedEdges.values()).filter((edgeId) => {
@@ -4959,10 +4970,6 @@ const WorkflowContent = React.memo(
             collaborativeBatchRemoveEdges(edgeIds)
           }
           setSelectedEdges(new Map())
-          return
-        }
-
-        if (!effectivePermissions.canEdit) {
           return
         }
 
@@ -5291,7 +5298,10 @@ const WorkflowContent = React.memo(
                 the canvas's; on mobile it fills this column, canvas and terminal. */}
             {!embedded && isWorkflowReady && userPermissions.hasEditRole && (
               <Suspense fallback={null}>
-                <LazyChat canEditWorkflow={effectivePermissions.canEdit} />
+                <LazyChat
+                  canEditWorkflow={roleCanEdit}
+                  editPausedReason={userPermissions.editPausedReason}
+                />
               </Suspense>
             )}
           </div>

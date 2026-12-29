@@ -28,11 +28,6 @@ export function ToolbarItemContextMenu({
   addPausedReason,
   onViewDocumentation,
 }: ToolbarItemContextMenuProps) {
-  const run = (action: () => void) => () => {
-    action()
-    onClose()
-  }
-
   return (
     <PositionedMenu
       open={isOpen}
@@ -45,12 +40,12 @@ export function ToolbarItemContextMenu({
           icon: Plus,
           disabled: Boolean(addPausedReason),
           disabledReason: addPausedReason,
-          onSelect: run(onAddToCanvas),
+          onSelect: onAddToCanvas,
         },
         onViewDocumentation && {
           label: 'Open documentation',
           icon: ArrowUpRight,
-          onSelect: run(onViewDocumentation),
+          onSelect: onViewDocumentation,
         },
       ]}
     />

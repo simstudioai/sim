@@ -960,7 +960,7 @@ export function FileUpload({
         type='file'
         ref={fileInputRef}
         onChange={handleFileChange}
-        style={{ display: 'none' }}
+        className='hidden'
         accept={acceptedTypes}
         multiple={multiple}
         data-testid='file-input-element'

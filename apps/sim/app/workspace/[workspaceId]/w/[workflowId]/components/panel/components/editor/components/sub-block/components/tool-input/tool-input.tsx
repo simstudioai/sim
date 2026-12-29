@@ -22,6 +22,7 @@ import {
   resolveCanonicalMode,
   scopeCanonicalModesForTool,
 } from '@sim/workflow-code/catalog/canonical-index'
+import { ChildWorkflowDeployBadge } from '@sim/workflow-renderer'
 import { McpIcon, WorkflowIcon } from '@/components/icons'
 import { McpOperationPolicyEditor } from '@/components/mcp/operation-policy-editor'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
@@ -132,13 +133,7 @@ const ADVANCED_MCP_SERVER_TOOL_SCHEMA: McpToolSchema = {
   required: ['serverId'],
 }
 
-function WorkflowToolDeployBadge({
-  workflowId,
-  onDeploySuccess,
-}: {
-  workflowId: string
-  onDeploySuccess?: () => void
-}) {
+function WorkflowToolDeployBadge({ workflowId }: { workflowId: string }) {
   const { data, isLoading } = useDeploymentInfo(workflowId)
   const { mutate, isPending: isDeploying } = useDeployWorkflow()
   const userPermissions = useUserPermissionsContext()
@@ -146,55 +141,17 @@ function WorkflowToolDeployBadge({
   const isDeployed = data?.isDeployed ?? null
   const needsRedeploy = data?.needsRedeployment ?? false
 
-  const deployWorkflow = useCallback(() => {
-    if (isDeploying || !workflowId || !userPermissions.hasAdminRole) return
-
-    mutate(
-      { workflowId },
-      {
-        onSuccess: () => {
-          onDeploySuccess?.()
-        },
-      }
-    )
-  }, [isDeploying, workflowId, userPermissions.hasAdminRole, mutate, onDeploySuccess])
-
-  if (isLoading || (isDeployed && !needsRedeploy)) {
-    return null
-  }
-
-  if (typeof isDeployed !== 'boolean') {
+  if (isLoading || typeof isDeployed !== 'boolean' || (isDeployed && !needsRedeploy)) {
     return null
   }
 
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <Badge
-          variant={!isDeployed ? 'red' : 'amber'}
-          className={userPermissions.hasAdminRole ? 'cursor-pointer' : 'cursor-not-allowed'}
-          dot
-          onClick={(e: React.MouseEvent) => {
-            e.stopPropagation()
-            e.preventDefault()
-            if (!isDeploying && userPermissions.hasAdminRole) {
-              deployWorkflow()
-            }
-          }}
-        >
-          {isDeploying ? 'Deploying…' : !isDeployed ? 'Undeployed' : 'Redeploy'}
-        </Badge>
-      </Tooltip.Trigger>
-      <Tooltip.Content>
-        <span>
-          {!userPermissions.hasAdminRole
-            ? 'Only workspace admins can deploy'
-            : !isDeployed
-              ? 'Click to deploy'
-              : 'Click to redeploy'}
-        </span>
-      </Tooltip.Content>
-    </Tooltip.Root>
+    <ChildWorkflowDeployBadge
+      isDeployed={isDeployed}
+      isDeploying={isDeploying}
+      canDeploy={userPermissions.hasAdminRole}
+      onDeploy={() => mutate({ workflowId })}
+    />
   )
 }
 

@@ -10,9 +10,9 @@ import {
   ChipSwitch,
   cn,
   EmptyLine,
-  Expand,
   Label,
 } from '@sim/emcn'
+import { Eye } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { LoadingStatus } from '@/components/ui'
@@ -21,13 +21,13 @@ import {
   type ComparePair,
   resolveComparePair,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/compare-pair'
+import { Versions } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/components'
+import { formatVersionLabel } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/general/format-version-label'
 import type { DeployReadiness } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/hooks/use-deploy-readiness'
 import { Preview, PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/preview'
 import { useDeploymentVersionState, useRevertToVersion } from '@/hooks/queries/workflows'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
-import { Versions } from './components'
-import { formatVersionLabel } from './format-version-label'
 
 const logger = createLogger('GeneralDeploy')
 
@@ -251,7 +251,7 @@ export function GeneralDeploy({
                   iconOnly
                   onClick={() => setShowExpandedPreview(true)}
                   className='absolute right-2 bottom-2 z-10'
-                  leftIcon={Expand}
+                  leftIcon={Eye}
                 />
               </>
             ) : (

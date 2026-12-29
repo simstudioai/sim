@@ -1208,6 +1208,12 @@ interface ChipModalFooterActionBase {
    * @default 'primary' for `primaryAction`, the bare default chip for `secondaryActions`
    */
   variant?: Extract<ChipProps['variant'], 'primary' | 'destructive'>
+  /**
+   * Marks a destructive action that is not the dialog's confirm (Delete, Undeploy): quiet at
+   * rest, red on hover, as {@link ChipProps.destructiveHover}. Honored on `secondaryActions`
+   * and `primaryAdjacentAction`.
+   */
+  destructiveHover?: boolean
 }
 
 /** A footer action activated either directly or through an associated native form. */
@@ -1422,6 +1428,7 @@ function renderFooterSlotAction(action: ChipModalFooterSlotAction): React.ReactN
       type={action.type ?? 'button'}
       form={action.type === 'submit' ? action.form : undefined}
       variant={action.variant}
+      destructiveHover={action.destructiveHover}
       size='md'
       leftAdornment={action.leftAdornment}
       onClick={action.type === 'submit' ? undefined : action.onClick}

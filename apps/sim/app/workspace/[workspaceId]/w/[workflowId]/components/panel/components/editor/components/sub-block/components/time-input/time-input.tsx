@@ -1,7 +1,7 @@
 'use client'
 
 import { ChipTimePicker } from '@sim/emcn'
-import { formatTimeInputDisplayLabel } from '@/lib/workflows/search-replace/indexer'
+import { formatTimeInputDisplayLabel } from '@/lib/workflows/subblocks/display'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { getWorkflowSearchLabelHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'

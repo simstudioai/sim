@@ -73,6 +73,9 @@ const HANDLE_STYLES = {
   error: 'z-10! border-none! bg-[var(--text-error)]! h-[7px]! w-6! rounded-b-xs! rounded-t-none!',
 } as const
 
+/** Centres a side handle vertically, replacing React Flow's own two-axis translate. */
+const HANDLE_CENTER_Y_CLASS = 'top-1/2! [transform:translateY(-50%)]!'
+
 /** Reusable style object for error handles positioned at bottom-right */
 const ERROR_HANDLE_STYLE: CSSProperties = {
   right: 'auto',
@@ -470,8 +473,7 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
           type='target'
           position={Position.Left}
           id={WORKFLOW_TARGET_HANDLE_ID}
-          className={HANDLE_STYLES.horizontal}
-          style={{ left: '-7px', top: '50%', transform: 'translateY(-50%)' }}
+          className={cn(HANDLE_STYLES.horizontal, 'left-[-7px]!', HANDLE_CENTER_Y_CLASS)}
         />
       )}
 
@@ -573,8 +575,7 @@ function WorkflowPreviewBlockInner({ id, data }: NodeProps<WorkflowPreviewBlockN
           type='source'
           position={Position.Right}
           id={WORKFLOW_SOURCE_HANDLE_ID}
-          className={HANDLE_STYLES.right}
-          style={{ right: '-7px', top: '50%', transform: 'translateY(-50%)' }}
+          className={cn(HANDLE_STYLES.right, 'right-[-7px]!', HANDLE_CENTER_Y_CLASS)}
         />
       )}
 

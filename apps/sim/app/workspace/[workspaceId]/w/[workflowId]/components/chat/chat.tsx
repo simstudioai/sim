@@ -201,6 +201,8 @@ interface StartInputFormatField {
 interface ChatProps {
   /** False on a locked workflow, where the Start block can't take the chat inputs. */
   canEditWorkflow: boolean
+  /** Why edits are paused (offline); Add inputs stays, disabled. */
+  editPausedReason?: string
 }
 
 /**
@@ -215,7 +217,7 @@ interface ChatProps {
  * The modal is constrained by sidebar, panel, and terminal dimensions and persists
  * position across sessions using the floating chat store.
  */
-export function Chat({ canEditWorkflow }: ChatProps) {
+export function Chat({ canEditWorkflow, editPausedReason }: ChatProps) {
   const isMobile = useIsMobile()
   const activeWorkflowId = useWorkflowRegistry((s) => s.activeWorkflowId)
   const blocks = useWorkflowStore((state) => state.blocks)
@@ -917,25 +919,36 @@ export function Chat({ canEditWorkflow }: ChatProps) {
           className='ml-auto flex min-w-0 shrink items-center gap-1.5 max-md:order-3 max-md:w-full max-md:justify-end max-md:pb-2'
           onMouseDown={(e) => e.stopPropagation()}
         >
-          {shouldShowConfigureStartInputsButton && (
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <Chip
-                  size='default'
-                  variant='border-shadow'
-                  className='flex-none whitespace-nowrap max-md:pointer-coarse:min-h-11'
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleConfigureStartInputs()
-                  }}
-                >
-                  Add inputs
-                </Chip>
-              </Tooltip.Trigger>
-              <Tooltip.Content>Add chat inputs to Start block</Tooltip.Content>
-            </Tooltip.Root>
-          )}
+          {shouldShowConfigureStartInputsButton &&
+            (editPausedReason ? (
+              <Chip
+                size='default'
+                variant='border-shadow'
+                className='flex-none whitespace-nowrap max-md:pointer-coarse:min-h-11'
+                disabled
+                disabledReason={editPausedReason}
+              >
+                Add inputs
+              </Chip>
+            ) : (
+              <Tooltip.Root>
+                <Tooltip.Trigger asChild>
+                  <Chip
+                    size='default'
+                    variant='border-shadow'
+                    className='flex-none whitespace-nowrap max-md:pointer-coarse:min-h-11'
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleConfigureStartInputs()
+                    }}
+                  >
+                    Add inputs
+                  </Chip>
+                </Tooltip.Trigger>
+                <Tooltip.Content>Add chat inputs to Start block</Tooltip.Content>
+              </Tooltip.Root>
+            ))}
 
           <OutputSelect
             workflowId={activeWorkflowId}

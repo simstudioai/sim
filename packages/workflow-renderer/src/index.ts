@@ -32,6 +32,7 @@ export { type SubflowNodeData, SubflowNodeView } from './subflow/node-view'
 export type { CodePreview, CodePreviewLanguage, EdgeDiffStatus } from './types'
 export { useCanvasColorMode } from './use-canvas-color-mode'
 export { WorkflowBlockView } from './workflow-block/block-view'
+export { ChildWorkflowDeployBadge } from './workflow-block/child-deploy-badge'
 export { WorkflowBlockBorder, type WorkflowBorderPort } from './workflow-block/border'
 export {
   type CanvasSentenceSegment,

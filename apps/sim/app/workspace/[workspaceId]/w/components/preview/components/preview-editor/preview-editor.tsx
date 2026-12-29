@@ -1,27 +1,23 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
   Button,
-  Chip,
   cn,
   Code,
   Combobox,
+  EmptyLine,
   FieldDivider,
   handleKeyboardActivation,
   Input,
   Label,
   OverflowText,
   type PanelResizerKey,
-  Spinner,
-  stepPanelSize,
-  Tooltip,
 } from '@sim/emcn'
-import { ArrowUpRight, ChevronDown, Key, X } from '@sim/emcn/icons'
+import { ChevronDown, Key, X } from '@sim/emcn/icons'
 import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
 import { ReactFlowProvider } from '@xyflow/react'
 import { EmptyState } from '@/components/empty-state/empty-state'
-import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { extractReferencePrefixes } from '@/lib/workflows/sanitization/references'
 import {
   buildCanonicalIndexForSurface,
@@ -36,14 +32,20 @@ import {
   ConnectionsSection,
   SubBlock,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components'
+import {
+  getSubflowConfigLabel,
+  getSubflowTypeOptions,
+  PARALLEL_BATCH_SIZE_HINT,
+  SUBFLOW_ITERATIONS_HINT,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/subflow-editor/subflow-fields'
+import { useConnectionsResize } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/hooks'
+import { ChildWorkflowPreview } from '@/app/workspace/[workspaceId]/w/components/preview/components/child-workflow-preview'
 import { PreviewContextMenu } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-context-menu'
-import { PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow'
 import { PreviewScope } from '@/app/workspace/[workspaceId]/w/components/preview/preview-scope'
 import { getBlock } from '@/blocks'
 import { BlockTile } from '@/blocks/block-tile'
-import type { BlockConfig, SubBlockConfig, SubBlockType } from '@/blocks/types'
+import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 import { normalizeName } from '@/executor/constants'
-import { useWorkflowState } from '@/hooks/queries/workflows'
 import { useContextMenu } from '@/hooks/use-context-menu'
 import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
 import type { BlockState, Loop, Parallel } from '@/stores/workflows/workflow/types'
@@ -150,7 +152,7 @@ interface ResolvedVariablesSectionProps {
   /** Whether the connections are at minimum height (collapsed) */
   isAtMinHeight: boolean
   /** Handler for resize mouse down */
-  onResizeMouseDown: (e: React.MouseEvent) => void
+  onResizePointerDown: (e: React.PointerEvent<HTMLElement>) => void
   /** Handler for an arrow or Home/End key on the focused resize handle */
   onResizeStep: (key: PanelResizerKey) => void
   /** Handler for toggling collapsed state */
@@ -167,7 +169,7 @@ function ResolvedVariablesSection({
   height,
   isResizing,
   isAtMinHeight,
-  onResizeMouseDown,
+  onResizePointerDown,
   onResizeStep,
   onToggleCollapsed,
 }: ResolvedVariablesSectionProps) {
@@ -187,7 +189,7 @@ function ResolvedVariablesSection({
       height={height}
       isResizing={isResizing}
       isAtMinHeight={isAtMinHeight}
-      onResizeMouseDown={onResizeMouseDown}
+      onResizePointerDown={onResizePointerDown}
       onResizeStep={onResizeStep}
       onToggleCollapsed={onToggleCollapsed}
     >
@@ -289,26 +291,6 @@ function ResolvedVariablesSection({
   )
 }
 
-/**
- * Configuration for subflow types (loop and parallel) - matches use-subflow-editor.ts
- */
-const SUBFLOW_CONFIG = {
-  loop: {
-    typeLabels: {
-      for: 'For loop',
-      forEach: 'For each',
-      while: 'While loop',
-      doWhile: 'Do while loop',
-    },
-  },
-  parallel: {
-    typeLabels: {
-      count: 'Parallel count',
-      collection: 'Parallel each',
-    },
-  },
-} as const
-
 interface SubflowConfigDisplayProps {
   block: BlockState
   loop?: Loop
@@ -321,30 +303,25 @@ interface SubflowConfigDisplayProps {
  */
 function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayProps) {
   const isLoop = block.type === 'loop'
-  const config = isLoop ? SUBFLOW_CONFIG.loop : SUBFLOW_CONFIG.parallel
 
   const currentType = isLoop
-    ? loop?.loopType || (block.data?.loopType as string) || 'for'
-    : parallel?.parallelType || (block.data?.parallelType as string) || 'count'
-
-  const typeOptions = Object.entries(config.typeLabels).map(([value, label]) => ({
-    value,
-    label,
-  }))
+    ? loop?.loopType || block.data?.loopType || 'for'
+    : parallel?.parallelType || block.data?.parallelType || 'count'
 
   const isCountMode = currentType === 'for' || currentType === 'count'
   const isConditionMode = currentType === 'while' || currentType === 'doWhile'
 
   const iterations = isLoop
-    ? (loop?.iterations ?? (block.data?.count as number) ?? 5)
-    : (parallel?.count ?? (block.data?.count as number) ?? 1)
+    ? (loop?.iterations ?? block.data?.count ?? 5)
+    : (parallel?.count ?? block.data?.count ?? 1)
+  const batchSize = parallel?.batchSize ?? block.data?.batchSize ?? 20
 
   const getEditorValue = (): string => {
     if (isConditionMode && isLoop) {
       if (currentType === 'while') {
-        return loop?.whileCondition || (block.data?.whileCondition as string) || ''
+        return loop?.whileCondition || block.data?.whileCondition || ''
       }
-      return loop?.doWhileCondition || (block.data?.doWhileCondition as string) || ''
+      return loop?.doWhileCondition || block.data?.doWhileCondition || ''
     }
 
     if (isLoop) {
@@ -358,23 +335,12 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
 
   const editorValue = getEditorValue()
 
-  const getConfigLabel = (): string => {
-    if (isCountMode) {
-      return `${isLoop ? 'Loop' : 'Parallel'} iterations`
-    }
-    if (isConditionMode) {
-      return 'While condition'
-    }
-    return `${isLoop ? 'Collection' : 'Parallel'} items`
-  }
-
   return (
     <div className='flex-1 overflow-x-hidden overflow-y-auto pt-2 pb-2'>
-      {/* Type Selection - matches SubflowEditor */}
       <div>
         <Label className='mb-2 block pl-0.5'>{isLoop ? 'Loop type' : 'Parallel type'}</Label>
         <Combobox
-          options={typeOptions}
+          options={getSubflowTypeOptions(block.type)}
           value={currentType}
           onChange={() => {}}
           disabled
@@ -382,21 +348,24 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
         />
       </div>
 
-      {/* Dashed Line Separator - matches SubflowEditor */}
       <FieldDivider className='pb-2.5' />
 
-      {/* Configuration - matches SubflowEditor */}
       <div>
-        <Label className='mb-2 block pl-0.5'>{getConfigLabel()}</Label>
+        <Label className='mb-2 block pl-0.5'>
+          {getSubflowConfigLabel(block.type, currentType)}
+        </Label>
 
         {isCountMode ? (
-          <Input
-            type='text'
-            value={iterations.toString()}
-            onChange={() => {}}
-            disabled
-            className='mb-1'
-          />
+          <>
+            <Input
+              type='text'
+              value={iterations.toString()}
+              onChange={() => {}}
+              disabled
+              className='mb-1'
+            />
+            <div className='text-caption text-[var(--text-muted)]'>{SUBFLOW_ITERATIONS_HINT}</div>
+          </>
         ) : (
           <div className='relative'>
             <Code.Container>
@@ -404,10 +373,7 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
                 <Code.Placeholder gutterWidth={0} show={editorValue.length === 0}>
                   {isConditionMode ? '<counter.value> < 10' : "['item1', 'item2', 'item3']"}
                 </Code.Placeholder>
-                <div
-                  className='min-h-6 px-3 py-2 font-mono text-control break-all whitespace-pre-wrap text-[var(--text-muted)]'
-                  style={{ pointerEvents: 'none' }}
-                >
+                <div className='pointer-events-none min-h-6 px-3 py-2 font-mono text-control break-all whitespace-pre-wrap text-[var(--text-muted)]'>
                   {editorValue || (
                     <span className='text-[var(--text-muted)]'>
                       {isConditionMode ? '<counter.value> < 10' : "['item1', 'item2', 'item3']"}
@@ -419,6 +385,20 @@ function SubflowConfigDisplay({ block, loop, parallel }: SubflowConfigDisplayPro
           </div>
         )}
       </div>
+
+      {!isLoop && (
+        <div className='mt-4'>
+          <Label className='mb-2 block pl-0.5'>Parallel batch size</Label>
+          <Input
+            type='text'
+            value={batchSize.toString()}
+            onChange={() => {}}
+            disabled
+            className='mb-1'
+          />
+          <div className='text-caption text-[var(--text-muted)]'>{PARALLEL_BATCH_SIZE_HINT}</div>
+        </div>
+      )}
     </div>
   )
 }
@@ -442,7 +422,7 @@ interface PreviewEditorProps {
   onClose?: () => void
 }
 
-const { MIN: MIN_CONNECTIONS_HEIGHT, MAX: MAX_CONNECTIONS_HEIGHT } = EDITOR_CONNECTIONS_HEIGHT
+const { MIN: MIN_CONNECTIONS_HEIGHT } = EDITOR_CONNECTIONS_HEIGHT
 /** The preview opens its Connections section a little shorter than the live editor's. */
 const DEFAULT_CONNECTIONS_HEIGHT = 150
 
@@ -478,21 +458,12 @@ function PreviewEditorContent({
     return workflowIdValue as string | null
   }, [isWorkflowBlock, subBlockValues?.workflowId])
 
-  const { data: childWorkflowState, isLoading: isLoadingChildWorkflow } = useWorkflowState(
-    childWorkflowId ?? undefined
-  )
-  const isMissingChildWorkflow =
-    Boolean(childWorkflowId) && !isLoadingChildWorkflow && !childWorkflowState
-
-  const handleExpandChildWorkflow = useCallback(() => {
-    if (!childWorkflowId || !workspaceId) return
-    window.open(`/workspace/${workspaceId}/w/${childWorkflowId}`, '_blank', 'noopener,noreferrer')
-  }, [childWorkflowId, workspaceId])
-
   const [connectionsHeight, setConnectionsHeight] = useState(DEFAULT_CONNECTIONS_HEIGHT)
-  const [isResizing, setIsResizing] = useState(false)
-  const startYRef = useRef<number>(0)
-  const startHeightRef = useRef<number>(0)
+  const {
+    handlePointerDown: handleConnectionsResizePointerDown,
+    handleStep: handleConnectionsResizeStep,
+    isResizing,
+  } = useConnectionsResize(connectionsHeight, setConnectionsHeight)
 
   const {
     isOpen: isContextMenuOpen,
@@ -534,57 +505,11 @@ function PreviewEditorContent({
     if (contextMenuContent) void copyWithToast(contextMenuContent, 'value')
   }, [contextMenuContent])
 
-  const handleConnectionsResizeMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      setIsResizing(true)
-      startYRef.current = e.clientY
-      startHeightRef.current = connectionsHeight
-    },
-    [connectionsHeight]
-  )
-
-  const handleConnectionsResizeStep = useCallback((key: PanelResizerKey) => {
-    setConnectionsHeight((height) =>
-      stepPanelSize(key, height, {
-        min: MIN_CONNECTIONS_HEIGHT,
-        max: MAX_CONNECTIONS_HEIGHT,
-        grows: 'up',
-      })
-    )
-  }, [])
-
   const toggleConnectionsCollapsed = useCallback(() => {
     setConnectionsHeight((prev) =>
       prev <= MIN_CONNECTIONS_HEIGHT ? DEFAULT_CONNECTIONS_HEIGHT : MIN_CONNECTIONS_HEIGHT
     )
   }, [])
-
-  useEffect(() => {
-    if (!isResizing) return
-
-    const handleMouseMove = (e: MouseEvent) => {
-      const deltaY = startYRef.current - e.clientY
-      let newHeight = startHeightRef.current + deltaY
-      newHeight = Math.max(MIN_CONNECTIONS_HEIGHT, Math.min(MAX_CONNECTIONS_HEIGHT, newHeight))
-      setConnectionsHeight(newHeight)
-    }
-
-    const handleMouseUp = () => {
-      setIsResizing(false)
-    }
-
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
-    document.body.style.cursor = 'ns-resize'
-    document.body.style.userSelect = 'none'
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
-    }
-  }, [isResizing])
 
   const isConnectionsAtMinHeight = connectionsHeight <= MIN_CONNECTIONS_HEIGHT + 5
 
@@ -697,14 +622,9 @@ function PreviewEditorContent({
     (block.advancedMode ?? false) ||
     hasAdvancedValues(blockConfig.subBlocks, rawValues, canonicalIndex)
 
-  const isPureTriggerBlock = blockConfig.triggers?.enabled && blockConfig.category === 'triggers'
-
   const visibleSubBlocks = blockConfig.subBlocks.filter((subBlock) => {
     if (subBlock.hidden || subBlock.hideFromPreview) return false
 
-    if (subBlock.type === ('trigger-config' as SubBlockType)) {
-      return effectiveTrigger || isPureTriggerBlock
-    }
     if ((subBlock.mode === 'trigger' || subBlock.mode === 'trigger-advanced') && !effectiveTrigger)
       return false
     if (effectiveTrigger && subBlock.mode !== 'trigger' && subBlock.mode !== 'trigger-advanced')
@@ -754,56 +674,9 @@ function PreviewEditorContent({
         {/* Main content sections */}
         <div className='flex flex-1 flex-col overflow-hidden'>
           <div className='flex-1 overflow-x-hidden overflow-y-auto'>
-            {/* Workflow Preview - only for workflow blocks with a selected child workflow */}
             {isWorkflowBlock && childWorkflowId && (
               <div className='px-2 pt-3'>
-                <div className='subblock-content flex flex-col gap-2'>
-                  <Label className='pl-0.5'>Workflow preview</Label>
-                  <div className='relative h-[160px] overflow-hidden rounded-sm border border-[var(--border)]'>
-                    {isLoadingChildWorkflow ? (
-                      <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                        <Spinner />
-                      </div>
-                    ) : childWorkflowState ? (
-                      <>
-                        <div className='size-full [&_*]:cursor-grab! [&_*:active]:cursor-grabbing! [&_.react-flow__handle]:hidden!'>
-                          <PreviewWorkflow
-                            workflowState={childWorkflowState}
-                            height={160}
-                            width='100%'
-                            defaultZoom={0.6}
-                            fitPadding={0.15}
-                            cursorStyle='grab'
-                          />
-                        </div>
-                        <Tooltip.Root>
-                          <Tooltip.Trigger asChild>
-                            <Chip
-                              aria-label='Open in new tab'
-                              type='button'
-                              variant='border-shadow'
-                              size='sm'
-                              iconOnly
-                              onClick={handleExpandChildWorkflow}
-                              className='absolute right-1.5 bottom-1.5 z-10'
-                              leftIcon={ArrowUpRight}
-                            />
-                          </Tooltip.Trigger>
-                          <Tooltip.Content>Open in new tab</Tooltip.Content>
-                        </Tooltip.Root>
-                      </>
-                    ) : (
-                      <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                        <span className='text-control text-[var(--text-muted)]'>
-                          {isMissingChildWorkflow
-                            ? DELETED_WORKFLOW_LABEL
-                            : "Couldn't load preview"}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <FieldDivider subblockMarker />
+                <ChildWorkflowPreview workspaceId={workspaceId} workflowId={childWorkflowId} />
               </div>
             )}
 
@@ -841,11 +714,7 @@ function PreviewEditorContent({
                   ))}
                 </div>
               ) : (
-                <div className='py-4 text-center'>
-                  <p className='text-control text-[var(--text-muted)]'>
-                    This block has no settings
-                  </p>
-                </div>
+                <EmptyLine className='pl-0.5'>This block has no settings</EmptyLine>
               )}
             </div>
           </div>
@@ -860,7 +729,7 @@ function PreviewEditorContent({
             height={connectionsHeight}
             isResizing={isResizing}
             isAtMinHeight={isConnectionsAtMinHeight}
-            onResizeMouseDown={handleConnectionsResizeMouseDown}
+            onResizePointerDown={handleConnectionsResizePointerDown}
             onResizeStep={handleConnectionsResizeStep}
             onToggleCollapsed={toggleConnectionsCollapsed}
           />

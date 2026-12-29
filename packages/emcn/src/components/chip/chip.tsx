@@ -102,7 +102,7 @@ const chipVariants = cva(
       iconOnly: { true: 'justify-center gap-0 px-0', false: '' },
       edge: { none: '', start: '' },
       /**
-       * A destructive action outside a dialog footer: quiet at rest, the error tint and ink on
+       * A destructive action that is not a dialog's confirm: quiet at rest, the error tint and ink on
        * hover. Applied last (below), so it wins over every variant's own hover.
        */
       destructiveHover: { true: '', false: '' },

@@ -1,7 +1,8 @@
 'use client'
 
 import type { RefObject } from 'react'
-import { DropdownMenuItem, PositionedMenu } from '@sim/emcn'
+import { PositionedMenu } from '@sim/emcn'
+import { Duplicate } from '@sim/emcn/icons'
 import { createPortal } from 'react-dom'
 
 interface PreviewContextMenuProps {
@@ -26,9 +27,13 @@ export function PreviewContextMenu({
   if (typeof document === 'undefined') return null
 
   return createPortal(
-    <PositionedMenu open={isOpen} position={position} onClose={onClose} ref={menuRef}>
-      <DropdownMenuItem onSelect={onCopy}>Copy</DropdownMenuItem>
-    </PositionedMenu>,
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      ref={menuRef}
+      actions={() => [{ label: 'Copy', icon: Duplicate, onSelect: onCopy }]}
+    />,
     document.body
   )
 }

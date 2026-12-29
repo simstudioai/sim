@@ -57,7 +57,7 @@ export const DiffControls = memo(function DiffControls() {
       </Chip>
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
-          <Chip variant='border-shadow' onClick={handleAccept}>
+          <Chip variant='primary' onClick={handleAccept}>
             Accept
           </Chip>
         </Tooltip.Trigger>

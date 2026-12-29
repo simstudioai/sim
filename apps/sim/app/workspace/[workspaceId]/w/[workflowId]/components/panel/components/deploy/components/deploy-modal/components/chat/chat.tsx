@@ -26,6 +26,14 @@ import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { validateAllowlistEntry } from '@/lib/messaging/email/validation'
 import { formatInternalOutputSelector } from '@/lib/workflows/streaming/output-selector'
 import { OutputSelect } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/chat/components/output-select/output-select'
+import { useIdentifierValidation } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/chat/hooks'
+import {
+  getPasswordPlaceholder,
+  hasExistingPassword,
+  isPasswordRequired,
+  isWhitespaceOnlyPassword,
+  shouldConfirmPasswordChange,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/components/deploy-modal/components/chat/utils'
 import {
   type AuthType,
   type ChatFormData,
@@ -36,14 +44,6 @@ import {
 } from '@/hooks/queries/chats'
 import type { ChatDetail } from '@/hooks/queries/deployments'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
-import { useIdentifierValidation } from './hooks'
-import {
-  getPasswordPlaceholder,
-  hasExistingPassword,
-  isPasswordRequired,
-  isWhitespaceOnlyPassword,
-  shouldConfirmPasswordChange,
-} from './utils'
 
 const logger = createLogger('ChatDeploy')
 

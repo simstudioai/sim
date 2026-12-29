@@ -53,6 +53,10 @@ function getExecutionPulseMotion(length: number) {
 interface WorkflowEdgeData extends Record<string, unknown> {
   isSelected?: boolean
   onDelete?: (edgeId: string) => void
+  /** Stacks the delete control above a target container that would otherwise cover it. */
+  labelZIndex?: number
+  /** The source handle, for edges whose `sourceHandleId` prop is not set. */
+  sourceHandle?: string | null
 }
 
 export type WorkflowEdge = Edge<WorkflowEdgeData>
@@ -135,11 +139,9 @@ export function WorkflowEdgeView({
   }, [isHorizontal, sourceX, sourceY, targetX, targetY])
 
   const isSelected = data?.isSelected ?? false
-  const labelZIndex =
-    (data as { labelZIndex?: number } | undefined)?.labelZIndex ?? DEFAULT_EDGE_LABEL_Z_INDEX
-
-  const dataSourceHandle = (data as { sourceHandle?: string } | undefined)?.sourceHandle
-  const isErrorEdge = (sourceHandleId ?? dataSourceHandle) === 'error'
+  const onDelete = data?.onDelete
+  const labelZIndex = data?.labelZIndex ?? DEFAULT_EDGE_LABEL_Z_INDEX
+  const isErrorEdge = (sourceHandleId ?? data?.sourceHandle) === 'error'
   const hasRunStatus = runStatus === 'success' || runStatus === 'error'
   const isTraversing = isWorkflowRunning && hasRunStatus && isTargetActive && !diffStatus
   /*
@@ -273,7 +275,7 @@ export function WorkflowEdgeView({
         )}
       </g>
 
-      {isSelected && (
+      {isSelected && onDelete && (
         <EdgeLabelRenderer>
           <button
             aria-label='Delete connection'
@@ -289,9 +291,7 @@ export function WorkflowEdgeView({
               e.preventDefault()
               e.stopPropagation()
 
-              if (data?.onDelete) {
-                data.onDelete(id)
-              }
+              onDelete(id)
             }}
           >
             <X className='size-4 text-[var(--text-error)] transition-colors group-hover:text-[color-mix(in_srgb,var(--text-error)_80%,transparent)]' />

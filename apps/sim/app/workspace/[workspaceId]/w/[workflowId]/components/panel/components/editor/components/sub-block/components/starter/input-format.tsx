@@ -700,7 +700,7 @@ function FieldFormat({
                           isReadOnly && 'opacity-40'
                         )}
                       >
-                        <span className='w-full whitespace-pre' style={{ minWidth: 'fit-content' }}>
+                        <span className='w-full min-w-fit whitespace-pre'>
                           {formatDisplayText(
                             field.description ?? '',
                             accessiblePrefixes

@@ -35,6 +35,7 @@ import {
   type WorkflowBorderCursorHandle,
   type WorkflowBorderPort,
 } from './border'
+import { ChildWorkflowDeployBadge } from './child-deploy-badge'
 import {
   getCursorBranchSourceHandleId,
   getCursorSourceHandleId,
@@ -829,30 +830,12 @@ export function WorkflowBlockView({
               childWorkflowId &&
               typeof childIsDeployed === 'boolean' &&
               (!childIsDeployed || childNeedsRedeploy) && (
-                <Tooltip.Root>
-                  <Tooltip.Trigger asChild>
-                    <Badge
-                      variant={!childIsDeployed ? 'red' : 'amber'}
-                      className={canAdmin ? 'cursor-pointer' : 'cursor-not-allowed'}
-                      dot
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onDeployChild?.()
-                      }}
-                    >
-                      {isDeploying ? 'Deploying…' : !childIsDeployed ? 'Not deployed' : 'Redeploy'}
-                    </Badge>
-                  </Tooltip.Trigger>
-                  <Tooltip.Content>
-                    <span className='text-sm'>
-                      {!canAdmin
-                        ? 'Admin permission required to deploy'
-                        : !childIsDeployed
-                          ? 'Click to deploy'
-                          : 'Click to redeploy'}
-                    </span>
-                  </Tooltip.Content>
-                </Tooltip.Root>
+                <ChildWorkflowDeployBadge
+                  isDeployed={childIsDeployed}
+                  isDeploying={Boolean(isDeploying)}
+                  canDeploy={Boolean(canAdmin && onDeployChild)}
+                  onDeploy={() => onDeployChild?.()}
+                />
               )}
             {type === 'schedule' && shouldShowScheduleBadge && scheduleIsDisabled && (
               <Tooltip.Root>
