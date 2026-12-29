@@ -999,6 +999,10 @@ async function run() {
         const [kept] = await sql`select email from "user" where id = ${userId}`
         assert.equal(kept.email, carolEmail)
         assert.equal((await sql`select id from session where user_id = ${userId}`).length, 1)
+        assert.equal(
+          (await sql`select id from oauth_token_family where user_id = ${userId}`).length,
+          1
+        )
 
         await request('/api/v2/workspaces', { token: bearer })
         await patch(token, `/Users/${carolId}`, [{ op: 'replace', path: 'active', value: false }])
