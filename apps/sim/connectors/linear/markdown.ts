@@ -4,8 +4,11 @@
  */
 const IMAGE = /!\[(?:(?!\]\().)*\]\(.*?\)|(!\[.*)/g
 
-/** A link, capturing its text, or else one whose URL never closes, kept as {@link IMAGE} does. */
-const LINK = /\[([^[\]]*)\]\(.*?\)|(\[[^[\]]*\]\(.*)/g
+/**
+ * An escaped character, a link's text, or a link whose URL never closes, kept as {@link IMAGE} does.
+ * Escapes come first so `\[` neither opens a link nor ends the text of one.
+ */
+const LINK = /(\\[\s\S])|\[((?:\\[\s\S]|[^[\]\\])*)\]\(.*?\)|(\[(?:\\[\s\S]|[^[\]\\])*\]\(.*)/g
 
 /**
  * Strips Markdown formatting to produce plain text.
@@ -13,7 +16,7 @@ const LINK = /\[([^[\]]*)\]\(.*?\)|(\[[^[\]]*\]\(.*)/g
 export function markdownToPlainText(md: string): string {
   let text = md
     .replace(IMAGE, '$1')
-    .replace(LINK, '$1$2')
+    .replace(LINK, '$1$2$3')
     .replace(/#{1,6}\s+/g, '') // headings
     .replace(/(\*\*|__)(.*?)\1/g, '$2') // bold
     .replace(/(\*|_)(.*?)\1/g, '$2') // italic

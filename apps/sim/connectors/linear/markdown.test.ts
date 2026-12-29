@@ -8,12 +8,19 @@ describe('markdownToPlainText', () => {
     ['image openers without a label end', '!['],
     ['link openers without a label end', '['],
     ['link openers that never close', '[]('],
+    ['escaped brackets', '\\['],
     ['blank lines', '\n'],
   ])('reads %s in linear time', (_name, unit) => {
     expectLinearGrowth((n) => {
       const text = `${unit.repeat(n)}x`
       return () => markdownToPlainText(text)
     }, 100)
+  })
+
+  it('keeps escaped brackets in a link label', () => {
+    expect(markdownToPlainText('[Use \\[ to \\[search\\]](https://example.com) now')).toBe(
+      'Use \\[ to \\[search\\] now'
+    )
   })
 
   it('keeps the text around an unclosed image or link', () => {

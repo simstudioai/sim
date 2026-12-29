@@ -22,6 +22,12 @@ describe('htmlPageToPlainText', () => {
     expect(htmlPageToPlainText(html)).toBe('One two')
   })
 
+  it('keeps the text between a stylesheet that mentions a script and a real one', () => {
+    const html =
+      '<style>a::after { content: "<script>" }</style>Intro <script>x("<style>")</script>Details<style>b {}</style>'
+    expect(htmlPageToPlainText(html)).toBe('Intro Details')
+  })
+
   it('reads elements whose attributes hold angle brackets', () => {
     const html =
       '<main title="a<b"><script data-x="{<p}">code</script>Body</main><footer>F</footer>'

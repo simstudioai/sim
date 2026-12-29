@@ -1,15 +1,37 @@
 import { htmlToPlainText } from '@/connectors/utils'
 
 /**
- * In each pattern below, an opener that never closes takes the rest of the page, captured so it is
- * kept. That keeps a run of unclosed openers linear: each would otherwise scan the page for a closer.
+ * Here and in {@link MAIN_REGIONS}, an opener that never closes takes the rest of the page. That
+ * keeps a run of unclosed openers linear: each would otherwise scan the page for a closer.
  */
 const HTML_COMMENT = /<!--[\s\S]*?-->|(<!--[\s\S]*)/g
 
 /** Elements whose *text content* is markup/data, never prose. */
-const NON_CONTENT_ELEMENTS = ['script', 'style', 'noscript', 'template', 'svg', 'head'].map(
-  (tag) => new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?</${tag}>|(<${tag}\\b[\\s\\S]*)`, 'gi')
-)
+const NON_CONTENT_OPENER = /<(script|style|noscript|template|svg|head)\b/gi
+
+/**
+ * Drops each non-content element in page order, so a `<script>` written inside a stylesheet goes with
+ * the stylesheet. Once one tag has no closer ahead, no later one has either, so it is not looked for
+ * again.
+ */
+function dropNonContent(html: string): string {
+  const unclosed = new Set<string>()
+  let kept = ''
+  let end = 0
+  for (const { 1: name, index } of html.matchAll(NON_CONTENT_OPENER)) {
+    const tag = name.toLowerCase()
+    if (index < end || unclosed.has(tag)) continue
+    const element = new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?</${tag}>`, 'iy')
+    element.lastIndex = index
+    if (!element.test(html)) {
+      unclosed.add(tag)
+      continue
+    }
+    kept += `${html.slice(end, index)} `
+    end = element.lastIndex
+  }
+  return kept + html.slice(end)
+}
 
 /** `<main>` / `<article>` body, the prose region of a rendered docs page. */
 const MAIN_REGIONS = ['main', 'article'].map(
@@ -38,9 +60,8 @@ function mainRegion(html: string): string | undefined {
  * is preferred over the full document to shed chrome (nav, sidebar, footer).
  */
 export function htmlPageToPlainText(html: string): string {
-  const stripped = [HTML_COMMENT, ...NON_CONTENT_ELEMENTS].reduce(
-    (page, pattern) => page.replace(pattern, (_, unclosed?: string) => unclosed ?? ' '),
-    html
+  const stripped = dropNonContent(
+    html.replace(HTML_COMMENT, (_, unclosed?: string) => unclosed ?? ' ')
   )
   const text = htmlToPlainText(mainRegion(stripped) ?? stripped)
 
