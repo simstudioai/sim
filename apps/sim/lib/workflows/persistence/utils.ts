@@ -22,6 +22,7 @@ import type { DbOrTx, NormalizedWorkflowData } from '@sim/workflow-persistence/t
 import type { BlockState, Loop, Parallel, WorkflowState } from '@sim/workflow-types/workflow'
 import {
   collectErrorSourceBlockIds,
+  detachParentCycles,
   normalizeWorkflowEdgeHandles,
 } from '@sim/workflow-types/workflow'
 import type { Edge } from '@xyflow/react'
@@ -287,8 +288,8 @@ export async function materializeDeploymentState(
   const deployedState: DeployedWorkflowData = {
     blocks,
     edges,
-    loops: state.loops || {},
-    parallels: state.parallels || {},
+    loops: withHeldNodes(state.loops, blocks),
+    parallels: withHeldNodes(state.parallels, blocks),
     variables: state.variables || {},
     variablesSnapshotted: state.variables != null,
     isFromNormalizedTables: false,
@@ -496,6 +497,11 @@ const applyBlockMigrations = createMigrationPipeline([
   (ctx) => {
     const { blocks, migrated } = backfillCanonicalModes(ctx.blocks)
     return { ...ctx, blocks, migrated: ctx.migrated || migrated }
+  },
+
+  (ctx) => {
+    const { blocks, detachedIds } = detachParentCycles(ctx.blocks)
+    return { ...ctx, blocks, migrated: ctx.migrated || detachedIds.length > 0 }
   },
 ])
 
@@ -716,6 +722,26 @@ export async function fromRawNormalized(
   )
 }
 
+/**
+ * `containers` listing only the blocks they still hold. Blocks own the relation through `parentId`;
+ * the stored list is a copy the block migrations do not rewrite, so it can name a block they moved
+ * out.
+ */
+function withHeldNodes<C extends { nodes: string[] }>(
+  containers: Record<string, C> | undefined,
+  blocks: Record<string, BlockState>
+): Record<string, C> {
+  return Object.fromEntries(
+    Object.entries(containers ?? {}).map(([id, container]) => [
+      id,
+      {
+        ...container,
+        nodes: (container.nodes ?? []).filter((nodeId) => blocks[nodeId]?.data?.parentId === id),
+      },
+    ])
+  )
+}
+
 async function migrateRawNormalized(
   workflowId: string,
   raw: RawNormalizedWorkflow,
@@ -737,18 +763,18 @@ async function migrateRawNormalized(
     })
   }
 
-  const patchedLoops: Record<string, Loop> = { ...raw.loops }
-  const patchedParallels: Record<string, Parallel> = { ...raw.parallels }
+  const patchedLoops: Record<string, Loop> = withHeldNodes(raw.loops, finalBlocks)
+  const patchedParallels: Record<string, Parallel> = withHeldNodes(raw.parallels, finalBlocks)
 
   for (const id of Object.keys(raw.loops)) {
     if (finalBlocks[id]) {
-      patchedLoops[id] = { ...raw.loops[id], enabled: finalBlocks[id].enabled ?? true }
+      patchedLoops[id] = { ...patchedLoops[id], enabled: finalBlocks[id].enabled ?? true }
     }
   }
   for (const id of Object.keys(raw.parallels)) {
     if (finalBlocks[id]) {
       patchedParallels[id] = {
-        ...raw.parallels[id],
+        ...patchedParallels[id],
         enabled: finalBlocks[id].enabled ?? true,
       }
     }

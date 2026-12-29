@@ -56,6 +56,7 @@ function createRoomManager(socketId: string, role: string): IRoomManager {
     getRoomUsers: vi.fn().mockResolvedValue([{ socketId, userId: `user-${socketId}`, role }]),
     updateUserActivity: vi.fn().mockResolvedValue(undefined),
     updateRoomLastModified: vi.fn().mockResolvedValue(undefined),
+    emitToRoom: vi.fn(),
   } as unknown as IRoomManager
 }
 
@@ -72,11 +73,12 @@ function committedPositionUpdate() {
 
 function setup(id: string, role: string) {
   const { socket, handlers, toEmit } = createSocket(id)
+  const roomManager = createRoomManager(id, role)
   setupOperationsHandlers(
     socket as unknown as Parameters<typeof setupOperationsHandlers>[0],
-    createRoomManager(id, role)
+    roomManager
   )
-  return { socket, handlers, toEmit }
+  return { socket, handlers, toEmit, roomManager }
 }
 
 describe('workflow operation ACL', () => {
@@ -137,6 +139,26 @@ describe('workflow operation ACL', () => {
         WORKFLOW_ID,
         expect.objectContaining({ operation: 'update-position' })
       )
+    })
+
+    it('tells the room to reload when a batch parent update is refused', async () => {
+      mockPersist.mockResolvedValue({ reconcile: true })
+      const { handlers, toEmit, roomManager } = setup('sock-write-2', 'write')
+
+      await handlers['workflow-operation']({
+        operationId: 'op-2',
+        operation: 'batch-update-parent',
+        target: 'blocks',
+        timestamp: Date.now(),
+        payload: { updates: [{ id: BLOCK_ID, parentId: 'loop-1', position: { x: 0, y: 0 } }] },
+      })
+
+      expect(roomManager.emitToRoom).toHaveBeenCalledWith(
+        { type: 'workflow', id: WORKFLOW_ID },
+        'workflow-updated',
+        expect.objectContaining({ workflowId: WORKFLOW_ID })
+      )
+      expect(toEmit).not.toHaveBeenCalledWith('workflow-operation', expect.anything())
     })
   })
 })

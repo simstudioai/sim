@@ -59,6 +59,7 @@ export class DAGBuilder {
     }
 
     this.initializeConfigs(workflow, dag)
+    this.assertNoSubflowInsideItself(dag)
 
     const reachableBlocks = this.pathConstructor.execute(workflow, triggerBlockId, includeAllBlocks)
 
@@ -128,6 +129,29 @@ export class DAGBuilder {
         })
       }
     }
+  }
+
+  /**
+   * Refuses loops and parallels that contain each other: expansion and scope resets recurse through
+   * `nodes`, which has no end in such a graph.
+   */
+  private assertNoSubflowInsideItself(dag: DAG): void {
+    const finished = new Set<string>()
+    const enclosing = new Set<string>()
+    const visit = (id: string) => {
+      if (enclosing.has(id)) {
+        throw new Error(`Loop or parallel "${id}" is placed inside itself. Move it out and retry.`)
+      }
+      if (finished.has(id)) return
+      enclosing.add(id)
+      for (const nodes of [dag.loopConfigs.get(id)?.nodes, dag.parallelConfigs.get(id)?.nodes]) {
+        nodes?.forEach(visit)
+      }
+      enclosing.delete(id)
+      finished.add(id)
+    }
+    for (const id of dag.loopConfigs.keys()) visit(id)
+    for (const id of dag.parallelConfigs.keys()) visit(id)
   }
 
   /**
