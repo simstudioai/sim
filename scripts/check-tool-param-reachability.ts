@@ -47,10 +47,11 @@
  * reachable, so a parameter needing an exemption is one no caller can supply —
  * exactly what this audit exists to reject.
  *
- * Three registry rules ride along: a hosted tool may not report its own `cost`
- * output, a fixed-verb external tool may not declare a `method` param that
- * the transport would send as the HTTP verb, and a tool that takes a saved
- * credential must declare the provider it binds.
+ * Four registry rules ride along: a hosted tool may not report its own `cost`
+ * output, any other tool that declares one must mark it for billing, a fixed-verb
+ * external tool may not declare a `method` param that the transport would send
+ * as the HTTP verb, and a tool that takes a saved credential must declare the
+ * provider it binds.
  *
  * Usage:
  *   bun run scripts/check-tool-param-reachability.ts
@@ -117,13 +118,31 @@ interface Finding {
  * runs only when the registry actually used Sim's key on a successful call. A
  * BYOK call leaves it absent and so is not billed. A hosted tool that also
  * reported its own cost there would break that reading: its self-reported
- * number would bill as Sim's spend on a BYOK call or a caller-keyed call. Tools
- * without `hosting` may report cost freely; the meter never looks at them.
+ * number would bill as Sim's spend on a BYOK call or a caller-keyed call. A tool
+ * without `hosting` marks its cost for billing instead: {@link findCostsNobodyBills}.
  */
 function findHostedToolsReportingCost(): string[] {
   return Object.entries(tools as Record<string, ToolConfig>)
     .filter(
       ([, config]) => config.hosting && config.outputs && Object.hasOwn(config.outputs, 'cost')
+    )
+    .map(([toolId]) => toolId)
+    .sort()
+}
+
+/**
+ * A tool without `hosting` that declares an object `cost` output must set `callerBillsCost`.
+ *
+ * Its own handler spends Sim's money. A workflow run bills that through its execution ledger, but a
+ * direct call has none, so an unmarked tool runs free there. Provider fields named `cost` are
+ * strings or numbers, not the `{ total }` breakdown Sim's own handlers report. A tool that reports a
+ * cost without declaring it is not caught here.
+ */
+function findCostsNobodyBills(): string[] {
+  return Object.entries(tools as Record<string, ToolConfig>)
+    .filter(
+      ([, config]) =>
+        !config.hosting && !config.callerBillsCost && config.outputs?.cost?.type === 'object'
     )
     .map(([toolId]) => toolId)
     .sort()
@@ -230,6 +249,17 @@ function main(): void {
     for (const toolId of costReporters) {
       console.error(
         `  ${toolId} — declares hosting AND a 'cost' output; direct execution reads output.cost on a hosted tool as "Sim's key paid", so a self-reported cost would bill BYOK and caller-keyed calls`
+      )
+    }
+    process.exit(1)
+  }
+
+  const unbilledCosts = findCostsNobodyBills()
+  if (unbilledCosts.length > 0) {
+    console.error('Tool parameter reachability audit failed:\n')
+    for (const toolId of unbilledCosts) {
+      console.error(
+        `  ${toolId} — declares a 'cost' output but not callerBillsCost, so a direct API call to it runs unbilled`
       )
     }
     process.exit(1)

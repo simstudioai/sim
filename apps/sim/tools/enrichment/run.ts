@@ -26,6 +26,7 @@ export const enrichmentRunTool: InternalToolConfig<EnrichmentRunParams, Enrichme
   description: 'Run an enrichment (e.g. Work Email, Phone Number) and return its outputs',
   version: '1.0.0',
   effect: 'write',
+  callerBillsCost: true,
 
   params: {
     enrichmentId: {
