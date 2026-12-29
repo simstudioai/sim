@@ -16,6 +16,7 @@ const APP = 'https://sim.ai'
 interface FakeContents {
   setWindowOpenHandler: ReturnType<typeof vi.fn>
   on: ReturnType<typeof vi.fn>
+  downloadURL: ReturnType<typeof vi.fn>
   handler?: (details: { url: string; frameName: string }) => { action: string }
 }
 
@@ -25,6 +26,7 @@ function makeContents(): FakeContents {
       contents.handler = handler
     }),
     on: vi.fn(),
+    downloadURL: vi.fn(),
   }
   return contents
 }
@@ -218,6 +220,15 @@ describe('attachWindowOpenPolicy', () => {
     it('does not let an http page ride the MCP popup name in-app', () => {
       const { child, navigate } = openBlankChild('mcp-oauth-s1')
       expect(navigate('http://mcp.example/authorize')).toHaveBeenCalled()
+      expect(child.close).toHaveBeenCalled()
+    })
+
+    it('downloads an API URL assigned to a blank child from the window that opened it', () => {
+      const { child, contents, navigate, openAppWindow } = openBlankChild('')
+      const file = `${APP}/api/files/serve/key`
+      expect(navigate(file)).toHaveBeenCalled()
+      expect(contents.downloadURL).toHaveBeenCalledExactlyOnceWith(file)
+      expect(openAppWindow).not.toHaveBeenCalled()
       expect(child.close).toHaveBeenCalled()
     })
 

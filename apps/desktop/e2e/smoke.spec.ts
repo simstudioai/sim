@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { getErrorMessage } from '@sim/utils/errors'
 import { expect, type FixtureServer, serve, test } from './harness'
@@ -8,6 +9,7 @@ const PAGES: Record<string, string> = {
   '/home': `<!doctype html><html><head><title>Sim Fixture</title></head><body>
     <h1 id="app">fixture-app</h1>
     <button id="internal-blank" onclick="window.open('/workspace/two', '_blank')">internal</button>
+    <button id="api-blank" onclick="window.open('/api/files/fixture', '_blank')">api</button>
     <button id="external-blank" onclick="window.open('https://docs.sim.ai/x', '_blank')">external</button>
     <button id="mcp-popup" onclick="window.open('/mcp', 'mcp-oauth-fixture')">mcp</button>
     <button id="external-navigate" onclick="location.href='https://docs.sim.ai/navigation'">navigate</button>
@@ -83,6 +85,12 @@ test.describe('desktop shell smoke', () => {
         ?.split(';')
         .map((cookie) => cookie.trim())
         .includes('sim-e2e-session=shared')
+      if (url.pathname === '/api/files/fixture') {
+        response
+          .writeHead(sessionCookie ? 200 : 401, { 'Content-Type': 'image/svg+xml' })
+          .end('<svg xmlns="http://www.w3.org/2000/svg"/>')
+        return
+      }
       const body =
         url.pathname === '/mcp'
           ? sessionCookie
@@ -99,6 +107,35 @@ test.describe('desktop shell smoke', () => {
 
   test.afterAll(async () => {
     await fixture.close()
+  })
+
+  test('saves an API response opened in a new window instead of rendering it', async ({
+    desktop,
+  }) => {
+    const { app } = await desktop.launch({ origin: fixture.origin })
+    const window = await app.firstWindow()
+    await expect(window.locator('#app')).toHaveText('fixture-app')
+    await window.evaluate(() => {
+      document.cookie = 'sim-e2e-session=shared; path=/'
+    })
+    const savePath = join(desktop.tempDir('sim-api-download-'), 'fixture.svg')
+    await app.evaluate(({ BrowserWindow }, savePath) => {
+      const downloads: string[] = []
+      ;(globalThis as { __downloads?: string[] }).__downloads = downloads
+      BrowserWindow.getAllWindows()[0].webContents.session.on('will-download', (_event, item) => {
+        item.setSavePath(savePath)
+        item.once('done', (_done, state) => {
+          downloads.push(`${new URL(item.getURL()).pathname} ${state}`)
+        })
+      })
+    }, savePath)
+
+    await window.locator('#api-blank').click()
+
+    await expect
+      .poll(() => app.evaluate(() => (globalThis as { __downloads?: string[] }).__downloads))
+      .toEqual(['/api/files/fixture completed'])
+    expect(app.windows()).toHaveLength(1)
   })
 
   test('loads the configured origin top-level with one stock Chrome user agent on every request', async ({

@@ -25,6 +25,30 @@ describe('integration redirects', () => {
   })
 })
 
+describe('content security policy header', () => {
+  /**
+   * Next drops a route's own header when a rule here already set it, so a rule may cover only an
+   * API route that sets none.
+   */
+  it.each([
+    ['/api/workflows/w/executions/e/files/f', false],
+    ['/api/health', true],
+    ['/api/auth/webhook/stripe', true],
+    ['/api/healthy', false],
+    ['/privacy', true],
+    ['/apiary', true],
+  ])('%s: set by the config is %s', async (pathname, expected) => {
+    const { getPathMatch } = await import('next/dist/shared/lib/router/utils/path-match')
+    const rules = (await nextConfig.headers?.()) ?? []
+    const covered = rules.some(
+      (rule) =>
+        rule.headers.some(({ key }) => key.toLowerCase() === 'content-security-policy') &&
+        getPathMatch(rule.source)(pathname) !== false
+    )
+    expect(covered).toBe(expected)
+  })
+})
+
 describe('website not-found fallback', () => {
   /** The fallback rule as Next applies it: its own path matcher and its own `has` check. */
   async function fallsBackToWebsite(pathname: string, host = 'www.sim.ai') {
