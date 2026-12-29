@@ -101,11 +101,16 @@ function fieldSecretsOf(structured: unknown): Set<string> {
 /** A JSON text's strings, each marked when it is an object member's key. */
 const JSON_STRING = /"(?:[^"\\]|\\.)*"(\s*:)?/g
 
-/** How many object members `value` holds at any depth. */
-function memberCount(value: unknown): number {
-  if (Array.isArray(value)) return value.reduce((sum: number, item) => sum + memberCount(item), 0)
+/** How many object members `value` holds at any depth; throws past {@link MAX_SCAN_DEPTH}. */
+function memberCount(value: unknown, depth = 0): number {
+  checkScanDepth(depth)
+  if (Array.isArray(value))
+    return value.reduce((sum: number, item) => sum + memberCount(item, depth + 1), 0)
   if (!isPlainRecord(value)) return 0
-  return Object.values(value).reduce((sum: number, item) => sum + 1 + memberCount(item), 0)
+  return Object.values(value).reduce(
+    (sum: number, item) => sum + 1 + memberCount(item, depth + 1),
+    0
+  )
 }
 
 /**
