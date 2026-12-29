@@ -22,7 +22,6 @@ import {
 } from '@sim/emcn'
 import { Calendar, Plus, Users } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { formatCount } from '@sim/utils/formatting'
 import { EndDateField } from '@/components/access-grants/end-date-field'
 import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
@@ -405,27 +404,20 @@ function GrantForm({
         )
     } catch (error) {
       logger.error('Failed to add people to access grant', error)
-      setAddPeopleError(getErrorMessage(error, "Couldn't add people. Try again"))
+      setAddPeopleError(getUserFacingErrorMessage(error, "Couldn't add people. Try again"))
     }
   }
 
-  const handleChangeEndDate = async () => {
+  /** A saved grant's change returns its promise, so the dialog owns pending, close and error. */
+  const handleChangeEndDate = () => {
     if (!endDateFor) return
-    if (!grant) {
-      setStaged((previous) =>
-        previous.map((person) =>
-          person.userId === endDateFor.userId ? { ...person, endsAt: endDateFor.endsAt } : person
-        )
+    if (grant) return updateMember.mutateAsync({ organizationId, grantId: grant.id, ...endDateFor })
+    setStaged((previous) =>
+      previous.map((person) =>
+        person.userId === endDateFor.userId ? { ...person, endsAt: endDateFor.endsAt } : person
       )
-      setEndDateFor(null)
-      return
-    }
-    try {
-      await updateMember.mutateAsync({ organizationId, grantId: grant.id, ...endDateFor })
-      setEndDateFor(null)
-    } catch (error) {
-      logger.error('Failed to change access grant end date', error)
-    }
+    )
+    setEndDateFor(null)
   }
 
   /** Unsaved people leave at once; a saved grant's person is removed after a confirm. */
@@ -469,14 +461,7 @@ function GrantForm({
             saveDisabled: blocker !== null,
             saveTooltip: blocker ?? undefined,
           }),
-          ...(grant
-            ? [
-                deleteAction(() => setConfirmDelete(true), {
-                  label: deleteGrant.isPending ? 'Deleting…' : 'Delete',
-                  disabled: deleteGrant.isPending,
-                }),
-              ]
-            : []),
+          ...(grant ? [deleteAction(() => setConfirmDelete(true))] : []),
         ]}
       >
         <SettingsSection label='Details'>
@@ -730,16 +715,15 @@ function GrantForm({
               onChange={(endsAt) => setEndDateFor((current) => current && { ...current, endsAt })}
             />
           </ChipModalField>
-          <ChipModalError>
-            {endDateInvalid ? 'Pick today or a later date' : updateMember.error?.message}
-          </ChipModalError>
+          {endDateInvalid && <ChipModalError>Pick today or a later date</ChipModalError>}
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => setEndDateFor(null)}
           primaryAction={{
-            label: updateMember.isPending ? 'Saving…' : 'Save',
-            onClick: () => void handleChangeEndDate(),
-            disabled: updateMember.isPending || endDateInvalid,
+            label: 'Save',
+            pendingLabel: 'Saving…',
+            onClick: handleChangeEndDate,
+            disabled: endDateInvalid,
           }}
         />
       </ChipModal>

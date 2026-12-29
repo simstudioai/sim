@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChipCombobox, type ComboboxOption, FieldError } from '@sim/emcn'
+import { ChipCombobox, type ComboboxOption } from '@sim/emcn'
+import { SettingsField } from '@/components/settings/settings-field'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
@@ -86,19 +87,17 @@ export function AgentDefault({ config, providerIds, workspaceId, onChange }: Age
 
   return (
     <SettingsSection label='Agent default'>
-      <div className='flex flex-col gap-2'>
+      <SettingsField label='Model' error={error}>
         <ChipCombobox
           aria-label='Agent default'
           options={options}
           value={config.defaultAgentModel ?? PLATFORM_DEFAULT}
           onChange={(model) => onChange(model === PLATFORM_DEFAULT ? null : model)}
           searchable
-          error={error}
           onOpenChange={setOpen}
           className='w-full'
         />
-        {error && <FieldError>{error}</FieldError>}
-      </div>
+      </SettingsField>
     </SettingsSection>
   )
 }

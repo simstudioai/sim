@@ -305,7 +305,7 @@ export function Teammates() {
                           (update) => update.userId === teammate.userId
                         )
                       }
-                      onChange={(role) => handleRoleChange(teammate, role as WorkspacePermission)}
+                      onChange={(role) => handleRoleChange(teammate, role)}
                       aria-label={`Role of ${teammate.email}`}
                     />
                   }

@@ -167,7 +167,6 @@ export function UsageCredits({
       </div>
       <ChartFrame
         height={CHART_HEIGHT}
-        loading={!current && !loadBlocked}
         error={loadBlocked ? "Couldn't load credits" : undefined}
         onRetry={onRetry}
       >

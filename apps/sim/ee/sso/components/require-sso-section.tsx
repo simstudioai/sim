@@ -14,7 +14,7 @@ const REQUIRE_SSO_FIELD_ID = 'require-sso'
 
 function describePolicy(policy: OrganizationSsoPolicy): string {
   if (policy.requireSso && !policy.isEnforced) {
-    return 'Not enforced. Check your plan and identity provider, or turn this off.'
+    return 'Not enforced. Check your plan and identity provider, or turn this off'
   }
   if (!policy.hasVerifiedProvider) {
     return 'Add an identity provider on a verified domain first'

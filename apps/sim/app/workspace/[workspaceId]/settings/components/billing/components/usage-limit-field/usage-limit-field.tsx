@@ -9,6 +9,7 @@ import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsa
 import { toastError } from '@/lib/api/client/error-toast'
 import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
 import {
+  CREDIT_RATE_LABEL,
   creditsToDollars,
   dollarsToCredits,
   formatCreditCost,
@@ -131,7 +132,7 @@ export function UsageLimitField({
       <SettingsRow
         label='Credit limit'
         htmlFor='usage-limit'
-        description='Most credits per billing period; 1,000 credits is $5'
+        description={`Most credits per billing period; ${CREDIT_RATE_LABEL}`}
       >
         {/*
         Text with a numeric input mode rather than `type='number'`: the native stepper
@@ -150,11 +151,9 @@ export function UsageLimitField({
             onBlur={commit}
             onKeyDown={handleKeyDown}
             placeholder={
-              currentLimit == null
-                ? undefined
-                : currentLimit >= ON_DEMAND_UNLIMITED
-                  ? 'No usage limit'
-                  : String(dollarsToCredits(currentLimit))
+              currentLimit >= ON_DEMAND_UNLIMITED
+                ? 'No usage limit'
+                : String(dollarsToCredits(currentLimit))
             }
             disabled={!canEdit || pending}
           />

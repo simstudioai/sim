@@ -9,7 +9,7 @@ import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { toastError } from '@/lib/api/client/error-toast'
-import { readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { OrganizationAccountWorkspaceAccess as WorkspaceAccess } from '@/lib/api/contracts/organization-accounts'
 import { ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT } from '@/lib/credential-groups/limits'
 import { OrganizationConnectionRequests } from '@/ee/credential-groups/components/organization-connection-requests'
@@ -136,7 +136,7 @@ function WorkspaceAccessForm({ organizationId, access, search, tabs }: Workspace
           variant: 'primary',
           disabled: update.isPending || atGrantLimit,
           disabledReason: atGrantLimit
-            ? `Access is limited to ${formatCount(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT)} workspaces. Remove one to add another.`
+            ? `Access is limited to ${formatCount(ORGANIZATION_ACCOUNT_WORKSPACE_LIMIT)} workspaces. Remove one to add another`
             : update.isPending
               ? 'Wait for the current change to finish'
               : undefined,
@@ -195,7 +195,11 @@ function WorkspaceAccessForm({ organizationId, access, search, tabs }: Workspace
               } as const))}
           credentialTypes={access.credentialTypes}
           disabled={update.isPending}
-          error={update.error?.message}
+          error={
+            update.error
+              ? getUserFacingErrorMessage(update.error, "Couldn't save workspace access. Try again")
+              : undefined
+          }
           onClose={() => setEditor(null)}
           onSave={saveGrant}
         />

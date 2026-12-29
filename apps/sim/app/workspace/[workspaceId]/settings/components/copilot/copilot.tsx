@@ -37,14 +37,8 @@ export function Copilot() {
   const [searchTerm, setSearchTerm] = useSettingsSearch()
 
   const handleCreateKey = async ({ name }: { name: string }) => {
-    try {
-      const created = await generateKey.mutateAsync({ name })
-      if (!created?.key?.apiKey) throw new Error('Missing key')
-      return created.key.apiKey
-    } catch (createError) {
-      logger.error('Failed to generate copilot API key', { error: createError })
-      throw new Error("Couldn't create Chat key. Check your connection and try again")
-    }
+    const created = await generateKey.mutateAsync({ name })
+    return created.key.apiKey
   }
 
   const actions: SettingsAction[] = [

@@ -85,6 +85,7 @@ export function SandboxEditor({
       <SettingsSection label='Dependencies'>
         <div className='flex flex-col gap-2'>
           <ChipTextarea
+            aria-label='Dependencies'
             value={draft.dependencies}
             onChange={(event) => onChange({ ...draft, dependencies: event.target.value })}
             placeholder={DEPENDENCY_PLACEHOLDERS[draft.language]}
@@ -120,6 +121,7 @@ export function SandboxEditor({
       <SettingsSection label='System packages'>
         <div className='flex flex-col gap-2'>
           <ChipTextarea
+            aria-label='System packages'
             value={draft.systemPackages}
             onChange={(event) => onChange({ ...draft, systemPackages: event.target.value })}
             placeholder={SYSTEM_PACKAGE_PLACEHOLDER}
@@ -214,7 +216,7 @@ export function SandboxStatus({
           {sandbox.errorDetail && (
             <>
               <Chip variant='border-shadow' onClick={() => setShowLog((open) => !open)}>
-                {showLog ? 'Hide log' : 'Show log'}
+                {showLog ? 'Hide log' : 'View log'}
               </Chip>
               {showLog && (
                 <pre className='max-h-64 w-full overflow-auto font-mono text-caption whitespace-pre-wrap text-[var(--text-muted)]'>

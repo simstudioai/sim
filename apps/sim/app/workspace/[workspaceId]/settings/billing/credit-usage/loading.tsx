@@ -1,31 +1,15 @@
 'use client'
 
-import { useParams, useRouter } from 'next/navigation'
-import { SettingsPanel } from '@/components/settings/settings-panel'
-import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
+import { useParams } from 'next/navigation'
+import { SettingsDetailLoading } from '@/components/settings/settings-detail-loading'
 
-interface CreditUsageLoadingProps {
-  backHref: string
-}
-
-/**
- * Shared credit-usage loading chrome with an explicit navigation destination.
- */
-export function CreditUsageLoading({ backHref }: CreditUsageLoadingProps) {
-  const router = useRouter()
-
+/** Workspace route-level loading fallback used by Next.js and `page.tsx`. */
+export default function WorkspaceCreditUsageLoading() {
+  const { workspaceId } = useParams<{ workspaceId: string }>()
   return (
-    <SettingsPanel
-      back={{ onSelect: () => leaveToSettingsPage(router, backHref) }}
+    <SettingsDetailLoading
+      backHref={`/workspace/${workspaceId}/settings/billing`}
       title='Credit usage'
     />
   )
-}
-
-/**
- * Workspace route-level loading fallback used by Next.js and `page.tsx`.
- */
-export default function WorkspaceCreditUsageLoading() {
-  const { workspaceId } = useParams<{ workspaceId: string }>()
-  return <CreditUsageLoading backHref={`/workspace/${workspaceId}/settings/billing`} />
 }

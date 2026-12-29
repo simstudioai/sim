@@ -193,7 +193,7 @@ export function UsageConsumers({
         title={title}
         actions={actions}
         empty={USAGE_TAB_EMPTY_COPY[dimension]}
-        status={loadBlocked ? loadError : undefined}
+        status={loadBlocked && loadError}
       >
         {shown?.rows.map((row) => {
           const ProviderIcon = row.providerId ? PROVIDER_ICONS[row.providerId] : undefined

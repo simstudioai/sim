@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useMemo, useState } from 'react'
 import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
 import { ActivityRow, ChipConfirmModal } from '@sim/emcn'
 import { Trash, Upload } from '@sim/emcn/icons'
@@ -9,6 +9,7 @@ import { BrowserImportDialog } from '@/components/browser-import/browser-import-
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { getDesktopBridge } from '@/lib/desktop'
 import { browserPasswordParam } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { PasswordDetail } from '@/app/workspace/[workspaceId]/settings/components/browser/components/password-detail/password-detail'
@@ -16,13 +17,11 @@ import { SiteChoices } from '@/app/workspace/[workspaceId]/settings/components/b
 import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 
-function pluralize(count: number, noun: string): string {
-  return `${count} ${count === 1 ? noun : `${noun}s`}`
-}
-
 interface PasswordsViewProps {
   /** `null` until the first list lands: the header shows, the body stays empty. */
   credentials: BrowserCredentialMetadata[] | null
+  /** The list's read failure, shown in place of its rows. */
+  loadError?: ReactNode
   initialImportOpen?: boolean
   onChange: (credentials: BrowserCredentialMetadata[]) => void
   onBack: () => void
@@ -37,6 +36,7 @@ interface PasswordsViewProps {
  */
 export function PasswordsView({
   credentials,
+  loadError,
   initialImportOpen = false,
   onChange,
   onBack,
@@ -104,6 +104,7 @@ export function PasswordsView({
             : []),
         ]}
       >
+        {loadError}
         {credentials && (
           <>
             <SettingsList empty={count > 0 ? 'No matching passwords' : 'No saved passwords yet'}>
@@ -117,8 +118,7 @@ export function PasswordsView({
                 />
               ))}
             </SettingsList>
-            {/* Deleting a password drops its agent sign-in too, so the list reloads with them. */}
-            <SiteChoices key={count} />
+            <SiteChoices />
           </>
         )}
       </SettingsPanel>
@@ -128,10 +128,10 @@ export function PasswordsView({
       <ChipConfirmModal
         open={confirmingDeleteAll}
         onOpenChange={(open) => !open && setConfirmingDeleteAll(false)}
-        title='Delete all passwords'
+        title={`Delete ${countLabel(count, 'password')}`}
         text={[
           'This permanently deletes ',
-          { text: `all ${pluralize(count, 'saved password')}`, bold: true },
+          { text: `all ${countLabel(count, 'saved password')}`, bold: true },
           ' from this device, along with the sites Chat can sign in to and the sites never saved. Your accounts on those sites are not affected',
         ]}
         confirm={{

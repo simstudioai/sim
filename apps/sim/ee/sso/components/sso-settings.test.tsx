@@ -129,8 +129,6 @@ vi.mock('@sim/emcn', () => ({
     value?: string
     onChange?: ChangeEventHandler<HTMLTextAreaElement>
   }) => <textarea value={value ?? ''} onChange={onChange} />,
-  Expandable: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  ExpandableContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   FieldError: ({ children }: { children?: ReactNode }) => <p role='alert'>{children}</p>,
   Label: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Switch: () => <button type='button'>Switch</button>,
@@ -442,6 +440,6 @@ describe('SSO client secret preservation', () => {
     })
 
     expect(mutateAsync).not.toHaveBeenCalled()
-    expect(container).toHaveTextContent('Client secret is required.')
+    expect(container).toHaveTextContent('Client secret is required')
   })
 })

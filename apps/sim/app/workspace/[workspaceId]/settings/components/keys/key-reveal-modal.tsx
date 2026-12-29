@@ -30,7 +30,7 @@ export function KeyRevealModal({ noun, secret, onClose }: KeyRevealModalProps) {
     >
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody>
-        <ChipModalField type='custom' title="Copy it now. You won't see it again.">
+        <ChipModalField type='custom' title="Copy it now. You won't see it again">
           {secret && <SecretReveal value={secret} />}
         </ChipModalField>
       </ChipModalBody>

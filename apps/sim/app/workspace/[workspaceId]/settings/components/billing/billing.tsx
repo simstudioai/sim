@@ -339,7 +339,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
 
   const handleToggleOnDemand = async () => {
     try {
-      if (shouldUseOrganizationBillingContext && !billingOrganizationId) {
+      const limitOrganizationId = shouldUseOrganizationBillingContext ? billingOrganizationId : null
+      if (shouldUseOrganizationBillingContext && !limitOrganizationId) {
         throw new Error('Billing is unavailable. Refresh and try again')
       }
 
@@ -349,11 +350,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
         nextLimit = getOnDemandOffLimit(effectiveCurrentUsage, covered)
       }
 
-      if (shouldUseOrganizationBillingContext) {
-        await updateOrgLimit.mutateAsync({
-          organizationId: billingOrganizationId!,
-          limit: nextLimit,
-        })
+      if (limitOrganizationId) {
+        await updateOrgLimit.mutateAsync({ organizationId: limitOrganizationId, limit: nextLimit })
       } else {
         await updateUserLimit.mutateAsync({ limit: nextLimit })
       }

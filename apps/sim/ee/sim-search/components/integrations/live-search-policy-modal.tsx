@@ -7,7 +7,11 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
-import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import {
+  getUserFacingErrorMessage,
+  isBlockingQueryError,
+  readableData,
+} from '@/lib/api/client/errors'
 import type { SearchIntegrationApproval } from '@/lib/api/contracts/knowledge/search-integrations'
 import { connectorDisplayName } from '@/lib/knowledge/connectors/search-connectors'
 import {
@@ -92,7 +96,12 @@ export function LiveSearchPolicyModal({
       srTitle={`${connectorDisplayName(provider)} search settings`}
       onClose={onClose}
       pending={update.isPending}
-      error={error || update.error?.message}
+      error={
+        error ||
+        (update.error
+          ? getUserFacingErrorMessage(update.error, "Couldn't save source settings. Try again")
+          : undefined)
+      }
       primaryAction={{
         label: update.isPending
           ? 'Saving…'

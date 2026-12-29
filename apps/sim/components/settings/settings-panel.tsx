@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, type ReactNode, type Ref, useContext } from 'react'
+import { createContext, type ReactNode, useContext } from 'react'
 import { createPortal } from 'react-dom'
 import { getSettingsSectionMeta, type SettingsPlane } from '@/components/settings/navigation'
 import {
@@ -45,7 +45,6 @@ interface SettingsPanelBaseProps {
   search?: SettingsHeaderSearch
   /** The page's view tabs (`ChipTabs`), under the title and above the search. */
   tabs?: ReactNode
-  scrollContainerRef?: Ref<HTMLDivElement>
 }
 
 type SettingsPanelProps = SettingsPanelBaseProps &
@@ -71,7 +70,6 @@ export function SettingsPanel({
   tabs,
   title,
   meta,
-  scrollContainerRef,
 }: SettingsPanelProps) {
   const context = useContext(SettingsSectionContext)
   const section =
@@ -84,7 +82,6 @@ export function SettingsPanel({
     back,
     actions,
     search,
-    scrollContainerRef,
   })
 
   const slots = useSettingsHeaderSlots()

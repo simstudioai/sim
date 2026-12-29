@@ -182,7 +182,6 @@ export function MCP() {
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingServerId, setEditingServerId] = useState<string | null>(null)
-  const [deletingServers, setDeletingServers] = useState<Set<string>>(() => new Set())
   const [serverToDeleteId, setServerToDeleteId] = useState<string | null>(null)
   const [expandedTools, setExpandedTools] = useState<Set<string>>(() => new Set())
   const isServerFormOpen = showAddModal || editingServerId !== null
@@ -238,37 +237,23 @@ export function MCP() {
     if (!serverToDeleteId) return
 
     const serverId = serverToDeleteId
-    setDeletingServers((prev) => new Set(prev).add(serverId))
-
-    try {
-      await deleteServerMutation.mutateAsync({ workspaceId, serverId })
-      // Deleting from the detail view leaves a dead id in the URL — drop it so Back
-      // doesn't land on a server that no longer exists.
-      if (selectedServerId === serverId) handleBackToList()
-      logger.info('Removed MCP server', { serverId })
-    } finally {
-      setDeletingServers((prev) => {
-        const newSet = new Set(prev)
-        newSet.delete(serverId)
-        return newSet
-      })
-    }
+    await deleteServerMutation.mutateAsync({ workspaceId, serverId })
+    // Deleting from the detail view leaves a dead id in the URL — drop it so Back
+    // doesn't land on a server that no longer exists.
+    if (selectedServerId === serverId) handleBackToList()
+    logger.info('Removed MCP server', { serverId })
   }
 
-  const toolsByServer = (mcpToolsData || []).reduce(
-    (acc, tool) => {
-      if (!tool?.serverId) return acc
-      if (!acc[tool.serverId]) {
-        acc[tool.serverId] = []
-      }
-      acc[tool.serverId].push(tool)
-      return acc
-    },
-    {} as Record<string, typeof mcpToolsData>
-  )
+  const toolsByServer: Record<string, McpTool[]> = {}
+  for (const tool of mcpToolsData) {
+    if (!tool.serverId) continue
+    toolsByServer[tool.serverId] ??= []
+    toolsByServer[tool.serverId].push(tool)
+  }
 
-  const filteredServers = (servers || []).filter((server) =>
-    server.name?.toLowerCase().includes(searchTerm.toLowerCase())
+  const normalizedSearch = searchTerm.trim().toLowerCase()
+  const filteredServers = servers.filter((server) =>
+    server.name?.toLowerCase().includes(normalizedSearch)
   )
 
   const handleViewDetails = (serverId: string) => {
@@ -333,17 +318,14 @@ export function MCP() {
     }
   }
 
-  const editingServer = editingServerId
-    ? (servers.find((s) => s.id === editingServerId) as McpServer | undefined)
-    : undefined
+  const editingServer = editingServerId ? servers.find((s) => s.id === editingServerId) : undefined
   const editInitialData = editingServer ? buildEditInitialData(editingServer) : undefined
 
   const selectedServer = (() => {
     if (!selectedServerId) return null
-    const server = servers.find((s) => s.id === selectedServerId) as McpServer | undefined
+    const server = servers.find((s) => s.id === selectedServerId)
     if (!server) return null
-    const serverTools = (toolsByServer[selectedServerId] || []) as McpTool[]
-    return { server, tools: serverTools }
+    return { server, tools: toolsByServer[selectedServerId] ?? [] }
   })()
 
   const getStoredToolIssues = (
@@ -389,7 +371,8 @@ export function MCP() {
     return issues
   }
 
-  const showNoResults = searchTerm.trim() && filteredServers.length === 0 && servers.length > 0
+  const showNoResults =
+    normalizedSearch !== '' && filteredServers.length === 0 && servers.length > 0
 
   // Delete lives in the detail header only; list rows open the detail.
   const deleteConfirmModal = canEdit ? (
@@ -427,10 +410,7 @@ export function MCP() {
                   disabled: refreshing,
                 },
                 editAction(() => setEditingServerId(server.id)),
-                deleteAction(() => handleRemoveServer(server.id), {
-                  label: deletingServers.has(server.id) ? 'Deleting…' : 'Delete',
-                  disabled: deletingServers.has(server.id),
-                }),
+                deleteAction(() => handleRemoveServer(server.id)),
               ]
             : []
         }
@@ -530,7 +510,7 @@ export function MCP() {
                         subject={tool.name}
                         actions={[
                           {
-                            label: isExpanded ? 'Hide parameters' : 'Show parameters',
+                            label: isExpanded ? 'Hide parameters' : 'View parameters',
                             icon: isExpanded ? EyeOff : Eye,
                             primary: true,
                             expanded: isExpanded,

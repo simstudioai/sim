@@ -10,6 +10,9 @@ import { countLabel } from '@/lib/core/utils/count-label'
 
 export const CREDIT_MULTIPLIER = 200
 
+/** The exchange rate as product copy (`1,000 credits is $5`), for hints beside a credit input. */
+export const CREDIT_RATE_LABEL = `${formatCount(1000)} credits is $${1000 / CREDIT_MULTIPLIER}`
+
 export function dollarsToCredits(dollars: number): number {
   return Math.round(dollars * CREDIT_MULTIPLIER)
 }

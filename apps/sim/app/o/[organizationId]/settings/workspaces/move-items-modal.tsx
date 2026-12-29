@@ -12,7 +12,7 @@ import {
   ChipModalHeader,
   type ComboboxOption,
 } from '@sim/emcn'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError } from '@/lib/api/client/errors'
 import { readRetiredItemBlockers } from '@/lib/api/contracts/retired-workspaces'
 import type {
   MovableRetiredItemKind,
@@ -194,7 +194,7 @@ export function MoveItemsModal({
                 : null,
             ]
               .filter(Boolean)
-              .join(' ') || undefined
+              .join('. ') || undefined
           }
           required
           submitOnEnter={false}
@@ -229,7 +229,10 @@ export function MoveItemsModal({
               hasMore={loading.hasNextPage && !waiting}
               isLoadingMore={loading.isFetchingNextPage}
               onLoadMore={() => void loading.fetchNextPage()}
-              error={(team.error ?? member.error)?.message}
+              error={
+                (team.error ?? member.error) &&
+                getUserFacingErrorMessage(team.error ?? member.error, "Couldn't load workspaces")
+              }
               emptyMessage={term ? 'No matching workspaces' : 'No workspaces'}
               disabled={move.isPending}
               dropdownWidth='trigger'
@@ -284,7 +287,9 @@ export function MoveItemsModal({
             </ul>
           </ChipModalField>
         ) : (
-          <ChipModalError>{move.error?.message}</ChipModalError>
+          <ChipModalError>
+            {move.error && getUserFacingErrorMessage(move.error, "Couldn't move items. Try again")}
+          </ChipModalError>
         )}
       </ChipModalBody>
       <ChipModalFooter

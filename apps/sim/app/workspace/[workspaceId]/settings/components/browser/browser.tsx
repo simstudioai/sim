@@ -1,8 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { BROWSER_DATA_KINDS, type BrowserDataKind } from '@sim/browser-protocol'
-import type { BrowserCredentialMetadata } from '@sim/desktop-bridge'
 import { Chip, ChipConfirmModal, OverflowText, Switch } from '@sim/emcn'
 import { Trash } from '@sim/emcn/icons'
 import { useQueryState } from 'nuqs'
@@ -18,6 +17,10 @@ import {
   browserViewParam,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
 import { PasswordsView } from '@/app/workspace/[workspaceId]/settings/components/browser/components/passwords-view/passwords-view'
+import {
+  useBrowserCredentials,
+  useBrowserCredentialWriters,
+} from '@/hooks/queries/desktop-browser-credentials'
 import {
   useDesktopPreferences,
   useSetDesktopPreferences,
@@ -71,8 +74,8 @@ export function Browser() {
   const desktopPreferences = useDesktopPreferences()
   const preferences = desktopPreferences.data
   const setPreferences = useSetDesktopPreferences()
-  /** `null` until the first list lands, so the passwords view renders nothing before it. */
-  const [credentials, setCredentials] = useState<BrowserCredentialMetadata[] | null>(null)
+  const credentialsQuery = useBrowserCredentials()
+  const { setCredentials, refetchAll: refetchCredentials } = useBrowserCredentialWriters()
   /** The desktop app deep-links `?browserView=passwords` and `?browserImport=1`; keep both keys. */
   const passwordsSubview = useSettingsSubview({ idParam: browserViewParam.key })
   const [importParam, setImportParam] = useQueryState(browserImportParam.key)
@@ -89,20 +92,6 @@ export function Browser() {
       "Couldn't update the browser download location",
       setPreferences
     )
-
-  const refreshCredentials = useCallback(async () => {
-    const bridge = getDesktopBridge()?.browserCredentials
-    if (!bridge) {
-      setCredentials([])
-      return
-    }
-    const available = await bridge.isAvailable().catch(() => false)
-    setCredentials(available ? await bridge.list().catch(() => []) : [])
-  }, [])
-
-  useEffect(() => {
-    void refreshCredentials()
-  }, [refreshCredentials])
 
   const { pending: togglePending, mutate: setEnabled } = useDesktopPreferenceMutation(
     (bridge, enabled: boolean) => bridge.settings.setPreference('browserEnabled', enabled),
@@ -142,7 +131,12 @@ export function Browser() {
   if (showPasswords) {
     return (
       <PasswordsView
-        credentials={credentials}
+        credentials={credentialsQuery.data ?? null}
+        loadError={
+          credentialsQuery.error && (
+            <QueryLoadError query={credentialsQuery} fallback="Couldn't load saved passwords" />
+          )
+        }
         initialImportOpen={openImport}
         onChange={setCredentials}
         onBack={() => {
@@ -155,7 +149,7 @@ export function Browser() {
           void setImportParam(null)
           void setPasswordParam(null)
         }}
-        onImported={refreshCredentials}
+        onImported={refetchCredentials}
       />
     )
   }

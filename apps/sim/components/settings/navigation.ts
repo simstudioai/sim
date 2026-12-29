@@ -829,7 +829,6 @@ const ORGANIZATION_ONLY_SECTION_ITEMS: Partial<
   identity: { label: 'General', icon: Building },
   'knowledge-graphs': { label: 'Knowledge graphs', icon: Brain },
   'recently-deleted': { label: 'Recently deleted', icon: Trash },
-  'connected-accounts': { label: 'Credential groups', icon: GridOffset },
   integrations: { label: 'Search sources', icon: Integration },
   meetings: { label: 'Meeting notes', icon: Mic },
   workspaces: { label: 'Workspaces', icon: Workspaces },

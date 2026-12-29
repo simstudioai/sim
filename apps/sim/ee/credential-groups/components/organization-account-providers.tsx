@@ -3,12 +3,12 @@
 import { type ReactNode, useState } from 'react'
 import { ActivityRow, Badge, ChipConfirmModal, toast } from '@sim/emcn'
 import { Plus, RefreshCw } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { type RowAction, SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { OrganizationAccountsSettings } from '@/lib/api/contracts/organization-accounts'
 import { buildCredentialGroupConnectUrl } from '@/lib/credential-groups/connect-url'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
@@ -26,6 +26,7 @@ import {
   copyLinkAction,
   copyWithToast,
   deleteAction,
+  disabledBy,
 } from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   credentialGroupProviderSearchParam,
@@ -238,7 +239,10 @@ export function OrganizationAccountProviders({
         {visibleRows.map(({ id, name, icon: Icon, configure, copyLink, choice }) => {
           const reconnectCount = needsReconnectCounts?.[id] ?? 0
           const rowActions: RowAction[] = [
-            deleteAction(() => setRemoving(choice), { label: 'Remove', disabled: pending }),
+            deleteAction(() => setRemoving(choice), {
+              label: 'Remove',
+              ...disabledBy(pending ? 'Another change is saving' : undefined),
+            }),
             ...(copyLink ? [copyLinkAction(copyLink)] : []),
           ]
           const shared = {
@@ -265,7 +269,11 @@ export function OrganizationAccountProviders({
           availableProviders={availableProviders}
           availableMcpConnectors={availableMcpConnectors}
           pending={pending}
-          error={error ? getErrorMessage(error) : undefined}
+          error={
+            error
+              ? getUserFacingErrorMessage(error, "Couldn't update integrations. Try again")
+              : undefined
+          }
           onClose={() => setCatalogOpen(false)}
           onAdd={addProvider}
         />

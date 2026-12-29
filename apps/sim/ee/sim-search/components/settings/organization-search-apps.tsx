@@ -6,7 +6,6 @@ import { formatCount, formatRelativeTime } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
-import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
 import {
   ORGANIZATION_SEARCH_APP_ACTIVITY_DAYS,
@@ -70,12 +69,11 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
   const confirmRevoke = () => {
     if (!pending) return
     const { key, label } = pending
-    revoke.mutate(key, {
-      onSuccess: ({ revokedMembers }) =>
-        toast.success(`${label} revoked for ${countLabel(revokedMembers, 'member')}`),
-      onError: (error) => toastError("Couldn't revoke access", error),
-      onSettled: () => setPending(null),
-    })
+    return revoke
+      .mutateAsync(key)
+      .then(({ revokedMembers }) =>
+        toast.success(`${label} revoked for ${countLabel(revokedMembers, 'member')}`)
+      )
   }
 
   return (
@@ -110,7 +108,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
           </SettingsList>
           {data.truncated && (
             <p className='text-caption text-[var(--text-muted)]'>
-              {`Showing apps from the ${formatCount(ORGANIZATION_SEARCH_APP_CLIENTS_MAX)} most recently used connections. Some apps or members may be missing.`}
+              {`Showing apps from the ${formatCount(ORGANIZATION_SEARCH_APP_CLIENTS_MAX)} most recently used connections. Some apps or members may be missing`}
             </p>
           )}
         </>
@@ -119,7 +117,7 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
       <ChipConfirmModal
         open={pending !== null}
         onOpenChange={(open) => {
-          if (!open && !revoke.isPending) setPending(null)
+          if (!open) setPending(null)
         }}
         defaultAction='none'
         title={`Revoke ${pending?.label ?? 'app'}`}
@@ -127,7 +125,6 @@ export function OrganizationSearchApps({ organizationId }: OrganizationSearchApp
         confirm={{
           label: 'Revoke',
           onClick: confirmRevoke,
-          pending: revoke.isPending,
           pendingLabel: 'Revoking…',
         }}
       />

@@ -21,7 +21,6 @@ import type {
   RosterPendingInvitation,
   RosterWorkspaceAccess,
 } from '@/lib/api/contracts/organization'
-import type { PermissionType } from '@/lib/workspaces/permissions/utils'
 import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { RoleSelect } from '@/app/workspace/[workspaceId]/settings/components/team-management/components/role-select/role-select'
 import {
@@ -56,6 +55,11 @@ const ORG_ROLE_LABEL_OPTIONS = [
   { value: 'external', label: 'External' },
 ] as const satisfies ReadonlyArray<{ value: RosterMember['role']; label: string }>
 
+/** Owner and External are shown, never chosen: only an assignable role reaches a mutation. */
+function isAssignableOrgRole(role: RosterMember['role']): role is OrgRole {
+  return role === 'admin' || role === 'member'
+}
+
 interface OrganizationRoleControlProps {
   organizationId: string
   member: Pick<RosterMember, 'userId' | 'role' | 'seatClass' | 'isRoleDirectoryManaged'>
@@ -86,11 +90,12 @@ export function OrganizationRoleControl({
       editable={editable}
       lockReason={lockReason}
       pending={updateMember.isPending}
-      onChange={(role) =>
+      onChange={(role) => {
+        if (!isAssignableOrgRole(role)) return
         updateMember
-          .mutateAsync({ orgId: organizationId, userId: member.userId, role: role as OrgRole })
+          .mutateAsync({ orgId: organizationId, userId: member.userId, role })
           .catch((error) => logger.error('Failed to update member role', { error }))
-      }
+      }}
       aria-label='Organization role'
     />
   )
@@ -207,7 +212,7 @@ export function WorkspaceRoleControl({
           .mutateAsync({
             workspaceId: access.workspaceId,
             organizationId,
-            updates: [{ userId, permissions: permission as PermissionType }],
+            updates: [{ userId, permissions: permission }],
           })
           .catch((error) => logger.error('Failed to update workspace permission', { error }))
       }
@@ -248,15 +253,12 @@ export function InvitationRoleControl({
         !isSearchOnlySeat(invitation.seatClass)
       }
       pending={updateInvitation.isPending}
-      onChange={(next) =>
+      onChange={(next) => {
+        if (!isAssignableOrgRole(next)) return
         updateInvitation
-          .mutateAsync({
-            orgId: organizationId,
-            invitationId: invitation.id,
-            role: next as OrgRole,
-          })
+          .mutateAsync({ orgId: organizationId, invitationId: invitation.id, role: next })
           .catch((error) => logger.error('Failed to update invitation role', { error }))
-      }
+      }}
       aria-label='Invited role'
     />
   )
@@ -288,7 +290,7 @@ export function InvitationGrantControl({
           .mutateAsync({
             orgId: organizationId,
             invitationId,
-            grants: [{ workspaceId: grant.workspaceId, permission: permission as PermissionType }],
+            grants: [{ workspaceId: grant.workspaceId, permission }],
           })
           .catch((error) => logger.error('Failed to update invitation grant', { error }))
       }

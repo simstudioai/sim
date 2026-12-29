@@ -18,7 +18,7 @@ import { QueryLoadError } from '@/components/resource-states'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isApiClientError, readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, isApiClientError, readableData } from '@/lib/api/client/errors'
 import type { OrganizationConnectionRequestPolicyState } from '@/lib/api/contracts/organization-accounts'
 import { countLabel } from '@/lib/core/utils/count-label'
 import {
@@ -150,7 +150,14 @@ export function OrganizationConnectionRequests({
           state={data}
           enabled={editor.enabled}
           disabled={update.isPending}
-          error={update.error?.message}
+          error={
+            update.error
+              ? getUserFacingErrorMessage(
+                  update.error,
+                  "Couldn't save the request policy. Try again"
+                )
+              : undefined
+          }
           onClose={() => setEditor(null)}
           onSave={(next) => void save(next)}
         />

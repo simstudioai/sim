@@ -110,7 +110,10 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
         workspaceId={reportView.id}
         kind={params.kind}
         onKindChange={(kind) => void setParams({ kind })}
-        onClose={() => reportView.close()}
+        onClose={() => {
+          void setParams({ kind: null })
+          reportView.close()
+        }}
       />
     )
   }

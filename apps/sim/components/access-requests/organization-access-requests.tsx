@@ -70,7 +70,7 @@ export function OrganizationAccessRequests({
   const settings = useAccessRequestSettings(organizationId)
   const updateSettings = useUpdateAccessRequestSettings(organizationId)
   const requestLabel =
-    status === 'all' ? 'Requests' : `${ACCESS_REQUEST_STATUS_LABELS[status]} requests`
+    status === 'all' ? 'All requests' : `${ACCESS_REQUEST_STATUS_LABELS[status]} requests`
 
   return (
     <SettingsPanel
@@ -92,49 +92,9 @@ export function OrganizationAccessRequests({
       }}
       tabs={tabs}
     >
-      {/* The list waits for the policy read below it, so the page lands at once. */}
+      {/* Policy leads, and the list waits for its read so the page lands at once. */}
       {settings.isPending ? null : (
         <>
-          <SettingsList
-            title={requestLabel}
-            empty={
-              searchPending || requests.isPending
-                ? null
-                : debouncedSearch
-                  ? 'No matching requests'
-                  : status === 'pending'
-                    ? 'No pending requests'
-                    : status === 'all'
-                      ? 'No requests yet'
-                      : `No ${ACCESS_REQUEST_STATUS_LABELS[status].toLowerCase()} requests`
-            }
-            status={requestsBlocked && !searchPending ? requestsError : undefined}
-          >
-            {!searchPending &&
-              requestPages?.pages
-                .flatMap((page) => page.requests)
-                .map((request) => (
-                  <ActivityRow
-                    key={request.id}
-                    title={request.targetLabel}
-                    detail={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${formatDate(new Date(request.createdAt))}`}
-                    textMetadata={<Badge>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</Badge>}
-                    onOpen={() => requestView.open(request.id)}
-                  />
-                ))}
-          </SettingsList>
-          {!searchPending &&
-            !requestsBlocked &&
-            requests.isError &&
-            !requests.isFetchNextPageError &&
-            requestsError}
-          {!searchPending && (
-            <SettingsListPagination
-              {...requests}
-              hasNextPage={!requestsBlocked && requests.hasNextPage}
-              fallback="Couldn't load more requests"
-            />
-          )}
           {!settings.data ? (
             <QueryLoadError query={settings} fallback="Couldn't load request settings" />
           ) : (
@@ -160,6 +120,46 @@ export function OrganizationAccessRequests({
                 />
               </SettingsRow>
             </SettingsSection>
+          )}
+          <SettingsList
+            title={requestLabel}
+            empty={
+              searchPending || requests.isPending
+                ? null
+                : debouncedSearch
+                  ? 'No matching requests'
+                  : status === 'pending'
+                    ? 'No pending requests'
+                    : status === 'all'
+                      ? 'No requests yet'
+                      : `No ${ACCESS_REQUEST_STATUS_LABELS[status].toLowerCase()} requests`
+            }
+            status={requestsBlocked && !searchPending && requestsError}
+          >
+            {!searchPending &&
+              requestPages?.pages
+                .flatMap((page) => page.requests)
+                .map((request) => (
+                  <ActivityRow
+                    key={request.id}
+                    title={request.targetLabel}
+                    detail={`${request.filedBy ? `Filed by ${request.filedBy.name} for ` : ''}${request.requester.name || request.requester.email} · ${formatDate(new Date(request.createdAt))}`}
+                    textMetadata={<Badge>{ACCESS_REQUEST_STATUS_LABELS[request.status]}</Badge>}
+                    onOpen={() => requestView.open(request.id)}
+                  />
+                ))}
+          </SettingsList>
+          {!searchPending &&
+            !requestsBlocked &&
+            requests.isError &&
+            !requests.isFetchNextPageError &&
+            requestsError}
+          {!searchPending && (
+            <SettingsListPagination
+              {...requests}
+              hasNextPage={!requestsBlocked && requests.hasNextPage}
+              fallback="Couldn't load more requests"
+            />
           )}
         </>
       )}

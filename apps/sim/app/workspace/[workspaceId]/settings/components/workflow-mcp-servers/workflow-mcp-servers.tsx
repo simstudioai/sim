@@ -94,7 +94,6 @@ interface ServerDetailViewProps {
   /** Opens the parent's delete confirmation — the modal lives with the mutation.
    *  Absent until the parent's list resolves, so a deep link never shows an inert Delete. */
   onDelete?: () => void
-  isDeleting: boolean
 }
 
 type McpClientType = 'sim' | 'cursor' | 'codex' | 'claude-code' | 'claude-desktop' | 'vscode'
@@ -115,7 +114,6 @@ function ServerDetailView({
   serverId,
   onBack,
   onDelete,
-  isDeleting,
 }: ServerDetailViewProps) {
   const serverQuery = useWorkflowMcpServer(workspaceId, serverId)
   const { isLoading, error } = serverQuery
@@ -432,14 +430,7 @@ function ServerDetailView({
                         ? 'All deployed workflows have been added to this server'
                         : 'Deploy a workflow first',
                 },
-                ...(onDelete
-                  ? [
-                      deleteAction(onDelete, {
-                        label: isDeleting ? 'Deleting…' : 'Delete',
-                        disabled: isDeleting,
-                      }),
-                    ]
-                  : []),
+                ...(onDelete ? [deleteAction(onDelete)] : []),
               ]
             : []
         }
@@ -881,18 +872,20 @@ export function WorkflowMcpServers() {
   const subview = useSettingsSubview({ idParam: mcpServerIdParam.key })
   const selectedServerId = subview.id
   const [serverToDelete, setServerToDelete] = useState<WorkflowMcpServer | null>(null)
-  const [deletingServers, setDeletingServers] = useState<Set<string>>(() => new Set())
   /** Cleared alongside the server id on close so the tab never lingers on the list URL. */
   const [, setServerTab] = useQueryState(serverTabParam.key, {
     ...serverTabParam.parser,
     ...serverTabUrlKeys,
   })
 
-  const filteredServers = useMemo(() => {
-    if (!searchTerm.trim()) return servers
-    const search = searchTerm.toLowerCase()
-    return servers.filter((server) => server.name.toLowerCase().includes(search))
-  }, [servers, searchTerm])
+  const normalizedSearch = searchTerm.trim().toLowerCase()
+  const filteredServers = useMemo(
+    () =>
+      normalizedSearch
+        ? servers.filter((server) => server.name.toLowerCase().includes(normalizedSearch))
+        : servers,
+    [servers, normalizedSearch]
+  )
 
   const workflowOptions: ComboboxOption[] = useMemo(() => {
     return deployedWorkflows.map((w) => ({
@@ -904,25 +897,17 @@ export function WorkflowMcpServers() {
   const handleDeleteServer = async () => {
     if (!serverToDelete) return
     const serverId = serverToDelete.id
-    setDeletingServers((prev) => new Set(prev).add(serverId))
-    try {
-      await deleteServerMutation.mutateAsync({ workspaceId, serverId })
-      // Deleting from the detail view leaves a dead id in the URL; on reload the
-      // detail branch mounts against a server that no longer exists.
-      if (selectedServerId === serverId) {
-        void setServerTab(null, { history: 'replace' })
-        subview.close()
-      }
-    } finally {
-      setDeletingServers((prev) => {
-        const next = new Set(prev)
-        next.delete(serverId)
-        return next
-      })
+    await deleteServerMutation.mutateAsync({ workspaceId, serverId })
+    // Deleting from the detail view leaves a dead id in the URL; on reload the
+    // detail branch mounts against a server that no longer exists.
+    if (selectedServerId === serverId) {
+      void setServerTab(null, { history: 'replace' })
+      subview.close()
     }
   }
 
-  const showNoResults = searchTerm.trim() && filteredServers.length === 0 && servers.length > 0
+  const showNoResults =
+    normalizedSearch !== '' && filteredServers.length === 0 && servers.length > 0
 
   /**
    * Render the detail view only while the id can still resolve — while the
@@ -960,7 +945,6 @@ export function WorkflowMcpServers() {
             subview.close()
           }}
           onDelete={selectedServer ? () => setServerToDelete(selectedServer) : undefined}
-          isDeleting={deletingServers.has(selectedServerId)}
         />
         {deleteConfirmModal}
       </>

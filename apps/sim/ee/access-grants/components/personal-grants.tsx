@@ -39,7 +39,7 @@ export function PersonalGrants({ organizationId, userId }: PersonalGrantsProps) 
       {!blocked && loadError}
       <SettingsList
         title='Personal grants'
-        empty={rows ? 'No personal grants yet' : undefined}
+        empty='No personal grants yet'
         actions={
           <ChipLink
             href={getOrganizationSettingsHref(
@@ -52,7 +52,7 @@ export function PersonalGrants({ organizationId, userId }: PersonalGrantsProps) 
             Check access
           </ChipLink>
         }
-        status={blocked ? loadError : undefined}
+        status={blocked && loadError}
       >
         {rows?.map((grant) => (
           <GrantRow key={grant.id} grant={grant} onOpen={openGrant} />

@@ -234,10 +234,16 @@ export function InboxSettingsTab() {
 
       <ChipModal
         open={isAddSenderOpen}
-        onOpenChange={setIsAddSenderOpen}
+        onOpenChange={(open) => {
+          if (!addSender.isPending) setIsAddSenderOpen(open)
+        }}
+        dismissDisabled={addSender.isPending}
         srTitle='Add allowed sender'
       >
-        <ChipModalHeader onClose={() => setIsAddSenderOpen(false)}>
+        <ChipModalHeader
+          onClose={() => setIsAddSenderOpen(false)}
+          closeDisabled={addSender.isPending}
+        >
           Add allowed sender
         </ChipModalHeader>
         <ChipModalBody>
@@ -262,8 +268,9 @@ export function InboxSettingsTab() {
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => setIsAddSenderOpen(false)}
+          cancelDisabled={addSender.isPending}
           primaryAction={{
-            label: 'Add',
+            label: addSender.isPending ? 'Adding…' : 'Add',
             onClick: () => void handleAddSender(),
             disabled: !newSenderEmail.trim() || addSender.isPending,
           }}
@@ -272,17 +279,23 @@ export function InboxSettingsTab() {
 
       <ChipModal
         open={isEditAddressOpen}
-        onOpenChange={setIsEditAddressOpen}
+        onOpenChange={(open) => {
+          if (!updateAddress.isPending) setIsEditAddressOpen(open)
+        }}
+        dismissDisabled={updateAddress.isPending}
         srTitle='Change email address'
       >
-        <ChipModalHeader onClose={() => setIsEditAddressOpen(false)}>
+        <ChipModalHeader
+          onClose={() => setIsEditAddressOpen(false)}
+          closeDisabled={updateAddress.isPending}
+        >
           Change email address
         </ChipModalHeader>
         <ChipModalBody>
           <ChipModalDescription>
             This creates a new address.{' '}
             <span className='text-[var(--text-primary)]'>
-              The old address stops receiving email immediately.
+              The old address stops receiving email immediately
             </span>
           </ChipModalDescription>
           <ChipModalField

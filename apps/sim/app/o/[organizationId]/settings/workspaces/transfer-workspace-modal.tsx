@@ -11,6 +11,7 @@ import {
   ChipModalHeader,
   type ComboboxOption,
 } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   useOrganizationMemberSearch,
@@ -99,7 +100,9 @@ export function TransferWorkspaceModal({
               hasMore={members.hasNextPage && !waiting}
               isLoadingMore={members.isFetchingNextPage}
               onLoadMore={() => void members.fetchNextPage()}
-              error={members.error?.message}
+              error={
+                members.error && getUserFacingErrorMessage(members.error, "Couldn't load members")
+              }
               emptyMessage={term ? 'No matching members' : 'No members'}
               disabled={transfer.isPending}
               dropdownWidth='trigger'
@@ -108,7 +111,10 @@ export function TransferWorkspaceModal({
             />
           )}
         </ChipModalField>
-        <ChipModalError>{transfer.error?.message}</ChipModalError>
+        <ChipModalError>
+          {transfer.error &&
+            getUserFacingErrorMessage(transfer.error, "Couldn't transfer workspace. Try again")}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={close}

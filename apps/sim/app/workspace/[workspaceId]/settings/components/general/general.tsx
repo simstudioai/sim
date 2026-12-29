@@ -341,14 +341,14 @@ export function General() {
             {/* As wide as its menu: an `Auto: UTC (GMT+00:00)` label clips in the 180px select. */}
             <div className='w-60'>
               <ChipDropdown
-                aria-label={`Timezone: ${optionLabel(timezonePicker.options, timezonePicker.value)}`}
+                aria-label={`Time zone: ${optionLabel(timezonePicker.options, timezonePicker.value)}`}
                 align='start'
                 fullWidth
                 searchable
-                searchPlaceholder='Search timezones…'
+                searchPlaceholder='Search time zones…'
                 value={timezonePicker.value}
                 onChange={handleTimezoneChange}
-                placeholder='Select timezone'
+                placeholder='Select time zone'
                 options={timezonePicker.options}
               />
             </div>

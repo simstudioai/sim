@@ -237,21 +237,13 @@ export function DeletedItemsList({
                       <SettingsRowActions
                         subject={resource.name}
                         actions={[
-                          isRestoring
-                            ? {
-                                label: 'Restoring…',
-                                icon: Undo,
-                                primary: true,
-                                disabled: true,
-                                onSelect: () => {},
-                              }
-                            : {
-                                label: 'Restore',
-                                icon: Undo,
-                                primary: true,
-                                disabled: isPlaceholderData,
-                                onSelect: () => onRestore(resource),
-                              },
+                          {
+                            label: isRestoring ? 'Restoring…' : 'Restore',
+                            icon: Undo,
+                            primary: true,
+                            disabled: isRestoring || isPlaceholderData,
+                            onSelect: () => onRestore(resource),
+                          },
                         ]}
                       />
                     ) : null

@@ -56,6 +56,7 @@ export function OrganizationConnectedAccounts({
             icon: Plus,
             variant: 'primary',
             disabled: ensure.isPending,
+            disabledReason: 'Setting up',
             onSelect: () => ensure.mutate({ organizationId }),
           },
         ]}

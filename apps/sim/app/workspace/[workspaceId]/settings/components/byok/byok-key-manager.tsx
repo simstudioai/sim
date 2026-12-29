@@ -21,12 +21,13 @@ import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { AutofillDecoy } from '@/components/ui'
 import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import type { BYOKProviderId } from '@/lib/api/contracts/byok-keys'
 import { BYOKProviderKeysModal } from '@/app/workspace/[workspaceId]/settings/components/byok/byok-provider-keys-modal'
 
 const logger = createLogger('BYOKKeyManager')
 
 export interface BYOKManagerProvider {
-  id: string
+  id: BYOKProviderId
   name: string
   icon: React.ComponentType<{ className?: string }>
   /** A use of the key that isn't obvious from the provider, such as embeddings. */
@@ -94,7 +95,7 @@ interface BYOKKeyManagerProps {
    * added. Throw to surface an error in the modal.
    */
   onSaveKey: (params: {
-    providerId: string
+    providerId: BYOKProviderId
     /** Absent when an endpoint provider's entry is saved without a key. */
     apiKey?: string
     /** Set only for an endpoint provider. */
@@ -103,17 +104,17 @@ interface BYOKKeyManagerProps {
     name: string
   }) => Promise<void>
   /** Remove a single key. */
-  onDeleteKey: (providerId: string, keyId: string) => Promise<void>
+  onDeleteKey: (providerId: BYOKProviderId, keyId: string) => Promise<void>
 }
 
 interface EditingState {
-  providerId: string
+  providerId: BYOKProviderId
   /** Set when updating an existing key. */
   keyId?: string
 }
 
 interface DeleteConfirmState {
-  providerId: string
+  providerId: BYOKProviderId
   keyId: string
   /** What the confirm names the key: its own name, else its provider's. */
   label: string
@@ -151,7 +152,7 @@ export function BYOKKeyManager({
   const [showApiKey, setShowApiKey] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null)
-  const [managingProviderId, setManagingProviderId] = useState<string | null>(null)
+  const [managingProviderId, setManagingProviderId] = useState<BYOKProviderId | null>(null)
 
   const filteredProviders = useMemo(() => {
     if (!searchTerm.trim()) return providers
@@ -186,7 +187,7 @@ export function BYOKKeyManager({
   const isDeletingLastKey =
     !!deleteConfirm && getProviderKeys(deleteConfirm.providerId).length === 1
 
-  const openEditModal = (providerId: string, key?: BYOKManagerKey) => {
+  const openEditModal = (providerId: BYOKProviderId, key?: BYOKManagerKey) => {
     if (key ? !capabilities.update : !capabilities.add) return
 
     setManagingProviderId(null)
@@ -207,7 +208,7 @@ export function BYOKKeyManager({
     setError(null)
   }
 
-  const openDeleteConfirm = (providerId: string, key: BYOKManagerKey) => {
+  const openDeleteConfirm = (providerId: BYOKProviderId, key: BYOKManagerKey) => {
     if (!capabilities.delete) return
 
     const providerName = providers.find((p) => p.id === providerId)?.name ?? 'Provider'

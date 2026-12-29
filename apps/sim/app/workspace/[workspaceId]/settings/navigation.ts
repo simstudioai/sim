@@ -29,7 +29,8 @@ export const allNavigationItems: NavigationItem[] = buildUnifiedSettingsCatalog(
  * lookup runs on each settings request rather than only on the ones that render a list.
  * Built first-wins to match the `find` it replaces.
  */
-const navigationItemsById = new Map<SettingsSection, NavigationItem>()
+/** Keyed by `string` so a raw route segment looks up without a cast; only section ids go in. */
+const navigationItemsById = new Map<string, NavigationItem>()
 for (const item of allNavigationItems) {
   if (!navigationItemsById.has(item.id)) navigationItemsById.set(item.id, item)
 }
@@ -65,7 +66,7 @@ export interface ResolvedSettingsSection {
  * viewer may open a section is the page gate's decision, not the route's.
  */
 export function resolveSettingsSection(section: string): ResolvedSettingsSection | null {
-  const item = navigationItemsById.get((SECTION_ALIASES[section] ?? section) as SettingsSection)
+  const item = navigationItemsById.get(SECTION_ALIASES[section] ?? section)
   return item ? { id: item.id, meta: toSettingsHeaderMeta(item) } : null
 }
 

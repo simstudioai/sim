@@ -210,7 +210,7 @@ export function RetiredWorkspaceReport({
         }
       >
         {report.error && !notFound && (
-          <QueryLoadError query={report} fallback="Couldn't load the workspace" />
+          <QueryLoadError query={report} fallback="Couldn't load workspace" />
         )}
         {notFound ? (
           <EmptyLine>Report not found</EmptyLine>

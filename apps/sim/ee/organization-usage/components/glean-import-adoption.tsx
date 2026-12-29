@@ -136,7 +136,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
             className='max-w-full self-start'
             options={STATE_OPTIONS}
             value={state}
-            onChange={(value) => void setState({ gleanImportState: value as typeof state })}
+            onChange={(value) => void setState({ gleanImportState: value })}
             aria-label='Show members'
           />
           <AdoptionMembers

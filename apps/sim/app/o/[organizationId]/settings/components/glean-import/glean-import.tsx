@@ -174,7 +174,9 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         ? 'Wait for the current change to finish'
         : canReadGlean
           ? "Counts haven't loaded"
-          : 'Connect Glean first'
+          : state.connection === 'needs_reauth'
+            ? 'Reconnect Glean first'
+            : 'Connect Glean first'
   const server = accountsData?.credentialGroup?.mcpServers.find(
     ({ managedConnectorId }) => managedConnectorId === 'glean'
   )

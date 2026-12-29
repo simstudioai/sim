@@ -14,6 +14,7 @@ import { formatCount } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { MemberCreditLimit } from '@/lib/billing/application/usage-limit-validation'
+import { CREDIT_RATE_LABEL } from '@/lib/billing/credits/conversion'
 import {
   useOrganizationMemberUsageLimit,
   useUpdateOrganizationMemberUsageLimit,
@@ -164,7 +165,7 @@ export function ManageCreditsModal({
             defaultLimit === null || hasNoCapOverride ? 'No limit' : 'Organization default'
           }
           hint={[
-            'Most credits per billing period; 1,000 credits is $5',
+            `Most credits per billing period; ${CREDIT_RATE_LABEL}`,
             isOwner
               ? 'A limit on the owner also stops scheduled and automated runs. Leave blank for no limit'
               : hasNoCapOverride

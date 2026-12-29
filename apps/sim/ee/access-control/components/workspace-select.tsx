@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   type PermissionGroupWorkspaceRef,
@@ -56,7 +57,9 @@ function useWorkspacePickerOptions(
       hasMore: query.hasNextPage,
       isLoadingMore: query.isFetchingNextPage,
       onLoadMore: () => void query.fetchNextPage(),
-      error: query.error?.message,
+      error: query.error
+        ? getUserFacingErrorMessage(query.error, "Couldn't load workspaces")
+        : undefined,
       emptyMessage: term ? 'No matching workspaces' : 'No workspaces yet',
     } as const,
   }

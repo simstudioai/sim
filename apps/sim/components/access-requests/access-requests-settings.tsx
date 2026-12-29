@@ -1,6 +1,6 @@
 'use client'
 
-import { ActivityRow, Badge, Chip, ChipDropdown, ChipTabs, EmptyLine } from '@sim/emcn'
+import { ActivityRow, Badge, ChipDropdown, ChipTabs, EmptyLine } from '@sim/emcn'
 import { ArrowLeft, Lock } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
@@ -189,9 +189,6 @@ export function AccessRequestsSettings({
                 : catalog.hasNextPage
                   ? undefined
                   : 'No matching access'
-            }
-            actions={
-              debouncedSearch ? <Chip onClick={() => setSearch('')}>Clear search</Chip> : undefined
             }
           >
             {catalogEntries.map((entry) => (

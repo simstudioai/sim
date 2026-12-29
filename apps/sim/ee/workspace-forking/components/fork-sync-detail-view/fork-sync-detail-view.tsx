@@ -94,7 +94,7 @@ export function ForkSyncDetailView({
         ...actions,
         {
           id: 'sync',
-          label: controller.submitting ? 'Syncing…' : 'Sync',
+          label: 'Sync',
           icon: RefreshCw,
           variant: 'primary' as const,
           onSelect: () => setConfirmSyncOpen(true),
@@ -133,11 +133,7 @@ export function ForkSyncDetailView({
         ]}
         confirm={{
           label: 'Sync',
-          onClick: () => {
-            setConfirmSyncOpen(false)
-            void controller.sync()
-          },
-          pending: controller.submitting,
+          onClick: () => controller.sync(),
           pendingLabel: 'Syncing…',
         }}
       >

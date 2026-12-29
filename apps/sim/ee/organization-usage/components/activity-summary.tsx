@@ -45,7 +45,6 @@ const OUTCOME_VALUE: Record<(typeof OUTCOMES)[number]['id'], (point: ActivityPoi
 
 interface ActivitySummaryProps {
   summary?: OrganizationActivitySummary
-  loading?: boolean
   error: unknown
   isRetrying: boolean
   onRetry: () => void
@@ -62,7 +61,6 @@ export function formatPercent(rate: number | null): string {
 
 export function ActivitySummary({
   summary: loaded,
-  loading,
   error,
   isRetrying,
   onRetry,
@@ -121,7 +119,6 @@ export function ActivitySummary({
     },
   ]
   const chartState = {
-    loading,
     error: loadBlocked ? "Couldn't load activity" : undefined,
     onRetry,
   }
@@ -137,12 +134,7 @@ export function ActivitySummary({
       )}
       <div className='grid grid-cols-[repeat(auto-fit,minmax(min(100px,100%),1fr))] gap-4'>
         {metrics.map((metric) => (
-          <DashboardMetric
-            key={metric.label}
-            {...metric}
-            value={metric.value ?? '—'}
-            loading={loading}
-          />
+          <DashboardMetric key={metric.label} {...metric} value={metric.value ?? '—'} />
         ))}
       </div>
       <div className='grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-6'>
@@ -189,11 +181,11 @@ export function OrganizationActivityOverview({
   workspaceId,
 }: OrganizationActivityOverviewProps) {
   const query = useOrganizationActivitySummary(organizationId, window, { workspaceId })
+  if (query.isLoading) return null
   return (
     <SettingsSection label='Activity'>
       <ActivitySummary
         summary={query.data}
-        loading={query.isPending}
         error={query.error}
         isRetrying={query.isFetching}
         onRetry={() => void query.refetch()}

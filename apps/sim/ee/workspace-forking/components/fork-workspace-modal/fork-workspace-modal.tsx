@@ -13,7 +13,7 @@ import {
 import { TriangleAlert } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { QueryLoadError } from '@/components/resource-states'
-import { readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import type { GetForkResourcesResponse } from '@/lib/api/contracts/workspace-fork'
 import {
   FileKindRow,
@@ -157,7 +157,8 @@ export function ForkWorkspaceModal({
           })
           onOpenChange(false)
         },
-        onError: (err) => setError(err.message || "Couldn't fork workspace. Try again"),
+        onError: (err) =>
+          setError(getUserFacingErrorMessage(err, "Couldn't fork workspace. Try again")),
       }
     )
   }

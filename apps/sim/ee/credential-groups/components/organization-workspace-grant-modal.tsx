@@ -13,6 +13,7 @@ import {
   ChipModalHeader,
   type ComboboxOption,
 } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { OrganizationAccountWorkspaceAccess } from '@/lib/api/contracts/organization-accounts'
 import { isOrganizationCredentialType } from '@/lib/credential-groups/credential-types'
 import { ORGANIZATION_ACCOUNT_WORKSPACE_SEARCH_MAX_LENGTH } from '@/lib/credential-groups/limits'
@@ -204,7 +205,9 @@ function WorkspaceSearchSelect({
       onOpenChange={setOpen}
       searchPlaceholder='Search workspaces…'
       isLoading={waiting || query.isPending}
-      error={query.error?.message}
+      error={
+        query.error ? getUserFacingErrorMessage(query.error, "Couldn't load workspaces") : undefined
+      }
       emptyMessage={
         term
           ? 'No matching workspaces'

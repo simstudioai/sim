@@ -65,7 +65,7 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
-import { type BYOKProviderId, maxByokKeysForProvider } from '@/lib/api/contracts/byok-keys'
+import { maxByokKeysForProvider } from '@/lib/api/contracts/byok-keys'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { SITE_URL } from '@/lib/core/utils/urls'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
@@ -94,7 +94,7 @@ import {
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { isPiSupportedProvider } from '@/providers/pi-providers'
 
-const PROVIDERS: (BYOKManagerProvider & { id: BYOKProviderId })[] = [
+const PROVIDERS: BYOKManagerProvider[] = [
   {
     id: 'openai',
     name: 'OpenAI',
@@ -617,7 +617,7 @@ export function BYOK() {
             if (isOrganizationScope && organizationQueryId) {
               await upsertOrganizationKey.mutateAsync({
                 organizationId: organizationQueryId,
-                providerId: providerId as BYOKProviderId,
+                providerId,
                 apiKey,
                 baseUrl,
                 keyId,
@@ -628,7 +628,7 @@ export function BYOK() {
 
             await upsertWorkspaceKey.mutateAsync({
               workspaceId,
-              providerId: providerId as BYOKProviderId,
+              providerId,
               apiKey,
               baseUrl,
               keyId,
@@ -639,7 +639,7 @@ export function BYOK() {
             if (isOrganizationScope && organizationQueryId) {
               await deleteOrganizationKey.mutateAsync({
                 organizationId: organizationQueryId,
-                providerId: providerId as BYOKProviderId,
+                providerId,
                 keyId,
               })
               return
@@ -647,7 +647,7 @@ export function BYOK() {
 
             await deleteWorkspaceKey.mutateAsync({
               workspaceId,
-              providerId: providerId as BYOKProviderId,
+              providerId,
               keyId,
             })
           }}

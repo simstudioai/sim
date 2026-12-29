@@ -296,6 +296,7 @@ export function UsageMonitoring({
             icon: Download,
             onSelect: () => void handleExport(),
             disabled: isExporting,
+            disabledReason: 'Exporting usage',
           },
         ]}
         tabs={

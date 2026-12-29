@@ -200,15 +200,20 @@ const DEFAULT_FORM_DATA = {
   jitSeatClass: 'platform' as SeatClass,
 }
 
+const PROVIDER_TYPE_OPTIONS = [
+  { label: 'OIDC', value: 'oidc' },
+  { label: 'SAML', value: 'saml' },
+] as const
+
 type SeatClass = NonNullable<SsoProviderView['jitSeatClass']>
 
 function firstSignInText(isAutomatic: boolean, seatClass: SeatClass): string {
   if (!isAutomatic) {
-    return 'Invite or provision new members before they sign in. Existing members keep access.'
+    return 'Invite or provision new members before they sign in. Existing members keep access'
   }
   return seatClass === 'search'
-    ? 'New users join with Sim Search only and use no seat. SCIM rules can turn this off.'
-    : 'New users join as Members and use a seat, without workspace access. SCIM rules can turn this off.'
+    ? 'New users join with Sim Search only and use no seat. SCIM rules can turn this off'
+    : 'New users join as Members and use a seat, without workspace access. SCIM rules can turn this off'
 }
 
 type ProviderFormData = typeof DEFAULT_FORM_DATA
@@ -374,38 +379,34 @@ export function SsoProviderSettings({
   })
 
   const validateProviderId = (value: string): string[] => {
-    if (!value || !value.trim()) return ['Provider ID is required.']
-    if (!/^[-a-z0-9]+$/i.test(value.trim())) return ['Use letters, numbers, and dashes only.']
+    if (!value || !value.trim()) return ['Provider ID is required']
+    if (!/^[-a-z0-9]+$/i.test(value.trim())) return ['Use letters, numbers, and dashes only']
     return []
   }
 
-  const validateIssuerUrl = (value: string): string[] => {
-    const out: string[] = []
-    if (!value || !value.trim()) return ['Issuer URL is required.']
+  const validateUrl = (label: string, example: string, value: string): string[] => {
+    if (!value || !value.trim()) return [`${label} is required`]
     try {
       const url = new URL(value.trim())
       const isLocalhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
-      if (url.protocol !== 'https:' && !isLocalhost) {
-        out.push('Issuer URL must use HTTPS.')
-      }
+      if (url.protocol !== 'https:' && !isLocalhost) return [`${label} must use HTTPS`]
     } catch {
-      out.push('Enter a valid issuer URL, like https://your-identity-provider.com/oauth2/default')
+      return [`Enter a valid URL, like ${example}`]
     }
-    return out
+    return []
   }
 
   const validateDomain = (value: string): string[] => {
-    const out: string[] = []
-    if (!value || !value.trim()) return ['Domain is required.']
-    if (/^https?:\/\//i.test(value.trim())) out.push('Leave out the protocol (https://).')
+    if (!value || !value.trim()) return ['Domain is required']
+    if (/^https?:\/\//i.test(value.trim())) return ['Leave out the protocol (https://)']
     if (!/^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value.trim()))
-      out.push('Enter a valid domain, like company.com')
-    return out
+      return ['Enter a valid domain, like company.com']
+    return []
   }
 
   const validateRequired = (label: string, value: string): string[] => {
     const out: string[] = []
-    if (!value || !value.trim()) out.push(`${label} is required.`)
+    if (!value || !value.trim()) out.push(`${label} is required`)
     return out
   }
 
@@ -414,7 +415,11 @@ export function SsoProviderSettings({
       providerType: [],
       /** Fixed once saved, and the API accepts IDs this form would not create. */
       providerId: isEditing ? [] : validateProviderId(data.providerId),
-      issuerUrl: validateIssuerUrl(data.issuerUrl),
+      issuerUrl: validateUrl(
+        'Issuer URL',
+        'https://your-identity-provider.com/oauth2/default',
+        data.issuerUrl
+      ),
       domain: validateDomain(data.domain),
       clientId: [],
       clientSecret: [],
@@ -435,13 +440,14 @@ export function SsoProviderSettings({
           ? []
           : validateRequired('Client secret', data.clientSecret)
       if (!data.scopes || !data.scopes.trim()) {
-        newErrors.scopes = ['Scopes are required.']
+        newErrors.scopes = ['Scopes are required']
       }
     } else if (providerType === 'saml') {
-      newErrors.entryPoint = validateIssuerUrl(data.entryPoint || '')
-      if (!newErrors.entryPoint.length && !data.entryPoint) {
-        newErrors.entryPoint = ['Entry point URL is required.']
-      }
+      newErrors.entryPoint = validateUrl(
+        'Entry point URL',
+        'https://your-identity-provider.com/sso/saml',
+        data.entryPoint || ''
+      )
       newErrors.cert = validateRequired('Certificate', data.cert)
     }
 
@@ -661,13 +667,8 @@ export function SsoProviderSettings({
                 aria-label='Provider type'
                 align='start'
                 value={formData.providerType}
-                onChange={(value: string) =>
-                  handleInputChange('providerType', value as 'oidc' | 'saml')
-                }
-                options={[
-                  { label: 'OIDC', value: 'oidc' },
-                  { label: 'SAML', value: 'saml' },
-                ]}
+                onChange={(value) => handleInputChange('providerType', value)}
+                options={PROVIDER_TYPE_OPTIONS}
                 fullWidth
               />
             </div>

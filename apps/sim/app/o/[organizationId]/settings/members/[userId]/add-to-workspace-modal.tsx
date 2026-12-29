@@ -80,7 +80,7 @@ export function AddToWorkspaceModal({
           type='dropdown'
           title='Role'
           value={permission}
-          onChange={(value) => setPermission(value as PermissionType)}
+          onChange={setPermission}
           options={WORKSPACE_ROLE_OPTIONS}
           align='start'
           disabled={addToWorkspace.isPending}

@@ -152,7 +152,7 @@ function PermissionRow({
                   {inheritedFrom && (
                     <span>
                       Controlled by {inheritedFrom}. Set {inheritedFrom} to Allowed to edit this
-                      choice.
+                      choice
                     </span>
                   )}
                 </span>

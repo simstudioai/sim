@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { ChipCombobox, type ComboboxOption } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationRoster } from '@/hooks/queries/organization'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
@@ -47,7 +48,9 @@ export function MemberPicker({ organizationId, selected, onChange }: MemberPicke
       hasMore={!waiting && roster.hasNextPage}
       isLoadingMore={roster.isFetchingNextPage}
       onLoadMore={() => void roster.fetchNextPage()}
-      error={roster.error?.message}
+      error={
+        roster.error ? getUserFacingErrorMessage(roster.error, "Couldn't load members") : undefined
+      }
       emptyMessage={term ? 'No matching members' : 'No members yet'}
       align='start'
       dropdownWidth={256}

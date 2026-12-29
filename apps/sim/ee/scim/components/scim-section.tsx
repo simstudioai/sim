@@ -148,8 +148,8 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
       const corrections = report.grantsAdded + report.grantsRemoved
       toast.success(
         corrections === 0
-          ? `Checked ${countLabel(report.reconciledUsers, 'member')}`
-          : `Checked ${countLabel(report.reconciledUsers, 'member')} and corrected ${countLabel(corrections, 'grant')}`
+          ? `${countLabel(report.reconciledUsers, 'member')} checked`
+          : `${countLabel(report.reconciledUsers, 'member')} checked, ${countLabel(corrections, 'grant')} corrected`
       )
     } catch (error) {
       toastError("Couldn't reconcile", error)
@@ -242,12 +242,8 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
                 aria-label='Access for new directory members'
                 align='start'
                 value={connection.settings.defaultSeatClass ?? 'platform'}
-                onChange={(next: string) =>
-                  void handleChangeSetting({
-                    defaultSeatClass: next as (typeof SEAT_CLASS_OPTIONS)[number]['value'],
-                  })
-                }
-                options={[...SEAT_CLASS_OPTIONS]}
+                onChange={(defaultSeatClass) => void handleChangeSetting({ defaultSeatClass })}
+                options={SEAT_CLASS_OPTIONS}
                 disabled={configure.isPending}
                 fullWidth
               />

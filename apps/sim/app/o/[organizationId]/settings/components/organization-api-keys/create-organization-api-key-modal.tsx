@@ -82,7 +82,7 @@ export function CreateOrganizationApiKeyModal({
             options={SCOPE_OPTIONS}
             value={scopes}
             onChange={setScopes}
-            allLabel='Choose what this key can do'
+            allLabel='Select scopes'
             showAllOption={false}
           />
         )}

@@ -5,6 +5,7 @@ import { ActivityRow, ChipConfirmModal, ChipModalField, ChipSwitch } from '@sim/
 import { Lock } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { GenericSecretSource } from '@/lib/api/contracts/organization-secrets'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import type { SecretSourceMode } from '@/lib/organization-secrets/validation'
@@ -50,7 +51,11 @@ export function GenericSecretSourceModal({
       srTitle='Generic secrets'
       onClose={onClose}
       pending={update.isPending}
-      error={update.error?.message}
+      error={
+        update.error
+          ? getUserFacingErrorMessage(update.error, "Couldn't save generic secrets. Try again")
+          : undefined
+      }
       primaryAction={{
         label: update.isPending ? 'Saving…' : source ? 'Save' : 'Add source',
         onClick: () =>

@@ -119,10 +119,9 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
           <SettingsRow label='Source'>
             <div className='w-45'>
               <ChipDropdown
-                disabled={createDrain.isPending}
                 aria-label='Source'
                 value={source}
-                onChange={(v) => setSource(v as (typeof SOURCE_TYPES)[number])}
+                onChange={setSource}
                 options={SOURCE_OPTIONS}
                 align='start'
                 fullWidth
@@ -133,10 +132,9 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
           <SettingsRow label='Cadence'>
             <div className='w-45'>
               <ChipDropdown
-                disabled={createDrain.isPending}
                 aria-label='Cadence'
                 value={cadence}
-                onChange={(v) => setCadence(v as (typeof CADENCE_TYPES)[number])}
+                onChange={setCadence}
                 options={CADENCE_OPTIONS}
                 align='start'
                 fullWidth
@@ -150,10 +148,9 @@ export function DataDrainCreate({ organizationId, onBack, onCreated }: DataDrain
           <SettingsRow label='Type'>
             <div className='w-45'>
               <ChipDropdown
-                disabled={createDrain.isPending}
                 aria-label='Destination type'
                 value={destinationType}
-                onChange={(v) => handleDestinationChange(v as (typeof DESTINATION_TYPES)[number])}
+                onChange={handleDestinationChange}
                 options={DESTINATION_OPTIONS}
                 align='start'
                 fullWidth

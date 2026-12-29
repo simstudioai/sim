@@ -1,19 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  activityListClass,
-  ActivityRow,
-  Chip,
-  ChipConfirmModal,
-  ChipDropdown,
-  EmptyLine,
-  toast,
-} from '@sim/emcn'
+import { ActivityRow, Chip, ChipConfirmModal, ChipDropdown, toast } from '@sim/emcn'
 import { PERMISSION_OPTIONS } from '@/components/permissions'
 import { QueryLoadError } from '@/components/resource-states'
+import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
-import { SettingsSection } from '@/components/settings/settings-section'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import { toastError } from '@/lib/api/client/error-toast'
 import { readableData } from '@/lib/api/client/errors'
@@ -158,18 +150,16 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
 
   if (isLoading) return null
 
-  const body = !groups ? null : groups.length === 0 ? (
-    <EmptyLine>No groups yet</EmptyLine>
-  ) : (
-    groups.map((group) => (
-      <div key={group.id} className='flex flex-col gap-2'>
-        <p className='text-sm text-[var(--text-primary)]'>
-          {`${group.displayName} · ${countLabel(group.memberCount, 'member')}`}
-        </p>
-        {group.mappings.length === 0 ? (
-          <EmptyLine>No mappings yet</EmptyLine>
-        ) : (
-          <ul className={activityListClass}>
+  return (
+    <>
+      {error && <QueryLoadError query={mappings} fallback="Couldn't load directory groups" />}
+      {groups?.length === 0 && <SettingsList title='Group mappings' empty='No groups yet' />}
+      {groups?.map((group) => (
+        <div key={group.id} className='flex flex-col gap-3'>
+          <SettingsList
+            title={`${group.displayName} · ${countLabel(group.memberCount, 'member')}`}
+            empty='No mappings yet'
+          >
             {group.mappings.map((mapping) => (
               <ActivityRow
                 density='regular'
@@ -192,17 +182,10 @@ export function GroupMappings({ organizationId, active }: GroupMappingsProps) {
                 }
               />
             ))}
-          </ul>
-        )}
-        <AddMapping organizationId={organizationId} groupId={group.id} />
-      </div>
-    ))
-  )
-
-  return (
-    <>
-      {error && <QueryLoadError query={mappings} fallback="Couldn't load directory groups" />}
-      {body && <SettingsSection label='Group mappings'>{body}</SettingsSection>}
+          </SettingsList>
+          <AddMapping organizationId={organizationId} groupId={group.id} />
+        </div>
+      ))}
       <ChipConfirmModal
         open={active && pendingRemove !== undefined}
         onOpenChange={(open) => !open && setPendingRemoveId(null)}

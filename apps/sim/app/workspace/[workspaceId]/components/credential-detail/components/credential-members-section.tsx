@@ -147,7 +147,7 @@ export function CredentialMembersSection({
                   pending={
                     upsertMember.isPending && upsertMember.variables?.userId === member.userId
                   }
-                  onChange={(role) => handleChangeMemberRole(member.userId, role as MemberRole)}
+                  onChange={(role) => handleChangeMemberRole(member.userId, role)}
                   aria-label={`Role of ${member.userEmail ?? member.userName ?? member.userId}`}
                 />
               }

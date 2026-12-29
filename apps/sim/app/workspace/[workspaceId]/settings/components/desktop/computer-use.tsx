@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   COMPUTER_USE_PERMISSIONS,
   type ComputerUseAppPermission,
@@ -9,14 +9,19 @@ import {
 import { ActivityRow, Chip, ChipConfirmModal, Switch, toast } from '@sim/emcn'
 import { useParams } from 'next/navigation'
 import { ComputerUseActivity } from '@/components/computer-use/activity'
-import { ResourceLoadError } from '@/components/resource-states'
+import { QueryLoadError, ResourceLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRow } from '@/components/settings/settings-row'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { SettingsSection } from '@/components/settings/settings-section'
 import { getDesktopBridge } from '@/lib/desktop'
-import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
-import { type ComputerUseOwner, useComputerUseAvailability } from '@/hooks/queries/computer-use'
+import { deleteAction, disabledBy } from '@/app/workspace/[workspaceId]/components/row-actions'
+import {
+  type ComputerUseOwner,
+  useApprovedComputerUseApps,
+  useComputerUseAvailability,
+  useRevokeComputerUseApp,
+} from '@/hooks/queries/computer-use'
 import { useComputerUseStatus } from '@/hooks/use-computer-use-status'
 
 /** Shells without app commands report no app-data permissions, so their rows stay hidden. */
@@ -48,34 +53,13 @@ export function ComputerUseSettings() {
 }
 
 function ComputerUseSettingsControls() {
-  const requestVersion = useRef(0)
   const bridge = getDesktopBridge()?.computerUse
-  const { status, setStatus, refresh, error } = useComputerUseStatus()
+  const { status, setStatus, refresh, error, activeAction } = useComputerUseStatus()
+  const appsQuery = useApprovedComputerUseApps(activeAction?.toolCallId ?? null)
+  const revokeApp = useRevokeComputerUseApp()
   const [isRetrying, setIsRetrying] = useState(false)
-  const [apps, setApps] = useState<ComputerUseAppPermission[] | null>(null)
-  const [appsFailed, setAppsFailed] = useState(false)
-  const [isRetryingApps, setIsRetryingApps] = useState(false)
   const [pending, setPending] = useState(false)
   const [revoking, setRevoking] = useState<ComputerUseAppPermission | null>(null)
-  const refreshApps = useCallback(async () => {
-    if (!bridge) return
-    const version = ++requestVersion.current
-    try {
-      const approved = await bridge.listAppPermissions()
-      if (version === requestVersion.current) {
-        setApps(approved)
-        setAppsFailed(false)
-      }
-    } catch {
-      if (version === requestVersion.current) setAppsFailed(true)
-    }
-  }, [bridge])
-  useEffect(() => {
-    void refreshApps()
-    return () => {
-      requestVersion.current += 1
-    }
-  }, [refreshApps, status?.activeAction])
   if (!bridge || status?.supported === false) return null
   const update = async (action: () => Promise<void>) => {
     setPending(true)
@@ -178,24 +162,17 @@ function ComputerUseSettingsControls() {
           </>
         )}
       </SettingsSection>
-      {askForApps !== false && (apps || appsFailed) && (
+      {askForApps !== false && (appsQuery.data || appsQuery.error) && (
         <SettingsList
           title='Approved apps'
           empty='No approved apps yet'
           status={
-            appsFailed ? (
-              <ResourceLoadError
-                message="Couldn't load approved apps"
-                isRetrying={isRetryingApps}
-                onRetry={() => {
-                  setIsRetryingApps(true)
-                  void refreshApps().finally(() => setIsRetryingApps(false))
-                }}
-              />
-            ) : undefined
+            appsQuery.error && (
+              <QueryLoadError query={appsQuery} fallback="Couldn't load approved apps" />
+            )
           }
         >
-          {apps?.map((app) => (
+          {appsQuery.data?.map((app) => (
             <ActivityRow
               key={app.bundleId}
               readOnly
@@ -205,7 +182,10 @@ function ComputerUseSettingsControls() {
                 <SettingsRowActions
                   subject={app.displayName}
                   actions={[
-                    deleteAction(() => setRevoking(app), { label: 'Revoke', disabled: pending }),
+                    deleteAction(() => setRevoking(app), {
+                      label: 'Revoke',
+                      ...disabledBy(pending ? 'Another change is saving' : undefined),
+                    }),
                   ]}
                 />
               }
@@ -225,8 +205,7 @@ function ComputerUseSettingsControls() {
           pendingLabel: 'Revoking…',
           onClick: () => {
             if (!revoking) return
-            requestVersion.current += 1
-            return bridge.revokeApp(revoking.bundleId).then(refreshApps)
+            return revokeApp.mutateAsync(revoking.bundleId)
           },
         }}
       />

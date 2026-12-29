@@ -252,6 +252,8 @@ function isShorterRetention(days: string, savedDays: string | null): boolean {
 }
 
 interface RetentionSelectProps {
+  /** The row's label, announced for the dropdown. */
+  'aria-label': string
   value: string
   onChange: (value: string) => void
   /** Prepend an "Inherit from organization" option (workspace-override fields). */
@@ -261,6 +263,7 @@ interface RetentionSelectProps {
 }
 
 function RetentionSelect({
+  'aria-label': ariaLabel,
   value,
   onChange,
   allowInherit = false,
@@ -281,6 +284,7 @@ function RetentionSelect({
   return (
     <div className='w-45'>
       <ChipDropdown
+        aria-label={ariaLabel}
         value={value}
         onChange={onChange}
         options={options}
@@ -366,6 +370,7 @@ function PiiLanguageSelect({ value, onChange }: PiiLanguageSelectProps) {
   return (
     <div className='w-45'>
       <ChipDropdown
+        aria-label='Language'
         value={value}
         onChange={onChange}
         options={PII_LANGUAGES.map((l) => ({ value: l.value, label: l.label }))}
@@ -528,6 +533,7 @@ function PolicyDetail({
               <SettingsRow label='Applies to'>
                 <div className='w-45'>
                   <ChipDropdown
+                    aria-label='Applies to'
                     multiple
                     showAllOption={false}
                     allLabel='Select workspaces'
@@ -549,6 +555,7 @@ function PolicyDetail({
               description='Delete execution and job logs after this period'
             >
               <RetentionSelect
+                aria-label='Log retention'
                 allowInherit={!isOrg}
                 value={draft.logDays}
                 onChange={(logDays) => onChange({ ...draft, logDays })}
@@ -559,6 +566,7 @@ function PolicyDetail({
               description='Permanently remove deleted resources after this period'
             >
               <RetentionSelect
+                aria-label='Soft deletion cleanup'
                 allowInherit={!isOrg}
                 value={draft.softDeleteDays}
                 onChange={(softDeleteDays) => onChange({ ...draft, softDeleteDays })}
@@ -569,6 +577,7 @@ function PolicyDetail({
               description='Delete Chat conversations and inbox tasks after this period'
             >
               <RetentionSelect
+                aria-label='Task cleanup'
                 allowInherit={!isOrg}
                 value={draft.taskCleanupDays}
                 onChange={(taskCleanupDays) => onChange({ ...draft, taskCleanupDays })}
@@ -584,6 +593,7 @@ function PolicyDetail({
               }
             >
               <RetentionSelect
+                aria-label='Unused document review'
                 allowInherit={!isOrg}
                 neverLabel='Off'
                 value={draft.unusedDocumentReviewDays}
@@ -601,6 +611,7 @@ function PolicyDetail({
               }
             >
               <RetentionSelect
+                aria-label='Disconnected documents'
                 allowInherit={!isOrg}
                 neverLabel='Off'
                 value={draft.detachedSourceDays}
@@ -619,6 +630,7 @@ function PolicyDetail({
                 }
               >
                 <RetentionSelect
+                  aria-label='Meeting transcripts'
                   value={draft.transcriptDays}
                   onChange={(transcriptDays) => onChange({ ...draft, transcriptDays })}
                 />
@@ -636,6 +648,7 @@ function PolicyDetail({
                 }
               >
                 <RetentionSelect
+                  aria-label='Deleted meetings'
                   value={draft.deletedMeetingDays}
                   onChange={(deletedMeetingDays) => onChange({ ...draft, deletedMeetingDays })}
                 />

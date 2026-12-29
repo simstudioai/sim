@@ -4,6 +4,10 @@ import { useState } from 'react'
 import { ChipConfirmModal, ChipModalField } from '@sim/emcn'
 import { LogOut, Trash } from '@sim/emcn/icons'
 import { QueryLoadError } from '@/components/resource-states'
+import {
+  canMutateWorkspaceSettingsSection,
+  workspaceRoleCapabilities,
+} from '@/components/settings/navigation'
 import { SettingsIdentitySection } from '@/components/settings/settings-identity-section'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { toastError } from '@/lib/api/client/error-toast'
@@ -85,7 +89,7 @@ export function WorkspaceGeneral() {
       <>
         <SettingsPanel>
           {workspacesQuery.error && (
-            <QueryLoadError query={workspacesQuery} fallback="Couldn't load this workspace" />
+            <QueryLoadError query={workspacesQuery} fallback="Couldn't load workspace" />
           )}
         </SettingsPanel>
         {exitDialogs}
@@ -93,7 +97,10 @@ export function WorkspaceGeneral() {
     )
   }
 
-  const canManage = permissions.hasAdminRole
+  const canManage = canMutateWorkspaceSettingsSection(
+    'workspace',
+    workspaceRoleCapabilities(permissions)
+  )
   const canDelete = canManage && (!workspace.managedByOrganization || workspace.isOrgAdmin)
   const isOnlyWorkspace = (workspaces?.length ?? 0) <= 1
   const canLeave = Boolean(

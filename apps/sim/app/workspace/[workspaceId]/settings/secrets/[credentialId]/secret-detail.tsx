@@ -142,19 +142,12 @@ export function SecretDetail({ workspaceId, credentialId }: SecretDetailProps) {
               onDiscard: form.discard,
             })
           : []),
-        ...(canDelete
-          ? [
-              deleteAction(() => setShowDeleteConfirm(true), {
-                label: deleteCredential.isPending ? 'Deleting…' : 'Delete',
-                disabled: deleteCredential.isPending,
-              }),
-            ]
-          : []),
+        ...(canDelete ? [deleteAction(() => setShowDeleteConfirm(true))] : []),
       ]
     : []
 
   if (isPending && !credential) {
-    return <SettingsPanel back={back} />
+    return <SettingsPanel back={back} title='Secret' />
   }
 
   /** A failed load is not a missing secret: only a 404 reads as not found. */

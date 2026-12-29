@@ -272,7 +272,7 @@ interface AuditLogsProps {
  * ceiling, so when it cannot be honoured the feed presents nothing rather than
  * whatever it happens to be holding.
  */
-export function presentableAuditEntries(
+function presentableAuditEntries(
   pages: AuditLogPage[] | undefined,
   isScopeAnswerable: boolean
 ): EnterpriseAuditLogEntry[] {
@@ -446,6 +446,11 @@ export function AuditLogs({ organizationId }: AuditLogsProps) {
           */
           disabled:
             !isScopeAnswerable || allEntries.length === 0 || isExporting || isPlaceholderData,
+          disabledReason: isExporting
+            ? 'Exporting audit logs'
+            : isPlaceholderData
+              ? 'Loading audit logs'
+              : 'No audit logs to export',
         },
       ]}
       search={{

@@ -11,7 +11,7 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
-import { formatCreditsLabel } from '@/lib/billing/credits/conversion'
+import { CREDIT_RATE_LABEL, formatCreditsLabel } from '@/lib/billing/credits/conversion'
 import {
   useOrganizationWorkspaceBudget,
   useUpdateWorkspaceBudget,
@@ -206,7 +206,7 @@ function WorkspaceBudgetForm({
           hint={
             changedUnderneath
               ? `Changed to ${savedLimit === null ? 'no budget' : formatCreditsLabel(savedLimit)} since you opened this`
-              : "Most credits per month for all runs in this workspace; member credit limits don't apply. 1,000 credits is $5. Leave blank for no budget"
+              : `Most credits per month for all runs in this workspace; member credit limits don't apply. ${CREDIT_RATE_LABEL}. Leave blank for no budget`
           }
           disabled={isLoading || isSaving}
         />

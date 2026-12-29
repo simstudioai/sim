@@ -15,6 +15,7 @@ import { useQueryState } from 'nuqs'
 import { QueryLoadError } from '@/components/resource-states'
 import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsField } from '@/components/settings/settings-field'
+import { SettingsGuardedLink } from '@/components/settings/settings-guarded-link'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRow } from '@/components/settings/settings-row'
@@ -32,6 +33,7 @@ import { toastError } from '@/lib/api/client/error-toast'
 import { isBlockingQueryError } from '@/lib/api/client/errors'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { countLabel } from '@/lib/core/utils/count-label'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import {
   isFeatureInertForGroup,
   PLATFORM_CATEGORY_ORDER,
@@ -116,6 +118,7 @@ function StatusFilterChip({ value, onChange }: StatusFilterChipProps) {
   return (
     <ChipDropdown
       variant='ghost'
+      aria-label='Status'
       value={value}
       onChange={onChange}
       options={
@@ -197,8 +200,8 @@ export function GroupDetail({
   })
 
   const handleTabChange = useCallback(
-    (value: string) => {
-      void setConfigTab(value as ConfigTab)
+    (value: ConfigTab) => {
+      void setConfigTab(value)
       // Don't carry a provider query or an enabled-only filter into another tab.
       setSearchTerm('')
       void setStatusFilter(null)
@@ -617,10 +620,7 @@ export function GroupDetail({
             onDiscard: handleDiscardConfig,
             saveDisabled: !trimmedName || !isAgentDefaultValid,
           }),
-          deleteAction(() => setShowDeleteConfirm(true), {
-            label: deletePermissionGroup.isPending ? 'Deleting…' : 'Delete',
-            disabled: deletePermissionGroup.isPending,
-          }),
+          deleteAction(() => setShowDeleteConfirm(true)),
         ]}
         tabs={
           <ChipTabs
@@ -688,6 +688,15 @@ export function GroupDetail({
                     allowAllWorkspaces={false}
                     claimedBy={claimedBy}
                   />
+                  <span className='text-caption text-[var(--text-muted)]'>
+                    To give specific people more access, use{' '}
+                    <SettingsGuardedLink
+                      href={organizationRoutes(organizationId).settingsSection('grants')}
+                      className='text-[var(--text-body)] hover:underline'
+                    >
+                      Grants
+                    </SettingsGuardedLink>
+                  </span>
                 </div>
               </SettingsSection>
             )}

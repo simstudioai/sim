@@ -113,13 +113,7 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
   const group = accountsData?.credentialGroup
   const removalActions: SettingsAction[] =
     connectorType === 'slack' && group?.options.some((item) => item.provider === 'slack')
-      ? [
-          deleteAction(() => setRemovingSlackAccounts(true), {
-            label: 'Remove app setup',
-            disabled: accounts.isFetching,
-            disabledReason: accounts.isFetching ? "Accounts haven't loaded" : undefined,
-          }),
-        ]
+      ? [deleteAction(() => setRemovingSlackAccounts(true), { label: 'Remove app setup' })]
       : []
   const needsSlackSetup =
     connectorType === 'slack' && (!option || option.configurationStatus !== 'ready')

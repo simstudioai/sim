@@ -17,7 +17,7 @@ import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { toastError } from '@/lib/api/client/error-toast'
-import { readableData } from '@/lib/api/client/errors'
+import { getUserFacingErrorMessage, readableData } from '@/lib/api/client/errors'
 import {
   useCreateMemorySpace,
   useMemorySpaces,
@@ -119,7 +119,10 @@ function CreateKnowledgeGraph({ organizationId, onClose }: CreateKnowledgeGraphP
           maxLength={100}
           disabled={create.isPending}
         />
-        <ChipModalError>{create.error?.message}</ChipModalError>
+        <ChipModalError>
+          {create.error &&
+            getUserFacingErrorMessage(create.error, "Couldn't create knowledge graph. Try again")}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}

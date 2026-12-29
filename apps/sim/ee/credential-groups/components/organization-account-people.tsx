@@ -150,19 +150,16 @@ export function OrganizationAccountPeople({
     <SettingsPanel
       tabs={tabs}
       search={{ value: peopleSearch, onChange: setPeopleSearch, placeholder: 'Search people…' }}
-      actions={
-        peopleData
-          ? [
-              {
-                label: 'Request connections',
-                icon: Plus,
-                variant: 'primary',
-                disabled: pending,
-                onSelect: () => setInviteOpen(true),
-              },
-            ]
-          : []
-      }
+      actions={[
+        {
+          label: 'Request connections',
+          icon: Plus,
+          variant: 'primary',
+          disabled: pending,
+          disabledReason: pending ? 'Another change is saving' : undefined,
+          onSelect: () => setInviteOpen(true),
+        },
+      ]}
     >
       {people.error && (peopleBlocked || !people.isFetchNextPageError) && (
         <QueryLoadError query={people} fallback="Couldn't load people" />

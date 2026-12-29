@@ -126,7 +126,7 @@ export function Desktop() {
   return (
     <SettingsPanel>
       <ComputerUseSettings />
-      <SettingsSection label='General'>
+      <SettingsSection label='App'>
         {shellVersion && (
           <SettingsRow label='Version'>
             <span className='text-sm text-[var(--text-primary)]'>

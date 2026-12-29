@@ -1,8 +1,7 @@
 'use client'
 
-import { useParams, useRouter } from 'next/navigation'
-import { SettingsPanel } from '@/components/settings/settings-panel'
-import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-navigation'
+import { useParams } from 'next/navigation'
+import { SettingsDetailLoading } from '@/components/settings/settings-detail-loading'
 
 /**
  * Serves both the route transition into a secret and the in-page Suspense boundary the
@@ -10,13 +9,7 @@ import { leaveToSettingsPage } from '@/components/settings/use-settings-browser-
  */
 export default function SecretDetailLoading() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
-  const router = useRouter()
-
   return (
-    <SettingsPanel
-      back={{
-        onSelect: () => leaveToSettingsPage(router, `/workspace/${workspaceId}/settings/secrets`),
-      }}
-    />
+    <SettingsDetailLoading backHref={`/workspace/${workspaceId}/settings/secrets`} title='Secret' />
   )
 }

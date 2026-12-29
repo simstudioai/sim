@@ -20,10 +20,7 @@ export const byokScopeUrlKeys = {
  * `mcpServerId` deep-links the MCP settings tab to a specific server so the row
  * can be focused/opened from a shared link.
  */
-export const mcpServerIdParam = {
-  key: 'mcpServerId',
-  parser: parseAsString,
-} as const
+export const mcpServerIdParam = { key: 'mcpServerId' } as const
 
 /** `fork-id` deep-links the Forks settings tab to a fork's detail sub-view. */
 export const forkIdParam = { key: 'fork-id' } as const

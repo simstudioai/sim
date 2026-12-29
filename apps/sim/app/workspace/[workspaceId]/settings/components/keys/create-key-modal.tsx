@@ -9,8 +9,8 @@ import {
   ChipModalFooter,
   ChipModalHeader,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { AutofillDecoy } from '@/components/ui'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { KeyRevealModal } from '@/app/workspace/[workspaceId]/settings/components/keys/key-reveal-modal'
 import {
   DEFAULT_EXPIRY,
@@ -39,7 +39,7 @@ interface CreateKeyModalProps {
   canCreate?: boolean
   /** Checks the trimmed name before creating; returns the error to show, if any. */
   validate?: (name: string) => string | null
-  /** Creates the key and resolves to its secret. A thrown error's message is shown in the form. */
+  /** Creates the key and resolves to its secret. A thrown error shows in the form as user-facing copy. */
   onCreate: (input: CreateKeyInput) => Promise<string>
 }
 
@@ -96,7 +96,7 @@ export function CreateKeyModal({
       setSecret(created)
       onOpenChange(false)
     } catch (createError) {
-      setError(getErrorMessage(createError, `Couldn't create ${noun}. Try again`))
+      setError(getUserFacingErrorMessage(createError, `Couldn't create ${noun}. Try again`))
     } finally {
       setPending(false)
     }

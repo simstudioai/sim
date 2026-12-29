@@ -130,7 +130,7 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
   const periodStartsOn = data?.series[0]?.timestamp.slice(0, 10)
   const chartDescription =
     historyStartsOn && periodStartsOn && periodStartsOn < historyStartsOn
-      ? `Days are UTC. Activity history starts on ${formatDateShort(historyStartsOn)}.`
+      ? `Days are UTC. Activity history starts on ${formatDateShort(historyStartsOn)}`
       : 'Days are UTC'
   const series = data?.series.map((point) => ({
     timestamp: point.timestamp,
@@ -147,19 +147,13 @@ export function AdoptionPanel({ organizationId }: AdoptionPanelProps) {
             )}
             <div className='grid grid-cols-[repeat(auto-fit,minmax(min(100px,100%),1fr))] gap-4'>
               {metrics.map((metric) => (
-                <DashboardMetric
-                  key={metric.label}
-                  {...metric}
-                  value={metric.value ?? '—'}
-                  loading={summary.isPending}
-                />
+                <DashboardMetric key={metric.label} {...metric} value={metric.value ?? '—'} />
               ))}
             </div>
             <ChartFrame
               title='Daily active members'
               description={chartDescription}
               height={CHART_HEIGHT}
-              loading={summary.isPending}
               error={summaryBlocked ? "Couldn't load adoption" : undefined}
               onRetry={() => void summary.refetch()}
             >

@@ -77,9 +77,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
   const runDrain = useRunDataDrainNow()
   const testDrain = useTestDataDrain()
   const runsQuery = useDataDrainRuns(organizationId, drain.id, RECENT_RUN_LIMIT)
-  // Defensive: the runs query keeps previous data, which would read as another
-  // drain's history if this view ever renders without a per-drain key.
-  const runs = runsQuery.isPlaceholderData ? undefined : readableData(runsQuery)
+  const runs = readableData(runsQuery)
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
@@ -139,10 +137,7 @@ export function DataDrainDetail({ organizationId, drain, onBack }: DataDrainDeta
       disabled: testDrain.isPending,
       disabledReason: testDrain.isPending ? 'Testing the connection' : undefined,
     },
-    deleteAction(() => setShowDeleteConfirm(true), {
-      disabled: deleteDrain.isPending,
-      disabledReason: deleteDrain.isPending ? 'Deleting the drain' : undefined,
-    }),
+    deleteAction(() => setShowDeleteConfirm(true)),
   ]
 
   return (

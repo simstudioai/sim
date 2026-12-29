@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { Badge, cn, type ComboboxOption, EmptyLine, toast } from '@sim/emcn'
 import { Download } from '@sim/emcn/icons'
 import { formatDateTime } from '@sim/utils/formatting'
@@ -42,6 +43,7 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
     creditUsageParsers,
     creditUsageUrlKeys
   )
+  const [exporting, setExporting] = useState(false)
 
   /**
    * Downloads a CSV of every log matching the current filter. Fetches rather
@@ -57,22 +59,29 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
       if (endDate) params.set('endDate', endDate)
     }
 
-    // boundary-raw-fetch: downloads a CSV blob and reads a response header before saving — a plain anchor navigation can't do either
-    const response = await fetch(`/api/users/me/usage-logs/export?${params.toString()}`).catch(
-      () => null
-    )
-    if (!response?.ok) {
-      toast.error("Couldn't export credit usage")
-      return
-    }
-    if (response.headers.get('X-Export-Truncated') === '1') {
-      toast.warning('Export cut short', { description: 'Narrow the date range to get everything' })
-    }
+    setExporting(true)
+    try {
+      // boundary-raw-fetch: downloads a CSV blob and reads a response header before saving — a plain anchor navigation can't do either
+      const response = await fetch(`/api/users/me/usage-logs/export?${params.toString()}`).catch(
+        () => null
+      )
+      if (!response?.ok) {
+        toast.error("Couldn't export credit usage")
+        return
+      }
+      if (response.headers.get('X-Export-Truncated') === '1') {
+        toast.warning('Export cut short', {
+          description: 'Narrow the date range to get everything',
+        })
+      }
 
-    saveBlob(
-      await response.blob(),
-      `credit-usage-${period}-${new Date().toISOString().slice(0, 10)}.csv`
-    )
+      saveBlob(
+        await response.blob(),
+        `credit-usage-${period}-${new Date().toISOString().slice(0, 10)}.csv`
+      )
+    } finally {
+      setExporting(false)
+    }
   }
 
   const usageLogs = useUsageLogs({
@@ -92,12 +101,13 @@ export function CreditUsageView({ backHref = '/account/settings/billing' }: Cred
       back={{ onSelect: () => leaveToSettingsPage(router, backHref) }}
       actions={[
         {
-          label: 'Export',
+          label: exporting ? 'Exporting…' : 'Export',
           icon: Download,
           onSelect: () => void handleExport(),
-          disabled: logs.length === 0 || isPlaceholderData,
-          disabledReason:
-            isLoading || loadBlocked || isPlaceholderData
+          disabled: exporting || logs.length === 0 || isPlaceholderData,
+          disabledReason: exporting
+            ? 'Export in progress'
+            : isLoading || loadBlocked || isPlaceholderData
               ? "Credit usage hasn't loaded"
               : logs.length === 0
                 ? 'No usage to export'

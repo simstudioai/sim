@@ -5,10 +5,12 @@ import { QueryLoadError } from '@/components/resource-states'
 import { SettingsListPagination } from '@/components/settings/settings-list-pagination'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { SettingsSection } from '@/components/settings/settings-section'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
 import { isApiClientError, isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import { ActivitySummary } from '@/ee/organization-usage/components/activity-summary'
 import { ActivityTable } from '@/ee/organization-usage/components/activity-table'
 import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
+import { usageWorkspaceParam } from '@/ee/organization-usage/search-params'
 import {
   useOrganizationActivityBreakdown,
   useOrganizationActivitySummary,
@@ -32,6 +34,7 @@ interface ActivityPanelProps {
 
 export function ActivityPanel({ organizationId }: ActivityPanelProps) {
   const { window, workspace, activityDimension, activitySort, setState } = useUsageWindow()
+  const workspaceView = useSettingsSubview({ idParam: usageWorkspaceParam.key })
   const options = { workspaceId: workspace ?? undefined }
   const sort = activityDimension === 'member' ? 'runs' : activitySort
   const summary = useOrganizationActivitySummary(organizationId, window, options)
@@ -51,7 +54,6 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
         <SettingsSection label='Activity'>
           <ActivitySummary
             summary={summary.data}
-            loading={summary.isPending}
             error={summary.error}
             isRetrying={summary.isFetching}
             onRetry={() => void summary.refetch()}
@@ -89,9 +91,10 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
             <ActivityTable
               rows={rows}
               dimension={activityDimension}
-              onSelectWorkspace={(id) =>
-                void setState({ workspace: id, activityDimension: 'workflow' }, { history: 'push' })
-              }
+              onSelectWorkspace={(id) => {
+                workspaceView.open(id)
+                void setState({ activityDimension: 'workflow' })
+              }}
             />
           )}
           {!breakdownBlocked && (
@@ -113,9 +116,7 @@ export function ActivityPanel({ organizationId }: ActivityPanelProps) {
 
   return (
     <SettingsPanel
-      back={{
-        onSelect: () => void setState({ workspace: null, activityDimension: 'workspace' }),
-      }}
+      back={{ onSelect: () => workspaceView.close() }}
       title={(missing ? undefined : summary.data?.workspace?.name) ?? 'Workspace activity'}
     >
       {missing ? <EmptyLine>Workspace unavailable</EmptyLine> : body}

@@ -39,7 +39,7 @@ export function SettingsList({ title, empty, actions, status, children }: Settin
   const hasRows = Children.toArray(children).length > 0
   const body = hasRows ? (
     <ul className={sectionItemsClass()}>{children}</ul>
-  ) : empty != null && status == null ? (
+  ) : empty != null && !status ? (
     <EmptyLine
       inset='row'
       className='in-data-[settings-frame]:min-h-10 in-data-[settings-frame]:px-2'

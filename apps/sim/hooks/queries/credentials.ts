@@ -221,10 +221,20 @@ export function useDeleteWorkspaceCredential(workspaceId?: string) {
         query: { workspaceId },
       })
     },
-    onSettled: (_data, _error, credentialId) =>
+    /**
+     * A deleted secret's detail is left alone: refetching it would 404 under the page that is
+     * still navigating away. Only a failed delete refreshes it.
+     */
+    onSettled: (_data, error, credentialId) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.detail(credentialId) }),
+        ...(error
+          ? [
+              queryClient.invalidateQueries({
+                queryKey: workspaceCredentialKeys.detail(credentialId),
+              }),
+            ]
+          : []),
         queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: OAUTH_CREDENTIALS_KEY }),
         queryClient.invalidateQueries({ queryKey: environmentKeys.all }),

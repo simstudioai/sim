@@ -3,7 +3,6 @@
 import {
   createContext,
   type ReactNode,
-  type Ref,
   useCallback,
   useContext,
   useEffect,
@@ -99,7 +98,6 @@ export interface SettingsHeaderConfig {
   back?: SettingsBackAction
   actions?: SettingsAction[]
   search?: SettingsHeaderSearch
-  scrollContainerRef?: Ref<HTMLDivElement>
 }
 
 /**
@@ -297,12 +295,10 @@ interface SettingsHeaderShellProps {
    * Without it the heading blanks and re-fills on every section switch.
    */
   meta?: SettingsHeaderMeta | null
-  /** The rule under the top bar that marks a settings page; a page outside settings drops it. */
-  divider?: boolean
   children: ReactNode
 }
 
-export function SettingsHeaderShell({ meta, divider = true, children }: SettingsHeaderShellProps) {
+export function SettingsHeaderShell({ meta, children }: SettingsHeaderShellProps) {
   const read = useContext(ReadContext)
   const configRef = read?.configRef
   const registered = configRef?.current ?? null
@@ -312,7 +308,7 @@ export function SettingsHeaderShell({ meta, divider = true, children }: Settings
    * heading at all, which is how a surface that renders its own heading opts out.
    */
   const config: SettingsHeaderConfig = registered ?? meta ?? EMPTY_CONFIG
-  const { title, meta: dataLine, back, actions, search, scrollContainerRef } = config
+  const { title, meta: dataLine, back, actions, search } = config
   const [searchTrailingSlot, setSearchTrailingSlot] = useState<HTMLDivElement | null>(null)
   const [tabsSlot, setTabsSlot] = useState<HTMLDivElement | null>(null)
 
@@ -321,7 +317,7 @@ export function SettingsHeaderShell({ meta, divider = true, children }: Settings
       <div
         className={cn(
           PAGE_HEADER_BAR,
-          divider && 'border-b border-[var(--border)]',
+          'border-b border-[var(--border)]',
           !back && COLLAPSED_DESKTOP_TOP_LEVEL_INSET,
           // A phone's top bar names the page, and so does a standalone settings shell's section
           // menu below lg, so the crumb steps aside there and nowhere else.
@@ -350,7 +346,6 @@ export function SettingsHeaderShell({ meta, divider = true, children }: Settings
         )}
       </div>
       <div
-        ref={scrollContainerRef}
         data-scroll-region=''
         className='min-h-0 flex-1 overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)] md:[scrollbar-gutter:stable_both-edges] md:px-page-inline'
       >

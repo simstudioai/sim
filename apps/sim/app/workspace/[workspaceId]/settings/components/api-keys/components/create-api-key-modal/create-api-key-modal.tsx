@@ -9,9 +9,6 @@ import {
   type PersonalApiKeyScope,
 } from '@sim/db/personal-api-key-scopes'
 import { ChipDropdown, ChipModalField, ChipSwitch } from '@sim/emcn'
-import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
-import { isApiClientError } from '@/lib/api/client/errors'
 import type { ApiKeyAccessLevel } from '@/lib/api/contracts/api-keys'
 import { keyScopeOptions } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import {
@@ -20,8 +17,6 @@ import {
   type ExpiryOption,
 } from '@/app/workspace/[workspaceId]/settings/components/keys'
 import { useCreateApiKey } from '@/hooks/queries/api-keys'
-
-const logger = createLogger('CreateApiKeyModal')
 
 interface CreateApiKeyModalProps {
   open: boolean
@@ -97,28 +92,19 @@ export function CreateApiKeyModal({
   const handleCreate = async ({ name, expiry }: { name: string; expiry: ExpiryOption }) => {
     const settings = { name, expiresAt: expiresAtFor(expiry) }
     const chosenAccess = canChooseAccess ? access : 'write'
-    try {
-      const data = await createApiKeyMutation.mutateAsync(
-        keyType === 'workspace' && workspaceId
-          ? { ...settings, source, access: chosenAccess, workspaceId, keyType }
-          : {
-              ...settings,
-              keyType: 'personal',
-              access: scopes.some(isGeneralApiScope) ? chosenAccess : 'none',
-              scopes: scopes.map((scope) =>
-                isGeneralApiScope(scope) ? generalApiScope(chosenAccess) : scope
-              ),
-            }
-      )
-      return data.key.key
-    } catch (error: unknown) {
-      logger.error('API key creation failed:', { error })
-      throw new Error(
-        isApiClientError(error) && (error.status === 403 || error.status === 409)
-          ? getErrorMessage(error, "Couldn't create API key. Try again")
-          : "Couldn't create API key. Check your connection and try again"
-      )
-    }
+    const data = await createApiKeyMutation.mutateAsync(
+      keyType === 'workspace' && workspaceId
+        ? { ...settings, source, access: chosenAccess, workspaceId, keyType }
+        : {
+            ...settings,
+            keyType: 'personal',
+            access: scopes.some(isGeneralApiScope) ? chosenAccess : 'none',
+            scopes: scopes.map((scope) =>
+              isGeneralApiScope(scope) ? generalApiScope(chosenAccess) : scope
+            ),
+          }
+    )
+    return data.key.key
   }
 
   return (

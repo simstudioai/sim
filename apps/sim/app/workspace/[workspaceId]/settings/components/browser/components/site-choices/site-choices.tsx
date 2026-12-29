@@ -1,13 +1,19 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { BrowserAgentSignIn } from '@sim/desktop-bridge'
 import { ActivityRow, ChipConfirmModal, toast } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { SettingsList } from '@/components/settings/settings-list'
 import { SettingsRowActions } from '@/components/settings/settings-row-actions'
 import { getDesktopBridge } from '@/lib/desktop'
-import { deleteAction } from '@/app/workspace/[workspaceId]/components/row-actions'
+import { deleteAction, disabledBy } from '@/app/workspace/[workspaceId]/components/row-actions'
 import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/browser/utils'
+import {
+  useBrowserAgentSignIns,
+  useBrowserCredentialWriters,
+  useBrowserNeverSaved,
+} from '@/hooks/queries/desktop-browser-credentials'
 
 /**
  * The per-site choices beside saved passwords: logins the agent may sign in
@@ -16,16 +22,15 @@ import { siteLabel } from '@/app/workspace/[workspaceId]/settings/components/bro
  * site only undoes that choice, so it takes no confirm.
  */
 export function SiteChoices() {
-  const [agentSignIns, setAgentSignIns] = useState<BrowserAgentSignIn[]>([])
-  const [neverSaved, setNeverSaved] = useState<string[]>([])
+  const agentSignInsQuery = useBrowserAgentSignIns()
+  const neverSavedQuery = useBrowserNeverSaved()
+  const { setAgentSignIns, setNeverSaved } = useBrowserCredentialWriters()
   const [pending, setPending] = useState<string | null>(null)
   const [revoking, setRevoking] = useState<BrowserAgentSignIn | null>(null)
 
-  useEffect(() => {
-    const credentials = getDesktopBridge()?.browserCredentials
-    void credentials?.listAgentSignIns?.().then(setAgentSignIns, () => {})
-    void credentials?.listNeverSaved?.().then(setNeverSaved, () => {})
-  }, [])
+  const agentSignIns = agentSignInsQuery.data ?? []
+  const neverSaved = neverSavedQuery.data ?? []
+  const busy = disabledBy(pending === null ? undefined : 'Another change is saving')
 
   const update = async (key: string, change: () => Promise<void>) => {
     setPending(key)
@@ -43,6 +48,12 @@ export function SiteChoices() {
 
   return (
     <>
+      {agentSignInsQuery.error && (
+        <QueryLoadError
+          query={agentSignInsQuery}
+          fallback="Couldn't load the sites Chat can sign in to"
+        />
+      )}
       {agentSignIns.length > 0 && revokeAgentSignIn && (
         <SettingsList title='Sites Chat can sign in to'>
           {agentSignIns.map((grant) => {
@@ -56,18 +67,16 @@ export function SiteChoices() {
                 actions={
                   <SettingsRowActions
                     subject={`sign-in to ${siteLabel(grant.origin)}`}
-                    actions={[
-                      deleteAction(() => setRevoking(grant), {
-                        label: 'Revoke',
-                        disabled: pending !== null,
-                      }),
-                    ]}
+                    actions={[deleteAction(() => setRevoking(grant), { label: 'Revoke', ...busy })]}
                   />
                 }
               />
             )
           })}
         </SettingsList>
+      )}
+      {neverSavedQuery.error && (
+        <QueryLoadError query={neverSavedQuery} fallback="Couldn't load never-saved sites" />
       )}
       {neverSaved.length > 0 && allowSaving && (
         <SettingsList title='Never saved'>
@@ -83,10 +92,7 @@ export function SiteChoices() {
                     deleteAction(
                       () =>
                         void update(origin, async () => setNeverSaved(await allowSaving(origin))),
-                      {
-                        label: pending === origin ? 'Removing…' : 'Remove',
-                        disabled: pending !== null,
-                      }
+                      { label: pending === origin ? 'Removing…' : 'Remove', ...busy }
                     ),
                   ]}
                 />

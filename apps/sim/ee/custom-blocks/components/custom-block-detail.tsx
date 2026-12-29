@@ -429,15 +429,12 @@ export function CustomBlockDetail({
             : []),
           ...(existing && canManageBlock
             ? [
-                deleteAction(
-                  () => {
-                    setShowDelete(true)
-                    // The warning must reflect the org's CURRENT usage, not a
-                    // ≤30s-stale cache entry.
-                    usageCountsQuery.refetch()
-                  },
-                  { label: remove.isPending ? 'Deleting…' : 'Delete', disabled: remove.isPending }
-                ),
+                deleteAction(() => {
+                  setShowDelete(true)
+                  // The warning must reflect the org's CURRENT usage, not a
+                  // ≤30s-stale cache entry.
+                  usageCountsQuery.refetch()
+                }),
               ]
             : []),
         ]}
@@ -463,7 +460,7 @@ export function CustomBlockDetail({
                 label='Workflow'
                 error={
                   notDeployed &&
-                  "This workflow isn't deployed. Deploy it first, then publish it as a block."
+                  "This workflow isn't deployed. Deploy it first, then publish it as a block"
                 }
               >
                 <ChipCombobox
@@ -697,8 +694,8 @@ export function CustomBlockDetail({
         {usageCountsQuery.data &&
           (usageCount > 0 ? (
             <p className='px-2 text-sm break-words text-[var(--text-error)]'>
-              {usageCount} {usageCount === 1 ? 'workflow is' : 'workflows are'} still using this
-              block and will fail at run time.
+              {usageCount} {usageCount === 1 ? 'workflow still uses' : 'workflows still use'} this
+              block and {usageCount === 1 ? 'fails' : 'fail'} at run time
             </p>
           ) : (
             <p className='px-2 text-sm break-words text-[var(--text-muted)]'>

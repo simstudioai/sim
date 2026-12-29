@@ -115,7 +115,7 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
               ? undefined
               : 'No data drains yet'
         }
-        status={loadBlocked ? loadError : undefined}
+        status={loadBlocked && loadError}
       >
         {filteredDrains.map((drain) => (
           <ActivityRow

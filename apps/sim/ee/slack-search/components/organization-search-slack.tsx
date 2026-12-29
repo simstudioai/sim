@@ -70,7 +70,7 @@ export function OrganizationSearchSlack() {
         canSetUp
           ? [
               {
-                label: installationsData?.sharedAppAvailable ? 'Install Sim Search' : 'Set up',
+                label: canInstallSharedApp ? 'Install Sim Search' : 'Set up',
                 icon: Plus,
                 variant: 'primary',
                 onSelect: () => setWizard(canInstallSharedApp ? { mode: 'shared' } : {}),

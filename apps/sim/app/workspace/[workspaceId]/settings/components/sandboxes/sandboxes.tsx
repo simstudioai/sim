@@ -282,14 +282,7 @@ export function Sandboxes() {
                   creating: isCreating,
                 })
               : []),
-            ...(selected && canAdmin
-              ? [
-                  deleteAction(() => setShowDeleteConfirm(true), {
-                    label: deleteSandbox.isPending ? 'Deleting…' : 'Delete',
-                    disabled: deleteSandbox.isPending,
-                  }),
-                ]
-              : []),
+            ...(selected && canAdmin ? [deleteAction(() => setShowDeleteConfirm(true))] : []),
           ]}
         >
           {loadError}
@@ -347,7 +340,7 @@ export function Sandboxes() {
       }
     >
       <SettingsList
-        status={loadError || undefined}
+        status={loadError}
         empty={sandboxes.length > 0 ? 'No matching sandboxes' : 'No sandboxes yet'}
       >
         {filtered.map((sandbox) => (

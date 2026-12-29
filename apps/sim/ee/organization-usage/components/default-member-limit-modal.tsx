@@ -10,6 +10,7 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
+import { CREDIT_RATE_LABEL } from '@/lib/billing/credits/conversion'
 import {
   useOrganizationDefaultMemberUsageLimit,
   useUpdateOrganizationDefaultMemberUsageLimit,
@@ -155,7 +156,7 @@ function DefaultMemberLimitForm({
           value={draft}
           onChange={setDraft}
           placeholder='No limit'
-          hint='Most credits per billing period for each member without their own limit, except the owner; 1,000 credits is $5. Leave blank for no default'
+          hint={`Most credits per billing period for each member without their own limit, except the owner; ${CREDIT_RATE_LABEL}. Leave blank for no default`}
           disabled={isLoading || isSaving}
         />
         <ChipModalError>{error ?? loadError}</ChipModalError>
