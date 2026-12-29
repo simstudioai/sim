@@ -380,26 +380,39 @@ describe('a run gate subject', () => {
       expect({
         block: await refusalUnder({ allowedIntegrations: [] }, { blockType: 'mcp' }),
         blockWithPrerequisiteWithheld: await refusalUnder(noMcpTools, { blockType: 'mcp' }),
+        legacyBlockWithPrerequisiteWithheld: await refusalUnder(
+          {
+            allowedIntegrations: [],
+            hideTablesTab: true,
+            deniedAccessRequests: ['feature:hideTablesTab'],
+          },
+          { blockType: 'table' }
+        ),
         customBlock: await refusalUnder(
           { allowedIntegrations: [] },
           { blockType: 'custom_block_fixture' }
         ),
         model: await refusalUnder({ deniedModels: ['gpt-4o'] }, { model: 'gpt-4o' }),
+        automaticModel: await refusalUnder({ deniedModels: ['sim-auto'] }, { model: 'sim-auto' }),
         retiredModel: await refusalUnder({ deniedModels: [retired] }, { model: retired }),
         discoveredModel: await refusalUnder(
           { deniedModels: ['openrouter/fixture/model'] },
           { model: 'openrouter/fixture/model' }
         ),
         tool: await refusalUnder({ deniedTools: ['slack_canvas'] }, { toolId: 'slack_canvas' }),
+        legacyTool: await refusalUnder({ deniedTools: ['github_pr'] }, { toolId: 'github_pr' }),
         unlistedTool: await refusalUnder({ deniedTools: ['fixture'] }, { toolId: 'fixture' }),
       }).toEqual({
         block: 'advised',
         blockWithPrerequisiteWithheld: 'plain',
+        legacyBlockWithPrerequisiteWithheld: 'plain',
         customBlock: 'plain',
         model: 'advised',
+        automaticModel: 'plain',
         retiredModel: 'plain',
         discoveredModel: 'plain',
         tool: 'advised',
+        legacyTool: 'plain',
         unlistedTool: 'plain',
       })
     } finally {

@@ -46,9 +46,14 @@ import {
   mergeEnvAllowlist,
 } from '@/lib/permission-groups/resolve.server'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
-import { getBlockTypesByToolName } from '@/blocks/registry'
+import { getBlock, getBlockTypesByToolName } from '@/blocks/registry'
 import type { ExecutionContext } from '@/executor/types'
-import { getModelSuccessor, getStaticProviderModels, isAutoModel } from '@/providers/models'
+import {
+  getModelSuccessor,
+  getStaticProviderModels,
+  isAutoModel,
+  PROVIDER_DEFINITIONS,
+} from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
 
 /**
@@ -316,20 +321,24 @@ interface PermissionSubject {
  * prerequisite from requests, and the grant catalog offers it. That catalog
  * (`loadAccessRequestRegistryCatalog`) reads the database, so the parts that rule out an item a run
  * can name are repeated here from memory: custom blocks, retired and discovered models, and tools
- * that do not belong to exactly one integration. It words a refusal and decides nothing.
+ * that do not belong to exactly one integration. It words a refusal and decides nothing, so it must
+ * not throw: that would replace the refusal.
  */
 function canBeGranted(item: AccessItem, config: PermissionGroupConfig): boolean {
   if (item.kind === 'integration' && isCustomBlockType(item.id)) return false
   if (item.kind === 'model') {
     const id = item.id.toLowerCase()
-    const model = getStaticProviderModels(getProviderFromModel(id)).find(
-      (candidate) => candidate.id.toLowerCase() === id
-    )
+    const model = Object.keys(PROVIDER_DEFINITIONS)
+      .flatMap(getStaticProviderModels)
+      .find((candidate) => candidate.id.toLowerCase() === id)
     if (!model || model.sunset?.status === 'deprecated') return false
   }
   const tools: AccessRequestToolItem[] = []
   if (item.kind === 'tool') {
-    const owners = getBlockTypesByToolName(item.id).filter(isAccessControlAllowlistRow)
+    const owners = getBlockTypesByToolName(item.id).filter(
+      (type) =>
+        isAccessControlAllowlistRow(type) && getBlock(type)?.tools?.access?.includes(item.id)
+    )
     if (owners.length !== 1) return false
     tools.push({ id: item.id, label: item.id, integrationId: owners[0] })
   }
@@ -460,7 +469,7 @@ function assertBlockTypeAllowed(
     throw new IntegrationNotAllowedError(blockType, 'blocked by server ALLOWED_INTEGRATIONS policy')
   throw refusal(
     new IntegrationNotAllowedError(blockType),
-    { kind: 'integration', id: blockType },
+    { kind: 'integration', id: allowlistType },
     config,
     subject
   )
