@@ -3,6 +3,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -3112,6 +3113,63 @@ describe('first-party browser sessions', () => {
     expect(agentAppOrigin(popup)).toBe(origin)
     expect(popup.loadURL).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['an account export', [`${origin}/api/table/t1/export`], 'https://example.com/', true],
+    [
+      'an account export reached by a redirect',
+      ['https://example.com/go', `${origin}/api/logs/export`],
+      'https://example.com/',
+      true,
+    ],
+    [
+      'a file an account page built itself',
+      [`blob:${origin}/1b2c`],
+      `${origin}/workspace/w1/settings/api-keys`,
+      true,
+    ],
+    [
+      'a file built beside a workspace file, as a workflow export is',
+      [`blob:${origin}/1b2c`],
+      `${origin}/workspace/w1/files/f1`,
+      true,
+    ],
+    [
+      "a shared file's download",
+      [`${origin}/api/files/public/token/content`],
+      `${origin}/f/token`,
+      false,
+    ],
+    ["another site's file", ['https://example.com/a.csv'], 'https://example.com/', false],
+  ])(
+    'remembers across a restart whether a download holds account data: %s',
+    async (_name, urlChain, pageUrl, accountData) => {
+      const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
+      try {
+        const { persistence, snapshots } = memoryBrowserPersistence()
+        const session = freshSession(
+          null,
+          {},
+          persistence,
+          { getDirectory: () => directory, getFreeDiskBytes: () => Number.MAX_SAFE_INTEGER },
+          { origin, session: appSession }
+        )
+        const contents = tabContents(session.ensureTab())
+        Object.assign(contents, { mainFrame: { url: pageUrl } })
+        const download = mockDownloadItem()
+        Object.assign(download.item, { getURLChain: () => urlChain })
+        startMockDownload(contents, download)
+        await vi.waitFor(() => expect(download.item.resume).toHaveBeenCalled())
+        download.emitDone('completed')
+        const saved = () => [...snapshots.values()].flatMap((snapshot) => snapshot.downloads)
+        await vi.waitFor(() => expect(saved()).toHaveLength(1))
+
+        expect(saved()[0].accountData).toBe(accountData)
+      } finally {
+        rmSync(directory, { recursive: true, force: true })
+      }
+    }
+  )
 
   it('keeps a populated tab and its history when crossing the session boundary', () => {
     const session = initialize()

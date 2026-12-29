@@ -97,6 +97,13 @@ import {
 } from '@/main/browser-agent/post-action-observation'
 import { describeSavedLoginResult, focusLoginField } from '@/main/browser-agent/saved-login'
 import * as session from '@/main/browser-agent/session'
+import {
+  agentMayUsePage,
+  type AgentPageUse,
+  assertAgentMayOpenUrl,
+  describeTabForAgent,
+  SimPageRefusal,
+} from '@/main/browser-agent/sim-pages'
 import { checkAgentUrl } from '@/main/browser-agent/url-guard'
 import { clearCredentials, fillCoordinator, initFillCoordinator } from '@/main/browser-credentials'
 import { agentSecrets } from '@/main/browser-credentials/agent-secrets'
@@ -1845,6 +1852,7 @@ async function navigationResult(
   if (contents.isDestroyed()) throw new ToolError('The tab was closed during navigation.')
   const issue = session.pageIssueForContents(contents)
   if (issue?.kind === 'load-error') throw new ToolError(loadErrorMessage(issue))
+  assertAgentMayUse(contents, 'read')
   return { url: contents.getURL(), title: contents.getTitle() }
 }
 
@@ -1859,6 +1867,22 @@ function loadErrorMessage(issue: Extract<BrowserPageIssue, { kind: 'load-error' 
     return 'The page tried to send a form between Sim and another site, which the browser does not allow.'
   }
   return `The page failed to load (${issue.description || issue.code}).`
+}
+
+/** Refuses the page a tab shows, unless the agent may use it. */
+function assertAgentMayUse(contents: WebContents, use: AgentPageUse): void {
+  if (!agentMayUsePage(contents, driverAppSession?.origin, use)) throw new SimPageRefusal()
+}
+
+function tabForAgent(contents: WebContents): { url: string; title: string } {
+  return describeTabForAgent(contents.getURL(), contents.getTitle(), driverAppSession?.origin)
+}
+
+/** Refuses an address the agent may not open; `requester` is the tab that would load it, if any. */
+async function assertAgentMayOpen(url: string, requester?: number): Promise<void> {
+  assertAgentMayOpenUrl(url, driverAppSession?.origin)
+  const guard = await checkAgentUrl(url, requester)
+  if (!guard.ok) throw new ToolError(guard.error ?? 'That address was blocked.')
 }
 
 async function loadAgentCheckedUrlAndGetResult(
@@ -1947,12 +1971,22 @@ function raceAgainstWatchdog<T>(
 }
 
 /**
+ * What a readback found, or nothing once the action has moved the tab to a page the agent may not
+ * read. The action itself was sent, so this reports no detail instead of failing it.
+ */
+function readablePageState(target: PageExecutionTarget, state: unknown): Record<string, unknown> {
+  const page = 'getURL' in target ? target : session.automationTab()?.view.webContents
+  if (page && !agentMayUsePage(page, driverAppSession?.origin, 'read')) return {}
+  return toRecord(state)
+}
+
+/**
  * Post-action readback so the model sees the real effect (selection size,
  * value length) instead of assuming the key "worked".
  */
 async function activeElementState(target: PageExecutionTarget): Promise<Record<string, unknown>> {
   const state = await execInPage(target, readActiveElementState, []).catch(() => null)
-  return toRecord(state)
+  return readablePageState(target, state)
 }
 
 function requireSnapshotForElementAction(): void {
@@ -2071,7 +2105,7 @@ function closedTabRescue(
     effect: { tabChanged: true },
     dialogs: [],
     ...(activeTab
-      ? { activeTab: { tabId: activeTab.id, url: activeTab.view.webContents.getURL() } }
+      ? { activeTab: { tabId: activeTab.id, url: tabForAgent(activeTab.view.webContents).url } }
       : {}),
     note: "The tab closed while the click's release was in flight, so the click's outcome could not be confirmed. Do not repeat the click; verify the outcome with browser_snapshot before relying on it.",
   }
@@ -2314,7 +2348,7 @@ async function pageActionState(
     resetMutationRevision,
     elementId,
   ]).catch(() => null)
-  return toRecord(state)
+  return readablePageState(target, state)
 }
 
 /**
@@ -2859,6 +2893,7 @@ async function captureSnapshot(
   if (!stillCurrent()) {
     throw new ToolError('The tab changed before its snapshot could be committed. Try again.')
   }
+  assertAgentMayUse(contents, 'read')
   state.nextElementRefId = nextElementId
   const outlineLines = sections.join('\n').split('\n')
   if (outlineLines.length > COMBINED_SNAPSHOT_LINE_CAP) truncated = true
@@ -2967,10 +3002,7 @@ async function executeToolInner(
       // page-initiated navigations); this pre-check exists because loadURL's
       // rejection is swallowed below, so a blocked nav would otherwise surface
       // as a blank page with no error.
-      const guard = await checkAgentUrl(url, session.automationTab()?.view.webContents.id)
-      if (!guard.ok) {
-        throw new ToolError(guard.error ?? 'That address was blocked.')
-      }
+      await assertAgentMayOpen(url, session.automationTab()?.view.webContents.id)
       assertCurrentExecution()
       const tab = session.ensureAutomationTab()
       const contents = tab.view.webContents
@@ -2984,10 +3016,7 @@ async function executeToolInner(
       // checkpoint/resume cycles for browser_navigate then browser_snapshot.
       const url = requireStr(params, 'url')
       invalidateSnapshot()
-      const guard = await checkAgentUrl(url, session.automationTab()?.view.webContents.id)
-      if (!guard.ok) {
-        throw new ToolError(guard.error ?? 'That address was blocked.')
-      }
+      await assertAgentMayOpen(url, session.automationTab()?.view.webContents.id)
       assertCurrentExecution()
       const tab = session.ensureAutomationTab()
       const contents = tab.view.webContents
@@ -3041,10 +3070,7 @@ async function executeToolInner(
       const url = str(params, 'url')
       if (url) {
         // The tab does not exist yet, so its check waits in the shared lane, not the current tab's.
-        const guard = await checkAgentUrl(url)
-        if (!guard.ok) {
-          throw new ToolError(guard.error ?? 'That address was blocked.')
-        }
+        await assertAgentMayOpen(url)
       }
       assertCurrentExecution()
       const tab = session.addAutomationTab(url)
@@ -3071,7 +3097,7 @@ async function executeToolInner(
           'The saved tab did not finish loading. Retry browser_switch_tab, or navigate it to the saved URL from browser_list_tabs.'
         )
       }
-      return { tabId: tab.id, url: contents.getURL(), title: contents.getTitle() }
+      return { tabId: tab.id, ...tabForAgent(contents) }
     }
 
     case 'browser_close_tab': {
@@ -3113,6 +3139,7 @@ async function executeToolInner(
           'That download is not a completed file. Check browser_list_downloads for its id and state.'
         )
       }
+      if (download.accountData) throw new SimPageRefusal()
       assertCurrentExecution()
       return saveDownloadToWorkspace({
         appSession: driverAppSession,
@@ -3892,7 +3919,7 @@ async function executeToolInner(
         dialogs,
         obstructedAfterNavigation,
         ...(tabChanged && activeTab
-          ? { activeTab: { tabId: activeTab.id, url: activeTab.view.webContents.getURL() } }
+          ? { activeTab: { tabId: activeTab.id, url: tabForAgent(activeTab.view.webContents).url } }
           : {}),
         ...(notes.length > 0 ? { note: notes.join(' ') } : {}),
       }
@@ -4122,7 +4149,12 @@ async function executeToolInner(
         assertBoundary()
         return { completed: true, completedCount: fields.length, results }
       } catch (error) {
-        assertCurrentExecution()
+        try {
+          assertCurrentExecution()
+        } catch (stop) {
+          // Reaching a refused page still leaves the fields already filled to report.
+          if (!(stop instanceof SimPageRefusal)) throw stop
+        }
         return {
           completed: false,
           completedCount: results.filter((result) => result.verified === true).length,
@@ -5211,7 +5243,7 @@ async function executeToolInner(
         effect: { ...observation.effect, tabChanged },
         dialogs,
         ...(tabChanged && activeTab
-          ? { activeTab: { tabId: activeTab.id, url: activeTab.view.webContents.getURL() } }
+          ? { activeTab: { tabId: activeTab.id, url: tabForAgent(activeTab.view.webContents).url } }
           : {}),
         ...(notes.length > 0 ? { note: notes.join(' ') } : {}),
       }
@@ -5732,7 +5764,12 @@ export async function executeTool(
           // page mid-action (between a batch's steps, during a click's target probes) wins it.
           // The pre-action waits can spend the whole budget; the watchdog's timer only fires once
           // the action yields, so an input dispatched before then must check the deadline itself.
-          const assertCurrentExecution = () => {
+          const assertCurrentExecution = (
+            // Scrolling sends no click or key, and a long file cannot be read without it.
+            use: AgentPageUse = BROWSER_TOOL_OBSERVES_ONLY[tool] || tool === 'browser_scroll'
+              ? 'read'
+              : 'act'
+          ) => {
             if (
               state.toolExecutionEpoch !== executionEpoch ||
               (executionDeadline !== undefined && Date.now() >= executionDeadline)
@@ -5742,12 +5779,18 @@ export async function executeTool(
             if (yieldsToUser && isUserWorkingInPage()) {
               throw new ToolError(USER_TOOK_OVER_MID_ACTION)
             }
+            if (BROWSER_TOOL_USES_PAGE[tool]) {
+              const page = session.automationTab()?.view.webContents
+              if (page) assertAgentMayUse(page, use)
+            }
           }
+          const assertMayObserve = () => assertCurrentExecution('read')
           let actionOutcome: BrowserActionOutcome | undefined
           const execution = withPostActionObservation(
             tool,
             params,
             async (actionParams) => {
+              assertCurrentExecution()
               const result = await executeToolInner(
                 tool,
                 actionParams,
@@ -5759,6 +5802,8 @@ export async function executeTool(
                   actionOutcome = outcome
                 }
               )
+              // A read returns the page itself, which may have moved on while it ran.
+              if (BROWSER_TOOL_OBSERVES_ONLY[tool]) assertCurrentExecution()
               if (observeRequest(tool, params) !== undefined) {
                 actionOutcome = { status: 'acknowledged', result }
               }
@@ -5770,7 +5815,7 @@ export async function executeTool(
                 executionController.signal,
                 executionDeadline
               )
-              assertCurrentExecution()
+              assertMayObserve()
               if (executionController.signal.aborted) {
                 throw new ToolError(
                   'This browser action was cancelled before it could observe the page.'
@@ -5779,13 +5824,13 @@ export async function executeTool(
               return executeToolInner(
                 query === undefined ? 'browser_snapshot' : 'browser_find',
                 query === undefined ? {} : { query },
-                assertCurrentExecution,
+                assertMayObserve,
                 executionDeadline,
                 invocationEpoch,
                 executionController.signal
               )
             },
-            assertCurrentExecution
+            assertMayObserve
           )
           const cancellableExecution = Promise.race([execution, cancellation])
           const guardedExecution =

@@ -30,7 +30,7 @@ vi.mock('@/main/browser-credentials', async (importOriginal) => {
   }
 })
 
-import { BrowserWindow, type nativeImage } from 'electron'
+import { BrowserWindow, type nativeImage, WebContentsView } from 'electron'
 import * as cdp from '@/main/browser-agent/cdp'
 import * as driverModule from '@/main/browser-agent/driver'
 import * as session from '@/main/browser-agent/session'
@@ -47,7 +47,7 @@ type DriverModule = typeof import('@/main/browser-agent/driver')
  * CLAUDE.md forbids. Tests needing real callbacks call `initDriver` again;
  * calling it twice is exactly the re-init case the reset exists for.
  */
-function freshDriver(): DriverModule {
+function freshDriver(appSession?: session.BrowserAppSession): DriverModule {
   driverModule.initDriver(
     {
       onPageState: vi.fn(),
@@ -55,7 +55,11 @@ function freshDriver(): DriverModule {
       onSessionStatus: vi.fn(),
       onFillAvailability: vi.fn(),
     },
-    () => null
+    () => null,
+    undefined,
+    undefined,
+    undefined,
+    appSession
   )
   driverModule.activateBrowserScope('chat-test')
   return driverModule
@@ -3941,5 +3945,51 @@ describe('credential protection', () => {
 
     expect(result.ok).toBe(false)
     expect(result.error).toMatch(/page changed while its screenshot was being captured/)
+  })
+})
+
+describe("Sim's own pages", () => {
+  const origin = 'https://sim.test'
+  const settingsUrl = `${origin}/workspace/w1/settings/api-keys`
+  const chatUrl = `${origin}/chat/support`
+
+  /** An agent tab in the user's Sim session, showing the page at `url`. */
+  async function openSimTab(url: string) {
+    freshDriver({ origin, session: new WebContentsView().webContents.session })
+    await driverModule.executeTool('chat-test', 'browser_open_tab', {})
+    const contents = session.requireTab().view.webContents
+    const show = (committed: string) =>
+      Object.defineProperty(contents, 'mainFrame', {
+        configurable: true,
+        value: { url: committed, frames: [], framesInSubtree: [] },
+      })
+    show(url)
+    vi.mocked(contents.getURL).mockReturnValue(url)
+    return { contents, show }
+  }
+
+  it('drops what a read collected when the page became an account page meanwhile', async () => {
+    const { contents, show } = await openSimTab(chatUrl)
+    vi.mocked(contents.executeJavaScript).mockImplementation(async () => {
+      show(settingsUrl)
+      return { title: 'API keys', text: 'sk-sim-CANARY' }
+    })
+
+    const result = await driverModule.executeTool('chat-test', 'browser_read_text', {})
+
+    expect(contents.executeJavaScript).toHaveBeenCalled()
+    expect(result.ok).toBe(false)
+    expect(JSON.stringify(result)).not.toContain('CANARY')
+  })
+
+  it('judges the page still on screen, not the address a slow navigation is heading to', async () => {
+    const { contents } = await openSimTab(settingsUrl)
+    vi.mocked(contents.getURL).mockReturnValue(chatUrl)
+    vi.mocked(contents.executeJavaScript).mockResolvedValue({ text: 'sk-sim-CANARY' })
+
+    const result = await driverModule.executeTool('chat-test', 'browser_read_text', {})
+
+    expect(result.ok).toBe(false)
+    expect(contents.executeJavaScript).not.toHaveBeenCalled()
   })
 })
