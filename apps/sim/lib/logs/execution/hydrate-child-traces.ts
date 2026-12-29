@@ -59,7 +59,6 @@ interface ChildLogRow {
   executionId: string
   workspaceId: string | null
   workflowId: string | null
-  stateSnapshotId: string | null
   executionData: unknown
 }
 
@@ -165,7 +164,6 @@ export async function hydrateChildTraces(
           executionId: workflowExecutionLogs.executionId,
           workspaceId: workflowExecutionLogs.workspaceId,
           workflowId: workflowExecutionLogs.workflowId,
-          stateSnapshotId: workflowExecutionLogs.stateSnapshotId,
           executionData: workflowExecutionLogs.executionData,
         })
         .from(workflowExecutionLogs)
@@ -272,9 +270,6 @@ export async function hydrateChildTraces(
 
         span.children = children
         span.childTraceAccess = 'granted'
-        // Carried alongside the joined spans so canvas drill-down works for the same
-        // reader, on the same permission.
-        if (row.stateSnapshotId) span.childWorkflowSnapshotId = row.stateSnapshotId
         hydrated++
         nextFrontier.push(...children)
       })

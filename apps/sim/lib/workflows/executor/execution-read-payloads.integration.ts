@@ -3,10 +3,12 @@
  * view against real PostgreSQL, recording every value the client receives over
  * the wire: a poll fetches a run's execution data only when it reads it, the
  * paused list never fetches the serialized execution snapshot it does not
- * return, and the snapshot view fetches no execution data for a refused caller.
+ * return, and the snapshot view fetches no execution data for a refused caller
+ * and no workflow of another workspace.
  */
 import {
   pausedExecutions,
+  permissions,
   user,
   workflow,
   workflowExecutionLogs,
@@ -14,9 +16,12 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-import { createExecutorPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  createExecutorPrincipal,
+  createSessionPrincipal,
+} from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const harness = vi.hoisted(() => ({
@@ -227,5 +232,90 @@ describe('execution snapshot view', () => {
     ).rejects.toMatchObject({ code: 'not_found' })
 
     expect(fetched(marker)).toBe(false)
+  })
+
+  it('returns the child workflows of its own workspace and never fetches one from another', async () => {
+    const otherWorkspace = generateId()
+    const own = { workflow: generateId(), snapshot: generateId(), marker: generateId() }
+    const foreign = { workflow: generateId(), snapshot: generateId(), marker: generateId() }
+    const executionId = generateId()
+    const now = new Date()
+
+    await insertWorkspaceFixture(db, {
+      id: otherWorkspace,
+      name: 'Execution Read Payloads Other',
+      ownerId: ids.owner,
+      billedAccountUserId: ids.owner,
+    })
+    try {
+      await db.insert(permissions).values({
+        id: generateId(),
+        userId: ids.owner,
+        entityType: 'workspace',
+        entityId: ids.workspace,
+        permissionType: 'read',
+      })
+      await db.insert(workflow).values(
+        [
+          { id: own.workflow, workspaceId: ids.workspace },
+          { id: foreign.workflow, workspaceId: otherWorkspace },
+        ].map((row) => ({
+          ...row,
+          userId: ids.owner,
+          name: row.id,
+          lastSynced: now,
+          createdAt: now,
+          updatedAt: now,
+        }))
+      )
+      await db.insert(workflowExecutionSnapshots).values(
+        [own, foreign].map((child) => ({
+          id: child.snapshot,
+          workflowId: child.workflow,
+          stateHash: child.snapshot,
+          stateData: { marker: child.marker },
+        }))
+      )
+      await db.insert(workflowExecutionLogs).values({
+        id: generateId(),
+        workflowId: ids.workflow,
+        workspaceId: ids.workspace,
+        executionId,
+        stateSnapshotId: ids.snapshot,
+        level: 'info',
+        status: 'completed',
+        trigger: 'api',
+        startedAt: now,
+        executionData: {
+          traceSpans: [own, foreign].map((child) => ({
+            id: child.workflow,
+            name: 'Child',
+            type: 'workflow',
+            duration: 1,
+            startTime: now.toISOString(),
+            endTime: now.toISOString(),
+            status: 'success',
+            childWorkflowSnapshotId: child.snapshot,
+          })),
+        },
+      })
+      harness.received.length = 0
+
+      const result = await readExecutionSnapshotUseCase.execute({
+        principal: createSessionPrincipal({ userId: ids.owner }),
+        input: { executionId },
+      })
+
+      expect(result.childWorkflowSnapshots).toEqual({ [own.snapshot]: { marker: own.marker } })
+      expect(fetched(foreign.marker)).toBe(false)
+    } finally {
+      const workflows = [own.workflow, foreign.workflow]
+      await db
+        .delete(workflowExecutionSnapshots)
+        .where(inArray(workflowExecutionSnapshots.workflowId, workflows))
+      await db.delete(workflow).where(inArray(workflow.id, workflows))
+      await db.delete(permissions).where(eq(permissions.entityId, ids.workspace))
+      await deleteWorkspaceFixture(db, eq(workspace.id, otherWorkspace))
+    }
   })
 })
