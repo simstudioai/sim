@@ -188,7 +188,7 @@ describe('choosing the block a deployed run starts at', () => {
       const before = await runCount()
       expect(await execute({ event: 'forged', [field]: 'hook' })).toEqual({
         status: 400,
-        body: { error: 'Public API callers cannot choose the block a run starts at' },
+        body: { error: 'Public API callers cannot choose the block a run starts or stops at' },
       })
       expect(await runCount()).toBe(before)
     }
