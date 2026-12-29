@@ -150,4 +150,12 @@ describe('azureAnthropicProvider: which endpoint gets the deployment key', () =>
 
     expect(mockExecuteAnthropic.mock.calls[0][1].apiKey).toBe(expected)
   })
+
+  it('keeps the SDK from adding ANTHROPIC_AUTH_TOKEN from the server environment', async () => {
+    await azureAnthropicProvider.executeRequest(
+      request({ azureEndpoint: 'https://caller.example.com', apiKey: 'caller-key' })
+    )
+
+    expect(buildClientOptions()).toMatchObject({ authToken: null })
+  })
 })

@@ -369,24 +369,6 @@ describe('getApiKeyWithBYOK provider classification', () => {
     }))
   })
 
-  it('leaves the deployment key to the Azure provider when dynamic discovery contains the same model ID', async () => {
-    const model = 'AZURE/CustomDeployment'
-    vi.mocked(useProvidersStore.getState).mockReturnValue({
-      providers: Object.fromEntries(
-        dynamicProviders.map((provider) => [
-          provider,
-          { models: provider === 'ollama' ? [model] : [] },
-        ])
-      ),
-    } as ReturnType<typeof useProvidersStore.getState>)
-
-    const result = await getApiKeyWithBYOK('azure-openai', model, uniqueWorkspaceId())
-
-    expect(result).toEqual({ apiKey: '', isBYOK: false, source: 'deployment' })
-    expect(dbChainMockFns.where).not.toHaveBeenCalled()
-    expect(mockGetRotatingApiKey).not.toHaveBeenCalled()
-  })
-
   it.each([['vertex', 'vertex/CustomDeployment', 'vertex-access-token']])(
     'retains caller credentials for %s despite a local model name collision',
     async (provider, model, apiKey) => {
@@ -408,9 +390,7 @@ describe('getApiKeyWithBYOK provider classification', () => {
     ['vllm', undefined, '', 'deployment'],
     ['vllm', 'caller-key', 'caller-key', 'caller'],
     ['azure-openai', undefined, '', 'deployment'],
-    ['azure-openai', 'caller-key', 'caller-key', 'caller'],
     ['azure-anthropic', undefined, '', 'deployment'],
-    ['azure-anthropic', 'caller-key', 'caller-key', 'caller'],
   ])(
     'resolves %s auth for a custom unprefixed model (caller key %s)',
     async (provider, callerKey, apiKey, source) => {

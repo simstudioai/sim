@@ -84,6 +84,8 @@ export const azureAnthropicProvider: ProviderConfig = {
             new Anthropic({
               baseURL,
               apiKey,
+              // Unset, the SDK also sends ANTHROPIC_AUTH_TOKEN from the server environment.
+              authToken: null,
               maxRetries: PROVIDER_MAX_RETRIES,
               ...(pinnedFetch ? { fetch: pinnedFetch } : {}),
               defaultHeaders: {

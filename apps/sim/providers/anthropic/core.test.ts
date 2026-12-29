@@ -972,3 +972,34 @@ describe('executeAnthropicProviderRequest failure log severity', () => {
     expect(failureLevels()).toEqual(['warn'])
   })
 })
+
+describe('executeAnthropicProviderRequest credentials', () => {
+  it('calls with the key the provider resolved when the request carries none', async () => {
+    const usedKeys: string[] = []
+
+    await executeAnthropicProviderRequest(
+      {
+        model: 'azure-anthropic/claude-sonnet-4-5',
+        apiKey: '',
+        maxTokens: 16,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
+      {
+        providerId: 'azure-anthropic',
+        providerLabel: 'Azure Anthropic',
+        apiKey: 'deployment-key',
+        createClient: (apiKey) => {
+          usedKeys.push(apiKey)
+          return new Anthropic({
+            apiKey,
+            maxRetries: 0,
+            fetch: async () => new Response('{}', { status: 500 }),
+          })
+        },
+        logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as never,
+      }
+    ).catch(() => undefined)
+
+    expect(usedKeys).toEqual(['deployment-key'])
+  })
+})
