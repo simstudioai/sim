@@ -12,6 +12,7 @@ export const youtubeConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'YouTube Data API Key',
     placeholder: 'Enter your YouTube Data API v3 key',
+    keyDestination: 'fixed',
   },
 
   configFields: [

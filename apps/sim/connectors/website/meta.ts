@@ -1,4 +1,5 @@
 import { WebsiteIcon } from '@/components/icons'
+import { configuredOrigin } from '@/connectors/key-destination'
 import type { ConnectorMeta } from '@/connectors/types'
 
 /** Pages indexed per sync when `maxPages` is not configured. */
@@ -32,6 +33,7 @@ export const websiteConnectorMeta: ConnectorMeta = {
     label: 'Request Header',
     placeholder: 'Only for sites that require a service header, e.g. X-Api-Key: value',
     optional: true,
+    keyDestination: ({ siteUrl }) => configuredOrigin(siteUrl),
   },
 
   configFields: [
