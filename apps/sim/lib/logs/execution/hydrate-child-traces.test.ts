@@ -71,7 +71,6 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: 'snap-1',
         executionData: {},
       },
     ])
@@ -83,8 +82,6 @@ describe('hydrateChildTraces', () => {
     expect(spans[0].childTraceAccess).toBe('granted')
     expect(spans[0].children).toHaveLength(1)
     expect(spans[0].children?.[0].name).toBe('Agent 1')
-    // The child's graph snapshot rides along, so canvas drill-down works too.
-    expect(spans[0].childWorkflowSnapshotId).toBe('snap-1')
   })
 
   it('joins a child run as an outline without reading its span content', async () => {
@@ -93,7 +90,6 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: 'snap-1',
         executionData: {},
       },
     ])
@@ -117,7 +113,6 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: 'snap-1',
         executionData: {},
       },
     ])
@@ -139,7 +134,6 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: 'snap-1',
         executionData: {},
       },
     ])
@@ -154,7 +148,6 @@ describe('hydrateChildTraces', () => {
     expect(spans[0].children).toEqual([])
     // Nothing about the source may be materialized for a closed block.
     expect(mockMaterialize).not.toHaveBeenCalled()
-    expect(spans[0].childWorkflowSnapshotId).toBeUndefined()
   })
 
   it('fails closed when the block behind a handle no longer exists', async () => {
@@ -164,7 +157,6 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: null,
         executionData: {},
       },
     ])
@@ -193,7 +185,6 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: null,
         executionData: {},
       },
     ])
@@ -228,7 +219,6 @@ describe('hydrateChildTraces', () => {
           executionId: 'child-exec-1',
           workspaceId: 'ws-source',
           workflowId: 'wf-source',
-          stateSnapshotId: null,
           executionData: {},
         },
       ])
@@ -264,7 +254,6 @@ describe('hydrateChildTraces', () => {
           executionId: 'child-exec-1',
           workspaceId: 'ws-b',
           workflowId: 'wf-b',
-          stateSnapshotId: 'snap-b',
           executionData: {},
         },
       ])
@@ -273,7 +262,6 @@ describe('hydrateChildTraces', () => {
           executionId: 'grandchild-exec-1',
           workspaceId: 'ws-c',
           workflowId: 'wf-c',
-          stateSnapshotId: 'snap-c',
           executionData: {},
         },
       ])
@@ -301,7 +289,6 @@ describe('hydrateChildTraces', () => {
         executionId: 'child-exec-1',
         workspaceId: 'ws-source',
         workflowId: 'wf-source',
-        stateSnapshotId: 'snap-1',
         executionData: {},
       },
     ])
