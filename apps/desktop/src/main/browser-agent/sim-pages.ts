@@ -60,7 +60,8 @@ export function assertAgentMayOpenUrl(rawUrl: string, simOrigin: string | undefi
 /**
  * Whether the agent may use the document a tab shows. Reads the committed address: `getURL()`
  * already reports a pending navigation's, while the previous page is still the one on screen.
- * Frames inside a Sim page count too, as they share its login.
+ * Frames inside a Sim page count too, as they share its login. A file a Sim page built (`blob:`)
+ * does not say which page made it, so it is refused as a page of its own.
  */
 export function agentMayUsePage(
   contents: WebContents,
@@ -69,6 +70,7 @@ export function agentMayUsePage(
 ): boolean {
   if (!simOrigin || contents.isDestroyed()) return true
   const { url, framesInSubtree } = contents.mainFrame
+  if (url.startsWith(`blob:${simOrigin}/`)) return false
   if (!isAppOrigin(url, simOrigin)) return true
   return framesInSubtree.every((frame) => mayUseUrl(frame.url, simOrigin, use))
 }
@@ -102,7 +104,7 @@ export function isAccountDownload(
 ): boolean {
   if (!simOrigin) return false
   return (
-    !mayUseUrl(contents.mainFrame.url, simOrigin, 'act') ||
+    !agentMayUsePage(contents, simOrigin, 'act') ||
     item.getURLChain().some((url) => !mayUseUrl(url, simOrigin, 'read'))
   )
 }

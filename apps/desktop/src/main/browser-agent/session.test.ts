@@ -3141,9 +3141,17 @@ describe('first-party browser sessions', () => {
       false,
     ],
     ["another site's file", ['https://example.com/a.csv'], 'https://example.com/', false],
+    [
+      'a file built by an account page inside a chat',
+      [`blob:${origin}/1b2c`],
+      `${origin}/chat/c1`,
+      true,
+      `${origin}/workspace/w1/logs`,
+    ],
+    ['a file a chat built itself', [`blob:${origin}/1b2c`], `${origin}/chat/c1`, false],
   ])(
     'remembers across a restart whether a download holds account data: %s',
-    async (_name, urlChain, pageUrl, accountData) => {
+    async (_name, urlChain, pageUrl, accountData, embeddedUrl = 'about:blank') => {
       const directory = mkdtempSync(join(tmpdir(), 'sim-browser-downloads-'))
       try {
         const { persistence, snapshots } = memoryBrowserPersistence()
@@ -3155,7 +3163,9 @@ describe('first-party browser sessions', () => {
           { origin, session: appSession }
         )
         const contents = tabContents(session.ensureTab())
-        Object.assign(contents, { mainFrame: { url: pageUrl } })
+        Object.assign(contents, {
+          mainFrame: { url: pageUrl, framesInSubtree: [{ url: pageUrl }, { url: embeddedUrl }] },
+        })
         const download = mockDownloadItem()
         Object.assign(download.item, { getURLChain: () => urlChain })
         startMockDownload(contents, download)

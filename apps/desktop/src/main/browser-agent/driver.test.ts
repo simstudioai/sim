@@ -3993,6 +3993,16 @@ describe("Sim's own pages", () => {
     expect(contents.executeJavaScript).not.toHaveBeenCalled()
   })
 
+  it('refuses a file an account page built and opened as a page of its own', async () => {
+    const { contents } = await openSimTab(`blob:${origin}/1b2c`)
+    vi.mocked(contents.executeJavaScript).mockResolvedValue({ text: 'CANARY' })
+
+    const result = await driverModule.executeTool('chat-test', 'browser_read_text', {})
+
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining('own Sim account') })
+    expect(contents.executeJavaScript).not.toHaveBeenCalled()
+  })
+
   it('hides the title of an account page the tab is still leaving', async () => {
     const { contents } = await openSimTab(settingsUrl)
     vi.mocked(contents.getURL).mockReturnValue(chatUrl)
