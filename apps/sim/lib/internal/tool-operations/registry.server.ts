@@ -3,6 +3,7 @@ import {
   type DatabaseConnectionProviderId,
 } from '@/lib/credentials/database-connections/descriptors'
 import { ORGANIZATION_SEARCH_TOOL_IDS } from '@/lib/internal/organization-search/catalog'
+import { withPersonalFileOwner } from '@/lib/internal/tool-operations/personal-files.server'
 import type {
   InternalToolOperationHandler,
   InternalToolOperationResult,
@@ -2178,7 +2179,7 @@ export function isInternalToolOperationRegistered(toolId: string): boolean {
   return handlerLoaders.has(toolId) || isMcpTool(toolId)
 }
 
-export async function getInternalToolOperationHandler(
+async function loadInternalToolOperationHandler(
   toolId: string
 ): Promise<InternalToolOperationHandler<InternalToolOperationResult> | null> {
   const loader = handlerLoaders.get(toolId)
@@ -2187,4 +2188,12 @@ export async function getInternalToolOperationHandler(
     return (await import('@/lib/internal/mcp/execute-tool')).executeMcpTool
   }
   return null
+}
+
+/** The handler for `toolId`, with its file reads scoped to the person each call runs for. */
+export async function getInternalToolOperationHandler(
+  toolId: string
+): Promise<InternalToolOperationHandler<InternalToolOperationResult> | null> {
+  const handler = await loadInternalToolOperationHandler(toolId)
+  return handler && ((call) => withPersonalFileOwner(call.context, () => handler(call)))
 }

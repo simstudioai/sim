@@ -3,6 +3,7 @@ import {
   evaluateSubBlockCondition,
   isNonEmptyValue,
 } from '@sim/workflow-code/catalog/canonical-index'
+import { isInternalFileUrl, tryInferContextFromKey } from '@/lib/uploads/utils/file'
 import { isWholeEnvVarReference } from '@/lib/workflows/blocks/fallback-models'
 import { isRemovedSubblockId } from '@/lib/workflows/migrations/subblock-migrations'
 import { coerceObjectArray } from '@/lib/workflows/persistence/remap-internal-ids'
@@ -205,6 +206,25 @@ function isWorkspaceBindingConfig(config: CredentialSanitizationConfig): boolean
   )
 }
 
+/** The canonical params a file picker fills, whose text twin can name the same stored file. */
+function filePickerParamIds(
+  configs: readonly CredentialSanitizationConfig[] | undefined
+): ReadonlySet<string> {
+  const ids = new Set<string>()
+  for (const { type, canonicalParamId } of configs ?? []) {
+    if (type === 'file-upload' && canonicalParamId) ids.add(canonicalParamId)
+  }
+  return ids
+}
+
+/** Whether a value names a file stored in Sim; a block reference, variable or outside URL does not. */
+function namesStoredFile(value: unknown): boolean {
+  const text = typeof value === 'string' ? value : (JSON.stringify(value) ?? '')
+  return text
+    .split(/["',\s[\]{}]+/)
+    .some((token) => isInternalFileUrl(token) || tryInferContextFromKey(token) !== null)
+}
+
 /** Whether a sub-block config names a credential, which no export option preserves. */
 function isCredentialBindingConfig(config: CredentialSanitizationConfig): boolean {
   return (
@@ -256,6 +276,7 @@ function sanitizeToolInputValue(value: unknown, options: WorkflowSanitizationOpt
     }
 
     const configs = getToolInputParamConfigs({ tool, toolIndex })
+    const fileParamIds = filePickerParamIds(getBlock(tool.type)?.subBlocks)
     const configByParamKey = new Map<
       string,
       { config: CredentialSanitizationConfig; authoritative: boolean }
@@ -270,7 +291,7 @@ function sanitizeToolInputValue(value: unknown, options: WorkflowSanitizationOpt
     Object.entries(tool.params ?? {}).forEach(([paramKey, paramValue]) => {
       const resolved = configByParamKey.get(paramKey)
       const nextValue = resolved?.authoritative
-        ? sanitizeConfiguredSubBlockValue(paramValue, resolved.config, options)
+        ? sanitizeConfiguredSubBlockValue(paramValue, resolved.config, fileParamIds, options)
         : options.preserveReferenceMetadata &&
             (tool.type === 'mcp' || tool.type === 'mcp-server-advanced') &&
             paramKey === 'toolName' &&
@@ -288,6 +309,7 @@ function sanitizeToolInputValue(value: unknown, options: WorkflowSanitizationOpt
 function sanitizeConfiguredSubBlockValue(
   value: unknown,
   config: CredentialSanitizationConfig,
+  fileParamIds: ReadonlySet<string>,
   options: WorkflowSanitizationOptions
 ): unknown {
   if (config.type === 'oauth-input') return null
@@ -312,6 +334,14 @@ function sanitizeConfiguredSubBlockValue(
   }
   if (isWorkspaceBindingConfig(config)) {
     if (!options.preserveWorkspaceBindings || isCredentialBindingConfig(config)) return null
+  }
+  if (
+    !options.preserveWorkspaceBindings &&
+    config.canonicalParamId != null &&
+    fileParamIds.has(config.canonicalParamId) &&
+    namesStoredFile(value)
+  ) {
+    return null
   }
   return value
 }
@@ -343,6 +373,7 @@ export function sanitizeWorkflowForSharing(
 
     // Process subBlocks with config
     if (blockConfig) {
+      const fileParamIds = filePickerParamIds(blockConfig.subBlocks)
       blockConfig.subBlocks?.forEach((subBlockConfig: SubBlockConfig) => {
         if (block.subBlocks?.[subBlockConfig.id]) {
           const subBlock = block.subBlocks[subBlockConfig.id]
@@ -350,6 +381,7 @@ export function sanitizeWorkflowForSharing(
           block.subBlocks[subBlockConfig.id]!.value = sanitizeConfiguredSubBlockValue(
             subBlock?.value,
             subBlockConfig,
+            fileParamIds,
             options
           )
         }
@@ -440,9 +472,13 @@ export function collectStrippedWorkspaceBindings(
     const values: Record<string, unknown> = {}
     for (const [id, subBlock] of Object.entries(subBlocks)) values[id] = subBlock?.value
 
+    const fileParamIds = filePickerParamIds(blockConfig.subBlocks)
     const groups = new Map<string, { present: boolean; hasValue: boolean; required: boolean }>()
     for (const config of blockConfig.subBlocks ?? []) {
-      if (!isWorkspaceBindingConfig(config) || isCredentialBindingConfig(config)) continue
+      const isFileField =
+        config.canonicalParamId != null && fileParamIds.has(config.canonicalParamId)
+      if (!isFileField && !isWorkspaceBindingConfig(config)) continue
+      if (isCredentialBindingConfig(config)) continue
       const key = config.canonicalParamId ?? config.id
       const group = groups.get(key) ?? { present: false, hasValue: false, required: false }
       if (Object.hasOwn(subBlocks, config.id)) group.present = true

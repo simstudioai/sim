@@ -7,6 +7,7 @@ import {
   collectStrippedWorkspaceBindings,
   EXPORT_PRESERVED_RESOURCE_TYPES,
   sanitizeWorkflowForSharing,
+  type WorkflowSanitizationOptions,
 } from '@/lib/workflows/credentials/extractor'
 import { WORKFLOW_SEARCH_SUBBLOCK_RESOURCE_TYPES } from '@/lib/workflows/search-replace/resources/registry'
 import { getBlock } from '@/blocks/registry'
@@ -343,6 +344,126 @@ describe('preserveWorkspaceBindings', () => {
       SAME_WORKSPACE_OPTIONS
     )
     expect(sanitized.blocks?.b1?.subBlocks?.tableId?.value).toBe('tbl_abc')
+  })
+})
+
+describe('a file picker and its text twin', () => {
+  const STORED_KEY = 'workspace/ws-1/1700000000000-abc-report.pdf'
+  const FILE_BLOCK = {
+    name: 'Mail',
+    description: '',
+    subBlocks: [
+      {
+        id: 'attachmentFiles',
+        title: 'Attachments',
+        type: 'file-upload',
+        canonicalParamId: 'attachments',
+        mode: 'basic',
+        required: true,
+      },
+      {
+        id: 'attachments',
+        title: 'Attachments',
+        type: 'short-input',
+        canonicalParamId: 'attachments',
+        mode: 'advanced',
+        required: true,
+      },
+      { id: 'notes', title: 'Notes', type: 'short-input' },
+    ],
+    outputs: {},
+  }
+
+  function fileState(values: Record<string, unknown>): Partial<WorkflowState> {
+    return {
+      blocks: {
+        mail: {
+          id: 'mail',
+          type: 'mail',
+          name: 'Mail',
+          position: { x: 0, y: 0 },
+          subBlocks: Object.fromEntries(
+            Object.entries(values).map(([id, value]) => [id, { id, type: 'short-input', value }])
+          ),
+          outputs: {},
+          enabled: true,
+        },
+      },
+    } as unknown as Partial<WorkflowState>
+  }
+
+  function exported(
+    values: Record<string, unknown>,
+    options: WorkflowSanitizationOptions = EXPORT_OPTIONS
+  ) {
+    const sanitized = sanitizeWorkflowForSharing(fileState(values), options)
+    return Object.fromEntries(
+      Object.entries(sanitized.blocks?.mail?.subBlocks ?? {}).map(([id, sub]) => [id, sub?.value])
+    )
+  }
+
+  beforeEach(() => {
+    vi.mocked(getBlock).mockReturnValue(FILE_BLOCK as never)
+  })
+
+  it.each([
+    ['a storage key', STORED_KEY],
+    ['a serve URL', `https://sim.test/api/files/serve/${encodeURIComponent(STORED_KEY)}`],
+    ['a legacy unprefixed serve URL', '/api/files/serve/1700000000000-report.pdf?context=general'],
+    ['a file object as text', JSON.stringify([{ name: 'report.pdf', key: STORED_KEY }])],
+    ['a file object', [{ name: 'report.pdf', key: STORED_KEY }]],
+  ])('clears %s from the text field', (_label, value) => {
+    expect(exported({ attachments: value })).toEqual({ attachments: null })
+  })
+
+  it.each([
+    '<gmail1.attachments>',
+    '<start.files[0]>',
+    '{{REPORT_URL}}',
+    'https://example.com/workspace/report.pdf',
+    '',
+  ])('keeps %j, which names no stored file', (value) => {
+    expect(exported({ attachments: value })).toEqual({ attachments: value })
+  })
+
+  it('leaves a text field with no picker, and a same-workspace export, alone', () => {
+    expect(exported({ notes: STORED_KEY })).toEqual({ notes: STORED_KEY })
+    expect(
+      exported({ attachments: STORED_KEY }, { ...EXPORT_OPTIONS, preserveWorkspaceBindings: true })
+    ).toEqual({ attachments: STORED_KEY })
+  })
+
+  it('clears a stored file from the text field of a tool nested in an Agent', () => {
+    searchReplaceIndexerMockFns.mockGetToolInputParamConfigs.mockReturnValueOnce([
+      {
+        paramId: 'attachments',
+        authoritative: true,
+        value: STORED_KEY,
+        config: { id: 'attachments', type: 'short-input', canonicalParamId: 'attachments' },
+      },
+    ])
+    const tools = [{ type: 'mail', operation: 'send', params: { attachments: STORED_KEY } }]
+    vi.mocked(getBlock).mockImplementation(
+      (type) =>
+        (type === 'mail'
+          ? FILE_BLOCK
+          : { ...FILE_BLOCK, subBlocks: [{ id: 'tools', type: 'tool-input' }] }) as never
+    )
+    const state = fileState({ tools })
+    if (state.blocks?.mail) state.blocks.mail.type = 'agent'
+
+    const sanitized = sanitizeWorkflowForSharing(state, EXPORT_OPTIONS)
+
+    expect(sanitized.blocks?.mail?.subBlocks?.tools?.value).toEqual([
+      { type: 'mail', operation: 'send', params: { attachments: null } },
+    ])
+  })
+
+  it('reports the pair as stripped only when both fields arrived empty', () => {
+    const stripped = (attachments: unknown) =>
+      collectStrippedWorkspaceBindings(fileState({ attachmentFiles: null, attachments }))
+    expect(stripped(null)).toEqual([{ blockId: 'mail', blockName: 'Mail', field: 'attachments' }])
+    expect(stripped('<gmail1.attachments>')).toEqual([])
   })
 })
 

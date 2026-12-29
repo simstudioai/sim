@@ -13,6 +13,7 @@ import {
   PayloadSizeLimitError,
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
+import { mayReadPersonalFiles } from '@/lib/internal/tool-operations/personal-files.server'
 import { StorageService } from '@/lib/uploads'
 import { isExecutionFile } from '@/lib/uploads/contexts/execution/utils'
 import {
@@ -117,6 +118,7 @@ export async function resolveFileInputToUrl(
       const context = resolveTrustedFileContext(userFile.key, userFile.context)
       const hasAccess = await verifyFileAccess(userFile.key, userId, undefined, context, {
         workspaceId: workspaceId ?? null,
+        personalFiles: mayReadPersonalFiles(userId),
       })
 
       if (!hasAccess) {
@@ -339,6 +341,7 @@ export async function resolveInternalFileUrl(
     const { userId, workspaceId } = reader
     const hasAccess = await verifyFileAccess(storageKey, userId, undefined, context, {
       workspaceId: workspaceId ?? null,
+      personalFiles: mayReadPersonalFiles(userId),
     })
 
     if (!hasAccess) {
