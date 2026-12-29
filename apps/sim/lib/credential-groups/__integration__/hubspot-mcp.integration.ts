@@ -155,7 +155,7 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
     const row = await stored(result.mcpServer.id)
     expect(row.oauthClientId).toBeNull()
     expect(row.oauthClientSecret).toBeNull()
-    expect(await loadPreregisteredClient(row.id)).toMatchObject({
+    expect(await loadPreregisteredClient(row.id, connector.url)).toMatchObject({
       clientId: 'fixture-shared-client',
       clientSecret: SECRET,
     })
@@ -183,7 +183,9 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
       { deletedAt: new Date() },
     ]) {
       await db.update(mcpServers).set(change).where(eq(mcpServers.id, mcpServer.id))
-      await expect(loadPreregisteredClient(mcpServer.id)).resolves.toBeUndefined()
+      await expect(
+        loadPreregisteredClient(mcpServer.id, change.url ?? connector.url)
+      ).resolves.toBeUndefined()
       await db
         .update(mcpServers)
         .set({
@@ -207,7 +209,7 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
       Object.assign(env, { HUBSPOT_MCP_CLIENT_ID: undefined, HUBSPOT_MCP_CLIENT_SECRET: undefined })
       const existingGrant = await grant(mcpServer.id)
       expect((await runtime(existingGrant)).tokens.access_token).toBe('fixture-access')
-      expect(await loadPreregisteredClient(mcpServer.id)).toEqual({
+      expect(await loadPreregisteredClient(mcpServer.id, connector.url)).toEqual({
         clientId: 'saved-client',
         clientSecret: 'saved-secret',
         issuer: connector.authorizationServer,
@@ -218,13 +220,13 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
         { oauthClientId: 'saved-client', oauthClientSecret: 'corrupt' },
       ]) {
         await db.update(mcpServers).set(change).where(eq(mcpServers.id, mcpServer.id))
-        await expect(loadPreregisteredClient(mcpServer.id)).rejects.toThrow()
+        await expect(loadPreregisteredClient(mcpServer.id, connector.url)).rejects.toThrow()
       }
     })
   }
   it('rejects a grant after shared client rotation and rejects an unbound platform grant', async () => {
     const { mcpServer } = await create()
-    const client = await loadPreregisteredClient(mcpServer.id)
+    const client = await loadPreregisteredClient(mcpServer.id, connector.url)
     const id = await grant(mcpServer.id, client?.configurationFingerprint)
     expect((await runtime(id)).tokens.access_token).toBe('fixture-access')
     Object.assign(env, { [connector.clientSecretKey]: 'rotated-secret' })
@@ -243,7 +245,7 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
   })
   it('preserves shared registration binding through refresh and retains token compare-and-swap', async () => {
     const { mcpServer } = await create()
-    const client = await loadPreregisteredClient(mcpServer.id)
+    const client = await loadPreregisteredClient(mcpServer.id, connector.url)
     const id = await grant(mcpServer.id, client?.configurationFingerprint)
     const before = await runtime(id)
     await saveManagedMcpRuntimeTokens(
@@ -278,7 +280,7 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
         role: 'owner',
       })
       const { mcpServer } = await create()
-      const client = await loadPreregisteredClient(mcpServer.id)
+      const client = await loadPreregisteredClient(mcpServer.id, connector.url)
       const id = await grant(mcpServer.id, client?.configurationFingerprint)
       const scope = { kind: 'organization', organizationId: org } as const
       expect(await listConfiguredManagedMcpConnectors(group, scope)).toContain('zoom')
@@ -316,7 +318,7 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
     })
     it('blocks existing Zoom runtime grants after rollout disablement and permits them after re-enable', async () => {
       const { mcpServer } = await create()
-      const client = await loadPreregisteredClient(mcpServer.id)
+      const client = await loadPreregisteredClient(mcpServer.id, connector.url)
       const id = await grant(mcpServer.id, client?.configurationFingerprint)
       expect((await runtime(id)).tokens.access_token).toBe('fixture-access')
       Object.assign(env, { ZOOM_SEARCH: false })
@@ -327,7 +329,7 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
     it('does not release the shared Zoom OAuth registration when the organization rollout is off', async () => {
       const { mcpServer } = await create()
       Object.assign(env, { ZOOM_SEARCH: false })
-      await expect(loadPreregisteredClient(mcpServer.id)).rejects.toThrow(
+      await expect(loadPreregisteredClient(mcpServer.id, connector.url)).rejects.toThrow(
         /Zoom Search.*not available/
       )
     })
@@ -340,7 +342,7 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
           new SimMcpOauthProvider({
             row: await getOrCreateOauthRow({ mcpServerId: mcpServer.id, organizationId: org }),
             serverUrl: connector.url,
-            preregistered: await loadPreregisteredClient(mcpServer.id),
+            preregistered: await loadPreregisteredClient(mcpServer.id, connector.url),
           })
         const provider = await loadProvider()
         const fetchFn: typeof fetch = async (request) => {
@@ -408,7 +410,7 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
       const provider = new SimMcpOauthProvider({
         row: await getOrCreateOauthRow({ mcpServerId: mcpServer.id, organizationId: org }),
         serverUrl: connector.url,
-        preregistered: await loadPreregisteredClient(mcpServer.id),
+        preregistered: await loadPreregisteredClient(mcpServer.id, connector.url),
       })
       if (phase === 'code exchange') await provider.saveCodeVerifier('fixture-verifier')
       else

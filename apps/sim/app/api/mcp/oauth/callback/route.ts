@@ -339,7 +339,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     )
 
     const preregistered = await timedStep('loadPreregisteredClient', 15_000, () =>
-      loadPreregisteredClient(server.id)
+      loadPreregisteredClient(server.id, serverUrl)
     )
     const provider = new SimMcpOauthProvider({ row, serverUrl, preregistered })
     let result: Awaited<ReturnType<typeof mcpAuthGuarded>>
