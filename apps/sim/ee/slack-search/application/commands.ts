@@ -61,6 +61,9 @@ export const receiveSlackSearchCommand: OperationUseCase<
     }
     const query = input.text.trim()
     if (!query) return { response_type: 'ephemeral', text: 'Use /query followed by your question.' }
+    /** Slack keeps no copy of a command, so a customer's own app cannot prove who ran it. */
+    if (context.secret.appKind !== 'shared')
+      return { response_type: 'ephemeral', text: 'Send me your question as a direct message.' }
     const turnId = await receiveSlackSearchMessage.execute({
       principal,
       input: {
