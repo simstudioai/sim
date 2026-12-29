@@ -31,6 +31,11 @@ describe('toolApprovalFields', () => {
       args: { keys: ['git status'], text: COMMAND },
     })
     expect(invalid[0]).toEqual({ label: 'Text', value: COMMAND })
+    const mixed = toolApprovalFields('terminal', {
+      operation: 'input',
+      args: { keys: ['only checking git status', 'enter'] },
+    })
+    expect(mixed[0].value).not.toContain('git status')
     const ran = toolApprovalFields('terminal', {
       operation: 'run',
       command: 'git status',

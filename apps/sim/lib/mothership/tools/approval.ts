@@ -79,11 +79,16 @@ export function revealHiddenText(text: string): string {
     .replace(BLANK_LINES, (lines) => `\n[${lines.split('\n').length - 2} blank lines]\n`)
 }
 
-/** What the desktop terminal sends for `input`: valid keys when there are any, otherwise text. */
-function terminalInput(args: unknown): ApprovalArgument {
+/**
+ * What the desktop terminal sends for `input`: valid keys when there are any,
+ * otherwise text. A list mixing keys with other text leads with nothing, because
+ * the terminal drops that text.
+ */
+function terminalInput(args: unknown): ApprovalArgument | undefined {
   const { keys, key } = toRecord(args)
   if (Array.isArray(keys) && keys.length > 0) {
-    if (keys.some(isTerminalControlKey)) return { label: 'Keys', path: ['args', 'keys'] }
+    if (keys.every(isTerminalControlKey)) return { label: 'Keys', path: ['args', 'keys'] }
+    if (keys.some(isTerminalControlKey)) return undefined
   } else if (isTerminalControlKey(key)) {
     return { label: 'Key', path: ['args', 'key'] }
   }
