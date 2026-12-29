@@ -4,11 +4,11 @@ import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
+  containsAnyTag,
   htmlToPlainText,
   joinTagArray,
   parseMultiValue,
   parseTagDate,
-  taggedPart,
 } from '@/connectors/utils'
 import {
   DEFAULT_MAX_ARTICLES,
@@ -221,9 +221,6 @@ function readDataArray<T>(body: Record<string, unknown>): T[] {
   return Array.isArray(body.data) ? (body.data as T[]) : []
 }
 
-/** Whether a value carries HTML markup rather than plain prose. */
-const hasMarkup = (value: string) => /<[a-z]/i.test(taggedPart(value))
-
 /**
  * Renders a Zoho content value as plain text. Zoho spells the HTML discriminator
  * both as `html` (comments) and `text/html` (threads), so both are matched.
@@ -240,7 +237,7 @@ function toPlainText(content: string | undefined, contentType: string | undefine
     const isHtml = normalized === 'html' || normalized.startsWith('text/html')
     return isHtml ? htmlToPlainText(content) : content
   }
-  return hasMarkup(content) ? htmlToPlainText(content) : content
+  return containsAnyTag(content) ? htmlToPlainText(content) : content
 }
 
 /**

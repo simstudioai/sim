@@ -224,7 +224,7 @@ function titleFromPath(path: string): string {
 }
 
 const LLMS_LINK_PATTERN = /^\s*(?:[-*]\s*)?\[([^\]]+)\]\(([^)\s]+)\)\s*(.*)$/
-const MARKDOWN_HEADING_PATTERN = /^(#{1,6})\s+(.+)$/
+const MARKDOWN_HEADING_PATTERN = /^(#{1,6})\s+(.+)/
 
 /**
  * Strips the separator between a link and its description. `llms.txt` is a loose

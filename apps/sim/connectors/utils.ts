@@ -349,7 +349,7 @@ const HTML_TAG_PATTERN =
  * end for a `>` that is not there, so matching tags in the whole text costs the square of its length
  * when it repeats an unclosed `<`.
  */
-export function taggedPart(value: string): string {
+function taggedPart(value: string): string {
   return value.slice(0, value.lastIndexOf('>') + 1)
 }
 
@@ -363,6 +363,14 @@ export function looksLikeHtml(value: string): boolean {
 }
 
 /**
+ * Reports whether a value holds a tag of any name. Looser than {@link looksLikeHtml}, so use it only
+ * for a field that is either rich text or prose with no angle brackets of its own.
+ */
+export function containsAnyTag(value: string): boolean {
+  return /<[a-z]/i.test(taggedPart(value))
+}
+
+/**
  * Strips HTML tags from content and decodes HTML entities, including numeric
  * character references in decimal (`&#8217;`) and hex (`&#x2019;`) form.
  *
@@ -371,9 +379,8 @@ export function looksLikeHtml(value: string): boolean {
  */
 export function htmlToPlainText(html: string): string {
   const tagged = taggedPart(html)
-  return decodeHtmlEntities(tagged.replace(/<[^>]*>/g, ' ') + html.slice(tagged.length))
-    .replace(/\s+/g, ' ')
-    .trim()
+  const text = tagged.replace(/<[^>]*>/g, ' ') + html.slice(tagged.length)
+  return decodeHtmlEntities(text).replace(/\s+/g, ' ').trim()
 }
 
 /**

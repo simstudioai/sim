@@ -1,21 +1,19 @@
 /**
- * An image, or an unclosed opener with the rest of its line in the capture group. Taking the rest of
- * the line keeps a run of unclosed openers linear: each would otherwise scan it again for a closer.
+ * An image, or else an unclosed opener with the rest of its line, captured so it is kept. Taking the
+ * whole line keeps a run of unclosed openers linear: each would otherwise scan it for a closer.
  */
-const IMAGE = /!\[(?:(?:(?!\]\().)*\]\(.*?\)|(.*))/g
+const IMAGE = /!\[(?:(?!\]\().)*\]\(.*?\)|(!\[.*)/g
 
-/** A link's text, then its URL or, as in {@link IMAGE}, the rest of the line when the URL never closes. */
-const LINK = /\[([^[\]]*)\]\((?:.*?\)|(.*))/g
+/** A link, capturing its text, or else one whose URL never closes, kept as {@link IMAGE} does. */
+const LINK = /\[([^[\]]*)\]\(.*?\)|(\[[^[\]]*\]\(.*)/g
 
 /**
  * Strips Markdown formatting to produce plain text.
  */
 export function markdownToPlainText(md: string): string {
   let text = md
-    .replace(IMAGE, (match, unclosed?: string) => (unclosed === undefined ? '' : match))
-    .replace(LINK, (match, label: string, unclosed?: string) =>
-      unclosed === undefined ? label : match
-    )
+    .replace(IMAGE, '$1')
+    .replace(LINK, '$1$2')
     .replace(/#{1,6}\s+/g, '') // headings
     .replace(/(\*\*|__)(.*?)\1/g, '$2') // bold
     .replace(/(\*|_)(.*?)\1/g, '$2') // italic

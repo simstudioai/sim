@@ -12,6 +12,7 @@ import {
   assertMicrosoftGraphNextLink,
   BoundedLines,
   ConnectorListingScopeUnavailableError,
+  containsAnyTag,
   decodeMicrosoftGraphTraversalCursor,
   extractConnectorText,
   hasIndexablePayload,
@@ -190,6 +191,7 @@ describe('unclosed tags', () => {
   it.each([
     ['htmlToPlainText', htmlToPlainText, '<'],
     ['looksLikeHtml', looksLikeHtml, '<p '],
+    ['containsAnyTag', containsAnyTag, '<a'],
   ])('%s reads a run of them in linear time', (_name, read, unit) => {
     expectLinearGrowth((n) => {
       const text = unit.repeat(n)

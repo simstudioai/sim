@@ -1,34 +1,27 @@
 import { htmlToPlainText } from '@/connectors/utils'
 
 /**
- * Everything up to the last `close`. The patterns below run only inside it, since an opener past the
- * last closer would scan to the end of the page for one, at the square of the page's length when a
- * page repeats it.
+ * In each pattern below, an opener that never closes takes the rest of the page, captured so it is
+ * kept. That keeps a run of unclosed openers linear: each would otherwise scan the page for a closer.
  */
-const reachOf = (close: string) => new RegExp(`^[\\s\\S]*${close}`, 'i')
-
-function elementPatterns(tag: string) {
-  const open = `<${tag}\\b[^<>]*>`
-  const close = `</${tag}>`
-  return {
-    reach: reachOf(close),
-    /** Each element, to its nearest closing tag. */
-    each: new RegExp(`${open}[\\s\\S]*?${close}`, 'gi'),
-    /** The first element's body, to the last closing tag. */
-    body: new RegExp(`${open}([\\s\\S]*)${close}`, 'i'),
-  }
-}
+const HTML_COMMENT = /<!--[\s\S]*?-->|(<!--[\s\S]*)/g
 
 /** Elements whose *text content* is markup/data, never prose. */
 const NON_CONTENT_ELEMENTS = ['script', 'style', 'noscript', 'template', 'svg', 'head'].map(
-  elementPatterns
+  (tag) => new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?</${tag}>|(<${tag}\\b[\\s\\S]*)`, 'gi')
 )
 
-/** `<main>`, else `<article>`: the prose region of a rendered docs page. */
-const MAIN_REGIONS = ['main', 'article'].map(elementPatterns)
+/** `<main>` / `<article>` body, the prose region of a rendered docs page. */
+const MAIN_REGIONS = ['main', 'article'].map(
+  (tag) => new RegExp(`<${tag}\\b(?:[^>]*>([\\s\\S]*)</${tag}>|[\\s\\S]*)`, 'i')
+)
 
-const HTML_COMMENT_REACH = reachOf('-->')
-const HTML_COMMENT_PATTERN = /<!--[\s\S]*?-->/g
+/** The body of whichever main region starts first, if the page has one. */
+function mainRegion(html: string): string | undefined {
+  return MAIN_REGIONS.map((pattern) => pattern.exec(html))
+    .filter((match) => match?.[1] !== undefined)
+    .sort((a, b) => (a?.index ?? 0) - (b?.index ?? 0))[0]?.[1]
+}
 
 /**
  * Extracts prose from a full HTML document.
@@ -45,22 +38,11 @@ const HTML_COMMENT_PATTERN = /<!--[\s\S]*?-->/g
  * is preferred over the full document to shed chrome (nav, sidebar, footer).
  */
 export function htmlPageToPlainText(html: string): string {
-  let stripped = html.replace(HTML_COMMENT_REACH, (reach) =>
-    reach.replace(HTML_COMMENT_PATTERN, ' ')
+  const stripped = [HTML_COMMENT, ...NON_CONTENT_ELEMENTS].reduce(
+    (page, pattern) => page.replace(pattern, (_, unclosed?: string) => unclosed ?? ' '),
+    html
   )
-  for (const { reach, each } of NON_CONTENT_ELEMENTS) {
-    stripped = stripped.replace(reach, (part) => part.replace(each, ' '))
-  }
-
-  let region = stripped
-  for (const { reach, body } of MAIN_REGIONS) {
-    const main = reach.exec(stripped)?.[0].match(body)
-    if (main) {
-      region = main[1]
-      break
-    }
-  }
-  const text = htmlToPlainText(region)
+  const text = htmlToPlainText(mainRegion(stripped) ?? stripped)
 
   /**
    * A site that renders its content entirely on the client leaves an empty
