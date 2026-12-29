@@ -623,7 +623,12 @@ function GrantForm({
         <SettingsSection
           label={`Items (${planned.length})`}
           action={
-            <Chip variant='primary' leftIcon={Plus} onClick={() => setPickerOpen(true)}>
+            <Chip
+              disabled={forWorkspaces && !groups.data}
+              variant='primary'
+              leftIcon={Plus}
+              onClick={() => setPickerOpen(true)}
+            >
               Add
             </Chip>
           }
@@ -632,6 +637,15 @@ function GrantForm({
             <p className='text-small text-[var(--text-muted)]'>
               Grants unlock only items a permission group marks Can request.
             </p>
+            {forWorkspaces && groups.isError && !groups.data && (
+              <SettingsQueryErrorState
+                error={groups.error}
+                fallback='Could not load what these workspaces already allow'
+                isRetrying={groups.isFetching}
+                onRetry={() => void groups.refetch()}
+                variant='inline'
+              />
+            )}
             {access.blacklistedProviders.isPending && planned.length > 0 ? (
               <SettingsEmptyState variant='inline'>Loading items...</SettingsEmptyState>
             ) : planned.length === 0 ? (

@@ -92,18 +92,17 @@ function searchSections(sections: PickerSection[], query: string): PickerSection
     .filter((section) => section.items.length > 0)
 }
 
-/** Keeps the rows on offer; one that is not stays while an option under it can be chosen. */
+/** Keeps the rows on offer; one that is not stays while an option under it is. */
 function offeredSections(
   sections: PickerSection[],
-  isOffered: (item: PickerItem) => boolean,
-  isChoosable: (item: PickerItem) => boolean
+  isOffered: (item: PickerItem) => boolean
 ): PickerSection[] {
   return sections
     .map((section) => ({
       ...section,
       items: section.items.flatMap((item) => {
         const children = item.children?.filter(isOffered)
-        return isOffered(item) || children?.some(isChoosable) ? [{ ...item, children }] : []
+        return isOffered(item) || children?.length ? [{ ...item, children }] : []
       }),
     }))
     .filter((section) => section.items.length > 0)
@@ -239,8 +238,7 @@ export function GrantItemPicker({
   const found = searchSections(sectionsByTab[tab], query)
   const sections = offeredSections(
     found,
-    (item) => selected.has(item.key) || !isAlreadyAllowed(item.key),
-    (item) => selected.has(item.key) || blockedReason(item.key) === null
+    (item) => selected.has(item.key) || !isAlreadyAllowed(item.key)
   )
 
   const toggle = (key: string) => onChange(toggled(selected, key))
