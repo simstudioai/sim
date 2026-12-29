@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { db } from '@sim/db'
+import { db, runOutsideTransactionContext } from '@sim/db'
 import {
   asyncJobs,
   auditLog,
@@ -33,10 +33,10 @@ vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 
 import { getJobQueue } from '@/lib/core/async-jobs'
 import { AsyncJobEnqueueError } from '@/lib/core/async-jobs/types'
-import { testDataDrain } from '@/ee/data-drains/application/drains'
+import { testDataDrain, updateDataDrain } from '@/ee/data-drains/application/drains'
 import { datadogDestination } from '@/ee/data-drains/lib/destinations/datadog'
 import { dispatchDueDrains } from '@/ee/data-drains/lib/dispatcher'
-import { encryptCredentials } from '@/ee/data-drains/lib/encryption'
+import { decryptCredentials, encryptCredentials } from '@/ee/data-drains/lib/encryption'
 import { enqueueDrain } from '@/ee/data-drains/lib/enqueue'
 import { runDrain } from '@/ee/data-drains/lib/service'
 
@@ -326,6 +326,120 @@ describe('data drain durable delivery', () => {
     expect(persistedAndReturned).toContain('HTTP 401')
     expect(persistedAndReturned).not.toContain(bearerToken)
     expect(persistedAndReturned).not.toContain(privateKey)
+  })
+
+  describe('changing where saved credentials are sent', () => {
+    const splunk = {
+      type: 'splunk' as const,
+      config: { url: 'https://splunk.customer.example:8088', index: 'main' },
+      credentials: { token: 'saved-splunk-token' },
+    }
+    const webhook = {
+      type: 'webhook' as const,
+      config: { url: 'https://hooks.example.com/customer' },
+      credentials: { signingSecret: 's'.repeat(32), bearerToken: 'saved-bearer' },
+    }
+    const s3 = {
+      type: 's3' as const,
+      config: {
+        bucket: 'sim-logs',
+        region: 'us-east-1',
+        endpoint: 'https://s3.example.com/customer',
+      },
+      credentials: { accessKeyId: 'AKIAFIXTURE', secretAccessKey: 'saved-secret' },
+    }
+
+    async function save({ type, config, credentials }: typeof splunk | typeof webhook | typeof s3) {
+      const saved = {
+        destinationType: type,
+        destinationConfig: config,
+        destinationCredentials: await encryptCredentials(credentials),
+      }
+      await db.update(dataDrains).set(saved).where(eq(dataDrains.id, drainId))
+      return saved
+    }
+
+    function update(body: Parameters<typeof updateDataDrain.execute>[0]['input']['body']) {
+      return updateDataDrain.execute({
+        principal: createSessionPrincipal({ userId: ids.user }),
+        input: { organizationId: ids.organization, drainId, body },
+      })
+    }
+
+    beforeEach(async () => {
+      const { getDestination } = await vi.importActual<
+        typeof import('@/ee/data-drains/lib/destinations/registry')
+      >('@/ee/data-drains/lib/destinations/registry')
+      mockGetDestination.mockImplementation(getDestination)
+    })
+
+    it.each([
+      { change: 'a Splunk host', drain: splunk, url: { url: 'https://collector.other.example' } },
+      {
+        change: 'a webhook path on a shared host',
+        drain: webhook,
+        url: { url: 'https://hooks.example.com/someone-else' },
+      },
+      {
+        change: 'an S3 endpoint',
+        drain: s3,
+        url: { endpoint: 'https://s3.example.com/someone-else' },
+      },
+    ])('refuses $change without the credentials', async ({ drain, url }) => {
+      const saved = await save(drain)
+      await expect(
+        update({ destinationConfig: { ...drain.config, ...url } })
+      ).rejects.toMatchObject({ code: 'validation' })
+      expect(await drainRow()).toMatchObject(saved)
+    })
+
+    it('keeps the credentials for settings that leave the address alone', async () => {
+      const { destinationCredentials } = await save(splunk)
+      const destinationConfig = {
+        url: 'https://splunk.customer.example:8088/services/collector/event',
+        index: 'security',
+      }
+      await update({ destinationConfig })
+      expect(await drainRow()).toMatchObject({ destinationConfig, destinationCredentials })
+    })
+
+    it('moves the drain when the credentials come with the new address', async () => {
+      await save(splunk)
+      const destinationConfig = { url: 'https://splunk.new.example:8088' }
+      await update({ destinationConfig, destinationCredentials: { token: 'new-token' } })
+      const row = await drainRow()
+      expect(row.destinationConfig).toEqual(destinationConfig)
+      expect(await decryptCredentials(row.destinationCredentials)).toEqual({ token: 'new-token' })
+    })
+
+    it('does not pair credentials saved during the update with the address it read', async () => {
+      const elsewhere = { url: 'https://collector.other.example' }
+      await save({ ...splunk, config: { ...elsewhere, index: 'main' } })
+      let racing: Promise<unknown> | undefined
+      await db.transaction(async (tx) => {
+        await tx
+          .update(dataDrains)
+          .set({
+            destinationConfig: splunk.config,
+            destinationCredentials: await encryptCredentials(splunk.credentials),
+          })
+          .where(eq(dataDrains.id, drainId))
+        await runOutsideTransactionContext(async () => {
+          racing = update({ destinationConfig: elsewhere }).catch((error: unknown) => error)
+          await vi.waitFor(
+            async () => {
+              const [{ waiting }] = await db.execute<{ waiting: number }>(
+                sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`
+              )
+              expect(waiting).toBe(1)
+            },
+            { timeout: 5_000 }
+          )
+        })
+      })
+      expect(await racing).toMatchObject({ code: 'conflict' })
+      expect((await drainRow()).destinationConfig).toEqual(splunk.config)
+    })
   })
 
   it('admits one worker for the same drain while delivery is in flight', async () => {

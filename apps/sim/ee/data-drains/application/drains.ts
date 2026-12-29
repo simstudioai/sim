@@ -286,10 +286,21 @@ export const updateDataDrain = defineDrainUseCase({
     if (body.scheduleCadence !== undefined) updates.scheduleCadence = body.scheduleCadence
     if (body.enabled !== undefined) updates.enabled = body.enabled
     const destination = getDestination(drain.destinationType)
-    if (body.destinationConfig !== undefined)
-      updates.destinationConfig = z
-        .record(z.string(), z.unknown())
-        .parse(destination.configSchema.parse(body.destinationConfig))
+    const keepsCredentials =
+      body.destinationConfig !== undefined && body.destinationCredentials === undefined
+    if (body.destinationConfig !== undefined) {
+      const config = destination.configSchema.parse(body.destinationConfig)
+      if (
+        keepsCredentials &&
+        destination.credentialDestination(config) !==
+          destination.credentialDestination(drain.destinationConfig)
+      )
+        throw new OrchestrationError(
+          'validation',
+          'Enter the destination credentials again to change where this drain sends data.'
+        )
+      updates.destinationConfig = z.record(z.string(), z.unknown()).parse(config)
+    }
     if (body.destinationCredentials !== undefined)
       updates.destinationCredentials = await encryptCredentials(
         destination.credentialsSchema.parse(body.destinationCredentials)
@@ -300,14 +311,28 @@ export const updateDataDrain = defineDrainUseCase({
         .update(dataDrains)
         .set(updates)
         .where(
-          and(eq(dataDrains.id, input.drainId), eq(dataDrains.organizationId, input.organizationId))
+          and(
+            eq(dataDrains.id, input.drainId),
+            eq(dataDrains.organizationId, input.organizationId),
+            // Credentials saved since the drain was read may belong to a different destination.
+            keepsCredentials
+              ? eq(dataDrains.destinationCredentials, drain.destinationCredentials)
+              : undefined
+          )
         )
         .returning()
     } catch (error) {
       if (getPostgresErrorCode(error) === '23505') duplicateName()
       throw error
     }
-    if (!updated) throw new OrchestrationError('not_found', 'Data drain not found')
+    if (!updated) {
+      if (keepsCredentials)
+        throw new OrchestrationError(
+          'conflict',
+          'This data drain changed while it was being saved. Try again.'
+        )
+      throw new OrchestrationError('not_found', 'Data drain not found')
+    }
     return {
       ...publicDrain(updated),
       changes: auditChanges(auditedDrain(drain), auditedDrain(updated)),
