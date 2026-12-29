@@ -11,7 +11,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { sanitizeUrlForLog } from '@/lib/core/utils/logging'
 import {
   mcpServerDelegationPolicy,
-  requireMcpCredentialUserId,
+  requireMcpCredentialIdentity,
 } from '@/lib/mcp/application/authorization'
 import {
   type McpServerContext,
@@ -123,7 +123,7 @@ export const discoverMcpToolsUseCase = defineAuthorizedWorkspaceUseCase({
   authorizationOptions,
   async execute({ principal, input, context }) {
     const tools = await mcpService.discoverTools(
-      requireMcpCredentialUserId(principal),
+      requireMcpCredentialIdentity(principal),
       context.workspaceId,
       /**
        * A public `refresh` skips the positive cache but keeps the failure
@@ -199,32 +199,23 @@ export const discoverMcpServerToolsUseCase = defineAuthorizedWorkspaceUseCase({
       )
     }
 
-    const userId = requireMcpCredentialUserId(principal)
+    const identity = requireMcpCredentialIdentity(principal)
     const allowed = await loadMcpOperationAccess(principal, {
       workspaceId: context.workspaceId,
       serverId: context.server.id,
     })
-    const refresh = input.refresh ? 'skip-cache' : 'cache-aside'
-    const tools =
-      input.signal || input.requireComplete || input.bestEffort
-        ? await mcpService.discoverServerTools(
-            userId,
-            context.server.id,
-            context.workspaceId,
-            refresh,
-            undefined,
-            {
-              signal: input.signal,
-              requireComplete: input.requireComplete,
-              bestEffort: input.bestEffort,
-            }
-          )
-        : await mcpService.discoverServerTools(
-            userId,
-            context.server.id,
-            context.workspaceId,
-            refresh
-          )
+    const tools = await mcpService.discoverServerTools(
+      identity,
+      context.server.id,
+      context.workspaceId,
+      input.refresh ? 'skip-cache' : 'cache-aside',
+      undefined,
+      {
+        signal: input.signal,
+        requireComplete: input.requireComplete,
+        bestEffort: input.bestEffort,
+      }
+    )
     const authorized = tools.filter((tool) => allowed.allows(tool.name))
     for (const tool of authorized) compileMcpToolSchema(tool.inputSchema)
     return { tools: authorized }

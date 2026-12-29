@@ -227,9 +227,6 @@ describe('executeMcpToolUseCase', () => {
   })
 
   it('keeps an unattended run connecting as its execution actor', async () => {
-    // Pre-in-process behavior: the executor minted an internal token from
-    // ExecutionContext.userId and MCP ran as that user. Preserved deliberately —
-    // see requireMcpCredentialUserId for why that actor is the payer, not the author.
     await executeMcpToolUseCase.execute({
       principal: COMPATIBILITY_ACTOR_PRINCIPAL,
       input: {
@@ -243,7 +240,10 @@ describe('executeMcpToolUseCase', () => {
     expect(mocks.assertPermissionsAllowed).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'execution-actor' })
     )
-    expect(mocks.discoverServerTools.mock.calls[0][0]).toBe('execution-actor')
+    expect(mocks.discoverServerTools.mock.calls[0][0]).toEqual({
+      userId: 'execution-actor',
+      workspaceSecretsOnly: true,
+    })
   })
 
   it('lets an authenticated subject win over a principal-bound compatibility actor', async () => {
@@ -423,7 +423,7 @@ describe('executeMcpToolUseCase', () => {
       })
     ).rejects.toThrow('not permitted')
     expect(mocks.discoverServerTools).toHaveBeenCalledWith(
-      'user-1',
+      { userId: 'user-1', workspaceSecretsOnly: true },
       SERVER.id,
       WORKSPACE.workspaceId,
       'skip-cache',

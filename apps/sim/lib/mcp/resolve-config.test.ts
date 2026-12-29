@@ -16,6 +16,8 @@ const BASE_CONFIG = {
   },
 }
 
+const acting = (userId: string) => ({ userId, workspaceSecretsOnly: false })
+
 describe('resolveMcpConfigEnvVars secret provenance', () => {
   beforeEach(() => {
     mockGetEffectiveEnvironmentSnapshot.mockResolvedValue({
@@ -37,7 +39,7 @@ describe('resolveMcpConfigEnvVars secret provenance', () => {
   })
 
   it('returns encrypted provenance only for successful {{NAME}} substitutions', async () => {
-    const result = await resolveMcpConfigEnvVars(BASE_CONFIG, 'user-1', 'workspace-1')
+    const result = await resolveMcpConfigEnvVars(BASE_CONFIG, acting('user-1'), 'workspace-1')
 
     expect(result.config.url).toBe('https://api.example.com/mcp')
     expect(result.config.headers).toEqual({
@@ -67,7 +69,7 @@ describe('resolveMcpConfigEnvVars secret provenance', () => {
       decryptionFailures: [],
     })
 
-    const result = await resolveMcpConfigEnvVars(BASE_CONFIG, 'user-1', 'workspace-1')
+    const result = await resolveMcpConfigEnvVars(BASE_CONFIG, acting('user-1'), 'workspace-1')
 
     expect(result.resolvedSecretTraceProvenance).toEqual({
       version: 1,
@@ -95,7 +97,7 @@ describe('resolveMcpConfigEnvVars secret provenance', () => {
       decryptionFailures: ['UNUSED'],
     })
 
-    const result = await resolveMcpConfigEnvVars(BASE_CONFIG, 'user-1', 'workspace-1')
+    const result = await resolveMcpConfigEnvVars(BASE_CONFIG, acting('user-1'), 'workspace-1')
 
     expect(result.resolvedSecretTraceProvenance.complete).toBe(true)
     expect(result.resolvedSecretTraceProvenance.entries).toHaveLength(2)
@@ -112,7 +114,7 @@ describe('resolveMcpConfigEnvVars secret provenance', () => {
     }
 
     await expect(
-      resolveMcpConfigEnvVars(config, 'user-1', 'workspace-1', {
+      resolveMcpConfigEnvVars(config, acting('user-1'), 'workspace-1', {
         onResolvedSecretTraceProvenance: onProvenance,
       })
     ).rejects.toThrow('NOT_CONFIGURED')
@@ -132,7 +134,7 @@ describe('resolveMcpConfigEnvVars secret provenance', () => {
     const onProvenance = vi.fn()
     mockGetEffectiveEnvironmentSnapshot.mockRejectedValueOnce(new Error('database unavailable'))
 
-    const result = await resolveMcpConfigEnvVars(BASE_CONFIG, 'user-1', 'workspace-1', {
+    const result = await resolveMcpConfigEnvVars(BASE_CONFIG, acting('user-1'), 'workspace-1', {
       onResolvedSecretTraceProvenance: onProvenance,
     })
 
@@ -157,7 +159,7 @@ describe('resolveMcpConfigEnvVars secret provenance', () => {
       decryptionFailures: [],
     })
 
-    const result = await resolveMcpConfigEnvVars(BASE_CONFIG, 'user-1', 'workspace-1')
+    const result = await resolveMcpConfigEnvVars(BASE_CONFIG, acting('user-1'), 'workspace-1')
 
     expect(mockGetEffectiveEnvironmentSnapshot).toHaveBeenCalledOnce()
     expect(mockGetEffectiveEnvironmentSnapshot).toHaveBeenCalledWith('user-1', 'workspace-1')
@@ -184,13 +186,13 @@ describe('findMissingMcpConfigEnvVars', () => {
       decryptionFailures: [],
     })
 
-    expect(await findMissingMcpConfigEnvVars(BASE_CONFIG, 'user-b', 'workspace-1')).toEqual([
-      'MCP_TOKEN',
-    ])
+    expect(await findMissingMcpConfigEnvVars(BASE_CONFIG, acting('user-b'), 'workspace-1')).toEqual(
+      ['MCP_TOKEN']
+    )
     expect(
       await findMissingMcpConfigEnvVars(
         { ...BASE_CONFIG, url: 'https://api.example.com/mcp', headers: {} },
-        'user-b',
+        acting('user-b'),
         'workspace-1'
       )
     ).toEqual([])
@@ -207,9 +209,9 @@ describe('findMissingMcpConfigEnvVars', () => {
       decryptionFailures: ['MCP_TOKEN'],
     })
 
-    expect(await findMissingMcpConfigEnvVars(BASE_CONFIG, 'user-b', 'workspace-1')).toEqual([
-      'MCP_TOKEN',
-    ])
+    expect(await findMissingMcpConfigEnvVars(BASE_CONFIG, acting('user-b'), 'workspace-1')).toEqual(
+      ['MCP_TOKEN']
+    )
   })
 
   it('counts an intentionally empty value as present', async () => {
@@ -225,7 +227,7 @@ describe('findMissingMcpConfigEnvVars', () => {
     expect(
       await findMissingMcpConfigEnvVars(
         { ...BASE_CONFIG, url: 'https://example.com{{MCP_PATH_PREFIX}}/mcp', headers: {} },
-        'user-b',
+        acting('user-b'),
         'workspace-1'
       )
     ).toEqual([])

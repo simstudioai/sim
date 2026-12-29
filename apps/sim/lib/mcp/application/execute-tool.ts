@@ -14,7 +14,7 @@ import { serializeCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
 import { SPAN_SOURCE_OUTPUT_FIELDS } from '@/lib/logs/execution/trace-spans/factory'
 import {
   mcpServerExecutionDelegationPolicy,
-  requireMcpCredentialUserId,
+  requireMcpCredentialIdentity,
 } from '@/lib/mcp/application/authorization'
 import { resolveMcpServerContext } from '@/lib/mcp/application/context'
 import {
@@ -223,7 +223,7 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
         'Credential Group MCP servers require an explicit managed connection ID'
       )
     }
-    const userId = requireMcpCredentialUserId(principal)
+    const identity = requireMcpCredentialIdentity(principal)
     /**
      * Gated on whom the run's own gate decided about, or on the workspace's group alone for a run
      * no person started; the credentials stay the actor's.
@@ -262,7 +262,7 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
     }
     requireMcpOperationAccess(allowed, call)
     const tools = await mcpService.discoverServerTools(
-      userId,
+      identity,
       context.server.id,
       context.workspaceId,
       'skip-cache',
@@ -298,7 +298,7 @@ export const executeMcpToolUseCase = defineAuthorizedWorkspaceUseCase({
     let providerResult: McpToolResult
     try {
       providerResult = await mcpService.executeTool(
-        userId,
+        identity,
         context.server.id,
         toolCall,
         context.workspaceId,
