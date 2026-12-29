@@ -347,6 +347,20 @@ const scheduled: ExecutorDelegationOrigin = {
   currentWorkflow: { workflowId, mode: 'deployment', deploymentVersionId },
 }
 
+const fromChat = (visitorId: string): ExecutorDelegationOrigin => ({
+  workflowId,
+  principal: {
+    kind: 'system',
+    serviceId: 'chat',
+    workspaceId,
+    workflowId,
+    subject: { kind: 'authenticated_email', email: emailOf(visitorId) },
+  },
+  chatVisitorUserId: visitorId,
+  executionId: deployedRunId,
+  currentWorkflow: { workflowId, mode: 'deployment', deploymentVersionId },
+})
+
 const runContext = (
   executorDelegationOrigin: ExecutorDelegationOrigin,
   run: { workflowId: string; workspaceId: string } = { workflowId, workspaceId }
@@ -392,6 +406,12 @@ describe("Get Asker's Account", () => {
 
   it('refuses a run with no person instead of using anyone’s account', async () => {
     await expect(askerAccount(runContext(scheduled))).rejects.toThrow('this run has no person')
+  })
+
+  it('refuses a deployed chat, whose visitor asked a question but did not hand over an account', async () => {
+    await expect(askerAccount(runContext(fromChat(askerId)))).rejects.toThrow(
+      'this run has no person'
+    )
   })
 
   it('refuses a caller that names someone other than the run’s person', async () => {

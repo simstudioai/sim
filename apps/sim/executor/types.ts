@@ -466,6 +466,12 @@ export interface ExecutorDelegationOrigin {
   resumedBy?: ExecutionResumer
   /** The Slack message that started this run, when a customer's own bot received it. */
   slackAsk?: SlackAsk
+  /**
+   * The signed-in Sim user whose message to a deployed chat with SSO access started this run. It is
+   * kept beside the principal, never as its subject, so only an operation that reads it on purpose
+   * acts as the visitor: secrets, files and credentials do not gain their access.
+   */
+  chatVisitorUserId?: string
 }
 
 /**

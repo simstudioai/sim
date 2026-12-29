@@ -6,6 +6,9 @@
  */
 import { db } from '@sim/db'
 import {
+  chat,
+  copilotChats,
+  copilotMessages,
   member,
   organization,
   pausedExecutions,
@@ -24,18 +27,24 @@ import {
   createPersonalApiKeyPrincipal,
   createSessionPrincipal,
 } from '@sim/testing/factories/principal.factory'
+import { createRouteContext } from '@sim/testing/helpers/http'
+import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
 import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { knowledgeAvailabilityMock } from '@sim/testing/mocks/knowledge-availability.mock'
 import { realtimeNotifyMock } from '@sim/testing/mocks/realtime-notify.mock'
 import { generateId } from '@sim/utils/id'
 import { saveWorkflowToNormalizedTables } from '@sim/workflow-persistence/save'
 import { eq, inArray } from 'drizzle-orm'
+import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { executeWorkflowOperation } from '@/lib/workflows/application/execute-workflow'
 import { resumeWorkflowRun } from '@/lib/workflows/application/resume-run'
+import { getWorkflowExecutionStatus } from '@/lib/workflows/executor/execution-status'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { loadWorkflowDeploymentSnapshot } from '@/lib/workflows/persistence/utils'
+import { POST as sendChatMessage } from '@/app/api/chat/[identifier]/route'
 
+vi.mock('@/lib/auth', () => authMock)
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 vi.mock('@/lib/realtime/notify', () => realtimeNotifyMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
@@ -44,6 +53,7 @@ const organizationId = generateId()
 const starterId = generateId()
 const colleagueId = generateId()
 const workspaceId = generateId()
+const question = (userId: string) => `Question by ${userId}`
 const REFUSAL = 'this run was resumed by someone else'
 
 const approval = (id: string) =>
@@ -69,6 +79,19 @@ const chatHistory = (id: string) =>
     position: { x: 900, y: 0 },
     subBlocks: {
       operation: { id: 'operation', type: 'dropdown', value: 'list_my_chat_history' },
+    },
+  })
+
+const wait = (id: string) =>
+  createBlock({
+    id,
+    type: 'wait',
+    name: 'Wait',
+    position: { x: 600, y: 0 },
+    subBlocks: {
+      async: { id: 'async', type: 'switch', value: true },
+      timeValue: { id: 'timeValue', type: 'short-input', value: '1' },
+      timeUnitLong: { id: 'timeUnitLong', type: 'dropdown', value: 'minutes' },
     },
   })
 
@@ -153,6 +176,64 @@ function approveAs(userId: string, workflowId: string, runId: string, contextId:
   })
 }
 
+/** Fires the run's timer as the resume poller does: no caller, so no resumer recorded. */
+async function fireTimer(workflowId: string, executionId: string) {
+  const timer = await pausedPoint(executionId, 'time')
+  const started = await PauseResumeManager.enqueueOrStartResume({
+    executionId,
+    workflowId,
+    contextId: timer.contextId,
+    resumeInput: {},
+    userId: starterId,
+    allowedPauseKinds: ['time'],
+  })
+  if (started.status !== 'starting') throw new Error('Expected the timer resume to start')
+  return PauseResumeManager.startResumeExecution({
+    resumeEntryId: started.resumeEntryId,
+    resumeExecutionId: started.resumeExecutionId,
+    pausedExecution: started.pausedExecution,
+    contextId: started.contextId,
+    resumeInput: started.resumeInput,
+    userId: started.userId,
+  }).catch((error: { executionResult?: unknown }) => error.executionResult ?? error)
+}
+
+/** Starts the workflow from its SSO chat, with the colleague signed in, and waits for its pause. */
+async function pausedChatRun(workflowId: string) {
+  authMockFns.mockGetSession.mockResolvedValue({
+    user: {
+      id: colleagueId,
+      email: `${colleagueId}@resume-steering.invalid`,
+      emailVerified: true,
+    },
+  })
+  const identifier = `resume-steering-${generateId()}`
+  await db.insert(chat).values({
+    id: generateId(),
+    workflowId,
+    userId: starterId,
+    identifier,
+    title: 'Resume steering',
+    authType: 'sso',
+    allowedEmails: ['@resume-steering.invalid'],
+  })
+  const response = await sendChatMessage(
+    new NextRequest(`http://localhost:3000/api/chat/${identifier}`, {
+      method: 'POST',
+      body: JSON.stringify({ input: 'hello' }),
+    }),
+    createRouteContext({ identifier })
+  )
+  expect(response.status).toBe(200)
+  await response.text()
+  const [run] = await db
+    .select({ executionId: pausedExecutions.executionId })
+    .from(pausedExecutions)
+    .where(eq(pausedExecutions.workflowId, workflowId))
+  if (!run) throw new Error('Expected the chat run to pause')
+  return pausedPoint(run.executionId)
+}
+
 beforeAll(async () => {
   const now = new Date()
   await db.insert(user).values(
@@ -192,9 +273,23 @@ beforeAll(async () => {
       permissionType: 'admin' as const,
     }))
   )
+  for (const userId of [starterId, colleagueId]) {
+    const chatId = generateId()
+    await db
+      .insert(copilotChats)
+      .values({ id: chatId, userId, organizationId, type: 'mothership', title: question(userId) })
+    await db.insert(copilotMessages).values({
+      chatId,
+      messageId: generateId(),
+      role: 'user',
+      content: { id: generateId(), role: 'user', content: question(userId) },
+      seq: 0,
+    })
+  }
 })
 
 afterAll(async () => {
+  await db.delete(copilotChats).where(inArray(copilotChats.userId, [starterId, colleagueId]))
   const workflows = await db
     .select({ id: workflow.id })
     .from(workflow)
@@ -246,41 +341,74 @@ it('keeps refusing after a later timer resume, which records no resumer of its o
   const workflowId = await deployChain([
     createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
     approval(generateId()),
-    createBlock({
-      id: generateId(),
-      type: 'wait',
-      name: 'Wait',
-      position: { x: 600, y: 0 },
-      subBlocks: {
-        async: { id: 'async', type: 'switch', value: true },
-        timeValue: { id: 'timeValue', type: 'short-input', value: '1' },
-        timeUnitLong: { id: 'timeUnitLong', type: 'dropdown', value: 'minutes' },
-      },
-    }),
+    wait(generateId()),
     chatHistory(generateId()),
   ])
   const { executionId, contextId } = await pausedRun(workflowId)
   const approved = await approveAs(colleagueId, workflowId, executionId, contextId)
   expect(approved).toMatchObject({ kind: 'sync', success: true, status: 'paused' })
 
-  // The timer fires as the resume poller fires it: no caller, so no resumer recorded.
-  const timer = await pausedPoint(executionId, 'time')
-  const started = await PauseResumeManager.enqueueOrStartResume({
-    executionId,
-    workflowId,
-    contextId: timer.contextId,
-    resumeInput: {},
-    userId: starterId,
-    allowedPauseKinds: ['time'],
-  })
-  if (started.status !== 'starting') throw new Error('Expected the timer resume to start')
-  const result = await PauseResumeManager.startResumeExecution({
-    resumeEntryId: started.resumeEntryId,
-    resumeExecutionId: started.resumeExecutionId,
-    pausedExecution: started.pausedExecution,
-    contextId: started.contextId,
-    resumeInput: started.resumeInput,
-    userId: started.userId,
-  }).catch((error: { executionResult?: unknown }) => error.executionResult ?? error)
+  const result = await fireTimer(workflowId, executionId)
   expect(JSON.stringify(result)).toContain(REFUSAL)
+})
+
+it('still acts as the chat visitor after a timer resumes the run', async () => {
+  const workflowId = await deployChain([
+    createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
+    wait(generateId()),
+    chatHistory(generateId()),
+  ])
+  const { executionId } = await pausedChatRun(workflowId)
+  const result = await fireTimer(workflowId, executionId)
+  expect(result).toMatchObject({ success: true })
+  expect(JSON.stringify(result)).toContain(question(colleagueId))
+  expect(JSON.stringify(result)).not.toContain(question(starterId))
+})
+
+it.each([
+  ['was suspended', { suspendedAt: new Date() }, 'is blocked or suspended'],
+  ['lost their verified email', { emailVerified: false }, 'no longer has a verified email'],
+])('stops acting as a chat visitor who %s during the pause', async (_case, change, refusal) => {
+  const workflowId = await deployChain([
+    createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
+    wait(generateId()),
+    chatHistory(generateId()),
+  ])
+  const { executionId } = await pausedChatRun(workflowId)
+  await db.update(user).set(change).where(eq(user.id, colleagueId))
+  try {
+    expect(JSON.stringify(await fireTimer(workflowId, executionId))).toContain(refusal)
+  } finally {
+    await db
+      .update(user)
+      .set({ suspendedAt: null, emailVerified: true })
+      .where(eq(user.id, colleagueId))
+  }
+})
+
+it('refuses a chat run resumed by hand, even by its own visitor', async () => {
+  const workflowId = await deployChain([
+    createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
+    approval(generateId()),
+    chatHistory(generateId()),
+  ])
+  const { executionId, contextId } = await pausedChatRun(workflowId)
+  await approveAs(colleagueId, workflowId, executionId, contextId)
+  await vi.waitFor(
+    async () => {
+      const run = await getWorkflowExecutionStatus({
+        workflowId,
+        executionId,
+        includeOutput: false,
+        selectedOutputs: [],
+        workspaceId,
+        viewer: { userId: starterId, grants: true },
+      })
+      expect(run).toMatchObject({
+        status: 'failed',
+        error: expect.stringContaining('after someone resumes the run by hand'),
+      })
+    },
+    { timeout: 20_000, interval: 250 }
+  )
 })

@@ -113,6 +113,8 @@ export interface ExecuteWorkflowOptions {
   capabilityGovernedUserId?: string | null
   /** Whether that person's access grants count: their own write, never a stand-in's. */
   capabilityGovernedHoldsGrants?: boolean
+  /** See {@link ExecutionMetadata.chatVisitorUserId}. */
+  chatVisitorUserId?: string
 }
 
 export interface WorkflowInfo {
@@ -197,6 +199,7 @@ export async function executeWorkflow(
           ? streamConfig.includeToolCalls
           : undefined,
       agentEvents: streamConfig?.agentEvents === true ? true : undefined,
+      chatVisitorUserId: streamConfig?.chatVisitorUserId,
       correlation: streamConfig?.trustedExecutionCorrelation,
     }
 

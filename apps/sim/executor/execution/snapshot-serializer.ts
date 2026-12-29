@@ -312,6 +312,7 @@ function buildExecutionSnapshot(
     /** A resume by someone other than the run's person stays on the run for every later segment. */
     resumedBy: metadataFromContext?.resumedBy,
     slackAsk: metadataFromContext?.slackAsk,
+    chatVisitorUserId: metadataFromContext?.chatVisitorUserId,
   }
 
   const snapshot = new ExecutionSnapshot(

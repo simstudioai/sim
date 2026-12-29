@@ -10,6 +10,7 @@ import { generateId } from '@sim/utils/id'
 import { bindInternalExecutorDelegation } from '@/lib/auth/internal-delegation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { MANAGED_MCP_DELEGATION_AUDIENCE } from '@/lib/credentials/application/authorization'
+import { requireChatVisitorUserId } from '@/lib/internal/principals/chat-visitor'
 import { requireSlackAskerUserId } from '@/lib/internal/principals/slack-asker'
 import { ExecutorDelegationOriginRequiredError } from '@/lib/internal/tool-operations/identity-faults'
 import {
@@ -137,6 +138,16 @@ class ExecutorResumedByAnotherError extends OrchestrationError {
   }
 }
 
+/** A deployed chat's run resumed by hand, which is refused whoever resumed it, as for a Slack run. */
+class ExecutorChatResumedByHandError extends OrchestrationError {
+  constructor() {
+    super(
+      'forbidden',
+      'This tool acts as the person chatting, and it cannot act as them after someone resumes the run by hand'
+    )
+  }
+}
+
 /** A workflow run outside an organization workspace has no organization to act in. */
 class ExecutorOrganizationRequiredError extends OrchestrationError {
   constructor() {
@@ -151,19 +162,25 @@ class ExecutorOrganizationRequiredError extends OrchestrationError {
  * person (a schedule, a workspace API key, another webhook or a chat sender) fails with
  * {@link PrincipalSubjectUserRequiredError} instead of borrowing anyone. The organization is the
  * workspace's own, never tool input.
+ *
+ * `actAsChatVisitor` also lets a deployed chat's run act as its signed-in visitor. Each operation
+ * opts in, because the workflow's author chooses what the run does with that person's access.
  */
 export async function createExecutorOrganizationPrincipal({
   context,
   audience,
+  actAsChatVisitor = false,
 }: {
   context: InternalToolOperationContext
   audience: string
+  actAsChatVisitor?: boolean
 }): Promise<ExecutorOrganizationDelegatedPrincipal> {
   const bound = await createExecutorPrincipalFromExecutionContext({ context, audience })
   const workspace = await loadActiveWorkspaceApplicationContext(bound.workspaceId)
   if (!workspace?.workspaceOrganizationId) throw new ExecutorOrganizationRequiredError()
   const organizationId = workspace.workspaceOrganizationId
-  const { resumedBy, slackAsk } = context.executorDelegationOrigin ?? {}
+  const { principal, resumedBy, slackAsk, chatVisitorUserId } =
+    context.executorDelegationOrigin ?? {}
   const subject = resolvePrincipalSubject(bound)
   let subjectUserId: string
   if (subject?.kind === 'external_user' && subject.provider === 'slack') {
@@ -172,6 +189,9 @@ export async function createExecutorOrganizationPrincipal({
       workspaceId: bound.workspaceId,
       organizationId,
     })
+  } else if (actAsChatVisitor && principal?.kind === 'system' && principal.serviceId === 'chat') {
+    if (resumedBy) throw new ExecutorChatResumedByHandError()
+    subjectUserId = await requireChatVisitorUserId(chatVisitorUserId, organizationId)
   } else {
     // actorless-unsupported: organization reads act as the run's person; a run without one is refused with subject_user_required, never given another member's access.
     subjectUserId = requirePrincipalSubjectUserId(bound)

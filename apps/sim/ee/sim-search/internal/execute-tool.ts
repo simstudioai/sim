@@ -70,6 +70,7 @@ export const executeOrganizationSearchTool: InternalToolOperationHandler = async
     const principal = await createExecutorOrganizationPrincipal({
       context: request.context,
       audience: KNOWLEDGE_DELEGATION_AUDIENCE,
+      actAsChatVisitor: true,
     })
     signal?.throwIfAborted()
     await requireOrganizationSearchAvailable(principal.organizationId)
