@@ -72,6 +72,17 @@ describe('organization Search page gates', () => {
     ).rejects.toThrow('NEXT_NOT_FOUND')
   })
 
+  it('keeps an old Search link's query and filters when it opens Home in Search mode', async () => {
+    await expect(
+      OrganizationSearchPage({
+        params,
+        searchParams: Promise.resolve({ q: 'Launch', source: 'slack', updated: '7d' }),
+      })
+    ).rejects.toThrow(
+      /NEXT_REDIRECT:\/o\/org-1\/home\?(?=.*q=Launch)(?=.*source=slack)(?=.*updated=7d)(?=.*mode=search)/
+    )
+  })
+
   it('reopens the Home mode an Agent chat URL carries instead of the chat', async () => {
     await expect(
       OrganizationChatPage({ params, searchParams: Promise.resolve({ mode: 'search', q: 'q3' }) })

@@ -119,7 +119,12 @@ export function Meetings({ organizationId }: MeetingsProps) {
   // A meeting can leave the list while its menu is open; forgetting it keeps the menu from
   // reappearing at the old position.
   if (menuMeetingId && !menuMeeting) setMenuMeetingId(null)
-  const menuPath = menuMeeting && organizationRoutes(organizationId).meeting(menuMeeting.id)
+  const menuPath =
+    menuMeeting &&
+    serializeMeetingsView(organizationRoutes(organizationId).meeting(menuMeeting.id), {
+      view,
+      search: query,
+    })
   /** Rename works mid-recording, as on the meeting's page; Share and Delete wait until it stops. */
   const canManageMenuMeeting =
     menuMeeting !== undefined && view === 'mine' && !isRecording(menuMeeting.status)

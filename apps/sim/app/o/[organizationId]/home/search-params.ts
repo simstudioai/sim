@@ -32,12 +32,22 @@ export async function otherModeHomeHref(
   const params = await searchParams
   const { mode } = loadOrganizationHome(params)
   if (!mode || mode === 'agent') return null
+  return homeHrefWithParams(home, params)
+}
+
+/** Home with every given query param kept (mode, query and Search filters), `mode` defaulted. */
+export function homeHrefWithParams(
+  home: string,
+  params: SearchParams,
+  defaultMode?: 'search'
+): string {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
     for (const item of Array.isArray(value) ? value : [value]) {
       if (item !== undefined) query.append(key, item)
     }
   }
+  if (defaultMode && !query.get('mode')) query.set('mode', defaultMode)
   return `${home}?${query}`
 }
 
