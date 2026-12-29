@@ -126,7 +126,8 @@ export const useWorkflowStore = create<WorkflowStore>()(
           }
         }
 
-        if (findBlocksOnParentCycles(newBlocks).size > 0) {
+        const cyclic = findBlocksOnParentCycles(newBlocks)
+        if (updates.some(({ id }) => cyclic.has(id))) {
           logger.warn('Skipped a parent update that would place a block inside itself')
           return
         }

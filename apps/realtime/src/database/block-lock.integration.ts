@@ -230,6 +230,21 @@ describe('block locks against PostgreSQL', () => {
     expect(result).toEqual({ reconcile: true })
   })
 
+  check('batch-update-parent saves the free moves and re-syncs over the locked ones', async () => {
+    const result = await persist(OPERATION_TARGETS.BLOCKS, BLOCKS_OPERATIONS.BATCH_UPDATE_PARENT, {
+      updates: [ids.free, ids.locked].map((id) => ({
+        id,
+        parentId: ids.unlockedParent,
+        position: { x: 5, y: 5 },
+      })),
+    })
+
+    const after = await readBlocks()
+    expect(after[ids.free].data).toMatchObject({ parentId: ids.unlockedParent })
+    expect(after[ids.locked].data).not.toMatchObject({ parentId: ids.unlockedParent })
+    expect(result).toEqual({ reconcile: true })
+  })
+
   check('an added edge cannot take over the id of an edge into a locked block', async () => {
     const hijacked = { id: ids.edgeIntoLocked, source: ids.free, target: ids.unlockedParent }
     const redirected = await persist(OPERATION_TARGETS.EDGES, EDGES_OPERATIONS.BATCH_ADD_EDGES, {

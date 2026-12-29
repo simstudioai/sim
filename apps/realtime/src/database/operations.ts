@@ -1567,7 +1567,7 @@ async function handleBlocksOperationTx(
 
       applied.blocksUpdated = updatedIds.size
       logger.debug(`Batch updated parent for ${updates.length} blocks`)
-      break
+      return allowedUpdates.length < updates.length
     }
 
     default:
