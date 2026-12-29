@@ -12,10 +12,10 @@ import {
   permissions,
   workspace,
 } from '@sim/db/schema'
-import { insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createDelegatedPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
 import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
@@ -164,7 +164,8 @@ describe('fork and sync honor the custom tools capability', () => {
   })
 
   afterAll(async () => {
-    await db.delete(permissionGroup).where(eq(permissionGroup.organizationId, organizationId))
+    await deleteWorkspaceFixture(db, inArray(workspace.id, createdWorkspaceIds))
+    await db.delete(organization).where(eq(organization.id, organizationId))
   })
 
   it('refuses a fork that copies custom tools, names them, and creates nothing', async () => {
