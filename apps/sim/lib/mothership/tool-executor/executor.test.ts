@@ -366,6 +366,56 @@ describe('copilot tool executor fallback', () => {
     )
   })
 
+  describe('a run with no caller, such as an outside inbox sender', () => {
+    const context = {
+      userId: 'owner-1',
+      workflowId: '',
+      workspaceId: 'ws-1',
+      userPermission: 'read',
+      secretActorUserId: null,
+      userIsActing: false,
+    }
+
+    it("cannot use an integration through the owner's connections, even to read", async () => {
+      isKnownTool.mockReturnValue(false)
+      isSimExecuted.mockReturnValue(false)
+
+      const result = await executeTool('gmail_read_v2', { credentialId: 'owner-cred' }, context)
+
+      expect(result.success).toBe(false)
+      expect(executeAppTool).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['search_workspace', false],
+      ['sim_cli', true],
+    ])("holds Sim's own %s to what reads the workspace", async (toolId, allowed) => {
+      isKnownTool.mockReturnValue(true)
+      isSimExecuted.mockReturnValue(true)
+      registerHandler(toolId, async () => ({ success: true }))
+
+      expect((await executeTool(toolId, {}, context)).success).toBe(allowed)
+    })
+  })
+
+  it.each([
+    ['a read-only member', { userPermission: 'read', userIsActing: true }],
+    ['a scheduled run', { secretActorUserId: 'user-1', userIsActing: false }],
+    ['a person whose turn mounts no secrets', { secretActorUserId: null, userIsActing: true }],
+  ])('keeps integration tools for %s', async (_case, authority) => {
+    isKnownTool.mockReturnValue(false)
+    isSimExecuted.mockReturnValue(false)
+    executeAppTool.mockResolvedValue({ success: true, output: {} })
+
+    const result = await executeTool(
+      'gmail_send_v2',
+      { credentialId: 'own-credential' },
+      { userId: 'user-1', workflowId: '', workspaceId: 'ws-1', ...authority }
+    )
+
+    expect(result.success).toBe(true)
+  })
+
   it('holds app tools to the turn secret authority over a model-supplied _context', async () => {
     isKnownTool.mockReturnValue(false)
     isSimExecuted.mockReturnValue(false)
@@ -379,7 +429,13 @@ describe('copilot tool executor fallback', () => {
     await executeTool(
       'a2a_send_message',
       { agentUrl: 'https://agent.example', apiKey: '{{OPENAI_API_KEY}}', _context: modelContext },
-      { userId: 'owner-1', workflowId: '', workspaceId: 'ws-1', secretActorUserId: null }
+      {
+        userId: 'user-1',
+        workflowId: '',
+        workspaceId: 'ws-1',
+        secretActorUserId: null,
+        userIsActing: true,
+      }
     )
     await executeTool(
       'a2a_send_message',

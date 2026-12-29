@@ -281,6 +281,7 @@ describe('inbox sender authentication', () => {
     expect(options).toMatchObject({
       userId: ownerId,
       secretActorUserId: null,
+      userIsActing: false,
       userPermission: 'read',
     })
   })
@@ -303,6 +304,7 @@ describe('inbox sender authentication', () => {
     expect(options).toMatchObject({
       userId: ownerId,
       secretActorUserId: null,
+      userIsActing: false,
       userPermission: 'read',
     })
   })

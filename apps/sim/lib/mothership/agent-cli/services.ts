@@ -11,7 +11,7 @@ import {
   requireTrustedCopilotExecutionContext,
   requireTrustedOrganizationCopilotContext,
 } from '@/lib/mothership/auth/application-delegation'
-import { runHoldsGrants } from '@/lib/mothership/auth/run-authority'
+import { runHoldsGrants, runMayUseTool } from '@/lib/mothership/auth/run-authority'
 import { authorizeOrganizationChatDelegation } from '@/lib/mothership/chat/organization-chats'
 import type { AgentCliRawResult, AgentCliRequest } from '@/lib/mothership/generated/agent-cli'
 import { ResourceChanges } from '@/lib/mothership/generated/resources'
@@ -37,6 +37,11 @@ export async function executeAgentCliService(
   const invocation = request.invocation
   if (invocation.kind !== 'service' && invocation.kind !== 'stdout')
     throw new OrchestrationError('validation', 'Invalid service invocation')
+  if (invocation.kind === 'service' && !runMayUseTool(context, invocation.name))
+    throw new OrchestrationError(
+      'forbidden',
+      `${invocation.name} is available only when a workspace member asks.`
+    )
   if (request.fileOwner)
     throw new OrchestrationError('validation', 'Service invocations do not take a file owner')
   const scope =

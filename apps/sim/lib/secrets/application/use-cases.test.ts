@@ -16,6 +16,9 @@ import {
   workspaceUploadsMockFns,
 } from '@sim/testing/mocks/workspace-uploads.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
+import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import type {
   DeleteSecretInput,
   ListSecretUsageInput,
@@ -165,6 +168,43 @@ describe('secret application use cases', () => {
     })
 
     expect(result.values).toEqual({ [visibleSecret.envKey]: 'https://staging.example.com' })
+  })
+
+  it('lists names without visible values for a run with no caller', async () => {
+    mocks.listCredentials.mockResolvedValue({ data: [visibleSecret], nextCursorKeys: null })
+    environmentUtilsMockFns.mockGetEffectiveEnvironmentSnapshot.mockResolvedValue({
+      personalEncrypted: {},
+      personalDecrypted: {},
+      personalOwners: {},
+      conflicts: [],
+      decryptionFailures: [],
+      workspaceEncrypted: { [visibleSecret.envKey]: 'encrypted-visible' },
+      workspaceDecrypted: { [visibleSecret.envKey]: 'https://staging.example.com' },
+      workspaceUnredactedKeys: [visibleSecret.envKey],
+    })
+    const list = (userIsActing: boolean) => {
+      const principal = createCopilotChatPrincipal(
+        { userId: 'user-1', workspaceId: workspace.workspaceId, userIsActing },
+        'sim:secrets'
+      )
+      markCopilotWorkspaceInvocation(principal, { ...NO_SECRET_AUTHORITY, userIsActing })
+      return listSecretsUseCase.execute({
+        principal,
+        input: {
+          workspaceId: workspace.workspaceId,
+          sortBy: 'name',
+          sortOrder: 'asc',
+          limit: 50,
+        },
+      })
+    }
+
+    expect((await list(true)).values).toEqual({
+      [visibleSecret.envKey]: 'https://staging.example.com',
+    })
+    const withheld = await list(false)
+    expect(withheld.secrets).toEqual([visibleSecret])
+    expect(withheld.values).toEqual({})
   })
 
   it('withholds a visible value shared with a protected secret', async () => {

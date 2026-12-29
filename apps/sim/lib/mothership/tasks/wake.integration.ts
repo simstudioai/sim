@@ -110,6 +110,15 @@ describe('task wake effort', () => {
     expect(payload).toMatchObject({ mode: 'agent', effort: 'medium' })
   })
 
+  it('wakes a chat an outside sender started with no caller, not as its owner', async () => {
+    await wakeRequest(await chatWith({ standIn: true }))
+    expect(mockRunHeadlessCopilotLifecycle.mock.calls[0][1]).toMatchObject({
+      userPermission: 'read',
+      secretActorUserId: null,
+      userIsActing: false,
+    })
+  })
+
   it("sends a Plan chat's effort and Plan's model, as its typed turns do", async () => {
     const payload = await wakeRequest(await chatWith({ conversationMode: 'plan', effort: 'max' }))
     expect(payload).toMatchObject({
