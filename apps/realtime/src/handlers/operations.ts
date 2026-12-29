@@ -24,7 +24,7 @@ const logger = createLogger('OperationsHandlers')
 
 /**
  * Relays a persisted operation to the room. When persistence kept stored state over the payload
- * (lock-protected blocks, or a batch add past the workflow block cap), every client, the sender
+ * (a lock, a name conflict, or the workflow block cap), every client, the sender
  * included, is told to reload the stored graph instead of applying a payload that no longer
  * describes what was saved.
  */
