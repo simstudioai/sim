@@ -240,6 +240,7 @@
     "oracledb@7.0.1": "patches/oracledb@7.0.1.patch",
     "docx-preview@0.4.1": "patches/docx-preview@0.4.1.patch",
     "echarts@6.1.0": "patches/echarts@6.1.0.patch",
+    "mermaid@11.16.1": "patches/mermaid@11.16.1.patch",
     "next@16.5.3": "patches/next@16.5.3.patch",
     "zod@4.3.6": "patches/zod@4.3.6.patch"
   }

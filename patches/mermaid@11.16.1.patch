@@ -1,0 +1,13 @@
+diff --git a/dist/chunks/mermaid.core/diagram-B4RE2ZJO.mjs b/dist/chunks/mermaid.core/diagram-B4RE2ZJO.mjs
+index 741625ba91c68f8a2535a92a7fa9718dab334647..2e69bd33a08e34cc9839b37094ed67213769cd85 100644
+--- a/dist/chunks/mermaid.core/diagram-B4RE2ZJO.mjs
++++ b/dist/chunks/mermaid.core/diagram-B4RE2ZJO.mjs
+@@ -604,7 +604,7 @@ function renderD3Box(diagram2, diagramProps2) {
+     g.append("rect").attr("x", box.x).attr("y", y).attr("rx", "3").attr("width", box.dimension.width).attr("height", box.dimension.height).attr("stroke", box.visual.stroke).attr("fill", box.visual.fill);
+     const f = g.append("foreignObject").attr("x", box.x + diagramProps2.boxPadding).attr("y", y + 10).attr("width", box.dimension.width - 2 * diagramProps2.boxPadding).attr("height", box.dimension.height - 2 * diagramProps2.boxPadding);
+     const text = f.append("xhtml:div").style("display", "table").style("height", "100%").style("width", "100%");
+-    text.append("span").style("display", "table-cell").style("text-align", "center").style("vertical-align", "middle").html(box.text);
++    text.append("span").style("display", "table-cell").style("text-align", "center").style("vertical-align", "middle").html(sanitizeText(box.text, getConfig()));
+   };
+ }
+ __name(renderD3Box, "renderD3Box");

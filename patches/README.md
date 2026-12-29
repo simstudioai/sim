@@ -174,6 +174,20 @@ rich-text mode, preserving the chart document's untrusted-markup boundary.
 font overrides, generated tokens, and box sizing. Remove this patch when an
 upstream release provides equivalent font handling and these tests pass.
 
+# Mermaid event model text
+
+`mermaid@11.16.1` sanitizes the text of an `eventmodeling` box, then replaces its spaces and adds
+line breaks, and writes the result into the live document. Those edits can break a tag apart, so
+an attribute's value becomes markup. The SVG Mermaid returns is sanitized, but only after that.
+
+The version-pinned patch sanitizes the text where it is written, as Mermaid's other diagrams do.
+It changes the ESM build that the package exports; the bundled and minified builds are not used or
+patched.
+
+`apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-live-document.test.tsx`
+exercises the installed package. Remove this patch when upgrading to a release that
+sanitizes last or draws this text without HTML, and keep the test.
+
 # Next.js application Vary preservation
 
 `next@16.5.3` replaces application `Vary` values when the Node App Page handler
