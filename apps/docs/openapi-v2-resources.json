@@ -34836,7 +34836,7 @@
                 },
                 "ownerApproved": {
                   "type": "boolean",
-                  "description": "Whether an organization owner approved the provider's current settings by saving it. Until then it cannot sign in the owner."
+                  "description": "Whether an organization owner approved the provider's current settings by saving it. Until then it cannot sign in the owner. An owner's save that leaves out a stored UserInfo endpoint, audience, or signed-assertions setting does not approve them."
                 },
                 "domainVerified": {
                   "type": "boolean",
@@ -34949,7 +34949,7 @@
               },
               "ownerApproved": {
                 "type": "boolean",
-                "description": "Whether an organization owner approved the provider's current settings by saving it. Until then it cannot sign in the owner."
+                "description": "Whether an organization owner approved the provider's current settings by saving it. Until then it cannot sign in the owner. An owner's save that leaves out a stored UserInfo endpoint, audience, or signed-assertions setting does not approve them."
               },
               "domainVerified": {
                 "type": "boolean",

@@ -56,7 +56,7 @@ const v2SsoProviderSchema = z.object({
   ownerApproved: z
     .boolean()
     .describe(
-      "Whether an organization owner approved the provider's current settings by saving it. Until then it cannot sign in the owner."
+      "Whether an organization owner approved the provider's current settings by saving it. Until then it cannot sign in the owner. An owner's save that leaves out a stored UserInfo endpoint, audience, or signed-assertions setting does not approve them."
     ),
   domainVerified: z.boolean().describe('Whether the provider has a verified domain grant.'),
   isPrimary: z

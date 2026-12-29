@@ -231,7 +231,7 @@ When an SSO sign-in asserts the email of an existing Sim account, Sim links it, 
 A provider can't sign in to every account on its domain:
 
 - **Accounts in another organization** are always refused, even with a pending invitation or external workspace access. Those people sign in another way, or leave the other organization first.
-- **The organization's owner** can use a provider only after an owner approves its current settings. A provider that an owner saves is approved. One that an admin adds, or whose identity settings an admin changes, isn't until an owner selects **Edit**, checks every setting, then selects **Update**. For SAML, IdP metadata XML overrides the entry point and certificate, so check it too. Rotating a client secret or changing first-sign-in membership keeps the approval; replacing a SAML certificate doesn't.
+- **The organization's owner** can use a provider only after an owner approves its current settings. A provider that an owner saves is approved. One that an admin adds, or whose identity settings an admin changes, isn't until an owner selects **Edit**, checks every setting, then selects **Update**. For SAML, IdP metadata XML overrides the entry point and certificate, so check it too. Rotating a client secret or changing first-sign-in membership keeps the approval; replacing a SAML certificate doesn't. When an owner approves through the API, the request must include the provider's stored UserInfo endpoint, audience, and signed-assertions setting. If it leaves one out, the provider stays unapproved.
 
 An active SCIM connection can override **Automatic** with **Disable just-in-time provisioning**. See [Provisioning and SSO together](/platform/enterprise/scim#provisioning-and-sso-together).
 
