@@ -61,8 +61,9 @@ function requireSuccessfulResult(
       throw new ForbiddenOperationError('MCP_SERVER_URL_NOT_ALLOWED', result.error ?? fallback)
     case 'bad_gateway':
       throw new OrchestrationError('validation', result.error ?? fallback)
+    case 'validation':
     case 'conflict':
-      throw new OrchestrationError('conflict', result.error ?? fallback)
+      throw new OrchestrationError(result.errorCode, result.error ?? fallback)
     default:
       throw new Error(fallback)
   }
@@ -392,12 +393,6 @@ async function updateMcpServer(args: {
   input: UpdateMcpServerInput
   context: McpServerContext
 }): Promise<PerformMcpServerResult & { server: McpServerRow }> {
-  if (args.context.server.managedConnectorId) {
-    throw new OrchestrationError(
-      'conflict',
-      'This MCP server is managed from its Credential Group settings'
-    )
-  }
   const changesDestination =
     args.input.url !== undefined &&
     (!args.context.server.url ||
@@ -497,12 +492,6 @@ export const deleteMcpServerUseCase = defineAuthorizedWorkspaceUseCase({
     resolveMcpServerContext(input.workspaceId, input.serverId),
   authorizationOptions,
   async execute({ principal, context }) {
-    if (context.server.managedConnectorId) {
-      throw new OrchestrationError(
-        'conflict',
-        'This MCP server is managed from its Credential Group settings'
-      )
-    }
     const attribution = resolvePrincipalAttribution(principal, {
       workspaceBillingOwnerUserId: context.billedAccountUserId,
     })

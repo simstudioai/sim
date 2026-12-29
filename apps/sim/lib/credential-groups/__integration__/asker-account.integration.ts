@@ -331,7 +331,7 @@ const fromSlack = (sender: string): ExecutorDelegationOrigin => ({
   },
   executionId: deployedRunId,
   currentWorkflow: { workflowId, mode: 'deployment', deploymentVersionId },
-  slackAsk: ask(),
+  personClaim: { proof: 'slack_ask', ask: ask() },
 })
 const startedInSim = (userId: string): ExecutorDelegationOrigin => ({
   workflowId,
@@ -356,7 +356,7 @@ const fromChat = (visitorId: string): ExecutorDelegationOrigin => ({
     workflowId,
     subject: { kind: 'authenticated_email', email: emailOf(visitorId) },
   },
-  chatVisitorUserId: visitorId,
+  personClaim: { proof: 'chat_sso', userId: visitorId },
   executionId: deployedRunId,
   currentWorkflow: { workflowId, mode: 'deployment', deploymentVersionId },
 })

@@ -851,7 +851,9 @@ function terminalTitle(args: ToolArgs): string {
     const reason = stringArg(inner, 'reason')
     return reason ? `Waiting for you: ${reason}` : 'Waiting for you in the terminal'
   }
-  return TERMINAL_OPERATION_TITLES[operation] ?? 'Using terminal'
+  return Object.hasOwn(TERMINAL_OPERATION_TITLES, operation)
+    ? TERMINAL_OPERATION_TITLES[operation]
+    : 'Using terminal'
 }
 
 /** CLI services reuse the historical domain title formatter, including parsed input on replay. */

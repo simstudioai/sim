@@ -98,11 +98,36 @@ function fieldSecretsOf(structured: unknown): Set<string> {
   return found
 }
 
+/** A JSON text's strings, each marked when it is an object member's key. */
+const JSON_STRING = /"(?:[^"\\]|\\.)*"(\s*:)?/g
+
+/** How many object members `value` holds at any depth; throws past {@link MAX_SCAN_DEPTH}. */
+function memberCount(value: unknown, depth = 0): number {
+  checkScanDepth(depth)
+  if (Array.isArray(value))
+    return value.reduce((sum: number, item) => sum + memberCount(item, depth + 1), 0)
+  if (!isPlainRecord(value)) return 0
+  return Object.values(value).reduce(
+    (sum: number, item) => sum + 1 + memberCount(item, depth + 1),
+    0
+  )
+}
+
+/**
+ * Whether the JSON text repeats a key in some object. `JSON.parse` keeps only a repeated key's last
+ * value, so the text holds values its parsed structure does not show, and it cannot be vouched for.
+ */
+function repeatsKey(text: string, structured: unknown): boolean {
+  let keys = 0
+  for (const [, colon] of text.matchAll(JSON_STRING)) if (colon) keys++
+  return keys > memberCount(structured)
+}
+
 /**
  * A JSON string with its credential fields masked. Each string value is replaced in the original
  * text, so its formatting and any number `JSON.parse` would round (a 64-bit id) survive. When that
  * cannot reproduce the masked structure (a numeric PIN, an escaped value), the masked structure is
- * re-serialized instead.
+ * re-serialized instead, as is text that repeats a key.
  */
 function redactStructuredString(
   value: string,
@@ -113,6 +138,7 @@ function redactStructuredString(
   const maskedStructure = JSON.stringify(
     redactCredentials(structured, redactString, NO_PASSWORD_FIELDS, depth)
   )
+  if (repeatsKey(value, structured)) return maskedStructure
   if (maskedStructure === JSON.stringify(structured)) return value
   let masked = value
   for (const secret of fieldSecretsOf(structured)) {

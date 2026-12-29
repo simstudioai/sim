@@ -44,6 +44,9 @@ const outsiderId = generateId()
 const people = [ownerId, visitorId, outsiderId]
 const workspaceId = generateId()
 const workflowId = generateId()
+const childWorkflowId = generateId()
+const parentWorkflowId = generateId()
+const workflowIds = [workflowId, childWorkflowId, parentWorkflowId]
 const question = (userId: string) => `Question by ${userId}`
 
 const block = (id: string, type: string, name: string, subBlocks: Record<string, unknown>) => ({
@@ -93,34 +96,50 @@ beforeAll(async () => {
     entityId: workspaceId,
     permissionType: 'admin',
   })
-  await db.insert(workflow).values({
-    id: workflowId,
-    userId: ownerId,
-    workspaceId,
-    name: 'Chat agent',
-    isDeployed: true,
-    deployedAt: now,
-    lastSynced: now,
-    createdAt: now,
-    updatedAt: now,
-  })
-  await db.insert(workflowDeploymentVersion).values({
-    id: generateId(),
-    workflowId,
-    version: 1,
-    isActive: true,
-    state: {
-      blocks: {
-        start: block('start', 'start_trigger', 'Start', {}),
-        search: block('search', 'organization', 'Search', {
-          operation: { id: 'operation', type: 'dropdown', value: 'list_my_chat_history' },
-        }),
-      },
-      edges: [{ id: 'start-search', source: 'start', target: 'search' }],
-      loops: {},
-      parallels: {},
+  await db.insert(workflow).values(
+    workflowIds.map((id) => ({
+      id,
+      userId: ownerId,
+      workspaceId,
+      name: `Chat agent ${id}`,
+      isDeployed: true,
+      deployedAt: now,
+      lastSynced: now,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
+  const searchState = {
+    blocks: {
+      start: block('start', 'start_trigger', 'Start', {}),
+      search: block('search', 'organization', 'Search', {
+        operation: { id: 'operation', type: 'dropdown', value: 'list_my_chat_history' },
+      }),
     },
-  })
+    edges: [{ id: 'start-search', source: 'start', target: 'search' }],
+    loops: {},
+    parallels: {},
+  }
+  /** Runs the search as a child workflow, which must act for the same visitor as its parent. */
+  const parentState = {
+    blocks: {
+      start: block('start', 'start_trigger', 'Start', {}),
+      child: block('child', 'workflow_input', 'Child', {
+        workflowId: { id: 'workflowId', type: 'workflow-selector', value: childWorkflowId },
+        inputMapping: { id: 'inputMapping', type: 'input-mapping', value: {} },
+      }),
+    },
+    edges: [{ id: 'start-child', source: 'start', target: 'child' }],
+    loops: {},
+    parallels: {},
+  }
+  await db.insert(workflowDeploymentVersion).values(
+    [
+      { workflowId, state: searchState },
+      { workflowId: childWorkflowId, state: searchState },
+      { workflowId: parentWorkflowId, state: parentState },
+    ].map((deployment) => ({ ...deployment, id: generateId(), version: 1, isActive: true }))
+  )
   for (const userId of people) {
     const chatId = generateId()
     await db
@@ -138,17 +157,26 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.delete(copilotChats).where(inArray(copilotChats.userId, people))
-  await db.delete(workflowExecutionLogs).where(eq(workflowExecutionLogs.workflowId, workflowId))
+  await db
+    .delete(workflowExecutionLogs)
+    .where(inArray(workflowExecutionLogs.workflowId, workflowIds))
   await db
     .delete(workflowExecutionSnapshots)
-    .where(eq(workflowExecutionSnapshots.workflowId, workflowId))
+    .where(inArray(workflowExecutionSnapshots.workflowId, workflowIds))
   await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
   await db.delete(organization).where(eq(organization.id, organizationId))
   await db.delete(user).where(inArray(user.id, people))
 })
 
 /** Sends a message as someone already let into the chat, and returns everything it streamed back. */
-async function ask(authType: 'sso' | 'public' | 'password' | 'email', visitor = visitorId) {
+async function ask(
+  authType: 'sso' | 'public' | 'password' | 'email',
+  visitor = visitorId,
+  run: { workflowId: string; output: { blockId: string; path: string } } = {
+    workflowId,
+    output: { blockId: 'search', path: 'questions' },
+  }
+) {
   const email = `${visitor}@chat-visitor.test`
   authMockFns.mockGetSession.mockResolvedValue({
     user: { id: visitor, email, emailVerified: true },
@@ -162,11 +190,11 @@ async function ask(authType: 'sso' | 'public' | 'password' | 'email', visitor = 
   }
   await db.insert(chat).values({
     ...resource,
-    workflowId,
+    workflowId: run.workflowId,
     userId: ownerId,
     identifier,
     title: 'Chat agent',
-    outputConfigs: [{ blockId: 'search', path: 'questions' }],
+    outputConfigs: [run.output],
   })
   const headers = new Headers()
   if (authType === 'password' || authType === 'email') {
@@ -194,6 +222,32 @@ describe('Organization Search in a deployed chat', () => {
     const answer = await ask('sso')
     expect(answer).toContain(question(visitorId))
     expect(answer).not.toContain(question(ownerId))
+  })
+
+  it('searches as the visitor in a child workflow the chat runs', async () => {
+    const answer = await ask('sso', visitorId, {
+      workflowId: parentWorkflowId,
+      output: { blockId: 'child', path: 'result' },
+    })
+    expect(answer).toContain(question(visitorId))
+    expect(answer).not.toContain(question(ownerId))
+  })
+
+  it.each([
+    ['is banned', { banned: true }, 'is blocked or suspended'],
+    ['has no verified email', { emailVerified: false }, 'no longer has a verified email'],
+  ])('refuses a visitor who %s', async (_case, change, refusal) => {
+    await db.update(user).set(change).where(eq(user.id, visitorId))
+    try {
+      const answer = await ask('sso')
+      expect(answer).toContain(refusal)
+      expect(answer).not.toContain('Question by')
+    } finally {
+      await db
+        .update(user)
+        .set({ banned: false, emailVerified: true })
+        .where(eq(user.id, visitorId))
+    }
   })
 
   it('refuses a visitor who is not a member of the organization', async () => {

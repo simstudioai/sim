@@ -33,6 +33,7 @@ import {
   makeTimedStep,
   mcpAuthGuarded,
   type McpOauthCallbackReason,
+  McpOauthSignInRefusedError,
   SimMcpOauthProvider,
 } from '@/lib/mcp/oauth'
 import { mcpService } from '@/lib/mcp/service'
@@ -100,6 +101,7 @@ interface ManagedMcpCallback {
   request: NextRequest
   state: string
   code?: string
+  iss?: string
   error?: string
 }
 
@@ -203,7 +205,7 @@ async function completeManagedMcpCallback(params: ManagedMcpCallback): Promise<N
     const principal = await credentialGroupOAuthAttemptPrincipal(attempt)
     const result = await completePublicCredentialGroupMcpOAuth.execute({
       principal,
-      input: { attempt, code: params.code },
+      input: { attempt, code: params.code, iss: params.iss },
       request: params.request,
     })
     if (attempt.completionId)
@@ -228,12 +230,12 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
   if (!parsed.success) {
     return htmlClose('Malformed authorization callback.', false, 'missing_params')
   }
-  const { state, code, error: errorParam } = parsed.data.query
+  const { state, code, iss, error: errorParam } = parsed.data.query
 
   if (state && isCredentialGroupMcpOAuthState(state)) {
     const limited = await enforcePublicCredentialGroupIpRateLimit(request, 'oauth-callback')
     if (limited) return limited
-    return answerManagedMcpCallback({ request, state, code, error: errorParam })
+    return answerManagedMcpCallback({ request, state, code, iss, error: errorParam })
   }
 
   // Echo the flow's `state` on every result so the opener can correlate a broadcast back to
@@ -339,27 +341,37 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     )
 
     const preregistered = await timedStep('loadPreregisteredClient', 15_000, () =>
-      loadPreregisteredClient(server.id)
+      loadPreregisteredClient(server.id, serverUrl)
     )
     const provider = new SimMcpOauthProvider({ row, serverUrl, preregistered })
     let result: Awaited<ReturnType<typeof mcpAuthGuarded>>
     try {
-      // An egress refusal of a URL the server named is the server's configuration, not a
-      // Sim fault: returned as a value so timedStep does not error-log it.
+      // An egress refusal of a URL the server named, or a code that is not that server's, is not
+      // a Sim fault: returned as a value so timedStep does not error-log it.
       const outcome = await withResourceOutboundScope({ workspaceId: serverWorkspaceId }, () =>
         timedStep('mcpAuthGuarded', 120_000, () =>
-          mcpAuthGuarded(provider, { serverUrl, authorizationCode: code }).catch((e: unknown) => {
-            if (isMcpUrlRefusal(e)) return e
+          mcpAuthGuarded(provider, {
+            serverUrl,
+            authorizationResponse: { code, state, iss },
+          }).catch((e: unknown) => {
+            if (isMcpUrlRefusal(e) || e instanceof McpOauthSignInRefusedError) return e
             throw e
           })
         )
       )
-      if (isMcpUrlRefusal(outcome)) {
-        logger.warn('MCP OAuth token exchange URL refused by egress policy', {
+      if (outcome instanceof Error) {
+        logger.warn('MCP OAuth code exchange refused', {
           serverId: server.id,
           error: outcome.message,
         })
-        return respond(outcome.message, false, 'token_exchange_failed', server.id)
+        return respond(
+          outcome.message,
+          false,
+          outcome instanceof McpOauthSignInRefusedError
+            ? 'sign_in_refused'
+            : 'token_exchange_failed',
+          server.id
+        )
       }
       result = outcome
     } catch (e) {

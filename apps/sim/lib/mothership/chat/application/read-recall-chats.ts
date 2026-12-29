@@ -91,7 +91,7 @@ export const readRecallChats = defineAuthorizedChatUseCase({
   }: {
     principal: DelegatedPrincipal | OrganizationDelegatedPrincipal
     input: RecallChatsRequest
-  }) => resolveOwnedChatContext(principal, input.chatId),
+  }) => resolveOwnedChatContext(principal, input.chatId, { refuseStandIn: true }),
   authorizationOptions: {
     delegation: {
       audience: RECALL_CHATS_AUDIENCE,

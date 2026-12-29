@@ -40,6 +40,7 @@ import { waitForInFlightWork } from '@/lib/execution/in-flight-work'
 import { warmLargeValueRefs } from '@/lib/execution/payloads/hydration'
 import { parseLargeExecutionValue } from '@/lib/execution/payloads/large-execution-value'
 import { connectExecutionSignalHub } from '@/lib/execution/signal'
+import { readRunPersonClaim } from '@/lib/internal/principals/run-person-claim'
 import type { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { redactLargeValueRefsInValue } from '@/lib/logs/execution/pii-large-values'
 import { redactObjectStrings } from '@/lib/logs/execution/pii-redaction'
@@ -1308,6 +1309,7 @@ async function executeWorkflowCoreImpl(
       : resolvedSecretTraceRegistry.exportCommittedProvenanceForValue(processedInput)
 
     const principalSubject = resolvePrincipalSubject(metadata.principal)
+    const personClaim = readRunPersonClaim(metadata)
     const contextExtensions: ContextExtensions = {
       stream: !!onStream,
       selectedOutputs,
@@ -1330,8 +1332,7 @@ async function executeWorkflowCoreImpl(
           ? { workflowId, mode: 'deployment', deploymentVersionId }
           : { workflowId, mode: 'draft' },
         ...(metadata.resumedBy ? { resumedBy: metadata.resumedBy } : {}),
-        ...(metadata.slackAsk ? { slackAsk: metadata.slackAsk } : {}),
-        ...(metadata.chatVisitorUserId ? { chatVisitorUserId: metadata.chatVisitorUserId } : {}),
+        ...(personClaim ? { personClaim } : {}),
       },
       isDeployedContext: metadata.useDraftState !== true,
       enforceCredentialAccess: metadata.enforceCredentialAccess ?? false,

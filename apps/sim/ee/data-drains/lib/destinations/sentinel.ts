@@ -166,6 +166,7 @@ export const sentinelDestination: DrainDestination<SentinelConfig, SentinelCrede
   displayName: 'Microsoft Sentinel',
   configSchema: sentinelConfigSchema,
   credentialsSchema: sentinelCredentialsSchema,
+  credentialDestination: () => 'fixed',
 
   async test({ config, credentials, signal }) {
     const client = createIngestionClient(

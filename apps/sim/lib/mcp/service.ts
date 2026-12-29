@@ -308,6 +308,15 @@ function isRetryableDiscoveryError(error: unknown): boolean {
   )
 }
 
+/**
+ * The headers every call to a server sends. Members reach a Credential Group server with their own
+ * grant and headers are applied over it, so a stored `Authorization` there would replace the grant.
+ */
+function storedHeaders(server: typeof mcpServers.$inferSelect): Record<string, string> {
+  if (server.managedConnectorId) return {}
+  return (server.headers as Record<string, string>) || {}
+}
+
 class McpService {
   private cacheAdapter: McpCacheStorageAdapter
   private readonly cacheTimeout = MCP_CONSTANTS.CACHE_TIMEOUT
@@ -411,7 +420,7 @@ class McpService {
       url: server.url || undefined,
       authType: (server.authType as McpServerConfig['authType']) ?? 'headers',
       ...resourceScopeFields(scope),
-      headers: (server.headers as Record<string, string>) || {},
+      headers: storedHeaders(server),
       timeout: server.timeout || 30000,
       retries: server.retries || 3,
       enabled: server.enabled,
@@ -441,7 +450,7 @@ class McpService {
         url: server.url || undefined,
         authType: (server.authType as McpServerConfig['authType']) ?? 'headers',
         workspaceId,
-        headers: (server.headers as Record<string, string>) || {},
+        headers: storedHeaders(server),
         timeout: server.timeout || 30000,
         retries: server.retries || 3,
         enabled: server.enabled,
@@ -493,7 +502,7 @@ class McpService {
       if (!row.tokens) {
         throw new McpOauthAuthorizationRequiredError(config.id, config.name)
       }
-      const preregistered = await loadPreregisteredClient(config.id)
+      const preregistered = await loadPreregisteredClient(config.id, serverUrl)
       return new SimMcpOauthProvider({ row, serverUrl, preregistered, preserveGrant })
     }
     const client = new McpClient({

@@ -496,6 +496,9 @@ jobs:
   # leaves a published digest unsigned. The only job holding registry-write and
   # signing permissions besides `publish`, and it never runs for a pull request:
   # only for a push to, or a dispatch on, main or staging.
+  #
+  # GitHub-hosted with no shared build cache, whatever CI_PROVIDER says: a signed image
+  # is built only from this commit and its pinned inputs.
   image-publish:
     name: image-publish (${{ matrix.kind }}, ${{ matrix.arch }})
     needs: [plan]
@@ -504,7 +507,7 @@ jobs:
       needs.plan.outputs.publish == 'true' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
-    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && (matrix.arch == 'arm64' && 'blacksmith-4vcpu-ubuntu-2404-arm' || 'blacksmith-4vcpu-ubuntu-2404') || (matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -540,7 +543,7 @@ jobs:
       - name: Build and verify image
         uses: ./.github/actions/sandbox-image
         with:
-          provider: ${{ vars.CI_PROVIDER }}
+          provider: github
           kind: ${{ matrix.kind }}
           arch: ${{ matrix.arch }}
           tag: ${{ env.ARCH_REF }}
