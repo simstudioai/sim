@@ -211,6 +211,18 @@ To return a file from a Function sandbox, write it to ${SANDBOX_OUTPUT_DIR}. In 
       description: 'Environment variables to make available during execution',
       default: {},
     },
+    contextVariables: {
+      type: 'object',
+      required: false,
+      visibility: 'hidden',
+      description: 'Values the code reads by name, bound from the references its author wrote',
+    },
+    sourceCode: {
+      type: 'string',
+      required: false,
+      visibility: 'hidden',
+      description: 'Display copy of the code, shown in errors in place of its bound form',
+    },
     blockData: {
       type: 'object',
       required: false,
