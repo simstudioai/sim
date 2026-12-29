@@ -11,7 +11,7 @@ export interface McpAuthorizationResponse {
   iss?: string
 }
 
-/** A sign-in stopped because its code could reach a server other than the one that issued it. */
+/** A sign-in stopped because its code or tokens could reach a server they were not issued for. */
 export class McpOauthSignInRefusedError extends Error {
   constructor(message: string) {
     super(message)
@@ -84,10 +84,11 @@ function isSameUrl(a: string, b: string): boolean {
  * `state`. Callers find the pending sign-in by its exact `state`, which makes the binding
  * tamper-proof without storing it separately.
  *
- * Two cases depend on the other provider. A sign-in page on the server's own site can forward a
- * person elsewhere, which only that provider sending `iss` reveals. A server can also delegate to a
- * provider openly and is then sent the access token, which is safe only if that provider limits the
- * token to the requested resource.
+ * Some cases depend on the other provider:
+ * - A sign-in page on the server's own site can forward a person elsewhere, and a provider that
+ *   hosts customers' servers on its own site looks like one of them. Only `iss` reveals either.
+ * - A server can delegate to a provider openly and is then sent the access token, which is safe only
+ *   if that provider limits the token to the requested resource.
  */
 export class McpSignInBinding {
   private server?: SignInServer
