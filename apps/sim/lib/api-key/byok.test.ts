@@ -358,14 +358,18 @@ describe('getApiKeyWithBYOK provider classification', () => {
   beforeEach(() => {
     resetDbChainMock()
     setEnvFlags({ isHosted: true })
-    setEnv({ AZURE_OPENAI_API_KEY: 'azure-env-key', VLLM_API_KEY: 'vllm-env-key' })
+    setEnv({
+      AZURE_OPENAI_API_KEY: 'azure-env-key',
+      AZURE_ANTHROPIC_API_KEY: 'azure-anthropic-env-key',
+      VLLM_API_KEY: 'vllm-env-key',
+    })
     dbChainMockFns.orderBy.mockResolvedValue([storedKey('other-provider-key')])
     mockDecryptSecret.mockImplementation(async (encrypted: string) => ({
       decrypted: encrypted.replace('encrypted-', 'decrypted-'),
     }))
   })
 
-  it('keeps Azure credentials when dynamic discovery contains the same model ID', async () => {
+  it('leaves the deployment key to the Azure provider when dynamic discovery contains the same model ID', async () => {
     const model = 'AZURE/CustomDeployment'
     vi.mocked(useProvidersStore.getState).mockReturnValue({
       providers: Object.fromEntries(
@@ -378,7 +382,7 @@ describe('getApiKeyWithBYOK provider classification', () => {
 
     const result = await getApiKeyWithBYOK('azure-openai', model, uniqueWorkspaceId())
 
-    expect(result).toEqual({ apiKey: 'azure-env-key', isBYOK: false, source: 'deployment' })
+    expect(result).toEqual({ apiKey: '', isBYOK: false, source: 'deployment' })
     expect(dbChainMockFns.where).not.toHaveBeenCalled()
     expect(mockGetRotatingApiKey).not.toHaveBeenCalled()
   })
@@ -403,6 +407,10 @@ describe('getApiKeyWithBYOK provider classification', () => {
     ['ollama', undefined, 'empty', 'deployment'],
     ['vllm', undefined, '', 'deployment'],
     ['vllm', 'caller-key', 'caller-key', 'caller'],
+    ['azure-openai', undefined, '', 'deployment'],
+    ['azure-openai', 'caller-key', 'caller-key', 'caller'],
+    ['azure-anthropic', undefined, '', 'deployment'],
+    ['azure-anthropic', 'caller-key', 'caller-key', 'caller'],
   ])(
     'resolves %s auth for a custom unprefixed model (caller key %s)',
     async (provider, callerKey, apiKey, source) => {

@@ -274,3 +274,67 @@ describe('azureOpenAIProvider — SSRF pinning', () => {
     })
   })
 })
+
+const KEY_DESTINATIONS = [
+  ['a caller endpoint', 'https://caller.example.com', 'caller-key', 'caller-key'],
+  ['the deployment endpoint', undefined, undefined, 'deployment-key'],
+  ['the deployment endpoint with a caller key', undefined, 'caller-key', 'caller-key'],
+] as const
+
+describe('azureOpenAIProvider: which endpoint gets the deployment key', () => {
+  beforeEach(() => {
+    setEnv({
+      AZURE_OPENAI_ENDPOINT: 'https://trusted.openai.azure.com',
+      AZURE_OPENAI_API_KEY: 'deployment-key',
+    })
+    mockIsChatCompletionsEndpoint.mockReturnValue(false)
+    mockIsResponsesEndpoint.mockReturnValue(false)
+    mockValidate.mockResolvedValue({ isValid: true, resolvedIP: '203.0.113.10' })
+    mockExecuteResponses.mockResolvedValue({ content: 'ok' })
+    mockChatCreate.mockResolvedValue({
+      choices: [{ message: { content: 'hi' } }],
+      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+    })
+  })
+
+  it.each([
+    ['base URL', false, false],
+    ['responses URL', false, true],
+    ['chat completions URL', true, false],
+  ])(
+    'refuses a caller endpoint without a caller key and sends nothing (%s)',
+    async (_label, chatCompletions, responses) => {
+      mockIsChatCompletionsEndpoint.mockReturnValue(chatCompletions)
+      mockIsResponsesEndpoint.mockReturnValue(responses)
+
+      await expect(
+        azureOpenAIProvider.executeRequest(
+          request({ azureEndpoint: 'https://caller.example.com', apiKey: '' })
+        )
+      ).rejects.toThrow('API key is required for Azure OpenAI')
+
+      expect(mockExecuteResponses).not.toHaveBeenCalled()
+      expect(openaiMockFns.mockAzureOpenAI).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(KEY_DESTINATIONS)(
+    'authenticates the Responses API at %s',
+    async (_label, azureEndpoint, apiKey, expected) => {
+      await azureOpenAIProvider.executeRequest(request({ azureEndpoint, apiKey }))
+
+      expect(responsesConfig().headers['api-key']).toBe(expected)
+    }
+  )
+
+  it.each(KEY_DESTINATIONS)(
+    'authenticates Chat Completions at %s',
+    async (_label, azureEndpoint, apiKey, expected) => {
+      mockIsChatCompletionsEndpoint.mockReturnValue(true)
+
+      await azureOpenAIProvider.executeRequest(request({ azureEndpoint, apiKey }))
+
+      expect(azureOpenAIArgs()[0].apiKey).toBe(expected)
+    }
+  )
+})

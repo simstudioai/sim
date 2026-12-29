@@ -120,3 +120,34 @@ describe('azureAnthropicProvider — SSRF pinning', () => {
     expect(mockExecuteAnthropic).not.toHaveBeenCalled()
   })
 })
+
+describe('azureAnthropicProvider: which endpoint gets the deployment key', () => {
+  beforeEach(() => {
+    setEnv({
+      AZURE_ANTHROPIC_ENDPOINT: 'https://trusted.services.ai.azure.com',
+      AZURE_ANTHROPIC_API_KEY: 'deployment-key',
+    })
+    mockValidate.mockResolvedValue({ isValid: true, resolvedIP: '203.0.113.10' })
+    mockExecuteAnthropic.mockResolvedValue({ content: 'ok' })
+  })
+
+  it('refuses a caller endpoint without a caller key and sends nothing', async () => {
+    await expect(
+      azureAnthropicProvider.executeRequest(
+        request({ azureEndpoint: 'https://caller.example.com', apiKey: '' })
+      )
+    ).rejects.toThrow('API key is required for Azure Anthropic')
+
+    expect(mockExecuteAnthropic).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a caller endpoint', 'https://caller.example.com', 'caller-key', 'caller-key'],
+    ['the deployment endpoint', undefined, undefined, 'deployment-key'],
+    ['the deployment endpoint with a caller key', undefined, 'caller-key', 'caller-key'],
+  ])('authenticates at %s', async (_label, azureEndpoint, apiKey, expected) => {
+    await azureAnthropicProvider.executeRequest(request({ azureEndpoint, apiKey }))
+
+    expect(mockExecuteAnthropic.mock.calls[0][1].apiKey).toBe(expected)
+  })
+})
