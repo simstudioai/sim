@@ -423,7 +423,7 @@ const test = base.extend<{ tools: BrowserTools }, { toolsSite: ToolsSite }>({
             ? CLICK_FIXTURE
             : path === '/capabilities'
               ? CAPABILITIES_FIXTURE
-              : path === '/form'
+              : path === '/form' || path === '/chat/form'
                 ? FORM
                 : '<!doctype html><title>Sim fixture</title><h1>Browser tools fixture</h1>'
         reply(
@@ -1442,8 +1442,8 @@ test.describe('browser tools', () => {
     toolsSite,
   }) => {
     const { origin, site } = toolsSite
-    await openPageAsUser(tools, `${origin}/workspace`)
-    await tools.inPage(`${origin}/workspace`, `location.href = '${site}/landing'`)
+    await tools.run('browser_open_url', { url: `${origin}/f/quiz` })
+    await tools.inPage(`${origin}/f/quiz`, `location.href = '${site}/landing'`)
     await expect.poll(() => tools.pollPage(`${site}/landing`, 'true')).toBe(true)
     await tools.inPage(`${site}/landing`, "location.href = '/other'")
     await expect.poll(() => tools.pollPage(`${site}/other`, 'true')).toBe(true)
@@ -1835,8 +1835,8 @@ test.describe('browser tools', () => {
     toolsSite,
   }) => {
     const { origin, site } = toolsSite
-    await openPageAsUser(tools, `${origin}/form`)
-    await tools.inPage(`${origin}/form`, "document.querySelector('a').click()")
+    await openForm(tools, `${origin}/chat`)
+    await tools.inPage(`${origin}/chat/form`, "document.querySelector('a').click()")
     await expect.poll(() => tools.pollPage(`${site}/landing`, 'true')).toBe(true)
     expect(
       await tools.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)

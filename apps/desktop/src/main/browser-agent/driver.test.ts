@@ -3992,4 +3992,20 @@ describe("Sim's own pages", () => {
     expect(result.ok).toBe(false)
     expect(contents.executeJavaScript).not.toHaveBeenCalled()
   })
+
+  it('lists an account page that failed to load without its address', async () => {
+    const { contents } = await openSimTab(chatUrl)
+    session.recordPageLoadFailure(contents, {
+      kind: 'load-error',
+      code: -102,
+      description: 'ERR_CONNECTION_REFUSED',
+      url: `${origin}/invite/i1?token=CANARY`,
+    })
+
+    const listed = await driverModule.executeTool('chat-test', 'browser_list_tabs', {})
+
+    expect(listed.ok).toBe(true)
+    expect(JSON.stringify(listed)).toContain('ERR_CONNECTION_REFUSED')
+    expect(JSON.stringify(listed)).not.toContain('CANARY')
+  })
 })
