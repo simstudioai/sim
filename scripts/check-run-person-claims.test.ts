@@ -35,6 +35,7 @@ describe('who may mint a claim', () => {
     "personClaim: { proof: 'chat_sso', userId: input.userId }",
     "personClaim: { proof: 'slack_ask', ask: body.ask }",
     "personClaim: { 'proof': 'chat_sso', userId: input.userId }",
+    'personClaim: { "proof": "slack_ask", ask: body.ask }',
     "personClaim: {\n  proof:\n    'slack_ask',\n  ask: body.ask,\n}",
   ])('reports a claim built by hand, which skips the constructors: %s', (source) => {
     const findings = auditSource('apps/sim/lib/workflows/executor/execution-core.ts', source)
