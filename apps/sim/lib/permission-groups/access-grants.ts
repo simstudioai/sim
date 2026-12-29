@@ -1,3 +1,4 @@
+import type { AccessGrantAudience } from '@sim/db/schema'
 import {
   type AccessItem,
   isAccessItemRestricted,
@@ -7,17 +8,19 @@ import {
 } from '@/lib/permission-groups/access-items'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 
-/** One item of an access grant that applies to a person at a place, with the grant it came from. */
+/** One item of an access grant that applies at a place, with the grant it came from. */
 export interface ApplicableAccessGrantItem {
   grantId: string
   grantName: string
   reason: string
-  /** When this person's access through the grant ends; null when it never does. */
+  /** When the access through the grant ends; null when it never does. */
   endsAt: Date | null
   targetKey: string
   parentKeys: readonly string[]
   /** Whether it comes from the person's personal grant, which approving their requests made. */
   personal: boolean
+  /** Whether it was given to people, or to the workspace and every run there. */
+  audience: AccessGrantAudience
 }
 
 /** What one grant item did to a config: lifted it, or why it left it alone. */
@@ -50,8 +53,8 @@ function outcomeOf(
 }
 
 /**
- * The config a person has at a place: the governing group's `config`, with each of their grant
- * items lifted where the group marks it requestable. An item the group already allows is left as
+ * The config in force at a place: the governing group's `config`, with each applying grant
+ * item lifted where the group marks it requestable. An item the group already allows is left as
  * it is, and so is one the group withholds from requests (`deniedAccessRequests`), directly or
  * through a prerequisite. Every item is judged against the group's own config, so the order of
  * `items` never matters, and only the stored items are lifted: prerequisites are items of their own.

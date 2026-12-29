@@ -70,9 +70,9 @@ export function mergeEnvAllowlist(
 }
 
 /**
- * A person's config at a place: the config of the group governing them there, with each of their
- * access grants for that place applied ({@link applyAccessGrants}), then the env allowlist, which no
- * grant can widen. Every resolution of a person's config ends here, so the workspace, account-level
+ * The config in force at a place: the config of the group governing it, with each access grant that
+ * applies there ({@link applyAccessGrants}), then the env allowlist, which no grant can widen. Every
+ * resolution of a config ends here, so the workspace, account-level
  * and batch reads cannot disagree about what a grant gives.
  */
 function effectiveConfig(
@@ -83,10 +83,11 @@ function effectiveConfig(
 }
 
 /**
- * Whether a resolution counts the person's access grants. Only a person acting for themselves
- * has grants: a run whose actor stands in for nobody in particular (a schedule billed to the
- * workspace's account, a public chat running as its deployer) resolves the group alone. Every
- * caller states it, from its principal ({@link principalHoldsGrants}) or its run.
+ * Whether a resolution counts the person's own access grants. Only a person acting for themselves
+ * has them: a run whose actor stands in for nobody in particular (a schedule billed to the
+ * workspace's account, a public chat running as its deployer) resolves the group with the
+ * workspace's grants, which count either way. Every caller states it, from its principal
+ * ({@link principalHoldsGrants}) or its run.
  */
 export interface PermissionResolutionOptions {
   grants: boolean
@@ -163,7 +164,7 @@ export async function resolveDefaultGroup(
 /**
  * The group governing `workspaceId` (which belongs to `organizationId`): the non-default group that
  * lists it, else the organization's default group, else `null` (unrestricted). It governs everyone
- * in the workspace alike; each person's grants apply on top.
+ * in the workspace alike; the workspace's grants and each person's own apply on top.
  *
  * Callers gate on enterprise entitlement before invoking this and merge the env
  * allowlist afterwards.
@@ -255,12 +256,10 @@ export async function resolveUserPermissionConfigsForWorkspaces(
   const [listing, defaultGroup, grantItems] = await Promise.all([
     loadListingGroups(organizationId, workspaceIds, db),
     resolveDefaultGroup(organizationId, db),
-    options.grants
-      ? loadHeldAccessGrantItems(userId, organizationId, {
-          kind: 'workspaces',
-          workspaceIds: [...workspaceIds],
-        })
-      : [],
+    loadHeldAccessGrantItems(options.grants ? userId : null, organizationId, {
+      kind: 'workspaces',
+      workspaceIds: [...workspaceIds],
+    }),
   ])
   const defaultConfig = defaultGroup?.config ?? null
 
@@ -281,7 +280,7 @@ export async function resolveUserPermissionConfigsForWorkspaces(
 /**
  * Resolve the effective permission-group config for a user in the context of a
  * specific workspace: the group governing the workspace ({@link resolveWorkspaceGroup}), then the
- * person's grants for the workspace unless `options.grants` is false.
+ * workspace's grants, and the person's own there unless `options.grants` is false.
  *
  * Returns `null` (after env merge) when the workspace has no organization, the
  * organization isn't on an enterprise plan, or no group governs the workspace.
@@ -314,14 +313,12 @@ async function resolveUserAccessControlContextForOrganization(
 
   const [resolved, grantItems] = await Promise.all([
     resolveWorkspaceGroup(organizationId, workspaceId, executor ?? db),
-    !options.grants || userId === null
-      ? []
-      : loadHeldAccessGrantItems(
-          userId,
-          organizationId,
-          { kind: 'workspaces', workspaceIds: [workspaceId] },
-          executor ?? db
-        ),
+    loadHeldAccessGrantItems(
+      options.grants ? userId : null,
+      organizationId,
+      { kind: 'workspaces', workspaceIds: [workspaceId] },
+      executor ?? db
+    ),
   ])
 
   return {
@@ -343,9 +340,9 @@ async function resolveUserAccessControlContextForOrganization(
  * access-checked workspace. This function does not independently authorize the
  * user for the workspace; callers must establish that boundary first.
  *
- * `userId` is the person acting, whose grants count when `options.grants` says so. Pass `null`
- * when no person acts, as for a workspace or organization API key: the workspace's group applies
- * alone.
+ * `userId` is the person acting, whose own grants count when `options.grants` says so. Pass `null`
+ * when no person acts, as for a workspace or organization API key: the workspace's group and
+ * grants still apply.
  */
 export async function resolveVerifiedUserAccessControlContext(
   userId: string | null,

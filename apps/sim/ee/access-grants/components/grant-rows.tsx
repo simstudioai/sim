@@ -1,5 +1,6 @@
 'use client'
 
+import { ChipTag } from '@sim/emcn'
 import { describeEnd } from '@/lib/access-grants/end-date'
 import {
   RESOURCE_LIST_STACK,
@@ -8,15 +9,19 @@ import {
 import { formatPeople, formatPlaces, plural } from '@/ee/access-grants/lib/counts'
 import type { AccessGrant } from '@/hooks/queries/access-grants'
 
-/** People, items, where and until when, for a grant's list row. */
+/** Who or which workspaces, items, where and until when, for a grant's list row. */
 function summarizeGrant(grant: AccessGrant): string {
+  const places = formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length)
+  const items = plural(grant.items.length, 'item')
+  const end = describeEnd(grant.endsAt, '')
+  if (grant.audience === 'workspaces') return [places, items, end].filter(Boolean).join(' · ')
   return [
     grant.directoryGroup
       ? `${formatPeople(grant.memberCount)} + ${grant.directoryGroup.displayName}`
       : formatPeople(grant.memberCount),
-    plural(grant.items.length, 'item'),
-    formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length),
-    describeEnd(grant.endsAt, ''),
+    items,
+    places,
+    end,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -37,8 +42,11 @@ export function GrantRows({ grants, onOpen }: GrantRowsProps) {
           title={grant.name}
           description={grant.reason}
           badge={
-            <span className='text-caption whitespace-nowrap text-[var(--text-muted)] tabular-nums'>
-              {summarizeGrant(grant)}
+            <span className='flex items-center gap-2'>
+              {grant.audience === 'workspaces' && <ChipTag variant='gray'>Workspace</ChipTag>}
+              <span className='text-caption whitespace-nowrap text-[var(--text-muted)] tabular-nums'>
+                {summarizeGrant(grant)}
+              </span>
             </span>
           }
           onClick={() => onOpen(grant.id)}

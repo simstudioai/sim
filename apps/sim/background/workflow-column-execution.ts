@@ -738,7 +738,7 @@ async function runWorkflowAndWriteTerminal(
                  * nobody meant to govern, and it skips the denylist for the person
                  * who actually triggered one. The governed subject is carried
                  * separately from the dispatch. `null` is an actorless run, held to
-                 * the workspace's group alone — stated, because the field is required
+                 * the workspace's group and grants — stated, because the field is required
                  * precisely so it cannot be skipped by omission.
                  */
                 userId: payload.capabilityGovernedUserId ?? null,

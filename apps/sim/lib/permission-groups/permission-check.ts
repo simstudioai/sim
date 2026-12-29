@@ -245,7 +245,7 @@ async function loadPermissionConfig(
  * Loads the workspace's permission config for the governed subject. The subject is resolved here,
  * not by callers, so every gate counts the same person's grants, and only when they are the person
  * acting ({@link governedSubjectHoldsGrants}). A run with no person behind it, such as a table cell
- * a workspace API key started, is held to the workspace's group alone. On a run context the
+ * a workspace API key started, is held to the workspace's group and grants. On a run context the
  * in-flight load is memoized per subject, workspace and that choice in the run's
  * `permissionConfigCache`, and a failed load is evicted. A shared load observes only the run's
  * abort signal, so one caller's cancellation cannot fail it for others; an unshared load observes
@@ -532,7 +532,7 @@ export async function validateInvitationsAllowed(
  * omitted only the feature-flag check runs (no permission-group gate).
  *
  * `grants` is true only when `userId` is the person enabling it. An anonymous public call is
- * gated on the workspace's billed account, which stands in for nobody, so its grants never count.
+ * gated on the workspace's billed account, which stands in for nobody, so only the workspace's grants count.
  */
 /** permission-group-enforced: public_api.use — gates the public execution surface, which has no workspace operation */
 export async function validatePublicApiAllowed(
@@ -653,7 +653,7 @@ async function loadOrganizationPermissionConfig(
  * This decides what a *run* may do, which is not what the authorization funnel
  * decides: the funnel refuses an operation up front, while a run reaches here
  * once per block, model and tool it actually touches. A run with no acting person is held to the
- * workspace's group alone.
+ * workspace's group and grants.
  */
 /** permission-group-enforced: mcp_tools.use — gates tool invocation during a run, not an operation */
 /** permission-group-enforced: custom_tools.use — gates tool invocation during a run, not an operation */

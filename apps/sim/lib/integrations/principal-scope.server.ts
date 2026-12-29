@@ -36,9 +36,9 @@ export function principalUserId(principal: Principal): string | undefined {
  * Lowercased block types this principal may see in this workspace, or `null`
  * when nothing restricts them.
  *
- * The intersection of the workspace's permission-group allowlist with the
+ * The intersection of the allowlist the workspace's group and grants leave with the
  * deployment's `ALLOWED_INTEGRATIONS`. A workspace or organization API key is
- * held to the group alone; any other principal with no user contributes no
+ * held to exactly that; any other principal with no user contributes no
  * permission-group half, leaving the deployment allowlist alone.
  *
  * Each half is successor-resolved *before* the intersection, so a group naming

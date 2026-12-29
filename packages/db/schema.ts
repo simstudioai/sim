@@ -8884,13 +8884,16 @@ export const permissionGroupWorkspace = pgTable(
   })
 )
 
+/** Whom an access grant gives its items to; see `access_grant`. */
+export type AccessGrantAudience = 'people' | 'workspaces'
+
 /**
- * Named access given to people on top of the permission group that governs them (SIM-1719).
+ * Named access given to people, or to workspaces, on top of the permission group that governs
+ * them (SIM-1719).
  *
  * A grant only adds: each of its items lifts a setting the governing group marks as requestable,
- * never one the group withholds from requests. It applies to its hand-added people and to the
- * members of its directory group, only while they belong to the organization, and only until
- * `ends_at`. Named `access_grant` so it never reads as SCIM's projection grants.
+ * never one the group withholds from requests, and only until `ends_at`. Named `access_grant` so
+ * it never reads as SCIM's projection grants.
  */
 export const accessGrant = pgTable(
   'access_grant',
@@ -8901,6 +8904,13 @@ export const accessGrant = pgTable(
       .references(() => organization.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     reason: text('reason').notNull(),
+    /**
+     * `people`: the grant's hand-added people and the members of its directory group have it, only
+     * while they belong to the organization. `workspaces`: everyone working in its
+     * `access_grant_scope` workspaces has it there, and so does every run there, automated ones
+     * included; it names no people and applies nowhere else. Fixed when the grant is created.
+     */
+    audience: text('audience').$type<AccessGrantAudience>().notNull().default('people'),
     /**
      * Whether the grant applies everywhere in the organization: every workspace, and outside any
      * workspace. Otherwise it applies only in its `access_grant_scope` workspaces, and in none once
@@ -8927,6 +8937,14 @@ export const accessGrant = pgTable(
     personalUserIdx: index('access_grant_personal_user_idx')
       .on(table.organizationId, table.personalUserId)
       .where(sql`personal_user_id is not null`),
+    audienceCheck: check(
+      'access_grant_audience_check',
+      sql`${table.audience} IN ('people', 'workspaces')`
+    ),
+    workspacesAudienceCheck: check(
+      'access_grant_workspaces_audience_check',
+      sql`${table.audience} <> 'workspaces' OR (NOT ${table.appliesEverywhere} AND ${table.personalUserId} IS NULL)`
+    ),
   })
 )
 

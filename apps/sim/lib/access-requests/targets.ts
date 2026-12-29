@@ -90,6 +90,12 @@ export interface AccessRequestCatalogItem {
   label: string
 }
 
+/** A built-in block people can be allowed to use. */
+export interface AccessRequestIntegrationItem extends AccessRequestCatalogItem {
+  /** Whether the block only starts workflows, so nobody acting in person ever runs it. */
+  isTrigger?: boolean
+}
+
 export interface AccessRequestModelItem extends AccessRequestCatalogItem {
   providerId: string | null
 }
@@ -99,7 +105,7 @@ export interface AccessRequestToolItem extends AccessRequestCatalogItem {
 }
 
 export interface AccessRequestCatalogInput {
-  integrations: readonly AccessRequestCatalogItem[]
+  integrations: readonly AccessRequestIntegrationItem[]
   providers: readonly AccessRequestCatalogItem[]
   models: readonly AccessRequestModelItem[]
   tools: readonly AccessRequestToolItem[]
@@ -110,7 +116,7 @@ export interface AccessRequestCatalogInput {
 
 /** Catalogs come from authorized discovery; executable registries stay out of this module. */
 export interface AccessRequestCatalog {
-  integrations: ReadonlyMap<string, AccessRequestCatalogItem>
+  integrations: ReadonlyMap<string, AccessRequestIntegrationItem>
   providers: ReadonlyMap<string, AccessRequestCatalogItem>
   models: ReadonlyMap<string, AccessRequestModelItem>
   tools: ReadonlyMap<string, AccessRequestToolItem>
@@ -462,19 +468,41 @@ export function validateAccessGrantTarget(
     : null
 }
 
-/** What a grant item is called and where it takes effect. */
+export interface AccessGrantTargetDescription {
+  label: string
+  scope: PermissionGroupCapabilityScope
+  /**
+   * Whether only runs with no person behind them use it, such as the Schedule block or the public
+   * API. No such run counts anybody's own grants, so only a workspace grant can give it.
+   */
+  automatedRunsOnly: boolean
+}
+
+/** What a grant item is called, where it takes effect, and whether only automated runs use it. */
 export function describeAccessGrantTarget(
   target: AccessItem,
   catalog: AccessRequestCatalog
-): { label: string; scope: PermissionGroupCapabilityScope } | null {
-  if (target.kind === 'api') return { label: 'Search API', scope: 'organization' }
+): AccessGrantTargetDescription | null {
+  if (target.kind === 'api')
+    return { label: 'Search API', scope: 'organization', automatedRunsOnly: false }
   if (target.kind === 'oauth_app')
     return {
       label: isOAuthAppId(target.id) ? OAUTH_APPS[target.id].label : new URL(target.id).host,
       scope: 'organization',
+      automatedRunsOnly: false,
     }
   const description = describeAccessRequestTarget(target, catalog)
-  return description && { label: description.label, scope: description.scope }
+  return (
+    description && {
+      label: description.label,
+      scope: description.scope,
+      automatedRunsOnly:
+        target.kind === 'feature'
+          ? target.configKey === 'disablePublicApi'
+          : target.kind === 'integration' &&
+            catalog.integrations.get(normalizeAccessIntegrationId(target.id))?.isTrigger === true,
+    }
+  )
 }
 
 /** The prerequisites a grant stores beside `target`, as approval lifts them beside a request's. */

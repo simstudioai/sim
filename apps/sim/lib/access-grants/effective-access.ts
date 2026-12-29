@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { accessGrantMember, user } from '@sim/db/schema'
+import { type AccessGrantAudience, accessGrantMember, user } from '@sim/db/schema'
 import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { MAX_LISTED_ACCESS_GRANT_MEMBERS } from '@/lib/access-grants/constants'
 import type { AccessGrantDirectoryGroupRef } from '@/lib/access-grants/repository'
@@ -61,6 +61,7 @@ interface EffectiveAccess {
     endsAt: Date | null
     /** The member's personal grant, which approving their own requests made. */
     personal: boolean
+    audience: AccessGrantAudience
     items: { key: string; outcome: AccessGrantItemOutcome | 'deployment_restricted' }[]
   }[]
 }
@@ -100,6 +101,7 @@ export async function readEffectiveAccess(
       reason: item.reason,
       endsAt: item.endsAt,
       personal: item.personal,
+      audience: item.audience,
       items: [],
     }
     entry.items.push({ key: item.targetKey, outcome })
@@ -173,12 +175,16 @@ export interface AccessItemHolders {
     resolution: ResolvedPermissionGroup['resolution']
     state: PermissionGroupAccessState
   }[]
-  /** Live grants that hold the item and apply at the place, with the people they name. */
+  /**
+   * Live grants that hold the item and apply at the place, with the people they name; a workspace
+   * grant names none, and gives it to everyone working in its workspaces and every run there.
+   */
   grants: {
     grantId: string
     grantName: string
     reason: string
     endsAt: Date | null
+    audience: AccessGrantAudience
     appliesEverywhere: boolean
     workspaceIds: string[]
     includedForKey: string | null
@@ -208,6 +214,7 @@ export async function readAccessItemHolders(
     name: string
     reason: string
     endsAt: Date | null
+    audience: AccessGrantAudience
     appliesEverywhere: boolean
     workspaceIds: string[]
     memberCount: number
@@ -275,6 +282,7 @@ export async function readAccessItemHolders(
       grantName: grant.name,
       reason: grant.reason,
       endsAt: grant.endsAt,
+      audience: grant.audience,
       appliesEverywhere: grant.appliesEverywhere,
       workspaceIds: grant.workspaceIds,
       includedForKey: grant.items.find((entry) => entry.key === itemKey)?.includedForKey ?? null,

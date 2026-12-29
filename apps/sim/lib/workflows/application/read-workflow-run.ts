@@ -74,7 +74,7 @@ export const readWorkflowRun = defineAuthorizedWorkflowUseCase({
     try {
       /**
        * The projection subject, not an attribution: a workspace API key is held
-       * to its workspace's group alone. Substituting the key's creator would
+       * to its workspace's group and grants. Substituting the key's creator would
        * apply a bystander's grants to every caller of a shared credential.
        */
       const projected = await getProjectedWorkflowExecutionStatus({

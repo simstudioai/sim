@@ -31,6 +31,7 @@ const GRANT = {
   organizationId: 'org-123',
   name: 'API key creators',
   reason: 'Build integrations against the Sim API',
+  audience: 'people' as const,
   endsAt: null,
   createdBy: 'admin-123',
   createdAt: TIMESTAMP,
@@ -58,7 +59,7 @@ const GRANT_DETAIL = {
 const AUTHORITY = (scope: 'read' | 'write') =>
   `Requires organization Admin or owner access and active Access Control, or an organization API key with \`access-grants:${scope}\`. ${WORKSPACE_API_KEY_DENIED}`
 const RULE =
-  'Each item lifts a setting the member’s governing permission group marks as requestable; a setting the group withholds from requests, directly or through a prerequisite, stays withheld. A grant applies only to current organization members, and only until it or their own end date passes.'
+  'Each item lifts a setting the governing permission group marks as requestable; a setting the group withholds from requests, directly or through a prerequisite, stays withheld. A grant for people applies only to current organization members acting for themselves, until it or their own end date passes; automated runs such as schedules, webhooks and public API calls never use it. A grant for workspaces applies to everyone working in them and to every run there, until it ends.'
 const PARAMS = 'Organization and grant identifiers.'
 
 export const accessGrantOpenApiRoutes = [
@@ -104,7 +105,7 @@ export const accessGrantOpenApiRoutes = [
       applicationOperation: accessGrantOperations.create,
       operationId: 'createAccessGrant',
       summary: 'Create access grant',
-      description: `Give named members, and optionally a directory group, items on top of the permission group that governs them, everywhere or in chosen workspaces. Set \`appliesEverywhere\` to true, or name its \`workspaceIds\`. Prerequisites of each item are added as items of their own. ${RULE} ${AUTHORITY('write')}`,
+      description: `Give named members, and optionally a directory group, items on top of the permission group that governs them, everywhere or in chosen workspaces. Set \`appliesEverywhere\` to true, or name its \`workspaceIds\`. Set \`audience\` to \`workspaces\` to give the items to the \`workspaceIds\` themselves instead of to people. Prerequisites of each item are added as items of their own. ${RULE} ${AUTHORITY('write')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: { description: 'The created grant.', headers: RATE_LIMIT_HEADERS },
@@ -121,7 +122,7 @@ export const accessGrantOpenApiRoutes = [
         v2CreateAccessGrantContract.body,
         'CreateAccessGrantRequest',
         'Create access grant request',
-        'Name, reason, items, places, people, and end dates.',
+        'Name, reason, whom it is for, items, places, people, and end dates.',
         [
           {
             name: 'API key creators',
@@ -129,6 +130,13 @@ export const accessGrantOpenApiRoutes = [
             items: ['feature:hideApiKeysTab', 'api:search'],
             appliesEverywhere: true,
             members: [{ userId: 'user-123' }],
+          },
+          {
+            name: 'Reporting schedules',
+            reason: 'Nightly reports run on a schedule',
+            audience: 'workspaces',
+            items: ['integration:schedule'],
+            workspaceIds: ['workspace-123'],
           },
         ]
       ),
@@ -175,7 +183,7 @@ export const accessGrantOpenApiRoutes = [
       applicationOperation: accessGrantOperations.update,
       operationId: 'updateAccessGrant',
       summary: 'Update access grant',
-      description: `Update an access grant. Omitted fields remain unchanged; supplied \`items\` and \`workspaceIds\` replace their lists, \`appliesEverywhere: true\` replaces the workspaces, and changes apply at each member's next request. ${RULE} ${AUTHORITY('write')}`,
+      description: `Update an access grant. Omitted fields remain unchanged; supplied \`items\` and \`workspaceIds\` replace their lists, \`appliesEverywhere: true\` replaces the workspaces, and changes apply at the next request or run. Whom the grant is for cannot change. ${RULE} ${AUTHORITY('write')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: { description: 'The updated grant.', headers: RATE_LIMIT_HEADERS },
@@ -210,7 +218,7 @@ export const accessGrantOpenApiRoutes = [
       applicationOperation: accessGrantOperations.delete,
       operationId: 'deleteAccessGrant',
       summary: 'Delete access grant',
-      description: `Permanently delete an access grant. Its people lose what it gave at their next request; personal API keys created under it keep existing and are checked against the permission group where they are used. ${AUTHORITY('write')}`,
+      description: `Permanently delete an access grant. What it gave stops at the next request or run; personal API keys created under it keep existing and are checked against the permission group where they are used. ${AUTHORITY('write')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -241,7 +249,7 @@ export const accessGrantOpenApiRoutes = [
       applicationOperation: accessGrantOperations.addMembers,
       operationId: 'addAccessGrantMembers',
       summary: 'Add access grant members',
-      description: `Name organization members on an access grant, each until an optional end date. Someone already on the grant is left as they are; change their end date with Update access grant member. ${AUTHORITY('write')}`,
+      description: `Name organization members on an access grant for people, each until an optional end date. Someone already on the grant is left as they are; change their end date with Update access grant member. ${AUTHORITY('write')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -342,7 +350,7 @@ export const accessGrantOpenApiRoutes = [
       applicationOperation: accessGrantOperations.listItemHolders,
       operationId: 'listAccessItemHolders',
       summary: 'List access item holders',
-      description: `Who has an item at a place, and why: the state each permission group that decides it there gives it, and every live grant holding it that applies there, with its people. Omit \`workspaceId\` for access outside any workspace. ${AUTHORITY('read')}`,
+      description: `Who has an item at a place, and why: the state each permission group that decides it there gives it, and every live grant holding it that applies there, with its people, or its workspaces for a grant for workspaces. Omit \`workspaceId\` for access outside any workspace. ${AUTHORITY('read')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -386,6 +394,7 @@ export const accessGrantOpenApiRoutes = [
                   grantName: 'API key creators',
                   reason: 'Build integrations against the Sim API',
                   endsAt: null,
+                  audience: 'people',
                   appliesEverywhere: true,
                   workspaceIds: [],
                   includedForKey: null,
@@ -474,6 +483,7 @@ export const accessGrantOpenApiRoutes = [
                   reason: 'Build integrations against the Sim API',
                   endsAt: null,
                   personal: false,
+                  audience: 'people',
                   items: [{ key: 'api:search', outcome: 'lifted' }],
                 },
               ],

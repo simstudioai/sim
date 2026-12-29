@@ -5,7 +5,7 @@ description: Limit models, blocks, tools, and platform actions for people in you
 
 import { Callout } from '@/components/ui/callout'
 
-Permission groups restrict what people can use in an organization's workspaces: model providers, blocks, individual tools, and platform actions such as exports and deployments. Workspace roles still decide what a person can reach. [Grants](#grants) lift a restriction for specific people.
+Permission groups restrict what people can use in an organization's workspaces: model providers, blocks, individual tools, and platform actions such as exports and deployments. Workspace roles still decide what a person can reach. [Grants](#grants) lift a restriction for specific people or workspaces.
 
 Organization owners and **Admins** manage groups under **Settings → Organization → Permission groups**. Billing-enabled deployments require Enterprise; for self-hosted deployments without billing, see [Self-hosted setup](#self-hosted-setup).
 
@@ -129,20 +129,28 @@ To let only a few people create personal API keys, restrict **API Keys** in the 
 
 ## How enforcement applies
 
-A workspace's group applies to everything done there: in the app, through personal, workspace, and organization API keys, and through OAuth apps. Workspace and organization API keys never carry a person's grants. Workflow restrictions are checked when the workflow runs, whether from the editor, API, schedule, or webhook.
+A workspace's group applies to everything done there: in the app, through personal, workspace, and organization API keys, and through OAuth apps. Workspace and organization API keys use the workspace's grants, never a person's. Workflow restrictions are checked when the workflow runs, whether from the editor, API, schedule, or webhook.
 
 Chat leaves restricted blocks out of what it builds. A step that uses a restricted tool still fails when it runs. If an existing workflow fails after a change, remove the restricted item or change the group.
 
 ## Grants
 
-A grant gives named people more than their workspace's group allows, without changing the group.
+A grant gives people, or whole workspaces, more than the permission group allows, without changing the group.
 
-Manage grants in **Settings → Grants**. A grant has a name, a reason, its items, and its people: members you add, plus optionally one [SCIM](/platform/enterprise/scim) group whose members follow your directory. It applies everywhere or only in chosen workspaces, and can end on a date (the last day of access, in UTC) for the whole grant or for one person.
+Manage grants in **Settings → Grants**. A grant has a name, a reason, its items, and an optional end date (the last day of access, in UTC). Choose who it is for when you create it. You can't change that later.
+
+- **People**: members you add, plus optionally one [SCIM](/platform/enterprise/scim) group whose members follow your directory. It applies everywhere or only in chosen workspaces, and each person can have their own end date.
+- **Workspaces**: everyone working in the workspaces you choose, including people from outside your organization, and every run there.
+
+| Who is acting | What applies |
+| --- | --- |
+| A person: in the editor, in Chat, in Chat tasks they scheduled, and in their own API calls | The group, the workspace's grants, and their own grants |
+| A workflow run started by a schedule, webhook, workspace API key, public API call, or public chat | The group and the workspace's grants, even when it runs under a person's name |
 
 - A grant only unlocks items the group marks **Can request**. **Unavailable** items stay unavailable.
-- Search API, OAuth apps, and other account-level items need a grant that applies everywhere.
-- Grants apply only to organization members. Leaving the organization removes someone from every grant.
-- A grant applies only when that person is acting: in the editor, in Chat, in Chat tasks they scheduled, and in their own API calls. Workflow runs started by a schedule, webhook, workspace API key, or public chat use the group alone, even when they run under the person's name.
+- Trigger blocks, such as **Schedule** and **Webhook Trigger**, and **Public API** need a workspace grant, because only automated runs use them.
+- Search API, OAuth apps, and other account-level items need a people grant that applies everywhere.
+- A people grant applies only to organization members. Leaving the organization removes someone from every grant.
 
 To see why a member has a setting, use **Check access** in **Settings → Grants**, or **View access** on a member. Grants are also available through the [API](/api-reference) and `sim grants`.
 

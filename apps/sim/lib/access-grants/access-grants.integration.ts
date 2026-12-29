@@ -23,6 +23,7 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
+import { insertAccessGrantFixture } from '@sim/db/testing/access-grant-fixtures'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createExecutorPrincipal } from '@sim/testing/factories/principal.factory'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
@@ -729,7 +730,12 @@ describe('access grants', () => {
   })
 
   it('never counts the billed account’s grants for an anonymous public call', async () => {
-    await grant({ items: ['feature:disablePublicApi'], members: [{ userId: adminId }] })
+    /** Stored before workspace grants existed: a people grant can no longer be given this item. */
+    await insertAccessGrantFixture(db, {
+      organizationId,
+      userIds: [adminId],
+      itemKeys: ['feature:disablePublicApi'],
+    })
 
     await expect(validatePublicApiAllowed(adminId, workspaceId, { grants: false })).rejects.toThrow(
       'Public API access is not allowed'

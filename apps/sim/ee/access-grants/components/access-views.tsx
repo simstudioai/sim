@@ -62,20 +62,18 @@ const OUTCOME_LABELS = {
 /** People shown per grant; one more is read to know whether others hold it too. */
 const LISTED_PEOPLE = 20
 
-/** A directory group a grant applies to, as a row beside the people it names. */
-interface DirectoryGroupRowProps {
+interface HolderRowProps {
   name: string
-  memberCount: number
+  detail: string
 }
 
-function DirectoryGroupRow({ name, memberCount }: DirectoryGroupRowProps) {
+/** A directory group or workspace a grant applies to, as a row beside the people others name. */
+function HolderRow({ name, detail }: HolderRowProps) {
   return (
     <div className='flex min-h-9 items-center gap-2.5 px-2'>
       <Users className='size-[14px] shrink-0 text-[var(--text-icon)]' aria-hidden />
       <OverflowText label={name} className='flex-1 text-sm text-[var(--text-body)]' />
-      <span className='shrink-0 text-caption text-[var(--text-muted)]'>
-        Directory group · {formatPeople(memberCount)}
-      </span>
+      <span className='shrink-0 text-caption text-[var(--text-muted)]'>{detail}</span>
     </div>
   )
 }
@@ -186,6 +184,9 @@ export function MemberAccess({
                       badge={
                         <span className='flex items-center gap-2'>
                           {grant.personal && <ChipTag variant='gray'>Personal</ChipTag>}
+                          {grant.audience === 'workspaces' && (
+                            <ChipTag variant='gray'>Workspace</ChipTag>
+                          )}
                           {grant.endsAt && (
                             <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
                               {describeEnd(grant.endsAt)}
@@ -308,6 +309,7 @@ export function ItemHolders({
   onViewMember,
 }: ItemHoldersProps) {
   const holders = useAccessItemHolders(organizationId, item, workspaceId, LISTED_PEOPLE + 1)
+  const workspace = useOrganizationWorkspace(organizationId, workspaceId)
   const { catalog, blacklistedProviders } = useAccessItemCatalog()
   const label = describeGrantItem(item, catalog).label
   const data = holders.data
@@ -380,9 +382,14 @@ export function ItemHolders({
                             : grant.reason
                         }
                         badge={
-                          <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
-                            {formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length)}
-                            {grant.endsAt ? ` · ${describeEnd(grant.endsAt)}` : ''}
+                          <span className='flex items-center gap-2'>
+                            {grant.audience === 'workspaces' && (
+                              <ChipTag variant='gray'>Workspace</ChipTag>
+                            )}
+                            <span className='text-caption whitespace-nowrap text-[var(--text-muted)]'>
+                              {formatPlaces(grant.appliesEverywhere, grant.workspaceIds.length)}
+                              {grant.endsAt ? ` · ${describeEnd(grant.endsAt)}` : ''}
+                            </span>
                           </span>
                         }
                         onClick={() => onOpenGrant(grant.grantId)}
@@ -391,9 +398,15 @@ export function ItemHolders({
                       />
                       <div className='flex flex-col gap-y-0.5 pl-4'>
                         {grant.directoryGroup && (
-                          <DirectoryGroupRow
+                          <HolderRow
                             name={grant.directoryGroup.displayName}
-                            memberCount={grant.directoryGroup.memberCount}
+                            detail={`Directory group · ${formatPeople(grant.directoryGroup.memberCount)}`}
+                          />
+                        )}
+                        {grant.audience === 'workspaces' && workspace.data && (
+                          <HolderRow
+                            name={workspace.data.name}
+                            detail='Everyone working here, and automated runs'
                           />
                         )}
                         {grant.members.slice(0, LISTED_PEOPLE).map((person) => (

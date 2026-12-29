@@ -1,6 +1,7 @@
 import {
   type AccessRequestCatalog,
   type AccessRequestCatalogItem,
+  type AccessRequestIntegrationItem,
   type AccessRequestModelItem,
   type AccessRequestTarget,
   type AccessRequestToolItem,
@@ -69,7 +70,7 @@ export async function loadAccessRequestRegistryCatalog(
       ])
     : [null, false]
   const allowedIntegrations = toAccessControlAllowlist(getAllowedIntegrationsFromEnv())
-  const integrations: AccessRequestCatalogItem[] = []
+  const integrations: AccessRequestIntegrationItem[] = []
   const tools = new Map<string, AccessRequestToolItem>()
   const ambiguousTools = new Set<string>()
 
@@ -93,7 +94,11 @@ export async function loadAccessRequestRegistryCatalog(
     ) {
       continue
     }
-    integrations.push({ id: block.type, label: block.name })
+    integrations.push({
+      id: block.type,
+      label: block.name,
+      isTrigger: block.category === 'triggers',
+    })
     for (const toolId of needsTools ? (block.tools?.access ?? []) : []) {
       if (ambiguousTools.has(toolId)) continue
       const existing = tools.get(toolId)

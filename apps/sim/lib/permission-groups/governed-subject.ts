@@ -13,7 +13,7 @@ import type { ExecutionContext } from '@/executor/types'
  *
  * `undefined` there means "not declared": the surface has always had exactly
  * one person, and the actor stays the subject. A declared `null` is the
- * actorless run: no person, so the workspace's group applies alone.
+ * actorless run: no person, so only the workspace's group and grants apply.
  */
 export function governedSubjectUserId(
   actorUserId: string | undefined,
@@ -74,8 +74,8 @@ export function principalHoldsGrants(
  * (`capabilityGovernedHoldsGrants`), or the run's principal is that person. Any other
  * run's subject stands in for nobody's choice: preprocessing falls back to the workspace's billed
  * account when a schedule, webhook or workspace API key starts a run, and a public chat runs as
- * its deployer under the chat's system principal. Those resolve the group alone, as they did
- * before grants existed, so a grant to the billed account or the deployer never reaches them.
+ * its deployer under the chat's system principal. Those resolve the workspace's group and
+ * grants only, so a grant to the billed account or the deployer never reaches them.
  *
  * Without a run the caller says whether its subject holds grants, from its own principal
  * ({@link principalHoldsGrants}).

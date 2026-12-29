@@ -465,7 +465,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2AddAccessGrantMembersContract,
     summary: 'Add access grant members',
     description:
-      'Name organization members on an access grant, each until an optional end date. Someone already on the grant is left as they are; change their end date with Update access grant member. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Name organization members on an access grant for people, each until an optional end date. Someone already on the grant is left as they are; change their end date with Update access grant member. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/access-grants/[grantId]/members/route').then(
@@ -746,7 +746,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2CreateAccessGrantContract,
     summary: 'Create access grant',
     description:
-      'Give named members, and optionally a directory group, items on top of the permission group that governs them, everywhere or in chosen workspaces. Set `appliesEverywhere` to true, or name its `workspaceIds`. Prerequisites of each item are added as items of their own. Each item lifts a setting the member’s governing permission group marks as requestable; a setting the group withholds from requests, directly or through a prerequisite, stays withheld. A grant applies only to current organization members, and only until it or their own end date passes. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Give named members, and optionally a directory group, items on top of the permission group that governs them, everywhere or in chosen workspaces. Set `appliesEverywhere` to true, or name its `workspaceIds`. Set `audience` to `workspaces` to give the items to the `workspaceIds` themselves instead of to people. Prerequisites of each item are added as items of their own. Each item lifts a setting the governing permission group marks as requestable; a setting the group withholds from requests, directly or through a prerequisite, stays withheld. A grant for people applies only to current organization members acting for themselves, until it or their own end date passes; automated runs such as schedules, webhooks and public API calls never use it. A grant for workspaces applies to everyone working in them and to every run there, until it ends. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/access-grants/route').then(
@@ -1109,7 +1109,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2DeleteAccessGrantContract,
     summary: 'Delete access grant',
     description:
-      'Permanently delete an access grant. Its people lose what it gave at their next request; personal API keys created under it keep existing and are checked against the permission group where they are used. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Permanently delete an access grant. What it gave stops at the next request or run; personal API keys created under it keep existing and are checked against the permission group where they are used. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/access-grants/[grantId]/route').then(
@@ -2125,7 +2125,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2ListAccessItemHoldersContract,
     summary: 'List access item holders',
     description:
-      'Who has an item at a place, and why: the state each permission group that decides it there gives it, and every live grant holding it that applies there, with its people. Omit `workspaceId` for access outside any workspace. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'Who has an item at a place, and why: the state each permission group that decides it there gives it, and every live grant holding it that applies there, with its people, or its workspaces for a grant for workspaces. Omit `workspaceId` for access outside any workspace. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/access-grants/holders/route').then(
@@ -3307,7 +3307,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2UpdateAccessGrantContract,
     summary: 'Update access grant',
     description:
-      "Update an access grant. Omitted fields remain unchanged; supplied `items` and `workspaceIds` replace their lists, `appliesEverywhere: true` replaces the workspaces, and changes apply at each member's next request. Each item lifts a setting the member’s governing permission group marks as requestable; a setting the group withholds from requests, directly or through a prerequisite, stays withheld. A grant applies only to current organization members, and only until it or their own end date passes. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+      'Update an access grant. Omitted fields remain unchanged; supplied `items` and `workspaceIds` replace their lists, `appliesEverywhere: true` replaces the workspaces, and changes apply at the next request or run. Whom the grant is for cannot change. Each item lifts a setting the governing permission group marks as requestable; a setting the group withholds from requests, directly or through a prerequisite, stays withheld. A grant for people applies only to current organization members acting for themselves, until it or their own end date passes; automated runs such as schedules, webhooks and public API calls never use it. A grant for workspaces applies to everyone working in them and to every run there, until it ends. Requires organization Admin or owner access and active Access Control, or an organization API key with `access-grants:write`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/access-grants/[grantId]/route').then(

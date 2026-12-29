@@ -2061,7 +2061,8 @@ async function executeToolImplementation(
 
     // Runs for ALL tools (not just kinded ones) so the per-tool `deniedTools`
     // denylist is enforced alongside the existing mcp/custom/skill gates. A call with no person,
-    // such as an enrichment cell a workspace API key started, is held to the group alone.
+    // such as an enrichment cell a workspace API key started, is held to the workspace's group and
+    // grants.
     const refusalContext =
       operationContext ?? (auditRun && createInternalToolOperationContext(auditRun))
     if (scope.workspaceId || governingOrganizationId) {

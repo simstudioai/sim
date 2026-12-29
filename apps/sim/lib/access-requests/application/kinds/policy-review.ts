@@ -165,6 +165,7 @@ async function planGrantOutcome(
     }
   try {
     const items = expandAccessGrantItems([getAccessRequestTargetKey(target)], catalog, {
+      audience: 'people',
       limitedToWorkspaces: row.workspaceId !== null,
     })
     return { items, places, problem: null }

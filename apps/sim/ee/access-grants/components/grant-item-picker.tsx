@@ -28,7 +28,6 @@ import {
   KNOWLEDGE_CONNECTOR_OPTIONS,
   type useAccessItemCatalog,
 } from '@/ee/access-control/hooks/access-catalog'
-import { describeGrantItem } from '@/ee/access-grants/lib/items'
 import { PROVIDER_DEFINITIONS } from '@/providers/models'
 import { getToolMetadata } from '@/tools/metadata'
 
@@ -93,6 +92,23 @@ function searchSections(sections: PickerSection[], query: string): PickerSection
     .filter((section) => section.items.length > 0)
 }
 
+/** Keeps the rows on offer; one that is not stays while an option under it can be chosen. */
+function offeredSections(
+  sections: PickerSection[],
+  isOffered: (item: PickerItem) => boolean,
+  isChoosable: (item: PickerItem) => boolean
+): PickerSection[] {
+  return sections
+    .map((section) => ({
+      ...section,
+      items: section.items.flatMap((item) => {
+        const children = item.children?.filter(isOffered)
+        return isOffered(item) || children?.some(isChoosable) ? [{ ...item, children }] : []
+      }),
+    }))
+    .filter((section) => section.items.length > 0)
+}
+
 type AccessItemCatalog = ReturnType<typeof useAccessItemCatalog>
 
 /** A copy of `set` with `key` removed when present, added when not. */
@@ -111,8 +127,10 @@ interface GrantItemPickerProps {
   unavailableFeatures: readonly string[]
   selected: ReadonlySet<string>
   onChange: (selected: Set<string>) => void
-  /** A grant limited to workspaces cannot give items that work only outside them. */
-  appliesEverywhere: boolean
+  /** Why an item cannot be added to this grant, shown beside its row; null when it can. */
+  blockedReason: (key: string) => string | null
+  /** Whether every workspace the grant is for already allows the item, so it is not offered. */
+  isAlreadyAllowed: (key: string) => boolean
 }
 
 /** Chooses the items a grant gives, from the same catalog and grouping as the group editor. */
@@ -123,7 +141,8 @@ export function GrantItemPicker({
   unavailableFeatures,
   selected,
   onChange,
-  appliesEverywhere,
+  blockedReason,
+  isAlreadyAllowed,
 }: GrantItemPickerProps) {
   const [tab, setTab] = useState<PickerTab>('models')
   const [search, setSearch] = useState('')
@@ -215,16 +234,22 @@ export function GrantItemPicker({
     unavailableFeatures,
   ])
 
-  const sections = searchSections(sectionsByTab[tab], query)
+  const found = searchSections(sectionsByTab[tab], query)
+  const sections = offeredSections(
+    found,
+    (item) => selected.has(item.key) || !isAlreadyAllowed(item.key),
+    (item) => selected.has(item.key) || blockedReason(item.key) === null
+  )
 
   const toggle = (key: string) => onChange(toggled(selected, key))
   const toggleExpanded = (key: string) => setExpanded((previous) => toggled(previous, key))
 
   const renderRow = (item: PickerItem, nested: boolean, isExpanded: boolean) => {
-    const blocked =
-      !appliesEverywhere &&
-      !selected.has(item.key) &&
-      describeGrantItem(item.key, access.catalog).organizationOnly
+    const reason = selected.has(item.key)
+      ? null
+      : isAlreadyAllowed(item.key)
+        ? 'Already allowed'
+        : blockedReason(item.key)
     const chosenChildren = item.children?.filter((child) => selected.has(child.key)).length ?? 0
     return (
       <div
@@ -233,18 +258,16 @@ export function GrantItemPicker({
       >
         <Checkbox
           checked={selected.has(item.key)}
-          disabled={blocked}
+          disabled={reason !== null}
           onCheckedChange={() => toggle(item.key)}
           aria-label={item.label}
         />
         {item.icon}
         <OverflowText
           label={item.label}
-          className={cn('min-w-0 text-sm text-[var(--text-body)]', blocked && 'opacity-60')}
+          className={cn('min-w-0 text-sm text-[var(--text-body)]', reason && 'opacity-60')}
         />
-        {blocked && (
-          <span className='shrink-0 text-caption text-[var(--text-muted)]'>Needs Everywhere</span>
-        )}
+        {reason && <span className='shrink-0 text-caption text-[var(--text-muted)]'>{reason}</span>}
         {chosenChildren > 0 && !isExpanded && (
           <span className='shrink-0 text-caption text-[var(--text-muted)] tabular-nums'>
             {chosenChildren} chosen
@@ -300,7 +323,11 @@ export function GrantItemPicker({
               {...scrollFadeAttributes(scrollEdges)}
             >
               {sections.length === 0 && (
-                <SettingsEmptyState variant='inline'>No items found</SettingsEmptyState>
+                <SettingsEmptyState variant='inline'>
+                  {found.length > 0
+                    ? 'Already allowed in the workspaces you chose'
+                    : 'No items found'}
+                </SettingsEmptyState>
               )}
               {sections.map((section) => (
                 <div key={section.label} className='flex flex-col gap-0.5'>

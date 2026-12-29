@@ -297,8 +297,8 @@ function requirePermission(
 
 /**
  * Refuses an operation whose capability the workspace's permission group withholds. `userId` is
- * the person acting, whose grants count when `grants` says so; `null` is a caller with no person,
- * such as a workspace or organization API key, held to the group alone.
+ * the person acting, whose own grants count when `grants` says so; `null` is a caller with no person,
+ * such as a workspace or organization API key, held to the workspace's group and grants.
  */
 async function requireCapability(
   userId: string | null,

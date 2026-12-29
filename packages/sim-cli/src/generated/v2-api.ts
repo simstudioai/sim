@@ -245,6 +245,7 @@ type AddAccessGrantMembersResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -3215,6 +3216,7 @@ export type CreateAccessGrantQuery = Record<string, never>
 export type CreateAccessGrantBody = {
   name: string
   reason: string
+  audience?: 'people' | 'workspaces'
   items: Array<string>
   appliesEverywhere?: boolean
   workspaceIds?: Array<string>
@@ -3231,6 +3233,7 @@ type CreateAccessGrantResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -7930,6 +7933,7 @@ type GetAccessGrantResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -8977,6 +8981,7 @@ type GetMemberEffectiveAccessResponseRef0 = {
     reason: string
     endsAt: string | null
     personal: boolean
+    audience: 'people' | 'workspaces'
     items: Array<{
       key: string
       outcome:
@@ -12527,6 +12532,7 @@ type ListAccessGrantsResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -12576,6 +12582,7 @@ type ListAccessItemHoldersResponseRef0 = {
     grantName: string
     reason: string
     endsAt: string | null
+    audience: 'people' | 'workspaces'
     appliesEverywhere: boolean
     workspaceIds: Array<string>
     includedForKey: string | null
@@ -19002,6 +19009,7 @@ type RemoveAccessGrantMemberResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -21122,6 +21130,7 @@ type UpdateAccessGrantResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -21172,6 +21181,7 @@ type UpdateAccessGrantMemberResponseRef0 = {
   organizationId: string
   name: string
   reason: string
+  audience: 'people' | 'workspaces'
   endsAt: string | null
   personalUserId: string | null
   createdBy: string | null
@@ -24116,13 +24126,19 @@ export const V2_OPERATIONS = {
       reason: {
         kind: 'string',
         required: true,
-        describe: 'Why these people have these items, shown wherever the grant decides a setting.',
+        describe: 'Why the grant gives these items, shown wherever the grant decides a setting.',
+      },
+      audience: {
+        kind: 'enum',
+        values: ['people', 'workspaces'] as const,
+        describe:
+          'Whom the grant is for, fixed once created. `people`, the default: the `members` and directory group it names. `workspaces`: everyone working in its `workspaceIds` and every run there, automated ones included; it needs `workspaceIds` and takes no `appliesEverywhere: true`, `members` or `directoryGroupId`.',
       },
       items: {
         kind: 'array',
         required: true,
         describe:
-          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own.',
+          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items only automated runs use, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own.',
       },
       appliesEverywhere: {
         kind: 'boolean',
@@ -33126,12 +33142,12 @@ export const V2_OPERATIONS = {
       name: { kind: 'string', describe: 'Grant name, unique in the organization.' },
       reason: {
         kind: 'string',
-        describe: 'Why these people have these items, shown wherever the grant decides a setting.',
+        describe: 'Why the grant gives these items, shown wherever the grant decides a setting.',
       },
       items: {
         kind: 'array',
         describe:
-          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Prerequisites are added as items of their own.',
+          'Items to give. Each lifts a setting the governing permission group marks as requestable; settings the group withholds from requests stay withheld. Items only automated runs use, which are the trigger blocks such as `integration:schedule` and the public API (`feature:disablePublicApi`), need a grant for workspaces. Prerequisites are added as items of their own.',
       },
       appliesEverywhere: {
         kind: 'boolean',

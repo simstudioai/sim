@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import {
   accessGrant,
+  type AccessGrantAudience,
   accessGrantDirectoryGroup,
   accessGrantItem,
   accessGrantMember,
@@ -69,6 +70,7 @@ const GRANT_COLUMNS = {
   organizationId: accessGrant.organizationId,
   name: accessGrant.name,
   reason: accessGrant.reason,
+  audience: accessGrant.audience,
   endsAt: accessGrant.endsAt,
   appliesEverywhere: accessGrant.appliesEverywhere,
   personalUserId: accessGrant.personalUserId,
@@ -88,6 +90,8 @@ export interface AccessGrantSummary {
   organizationId: string
   name: string
   reason: string
+  /** Whether it gives its items to people, or to its workspaces and every run there. */
+  audience: AccessGrantAudience
   endsAt: Date | null
   createdBy: string | null
   createdAt: Date
@@ -489,6 +493,7 @@ async function requireOrganizationDirectoryGroup(
 }
 
 export interface AccessGrantWrite {
+  audience: AccessGrantAudience
   /** Set only by access-request approval, for a personal grant; see `access_grant`. */
   personalUserId?: string
   name: string
@@ -524,6 +529,7 @@ export async function insertAccessGrantRecord(
       )
   }
   if (write.personalUserId && write.directoryGroupId) throw personalDirectoryGroupError()
+  requireAudienceShape(write.audience, write)
   await requireOrganizationWorkspaces(tx, organizationId, write.workspaceIds)
   if (write.directoryGroupId)
     await requireOrganizationDirectoryGroup(tx, organizationId, write.directoryGroupId)
@@ -533,6 +539,7 @@ export async function insertAccessGrantRecord(
     organizationId,
     name: write.name,
     reason: write.reason,
+    audience: write.audience,
     endsAt: write.endsAt,
     appliesEverywhere: write.workspaceIds.length === 0,
     personalUserId: write.personalUserId ?? null,
@@ -557,17 +564,21 @@ export async function insertAccessGrantRecord(
   return grantId
 }
 
-/** Changes the named parts of a grant, and announces the change when there is one. */
+/**
+ * Changes the named parts of a grant, and announces the change when there is one. Whom it is for
+ * never changes: automated runs would silently gain or lose what it gives.
+ */
 export async function updateAccessGrantRecord(
   tx: DbOrTx,
   organizationId: string,
   grantId: string,
   actor: AccessGrantActor,
-  changes: Partial<AccessGrantWrite>,
+  changes: Partial<Omit<AccessGrantWrite, 'audience' | 'personalUserId'>>,
   now: Date = new Date()
 ): Promise<void> {
-  const { personalUserId } = await requireGrantForUpdate(tx, organizationId, grantId)
+  const { personalUserId, audience } = await requireGrantForUpdate(tx, organizationId, grantId)
   if (personalUserId && changes.directoryGroupId) throw personalDirectoryGroupError()
+  requireAudienceShape(audience, changes)
   if (changes.workspaceIds)
     await requireOrganizationWorkspaces(tx, organizationId, changes.workspaceIds)
   if (changes.directoryGroupId)
@@ -601,7 +612,7 @@ export async function updateAccessGrantRecord(
   })
 }
 
-/** Deletes a grant and announces it; its people lose what it gave at their next request. */
+/** Deletes a grant and announces it; what it gave stops at the next request or run. */
 export async function deleteAccessGrantRecord(
   tx: DbOrTx,
   organizationId: string,
@@ -629,7 +640,8 @@ export async function insertAccessGrantMembers(
   people: readonly { userId: string; endsAt: Date | null }[],
   now: Date = new Date()
 ): Promise<string[]> {
-  const { personalUserId } = await requireGrantForUpdate(tx, organizationId, grantId)
+  const { personalUserId, audience } = await requireGrantForUpdate(tx, organizationId, grantId)
+  if (audience === 'workspaces') throw workspaceGrantNamesNobodyError()
   if (personalUserId && people.some((person) => person.userId !== personalUserId))
     throw new OrchestrationError(
       'validation',
@@ -828,14 +840,35 @@ function personalDirectoryGroupError(): OrchestrationError {
   )
 }
 
+function workspaceGrantNamesNobodyError(): OrchestrationError {
+  return new OrchestrationError(
+    'validation',
+    'A workspace grant is for everyone working in its workspaces, so it takes no people or directory group'
+  )
+}
+
+/** Refuses a workspace grant that names a directory group or no workspace; no places leave it as is. */
+function requireAudienceShape(
+  audience: AccessGrantAudience,
+  shape: Partial<Pick<AccessGrantWrite, 'workspaceIds' | 'directoryGroupId'>>
+): void {
+  if (audience !== 'workspaces') return
+  if (shape.directoryGroupId) throw workspaceGrantNamesNobodyError()
+  if (shape.workspaceIds?.length === 0)
+    throw new OrchestrationError(
+      'validation',
+      'A workspace grant applies only in the workspaces it names, so it cannot apply everywhere'
+    )
+}
+
 /** Locks the grant row so concurrent writes to one grant apply one after the other. */
 async function requireGrantForUpdate(
   tx: DbOrTx,
   organizationId: string,
   grantId: string
-): Promise<{ personalUserId: string | null }> {
+): Promise<{ personalUserId: string | null; audience: AccessGrantAudience }> {
   const [grant] = await tx
-    .select({ id: accessGrant.id, personalUserId: accessGrant.personalUserId })
+    .select({ personalUserId: accessGrant.personalUserId, audience: accessGrant.audience })
     .from(accessGrant)
     .where(and(eq(accessGrant.id, grantId), eq(accessGrant.organizationId, organizationId)))
     .for('update')

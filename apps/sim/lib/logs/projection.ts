@@ -48,7 +48,7 @@ export interface LogProjectionViewer {
 /**
  * The projection the workspace's permission group imposes on its logs. `viewerUserId` is the
  * person viewing, whose grants count when `options.grants` says so, or `null` for a caller with no
- * person, such as an API key, held to the group alone. A caller no group governs does not call
+ * person, such as an API key, held to the workspace's group and grants. A caller no group governs does not call
  * this; see {@link resolveViewerLogFieldProjection}.
  *
  * The one place the two capabilities are read, so the internal/v2 detail path

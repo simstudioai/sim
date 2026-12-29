@@ -120,6 +120,7 @@ export const permissionKind: AccessRequestKindResolver = {
           row.organizationId,
           actor,
           {
+            audience: 'people',
             personalUserId: row.requesterId,
             name,
             reason: preview.request.reason || 'Approved access request',

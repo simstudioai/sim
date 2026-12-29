@@ -2166,6 +2166,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'organizationId',
     'name',
     'reason',
+    'audience',
     'appliesEverywhere',
     'personalUserId',
     'endsAt',

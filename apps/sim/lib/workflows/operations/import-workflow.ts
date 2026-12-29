@@ -69,7 +69,7 @@ export interface ImportWorkflowParams {
   /**
    * The person importing, whose grants count toward the workspace's group when
    * `capabilityHoldsGrants` says so, or `null` when no person acts — a workspace
-   * API key, held to the group alone.
+   * API key, held to the workspace's group and grants.
    *
    * Deliberately not {@link ImportWorkflowParams.userId}. That one is an
    * attribution field: for a workspace key it holds the billing owner (the
