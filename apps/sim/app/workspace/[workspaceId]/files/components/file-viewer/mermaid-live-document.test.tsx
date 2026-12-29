@@ -10,7 +10,6 @@ vi.mock('@/app/workspace/[workspaceId]/files/components/file-viewer/mermaid-them
   mermaidWorkflowCss: () => '',
   readMermaidThemeVariables: () => ({}),
 }))
-vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: 'light' }) }))
 
 /** Mermaid measures text with this, and jsdom has no SVG layout: drawing fails without it. */
 function stubTextMeasurement() {
