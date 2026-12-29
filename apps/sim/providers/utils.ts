@@ -1,5 +1,5 @@
 import { createLogger, type Logger } from '@sim/logger'
-import { canonicalJson, omit } from '@sim/utils/object'
+import { canonicalJson, isPlainRecord, omit } from '@sim/utils/object'
 import {
   buildCanonicalIndex,
   type CanonicalGroup,
@@ -27,6 +27,7 @@ import {
   omitConditionHiddenParams,
 } from '@/lib/workflows/tool-input/hidden-params'
 import { resolveBlockToolId } from '@/lib/workflows/tool-input/identity'
+import { getPasswordParamIds } from '@/lib/workflows/tool-input/password-params'
 import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/custom/build-config'
 import type { BlockToolParamsContext, SubBlockConfig } from '@/blocks/types'
 import { isCustomTool } from '@/executor/constants'
@@ -66,6 +67,7 @@ import { mapToolCallParams } from '@/providers/tool-params-error'
 import type { ModelPricing, ProviderId, ProviderToolConfig } from '@/providers/types'
 import { projectBoundFunctionParams } from '@/tools/function/bound-code'
 import { isNonEmpty, mergeToolParameters, stripModelBlockedParams } from '@/tools/merge-params'
+import { maskParamSecrets, SecretScanDepthError } from '@/tools/param-secrets'
 import { buildToolParamShapes, decodeToolParams, encodeToolParamValue } from '@/tools/param-shape'
 import type { WorkflowToolExecutionContext } from '@/tools/types'
 
@@ -1018,7 +1020,8 @@ export async function transformBlockTool(
 
   // The model is offered only the tool's own params. A block-only field it sends anyway (one the
   // mapper prefers over a tool param the person pinned) would steer the transform past that value.
-  const blockOnlyFieldIds = ((blockDef?.subBlocks ?? []) as SubBlockConfig[])
+  const blockSubBlocks = (blockDef?.subBlocks ?? []) as SubBlockConfig[]
+  const blockOnlyFieldIds = blockSubBlocks
     .map(({ id }) => id)
     .filter((id) => !Object.hasOwn(toolConfig.params, id))
 
@@ -1028,6 +1031,7 @@ export async function transformBlockTool(
     params: userProvidedParams,
     parameters: llmSchema,
     modelBlockedParams: [...new Set([...(modelBlockedParams ?? []), ...blockOnlyFieldIds])],
+    passwordParams: [...getPasswordParamIds(blockSubBlocks)],
     paramsTransform,
     ...(jsonShapedParamKeys.length > 0 && { jsonShapedParamKeys }),
   }
@@ -1558,7 +1562,29 @@ export function isGemini3OrLaterModel(model: string): boolean {
 }
 
 /**
- * Prepare tool execution parameters, separating tool parameters from system parameters
+ * The copy of a tool call's params a run reports in `toolCalls[].arguments`, which every caller of
+ * the workflow receives. `params` already shows each resolved secret as its `{{NAME}}`; this masks
+ * credential and password fields, their values and the secrets resolved into this call wherever
+ * they reappear, as a dry run's request record does, but leaves text that only looks like a credential
+ * as the model wrote it. Params too
+ * deeply nested to vouch for are recorded as nothing.
+ */
+function recordToolParams(
+  params: Record<string, unknown>,
+  secrets: Parameters<typeof maskParamSecrets>[1]
+): Record<string, unknown> {
+  try {
+    const masked = maskParamSecrets(params, secrets)
+    return isPlainRecord(masked) ? masked : {}
+  } catch (error) {
+    if (error instanceof SecretScanDepthError) return {}
+    throw error
+  }
+}
+
+/**
+ * Prepares one model tool call: `executionParams` is what the tool runs with, and `toolParams`
+ * is the copy providers record in the block's `toolCalls` output, which holds no secret value.
  */
 export function prepareToolExecution(
   tool: {
@@ -1566,6 +1592,7 @@ export function prepareToolExecution(
     params?: Record<string, any>
     parameters?: Record<string, any>
     modelBlockedParams?: string[]
+    passwordParams?: readonly string[]
     paramsTransform?: (params: Record<string, any>) => Record<string, any>
   },
   llmArgs: Record<string, any>,
@@ -1626,7 +1653,7 @@ export function prepareToolExecution(
     throw new Error('Agent tool input environment references could not be safely resolved')
   }
   const resolvedModelParams = modelReferenceResolution?.value ?? modelParams
-  let toolParams = mergeToolParameters(tool.params || {}, resolvedModelParams)
+  const mergedParams = mergeToolParameters(tool.params || {}, resolvedModelParams)
   const inputProvenance = getProviderToolInputProvenance(tool)
   let inputRegistry = inputProvenance?.registry.forkForInputPaths([inputProvenance.sourcePath])
   if (modelReferenceResolution?.matched) {
@@ -1643,7 +1670,7 @@ export function prepareToolExecution(
     ? mergeToolParameters(inputProvenance?.projectedParams ?? tool.params ?? {}, modelParams)
     : undefined
 
-  toolParams = mapToolCallParams(tool, toolParams)
+  const toolParams = mapToolCallParams(tool, mergedParams)
   if (tool.paramsTransform && projectedToolParams && inputRegistry) {
     try {
       projectedToolParams = tool.paramsTransform(projectedToolParams)
@@ -1706,7 +1733,17 @@ export function prepareToolExecution(
     })
   }
 
-  return { toolParams: projectBoundFunctionParams(toolParams), executionParams }
+  return {
+    toolParams: recordToolParams(
+      projectBoundFunctionParams(inputRegistry ? (projectedToolParams ?? modelParams) : toolParams),
+      {
+        sources: [mergedParams, toolParams],
+        passwordFields: new Set(tool.passwordParams),
+        knownSecrets: inputRegistry?.getActiveMatches().map(({ plaintext }) => plaintext),
+      }
+    ),
+    executionParams,
+  }
 }
 
 /**
