@@ -129,7 +129,7 @@ Sim allows two active tokens. Issue a new one, replace **Secret token** under **
 | --- | --- |
 | Connection test fails | Enter the token alone. Check the full HTTPS Tenant URL, token expiry, and Sim provisioning switch. |
 | Account is out of scope | Check app assignment, provisioning scope, and scoping filters. Allow time for assignment propagation. |
-| User creation fails | Verify the domain, available seats, and whether the account belongs to another Sim organization. Check mapped UPN and work email. |
+| User creation fails | Verify the domain, available seats, whether the account belongs to another Sim organization, and whether its email is [still unconfirmed](/platform/enterprise/scim#match-an-existing-account). Check mapped UPN and work email. |
 | Repeat provisioning is **Skipped** | Inspect its reason. **RedundantExport** means source and target already match. |
 | Disablement or deletion has not reached Sim | Inspect the scheduled log, `IsSoftDeleted` mapping to `active`, enabled **Update** actions, and accidental deletion protection. Confirm **Skip out of scope deletions** is disabled. A connection test does not verify lifecycle changes. |
 | Group assignment is unavailable | Check licensing. Free supports individual assignment; group assignment and provisioning require an upgrade. |
