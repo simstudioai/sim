@@ -1,0 +1,1 @@
+ALTER TABLE "sso_provider" ADD COLUMN "owner_approved_at" timestamp DEFAULT now();

@@ -235,6 +235,68 @@ describe('Organization SSO administration through API credentials', () => {
     }
   })
 
+  describe('owner approval', () => {
+    type ProviderInput = Parameters<typeof runtime.saveSsoProvider.execute>[0]['input']
+    let admin: typeof principal
+
+    beforeEach(async () => {
+      inputValidationMockFns.mockValidateUrlWithDNS.mockResolvedValue({
+        isValid: true,
+        resolvedIP: '203.0.113.10',
+      })
+      inputValidationMockFns.mockSecureFetchWithPinnedIP.mockRejectedValue(
+        new Error('Fixture supplies all OIDC endpoints')
+      )
+      const { db, schema } = runtime
+      admin = { ...principal, userId: outsiderId }
+      await db
+        .insert(schema.member)
+        .values({ id: generateId(), userId: outsiderId, organizationId, role: 'admin' })
+    })
+
+    async function approvedAfter(savedBy: typeof principal, input: ProviderInput) {
+      await runtime.saveSsoProvider.execute({ principal: savedBy, input })
+      const provider = await runtime.getSsoProvider.execute({
+        principal,
+        input: { organizationId, providerId },
+      })
+      return runtime.presentSsoProvider(provider).ownerApproved
+    }
+
+    it('lasts only while an admin leaves the trusted SAML identity provider alone', async () => {
+      const inviteOnly = { ...config(), jitProvisioningEnabled: false }
+
+      expect(await approvedAfter(admin, config())).toBe(false)
+      expect(await approvedAfter(admin, config())).toBe(false)
+      expect(await approvedAfter(principal, config())).toBe(true)
+      expect(await approvedAfter(admin, inviteOnly)).toBe(true)
+      expect(
+        await approvedAfter(admin, { ...inviteOnly, cert: 'certificate of an admin-run provider' })
+      ).toBe(false)
+    })
+
+    it('survives an admin rotating the OIDC client secret but not redirecting its claims', async () => {
+      const otherClaims = {
+        ...oidcConfig(),
+        userInfoEndpoint: 'https://other.example.com/userinfo',
+      }
+
+      expect(await approvedAfter(principal, oidcConfig())).toBe(true)
+      expect(await approvedAfter(admin, { ...oidcConfig(), clientSecret: 'rotated-secret' })).toBe(
+        true
+      )
+      expect(await approvedAfter(admin, otherClaims)).toBe(false)
+    })
+
+    it('is not given to a stored UserInfo endpoint the owner never submitted', async () => {
+      const { userInfoEndpoint: _unseen, ...withoutUserInfo } = oidcConfig()
+
+      expect(await approvedAfter(admin, oidcConfig())).toBe(false)
+      expect(await approvedAfter(principal, withoutUserInfo)).toBe(false)
+      expect(await approvedAfter(principal, oidcConfig())).toBe(true)
+    })
+  })
+
   it('refuses unverified domains and conceals organizations from outsiders', async () => {
     await expect(
       runtime.saveSsoProvider.execute({

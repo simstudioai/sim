@@ -228,6 +228,11 @@ Neither mode gives workspace access; an administrator grants it, or [SCIM](/plat
 
 When an SSO sign-in asserts the email of an existing Sim account, Sim links it, without needing an `email_verified` claim. It matches the exact email, not aliases or other user principal names, so keep sending the same email when switching providers.
 
+A provider can't sign in to every account on its domain:
+
+- **Accounts in another organization** are always refused, even with a pending invitation or external workspace access. Those people sign in another way, or leave the other organization first.
+- **The organization's owner** can use a provider only after an owner approves its current settings. A provider that an owner saves is approved. One that an admin adds, or whose identity settings an admin changes, isn't until an owner selects **Edit**, checks every setting, then selects **Update**. For SAML, IdP metadata XML overrides the entry point and certificate, so check it too. Rotating a client secret or changing first-sign-in membership keeps the approval; replacing a SAML certificate doesn't.
+
 An active SCIM connection can override **Automatic** with **Disable just-in-time provisioning**. See [Provisioning and SSO together](/platform/enterprise/scim#provisioning-and-sso-together).
 
 ## Require single sign-on
@@ -258,8 +263,9 @@ Test a new provider before switching a domain to it:
 
 1. Add it with the same verified domain. The current provider remains **Primary**.
 2. Sign in with test accounts through the new provider's **Test sign-in link**. Ordinary sign-in still uses the current primary.
-3. Confirm the new provider asserts the same account emails, then select **Make primary**. New sign-ins use it; existing sessions remain active.
-4. Keep the old provider to switch back with **Make primary**, or delete it after verification.
+3. If an admin added it, have an owner [approve it](#membership-and-account-linking) so the owner can use it too.
+4. Confirm the new provider asserts the same account emails, then select **Make primary**. New sign-ins use it; existing sessions remain active.
+5. Keep the old provider to switch back with **Make primary**, or delete it after verification.
 
 Different domains can use different providers, such as Okta for `eng.acme.com` and Entra for `acme.com`.
 

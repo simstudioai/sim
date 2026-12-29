@@ -188,6 +188,7 @@ const DEFAULT_FORM_DATA = {
   identifierFormat: '',
   authorizationEndpoint: '',
   tokenEndpoint: '',
+  userInfoEndpoint: '',
   jwksEndpoint: '',
   jitProvisioningEnabled: true,
   jitSeatClass: 'platform' as SeatClass,
@@ -260,6 +261,10 @@ export function SsoProviderSettings({
   const hasChanges = (Object.keys(formData) as (keyof typeof formData)[]).some(
     (k) => formData[k] !== originalFormData[k]
   )
+
+  const awaitsOwnerApproval = existingProvider?.ownerApproved === false
+  /** An owner approves a provider by saving it, so an unapproved one can be saved as it is. */
+  const canSave = hasChanges || awaitsOwnerApproval
 
   const guard = useSettingsUnsavedGuard({
     isDirty: hasChanges,
@@ -369,6 +374,11 @@ export function SsoProviderSettings({
 
     try {
       const providerType = formData.providerType || 'oidc'
+      const clearsUserInfoEndpoint =
+        originalFormData.userInfoEndpoint !== '' &&
+        [formData.authorizationEndpoint, formData.tokenEndpoint, formData.jwksEndpoint].every(
+          (endpoint) => endpoint.trim() !== ''
+        )
 
       const requestBody: SsoRegistrationBody =
         providerType === 'oidc'
@@ -399,6 +409,10 @@ export function SsoProviderSettings({
               ...(formData.tokenEndpoint.trim()
                 ? { tokenEndpoint: formData.tokenEndpoint.trim() }
                 : {}),
+              ...(formData.userInfoEndpoint.trim()
+                ? { userInfoEndpoint: formData.userInfoEndpoint.trim() }
+                : /** Omitting it would keep the stored one; clearing every endpoint asks for discovery instead. */
+                  { skipUserInfoEndpoint: clearsUserInfoEndpoint }),
               ...(formData.jwksEndpoint.trim()
                 ? { jwksEndpoint: formData.jwksEndpoint.trim() }
                 : {}),
@@ -486,6 +500,7 @@ export function SsoProviderSettings({
       let identifierFormat = ''
       let authorizationEndpoint = ''
       let tokenEndpoint = ''
+      let userInfoEndpoint = ''
       let jwksEndpoint = ''
 
       if (existingProvider.providerType === 'oidc' && existingProvider.oidcConfig) {
@@ -496,6 +511,7 @@ export function SsoProviderSettings({
         mapping = config.mapping ?? {}
         authorizationEndpoint = config.authorizationEndpoint || ''
         tokenEndpoint = config.tokenEndpoint || ''
+        userInfoEndpoint = config.userInfoEndpoint || ''
         jwksEndpoint = config.jwksEndpoint || ''
       } else if (existingProvider.providerType === 'saml' && existingProvider.samlConfig) {
         const config = JSON.parse(existingProvider.samlConfig)
@@ -538,6 +554,7 @@ export function SsoProviderSettings({
         identifierFormat,
         authorizationEndpoint,
         tokenEndpoint,
+        userInfoEndpoint,
         jwksEndpoint,
         jitProvisioningEnabled: existingProvider.jitProvisioningEnabled ?? true,
         jitSeatClass: existingProvider.jitSeatClass ?? 'platform',
@@ -546,7 +563,8 @@ export function SsoProviderSettings({
       setOriginalFormData(snapshot)
       setIsEditing(true)
       setShowErrors(false)
-      setShowAdvanced(false)
+      /** An owner approving these settings has to see all of them. */
+      setShowAdvanced(awaitsOwnerApproval)
       setIsReplacingClientSecret(false)
       setShowMapping(Boolean(snapshot.mapId || snapshot.mapEmail || snapshot.mapName))
     } catch (err) {
@@ -646,6 +664,14 @@ export function SsoProviderSettings({
           </div>
         </SettingsSection>
 
+        {awaitsOwnerApproval && (
+          <SettingsSection label='Owner approval'>
+            <p className='text-caption text-[var(--text-muted)]'>
+              {`This provider can't sign in the organization's owner until an owner approves its current settings. To approve it, an owner selects Edit, checks every setting, then selects Update.${isOidcProvider ? '' : ' IdP metadata XML, when set, overrides the entry point and certificate.'}`}
+            </p>
+          </SettingsSection>
+        )}
+
         <SettingsSection label='First sign-in'>
           <SettingRow
             label='On first SSO sign-in'
@@ -667,7 +693,7 @@ export function SsoProviderSettings({
   }
 
   const formActions: SettingsAction[] = [
-    ...(isEditing && !hasChanges
+    ...(isEditing && !canSave
       ? [
           {
             text: 'Cancel',
@@ -677,7 +703,7 @@ export function SsoProviderSettings({
         ]
       : []),
     ...saveDiscardActions({
-      dirty: hasChanges,
+      dirty: canSave,
       saving: configureSSOMutation.isPending,
       /** Never disabled on validation errors: showErrors is only set by handleSubmit, so disabling Save left a greyed button and no message. */
       saveLabel: isEditing ? 'Update' : 'Save',
@@ -964,6 +990,21 @@ export function SsoProviderSettings({
                               autoCapitalize='none'
                               spellCheck={false}
                               onChange={(e) => handleInputChange('tokenEndpoint', e.target.value)}
+                            />
+                          </SettingRow>
+
+                          <SettingRow label='UserInfo endpoint' htmlFor='sso-userinfo' optional>
+                            <ChipInput
+                              id='sso-userinfo'
+                              type='url'
+                              placeholder='Discovered from the issuer'
+                              value={formData.userInfoEndpoint}
+                              autoComplete='off'
+                              autoCapitalize='none'
+                              spellCheck={false}
+                              onChange={(e) =>
+                                handleInputChange('userInfoEndpoint', e.target.value)
+                              }
                             />
                           </SettingRow>
 

@@ -53,6 +53,11 @@ const v2SsoProviderSchema = z.object({
   jitSeatClass: memberSeatClassSchema.describe(
     `What a member added by SSO sign-in joins with. ${MEMBER_SEAT_CLASS_DESCRIPTION}`
   ),
+  ownerApproved: z
+    .boolean()
+    .describe(
+      "Whether an organization owner approved the provider's current settings by saving it. Until then it cannot sign in the owner."
+    ),
   domainVerified: z.boolean().describe('Whether the provider has a verified domain grant.'),
   isPrimary: z
     .boolean()
