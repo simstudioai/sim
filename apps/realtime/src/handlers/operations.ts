@@ -3,7 +3,6 @@ import { assertWorkflowMutable, WorkflowLockedError } from '@sim/platform-authz/
 import {
   BLOCK_OPERATIONS,
   BLOCKS_OPERATIONS,
-  EDGES_OPERATIONS,
   OPERATION_TARGETS,
   VARIABLE_OPERATIONS,
   type VariableOperation,
@@ -24,7 +23,7 @@ const logger = createLogger('OperationsHandlers')
 
 /**
  * Relays a persisted operation to the room. When persistence kept stored state over the payload
- * (lock-protected blocks, or a batch add past the workflow block cap), every client, the sender
+ * (a lock, a name conflict, or the workflow block cap), every client, the sender
  * included, is told to reload the stored graph instead of applying a payload that no longer
  * describes what was saved.
  */
@@ -431,35 +430,6 @@ export function setupOperationsHandlers(socket: AuthenticatedSocket, roomManager
         return
       }
 
-      if (target === OPERATION_TARGETS.EDGES && operation === EDGES_OPERATIONS.BATCH_REMOVE_EDGES) {
-        await persistWorkflowOperation(workflowId, {
-          operation,
-          target,
-          payload,
-          timestamp: operationTimestamp,
-          userId: session.userId,
-        })
-
-        await roomManager.updateRoomLastModified(wf(workflowId))
-
-        socket.to(workflowId).emit('workflow-operation', {
-          operation,
-          target,
-          payload,
-          timestamp: operationTimestamp,
-          senderId: socket.id,
-          userId: session.userId,
-          userName: session.userName,
-          metadata: { workflowId, operationId: generateId() },
-        })
-
-        if (operationId) {
-          socket.emit('operation-confirmed', { operationId, serverTimestamp: Date.now() })
-        }
-
-        return
-      }
-
       if (
         target === OPERATION_TARGETS.BLOCKS &&
         operation === BLOCKS_OPERATIONS.BATCH_TOGGLE_ENABLED
@@ -528,35 +498,6 @@ export function setupOperationsHandlers(socket: AuthenticatedSocket, roomManager
         target === OPERATION_TARGETS.BLOCKS &&
         operation === BLOCKS_OPERATIONS.BATCH_UPDATE_PARENT
       ) {
-        await persistWorkflowOperation(workflowId, {
-          operation,
-          target,
-          payload,
-          timestamp: operationTimestamp,
-          userId: session.userId,
-        })
-
-        await roomManager.updateRoomLastModified(wf(workflowId))
-
-        socket.to(workflowId).emit('workflow-operation', {
-          operation,
-          target,
-          payload,
-          timestamp: operationTimestamp,
-          senderId: socket.id,
-          userId: session.userId,
-          userName: session.userName,
-          metadata: { workflowId, operationId: generateId() },
-        })
-
-        if (operationId) {
-          socket.emit('operation-confirmed', { operationId, serverTimestamp: Date.now() })
-        }
-
-        return
-      }
-
-      if (target === OPERATION_TARGETS.EDGES && operation === EDGES_OPERATIONS.BATCH_ADD_EDGES) {
         await persistWorkflowOperation(workflowId, {
           operation,
           target,
