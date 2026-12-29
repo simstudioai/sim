@@ -433,7 +433,8 @@ interface InboxExecutionActor {
  *
  * Read is the ceiling rather than no permission at all because answering an
  * external correspondent from workspace context is the point of the inbox; only
- * mutation and execution are withheld.
+ * mutation and execution are withheld. The owner's connections and personal data are
+ * too, which no permission level describes: see `runHasNoCaller`.
  */
 function inboxToolPermission(
   actor: InboxExecutionActor,

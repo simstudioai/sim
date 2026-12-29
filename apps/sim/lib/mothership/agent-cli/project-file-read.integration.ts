@@ -367,39 +367,28 @@ check('sim_cli for a callerless run holds only the read API scopes', async () =>
   expect(await projectFiles()).toHaveLength(1)
 })
 
-check('sim_cli services for a callerless run refuse the writes they route', async () => {
+check('sim_cli services for a callerless run never write or reach settings', async () => {
+  featureFlagsMockFns.mockIsFeatureEnabled.mockImplementation(
+    async (flag) => flag === 'projects' || flag === 'dashboards'
+  )
   const f = await fixture()
   const service = (name: string, input: Record<string, unknown>, context: ToolExecutionContext) =>
     executeSimCli({ request: { invocation: { kind: 'service', name, input } } }, context)
-  const inboxSecretScope = async () =>
-    (
-      await db
-        .select({ scope: workspace.inboxSecretScope })
-        .from(workspace)
-        .where(eq(workspace.id, f.workspaceId))
-    )[0]?.scope
-  const before = await inboxSecretScope()
-  const widen = before === 'all' ? 'selected' : 'all'
-  const writes: Array<[string, Record<string, unknown>]> = [
-    [
-      'settings',
-      { scope: 'workspace', action: 'update', section: 'inbox', changes: { secretScope: widen } },
-    ],
-  ]
+  const save = { action: 'set', content: 'title: Support\nblocks: [{text: hi}]' }
 
-  const callerless: ToolExecutionContext = { ...f.context, workflowId: '', secretActorUserId: null }
-  for (const [name, input] of writes) {
-    const refused = await service(name, input, callerless)
-    expect(refused.success).toBe(false)
-    expect(refused.error).toContain('api:write')
+  const callerless: ToolExecutionContext = {
+    ...f.context,
+    workflowId: '',
+    secretActorUserId: null,
   }
-  expect(await inboxSecretScope()).toBe(before)
-  const read = await service(
-    'settings',
-    { scope: 'workspace', action: 'get', section: 'inbox' },
-    callerless
-  )
+  const refused = await service('dashboards', save, callerless)
+  expect(refused.success).toBe(false)
+  expect(refused.error).toContain('api:write')
+  const read = await service('dashboards', { action: 'get' }, callerless)
   expect(read.success, read.error).toBe(true)
+  expect(JSON.stringify(read.output)).not.toContain('Support')
+  const settings = { scope: 'workspace', action: 'get', section: 'inbox' }
+  expect((await service('settings', settings, callerless)).success).toBe(false)
 
   const attributed: ToolExecutionContext = {
     ...f.context,
@@ -407,11 +396,13 @@ check('sim_cli services for a callerless run refuse the writes they route', asyn
     userPermission: 'admin',
     secretActorUserId: f.userId,
   }
-  for (const [name, input] of writes) {
-    const written = await service(name, input, attributed)
-    expect(written.success, `${name}: ${written.error}`).toBe(true)
+  for (const [name, input] of [
+    ['dashboards', save],
+    ['settings', settings],
+  ] as const) {
+    const result = await service(name, input, attributed)
+    expect(result.success, `${name}: ${result.error}`).toBe(true)
   }
-  expect(await inboxSecretScope()).toBe(widen)
 })
 
 check('server tools for a callerless run refuse the writes they route', async () => {

@@ -31,6 +31,38 @@ export function runHoldsGrants(context: Parameters<typeof runSecretAuthority>[0]
 }
 
 /**
+ * Whether a run has no caller of its own: it answers someone outside the workspace, such as an
+ * allowed inbox sender, and its user is a stand-in. Both conditions matter. A scheduled run's user
+ * is not acting but stays its secret actor, and an Assistant turn has no secret actor but its
+ * person is acting.
+ */
+export function runHasNoCaller(run: {
+  secretActorUserId?: string | null
+  userIsActing?: boolean
+}): boolean {
+  return run.secretActorUserId === null && !run.userIsActing
+}
+
+/**
+ * The tools of a run with no caller. They read the workspace or Sim's docs, and their operations
+ * hold the run to reads. Any other tool acts as the run's user, through their connections or on
+ * their own data.
+ */
+const CALLERLESS_TOOLS: ReadonlySet<string> = new Set([
+  'sim_cli',
+  'search_docs',
+  'open_resource',
+  'dashboards',
+  'tests',
+  'changelog',
+])
+
+/** Whether a run may use a tool, called directly or as a service of its CLI. */
+export function runMayUseTool(run: Parameters<typeof runHasNoCaller>[0], toolId: string): boolean {
+  return !runHasNoCaller(run) || CALLERLESS_TOOLS.has(toolId)
+}
+
+/**
  * Runs `execute` with the reach of a run's caller. A run with no caller of its own, such as an
  * unattributed inbox message, reads but never writes: its subject is a stand-in, not the person
  * asking. The agent's CLI and code in its sandbox both enter Sim through here.
