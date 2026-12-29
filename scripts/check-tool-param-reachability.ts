@@ -137,13 +137,18 @@ function findHostedToolsReportingCost(): string[] {
  * direct call has none, so an unmarked tool runs free there. Provider fields named `cost` are
  * strings or numbers, not the `{ total }` breakdown Sim's own handlers report. A tool that reports a
  * cost without declaring it is not caught here.
+ *
+ * Throws when no tool declares such a cost, because the rule would then be checking nothing.
  */
-function findCostsNobodyBills(): string[] {
-  return Object.entries(tools as Record<string, ToolConfig>)
-    .filter(
-      ([, config]) =>
-        !config.hosting && !config.callerBillsCost && config.outputs?.cost?.type === 'object'
-    )
+export function findCostsNobodyBills(registry: Record<string, ToolConfig>): string[] {
+  const reporters = Object.entries(registry).filter(
+    ([, config]) => !config.hosting && config.outputs?.cost?.type === 'object'
+  )
+  if (reporters.length === 0) {
+    throw new Error("No tool without hosting declares an object 'cost' output: nothing to check")
+  }
+  return reporters
+    .filter(([, config]) => !config.callerBillsCost)
     .map(([toolId]) => toolId)
     .sort()
 }
@@ -254,7 +259,7 @@ function main(): void {
     process.exit(1)
   }
 
-  const unbilledCosts = findCostsNobodyBills()
+  const unbilledCosts = findCostsNobodyBills(tools as Record<string, ToolConfig>)
   if (unbilledCosts.length > 0) {
     console.error('Tool parameter reachability audit failed:\n')
     for (const toolId of unbilledCosts) {
@@ -314,4 +319,4 @@ function main(): void {
   process.exit(1)
 }
 
-main()
+if (import.meta.main) main()
