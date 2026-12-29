@@ -313,8 +313,8 @@ describe('serializePauseSnapshot', () => {
 
   /**
    * A run paused before its person's claim was one field stored it as `slackAsk` or
-   * `chatVisitorUserId`. Dropping those on a second pause would leave the resumed run acting for
-   * no one, so a Slack or chat run that paused twice across the change would lose its person.
+   * `chatVisitorUserId`, and a worker still on that release reads only those. Each pause writes
+   * both forms, so a run paused twice across a deploy keeps its person whichever worker resumes it.
    */
   it.each([
     [
@@ -340,7 +340,7 @@ describe('serializePauseSnapshot', () => {
       },
     ],
     ['a chat visitor', { chatVisitorUserId: 'visitor' }, { proof: 'chat_sso', userId: 'visitor' }],
-  ])('carries %s stored before claims were one field into the claim', (_case, legacy, claim) => {
+  ])('carries %s in both the claim and the field an older worker reads', (_case, legacy, claim) => {
     const context = createContext({
       metadata: { ...createContext().metadata, ...legacy } as ExecutionContext['metadata'],
     })
@@ -348,8 +348,7 @@ describe('serializePauseSnapshot', () => {
     const { metadata } = JSON.parse(serializePauseSnapshot(context, ['next-block']).snapshot)
 
     expect(metadata.personClaim).toEqual(claim)
-    expect(metadata).not.toHaveProperty('slackAsk')
-    expect(metadata).not.toHaveProperty('chatVisitorUserId')
+    expect(metadata).toMatchObject(legacy)
   })
 })
 

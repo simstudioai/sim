@@ -16,8 +16,9 @@
  *      enough: an import alias or a re-export still names it.
  *   C  no file outside run-person-claim.ts writes a claim by hand (`proof: 'slack_ask'` or
  *      `proof: 'chat_sso'`).
- *   D  `personClaim` is named only in the files that carry a claim from ingress to the resolver. A
- *      new file that sets it is either a new ingress, which belongs in this audit, or a forged one.
+ *   D  `personClaim`, and the `slackAsk` / `chatVisitorUserId` fields it replaced (still read as a
+ *      claim), are named only in the files that carry a claim from ingress to the resolver. A new
+ *      file that sets one is either a new ingress, which belongs in this audit, or a forged one.
  *   E  each ingress file still calls its constructor, so moving an ingress is noticed.
  *
  * ## What this cannot see
@@ -26,7 +27,7 @@
  * untyped spread of caller input (`{ ...body }` into run metadata) is invisible to it.
  */
 import { readFileSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { sourceFiles } from './check-audit-coverage'
 
@@ -52,6 +53,8 @@ const CARRIERS = new Set([
   ...Object.values(INGRESS),
 ])
 
+/** The claim's field, and the two it replaced, which `readRunPersonClaim` still reads as a claim. */
+const CLAIM_FIELD = /\b(personClaim|slackAsk|chatVisitorUserId)\b/
 const HAND_BUILT_CLAIM = /\bproof\s*:\s*['"`](slack_ask|chat_sso)['"`]/g
 const NAMED = Object.fromEntries(
   Object.keys(INGRESS).map((constructor) => [constructor, new RegExp(`\\b${constructor}\\b`)])
@@ -96,13 +99,13 @@ export function auditSource(file: string, source: string): Finding[] {
     })
   }
   if (!CARRIERS.has(file)) {
-    const match = /\bpersonClaim\b/.exec(source)
+    const match = CLAIM_FIELD.exec(source)
     if (match)
       findings.push({
         file,
         line: lineOf(source, match.index),
         message:
-          'names personClaim outside the files that carry a claim from ingress to the resolver. ' +
+          `names ${match[1]} outside the files that carry a claim from ingress to the resolver. ` +
           'A new ingress belongs in this audit; anything else would let a caller name the person.',
       })
   }
@@ -134,7 +137,13 @@ function main(): void {
   const files = sourceFiles(join(ROOT, SCAN_ROOT))
   const read = (file: string) => readFileSync(join(ROOT, file), 'utf8')
   const findings = auditLiveness(read)
-  for (const file of files.map((full) => relative(ROOT, full)).sort()) {
+  if (files.length === 0)
+    findings.push({
+      file: SCAN_ROOT,
+      line: 1,
+      message: 'found no source files to check, so the audit would pass without checking anything.',
+    })
+  for (const file of files.map((full) => relative(ROOT, full).split(sep).join('/')).sort()) {
     findings.push(...auditSource(file, read(file)))
   }
   if (findings.length > 0) {

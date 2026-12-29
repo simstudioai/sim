@@ -42,6 +42,20 @@ export function readRunPersonClaim(metadata: {
 }
 
 /**
+ * The same claim in the fields a worker from before `personClaim` reads and writes back. A paused
+ * run carries both, so a worker still on the previous release that pauses it again during a deploy
+ * keeps its person for the next resume instead of dropping a field it does not know.
+ */
+export function legacyRunPersonFields(claim: RunPersonClaim | undefined): {
+  slackAsk?: SlackAsk
+  chatVisitorUserId?: string
+} {
+  if (claim?.proof === 'slack_ask') return { slackAsk: claim.ask }
+  if (claim?.proof === 'chat_sso') return { chatVisitorUserId: claim.userId }
+  return {}
+}
+
+/**
  * Whether a resumer is anyone but the run's own Sim user. A run acting for someone it borrowed (a
  * Slack asker or a chat visitor) has no Sim user of its own, so every resumer is foreign to it.
  */

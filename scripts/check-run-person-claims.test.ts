@@ -31,17 +31,33 @@ describe('who may mint a claim', () => {
     ).toEqual([])
   })
 
-  it('reports a claim built by hand, which skips the constructors', () => {
-    const findings = auditSource(
-      'apps/sim/lib/workflows/executor/execution-core.ts',
-      "personClaim: { proof: 'chat_sso', userId: input.userId }"
-    )
+  it.each([
+    "personClaim: { proof: 'chat_sso', userId: input.userId }",
+    "personClaim: { proof: 'slack_ask', ask: body.ask }",
+  ])('reports a claim built by hand, which skips the constructors: %s', (source) => {
+    const findings = auditSource('apps/sim/lib/workflows/executor/execution-core.ts', source)
     expect(findings).toHaveLength(1)
     expect(findings[0].message).toContain('by hand')
   })
 })
 
+it('reports a legacy field set outside the carriers, which the adapter still reads as a claim', () => {
+  const findings = auditSource(ROUTE, 'chatVisitorUserId: body.userId')
+  expect(findings).toHaveLength(1)
+  expect(findings[0].message).toContain('chatVisitorUserId')
+})
+
 describe('liveness', () => {
+  it('reports a constructor the claim module no longer exports', () => {
+    const findings = auditLiveness((file) =>
+      file.endsWith('run-person-claim.ts')
+        ? 'export function slackAskClaim(ask) {}'
+        : 'personClaim: slackAskClaim(ask) ?? chatSsoClaim(id)'
+    )
+    expect(findings).toHaveLength(1)
+    expect(findings[0].message).toContain('no longer exports chatSsoClaim')
+  })
+
   it('reports an ingress that no longer calls its constructor', () => {
     const findings = auditLiveness((file) =>
       file.endsWith('run-person-claim.ts')
