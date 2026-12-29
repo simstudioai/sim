@@ -138,7 +138,11 @@ export function DatabricksMcpConnectorModal({
               value={clientSecret}
               onChange={setClientSecret}
               placeholder={
-                server?.hasOauthClientSecret ? 'Leave blank to keep the current secret' : 'Optional'
+                !server?.hasOauthClientSecret
+                  ? 'Optional'
+                  : url.trim() === server.url
+                    ? 'Leave blank to keep the current secret'
+                    : 'Enter the secret again if the host changes'
               }
               autoComplete='new-password'
               disabled={pending}

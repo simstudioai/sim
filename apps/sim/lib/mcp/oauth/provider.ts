@@ -263,8 +263,13 @@ async function decryptClientSecret(serverId: string, encrypted: string): Promise
   }
 }
 
+/**
+ * The OAuth client registered for a server. A caller that read the server's URL earlier passes it
+ * as `expectedUrl`, so a secret entered for a new URL since is never sent to the old one.
+ */
 export async function loadPreregisteredClient(
-  serverId: string
+  serverId: string,
+  expectedUrl?: string
 ): Promise<PreregisteredClient | undefined> {
   const [row] = await db
     .select({
@@ -283,6 +288,8 @@ export async function loadPreregisteredClient(
     .where(eq(mcpServers.id, serverId))
     .limit(1)
   if (!row) return undefined
+  if (expectedUrl !== undefined && row.url !== expectedUrl)
+    throw new Error('The MCP server URL changed during sign-in')
   if (row.connectorId === 'zoom') {
     if (
       row.url !== MANAGED_MCP_CONNECTORS.zoom.url ||
