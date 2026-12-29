@@ -346,7 +346,8 @@ const webhookCredentialsBodySchema = z.object({
  * Discriminated body shape used by both create and update. Each destination
  * variant carries its own typed `destinationConfig` and optional
  * `destinationCredentials`. On update, omitting `destinationCredentials`
- * leaves the encrypted blob in place.
+ * leaves the encrypted blob in place, so an update that changes where they are
+ * sent must include them.
  */
 const dataDrainDestinationBodySchema = z.discriminatedUnion('destinationType', [
   z.object({
