@@ -10,10 +10,8 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 const hoistedMocks = vi.hoisted(() => ({
   suspend: vi.fn(),
   unsuspend: vi.fn(),
-  revokeSessions: vi.fn(),
   invalidate: vi.fn(),
   syncIdentity: vi.fn(),
-  assertDomainOwned: vi.fn(),
   findScimUserById: vi.fn(),
   assertUserNameAvailable: vi.fn(),
   updateScimUser: vi.fn(),
@@ -29,14 +27,8 @@ vi.mock('@/lib/organizations/members/lifecycle', () => ({
 vi.mock('@/lib/auth/security-policy', () => ({
   invalidateMembershipCache: hoistedMocks.invalidate,
 }))
-vi.mock('@/lib/organizations/members/revocation', () => ({
-  revokeUserSessionsTx: hoistedMocks.revokeSessions,
-}))
 vi.mock('@/ee/scim/lib/identity/account-identity', () => ({
   syncAccountIdentityTx: hoistedMocks.syncIdentity,
-}))
-vi.mock('@/ee/scim/lib/identity/resolve-user', () => ({
-  assertDomainOwned: hoistedMocks.assertDomainOwned,
 }))
 vi.mock('@/ee/scim/lib/repository/users', () => ({
   findScimUserById: hoistedMocks.findScimUserById,
@@ -131,6 +123,7 @@ describe('user updates', () => {
   beforeEach(() => {
     resetDbChainMock()
     mocks.loadGroups.mockResolvedValue(new Map())
+    mocks.syncIdentity.mockResolvedValue(false)
     mocks.suspend.mockResolvedValue({ suspended: true, sessionsRevoked: 0, stoppedRuns: [] })
   })
 
@@ -168,14 +161,17 @@ describe('user updates', () => {
       name: { formatted: 'Ada Lovelace', givenName: 'Augusta', familyName: 'King' },
     })
     await run(replaceScimUser, { scimUserId: 'su-1', attributes: next })
-    expect(mocks.syncIdentity).toHaveBeenCalledWith(db, { userId: 'u-1', name: 'Augusta King' })
+    expect(mocks.syncIdentity).toHaveBeenCalledWith(db, {
+      userId: 'u-1',
+      organizationId: 'org-1',
+      email: 'ada@acme.test',
+      name: 'Augusta King',
+    })
     expect(mocks.updateScimUser).toHaveBeenCalledWith(db, {
       scimUserId: 'su-1',
       attributes: next,
       active: true,
     })
-    expect(mocks.assertDomainOwned).not.toHaveBeenCalled()
-    expect(mocks.revokeSessions).not.toHaveBeenCalled()
     expect(mocks.suspend).not.toHaveBeenCalled()
     expect(mocks.unsuspend).not.toHaveBeenCalled()
     expect(mocks.invalidate).not.toHaveBeenCalled()
@@ -195,8 +191,12 @@ describe('user updates', () => {
       stage({ name: 'Old account name' })
       const repaired = await run(useCase, input)
       expect(repaired.outcome).not.toBeNull()
-      expect(mocks.syncIdentity).toHaveBeenCalledWith(db, { userId: 'u-1', name: 'Ada Lovelace' })
-      expect(mocks.revokeSessions).not.toHaveBeenCalled()
+      expect(mocks.syncIdentity).toHaveBeenCalledWith(db, {
+        userId: 'u-1',
+        organizationId: 'org-1',
+        email: 'ada@acme.test',
+        name: 'Ada Lovelace',
+      })
       expect(mocks.invalidate).not.toHaveBeenCalled()
 
       vi.clearAllMocks()
@@ -231,7 +231,6 @@ describe('user updates', () => {
       source: 'scim',
       organizationLock: 'shared',
     })
-    expect(mocks.revokeSessions).not.toHaveBeenCalled()
     expect(result.outcome).toEqual({
       emailChanged: false,
       deactivated: true,
@@ -263,30 +262,12 @@ describe('user updates', () => {
     }
   )
 
-  it('proves the organization owns the new domain before moving the address, then signs the user out', async () => {
-    stage()
-    await run(patchScimUser, {
-      scimUserId: 'su-1',
-      operations: [{ op: 'replace', path: 'emails[type eq "work"].value', value: 'ada@corp.test' }],
-    })
-    expect(mocks.assertDomainOwned).toHaveBeenCalledWith(db, 'org-1', 'ada@corp.test')
-    expect(mocks.assertDomainOwned.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.syncIdentity.mock.invocationCallOrder[0]
-    )
-    expect(mocks.syncIdentity).toHaveBeenCalledWith(db, {
-      userId: 'u-1',
-      email: 'ada@corp.test',
-      name: 'Ada Lovelace',
-    })
-    expect(mocks.revokeSessions).toHaveBeenCalled()
-  })
-
-  it('re-asserts the directory address when the account drifted away from it', async () => {
+  it('re-asserts the directory address when an unclaimed account drifted away from it', async () => {
     stage({ email: 'changed-in-sim@acme.test' })
-    const result = await run(replaceScimUser, { scimUserId: 'su-1', attributes: attributes() })
-    expect(result.outcome?.emailChanged).toBe(true)
+    await run(replaceScimUser, { scimUserId: 'su-1', attributes: attributes() })
     expect(mocks.syncIdentity).toHaveBeenCalledWith(db, {
       userId: 'u-1',
+      organizationId: 'org-1',
       email: 'ada@acme.test',
       name: 'Ada Lovelace',
     })
