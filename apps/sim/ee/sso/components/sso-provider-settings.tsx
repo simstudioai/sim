@@ -185,6 +185,9 @@ const DEFAULT_FORM_DATA = {
   mapId: '',
   mapEmail: '',
   mapName: '',
+  /** Set only through the API; carried so that saving the form keeps them. */
+  mapImage: '',
+  pkce: true,
   identifierFormat: '',
   authorizationEndpoint: '',
   tokenEndpoint: '',
@@ -311,7 +314,8 @@ export function SsoProviderSettings({
   const validateAll = (data: typeof formData) => {
     const newErrors: Record<string, string[]> = {
       providerType: [],
-      providerId: validateProviderId(data.providerId),
+      /** Fixed once saved, and the API accepts IDs this form would not create. */
+      providerId: isEditing ? [] : validateProviderId(data.providerId),
       issuerUrl: validateIssuerUrl(data.issuerUrl),
       domain: validateDomain(data.domain),
       clientId: [],
@@ -348,6 +352,13 @@ export function SsoProviderSettings({
 
   const errors = validateAll(formData)
 
+  /** The server reads the issuer's discovery document only when a required endpoint is blank. */
+  const discoversEndpoints = [
+    formData.authorizationEndpoint,
+    formData.tokenEndpoint,
+    formData.jwksEndpoint,
+  ].some((endpoint) => !endpoint.trim())
+
   const hasAnyErrors = (errs: Record<string, string[]>) =>
     Object.values(errs).some((l) => l.length > 0)
 
@@ -374,12 +385,6 @@ export function SsoProviderSettings({
 
     try {
       const providerType = formData.providerType || 'oidc'
-      const clearsUserInfoEndpoint =
-        originalFormData.userInfoEndpoint !== '' &&
-        [formData.authorizationEndpoint, formData.tokenEndpoint, formData.jwksEndpoint].every(
-          (endpoint) => endpoint.trim() !== ''
-        )
-
       const requestBody: SsoRegistrationBody =
         providerType === 'oidc'
           ? {
@@ -394,8 +399,9 @@ export function SsoProviderSettings({
                 id: formData.mapId.trim() || OIDC_DEFAULT_MAPPING.id,
                 email: formData.mapEmail.trim() || OIDC_DEFAULT_MAPPING.email,
                 name: formData.mapName.trim() || OIDC_DEFAULT_MAPPING.name,
-                image: OIDC_DEFAULT_MAPPING.image,
+                image: formData.mapImage || OIDC_DEFAULT_MAPPING.image,
               },
+              pkce: formData.pkce,
               clientId: formData.clientId,
               /** Blank on an edit means the admin did not retype it: send the sentinel so the server keeps the stored secret. Trimmed because a pasted secret often carries a trailing newline, and because a whitespace-only value must never be stored as the secret. */
               clientSecret:
@@ -412,7 +418,10 @@ export function SsoProviderSettings({
               ...(formData.userInfoEndpoint.trim()
                 ? { userInfoEndpoint: formData.userInfoEndpoint.trim() }
                 : /** Omitting it would keep the stored one; clearing every endpoint asks for discovery instead. */
-                  { skipUserInfoEndpoint: clearsUserInfoEndpoint }),
+                  {
+                    skipUserInfoEndpoint:
+                      originalFormData.userInfoEndpoint !== '' && !discoversEndpoints,
+                  }),
               ...(formData.jwksEndpoint.trim()
                 ? { jwksEndpoint: formData.jwksEndpoint.trim() }
                 : {}),
@@ -429,6 +438,7 @@ export function SsoProviderSettings({
                 id: formData.mapId.trim() || SAML_DEFAULT_MAPPING.id,
                 email: formData.mapEmail.trim() || SAML_DEFAULT_MAPPING.email,
                 name: formData.mapName.trim() || SAML_DEFAULT_MAPPING.name,
+                ...(formData.mapImage ? { image: formData.mapImage } : {}),
               },
               entryPoint: formData.entryPoint,
               cert: formData.cert,
@@ -465,6 +475,7 @@ export function SsoProviderSettings({
       next.mapId = ''
       next.mapEmail = ''
       next.mapName = ''
+      next.mapImage = ''
       setShowErrors(false)
     }
 
@@ -496,7 +507,8 @@ export function SsoProviderSettings({
       let wantAssertionsSigned = true
       let idpMetadata = ''
       /** Blank means "use the protocol default", so only carry over a stored value that differs — otherwise editing rewrites a default as an explicit override. */
-      let mapping: { id?: string; email?: string; name?: string } = {}
+      let mapping: { id?: string; email?: string; name?: string; image?: string } = {}
+      let pkce = true
       let identifierFormat = ''
       let authorizationEndpoint = ''
       let tokenEndpoint = ''
@@ -510,6 +522,7 @@ export function SsoProviderSettings({
         scopes = config.scopes?.join(',') || 'openid,profile,email'
         mapping = config.mapping ?? {}
         authorizationEndpoint = config.authorizationEndpoint || ''
+        pkce = config.pkce ?? true
         tokenEndpoint = config.tokenEndpoint || ''
         userInfoEndpoint = config.userInfoEndpoint || ''
         jwksEndpoint = config.jwksEndpoint || ''
@@ -551,6 +564,8 @@ export function SsoProviderSettings({
         mapId: overrideOf(mapping.id, defaults.id),
         mapEmail: overrideOf(mapping.email, defaults.email),
         mapName: overrideOf(mapping.name, defaults.name),
+        mapImage: mapping.image ?? '',
+        pkce,
         identifierFormat,
         authorizationEndpoint,
         tokenEndpoint,
@@ -997,7 +1012,11 @@ export function SsoProviderSettings({
                             <ChipInput
                               id='sso-userinfo'
                               type='url'
-                              placeholder='Discovered from the issuer'
+                              placeholder={
+                                discoversEndpoints
+                                  ? 'Discovered from the issuer'
+                                  : 'Uses ID token claims'
+                              }
                               value={formData.userInfoEndpoint}
                               autoComplete='off'
                               autoCapitalize='none'
