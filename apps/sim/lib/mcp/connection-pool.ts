@@ -46,7 +46,7 @@ const IDLE_TIMEOUT_MS = 5 * 60 * 1000
 const IDLE_CHECK_INTERVAL_MS = 60 * 1000
 
 export interface AcquireParams {
-  /** Auth-scoped pool key — `${serverId}:${workspaceId}:${userId}`. */
+  /** Auth-scoped pool key: server, workspace, user, and whether their personal secrets apply. */
   key: string
   /** Server id, for bulk `evictServer` on config change/delete. */
   serverId: string

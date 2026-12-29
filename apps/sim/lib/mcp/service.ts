@@ -37,6 +37,7 @@ import type { McpOauthCredentials, McpOauthSession } from '@/lib/mcp/oauth/coord
 import { findMissingMcpConfigEnvVars, resolveMcpConfigEnvVars } from '@/lib/mcp/resolve-config'
 import { createMcpCacheAdapter, type McpCacheStorageAdapter } from '@/lib/mcp/storage'
 import {
+  type McpCredentialIdentity,
   McpMissingEnvVarsError,
   McpOauthAuthorizationRequiredError,
   type McpServerConfig,
@@ -69,6 +70,21 @@ function failureCacheKey(workspaceId: string, serverId: string): string {
 const FAILURE_CACHE_SENTINEL: McpTool[] = []
 
 type ResolvedSecretTraceProvenanceCallback = (provenance: ResolvedSecretTraceProvenanceV1) => void
+
+interface McpClientBuildOptions {
+  extraHeaders?: Record<string, string>
+  onResolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceCallback
+  signal?: AbortSignal
+  preserveGrant?: boolean
+}
+
+/**
+ * A server that needs a personal secret still works for people, so an unattended caller refused one
+ * must not mark it failing for everyone.
+ */
+function isUnattendedSecretRefusal(error: unknown, identity: McpCredentialIdentity): boolean {
+  return identity.workspaceSecretsOnly && error instanceof McpMissingEnvVarsError
+}
 
 interface McpRequestOptions {
   signal?: AbortSignal
@@ -171,6 +187,7 @@ type DiscoveryOutcome =
   | { kind: 'fetched'; tools: McpTool[] }
   | { kind: 'oauth-pending' }
   | { kind: 'unhealthy' }
+  | { kind: 'refused' }
   // originalError preserves the type so markServerUnhealthy's instanceof
   // exemption survives the getErrorMessage call.
   | { kind: 'error'; message: string; originalError: unknown }
@@ -328,7 +345,7 @@ class McpService {
 
   private async resolveConfigEnvVars(
     config: McpServerConfig,
-    userId: string,
+    identity: McpCredentialIdentity,
     workspaceId?: string,
     onResolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceCallback
   ): Promise<{
@@ -338,7 +355,7 @@ class McpService {
   }> {
     const { config: resolvedConfig, resolvedSecretTraceProvenance } = await resolveMcpConfigEnvVars(
       config,
-      userId,
+      identity,
       workspaceId,
       {
         strict: true,
@@ -612,13 +629,18 @@ class McpService {
     )
   }
 
-  /** Auth-scoped pool key: a server's resolved credentials depend on the (user, workspace) env. */
+  /**
+   * Auth-scoped pool key: a server's resolved credentials depend on the (user, workspace) env. A
+   * connection without personal secrets is pooled apart, so an unattended run never borrows one
+   * its actor opened with theirs.
+   */
   private poolKey(
     serverId: string,
     workspaceId: string | undefined,
-    userId: string | undefined
+    { userId, workspaceSecretsOnly }: McpCredentialIdentity
   ): string {
-    return `${serverId}:${workspaceId ?? ''}:${userId ?? ''}`
+    const key = `${serverId}:${workspaceId ?? ''}:${userId}`
+    return workspaceSecretsOnly ? `${key}:workspace-secrets` : key
   }
 
   /**
@@ -628,12 +650,14 @@ class McpService {
    */
   private buildClient(
     config: McpServerConfig,
-    userId: string,
+    identity: McpCredentialIdentity,
     workspaceId: string,
-    extraHeaders?: Record<string, string>,
-    onResolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceCallback,
-    signal?: AbortSignal,
-    preserveGrant = false
+    {
+      extraHeaders,
+      onResolvedSecretTraceProvenance,
+      signal,
+      preserveGrant = false,
+    }: McpClientBuildOptions = {}
   ): () => Promise<McpClient> {
     return async () => {
       const {
@@ -642,7 +666,7 @@ class McpService {
         resolvedSecretTraceProvenance,
       } = await this.resolveConfigEnvVars(
         config,
-        userId,
+        identity,
         workspaceId,
         onResolvedSecretTraceProvenance
       )
@@ -652,7 +676,7 @@ class McpService {
       return this.createClient(
         resolvedConfig,
         resolvedIP,
-        userId,
+        identity.userId,
         resolvedSecretTraceProvenance,
         signal,
         preserveGrant
@@ -673,14 +697,16 @@ class McpService {
    */
   private async fetchServerTools(
     config: McpServerConfig,
-    userId: string,
+    identity: McpCredentialIdentity,
     workspaceId: string,
-    onResolvedSecretTraceProvenance?: ResolvedSecretTraceProvenanceCallback,
-    signal?: AbortSignal,
-    requireComplete = false,
-    preserveGrant = false
+    {
+      onResolvedSecretTraceProvenance,
+      signal,
+      requireComplete = false,
+      preserveGrant = false,
+    }: Omit<McpClientBuildOptions, 'extraHeaders'> & { requireComplete?: boolean } = {}
   ): Promise<McpTool[]> {
-    const poolKey = this.poolKey(config.id, workspaceId, userId)
+    const poolKey = this.poolKey(config.id, workspaceId, identity)
     for (let attempt = 0; ; attempt++) {
       signal?.throwIfAborted()
       try {
@@ -691,19 +717,15 @@ class McpService {
             serverId: config.id,
             allowPool: true,
           },
-          this.buildClient(
-            config,
-            userId,
-            workspaceId,
-            undefined,
+          this.buildClient(config, identity, workspaceId, {
             onResolvedSecretTraceProvenance,
             signal,
-            preserveGrant
-          ),
+            preserveGrant,
+          }),
           (client) => {
             reportRetainedClientProvenance(
               client.getResolvedSecretTraceProvenance?.(),
-              userId,
+              identity.userId,
               workspaceId,
               onResolvedSecretTraceProvenance
             )
@@ -766,7 +788,7 @@ class McpService {
    * Retries once on session-related errors (400, 404, session ID issues).
    */
   async executeTool(
-    userId: string,
+    identity: McpCredentialIdentity,
     serverId: string,
     toolCall: McpToolCall,
     workspaceId: string,
@@ -775,6 +797,7 @@ class McpService {
     options: McpToolExecutionOptions = {}
   ): Promise<McpToolResult> {
     const requestId = generateRequestId()
+    const { userId } = identity
     const maxRetries = 2
     const reportProvenance = createInvocationProvenanceReporter(onResolvedSecretTraceProvenance)
 
@@ -794,18 +817,15 @@ class McpService {
         const hasExtraHeaders = Boolean(extraHeaders && Object.keys(extraHeaders).length > 0)
         const result = await this.withServerClient(
           {
-            key: this.poolKey(serverId, workspaceId, userId),
+            key: this.poolKey(serverId, workspaceId, identity),
             serverId,
             allowPool: !hasExtraHeaders,
           },
-          this.buildClient(
-            config,
-            userId,
-            workspaceId,
-            hasExtraHeaders ? extraHeaders : undefined,
-            reportProvenance,
-            options.signal
-          ),
+          this.buildClient(config, identity, workspaceId, {
+            extraHeaders: hasExtraHeaders ? extraHeaders : undefined,
+            onResolvedSecretTraceProvenance: reportProvenance,
+            signal: options.signal,
+          }),
           (client) => {
             reportRetainedClientProvenance(
               client.getResolvedSecretTraceProvenance?.(),
@@ -1022,7 +1042,7 @@ class McpService {
    * fan-out makes the cooldown matter more here, not less.
    */
   async discoverTools(
-    userId: string,
+    identity: McpCredentialIdentity,
     workspaceId: string,
     refresh: McpDiscoveryRefresh = 'cache-aside'
   ): Promise<McpTool[]> {
@@ -1064,7 +1084,7 @@ class McpService {
           }
 
           try {
-            const tools = await this.fetchServerTools(config, userId, workspaceId)
+            const tools = await this.fetchServerTools(config, identity, workspaceId)
             logger.debug(`Discovered ${tools.length} tools from server ${config.name}`, {
               requestId,
             })
@@ -1073,6 +1093,7 @@ class McpService {
             if (isOauthAuthorizationError(error, config.authType)) {
               return { kind: 'oauth-pending' }
             }
+            if (isUnattendedSecretRefusal(error, identity)) return { kind: 'refused' }
             return {
               kind: 'error',
               message: getDiscoveryFailureMessage(error, config.authType, 'Unknown error'),
@@ -1137,8 +1158,8 @@ class McpService {
           )
           return
         }
-        if (outcome.kind === 'unhealthy') {
-          // Status was persisted on the original failure; nothing to re-write.
+        if (outcome.kind === 'unhealthy' || outcome.kind === 'refused') {
+          // Unhealthy: status was persisted on the original failure. Refused: not the server's fault.
           failedCount++
           return
         }
@@ -1190,10 +1211,10 @@ class McpService {
             try {
               const { config: resolvedConfig } = await resolveMcpConfigEnvVars(
                 config,
-                userId,
+                identity,
                 workspaceId
               )
-              await manager.connect(resolvedConfig, userId, workspaceId)
+              await manager.connect(resolvedConfig, identity.userId, workspaceId)
             } catch (err) {
               logger.warn('Persistent MCP connection failed', {
                 requestId,
@@ -1213,7 +1234,7 @@ class McpService {
     } catch (error) {
       logger.error('Failed to discover MCP tools', {
         requestId,
-        userId,
+        userId: identity.userId,
         error: getSafeErrorDiagnostics(error),
       })
       throw error
@@ -1223,11 +1244,11 @@ class McpService {
   /**
    * Discover tools from one server. Cache-aside by default; see
    * {@link McpDiscoveryRefresh} for what each mode is allowed to bypass.
-   * Concurrent callers for the same `(workspaceId, serverId, userId, refresh)`
-   * share one upstream request.
+   * Concurrent callers for the same `(workspaceId, serverId, userId, refresh)` and
+   * secret scope share one upstream request.
    */
   async discoverServerTools(
-    userId: string,
+    identity: McpCredentialIdentity,
     serverId: string,
     workspaceId: string,
     refresh: McpDiscoveryRefresh = 'cache-aside',
@@ -1241,7 +1262,7 @@ class McpService {
       options.readOnly
     ) {
       return this.discoverServerToolsImpl(
-        userId,
+        identity,
         serverId,
         workspaceId,
         refresh,
@@ -1251,13 +1272,14 @@ class McpService {
     }
 
     const bestEffort = options.bestEffort === true
+    const { userId, workspaceSecretsOnly } = identity
     // A best-effort discovery skips the bookkeeping a tracked one owes, so they never share.
-    const inflightKey = `${workspaceId}:${serverId}:${userId}:${refresh}:${bestEffort ? 'best-effort' : 'partial-ok'}`
+    const inflightKey = `${workspaceId}:${serverId}:${userId}:${refresh}:${bestEffort ? 'best-effort' : 'partial-ok'}:${workspaceSecretsOnly ? 'workspace-secrets' : 'all-secrets'}`
     const existing = this.inflightServerDiscovery.get(inflightKey)
     if (existing) return existing
 
     const promise = this.discoverServerToolsImpl(
-      userId,
+      identity,
       serverId,
       workspaceId,
       refresh,
@@ -1273,7 +1295,7 @@ class McpService {
   }
 
   private async discoverServerToolsImpl(
-    userId: string,
+    identity: McpCredentialIdentity,
     serverId: string,
     workspaceId: string,
     refresh: McpDiscoveryRefresh,
@@ -1294,7 +1316,7 @@ class McpService {
     const preservesSharedState = bestEffort || readOnly
     // Before the cache: another member's cached tools never reach a requester who cannot call them.
     const requesterConfig = preservesSharedState
-      ? await this.loadAuthenticatableServerConfig(serverId, userId, workspaceId)
+      ? await this.loadAuthenticatableServerConfig(serverId, identity, workspaceId)
       : undefined
 
     if (refresh === 'cache-aside' && !requireComplete) {
@@ -1319,7 +1341,7 @@ class McpService {
       let authType: McpServerConfig['authType']
       try {
         logger.info(
-          `Discovering tools from server ${serverId} for user ${userId}${attempt > 0 ? ` (attempt ${attempt + 1})` : ''}`,
+          `Discovering tools from server ${serverId} for user ${identity.userId}${attempt > 0 ? ` (attempt ${attempt + 1})` : ''}`,
           { requestId }
         )
 
@@ -1329,15 +1351,12 @@ class McpService {
         }
         authType = config.authType
 
-        const tools = await this.fetchServerTools(
-          config,
-          userId,
-          workspaceId,
+        const tools = await this.fetchServerTools(config, identity, workspaceId, {
           onResolvedSecretTraceProvenance,
           signal,
           requireComplete,
-          preservesSharedState
-        )
+          preserveGrant: preservesSharedState,
+        })
         logger.info(`Discovered ${tools.length} tools from server ${config.name}`, { requestId })
         if (readOnly) return tools
         const cacheWrite = this.cacheAdapter
@@ -1373,7 +1392,7 @@ class McpService {
           signal?.throwIfAborted()
           continue
         }
-        if (preservesSharedState) throw error
+        if (preservesSharedState || isUnattendedSecretRefusal(error, identity)) throw error
         // Drop positive cache so a follow-up doesn't return stale tools.
         const statusApplied = isOauthAuthorizationError(error, authType)
           ? await this.markServerOauthPending(serverId, workspaceId, discoveryStartedAt)
@@ -1400,24 +1419,27 @@ class McpService {
   }
 
   /**
-   * The server's config, once it is known `userId` can authenticate to it without trying:
+   * The server's config, once it is known `identity` can authenticate to it without trying:
    * every variable it references resolves for them, and an OAuth server has been authorized.
    */
   private async loadAuthenticatableServerConfig(
     serverId: string,
-    userId: string,
+    identity: McpCredentialIdentity,
     workspaceId: string
   ): Promise<McpServerConfig> {
     const config = await this.getServerConfig(serverId, workspaceId)
     if (!config) throw new Error(`Server ${serverId} not found or not accessible`)
-    const missing = await findMissingMcpConfigEnvVars(config, userId, workspaceId)
-    if (missing.length) throw new McpMissingEnvVarsError(missing)
+    const missing = await findMissingMcpConfigEnvVars(config, identity, workspaceId)
+    if (missing.length) throw new McpMissingEnvVarsError(missing, identity)
     if (config.authType === 'oauth' && !(await hasDecryptableOauthTokens(config.id)))
       throw new McpOauthAuthorizationRequiredError(config.id, config.name)
     return config
   }
 
-  async getServerSummaries(userId: string, workspaceId: string): Promise<McpServerSummary[]> {
+  async getServerSummaries(
+    identity: McpCredentialIdentity,
+    workspaceId: string
+  ): Promise<McpServerSummary[]> {
     const requestId = generateRequestId()
 
     try {
@@ -1428,7 +1450,7 @@ class McpService {
 
       for (const config of servers) {
         try {
-          const tools = await this.fetchServerTools(config, userId, workspaceId)
+          const tools = await this.fetchServerTools(config, identity, workspaceId)
 
           summaries.push({
             id: config.id,
@@ -1469,7 +1491,9 @@ class McpService {
 
       return summaries
     } catch (error) {
-      logger.error(`Failed to get server summaries for user ${userId}:`, error, { requestId })
+      logger.error(`Failed to get server summaries for user ${identity.userId}:`, error, {
+        requestId,
+      })
       throw error
     }
   }

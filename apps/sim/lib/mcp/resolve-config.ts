@@ -10,8 +10,13 @@ import { omit } from '@sim/utils/object'
 import {
   type EnvironmentResolutionSnapshot,
   getEffectiveEnvironmentSnapshot,
+  toWorkspaceOnlySnapshot,
 } from '@/lib/environment/utils'
-import { McpMissingEnvVarsError, type McpServerConfig } from '@/lib/mcp/types'
+import {
+  type McpCredentialIdentity,
+  McpMissingEnvVarsError,
+  type McpServerConfig,
+} from '@/lib/mcp/types'
 import { recordSecretUsage } from '@/lib/secrets/usage/record'
 import { createEnvVarPattern, resolveEnvVarReferences } from '@/executor/utils/reference-validation'
 import {
@@ -29,19 +34,27 @@ export interface ResolveMcpConfigOptions {
   onResolvedSecretTraceProvenance?: (provenance: ResolvedSecretTraceProvenanceV1) => void
 }
 
+async function loadMcpEnvironment(
+  { userId, workspaceSecretsOnly }: McpCredentialIdentity,
+  workspaceId: string | undefined
+): Promise<EnvironmentResolutionSnapshot> {
+  const snapshot = await getEffectiveEnvironmentSnapshot(userId, workspaceId)
+  return workspaceSecretsOnly ? toWorkspaceOnlySnapshot(snapshot) : snapshot
+}
+
 /**
  * Resolve environment variables in MCP server config (url, headers).
  * Shared utility used by both MCP service and test-connection endpoint.
  *
  * @param config - MCP server config with potential {{ENV_VAR}} patterns
- * @param userId - User ID to fetch environment variables for
+ * @param identity - Whose environment variables to use, and whether their personal ones count
  * @param workspaceId - Workspace ID for workspace-specific env vars
  * @param options - Resolution options (strict mode throws on missing vars)
  * @returns Resolved config with env vars replaced
  */
 export async function resolveMcpConfigEnvVars(
   config: McpServerConfig,
-  userId: string,
+  identity: McpCredentialIdentity,
   workspaceId?: string,
   options: ResolveMcpConfigOptions = {}
 ): Promise<{
@@ -49,13 +62,14 @@ export async function resolveMcpConfigEnvVars(
   missingVars: string[]
   resolvedSecretTraceProvenance: ResolvedSecretTraceProvenanceV1
 }> {
+  const { userId, workspaceSecretsOnly } = identity
   const { strict = true } = options
   const allMissingVars: string[] = []
   const scope = { userId, ...(workspaceId ? { workspaceId } : {}) }
 
   let env: EnvironmentResolutionSnapshot
   try {
-    env = await getEffectiveEnvironmentSnapshot(userId, workspaceId)
+    env = await loadMcpEnvironment(identity, workspaceId)
   } catch (error) {
     logger.error('Failed to fetch environment variables for MCP config:', error)
     const resolvedSecretTraceRegistry = createIncompleteResolvedSecretTraceRegistry(scope)
@@ -120,7 +134,7 @@ export async function resolveMcpConfigEnvVars(
   if (allMissingVars.length > 0) {
     const uniqueMissing = Array.from(new Set(allMissingVars))
 
-    if (strict) throw new McpMissingEnvVarsError(uniqueMissing)
+    if (strict) throw new McpMissingEnvVarsError(uniqueMissing, { workspaceSecretsOnly })
     uniqueMissing.forEach((envKey) => {
       logger.warn(`Environment variable "${envKey}" not found in MCP config`)
     })
@@ -147,20 +161,20 @@ export async function resolveMcpConfigEnvVars(
 }
 
 /**
- * The variables `config` references (url, headers) that `userId` has no value for in this
+ * The variables `config` references (url, headers) that `identity` has no value for in this
  * workspace. Read-only: it records no secret usage, so it can check whether a requester can
  * authenticate to a server before anything connects.
  */
 export async function findMissingMcpConfigEnvVars(
   config: McpServerConfig,
-  userId: string,
+  identity: McpCredentialIdentity,
   workspaceId?: string
 ): Promise<string[]> {
   const values = [config.url, ...Object.values(config.headers ?? {})].filter(
     (value): value is string => typeof value === 'string'
   )
   if (!values.some((value) => createEnvVarPattern().test(value))) return []
-  const env = await getEffectiveEnvironmentSnapshot(userId, workspaceId)
+  const env = await loadMcpEnvironment(identity, workspaceId)
   const merged = { ...env.personalDecrypted, ...env.workspaceDecrypted }
   /**
    * A value that failed to decrypt arrives as '' and is named in `decryptionFailures`; an

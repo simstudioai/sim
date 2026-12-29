@@ -160,10 +160,7 @@ export function categorizeMcpServerError(
     return { message: 'Server URL is not allowed by egress policy', status: 403 }
   }
   if (error instanceof McpMissingEnvVarsError) {
-    return {
-      message: 'Server configuration references environment variables that are not set',
-      status: 400,
-    }
+    return { message: error.message, status: 400 }
   }
   if (error instanceof McpOauthTimeoutError) {
     return { message: 'Authorization server timed out', status: 504 }

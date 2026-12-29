@@ -386,7 +386,12 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
       // forceRefresh: skip any stale cache from before re-auth.
       await timedStep('discoverServerTools', 60_000, () =>
         withResourceOutboundScope({ workspaceId: serverWorkspaceId }, () =>
-          mcpService.discoverServerTools(session.user.id, server.id, serverWorkspaceId, 'force')
+          mcpService.discoverServerTools(
+            { userId: session.user.id, workspaceSecretsOnly: false },
+            server.id,
+            serverWorkspaceId,
+            'force'
+          )
         )
       )
     } catch (e) {

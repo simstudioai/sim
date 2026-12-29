@@ -28,6 +28,20 @@ function emptyPersonalAndWorkspaceEnv(): {
   }
 }
 
+/** The real filter: pure, so a mocked snapshot still loses its personal slice where the app drops it. */
+function toWorkspaceOnlySnapshot(snapshot: ReturnType<typeof emptyPersonalAndWorkspaceEnv>) {
+  return {
+    ...snapshot,
+    personalEncrypted: {},
+    personalDecrypted: {},
+    personalOwners: {},
+    conflicts: [],
+    decryptionFailures: (snapshot.decryptionFailures ?? []).filter(
+      (key) => key in (snapshot.workspaceEncrypted ?? {})
+    ),
+  }
+}
+
 /**
  * Controllable mock functions for `@/lib/environment/utils`. Defaults model a
  * user/workspace with no environment variables. Override per-test and restore
@@ -53,17 +67,7 @@ async function delegateExecutionEnvironment(
 ) {
   const resolve = environmentUtilsMockFns.mockGetPersonalAndWorkspaceEnv
   if (personalUserId === undefined) {
-    const workspaceOnly = await resolve(workspaceUserId, workspaceId)
-    return {
-      ...workspaceOnly,
-      personalEncrypted: {},
-      personalDecrypted: {},
-      personalOwners: {},
-      conflicts: [],
-      decryptionFailures: (workspaceOnly.decryptionFailures ?? []).filter(
-        (k: string) => k in (workspaceOnly.workspaceEncrypted ?? {})
-      ),
-    }
+    return toWorkspaceOnlySnapshot(await resolve(workspaceUserId, workspaceId))
   }
 
   if (!workspaceId || workspaceUserId === personalUserId) {
@@ -153,6 +157,7 @@ export const environmentUtilsMock = {
   getPersonalAndWorkspaceEnv: environmentUtilsMockFns.mockGetPersonalAndWorkspaceEnv,
   getExecutionEnvironment: environmentUtilsMockFns.mockGetExecutionEnvironment,
   getEffectiveEnvironmentSnapshot: environmentUtilsMockFns.mockGetEffectiveEnvironmentSnapshot,
+  toWorkspaceOnlySnapshot,
   getWorkspaceEnvironmentVariableNames:
     environmentUtilsMockFns.mockGetWorkspaceEnvironmentVariableNames,
   resolveEffectiveEnvironmentVariables:
