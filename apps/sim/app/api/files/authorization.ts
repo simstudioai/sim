@@ -6,7 +6,7 @@ import { and, eq, isNotNull, isNull, or } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { mayReadPersonalFiles } from '@/lib/internal/tool-operations/personal-files.server'
+import { toolFileReadBounds } from '@/lib/internal/tool-operations/personal-files.server'
 import {
   createUserKnowledgeAccessProvider,
   WORKSPACE_ACCESS_SCOPE,
@@ -850,7 +850,7 @@ async function verifyRegularFileAccess(
  * access and, for a workspace-owned file, the file belongs to the run's workspace. An unattended
  * run's user is the workspace's billed account, whose grants can reach other workspaces, so every
  * caller must state the workspace, and a read with none gets no workspace grant. The user's
- * personal files pass only when the call runs for them ({@link mayReadPersonalFiles}). Returns a
+ * personal files pass only when the call runs for them ({@link toolFileReadBounds}). Returns a
  * 404 `NextResponse` on any failure so callers can `return` it immediately; returns `null` when
  * access is granted.
  */
@@ -865,10 +865,13 @@ export async function assertToolFileAccess(
     return NextResponse.json({ success: false, error: 'File not found' }, { status: 404 })
   }
   const { userId, workspaceId } = reader
-  const hasAccess = await verifyFileAccess(key, userId, undefined, undefined, {
-    workspaceId: workspaceId ?? null,
-    personalFiles: mayReadPersonalFiles(userId),
-  })
+  const hasAccess = await verifyFileAccess(
+    key,
+    userId,
+    undefined,
+    undefined,
+    toolFileReadBounds(reader)
+  )
   if (!hasAccess) {
     routeLogger.warn('File access denied for user', { requestId, userId, workspaceId, key })
     return NextResponse.json({ success: false, error: 'File not found' }, { status: 404 })

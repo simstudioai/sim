@@ -7,13 +7,17 @@ import { db } from '@sim/db'
 import { member, organization, permissions, user, workspace, workspaceFiles } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createLogger } from '@sim/logger'
+import { createExecutionContext } from '@sim/testing/factories/execution.factory'
 import { setUploadDirServer, uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
-const { providerFetch } = vi.hoisted(() => ({ providerFetch: vi.fn() }))
+const { providerFetch } = vi.hoisted(() => {
+  process.env.COPILOT_API_KEY ??= 'fixture-copilot-key'
+  return { providerFetch: vi.fn() }
+})
 vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 vi.mock('@/lib/core/network/outbound-fetch.server', () => ({ outboundFetch: providerFetch }))
 
@@ -25,7 +29,10 @@ import { uploadCopilotFile } from '@/lib/uploads/contexts/copilot'
 import { uploadExecutionFile } from '@/lib/uploads/contexts/execution'
 import { resolveFileInputToUrl, resolveInternalFileUrl } from '@/lib/uploads/utils/file.server'
 import { assertToolFileAccess, verifyFileAccess } from '@/app/api/files/authorization'
+import { MothershipBlockHandler } from '@/executor/handlers/mothership/handler'
+import type { ExecutionContext } from '@/executor/types'
 import { FileToolProcessor } from '@/executor/utils/file-tool-processor'
+import type { SerializedBlock } from '@/serializer/types'
 import type { ToolDefinition } from '@/tools/types'
 
 /**
@@ -235,6 +242,45 @@ async function sendWithTool(file: StoredFile, context: InternalToolOperationCont
   }
 }
 
+/** Runs an Assistant block with `file` attached; returns the attachments its request carried. */
+async function attachToAssistantBlock(file: StoredFile, principal: WorkflowExecutionPrincipal) {
+  const request = vi.fn(async (_url: string, _init: RequestInit) =>
+    Response.json({ content: 'done', toolCalls: [] })
+  )
+  vi.stubGlobal('fetch', request)
+  const context: ExecutionContext = {
+    ...createExecutionContext({ workflowId: runWorkflowId, executionId: generateId() }),
+    userId: ownerId,
+    workspaceId: runWorkspaceId,
+    principal,
+  }
+  context.executorDelegationOrigin = { workflowId: runWorkflowId, principal }
+  context.metadata.billingAttribution = {
+    actorUserId: ownerId,
+    workspaceId: runWorkspaceId,
+    organizationId,
+    billedAccountUserId: ownerId,
+    billingEntity: { type: 'organization', id: organizationId },
+    billingPeriod: { start: '2026-07-01T00:00:00.000Z', end: '2026-08-01T00:00:00.000Z' },
+    payerSubscription: null,
+  }
+  const block: SerializedBlock = {
+    id: 'assistant',
+    metadata: { id: 'mothership', name: 'Assistant' },
+    position: { x: 0, y: 0 },
+    config: { tool: 'mothership', params: {} },
+    inputs: {},
+    outputs: {},
+    enabled: true,
+  }
+  try {
+    await new MothershipBlockHandler().execute(context, block, { prompt: 'Read it', files: [file] })
+    return JSON.parse(String(request.mock.calls[0]?.[1].body)).fileAttachments
+  } finally {
+    vi.unstubAllGlobals()
+  }
+}
+
 it('keeps a stand-in user personal files out of the run', async () => {
   const personal = await uploadCopilotFile({
     buffer: Buffer.from(personalBytes),
@@ -264,6 +310,14 @@ it('keeps a stand-in user personal files out of the run', async () => {
       })
     await expect(read(schedule)).rejects.toThrow('File is not available in this execution.')
     await expect(read(ownerSession)).resolves.toBeUndefined()
+  })
+  await check('an unattended Assistant block cannot attach it, and the owner can', async () => {
+    await expect(attachToAssistantBlock(personal, schedule)).rejects.toThrow(
+      'File is not available in this execution.'
+    )
+    expect(JSON.stringify(await attachToAssistantBlock(personal, ownerSession))).toContain(
+      Buffer.from(personalBytes).toString('base64')
+    )
   })
   await check('an unattended run cannot mint a link to it, and the owner can', async () => {
     const reader = { userId: ownerId, workspaceId: runWorkspaceId }
@@ -322,6 +376,7 @@ it('binds a file URL a tool returns to the run', async () => {
     name: 'Fixture',
     description: 'Returns a file by URL',
     version: '1.0.0',
+    effect: 'read',
     params: {},
     outputs: { file: { type: 'file', description: 'File' } },
   }

@@ -8,12 +8,10 @@ import {
   type InternalToolFile,
 } from '@/lib/internal/tool-operations/file-result'
 import { storeInternalToolFileResult } from '@/lib/internal/tool-operations/file-result.server'
-import { withPersonalFileOwner } from '@/lib/internal/tool-operations/personal-files.server'
+import { isToolCallOfUser } from '@/lib/internal/tool-operations/personal-files.server'
 import type { InternalToolOperationContext } from '@/lib/internal/tool-operations/types'
-import { extractStorageKey, isInternalFileUrl } from '@/lib/uploads/utils/file'
 import { downloadFileFromUrl } from '@/lib/uploads/utils/file.server'
 import { MAX_FILE_SIZE } from '@/lib/uploads/utils/validation'
-import { assertToolFileAccess } from '@/app/api/files/authorization'
 import type { UserFile } from '@/executor/types'
 import type { ToolDefinition } from '@/tools/types'
 
@@ -35,29 +33,6 @@ function assertFileSize(size: number, name: string, remainingBytes: number): voi
   if (size > remainingBytes) {
     throw new Error(`File '${name}' exceeds the maximum allowed size of ${remainingBytes} bytes`)
   }
-}
-
-/**
- * A tool can return the URL of any stored file, and the download authorizes only the run's user,
- * so the run itself must be allowed the file, as it is for a file a tool takes as input.
- */
-async function assertRunMayReadFileUrl(
-  url: string,
-  name: string,
-  context: InternalToolOperationContext
-): Promise<void> {
-  const { userId, workspaceId } = context
-  const denied =
-    !userId ||
-    (await withPersonalFileOwner(context, () =>
-      assertToolFileAccess(
-        extractStorageKey(url),
-        { userId, workspaceId },
-        context.executionId ?? 'tool-output',
-        logger
-      )
-    ))
-  if (denied) throw new Error(`Access denied: file '${name}' is not available to this run`)
 }
 
 /** Replaces aliases by identity, preserving message-to-file associations without inline bytes. */
@@ -223,10 +198,12 @@ export class FileToolProcessor {
     }
 
     if ((!buffer || buffer.length === 0) && typeof file.url === 'string' && file.url) {
-      if (isInternalFileUrl(file.url)) await assertRunMayReadFileUrl(file.url, name, context)
+      // A tool can return the URL of any stored file, so the run itself must be allowed it.
       buffer = await downloadFileFromUrl(file.url, {
         maxBytes: remainingBytes,
         userId: context.userId,
+        workspaceId: context.workspaceId ?? null,
+        personalFiles: isToolCallOfUser(context),
         ...(signal ? { signal } : {}),
       })
     }

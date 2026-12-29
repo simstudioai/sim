@@ -13,6 +13,7 @@ import { setValueAtPath } from '@/lib/workflows/search-replace/value-walker'
 import { parseStoredToolInputValue } from '@/lib/workflows/tool-input/types'
 import { getBlock } from '@/blocks/registry'
 import type { SubBlockConfig } from '@/blocks/types'
+import { isUuid } from '@/executor/constants'
 import type { BlockState, SubBlockState, WorkflowState } from '@/stores/workflows/workflow/types'
 
 /**
@@ -217,12 +218,34 @@ function filePickerParamIds(
   return ids
 }
 
-/** Whether a value names a file stored in Sim; a block reference, variable or outside URL does not. */
+/** Whether a sub-block takes the file a file picker fills, as the picker or its text twin. */
+function isFileField(
+  config: CredentialSanitizationConfig,
+  fileParamIds: ReadonlySet<string>
+): boolean {
+  return config.canonicalParamId != null && fileParamIds.has(config.canonicalParamId)
+}
+
+/** Whether a path segment starts with an id or timestamp Sim generated, as every storage key has. */
+function isGeneratedKeySegment(segment: string): boolean {
+  return isUuid(segment.slice(0, 36)) || /^\d{13}-/.test(segment)
+}
+
+/**
+ * Whether a file field's value names a file stored in Sim, by URL, storage key or file id. A block
+ * reference, variable, outside URL or workspace file path (such as `logs/daily.md`) does not.
+ */
 function namesStoredFile(value: unknown): boolean {
   const text = typeof value === 'string' ? value : (JSON.stringify(value) ?? '')
   return text
     .split(/["',\s[\]{}]+/)
-    .some((token) => isInternalFileUrl(token) || tryInferContextFromKey(token) !== null)
+    .some(
+      (token) =>
+        isInternalFileUrl(token) ||
+        token.startsWith('wf_') ||
+        isUuid(token) ||
+        (tryInferContextFromKey(token) !== null && token.split('/').some(isGeneratedKeySegment))
+    )
 }
 
 /** Whether a sub-block config names a credential, which no export option preserves. */
@@ -337,8 +360,7 @@ function sanitizeConfiguredSubBlockValue(
   }
   if (
     !options.preserveWorkspaceBindings &&
-    config.canonicalParamId != null &&
-    fileParamIds.has(config.canonicalParamId) &&
+    isFileField(config, fileParamIds) &&
     namesStoredFile(value)
   ) {
     return null
@@ -475,9 +497,7 @@ export function collectStrippedWorkspaceBindings(
     const fileParamIds = filePickerParamIds(blockConfig.subBlocks)
     const groups = new Map<string, { present: boolean; hasValue: boolean; required: boolean }>()
     for (const config of blockConfig.subBlocks ?? []) {
-      const isFileField =
-        config.canonicalParamId != null && fileParamIds.has(config.canonicalParamId)
-      if (!isFileField && !isWorkspaceBindingConfig(config)) continue
+      if (!isWorkspaceBindingConfig(config) && !isFileField(config, fileParamIds)) continue
       if (isCredentialBindingConfig(config)) continue
       const key = config.canonicalParamId ?? config.id
       const group = groups.get(key) ?? { present: false, hasValue: false, required: false }

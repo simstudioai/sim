@@ -1,4 +1,4 @@
-import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
+import type { Principal } from '@sim/auth/principal'
 import { createLogger, type Logger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -19,6 +19,7 @@ import {
   MAX_INLINE_MATERIALIZATION_BYTES,
 } from '@/lib/execution/payloads/limits'
 import { ExecutionResourceLimitError } from '@/lib/execution/resource-errors'
+import { isRunOfUser } from '@/lib/internal/tool-operations/personal-files.server'
 import { createKnowledgeAccessProvider } from '@/lib/knowledge/access/scope'
 import type { StorageContext } from '@/lib/uploads'
 import type { WorkspaceFileSecretProvenanceIdentity } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
@@ -55,6 +56,8 @@ export interface ExecutionMaterializationContext {
   fileKeys?: string[]
   allowLargeValueWorkflowScope?: boolean
   userId?: string
+  /** Whether `userId`'s personal files count. By default, only when `principal` is that user. */
+  personalFiles?: boolean
   requestId?: string
   logger?: Logger
 }
@@ -382,8 +385,7 @@ export async function assertUserFileContentAccess(
   const hasAccess = await verifyFileAccess(file.key, options.userId, undefined, context, {
     knowledgeAccess,
     workspaceId: options.workspaceId,
-    personalFiles:
-      !options.principal || resolvePrincipalSubjectUserId(options.principal) === options.userId,
+    personalFiles: options.personalFiles ?? isRunOfUser(options.principal, options.userId),
   })
   if (!hasAccess) {
     throw new Error('File is not available in this execution.')

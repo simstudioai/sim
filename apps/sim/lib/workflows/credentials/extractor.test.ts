@@ -412,6 +412,8 @@ describe('a file picker and its text twin', () => {
     ['a legacy unprefixed serve URL', '/api/files/serve/1700000000000-report.pdf?context=general'],
     ['a file object as text', JSON.stringify([{ name: 'report.pdf', key: STORED_KEY }])],
     ['a file object', [{ name: 'report.pdf', key: STORED_KEY }]],
+    ['a workspace file id', 'wf_V1StGXR8z5jdHi6BmyT91'],
+    ['a list of file ids', '["3f1c1f0e-6b1a-4c1e-9d2b-0a1b2c3d4e5f"]'],
   ])('clears %s from the text field', (_label, value) => {
     expect(exported({ attachments: value })).toEqual({ attachments: null })
   })
@@ -421,6 +423,8 @@ describe('a file picker and its text twin', () => {
     '<start.files[0]>',
     '{{REPORT_URL}}',
     'https://example.com/workspace/report.pdf',
+    'logs/daily.md',
+    'workspace/2026 plan/notes.md',
     '',
   ])('keeps %j, which names no stored file', (value) => {
     expect(exported({ attachments: value })).toEqual({ attachments: value })

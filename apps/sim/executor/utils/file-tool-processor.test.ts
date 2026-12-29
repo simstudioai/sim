@@ -92,10 +92,13 @@ describe('FileToolProcessor', () => {
       executionContext
     )
 
-    expect(mockDownloadFileFromUrl).toHaveBeenCalledWith('https://example.com/avatar', {
-      maxBytes: MAX_FILE_SIZE,
-      userId: 'user-1',
-    })
+    expect(mockDownloadFileFromUrl).toHaveBeenCalledWith(
+      'https://example.com/avatar',
+      expect.objectContaining({
+        maxBytes: MAX_FILE_SIZE,
+        userId: 'user-1',
+      })
+    )
     expect(mockUploadExecutionFile).toHaveBeenCalledWith(
       expect.objectContaining({ executionId: 'execution-1' }),
       png,
@@ -342,11 +345,14 @@ describe('copilot tool execution context', () => {
           controller.signal
         )
       ).rejects.toThrow('Download cancelled')
-      expect(mockDownloadFileFromUrl).toHaveBeenCalledWith('https://example.com/file', {
-        userId: 'actor-1',
-        maxBytes: MAX_FILE_SIZE - 3,
-        signal: controller.signal,
-      })
+      expect(mockDownloadFileFromUrl).toHaveBeenCalledWith(
+        'https://example.com/file',
+        expect.objectContaining({
+          userId: 'actor-1',
+          maxBytes: MAX_FILE_SIZE - 3,
+          signal: controller.signal,
+        })
+      )
       expect(mocks.uploadCopilot).not.toHaveBeenCalled()
     })
 
