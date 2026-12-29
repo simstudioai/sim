@@ -2570,7 +2570,7 @@ try {
           const expectDraftHeld = async () => {
             await input().press('Enter')
             await expect(
-              frame().getByText('Connecting to Sim', { exact: true }).first()
+              frame().getByText('Still connecting to Sim, try again in a moment', { exact: true }).first()
             ).toBeVisible()
             await expect(input()).toHaveValue(draft)
             assert.equal(received.length, 1)
