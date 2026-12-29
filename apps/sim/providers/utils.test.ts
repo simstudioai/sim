@@ -2634,6 +2634,39 @@ describe('prepareToolExecution tool-call record', () => {
     expect(toolParams.body).toBe('{"password":"[REDACTED]","limit":10}')
   })
 
+  it.each([
+    [
+      'strings',
+      '{"token":"first-dup-record-canary","token":"second-dup-record-canary","limit":10}',
+    ],
+    ['numbers', '{"password":918273,"password":564738,"limit":10}'],
+    [
+      'an object before a number',
+      '{"auth":{"token":"first-dup-record-canary"},"auth":7,"limit":10}',
+    ],
+    [
+      'a value already masked last',
+      '{"token":"first-dup-record-canary","token":"[REDACTED]","limit":10}',
+    ],
+  ])('masks every copy of a credential key a JSON-string argument repeats (%s)', (_case, body) => {
+    const { toolParams } = prepareToolExecution(
+      { id: 'http_request', params: {}, parameters: emptySchema },
+      { body },
+      {},
+      'call-json-duplicate-key'
+    )
+
+    const recorded = JSON.stringify(toolParams)
+    for (const secret of [
+      'first-dup-record-canary',
+      'second-dup-record-canary',
+      '918273',
+      '564738',
+    ])
+      expect(recorded).not.toContain(secret)
+    expect(recorded).toContain('limit')
+  })
+
   it('masks credentials inside a JSON-string argument, and their values elsewhere', () => {
     const { toolParams } = prepareToolExecution(
       { id: 'http_request', params: {}, parameters: emptySchema },
