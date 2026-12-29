@@ -300,8 +300,17 @@ function GrantForm({
       return 'Needs a workspace grant'
     return null
   }
-  const misplacedReasons = [
-    ...new Set(draft.items.map(misplacedReason).filter((reason) => reason !== null)),
+  /**
+   * Why Save refuses an item. An item the grant already holds stays when its workspaces come to
+   * withhold it, so the grant can still be renamed or ended.
+   */
+  const refusedReason = (key: string) =>
+    misplacedReason(key) ??
+    (stateOf(key) === 'unavailable' && !baseline.items.includes(key)
+      ? STATE_NOTES.unavailable
+      : null)
+  const refusedReasons = [
+    ...new Set(draft.items.map(refusedReason).filter((reason) => reason !== null)),
   ]
   /** Why choosing an item for this grant would give nothing; null when it gives it. */
   const blockedReason = (key: string) => misplacedReason(key) ?? STATE_NOTES[stateOf(key)]
@@ -335,9 +344,10 @@ function GrantForm({
     ],
     [!everywhere && draft.workspaces.length === 0, 'Choose at least one workspace.'],
     [
-      misplacedReasons.length > 0,
-      `Some items can't be on this grant: ${misplacedReasons.join(', ')}.`,
+      forWorkspaces && !groups.data && draft.items.some((key) => !baseline.items.includes(key)),
+      "Permission groups haven't loaded yet.",
     ],
+    [refusedReasons.length > 0, `Some items can't be on this grant: ${refusedReasons.join(', ')}.`],
     [endsAtPast, 'Pick today or a later date.'],
   ]
   const blocker = blockers.find(([blocked]) => blocked)?.[1] ?? null

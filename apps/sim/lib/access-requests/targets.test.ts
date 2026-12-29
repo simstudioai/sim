@@ -51,6 +51,23 @@ describe('access request targets', () => {
     expect(delta.changes).toEqual([])
   })
 
+  it('treats an item withheld under a retired id or another case as unavailable, as grants do', () => {
+    const config = {
+      ...DEFAULT_PERMISSION_GROUP_CONFIG,
+      allowedIntegrations: [],
+      deniedModels: ['gpt-example'],
+      deniedAccessRequests: ['integration:slack', 'model:GPT-EXAMPLE'],
+    }
+    const targets: [AccessRequestTarget, string][] = [
+      [{ kind: 'integration', id: 'slack_v2' }, 'unavailable'],
+      [{ kind: 'tool', id: 'slack_send_message_v2' }, 'unavailable'],
+      [{ kind: 'model', id: 'gpt-example' }, 'unavailable'],
+      [{ kind: 'integration', id: 'github' }, 'requestable'],
+    ]
+    for (const [target, state] of targets)
+      expect(getPermissionGroupAccessState(target, config, catalog)).toBe(state)
+  })
+
   it('allows a single member of an empty allowlist without lifting the whole allowlist', () => {
     const delta = buildAccessRequestPolicyDelta(
       { kind: 'integration', id: 'slack_v2' },

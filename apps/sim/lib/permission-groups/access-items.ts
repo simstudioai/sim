@@ -74,7 +74,7 @@ function toAccessItem(kind: string, id: string): AccessItem | null {
  * Whether two items are the same setting: the same kind, and the same id in the vocabulary the
  * gates compare (integrations by canonical block type, models without regard to case).
  */
-function isSameAccessItem(left: AccessItem, right: AccessItem): boolean {
+export function isSameAccessItem(left: AccessItem, right: AccessItem): boolean {
   if (left.kind !== right.kind) return false
   if (left.kind === 'feature' || right.kind === 'feature')
     return left.kind === 'feature' && right.kind === 'feature' && left.configKey === right.configKey

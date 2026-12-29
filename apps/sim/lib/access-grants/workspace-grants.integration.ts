@@ -92,8 +92,11 @@ function create(input: Partial<CreateAccessGrantInput> & { items: string[] }) {
 }
 const workspaceGrant = (items: string[], input: Partial<CreateAccessGrantInput> = {}) =>
   create({ items, audience: 'workspaces', workspaceIds: [workspaceId], ...input })
-const peopleGrant = (items: string[], userId: string) =>
-  create({ items, appliesEverywhere: true, members: [{ userId, endsAt: null }] })
+const peopleGrant = (
+  items: string[],
+  userId: string,
+  where: Partial<CreateAccessGrantInput> = { appliesEverywhere: true }
+) => create({ items, members: [{ userId, endsAt: null }], ...where })
 const update = (grantId: string, changes: AccessGrantChanges) =>
   updateAccessGrant.execute({ principal: admin, input: { organizationId, grantId, changes } })
 
@@ -254,6 +257,8 @@ describe('workspace grants', () => {
     const every = (outcome: unknown) =>
       Object.fromEntries(Object.keys(runs).map((kind) => [kind, outcome]))
 
+    /** Limited to the runs' own workspace, so only the audience keeps it from them. */
+    await peopleGrant(['feature:disableMcpTools'], adminId, { workspaceIds: [workspaceId] })
     await peopleGrant(['feature:disableMcpTools'], adminId)
     expect(await outcomes()).toEqual(every(expect.stringContaining('MCP tools are not allowed')))
     await workspaceGrant(['feature:disableMcpTools'])

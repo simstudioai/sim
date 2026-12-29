@@ -4,6 +4,7 @@ import {
   accessItemKey,
   formatAccessKey,
   isAccessItemRestricted,
+  isWithheldFromRequests,
   liftAccessItem,
   normalizeAccessIntegrationId,
   parseAccessItemKey,
@@ -407,7 +408,7 @@ export function getAccessItemState(
   let state: PermissionGroupAccessState = 'allowed'
   for (const requirement of [item, ...getAccessGrantTargetParents(item, catalog)]) {
     if (!isAccessItemRestricted(requirement, config)) continue
-    if (config.deniedAccessRequests.includes(accessItemKey(requirement))) return 'unavailable'
+    if (isWithheldFromRequests(requirement, config)) return 'unavailable'
     state = 'requestable'
   }
   return state
