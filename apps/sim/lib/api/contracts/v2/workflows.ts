@@ -1843,7 +1843,7 @@ export const v2ExecuteWorkflowBodySchema = z
       .max(100)
       .optional()
       .describe(
-        'Select `<blockName>.<outputPath>` or `<childWorkflowId>.<blockName>.<outputPath>` using normalized block reference names. Child selectors cover every invocation. Synchronous results use selector strings verbatim as `blockOutputs` keys; streaming selections shape the envelope. Unknown block names or IDs return `400` with available blocks before execution. Anonymous callers of a public workflow can select only outputs of its Response block, or of the blocks that end the workflow when it has none; any other selector returns `400`. Unexecuted blocks and absent paths are omitted. Incompatible with `async`; select outputs from the finished run resource instead.'
+        'Select `<blockName>.<outputPath>` or `<childWorkflowId>.<blockName>.<outputPath>` using normalized block reference names. Child selectors cover every invocation. Synchronous results use selector strings verbatim as `blockOutputs` keys; streaming selections shape the envelope. For authenticated callers, unknown block names or IDs return `400` with available blocks before execution. Anonymous callers of a public workflow can select only outputs of its Response block, or of the blocks that end the workflow when it has none; any other selector returns a `400` that lists no blocks. Unexecuted blocks and absent paths are omitted. Incompatible with `async`; select outputs from the finished run resource instead.'
       ),
     includeThinking: z
       .boolean()

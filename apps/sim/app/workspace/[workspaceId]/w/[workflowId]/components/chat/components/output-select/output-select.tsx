@@ -20,7 +20,6 @@ import {
   type WorkflowOutputOption,
 } from '@/lib/workflows/streaming/nested-output-options'
 import { formatPublicOutputSelector } from '@/lib/workflows/streaming/output-selector'
-import { getReturnedBlockIds } from '@/lib/workflows/streaming/resolve-output-selectors'
 import { BlockTile } from '@/blocks/block-tile'
 import { DEFAULTS, normalizeName } from '@/executor/constants'
 import { useWorkflowStates } from '@/hooks/queries/workflows'
@@ -46,8 +45,8 @@ interface OutputSelectProps {
   placeholder?: string
   /** Offers one option per block of this type, selecting this output path */
   outputFilter?: { blockType: string; path: string }
-  /** Offers only the outputs an anonymous caller of a public workflow can select */
-  publicOnly?: boolean
+  /** Offers only these blocks' own outputs, leaving out child workflow blocks */
+  offeredBlockIds?: ReadonlySet<string>
   /** Whether to emit internal IDs, display labels, or public dot selectors */
   valueMode?: 'id' | 'label' | 'public'
   /** Alignment of the dropdown relative to the trigger */
@@ -134,7 +133,7 @@ function OutputSelectContent({
   disabled = false,
   placeholder = 'Select outputs',
   outputFilter,
-  publicOnly = false,
+  offeredBlockIds,
   valueMode = 'id',
   align = 'start',
   maxHeight = 200,
@@ -203,9 +202,10 @@ function OutputSelectContent({
     shouldUseBaseline,
   ])
 
+  const offersOwnBlocksOnly = offeredBlockIds !== undefined
   const firstLevelWorkflowIds = useMemo(
-    () => (publicOnly ? [] : collectReferencedWorkflowIds([rootState])),
-    [publicOnly, rootState]
+    () => (offersOwnBlocksOnly ? [] : collectReferencedWorkflowIds([rootState])),
+    [offersOwnBlocksOnly, rootState]
   )
   const firstLevelStates = useWorkflowStates(firstLevelWorkflowIds)
   const secondLevelWorkflowIds = collectReferencedWorkflowIds(firstLevelStates.values())
@@ -214,9 +214,6 @@ function OutputSelectContent({
   const thirdLevelStates = useWorkflowStates(thirdLevelWorkflowIds)
 
   const workflowStates = new Map([...firstLevelStates, ...secondLevelStates, ...thirdLevelStates])
-  const returnedBlockIds = publicOnly
-    ? getReturnedBlockIds(rootState.blocks, rootState.edges)
-    : undefined
   const allWorkflowOutputs = workflowId
     ? buildWorkflowOutputOptions({
         rootWorkflowId: workflowId,
@@ -227,8 +224,8 @@ function OutputSelectContent({
     : []
   const workflowOutputs = outputFilter
     ? selectBlockPathOptions(allWorkflowOutputs, outputFilter.blockType, outputFilter.path)
-    : returnedBlockIds
-      ? allWorkflowOutputs.filter((output) => returnedBlockIds.has(output.blockId))
+    : offeredBlockIds
+      ? allWorkflowOutputs.filter((output) => offeredBlockIds.has(output.blockId))
       : allWorkflowOutputs
   const outputMenu = buildWorkflowOutputMenu(workflowOutputs)
   const outputMenuRevision = JSON.stringify([
