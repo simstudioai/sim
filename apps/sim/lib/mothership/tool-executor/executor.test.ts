@@ -744,6 +744,31 @@ describe('organization direct tool targets', () => {
     )
     expect(registry.isComplete()).toBe(true)
   })
+  it('never makes the stand-in of a run with no caller its secret actor in the target', async () => {
+    getToolEntry.mockReturnValue(undefined)
+    const handler = vi.fn().mockResolvedValue({ success: true })
+    registerHandler('provider_operation', handler)
+    registerHandler('dashboards', handler)
+    const context = {
+      userId: 'stand-in',
+      workflowId: '',
+      organizationId: 'org',
+      chatId: 'chat',
+      requestMode: 'agent',
+      targetWorkspaceId: 'selected',
+      secretActorUserId: null,
+      userIsActing: false,
+    }
+
+    expect((await executeTool('provider_operation', {}, context)).success).toBe(false)
+    expect(targets.environment).not.toHaveBeenCalled()
+
+    await executeTool('dashboards', {}, context)
+    expect(handler).toHaveBeenCalledExactlyOnceWith(
+      {},
+      expect.objectContaining({ workspaceId: 'selected', secretActorUserId: null })
+    )
+  })
   it('keeps a workspace run’s cap when it names its own workspace as the target', async () => {
     const handler = vi.fn().mockResolvedValue({ success: true })
     registerHandler('provider_operation', handler)
