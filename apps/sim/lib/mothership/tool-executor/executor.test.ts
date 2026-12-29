@@ -405,7 +405,7 @@ describe('copilot tool executor fallback', () => {
   ])('keeps integration tools for %s', async (_case, authority) => {
     isKnownTool.mockReturnValue(false)
     isSimExecuted.mockReturnValue(false)
-    executeAppTool.mockResolvedValue({ success: true, output: {} })
+    executeAppTool.mockResolvedValueOnce({ success: true, output: {} })
 
     const result = await executeTool(
       'gmail_send_v2',

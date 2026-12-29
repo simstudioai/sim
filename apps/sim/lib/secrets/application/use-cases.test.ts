@@ -172,7 +172,7 @@ describe('secret application use cases', () => {
 
   it('lists names without visible values for a run with no caller', async () => {
     mocks.listCredentials.mockResolvedValue({ data: [visibleSecret], nextCursorKeys: null })
-    environmentUtilsMockFns.mockGetEffectiveEnvironmentSnapshot.mockResolvedValue({
+    environmentUtilsMockFns.mockGetEffectiveEnvironmentSnapshot.mockResolvedValueOnce({
       personalEncrypted: {},
       personalDecrypted: {},
       personalOwners: {},
@@ -199,12 +199,12 @@ describe('secret application use cases', () => {
       })
     }
 
-    expect((await list(true)).values).toEqual({
-      [visibleSecret.envKey]: 'https://staging.example.com',
-    })
     const withheld = await list(false)
     expect(withheld.secrets).toEqual([visibleSecret])
     expect(withheld.values).toEqual({})
+    expect((await list(true)).values).toEqual({
+      [visibleSecret.envKey]: 'https://staging.example.com',
+    })
   })
 
   it('withholds a visible value shared with a protected secret', async () => {
