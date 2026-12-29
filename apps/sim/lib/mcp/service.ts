@@ -502,7 +502,7 @@ class McpService {
       if (!row.tokens) {
         throw new McpOauthAuthorizationRequiredError(config.id, config.name)
       }
-      const preregistered = await loadPreregisteredClient(config.id)
+      const preregistered = await loadPreregisteredClient(config.id, serverUrl)
       return new SimMcpOauthProvider({ row, serverUrl, preregistered, preserveGrant })
     }
     const client = new McpClient({

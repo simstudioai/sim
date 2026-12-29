@@ -213,11 +213,19 @@ describe('saved OAuth client secret', () => {
     expect(await readServer()).toMatchObject({ url: URL_OTHER, secret: null })
   })
 
-  it('is not loaded for a sign-in that started at another URL', async () => {
+  it('is not loaded for a connection to another URL', async () => {
     await seedServer()
 
     await expect(loadPreregisteredClient(serverId, URL_OTHER)).rejects.toThrow('URL changed')
     expect(await loadPreregisteredClient(serverId, URL_ENTERED)).toMatchObject({
+      clientSecret: 'saved-secret',
+    })
+  })
+
+  it('is loaded at the resolved form of a URL that holds an env reference', async () => {
+    await seedServer({ url: `${URL_ENTERED}?tenant={{TENANT}}` })
+
+    expect(await loadPreregisteredClient(serverId, `${URL_ENTERED}?tenant=acme`)).toMatchObject({
       clientSecret: 'saved-secret',
     })
   })
@@ -341,7 +349,7 @@ describe('Credential Group server', () => {
     const host = createServer((request, response) => {
       const { authorization, 'x-stored': stored, 'x-call': call } = request.headers
       received.push({ authorization, stored, call })
-      response.writeHead(500).end()
+      response.writeHead(500).end('refused by the fixture')
     })
     await new Promise<void>((resolve) => host.listen(0, '127.0.0.1', resolve))
     try {
@@ -372,7 +380,7 @@ describe('Credential Group server', () => {
           loadAuthProvider: async () => memberGrant,
           extraHeaders: { 'X-Call': 'sent' },
         })
-      ).rejects.toThrow()
+      ).rejects.toThrow('refused by the fixture')
 
       expect(received[0]).toEqual({
         authorization: 'Bearer member-token',

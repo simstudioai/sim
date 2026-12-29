@@ -167,7 +167,7 @@ export const GET = withRouteHandler(
         row.userId = userId
       }
       const preregistered = await timedStep('loadPreregisteredClient', DB_STEP_MS, () =>
-        loadPreregisteredClient(server.id)
+        loadPreregisteredClient(server.id, serverUrl)
       )
       const provider = new SimMcpOauthProvider({ row, serverUrl, preregistered })
 

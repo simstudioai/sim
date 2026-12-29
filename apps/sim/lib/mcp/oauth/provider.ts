@@ -36,6 +36,7 @@ import {
   saveState,
   saveTokens as saveTokensDb,
 } from '@/lib/mcp/oauth/storage'
+import { createEnvVarPattern } from '@/executor/utils/reference-validation'
 
 const logger = createLogger('SimMcpOauthProvider')
 
@@ -264,12 +265,14 @@ async function decryptClientSecret(serverId: string, encrypted: string): Promise
 }
 
 /**
- * The OAuth client registered for a server. A caller that read the server's URL earlier passes it
- * as `expectedUrl`, so a secret entered for a new URL since is never sent to the old one.
+ * The OAuth client registered for a server, for use at `serverUrl`: the URL the caller read
+ * earlier and is about to connect to. A server moved since then is refused, so a secret entered for
+ * its new URL is never sent to the old one. A stored URL holding env references cannot be compared
+ * with the resolved one a caller holds, so it is not checked.
  */
 export async function loadPreregisteredClient(
   serverId: string,
-  expectedUrl?: string
+  serverUrl: string
 ): Promise<PreregisteredClient | undefined> {
   const [row] = await db
     .select({
@@ -288,8 +291,8 @@ export async function loadPreregisteredClient(
     .where(eq(mcpServers.id, serverId))
     .limit(1)
   if (!row) return undefined
-  if (expectedUrl !== undefined && row.url !== expectedUrl)
-    throw new Error('The MCP server URL changed during sign-in')
+  if (row.url && row.url !== serverUrl && !createEnvVarPattern().test(row.url))
+    throw new Error('The MCP server URL changed; reload and try again')
   if (row.connectorId === 'zoom') {
     if (
       row.url !== MANAGED_MCP_CONNECTORS.zoom.url ||
