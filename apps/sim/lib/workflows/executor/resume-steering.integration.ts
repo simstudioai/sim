@@ -2,7 +2,8 @@
  * Resume steering end to end, against real PostgreSQL and the real executor: a deployed run that
  * pauses for approval, is resumed by someone, and then reaches an Organization Search block, which
  * acts as the person who started the run. A run another member resumed must refuse there, and keep
- * refusing after a later timer resume, which records no resumer of its own.
+ * refusing after a later timer resume, which records no resumer of its own. What the caller or the
+ * approver sends is data: it never sets what the run is billed.
  */
 import { db } from '@sim/db'
 import {
@@ -14,6 +15,7 @@ import {
   pausedExecutions,
   permissions,
   resumeQueue,
+  usageLog,
   user,
   workflow,
   workflowDeploymentVersion,
@@ -132,13 +134,13 @@ async function deployChain(blocks: ReturnType<typeof createBlock>[]): Promise<st
 }
 
 /** Starts the deployed workflow as its starter and waits for its pause to be published. */
-async function pausedRun(workflowId: string) {
+async function pausedRun(workflowId: string, input: Record<string, unknown> = {}) {
   const result = await executeWorkflowOperation.execute({
     principal: createSessionPrincipal({ userId: starterId, sessionId: generateId() }),
     input: {
       workflowId,
       requestId: generateId(),
-      input: {},
+      input,
       mode: 'sync',
       requestHeaders: new Headers(),
     },
@@ -169,10 +171,22 @@ async function pausedPoint(executionId: string, kind?: 'time') {
 }
 
 /** Approves the run as `userId`, through the same resume use case the API serves. */
-function approveAs(userId: string, workflowId: string, runId: string, contextId: string) {
+function approveAs(
+  userId: string,
+  workflowId: string,
+  runId: string,
+  contextId: string,
+  submission: Record<string, unknown> = {}
+) {
   return resumeWorkflowRun.execute({
     principal: createPersonalApiKeyPrincipal({ userId, keyId: generateId() }),
-    input: { workflowId, runId, contextId, resumeInput: { approved: true }, surface: 'v2' },
+    input: {
+      workflowId,
+      runId,
+      contextId,
+      resumeInput: { approved: true, ...submission },
+      surface: 'v2',
+    },
   })
 }
 
@@ -411,4 +425,31 @@ it('refuses a chat run resumed by hand, even by its own visitor', async () => {
     },
     { timeout: 20_000, interval: 250 }
   )
+})
+
+it('bills only the execution fee when the caller and the approver both send a cost', async () => {
+  const workflowId = await deployChain([
+    createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
+    approval(generateId()),
+  ])
+  const forged = { model: 'gpt-4o', cost: { input: 0, output: 5000, total: 5000 } }
+  const { executionId, contextId } = await pausedRun(workflowId, forged)
+  const resumed = await approveAs(starterId, workflowId, executionId, contextId, forged)
+  expect(resumed).toMatchObject({ kind: 'sync', success: true })
+
+  await vi.waitFor(
+    async () => {
+      const [log] = await db
+        .select({ status: workflowExecutionLogs.status })
+        .from(workflowExecutionLogs)
+        .where(eq(workflowExecutionLogs.executionId, executionId))
+      expect(log?.status).toBe('completed')
+    },
+    { timeout: 20_000, interval: 250 }
+  )
+  const billed = await db
+    .select({ category: usageLog.category, description: usageLog.description })
+    .from(usageLog)
+    .where(eq(usageLog.workflowId, workflowId))
+  expect(billed).toEqual([{ category: 'fixed', description: 'execution_fee' }])
 })

@@ -37,6 +37,7 @@ import {
   isHumanInTheLoopBlock,
   isSentinelBlockType,
   isWorkflowBlockType,
+  returnsOutsideData,
 } from '@/executor/constants'
 import type { DAGNode } from '@/executor/dag/builder'
 import { isChildWorkflowPauseError } from '@/executor/errors/child-pause'
@@ -1011,6 +1012,7 @@ export class BlockExecutor {
       parallelId,
       iterationIndex,
       ...(parentIterations?.length && { parentIterations }),
+      ...(returnsOutsideData(block) && { outputIsData: true }),
     }
   }
 

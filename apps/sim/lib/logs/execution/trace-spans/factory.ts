@@ -93,6 +93,7 @@ export function createSpanFromLog(log: BlockLog): TraceSpan | null {
   const validLog = log as ValidBlockLog
 
   const span = createBaseSpan(validLog)
+  if (validLog.outputIsData) return span
 
   if (!isConditionBlockType(validLog.blockType)) {
     enrichWithProviderMetadata(span, validLog)
@@ -116,7 +117,6 @@ export function createSpanFromLog(log: BlockLog): TraceSpan | null {
 function createBaseSpan(log: ValidBlockLog): TraceSpan {
   const spanId = `${log.blockId}-${new Date(log.startedAt).getTime()}`
   const output = extractDisplayOutput(log)
-  const childIds = extractChildWorkflowIds(log)
 
   return {
     id: spanId,
@@ -131,7 +131,7 @@ function createBaseSpan(log: ValidBlockLog): TraceSpan {
     executionOrder: log.executionOrder,
     input: log.input,
     output,
-    ...(childIds ?? {}),
+    ...extractChildWorkflowIds(log),
     ...(log.childExecution ? { childExecutionId: log.childExecution.executionId } : {}),
     ...(log.childTraceDisabled ? { childTraceDisabled: true } : {}),
     ...(log.errorHandled && { errorHandled: true }),
@@ -156,14 +156,9 @@ function extractDisplayOutput(log: ValidBlockLog): Record<string, unknown> {
   // ride a block's output to reach the live stream, and a producer whose block config does
   // not declare them hidden would otherwise persist another workspace's spans here, where
   // nothing downstream would ever strip them again.
-  const {
-    childWorkflowSnapshotId,
-    childWorkflowId,
-    childTraceSpans: _childTraceSpans,
-    ...rest
-  } = log.output ?? {}
+  const { childTraceSpans: _childTraceSpans, ...rest } = log.output ?? {}
   const display = isWorkflowBlockType(log.blockType)
-    ? omit(rest, ['childDeploymentVersionId'])
+    ? omit(rest, ['childWorkflowSnapshotId', 'childWorkflowId', 'childDeploymentVersionId'])
     : rest
   return log.error ? { ...display, error: log.error } : display
 }
@@ -174,23 +169,20 @@ type ChildWorkflowIds = Pick<
 >
 
 /**
- * Pulls child-workflow identifiers off the output so they can live on the span. The deployment
- * version is taken only from a workflow block, so no other block can claim one by returning the key.
+ * Pulls child-workflow identifiers off the output so they can live on the span. They are taken only
+ * from a workflow block, so no other block can claim a child run by returning the keys.
  */
-function extractChildWorkflowIds(log: ValidBlockLog): ChildWorkflowIds | undefined {
+function extractChildWorkflowIds(log: ValidBlockLog): ChildWorkflowIds {
   const output = log.output
-  if (!output) return undefined
-  const ids: ChildWorkflowIds = {}
+  if (!output || !isWorkflowBlockType(log.blockType)) return {}
+  const ids: ChildWorkflowIds = childDeploymentVersionOf(output)
   if (typeof output.childWorkflowSnapshotId === 'string') {
     ids.childWorkflowSnapshotId = output.childWorkflowSnapshotId
   }
   if (typeof output.childWorkflowId === 'string') {
     ids.childWorkflowId = output.childWorkflowId
   }
-  if (isWorkflowBlockType(log.blockType)) {
-    Object.assign(ids, childDeploymentVersionOf(output))
-  }
-  return Object.keys(ids).length > 0 ? ids : undefined
+  return ids
 }
 
 /** The deployment version a child workflow run reports, as a span field. */

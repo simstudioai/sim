@@ -157,6 +157,21 @@ describe('calculateCostSummary', () => {
     expect(result.models['claude-3'].total).toBe(0.03)
   })
 
+  test.each([-5000, Number.POSITIVE_INFINITY, '5000'])(
+    'a cost of %s cannot change what another span is billed',
+    (total) => {
+      const spans = [
+        { id: 'agent', model: 'gpt-4o', cost: { input: 1, output: 1, total: 2 } },
+        { id: 'forged', model: 'gpt-4o', cost: { input: total, output: 0, total } as never },
+      ]
+
+      const result = calculateCostSummary(spans, { baseExecutionCharge: 0 })
+
+      expect(result.totalCost).toBe(2)
+      expect(result.models['gpt-4o']).toMatchObject({ input: 1, output: 1, total: 2 })
+    }
+  )
+
   test('should handle prompt/completion token aliases', () => {
     const traceSpans = [
       {

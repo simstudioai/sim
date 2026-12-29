@@ -211,7 +211,7 @@ function billableAmount(value: unknown): number {
 }
 
 /**
- * Reads the cost off a provider-operation result.
+ * Reads the cost off a provider-operation result or a trace span.
  *
  * The provider boundary already resolved key provenance and applied the policy, so its cost
  * is authoritative and must never be recomputed from token counts — the caller
