@@ -2640,6 +2640,14 @@ describe('prepareToolExecution tool-call record', () => {
       '{"token":"first-dup-record-canary","token":"second-dup-record-canary","limit":10}',
     ],
     ['numbers', '{"password":918273,"password":564738,"limit":10}'],
+    [
+      'an object before a number',
+      '{"auth":{"token":"first-dup-record-canary"},"auth":7,"limit":10}',
+    ],
+    [
+      'a value already masked last',
+      '{"token":"first-dup-record-canary","token":"[REDACTED]","limit":10}',
+    ],
   ])('masks every copy of a credential key a JSON-string argument repeats (%s)', (_case, body) => {
     const { toolParams } = prepareToolExecution(
       { id: 'http_request', params: {}, parameters: emptySchema },
