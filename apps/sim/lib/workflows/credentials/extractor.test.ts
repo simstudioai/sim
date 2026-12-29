@@ -438,6 +438,33 @@ describe('a file picker and its text twin', () => {
     ).toEqual({ attachments: STORED_KEY })
   })
 
+  it('clears a stored file from an older block that pairs its fields by input method', () => {
+    vi.mocked(getBlock).mockReturnValue({
+      ...FILE_BLOCK,
+      subBlocks: [
+        { id: 'inputMethod', type: 'dropdown' },
+        {
+          id: 'filePath',
+          type: 'short-input',
+          condition: { field: 'inputMethod', value: 'url' },
+        },
+        {
+          id: 'fileUpload',
+          type: 'file-upload',
+          condition: { field: 'inputMethod', value: 'upload' },
+        },
+        { id: 'pages', type: 'short-input' },
+      ],
+    } as never)
+    const values = { inputMethod: 'url', pages: '0,1' }
+    expect(exported({ ...values, filePath: `/api/files/serve/${STORED_KEY}` })).toEqual({
+      ...values,
+      filePath: null,
+    })
+    const outside = { ...values, filePath: 'https://example.com/report.pdf' }
+    expect(exported(outside)).toEqual(outside)
+  })
+
   it('clears a stored file from the text field of a tool nested in an Agent', () => {
     searchReplaceIndexerMockFns.mockGetToolInputParamConfigs.mockReturnValueOnce([
       {

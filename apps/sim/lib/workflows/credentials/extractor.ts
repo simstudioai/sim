@@ -191,7 +191,7 @@ export interface WorkflowSanitizationOptions {
 
 type CredentialSanitizationConfig = Pick<
   SubBlockConfig,
-  'id' | 'type' | 'password' | 'canonicalParamId'
+  'id' | 'type' | 'password' | 'canonicalParamId' | 'condition'
 >
 
 function isEnvironmentVariableReference(value: unknown): value is string {
@@ -207,13 +207,25 @@ function isWorkspaceBindingConfig(config: CredentialSanitizationConfig): boolean
   )
 }
 
-/** The canonical params a file picker fills, whose text twin can name the same stored file. */
+/** Whether a sub-block is one side of the URL-or-upload switch older blocks pair their fields with. */
+function isInputMethodField({ condition }: CredentialSanitizationConfig): boolean {
+  return typeof condition === 'object' && condition.field === 'inputMethod'
+}
+
+/**
+ * The params a file picker fills, whose text twin can name the same stored file: the pair's
+ * canonical param, or the twin's own id in an older block that pairs them by `inputMethod`.
+ */
 function filePickerParamIds(
   configs: readonly CredentialSanitizationConfig[] | undefined
 ): ReadonlySet<string> {
   const ids = new Set<string>()
-  for (const { type, canonicalParamId } of configs ?? []) {
-    if (type === 'file-upload' && canonicalParamId) ids.add(canonicalParamId)
+  for (const picker of configs ?? []) {
+    if (picker.type !== 'file-upload') continue
+    if (picker.canonicalParamId) ids.add(picker.canonicalParamId)
+    else if (isInputMethodField(picker)) {
+      for (const twin of configs ?? []) if (isInputMethodField(twin)) ids.add(twin.id)
+    }
   }
   return ids
 }
@@ -223,7 +235,7 @@ function isFileField(
   config: CredentialSanitizationConfig,
   fileParamIds: ReadonlySet<string>
 ): boolean {
-  return config.canonicalParamId != null && fileParamIds.has(config.canonicalParamId)
+  return fileParamIds.has(config.canonicalParamId ?? config.id)
 }
 
 /** Whether a path segment starts with an id or timestamp Sim generated, as every storage key has. */
