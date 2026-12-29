@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Chip, ChipConfirmModal, ChipLink, toast } from '@sim/emcn'
+import { Chip, ChipLink, toast } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
@@ -20,6 +20,7 @@ import {
   liveSearchMcpConnector,
   liveSearchMemberAccountProvider,
 } from '@/lib/knowledge/live/source-catalog'
+import type { LiveSearchProviderId } from '@/lib/knowledge/search/live-provider-catalog'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AssistantAccountIntegrations } from '@/app/o/[organizationId]/integrations/assistant-account-integrations'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
@@ -44,6 +45,7 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { LiveSearchPolicyModal } from '@/ee/sim-search/components/integrations/live-search-policy-modal'
+import { RemoveSourceModal } from '@/ee/sim-search/components/integrations/remove-source-modal'
 import {
   useSearchIntegrations,
   useUpdateSearchIntegration,
@@ -62,7 +64,7 @@ export function LiveSearchSettings() {
   const router = useRouter()
   const [search, setSearch] = useSettingsSearch()
   const [editing, setEditing] = useState<SearchIntegrationApproval | null>(null)
-  const [removing, setRemoving] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<LiveSearchProviderId | null>(null)
   const [adding, setAdding] = useState(false)
   const [addingSecrets, setAddingSecrets] = useState(false)
   const [, setConnectedAccounts] = useQueryState(
@@ -300,29 +302,14 @@ export function LiveSearchSettings() {
           onClose={() => setAddingSecrets(false)}
         />
       )}
-      <ChipConfirmModal
-        open={removing !== null}
-        onOpenChange={(open) => {
-          if (!open && !update.isPending) setRemoving(null)
-        }}
-        title={`Remove ${removing ? LIVE_SEARCH_SOURCE_TYPES.find(([type]) => type === removing)?.[1].name : ''} source?`}
-        text='Members will no longer be able to search this source.'
-        confirm={{
-          label: 'Remove source',
-          variant: 'destructive',
-          pending: update.isPending,
-          onClick: () => {
-            if (!removing) return
-            update.mutate(
-              { organizationId: organization.id, connectorType: removing, approved: false },
-              {
-                onSuccess: () => setRemoving(null),
-                onError: (error) => toast.error(error.message),
-              }
-            )
-          },
-        }}
-      />
+      {removing && (
+        <RemoveSourceModal
+          key={removing}
+          organizationId={organization.id}
+          type={removing}
+          onClose={() => setRemoving(null)}
+        />
+      )}
       {adding && (
         <AddOrganizationSourceModal
           sources={availableToAdd}
