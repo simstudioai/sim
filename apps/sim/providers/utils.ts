@@ -63,6 +63,7 @@ import {
 } from '@/providers/tool-input-provenance'
 import { mapToolCallParams } from '@/providers/tool-params-error'
 import type { ModelPricing, ProviderId, ProviderToolConfig } from '@/providers/types'
+import { projectBoundFunctionParams } from '@/tools/function/bound-code'
 import { isNonEmpty, mergeToolParameters, stripModelBlockedParams } from '@/tools/merge-params'
 import { buildToolParamShapes, decodeToolParams, encodeToolParamValue } from '@/tools/param-shape'
 import type { WorkflowToolExecutionContext } from '@/tools/types'
@@ -1710,7 +1711,7 @@ export function prepareToolExecution(
     })
   }
 
-  return { toolParams, executionParams }
+  return { toolParams: projectBoundFunctionParams(toolParams), executionParams }
 }
 
 /**

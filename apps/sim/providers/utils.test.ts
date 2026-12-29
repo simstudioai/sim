@@ -23,6 +23,7 @@ import { getParamsForToolOperation } from '@/app/workspace/[workspaceId]/w/[work
 import { BitbucketBlock } from '@/blocks/blocks/bitbucket'
 import { CbInsightsV2Block } from '@/blocks/blocks/cbinsights'
 import { CheckrV2Block } from '@/blocks/blocks/checkr'
+import { FunctionBlock } from '@/blocks/blocks/function'
 import { GaugeBlock } from '@/blocks/blocks/gauge'
 import { GoogleSheetsBlock } from '@/blocks/blocks/google_sheets'
 import { GreenhouseV2Block } from '@/blocks/blocks/greenhouse'
@@ -67,6 +68,7 @@ import { bitbucketCreateBranchTool } from '@/tools/bitbucket/create_branch'
 import { cbinsightsSearchFirmographicsTool } from '@/tools/cbinsights/search_firmographics'
 import { checkrCreateReportTool } from '@/tools/checkr/create_report'
 import { checkrListCandidatesTool } from '@/tools/checkr/list_candidates'
+import { functionExecuteTool } from '@/tools/function/execute'
 import { gaugeGetQueryMetadataTool } from '@/tools/gauge/get_query_metadata'
 import { gaugeListAnswersTool } from '@/tools/gauge/list_answers'
 import { gaugeListCitationsTool } from '@/tools/gauge/list_citations'
@@ -121,6 +123,41 @@ import { trelloListListsTool } from '@/tools/trello/list_lists'
 import { trelloUpdateListTool } from '@/tools/trello/update_list'
 import { falaiVideoTool } from '@/tools/video/falai'
 import { runwayVideoTool } from '@/tools/video/runway'
+
+describe('a Function tool with bound code', () => {
+  const boundParams = {
+    code: 'return globalThis["__blockRef_0"]',
+    sourceCode: 'return "hi"',
+    contextVariables: { __blockRef_0: 'hi' },
+  }
+
+  async function prepare(params: Record<string, unknown>, modelArgs: Record<string, unknown>) {
+    const providerTool = await transformBlockTool(
+      { type: 'function', params },
+      { getAllBlocks: () => [FunctionBlock], getTool: () => functionExecuteTool }
+    )
+    if (!providerTool) throw new Error('Function tool was not created')
+    return prepareToolExecution(providerTool, modelArgs, {}, undefined)
+  }
+
+  it('runs the bindings but reports only the readable code', async () => {
+    const { toolParams, executionParams } = await prepare(boundParams, {})
+
+    expect(executionParams).toMatchObject(boundParams)
+    expect(toolParams).toEqual({ code: 'return "hi"' })
+  })
+
+  it('drops bindings and display code the model supplies', async () => {
+    const { executionParams } = await prepare(
+      { code: '' },
+      { code: 'return 1', contextVariables: { fetch: 'x' }, sourceCode: 'return 2' }
+    )
+
+    expect(executionParams).toEqual(expect.objectContaining({ code: 'return 1' }))
+    expect(executionParams).not.toHaveProperty('contextVariables')
+    expect(executionParams).not.toHaveProperty('sourceCode')
+  })
+})
 
 describe('integration filters through agent execution', () => {
   it.each([
