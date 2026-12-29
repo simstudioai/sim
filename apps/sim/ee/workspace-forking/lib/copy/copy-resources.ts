@@ -92,6 +92,7 @@ import {
   rewriteForkResourceUrls,
 } from '@/lib/workspace-forking/remap-content-refs'
 import { resolveForkFolderMapping } from '@/ee/workspace-forking/lib/copy/copy-workflows'
+import { assertCustomToolCopyAllowed } from '@/ee/workspace-forking/lib/copy/custom-tool-access'
 import {
   assertForkCopyActive,
   bindForkCopyEmbeddings,
@@ -205,6 +206,8 @@ export interface CopyResourcesParams {
   sourceWorkspaceId: string
   childWorkspaceId: string
   userId: string
+  /** Whether `userId` is the person acting, so their access grants count. */
+  userHoldsGrants: boolean
   now: Date
   /** Source resource ids selected for copy, by kind. */
   selection: {
@@ -434,6 +437,15 @@ export async function copyForkResourceContainers(
   }
 
   if (selection.customTools.length > 0) {
+    // permission-group-enforced: custom_tools.use — only a fork or sync that copies tools needs it
+    await assertCustomToolCopyAllowed({
+      executor: tx,
+      toolIds: selection.customTools,
+      sourceWorkspaceId,
+      target: { workspaceId: childWorkspaceId },
+      userId,
+      userHoldsGrants: params.userHoldsGrants,
+    })
     const rows = await tx
       .select()
       .from(customTools)

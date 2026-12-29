@@ -60,7 +60,12 @@ function assertStorableBatch(tools: CustomToolWriteParams['tools']) {
   }
 }
 
-/** Writes the batch inside `tx`, returning the titles skipped under the `'skip'` policy. */
+/**
+ * Writes the batch inside `tx`, returning the titles skipped under the `'skip'` policy.
+ *
+ * permission-group-enforced: custom_tools.use — by the custom tool operations, and by
+ * `isCustomToolLibraryWithheld` for graph writes
+ */
 async function writeCustomTools(
   tx: DbTransaction,
   params: CustomToolWriteParams,

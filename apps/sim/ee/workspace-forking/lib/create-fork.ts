@@ -111,6 +111,8 @@ export interface CreateForkParams {
   source: WorkspaceWithOwner
   policy: WorkspaceCreationPolicy
   userId: string
+  /** Whether `userId` is the person acting, so their access grants count. */
+  userHoldsGrants: boolean
   /** Display name of the user forking, recorded on the activity entry. */
   actorName?: string
   name?: string
@@ -382,6 +384,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
       sourceWorkspaceId: source.id,
       childWorkspaceId,
       userId,
+      userHoldsGrants: params.userHoldsGrants,
       now,
       selection: {
         customTools: selection.customTools,

@@ -91,6 +91,7 @@ export async function assertImportedInlineToolTitlesAvailable(
     )
 }
 
+/** permission-group-enforced: custom_tools.use — the mapped import refuses a withheld writer first */
 export async function insertImportedInlineTools(
   tx: DbOrTx,
   workspaceId: string,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   findPageReadGaps,
+  findUngatedTableWrites,
   hasExemptAnnotation,
   parseOperationCapabilities,
   parseOperationRegistryMembers,
@@ -216,6 +217,27 @@ describe('a factory that admits a Partial override of the operation', () => {
     )
 
     expect(overridable).toEqual([1])
+  })
+})
+
+describe('writes to a governed table', () => {
+  const governed = { customTools: 'custom_tools.use' }
+
+  it.each([
+    'tx.insert(customTools)',
+    'db\n  .update(\n schema.customTools )',
+    'tx.delete(customTools)',
+  ])('reports %j in a module that names no capability', (write) => {
+    expect(findUngatedTableWrites(`\n${write}`, governed)).toMatchObject([
+      { table: 'customTools', capability: 'custom_tools.use' },
+    ])
+  })
+
+  it('accepts a module that names the capability, a read, and another table', () => {
+    const gated = '// permission-group-enforced: custom_tools.use — here\ntx.insert(customTools)'
+    expect(findUngatedTableWrites(gated, governed)).toEqual([])
+    expect(findUngatedTableWrites('db.select().from(customTools)', governed)).toEqual([])
+    expect(findUngatedTableWrites('tx.insert(customToolsArchive)', governed)).toEqual([])
   })
 })
 
