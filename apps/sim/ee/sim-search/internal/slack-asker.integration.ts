@@ -291,6 +291,26 @@ describe('Organization Search in a run a Slack bot started', () => {
   })
 
   it.each([
+    ['is banned', { banned: true }, 'is blocked or suspended'],
+    ['is suspended', { suspendedAt: new Date() }, 'is blocked or suspended'],
+    ['lost their verified email', { emailVerified: false }, 'no longer has a verified email'],
+  ])('refuses an asker who %s after connecting Slack', async (_case, change, refusal) => {
+    slackShows('UASKER')
+    await db.update(user).set(change).where(eq(user.id, askerId))
+    try {
+      const { status, text } = await listMyQuestions(origin('UASKER'))
+      expect(status).toBe(403)
+      expect(text).toContain(refusal)
+      expect(text).not.toContain(chatTitle(askerId))
+    } finally {
+      await db
+        .update(user)
+        .set({ banned: false, suspendedAt: null, emailVerified: true })
+        .where(eq(user.id, askerId))
+    }
+  })
+
+  it.each([
     [
       'a sender claimed from another Slack workspace, where the same ID is someone else',
       () => origin('UASKER', {}, OTHER_TEAM),

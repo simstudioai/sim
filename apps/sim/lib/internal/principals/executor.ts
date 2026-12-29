@@ -10,8 +10,8 @@ import { generateId } from '@sim/utils/id'
 import { bindInternalExecutorDelegation } from '@/lib/auth/internal-delegation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { MANAGED_MCP_DELEGATION_AUDIENCE } from '@/lib/credentials/application/authorization'
-import { requireChatVisitorUserId } from '@/lib/internal/principals/chat-visitor'
 import { requireSlackAskerUserId } from '@/lib/internal/principals/slack-asker'
+import { requireActableMember } from '@/lib/internal/principals/standing'
 import { ExecutorDelegationOriginRequiredError } from '@/lib/internal/tool-operations/identity-faults'
 import {
   internalToolHoldsGrants,
@@ -148,6 +148,16 @@ class ExecutorChatResumedByHandError extends OrchestrationError {
   }
 }
 
+/** A deployed chat whose visitor Sim does not know: any chat without SSO access. */
+class ExecutorChatVisitorUnknownError extends OrchestrationError {
+  constructor() {
+    super(
+      'forbidden',
+      'This acts as the person chatting, and this chat does not know who that is. It works only in chats with SSO access, for visitors signed in to Sim with a verified email.'
+    )
+  }
+}
+
 /** A workflow run outside an organization workspace has no organization to act in. */
 class ExecutorOrganizationRequiredError extends OrchestrationError {
   constructor() {
@@ -161,7 +171,9 @@ class ExecutorOrganizationRequiredError extends OrchestrationError {
  * the workflow, run and deployment are re-validated as for any executor call; a run without a
  * person (a schedule, a workspace API key, another webhook or a chat sender) fails with
  * {@link PrincipalSubjectUserRequiredError} instead of borrowing anyone. The organization is the
- * workspace's own, never tool input.
+ * workspace's own, never tool input. A Slack asker or chat visitor must pass
+ * {@link requireActableMember} on every call; the run's own person already passed the ban and
+ * suspension gate wherever the run was admitted or resumed.
  *
  * `actAsChatVisitor` also lets a deployed chat's run act as its signed-in visitor. Each operation
  * opts in, because the workflow's author chooses what the run does with that person's access.
@@ -183,21 +195,27 @@ export async function createExecutorOrganizationPrincipal({
     context.executorDelegationOrigin ?? {}
   const subject = resolvePrincipalSubject(bound)
   let subjectUserId: string
+  /** Names a person the run acts as without their own sign-in, who must still be actable. */
+  let borrowed: string | undefined
   if (subject?.kind === 'external_user' && subject.provider === 'slack') {
     if (resumedBy) throw new ExecutorResumedByAnotherError()
     subjectUserId = await requireSlackAskerUserId(subject, slackAsk, {
       workspaceId: bound.workspaceId,
       organizationId,
     })
+    borrowed = 'The person asking'
   } else if (actAsChatVisitor && principal?.kind === 'system' && principal.serviceId === 'chat') {
     if (resumedBy) throw new ExecutorChatResumedByHandError()
-    subjectUserId = await requireChatVisitorUserId(chatVisitorUserId, organizationId)
+    if (!chatVisitorUserId) throw new ExecutorChatVisitorUnknownError()
+    subjectUserId = chatVisitorUserId
+    borrowed = 'The person chatting'
   } else {
     // actorless-unsupported: organization reads act as the run's person; a run without one is refused with subject_user_required, never given another member's access.
     subjectUserId = requirePrincipalSubjectUserId(bound)
     if (resumedBy && resumedBy.subjectUserId !== subjectUserId)
       throw new ExecutorResumedByAnotherError()
   }
+  if (borrowed) await requireActableMember(subjectUserId, organizationId, borrowed)
   const { workflowId, executionId } = bound.delegationContext
   return {
     kind: 'organization_delegated',
