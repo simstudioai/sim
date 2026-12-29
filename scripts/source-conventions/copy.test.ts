@@ -81,12 +81,24 @@ describe('toast-title-only', () => {
     expect(lines(COMPONENT, source, 'toast-title-only')).toEqual([1, 2])
   })
 
+  it('flags a plain toast with a description unless its variant is a literal error or warning', () => {
+    const source = [
+      "toast({ message: 'Workflow is locked', description: 'Unlock it to add blocks' })",
+      "toast({ message: 'Saved', description: 'Synced', variant: 'success' })",
+      "toast({ message: 'Saved', description: 'Synced', variant: kind })",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'toast-title-only')).toEqual([1, 2, 3])
+  })
+
   it('leaves warning and error descriptions and title-only toasts alone', () => {
     const source = [
       "toast.warning('Export cut short', { description: 'Narrow the date range' })",
       'toast.error("Couldn\'t export", { description: detail })',
       "toast.success('Link copied', { duration: 2000 })",
       "toast.info('Draft changed; send again')",
+      "toast({ message: 'Import cut short', description: detail, variant: 'warning' })",
+      "toast({ message: \"Couldn't sync\", description: detail, variant: 'error' })",
+      "toast({ message: 'Workflow is locked; unlock it to add blocks' })",
     ].join('\n')
     expect(hits(COMPONENT, source, 'toast-title-only')).toEqual([])
   })

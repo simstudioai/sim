@@ -1417,7 +1417,7 @@ const WorkflowContent = React.memo(
             : 'This workflow is locked by a parent folder'
           : isAdmin
             ? 'This workflow is locked'
-            : 'This workflow is locked. Ask an admin to unlock it.'
+            : 'This workflow is locked; ask an admin to unlock it'
 
         const showInlineUnlock = isAdmin && !isFolderInherited
 
@@ -2582,10 +2582,9 @@ const WorkflowContent = React.memo(
         event.preventDefault()
         if (!event.dataTransfer?.types.includes('application/json')) return
         toast({
-          message: 'Workflow is locked',
-          description: userPermissions.hasAdminRole
-            ? 'Unlock it to add blocks'
-            : 'Ask an admin to unlock it',
+          message: userPermissions.hasAdminRole
+            ? 'Workflow is locked; unlock it to add blocks'
+            : 'Workflow is locked; ask an admin to unlock it',
         })
       },
       [userPermissions.hasAdminRole]

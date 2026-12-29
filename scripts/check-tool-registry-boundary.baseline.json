@@ -225,12 +225,20 @@
         "apps/sim/blocks/registry.ts": 378
       }
     },
+    "app/workspace/[workspaceId]/integrations/[block]/loading.tsx": {
+      "modules": 6,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/integrations/[block]/page.tsx": {
       "modules": 299,
       "gateways": {
         "apps/sim/app/workspace/[workspaceId]/integrations/[block]/integration-block-detail.tsx": 197,
         "apps/sim/lib/api/contracts/index.ts": 73
       }
+    },
+    "app/workspace/[workspaceId]/integrations/connected/[credentialId]/loading.tsx": {
+      "modules": 10,
+      "gateways": {}
     },
     "app/workspace/[workspaceId]/integrations/connected/[credentialId]/page.tsx": {
       "modules": 283,
@@ -444,6 +452,10 @@
         "apps/sim/lib/api/contracts/index.ts": 94
       }
     },
+    "app/workspace/[workspaceId]/skills/[skillId]/loading.tsx": {
+      "modules": 5,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/skills/[skillId]/page.tsx": {
       "modules": 1657,
       "gateways": {
@@ -463,6 +475,10 @@
     },
     "app/workspace/[workspaceId]/skills/loading.tsx": {
       "modules": 28,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/skills/new/loading.tsx": {
+      "modules": 5,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/skills/new/page.tsx": {

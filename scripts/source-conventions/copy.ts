@@ -23,8 +23,10 @@
  *   `error.message` (transport text `toastError` filters out). `lib/api/client/error-toast.ts` is
  *   the helper and is exempt. Covers all of `apps/sim`, hooks included.
  * - `toast-title-only` (`sim-ui-copy.md` "Toast"): `toast.info(…)` or `toast.success(…)` whose
- *   options carry a `description`. Only an error or warning toast has a second line, for the
- *   failure detail or what to do next; a partial failure is a `toast.warning`. Every non-test file.
+ *   options carry a `description`, or a plain `toast({…})` with a `description` whose `variant` is
+ *   not the literal `'error'` or `'warning'`. Only an error or warning toast has a second line,
+ *   for the failure detail or what to do next; a partial failure is a `toast.warning`. Every
+ *   non-test file.
  * - `ascii-ellipsis` (`.claude/rules/sim-ui-copy.md`): a string, template or JSX text literal in an
  *   `apps/sim` UI module (`app/` outside `app/api/`, `components/`, `ee/` outside a feature's server
  *   folders) writes three dots where the copy means `…`: dots that trail a word (`Loading...`) or
@@ -191,34 +193,50 @@ function findHandRolledErrorToasts(file: string, program: Node): Violation[] {
 /** Toast kinds that are title-only: only an error or warning toast carries a description. */
 const TITLE_ONLY_TOASTS = new Set(['info', 'success'])
 
+/** Variants of a plain `toast({…})` that may carry a description. */
+const DESCRIBED_VARIANTS = new Set(['error', 'warning'])
+
+function hasProperty(options: Node, name: string): Node | undefined {
+  return (options.properties as Node[]).find(
+    (property) => property.type === 'ObjectProperty' && propertyKeyName(property) === name
+  )
+}
+
+/**
+ * The toast kind a described call shows when it is title-only, or `undefined` when it may carry a
+ * description: `toast.info`/`toast.success` with options, or a plain `toast({…})` whose `variant`
+ * is not the literal `'error'` or `'warning'` (omitted, it is the default toast).
+ */
+function titleOnlyToastKind(node: Node): string | undefined {
+  const callee = node.callee as Node
+  const args = node.arguments as Node[]
+  if (callee.type === 'Identifier' && callee.name === 'toast') {
+    const options = unwrap(args[0])
+    if (options?.type !== 'ObjectExpression' || !hasProperty(options, 'description')) return
+    const variant = hasProperty(options, 'variant')
+    const value = variant ? stringValue(unwrap(variant.value as Node)) : 'default'
+    return value !== undefined && DESCRIBED_VARIANTS.has(value) ? undefined : 'toast'
+  }
+  if (
+    callee.type !== 'MemberExpression' ||
+    callee.computed ||
+    (callee.object as Node).type !== 'Identifier' ||
+    (callee.object as Node).name !== 'toast' ||
+    !TITLE_ONLY_TOASTS.has((callee.property as Node).name as string)
+  ) {
+    return
+  }
+  const options = unwrap(args[1])
+  if (options?.type !== 'ObjectExpression' || !hasProperty(options, 'description')) return
+  return `toast.${(callee.property as Node).name as string}`
+}
+
 function findDescribedPlainToasts(file: string, program: Node): Violation[] {
   const violations: Violation[] = []
   walk(program, (node) => {
     if (node.type !== 'CallExpression') return
-    const callee = node.callee as Node
-    if (
-      callee.type !== 'MemberExpression' ||
-      callee.computed ||
-      (callee.object as Node).type !== 'Identifier' ||
-      (callee.object as Node).name !== 'toast' ||
-      !TITLE_ONLY_TOASTS.has((callee.property as Node).name as string)
-    ) {
-      return
-    }
-    const options = unwrap((node.arguments as Node[])[1])
-    if (options?.type !== 'ObjectExpression') return
-    const described = (options.properties as Node[]).some(
-      (property) =>
-        property.type === 'ObjectProperty' && propertyKeyName(property) === 'description'
-    )
-    if (described) {
-      violations.push({
-        rule: 'toast-title-only',
-        file,
-        line: lineOf(node),
-        detail: `toast.${(callee.property as Node).name as string}`,
-      })
-    }
+    const kind = titleOnlyToastKind(node)
+    if (kind) violations.push({ rule: 'toast-title-only', file, line: lineOf(node), detail: kind })
   })
   return violations
 }
@@ -443,7 +461,7 @@ const CHECKS: Array<Check<CopyRule>> = [
     find: (f, program) => findHandRolledErrorToasts(f.path, program),
   },
   {
-    wants: (f) => !f.test && /\btoast\.(?:info|success)\(/.test(f.source),
+    wants: (f) => !f.test && /\btoast(?:\.(?:info|success))?\(/.test(f.source),
     find: (f, program) => findDescribedPlainToasts(f.path, program),
   },
   {

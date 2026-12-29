@@ -188,7 +188,7 @@ function SessionPolicyForm({ organizationId, initialData }: SessionPolicyFormPro
               <HourField
                 id='idle-timeout-hours'
                 title='Idle timeout (hours)'
-                hint={`Minimum ${MIN_IDLE_TIMEOUT_HOURS} hours`}
+                hint={`Minimum ${MIN_IDLE_TIMEOUT_HOURS} hours; leave blank for no idle timeout`}
                 value={idleTimeoutHours}
                 onChange={setIdleTimeoutHours}
               />
