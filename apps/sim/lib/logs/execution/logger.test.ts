@@ -14,6 +14,7 @@ import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
+import { billingThresholdMock } from '@sim/testing/mocks/billing-threshold.mock'
 import {
   billingUsageLogMock,
   billingUsageLogMockFns,
@@ -98,10 +99,7 @@ vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
 
 vi.mock('@/lib/guardrails/mask-client', () => maskClientMock)
 
-vi.mock('@/lib/billing/threshold-billing', () => ({
-  checkAndBillOverageThreshold: vi.fn(() => Promise.resolve()),
-  checkAndBillPayerOverageThreshold: vi.fn(() => Promise.resolve()),
-}))
+vi.mock('@/lib/billing/threshold-billing', () => billingThresholdMock)
 
 // Mock security module
 vi.mock('@/lib/core/security/redaction', () => ({

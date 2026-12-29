@@ -16,6 +16,7 @@ import {
   billingAttributionMock,
   billingAttributionMockFns,
 } from '@sim/testing/mocks/billing-attribution.mock'
+import { billingThresholdMock } from '@sim/testing/mocks/billing-threshold.mock'
 import {
   billingUsageLogMock,
   billingUsageLogMockFns,
@@ -32,9 +33,7 @@ vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScop
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
 vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
-vi.mock('@/lib/billing/threshold-billing', () => ({
-  checkAndBillPayerOverageThreshold: vi.fn(),
-}))
+vi.mock('@/lib/billing/threshold-billing', () => billingThresholdMock)
 vi.mock('@/lib/api-key/byok', () => apiKeyByokMock)
 vi.mock('@/providers', () => providersMock)
 vi.mock('@/lib/table/llm/wand', () => ({ enrichTableSchema: mockEnrichTableSchema }))

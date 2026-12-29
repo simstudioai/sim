@@ -48,6 +48,8 @@ let cached: ExposedIntegrationTool[] | null = null
  * - `workflow`, `workflow_input`: `run_workflow` and its siblings.
  * - `knowledge`, `table`, `file`, `logs`, `deployments`, `enrichment`: Chat's knowledge, table,
  *   file, log, deployment and enrichment tools.
+ * - `search`, `translate`: Chat's own web search and model. These blocks spend Sim's money inside
+ *   their handler, which nothing meters on a Chat call.
  * - `mcp`: MCP servers' own tools, which the permission group's MCP gate governs.
  */
 const NON_INTEGRATION_BLOCK_TYPES: ReadonlySet<string> = new Set([
@@ -61,6 +63,8 @@ const NON_INTEGRATION_BLOCK_TYPES: ReadonlySet<string> = new Set([
   'logs',
   'deployments',
   'enrichment',
+  'search',
+  'translate',
   'mcp',
 ])
 
