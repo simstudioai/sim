@@ -35,6 +35,10 @@ Email/password sign-in and signup are enabled by default. To require email verif
 EMAIL_VERIFICATION_ENABLED=true
 ```
 
+Sim then emails a six-digit code to each address it has to verify. A code works for 15 minutes, and requesting another sends the same one again for 15 more, for up to an hour; after that a new code is sent. Sim mails one address at most five codes in 15 minutes, plus a new code when one is needed. An address that is already verified gets no code.
+
+Requests for codes and wrong codes are limited, per account and per network address. Right codes are not counted, so people in one office can verify at the same time. Someone who signed up or signed in on their browser is counted apart from other visitors. When a limit is reached, the page says how long to wait. When others have entered wrong codes for the same address, or from the same network address, a visitor may have to wait or sign in again before their code is checked.
+
 Verification is enforced only when a mail provider is configured; without one, no mail is sent (see [Email](#email)). Test delivery before requiring verification: a configured provider that cannot deliver still prevents new accounts from completing verification.
 
 Chats and shared files with **SSO** access admit a signed-in visitor only when their email is verified. With verification off, a password account's email is verified the first time its owner signs in with Google, GitHub, or an SSO provider on that email's verified domain. Set up verification or at least one of those sign-in methods. Microsoft sign-in alone does not count as a way to verify, because Microsoft confirms an address only for some accounts. Where nothing can verify an address, these chats and files check only that it is on their allow-list, and Sim logs a warning each time one opens this way.
@@ -136,6 +140,8 @@ AUTH_TRUSTED_PROXIES=10.0.0.0/24,192.0.2.10
 ```
 
 Use your proxy addresses or CIDRs. Better Auth reads `X-Forwarded-For` from right to left, skips trusted proxies, and uses the first untrusted address for session records and IP checks. A range that also trusts client traffic defeats this boundary. See [Security](/platform/self-hosting/security).
+
+List every proxy in front of Sim. Behind one that is missing, all visitors can look like a single network address and share its limits on sign-ups, sign-ins, and [emailed codes](#email-and-password), so someone verifying may have to wait or sign in again.
 
 ## Email [#email]
 

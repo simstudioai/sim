@@ -1,4 +1,4 @@
-import { createClientIpResolver, normalizeIpAddress } from '@sim/security/ip'
+import { clientNetwork, createClientIpResolver, normalizeIpAddress } from '@sim/security/ip'
 import { describe, expect, it } from 'vitest'
 
 function headers(values: Record<string, string>): Headers {
@@ -42,5 +42,13 @@ describe('normalizeIpAddress', () => {
   it('canonicalizes equivalent IPv6 and IPv4-mapped addresses', () => {
     expect(normalizeIpAddress('2001:0db8:0000:0000:0000:0000:0000:0001')).toBe('2001:db8::1')
     expect(normalizeIpAddress('::ffff:192.0.2.10')).toBe('192.0.2.10')
+  })
+})
+
+describe('clientNetwork', () => {
+  it('groups IPv6 by /64, or by a wider prefix, and leaves IPv4 as is', () => {
+    expect(clientNetwork('2001:db8:1:2:3::4')).toBe('2001:db8:1:2::')
+    expect(clientNetwork('2001:db8:1:2:3::4', 48)).toBe('2001:db8:1::')
+    expect(clientNetwork('192.0.2.10', 48)).toBe('192.0.2.10')
   })
 })

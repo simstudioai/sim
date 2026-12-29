@@ -100,6 +100,37 @@ describe('verification after opening an enrollment in a new tab', () => {
   })
 })
 
+describe('a verify page whose requests are limited', () => {
+  const limited = (message?: string) => ({ error: { status: 429, message } })
+
+  it('says so and keeps the code, which is sent again only when the person asks', async () => {
+    mocks.verify.mockResolvedValue(limited('Too many wrong codes. Try again in 4 minutes.'))
+    const result = renderVerification()
+    act(() => result.current.handleOtpChange('123456'))
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
+    expect(mocks.verify).toHaveBeenCalledTimes(1)
+    expect(result.current).toMatchObject({
+      otp: '123456',
+      errorMessage: 'Too many wrong codes. Try again in 4 minutes.',
+    })
+
+    mocks.verify.mockResolvedValue({})
+    await act(async () => result.current.verifyCode())
+    expect(result.current.status).toBe('verified')
+  })
+
+  it('says so and keeps the code when another one is not sent', async () => {
+    mocks.resend.mockResolvedValue(limited())
+    const result = renderVerification()
+    act(() => result.current.handleOtpChange('1234'))
+    await act(async () => result.current.resendCode())
+    expect(result.current).toMatchObject({
+      otp: '1234',
+      errorMessage: 'Too many requests. Try again in a few minutes.',
+    })
+  })
+})
+
 describe('verification offered to someone who just signed in', () => {
   it('lets them skip to where they were going', async () => {
     nextNavigationMockFns.mockUseSearchParams.mockReturnValue(
