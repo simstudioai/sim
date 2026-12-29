@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 const id = z.string().min(1).max(200)
+const slackTs = z.string().regex(/^\d+\.\d+$/)
 const slackSearchMessageSchema = z
   .object({
     appId: id,
@@ -11,21 +12,26 @@ const slackSearchMessageSchema = z
     origin: z
       .object({
         channelId: z.string().regex(/^[CG][A-Z0-9]+$/),
-        threadTs: z.string().regex(/^\d+\.\d+$/),
-        messageTs: z.string().regex(/^\d+\.\d+$/),
+        threadTs: slackTs,
+        messageTs: slackTs,
       })
       .optional(),
-    messageTs: z
-      .string()
-      .regex(/^\d+\.\d+$/)
-      .nullable(),
+    messageTs: slackTs.nullable(),
     command: z.literal('/query').optional(),
-    threadTs: z
-      .string()
-      .regex(/^\d+\.\d+$/)
-      .optional(),
+    threadTs: slackTs.optional(),
     query: z.string().trim().max(2000),
     queryTooLong: z.boolean(),
+    /** Where Slack keeps the message as it was sent, whatever thread the turn moves to. */
+    ask: z
+      .object({
+        credentialId: id,
+        channelId: id,
+        messageTs: slackTs,
+        threadTs: slackTs.optional(),
+        contentHash: id,
+        receivedAt: z.number().int().positive(),
+      })
+      .optional(),
   })
   .refine(
     (message) => message.messageTs !== null || (message.command === '/query' && !message.threadTs),
@@ -57,7 +63,7 @@ const eventSchema = z.object({
     channel: id,
     user: id,
     text: z.string().max(40_000),
-    ts: z.string().regex(/^\d+\.\d+$/),
+    ts: slackTs,
     thread_ts: z.string().optional(),
     subtype: z.string().optional(),
     bot_id: z.string().optional(),
@@ -94,7 +100,8 @@ export function parseSlackSearchMessage(
   return slackSearchMessageSchema.parse({
     appId: envelope.api_app_id,
     teamId: envelope.team_id,
-    eventId: envelope.event_id,
+    /** One turn per Slack message: whoever signs an event can put any `event_id` on a real one. */
+    eventId: `slack-message:${event.channel}:${event.ts}`,
     userId: event.user,
     channelId: event.channel,
     messageTs: event.ts,

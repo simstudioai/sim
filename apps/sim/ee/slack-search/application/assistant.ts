@@ -107,14 +107,17 @@ export async function runSlackSearchAssistant(
     controller.signal
   )
   if (!sender) throw new SlackSearchIdentityError()
+  const resolveMember = () =>
+    resolveSlackSearchMember({
+      appKind: secret.appKind,
+      organizationId: installation.organizationId,
+      teamId: installation.teamId,
+      slackUserId: job.message.userId,
+      email: sender.email,
+    })
   let userId: string
   try {
-    userId = await resolveSlackSearchMember(
-      installation.organizationId,
-      installation.teamId,
-      job.message.userId,
-      sender.email
-    )
+    userId = await resolveMember()
   } catch (error) {
     if (!(error instanceof SlackSearchIdentityError)) throw error
     await sendSlackSearchOnboarding(principal, {
@@ -122,7 +125,7 @@ export async function runSlackSearchAssistant(
       turnId,
       leaseId,
       email: sender.email,
-      reason: 'account',
+      reason: error.reason === 'slack_account_required' ? 'slack_account' : 'account',
       signal: controller.signal,
     })
     return
@@ -153,15 +156,7 @@ export async function runSlackSearchAssistant(
     await requireSlackSearchTurnLease(turnId, leaseId)
     if (!(await authorizeSlackSearchInstallation(principal, job)))
       throw new OrchestrationError('forbidden', 'Sim Search in Slack is disabled')
-    if (
-      (await resolveSlackSearchMember(
-        installation.organizationId,
-        installation.teamId,
-        job.message.userId,
-        sender.email
-      )) !== userId
-    )
-      throw new SlackSearchIdentityError()
+    if ((await resolveMember()) !== userId) throw new SlackSearchIdentityError()
     await authorizeOrganizationOperation(memberPrincipal(), slackSearchChatOperation, installation)
     await authorizeOrganizationOperation(
       memberPrincipal(),

@@ -29,7 +29,7 @@ import {
   requireSlackSearchAppAvailable,
 } from '@/lib/slack-search/shared-app'
 import { getSharedSlackSearchAppConfiguration } from '@/lib/slack-search/shared-app-env'
-import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
+import { slackSearchBotScopes } from '@/ee/slack-search/lib/constants'
 
 interface OrganizationInput {
   organizationId: string
@@ -136,7 +136,7 @@ export const configureSlackSearchInstallation = defineAuthorizedKnowledgeUseCase
         identity = await verifySlackSearchBot(
           secret.botToken,
           AbortSignal.timeout(10_000),
-          secret.appKind === 'shared' ? SLACK_SHARED_SEARCH_BOT_SCOPES : undefined
+          slackSearchBotScopes(secret.appKind === 'shared')
         )
       } catch (error) {
         if (

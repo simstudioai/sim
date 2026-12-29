@@ -55,7 +55,10 @@ import {
   listSlackSearchInstallations,
   removeSlackSearchInstallation,
 } from '@/ee/slack-search/application/installations'
-import { SLACK_SHARED_SEARCH_BOT_SCOPES } from '@/ee/slack-search/lib/constants'
+import {
+  SLACK_CUSTOM_SEARCH_BOT_SCOPES,
+  SLACK_SHARED_SEARCH_BOT_SCOPES,
+} from '@/ee/slack-search/lib/constants'
 
 vi.mock('@/lib/core/config/env-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/core/config/env-flags')>()),
@@ -291,7 +294,14 @@ describe('Slack member accounts on the shared app without a Search bot', () => {
         case 'https://slack.com/api/auth.test':
           return Response.json(
             { ok: true, team_id: teamId, team: 'Fixture team', user_id: 'UBOT', bot_id: 'BBOT' },
-            { headers: { 'x-oauth-scopes': SLACK_SHARED_SEARCH_BOT_SCOPES.join(',') } }
+            {
+              headers: {
+                'x-oauth-scopes': [
+                  ...SLACK_SHARED_SEARCH_BOT_SCOPES,
+                  ...(appId === SHARED_APP_ID ? [] : SLACK_CUSTOM_SEARCH_BOT_SCOPES),
+                ].join(','),
+              },
+            }
           )
         case 'https://slack.com/api/bots.info':
           return Response.json({ ok: true, bot: { id: 'BBOT', app_id: appId } })

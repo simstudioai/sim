@@ -31,7 +31,7 @@ const hoisted = vi.hoisted(() => ({
 vi.mock('@/ee/slack-search/application/authorization', () => ({
   authorizeSlackSearchInstallation: async () => ({
     installation: { id: 'i1', organizationId: hoisted.organizationId, teamId: 'T1' },
-    secret: { botToken: 'token' },
+    secret: { appKind: 'shared', botToken: 'token' },
   }),
 }))
 vi.mock('@/lib/internal/slack/search-client', () => ({

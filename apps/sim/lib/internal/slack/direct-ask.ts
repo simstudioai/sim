@@ -53,13 +53,14 @@ const UNREADABLE = new Set(['channel_not_found', 'not_in_channel', 'thread_not_f
 export async function confirmSlackDirectAsk(
   accessToken: string,
   asker: Pick<ExternalUserSubject, 'tenantId' | 'subjectId'>,
-  ask: SlackAsk
+  ask: SlackAsk,
+  signal?: AbortSignal
 ): Promise<SlackDirectAskResult> {
   const age = ask.receivedAt - Number(ask.messageTs) * 1000
   if (!(age >= -CLOCK_SKEW_MS && age <= MAX_AGE_MS)) return 'not_confirmed'
 
   const [auth, read] = await Promise.all([
-    requestSlackApi({ accessToken, method: 'auth.test' }),
+    requestSlackApi({ accessToken, method: 'auth.test', signal }),
     requestSlackApi({
       accessToken,
       method: ask.threadTs ? 'conversations.replies' : 'conversations.history',
@@ -72,6 +73,7 @@ export async function confirmSlackDirectAsk(
         inclusive: 'true',
         limit: 2,
       },
+      signal,
     }),
   ]).catch(() => [])
   if (!auth || !read) return 'unavailable'
