@@ -229,10 +229,9 @@ export const previewWorkspaceSync = defineForkUseCase({
     principal: Principal
   }) =>
     previewForkSync(
-      { ...syncContext(input, context), ...syncChoices(input) },
+      { ...syncContext(input, context), ...syncChoices(input), userId: context.userId },
       syncChoices(input),
       principal,
-      context.userId,
       context.workspacePrincipals
     ),
 })
@@ -270,10 +269,9 @@ export const syncWorkspace = defineForkUseCase<
     const apply = async () => {
       if (admission)
         await previewForkSync(
-          { ...syncContext(input, context), ...choices },
+          { ...syncContext(input, context), ...choices, userId: context.userId },
           choices,
           principal,
-          context.userId,
           context.workspacePrincipals
         )
       return promoteFork({

@@ -74,6 +74,7 @@ const params: PreviewSyncParams = {
   sourceWorkspaceId: 'source',
   targetWorkspaceId: 'destination',
   direction: 'pull',
+  userId: 'actor',
 }
 const columns: SubBlockConfig = {
   id: 'columns',
@@ -240,7 +241,7 @@ describe('sync preview selector contexts', () => {
       willResolve: new Set(['knowledge-base:kb-source']),
     })
     const input = { ...params, sourceDependentValues: [choices('documentId', 'doc-source')] }
-    const preview = await previewForkSync(input, input, principal, 'user-1')
+    const preview = await previewForkSync(input, input, principal)
     expect(preview.configuration[0]).toMatchObject({
       discoveryWorkspaceId: 'source',
       context: { knowledgeBaseId: 'kb-source' },
@@ -272,7 +273,7 @@ describe('sync preview selector contexts', () => {
           willResolve: new Set(['table:table-source']),
         })
       const input = { ...params, sourceDependentValues: [choices('columns', 'one')] }
-      const preview = await previewForkSync(input, input, principal, 'user-1')
+      const preview = await previewForkSync(input, input, principal)
       expect(preview.configuration[0]).toMatchObject({
         parentKind: 'credential',
         discoveryWorkspaceId: copied ? 'source' : 'destination',
@@ -306,7 +307,7 @@ describe('sync preview selector contexts', () => {
           choices('tools[1].columns', 'two'),
         ],
       }
-      const preview = await previewForkSync(input, input, principal, 'user-1')
+      const preview = await previewForkSync(input, input, principal)
       expect(preview.configuration).toHaveLength(2)
       for (const field of preview.configuration)
         expect(field.context).toEqual({ tableId: 'destination-table-source' })

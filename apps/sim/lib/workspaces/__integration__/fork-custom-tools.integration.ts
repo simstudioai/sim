@@ -1,3 +1,4 @@
+import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import {
   accessGrant,
@@ -12,9 +13,12 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createDelegatedPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'
+import { NO_SECRET_AUTHORITY } from '@/lib/mothership/secret-mount-policy'
 import {
   createChild,
   createdWorkspaceIds,
@@ -78,9 +82,9 @@ async function grantCustomTools() {
   await db.insert(accessGrantMember).values({ id: generateId(), grantId: id, userId })
 }
 
-async function fork(ids: string[]) {
+async function fork(ids: string[], actor: Principal = principal) {
   const result = await forkWorkspace.execute({
-    principal,
+    principal: actor,
     input: {
       workspaceId: sourceWorkspaceId,
       name: `Fork ${generateId()}`,
@@ -225,5 +229,23 @@ describe('fork and sync honor the custom tools capability', () => {
     const childId = await createChild(sourceWorkspaceId)
     await push(childId, [toolId])
     expect(await toolTitles(childId)).toEqual([TOOL_TITLE])
+  })
+
+  it('does not lend the admin grant to an Assistant turn nobody is acting in', async () => {
+    await addGroup(true)
+    await grantCustomTools()
+    const turn = (userIsActing: boolean) => {
+      const delegated = createDelegatedPrincipal({
+        subjectUserId: userId,
+        workspaceId: sourceWorkspaceId,
+        audience: 'sim:workspaces',
+        userIsActing,
+      })
+      markCopilotWorkspaceInvocation(delegated, { ...NO_SECRET_AUTHORITY, userIsActing })
+      return delegated
+    }
+
+    await expect(fork([toolId], turn(false))).rejects.toMatchObject(refused)
+    expect(await toolTitles(await fork([toolId], turn(true)))).toEqual([TOOL_TITLE])
   })
 })

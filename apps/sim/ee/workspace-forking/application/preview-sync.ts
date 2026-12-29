@@ -49,7 +49,7 @@ export type SyncChoices = Pick<
 >
 export type PreviewSyncParams = Pick<
   PromoteForkParams,
-  'edge' | 'sourceWorkspaceId' | 'targetWorkspaceId' | 'direction'
+  'edge' | 'sourceWorkspaceId' | 'targetWorkspaceId' | 'direction' | 'userId'
 > &
   SyncChoices
 
@@ -58,10 +58,9 @@ export async function previewForkSync(
   params: PreviewSyncParams,
   choices: Record<string, unknown>,
   principal: Principal,
-  userId: string,
   workspacePrincipals?: ReadonlyMap<string, Principal>
 ) {
-  const { edge, sourceWorkspaceId, targetWorkspaceId } = params
+  const { edge, sourceWorkspaceId, targetWorkspaceId, userId } = params
   const revision = await loadForkPreviewRevision(db, params, choices)
   await validateForkMappingTargets(sourceWorkspaceId, targetWorkspaceId, params.mappings ?? [])
   const { deployedWorkflows, sourceStates, sourceVersionIds } =

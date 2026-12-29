@@ -58,13 +58,18 @@ export async function isWorkspaceCapabilityWithheld(
   userId: string | null,
   workspaceId: string,
   capability: StaticPermissionGroupCapability,
-  options: WorkspaceCapabilityOptions
+  options: WorkspaceCapabilityOptions,
+  executor?: DbOrTx
 ): Promise<boolean> {
   return capabilityDeniedBy(
     capability,
-    await resolvePermissionGroupConfig(userId, workspaceId, options.organizationId, {
-      grants: options.grants,
-    })
+    await resolvePermissionGroupConfig(
+      userId,
+      workspaceId,
+      options.organizationId,
+      { grants: options.grants },
+      executor
+    )
   )
 }
 
