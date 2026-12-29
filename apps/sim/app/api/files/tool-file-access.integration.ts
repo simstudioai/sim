@@ -323,7 +323,6 @@ it('binds a file URL a tool returns to the run', async () => {
     description: 'Returns a file by URL',
     version: '1.0.0',
     params: {},
-    request: { url: '', method: 'GET', headers: () => ({}) },
     outputs: { file: { type: 'file', description: 'File' } },
   }
   const store = async (workspaceId: string) =>
