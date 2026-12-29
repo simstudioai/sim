@@ -1,12 +1,15 @@
 /**
- * The run status poll, the paused-execution list, and the execution snapshot
- * view against real PostgreSQL, recording every value the client receives over
+ * The run status poll, the paused-execution list, the execution snapshot view,
+ * and the run log detail against real PostgreSQL, recording every value the client receives over
  * the wire: a poll fetches a run's execution data only when it reads it, the
  * paused list never fetches the serialized execution snapshot it does not
  * return, and the snapshot view fetches no execution data for a refused caller
- * and no workflow of another workspace.
+ * and no workflow of another workspace. The log detail joins only the custom
+ * block runs that the run being read invoked.
  */
 import {
+  customBlock,
+  organization,
   pausedExecutions,
   permissions,
   user,
@@ -62,6 +65,8 @@ vi.mock('@sim/db', async (importOriginal) => {
 import { db } from '@sim/db'
 import { LOGS_DELEGATION_AUDIENCE } from '@/lib/logs/application/authorization'
 import { readExecutionSnapshotUseCase } from '@/lib/logs/application/read-execution-snapshot'
+import { readLogDetail } from '@/lib/logs/fetch-log-detail'
+import { buildCustomBlockCorrelation } from '@/lib/workflows/custom-blocks/child-execution'
 import { getWorkflowExecutionStatus } from '@/lib/workflows/executor/execution-status'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
 
@@ -316,6 +321,164 @@ describe('execution snapshot view', () => {
       await db.delete(workflow).where(inArray(workflow.id, workflows))
       await db.delete(permissions).where(eq(permissions.entityId, ids.workspace))
       await deleteWorkspaceFixture(db, eq(workspace.id, otherWorkspace))
+    }
+  })
+})
+
+describe('run log detail', () => {
+  it('joins the custom block runs it invoked and no run that another run invoked', async () => {
+    const now = new Date()
+    const executionId = generateId()
+    const publisher = (invokedBy: string) => ({
+      organization: generateId(),
+      workspace: generateId(),
+      workflow: generateId(),
+      snapshot: generateId(),
+      execution: generateId(),
+      marker: `marker-${generateId()}`,
+      invokedBy,
+    })
+    const own = publisher(executionId)
+    const foreign = publisher(generateId())
+    /** The same traced block as `own`, run by someone else in its organization. */
+    const colleague = {
+      ...own,
+      execution: generateId(),
+      marker: `marker-${generateId()}`,
+      invokedBy: generateId(),
+    }
+    const publishers = [own, foreign]
+    const span = (name: string, fields: Record<string, unknown>) => ({
+      id: generateId(),
+      name,
+      type: 'custom_block',
+      duration: 1,
+      startTime: now.toISOString(),
+      endTime: now.toISOString(),
+      status: 'success',
+      ...fields,
+    })
+
+    await db.insert(organization).values(
+      publishers.map((row) => ({
+        id: row.organization,
+        name: 'Execution Read Payloads',
+        slug: row.organization,
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+    try {
+      await insertWorkspaceFixture(
+        db,
+        publishers.map((row) => ({
+          id: row.workspace,
+          name: 'Execution Read Payloads Publisher',
+          ownerId: ids.owner,
+          billedAccountUserId: ids.owner,
+          organizationId: row.organization,
+          workspaceMode: 'organization' as const,
+        }))
+      )
+      await db.insert(workflow).values(
+        publishers.map((row) => ({
+          id: row.workflow,
+          workspaceId: row.workspace,
+          userId: ids.owner,
+          name: row.workflow,
+          lastSynced: now,
+          createdAt: now,
+          updatedAt: now,
+        }))
+      )
+      await db.insert(customBlock).values(
+        publishers.map((row) => ({
+          id: generateId(),
+          organizationId: row.organization,
+          workflowId: row.workflow,
+          type: `custom_block_${row.workflow}`,
+          name: 'Traced block',
+          traceChildRuns: true,
+        }))
+      )
+      await db.insert(workflowExecutionSnapshots).values(
+        publishers.map((row) => ({
+          id: row.snapshot,
+          workflowId: row.workflow,
+          stateHash: row.snapshot,
+          stateData: {},
+        }))
+      )
+      const log = { level: 'info', status: 'completed', startedAt: now }
+      await db.insert(workflowExecutionLogs).values([
+        ...[own, foreign, colleague].map((row) => ({
+          ...log,
+          id: generateId(),
+          workflowId: row.workflow,
+          workspaceId: row.workspace,
+          executionId: row.execution,
+          stateSnapshotId: row.snapshot,
+          trigger: 'custom_block',
+          executionData: {
+            correlation: buildCustomBlockCorrelation({
+              invokerExecutionId: row.invokedBy,
+              blockType: `custom_block_${row.workflow}`,
+            }),
+            traceSpans: [span(row.marker, {})],
+          },
+        })),
+        {
+          ...log,
+          id: generateId(),
+          workflowId: ids.workflow,
+          workspaceId: ids.workspace,
+          executionId,
+          stateSnapshotId: ids.snapshot,
+          trigger: 'api',
+          executionData: {
+            traceSpans: [own, foreign, colleague].map((row) =>
+              span('Traced block', { childExecutionId: row.execution })
+            ),
+          },
+        },
+      ])
+
+      const detail = await readLogDetail({
+        viewerUserId: ids.owner,
+        workspaceId: ids.workspace,
+        lookupColumn: 'executionId',
+        lookupValue: executionId,
+        hideCostInfo: true,
+      })
+
+      const joined = JSON.stringify(detail)
+      expect([own, foreign, colleague].map((row) => joined.includes(row.marker))).toEqual([
+        true,
+        false,
+        false,
+      ])
+    } finally {
+      const workflows = publishers.map((row) => row.workflow)
+      await db
+        .delete(workflowExecutionLogs)
+        .where(inArray(workflowExecutionLogs.workflowId, workflows))
+      await db
+        .delete(workflowExecutionSnapshots)
+        .where(inArray(workflowExecutionSnapshots.workflowId, workflows))
+      await db.delete(workflow).where(inArray(workflow.id, workflows))
+      await deleteWorkspaceFixture(
+        db,
+        inArray(
+          workspace.id,
+          publishers.map((row) => row.workspace)
+        )
+      )
+      await db.delete(organization).where(
+        inArray(
+          organization.id,
+          publishers.map((row) => row.organization)
+        )
+      )
     }
   })
 })
