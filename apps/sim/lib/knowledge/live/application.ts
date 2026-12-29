@@ -1643,30 +1643,28 @@ async function readLinkedDocument(
       if (input.signal?.aborted) throw error
       const classified = liveReadFailure(error, account.provider, signal)
       /** A specific reason from one account says more than another account not holding it. */
-      if (
-        failure === undefined ||
-        (failure instanceof OrchestrationError && failure.code === 'not_found')
-      )
-        failure = classified
+      if (failure === undefined || isNotFound(failure)) failure = classified
       if (signal.aborted) break
     }
   }
   // A project the sources hold but the reader isn't granted reads as one no source holds: a link
-  // never reveals which projects an organization's sources hold.
-  throw (
-    failure ??
-    new OrchestrationError(
-      'not_found',
-      matching.length > candidates.length
-        ? `None of the first ${MAX_LINK_ACCOUNTS} of your ${matching.length} connected ${sourceNames} accounts reaches this link. Search for the document instead.`
-        : sourceReached
-          ? 'This GitLab project isn’t available to you in Search. It may not be shared with you, or your organization’s GitLab sources may not include it. Search for the document instead.'
-          : hostReached
-            ? `Search cannot open this link with your connected ${sourceNames} account. Search for the document instead.`
-            : `This link is not on a site, workspace or host your connected ${sourceNames} account reaches. Search for the document instead.`
-    )
+  // never reveals which projects an organization's sources hold. That says more than the reader's
+  // own account not finding the project.
+  if (failure !== undefined && !(sourceReached && isNotFound(failure))) throw failure
+  throw new OrchestrationError(
+    'not_found',
+    matching.length > candidates.length
+      ? `None of the first ${MAX_LINK_ACCOUNTS} of your ${matching.length} connected ${sourceNames} accounts reaches this link. Search for the document instead.`
+      : sourceReached
+        ? 'This GitLab project isn’t available to you in Search. It may not be shared with you, or your organization’s GitLab sources may not include it. Search for the document instead.'
+        : hostReached
+          ? `Search cannot open this link with your connected ${sourceNames} account. Search for the document instead.`
+          : `This link is not on a site, workspace or host your connected ${sourceNames} account reaches. Search for the document instead.`
   )
 }
+
+const isNotFound = (error: unknown) =>
+  error instanceof OrchestrationError && error.code === 'not_found'
 
 /** Reads a document Sim itself holds, such as a meeting. */
 async function readFirstPartyDocument(
