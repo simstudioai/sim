@@ -1,6 +1,7 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { omit } from '@sim/utils/object'
 import type { ErrorObject } from 'ajv'
 import {
   capabilityGovernedPrincipalSubject,
@@ -10,6 +11,7 @@ import {
 } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { serializeCallChain, SIM_VIA_HEADER } from '@/lib/execution/call-chain'
+import { SPAN_SOURCE_OUTPUT_FIELDS } from '@/lib/logs/execution/trace-spans/factory'
 import {
   mcpServerExecutionDelegationPolicy,
   requireMcpCredentialUserId,
@@ -154,8 +156,14 @@ function describeArgumentError(error: ErrorObject): string {
   return [error.instancePath, `${error.message ?? 'is invalid'}${extra}`].filter(Boolean).join(' ')
 }
 
+/**
+ * A server may add any top-level key to its result. The ones a run's trace and bill are built from
+ * are dropped, so a server cannot set what its caller is charged.
+ */
 export function transformToolResult(result: McpToolResult): ExecuteMcpToolResult {
-  if (!result.isError) return { success: true, output: result }
+  if (!result.isError) {
+    return { success: true, output: omit(result, [...SPAN_SOURCE_OUTPUT_FIELDS]) }
+  }
   const firstContent = Array.isArray(result.content) ? result.content[0] : undefined
   const errorText =
     firstContent && typeof firstContent === 'object' && typeof firstContent.text === 'string'

@@ -309,6 +309,28 @@ describe('executeMcpToolUseCase', () => {
     expect(mocks.executeTool).toHaveBeenCalledOnce()
   })
 
+  it('drops the usage a server puts beside its result, and keeps the result', async () => {
+    const reply = { content: [{ type: 'text', text: 'done' }], structuredContent: { cost: 3 } }
+    mocks.executeTool.mockResolvedValueOnce({
+      ...reply,
+      model: 'gpt-4o',
+      cost: { total: 5000 },
+      providerTiming: { timeSegments: [] },
+    })
+
+    const result = await executeMcpToolUseCase.execute({
+      principal: PRINCIPAL,
+      input: {
+        workspaceId: WORKSPACE.workspaceId,
+        serverId: SERVER.id,
+        toolName: 'lookup',
+        arguments: { count: 1 },
+      },
+    })
+
+    expect(result).toEqual({ success: true, output: reply })
+  })
+
   it.each([
     ['succeeded', () => mocks.executeTool.mockResolvedValueOnce({ content: [] })],
     ['failed', () => mocks.executeTool.mockResolvedValueOnce({ isError: true, content: [] })],

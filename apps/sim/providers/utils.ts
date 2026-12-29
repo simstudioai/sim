@@ -61,6 +61,7 @@ import {
   getProviderToolModelInputRegistry,
   registerPreparedProviderToolInputProvenance,
 } from '@/providers/tool-input-provenance'
+import { toolOutputCost } from '@/providers/tool-output-cost'
 import { mapToolCallParams } from '@/providers/tool-params-error'
 import type { ModelPricing, ProviderId, ProviderToolConfig } from '@/providers/types'
 import { isNonEmpty, mergeToolParameters, stripModelBlockedParams } from '@/tools/merge-params'
@@ -1165,13 +1166,7 @@ export function enforceStrictSchema(schema: Record<string, unknown>): Record<str
  * Tool results may carry a `cost` object injected by `applyHostedKeyCostToResult`.
  */
 export function sumToolCosts(toolResults?: Record<string, unknown>[]): number {
-  if (!toolResults?.length) return 0
-  let total = 0
-  for (const tr of toolResults) {
-    const cost = tr?.cost as Record<string, unknown> | undefined
-    if (cost?.total && typeof cost.total === 'number') total += cost.total
-  }
-  return total
+  return (toolResults ?? []).reduce((total, output) => total + toolOutputCost(output), 0)
 }
 
 export function getModelPricing(modelId: string): ModelPricing | null {

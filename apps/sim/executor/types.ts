@@ -326,6 +326,11 @@ export interface BlockLog {
   durationMs: number
   success: boolean
   output?: NormalizedBlockOutput
+  /**
+   * The output's keys were chosen outside Sim's handlers, so a `cost` or `model` among them is data
+   * and never the block's usage.
+   */
+  outputIsData?: boolean
   input?: Record<string, unknown>
   error?: string
   /** Whether this error was handled by an error handler path (error port) */

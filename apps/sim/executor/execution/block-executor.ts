@@ -37,6 +37,7 @@ import {
   isHumanInTheLoopBlock,
   isSentinelBlockType,
   isWorkflowBlockType,
+  returnsOutsideData,
 } from '@/executor/constants'
 import type { DAGNode } from '@/executor/dag/builder'
 import { isChildWorkflowPauseError } from '@/executor/errors/child-pause'
@@ -451,12 +452,14 @@ export class BlockExecutor {
         if (compacted.childTraceSpans) {
           blockLog.childTraceSpans = compacted.childTraceSpans
         }
-        const childExecutionId = normalizedOutput[CHILD_EXECUTION_ID_OUTPUT_KEY]
-        if (typeof childExecutionId === 'string' && childExecutionId) {
-          blockLog.childExecution = { executionId: childExecutionId }
-        }
-        if (normalizedOutput[CHILD_TRACE_DISABLED_OUTPUT_KEY] === true) {
-          blockLog.childTraceDisabled = true
+        if (isCustomBlockType(block.metadata?.id)) {
+          const childExecutionId = normalizedOutput[CHILD_EXECUTION_ID_OUTPUT_KEY]
+          if (typeof childExecutionId === 'string' && childExecutionId) {
+            blockLog.childExecution = { executionId: childExecutionId }
+          }
+          if (normalizedOutput[CHILD_TRACE_DISABLED_OUTPUT_KEY] === true) {
+            blockLog.childTraceDisabled = true
+          }
         }
       }
 
@@ -1011,6 +1014,7 @@ export class BlockExecutor {
       parallelId,
       iterationIndex,
       ...(parentIterations?.length && { parentIterations }),
+      ...(returnsOutsideData(block) && { outputIsData: true }),
     }
   }
 
