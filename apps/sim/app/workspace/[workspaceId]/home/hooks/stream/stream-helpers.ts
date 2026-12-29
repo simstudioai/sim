@@ -215,19 +215,13 @@ export function resolveToolDisplayTitle(
   if (name === RunFromBlock.id) {
     const workflowName = resolveWorkflowNameForDisplay(args?.workflowId, context)
     const blockName = resolveBlockNameForDisplay(args?.startBlockId)
-    if (workflowName && blockName) return `Running ${workflowName} from ${blockName}`
-    if (workflowName) return `Running ${workflowName}`
-    if (blockName) return `Running from ${blockName}`
-    return 'Running workflow'
+    return `Running ${workflowName ?? 'workflow'} from ${blockName ?? 'a block'}`
   }
 
   if (name === RunWorkflowUntilBlock.id) {
     const workflowName = resolveWorkflowNameForDisplay(args?.workflowId, context)
     const blockName = resolveBlockNameForDisplay(args?.stopAfterBlockId)
-    if (workflowName && blockName) return `Running ${workflowName} until ${blockName}`
-    if (workflowName) return `Running ${workflowName}`
-    if (blockName) return `Running until ${blockName}`
-    return 'Running workflow'
+    return `Running ${workflowName ?? 'workflow'} until ${blockName ?? 'a block'}`
   }
 
   if (name === 'edit_workflow') {

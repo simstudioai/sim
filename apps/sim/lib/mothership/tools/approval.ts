@@ -24,6 +24,8 @@ const TITLE_KEYS: ReadonlySet<string> = new Set([
   'operation',
   'action',
   'checked',
+  'enabled',
+  'approved',
   'request',
 ])
 
@@ -58,7 +60,7 @@ const LEADING_ARGUMENTS: ReadonlyMap<string, ApprovalArgument> = new Map([
   [BrowserInsertText.id, TEXT],
 ])
 
-export interface ToolApprovalField {
+interface ToolApprovalField {
   label: string
   value: string
 }

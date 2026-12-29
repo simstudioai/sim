@@ -89,6 +89,32 @@ describe('calls awaiting approval', () => {
   })
 })
 
+it.each(['run_from_block', 'run_workflow_until_block'])(
+  'does not present a held %s as a full run when no canvas is open',
+  (name) => {
+    const titles = [name, 'run_workflow'].map((tool) =>
+      parseBlocks([
+        {
+          type: 'tool_call',
+          toolCall: {
+            id: 'gated',
+            name: tool,
+            params: { workflowId: 'wf', startBlockId: 'b', stopAfterBlockId: 'b' },
+            status: 'awaiting_approval',
+          },
+          timestamp: 1,
+        },
+      ]).flatMap((segment) =>
+        segment.type === 'agent_group'
+          ? segment.items.flatMap((item) => (item.type === 'tool' ? [item.data.displayTitle] : []))
+          : []
+      )
+    )
+    expect(titles[0]).toHaveLength(1)
+    expect(titles[0]).not.toEqual(titles[1])
+  }
+)
+
 describe('top-level activity groups', () => {
   const activityCall = (id: string, title?: string, spanId?: string): ContentBlock => ({
     type: 'tool_call',
