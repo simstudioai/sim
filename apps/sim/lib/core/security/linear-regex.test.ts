@@ -81,13 +81,17 @@ describe('time limit', () => {
   ])('limits a whole %s split, not each of its searches', (_label, regex) => {
     // Every match rescans the rest of the text, so the split is quadratic while
     // no single search is slow.
-    expect(() => regex?.iterateSplits('x'.repeat(20_000)).toArray()).toThrow(RegexTimeoutError)
+    expect(() => Array.from(regex?.iterateSplits('x'.repeat(20_000)) ?? [])).toThrow(
+      RegexTimeoutError
+    )
   })
 
   it('counts the scans for a required literal, which read no characters', () => {
     const regex = compileLinearRegex('zzz\\dqqq|x', OPTIONS)
     const start = performance.now()
-    expect(() => regex?.iterateSplits('x'.repeat(20_000_000)).toArray()).toThrow(RegexTimeoutError)
+    expect(() => Array.from(regex?.iterateSplits('x'.repeat(20_000_000)) ?? [])).toThrow(
+      RegexTimeoutError
+    )
     expect(performance.now() - start).toBeLessThan(1_000)
   })
 
