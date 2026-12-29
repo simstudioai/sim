@@ -7,11 +7,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '../popover/popover'
 import { TOOLTIP_PANEL_SURFACE_CLASS } from '../tooltip/styles'
 import { FloatingTooltip, Tooltip, useFloatingTooltip } from '../tooltip/tooltip'
 
-/**
- * Tooltip placement side.
- */
-type InfoSide = 'top' | 'right' | 'bottom' | 'left'
-
 interface InfoProps {
   /** Tooltip content rendered on hover. */
   children: ReactNode
@@ -21,8 +16,6 @@ interface InfoProps {
   interactive?: boolean
   /** Optional class names applied to the badge. */
   className?: string
-  /** Preferred side for pinned help, start-aligned. Hover help follows the cursor. Defaults to `'top'`. */
-  side?: InfoSide
 }
 
 /**
@@ -37,13 +30,12 @@ interface InfoProps {
 export function Info({
   children,
   className,
-  side = 'top',
   label = 'More information',
   interactive = false,
 }: InfoProps) {
   if (interactive) {
     return (
-      <InteractiveInfo label={label} className={className} side={side}>
+      <InteractiveInfo label={label} className={className}>
         {children}
       </InteractiveInfo>
     )
@@ -70,11 +62,12 @@ export function Info({
   )
 }
 
-function InteractiveInfo({ children, className, side, label }: InfoProps) {
+/** Pinned help opens above, start-aligned; hover help follows the cursor. */
+function InteractiveInfo({ children, className, label }: InfoProps) {
   const contentId = useId()
   const [open, setOpen] = useState(false)
   const { state, handlers, dismiss } = useFloatingTooltip(() => !open, {
-    preferAbove: side === 'top',
+    preferAbove: true,
     revalidateKey: open,
     dismissOnEscape: true,
   })
@@ -115,7 +108,7 @@ function InteractiveInfo({ children, className, side, label }: InfoProps) {
       <PopoverContent
         appearance='tooltip'
         maxWidth={320}
-        side={side}
+        side='top'
         align='start'
         aria-label={label}
       >

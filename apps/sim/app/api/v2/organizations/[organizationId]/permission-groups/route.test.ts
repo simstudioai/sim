@@ -230,7 +230,7 @@ describe('permission groups across internal and public surfaces', () => {
       })
     )
   })
-  it('accepts the removed disableLogExport key from older clients and never stores it', async () => {
+  it('accepts the removed disableLogExport key from older clients, never stores it, and presents it as false', async () => {
     authorize()
     dbChainMockFns.returning.mockResolvedValueOnce([group])
     const response = await PATCH(
@@ -238,7 +238,7 @@ describe('permission groups across internal and public surfaces', () => {
       context
     )
     expect(response.status).toBe(200)
-    expect((await response.json()).data.config).not.toHaveProperty('disableLogExport')
+    expect((await response.json()).data.config).toHaveProperty('disableLogExport', false)
     const [written] = dbChainMockFns.set.mock.calls[0]
     expect(written.config).toMatchObject({ disableCliAccess: true })
     expect(written.config).not.toHaveProperty('disableLogExport')

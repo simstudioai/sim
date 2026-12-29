@@ -233,6 +233,67 @@ function ChipContent({
   )
 }
 
+interface ChipChromeInput extends ChipBaseProps {
+  className?: string
+  /** Whether the chip carries an accessible name (`aria-label` / `aria-labelledby`). */
+  labelled: boolean
+}
+
+/**
+ * The class, size and mobile touch target `Chip` and `ChipLink` share: `mobileIconOnly` turns
+ * compact only when there is a glyph to show and a label to hide.
+ */
+function resolveChipChrome({
+  className,
+  variant,
+  shape,
+  active,
+  fullWidth,
+  size,
+  iconOnly,
+  edge,
+  destructiveHover,
+  leftIcon,
+  leftAdornment,
+  rightIcon,
+  rightAdornment,
+  mobileIconOnly,
+  mobileCompact,
+  children,
+  labelled,
+}: ChipChromeInput) {
+  const compactOnMobile = Boolean(
+    mobileIconOnly &&
+    (leftIcon || rightIcon || leftAdornment || rightAdornment) &&
+    ((children != null && children !== false) || labelled)
+  )
+  const resolvedSize = resolveChipSize(variant, size)
+  return {
+    compactOnMobile,
+    resolvedSize,
+    touchTarget: {
+      enabled: compactOnMobile || Boolean(mobileCompact),
+      square: compactOnMobile,
+      fullWidth: Boolean(fullWidth),
+    },
+    className: cn(
+      chipVariants({
+        variant,
+        shape,
+        active,
+        fullWidth,
+        size: resolvedSize,
+        iconOnly,
+        edge,
+        destructiveHover,
+      }),
+      (compactOnMobile || mobileCompact) && mobileTouchTargetClass,
+      compactOnMobile && CHIP_MOBILE_ICON_ONLY_CLASS,
+      className
+    ),
+  }
+}
+
 interface ChipProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>, ChipBaseProps {
   /** Why a disabled chip is unavailable: it stays focusable and shows this as its tooltip. */
@@ -278,48 +339,43 @@ const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
     blocked,
     own
   )
-  const compactOnMobile = Boolean(
-    mobileIconOnly &&
-    (leftIcon || rightIcon || leftAdornment || rightAdornment) &&
-    ((children != null && children !== false) || props['aria-label'] || props['aria-labelledby'])
-  )
-  const resolvedSize = resolveChipSize(variant, size)
+  const chrome = resolveChipChrome({
+    className,
+    variant,
+    shape,
+    active,
+    fullWidth,
+    size,
+    iconOnly,
+    edge,
+    destructiveHover,
+    leftIcon,
+    leftAdornment,
+    rightIcon,
+    rightAdornment,
+    mobileIconOnly,
+    mobileCompact,
+    children,
+    labelled: Boolean(props['aria-label'] || props['aria-labelledby']),
+  })
   return (
-    <MobileTouchTarget
-      enabled={compactOnMobile || Boolean(mobileCompact)}
-      square={compactOnMobile}
-      fullWidth={Boolean(fullWidth)}
-    >
+    <MobileTouchTarget {...chrome.touchTarget}>
       <button
         ref={ref}
         type={type ?? 'button'}
-        className={cn(
-          chipVariants({
-            variant,
-            shape,
-            active,
-            fullWidth,
-            size: resolvedSize,
-            iconOnly,
-            edge,
-            destructiveHover,
-          }),
-          (compactOnMobile || mobileCompact) && mobileTouchTargetClass,
-          compactOnMobile && CHIP_MOBILE_ICON_ONLY_CLASS,
-          className
-        )}
+        className={chrome.className}
         {...own}
         {...triggerProps}
       >
         <ChipContent
           variant={variant}
-          size={resolvedSize}
+          size={chrome.resolvedSize}
           destructiveHover={destructiveHover && !props.disabled}
           leftIcon={leftIcon}
           leftAdornment={leftAdornment}
           rightIcon={rightIcon}
           rightAdornment={rightAdornment}
-          mobileIconOnly={compactOnMobile}
+          mobileIconOnly={chrome.compactOnMobile}
         >
           {children}
         </ChipContent>
@@ -367,47 +423,37 @@ const ChipLink = forwardRef<HTMLAnchorElement, ChipLinkProps>(function ChipLink(
     false,
     props
   )
-  const compactOnMobile = Boolean(
-    mobileIconOnly &&
-    (leftIcon || rightIcon || leftAdornment || rightAdornment) &&
-    ((children != null && children !== false) || props['aria-label'] || props['aria-labelledby'])
-  )
-  const resolvedSize = resolveChipSize(variant, size)
+  const chrome = resolveChipChrome({
+    className,
+    variant,
+    shape,
+    active,
+    fullWidth,
+    size,
+    iconOnly,
+    edge,
+    destructiveHover,
+    leftIcon,
+    leftAdornment,
+    rightIcon,
+    rightAdornment,
+    mobileIconOnly,
+    mobileCompact,
+    children,
+    labelled: Boolean(props['aria-label'] || props['aria-labelledby']),
+  })
   return (
-    <MobileTouchTarget
-      enabled={compactOnMobile || Boolean(mobileCompact)}
-      square={compactOnMobile}
-      fullWidth={Boolean(fullWidth)}
-    >
-      <Link
-        ref={ref}
-        className={cn(
-          chipVariants({
-            variant,
-            shape,
-            active,
-            fullWidth,
-            size: resolvedSize,
-            iconOnly,
-            edge,
-            destructiveHover,
-          }),
-          (compactOnMobile || mobileCompact) && mobileTouchTargetClass,
-          compactOnMobile && CHIP_MOBILE_ICON_ONLY_CLASS,
-          className
-        )}
-        {...props}
-        {...triggerProps}
-      >
+    <MobileTouchTarget {...chrome.touchTarget}>
+      <Link ref={ref} className={chrome.className} {...props} {...triggerProps}>
         <ChipContent
           variant={variant}
-          size={resolvedSize}
+          size={chrome.resolvedSize}
           destructiveHover={destructiveHover}
           leftIcon={leftIcon}
           leftAdornment={leftAdornment}
           rightIcon={rightIcon}
           rightAdornment={rightAdornment}
-          mobileIconOnly={compactOnMobile}
+          mobileIconOnly={chrome.compactOnMobile}
         >
           {children}
         </ChipContent>

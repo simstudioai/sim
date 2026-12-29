@@ -65,31 +65,6 @@ const logDetailReadQuerySchema = logDetailQuerySchema.extend({
   spans: z.literal('outline').optional(),
 })
 
-/**
- * Largest number of time buckets the log stats read will build.
- *
- * The bound is load-bearing, not cosmetic. `segmentCount` reaches
- * `buildDashboardStats` as the length of two densely materialized arrays — one
- * per workflow, one for the workspace aggregate — so an unbounded value
- * allocates without limit: `1e9` is a genuine 500. The lower bound is the
- * quieter half — `0` does not throw, it makes `segmentMs` `Infinity` and every
- * segment array empty, which serializes as `null` and hands the caller a
- * shaped response with nothing in it. Both were reachable from the query
- * string.
- */
-export const MAX_STATS_SEGMENT_COUNT = 500
-
-/**
- * Largest number of per-workflow series the log stats read will return.
- *
- * `workflows` carries one entry per workflow that ran in the window, each with
- * `segmentCount` segments, so the response grows with the workspace rather than
- * with anything the caller asked for. Entries past the cap are dropped from
- * `workflows` only — the workspace aggregates are computed from every row first,
- * so the totals stay exact — and the truncation is reported rather than silent.
- */
-export const MAX_STATS_WORKFLOWS = 200
-
 const workflowSummarySchema = z
   .object({
     id: z.string(),

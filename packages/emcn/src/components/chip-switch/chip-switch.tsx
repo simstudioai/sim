@@ -34,7 +34,7 @@ type ChipSwitchName =
 /**
  * Props for {@link ChipSwitch}.
  */
-export type ChipSwitchProps<T extends string = string> = ChipSwitchName & {
+type ChipSwitchProps<T extends string = string> = ChipSwitchName & {
   /** Ordered list of options to render as segments. */
   options: readonly ChipSwitchOption<T>[]
   /** Currently selected value. */

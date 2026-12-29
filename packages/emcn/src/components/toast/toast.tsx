@@ -216,9 +216,9 @@ function toastStateReducer(state: ToastState, action: ToastStateAction): ToastSt
     }
     const toasts = [...state.toasts, incoming]
     if (toasts.length <= STACK_LIMIT) return { ...state, toasts }
-    const timedIndex = toasts.findIndex((toast) => toast.duration > 0)
+    const timedIndex = state.toasts.findIndex((toast) => toast.duration > 0)
     const evictIndex =
-      timedIndex === -1 ? toasts.findIndex((toast) => toast.dismissible) : timedIndex
+      timedIndex === -1 ? state.toasts.findIndex((toast) => toast.dismissible) : timedIndex
     // A toast without a close button is a view's only way back to its retry: it is never evicted.
     if (evictIndex === -1) return { ...state, toasts }
     const [removed] = toasts.splice(evictIndex, 1)
@@ -865,26 +865,19 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
       timers.delete(id)
     }
     dispatch({ type: 'dismiss', id })
-    setHeights((prev) => {
-      if (!(id in prev)) return prev
-      const next = { ...prev }
-      delete next[id]
-      return next
-    })
   }, [])
 
   const dismissAllToasts = useCallback(() => {
     for (const { timer } of timers.values()) clearTimeout(timer)
     timers.clear()
     dispatch({ type: 'dismiss-all' })
-    setHeights({})
   }, [])
 
   const measureToast = useCallback((id: string, height: number) => {
     setHeights((prev) => (prev[id] === height ? prev : { ...prev, [id]: height }))
   }, [])
 
-  /** Drop measured heights for toasts the reducer evicted or swept (single dismissal prunes its own entry). */
+  /** Drops the measured heights of toasts that left the stack, however they left. */
   useEffect(() => {
     setHeights((prev) => {
       const live = new Set(toasts.map((t) => t.id))
@@ -1002,7 +995,8 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
                       onMouseLeave={() => setExpanded(false)}
                       onFocusCapture={() => setExpanded(true)}
                       onBlurCapture={(event) => {
-                        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                        const next = event.relatedTarget
+                        if (!(next instanceof Node && event.currentTarget.contains(next))) {
                           setExpanded(false)
                         }
                       }}

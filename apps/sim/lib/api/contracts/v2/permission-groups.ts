@@ -20,6 +20,7 @@ import {
 import {
   releasedPermissionGroupReadShape,
   releasedPermissionGroupWriteShape,
+  removedPermissionGroupReadShape,
 } from '@/lib/permission-groups/fields'
 
 const v2PermissionGroupOrganizationParamsSchema = z.object({
@@ -29,7 +30,10 @@ const v2PermissionGroupParamsSchema = v2PermissionGroupOrganizationParamsSchema.
   groupId: nonEmptyIdSchema.describe('Permission group identifier.'),
 })
 
-export const v2PermissionGroupConfigSchema = z.object(releasedPermissionGroupReadShape)
+export const v2PermissionGroupConfigSchema = z.object({
+  ...releasedPermissionGroupReadShape,
+  ...removedPermissionGroupReadShape,
+})
 
 const v2PermissionGroupSchema = z
   .object({

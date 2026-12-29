@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { buildDashboardStats, type LogStatsWindow, resolveLogStatsWindow } from '@/lib/logs/stats'
+import { buildLogStats, type LogStatsWindow, resolveLogStatsWindow } from '@/lib/logs/stats'
 import type { LogStatsSegmentRow } from '@/lib/logs/stats-queries'
 
 const WINDOW_START = new Date('2026-01-15T00:00:00.000Z')
@@ -115,9 +115,9 @@ describe('resolveLogStatsWindow', () => {
 /** Every workflow, every bucket: no cut applies. */
 const EVERY_BUCKET = { maxWorkflows: Number.POSITIVE_INFINITY, includeEmpty: true }
 
-describe('buildDashboardStats', () => {
+describe('buildLogStats', () => {
   it('materializes every bucket, including the empty ones', () => {
-    const { stats } = buildDashboardStats([row({ segmentIndex: 1 })], window, 2, EVERY_BUCKET)
+    const { stats } = buildLogStats([row({ segmentIndex: 1 })], window, 2, EVERY_BUCKET)
 
     expect(stats.workflows).toHaveLength(1)
     expect(stats.workflows[0].segments).toHaveLength(2)
@@ -131,7 +131,7 @@ describe('buildDashboardStats', () => {
   })
 
   it('weights the mean duration by run count when folding rows into one bucket', () => {
-    const { stats } = buildDashboardStats(
+    const { stats } = buildLogStats(
       [
         row({ workflowName: 'Alpha', totalExecutions: 1, avgDurationMs: 100 }),
         row({ workflowName: 'Alpha', totalExecutions: 3, avgDurationMs: 300 }),
@@ -146,7 +146,7 @@ describe('buildDashboardStats', () => {
   })
 
   it('reports a workflow with no runs as fully successful rather than as zero percent', () => {
-    const { stats } = buildDashboardStats(
+    const { stats } = buildLogStats(
       [row({ totalExecutions: 0, successfulExecutions: 0, avgDurationMs: 0 })],
       window,
       1,
@@ -157,7 +157,7 @@ describe('buildDashboardStats', () => {
   })
 
   it('orders workflows by error rate, then by name', () => {
-    const { stats } = buildDashboardStats(
+    const { stats } = buildLogStats(
       [
         row({
           workflowId: 'wf-clean-b',
@@ -196,7 +196,7 @@ describe('buildDashboardStats', () => {
       })
     )
 
-    const { stats, workflowsTruncated } = buildDashboardStats(rows, window, 1, {
+    const { stats, workflowsTruncated } = buildLogStats(rows, window, 1, {
       ...EVERY_BUCKET,
       maxWorkflows: 2,
     })
@@ -228,7 +228,7 @@ describe('buildDashboardStats', () => {
     const toISOString = vi.spyOn(Date.prototype, 'toISOString')
 
     try {
-      const { stats } = buildDashboardStats(rows, window, segmentCount, {
+      const { stats } = buildLogStats(rows, window, segmentCount, {
         ...EVERY_BUCKET,
         maxWorkflows: 2,
       })
@@ -249,7 +249,7 @@ describe('buildDashboardStats', () => {
    * never exceeds `segmentCount`.
    */
   it('omits buckets with no runs when includeEmpty is false', () => {
-    const { stats } = buildDashboardStats(
+    const { stats } = buildLogStats(
       [row({ segmentIndex: 1, totalExecutions: 3, successfulExecutions: 2 })],
       window,
       2,
@@ -271,7 +271,7 @@ describe('buildDashboardStats', () => {
   })
 })
 
-describe('buildDashboardStats handled errors', () => {
+describe('buildLogStats handled errors', () => {
   const window = {
     startTime: new Date('2026-08-06T00:00:00.000Z'),
     endTime: new Date('2026-08-06T02:00:00.000Z'),
@@ -279,7 +279,7 @@ describe('buildDashboardStats handled errors', () => {
   }
 
   it('sums handled-error runs across every workflow and bucket when asked', () => {
-    const { stats } = buildDashboardStats(
+    const { stats } = buildLogStats(
       [
         row({ handledErrorRuns: 2 }),
         row({ segmentIndex: 1, handledErrorRuns: 1 }),

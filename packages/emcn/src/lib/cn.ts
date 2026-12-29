@@ -7,9 +7,10 @@ import { extendTailwindMerge } from 'tailwind-merge'
  * anything v4 added or renamed.
  *
  * The `font-size` extension teaches the merger that Sim's own type scale keys
- * are font sizes, not colours (and its leading and radius keys likewise) —
- * without it `text-control` and `text-sm` do not conflict, so a component that sets one while a consumer passes the other
- * emits both and CSS source order decides instead of the caller.
+ * are font sizes, not colours (and its leading, tracking and radius keys
+ * likewise). Without it `text-control` and `text-sm` do not conflict, so a
+ * component that sets one while a consumer passes the other emits both and CSS
+ * source order decides instead of the caller.
  */
 const twMerge = extendTailwindMerge({
   extend: {

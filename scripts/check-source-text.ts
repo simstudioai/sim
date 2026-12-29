@@ -144,7 +144,7 @@ const RETIRED_STYLES: Array<{
   {
     needle: 'leading-[18px]',
     pattern: /(?<![\w-])leading-\[18px\]/g,
-    fix: 'use text-control, which carries the 18px leading',
+    fix: 'use leading-4.5, or text-control when the text is 13px (it carries the 18px leading)',
     emailExempt: true,
   },
   {

@@ -26,6 +26,25 @@ export function isApiClientError(error: unknown): error is ApiClientError {
   return error instanceof ApiClientError
 }
 
+interface AuthClientErrorLike {
+  status: number
+  message?: string
+  code?: string
+}
+
+/**
+ * A Better Auth client error as an {@link ApiClientError}, so it follows the same rules as any
+ * other failed request: its message reaches people only on a 4xx, and its status reads as refused.
+ */
+export function authClientError(error: AuthClientErrorLike): ApiClientError {
+  return new ApiClientError({
+    status: error.status,
+    message: error.message || `Request failed with ${error.status}`,
+    body: error,
+    code: error.code,
+  })
+}
+
 /**
  * The HTTP status a failed read carries: its own, or one an error it wraps as `cause` carries,
  * since fetchers rename a 401 or 404 for display (`new Error('Authentication required', { cause })`)

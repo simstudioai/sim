@@ -21,9 +21,9 @@
 
 /**
  * Nesting-aware dark variant: `dark:` utilities apply inside a `.dark` subtree
- * UNLESS they sit inside a nested `.light` island. Auth and interface shells pin
- * themselves light (a `.light` wrapper) while the visitor's `<html>` may carry `.dark`;
- * without this exclusion, `dark:` utilities on emcn components (e.g. the
+ * UNLESS they sit inside a nested `.light` island. Interface shells (a deployed chat, a
+ * resume page) pin themselves light (a `.light` wrapper) while the visitor's `<html>` may
+ * carry `.dark`; without this exclusion, `dark:` utilities on emcn components (e.g. the
  * `primary` chip's `dark:bg-white`) would leak through and render
  * white-on-white. `:where()` keeps specificity equal to base utilities so the
  * normal (non-island) dark-mode cascade is unchanged.
@@ -126,7 +126,6 @@
    */
   --color-amber-400: #fbbf24;
   --color-amber-500: #f59e0b;
-  --color-blue-500: #3b82f6;
   --color-gray-50: #fafafa;
   --color-gray-400: #a3a3a3;
 
@@ -661,8 +660,6 @@ html[data-sim-desktop-title-bar="inset"]
     --code-foreground: #191919;
     --code-line-number: #737373;
 
-    /* Workspace: additional text */
-
     /* Status / semantic colors */
     --caution: #856404;
 
@@ -797,8 +794,6 @@ html[data-sim-desktop-title-bar="inset"]
     --code-bg: #1f1f1f;
     --code-foreground: #e6e6e6;
     --code-line-number: #a8a8a8;
-
-    /* Workspace text */
 
     /* Status / semantic (dark overrides where needed) */
     --caution: #edb27b;

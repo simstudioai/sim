@@ -194,8 +194,15 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
   ) => {
     const effectiveMaxHeight = maxHeight ?? (variant === 'block' ? 'max-h-48' : 'max-h-32')
     const [inputValue, setInputValue] = React.useState('')
-    const internalRef = React.useRef<HTMLInputElement>(null)
-    const inputRef = (ref as React.RefObject<HTMLInputElement>) || internalRef
+    const inputRef = React.useRef<HTMLInputElement | null>(null)
+    const setInputRef = React.useCallback(
+      (node: HTMLInputElement | null) => {
+        inputRef.current = node
+        if (typeof ref === 'function') ref(node)
+        else if (ref) ref.current = node
+      },
+      [ref]
+    )
 
     const hasItems = items.length > 0
 
@@ -203,7 +210,7 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
       if (autoFocus && inputRef.current) {
         inputRef.current.focus()
       }
-    }, [autoFocus, inputRef])
+    }, [autoFocus])
 
     const handleKeyDown = React.useCallback(
       (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -254,7 +261,7 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
 
     const handleContainerClick = React.useCallback(() => {
       inputRef.current?.focus()
-    }, [inputRef])
+    }, [])
 
     return (
       <div
@@ -292,7 +299,7 @@ const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
               </span>
             )}
             <input
-              ref={inputRef}
+              ref={setInputRef}
               id={id}
               name={name}
               type='text'

@@ -116,11 +116,12 @@ const ChipDatePicker = forwardRef<HTMLButtonElement, ChipDatePickerProps>(
     }
 
     /**
-     * A filter menu that opens this calendar ("Custom range") returns focus to its own trigger as it
-     * closes, after the calendar has opened; that focus move must not dismiss it. A click outside
-     * or Escape still does.
+     * A filter menu that opens this calendar under control ("Custom range") returns focus to its
+     * own trigger as it closes, after the calendar has opened; that focus move must not dismiss it.
+     * A click outside or Escape still does. An uncontrolled picker closes when focus leaves.
      */
-    const keepOpenOnFocusReturn = (event: Event) => event.preventDefault()
+    const keepOpenOnFocusReturn =
+      props.open === undefined ? undefined : (event: Event) => event.preventDefault()
 
     const triggerText =
       label ??

@@ -274,7 +274,6 @@ export function ConnectSlackBotModal({
             ? 'Reconnect a custom Slack bot'
             : 'Create a custom Slack bot'
       }
-      doneLabel='Done'
     >
       {/* Bot name is required so the credential name, the manifest app name, and
           uniqueness all use the user's choice — never the shared Slack team name

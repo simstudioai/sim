@@ -261,7 +261,7 @@ export const ChipModalSurface = React.forwardRef<
 
 ChipModalSurface.displayName = 'ChipModalSurface'
 
-export interface ChipModalDescriptionProps {
+interface ChipModalDescriptionProps {
   id?: string
   children?: React.ReactNode
 }
@@ -502,7 +502,7 @@ type ChipModalDropdownOption<T extends string = string> = ChipDropdownOption<T>
  * Props shared by every {@link ChipModalField} branch.
  */
 interface ChipModalFieldBaseProps {
-  /** Field title rendered above the control. Replaces the legacy `label` slot. */
+  /** Field title rendered above the control. */
   title: React.ReactNode
   /** Optional field actions beside the title, outside its label. */
   titleActions?: React.ReactNode
@@ -1025,7 +1025,7 @@ function ChipModalPasswordControl({
         value ? (
           <Button
             type='button'
-            variant='ghost'
+            variant='quiet'
             size='icon-sm'
             disabled={disabled}
             // Keep focus on the input: letting the button take it would fire the
@@ -1035,7 +1035,7 @@ function ChipModalPasswordControl({
             onClick={() => setRevealed((current) => !current)}
             aria-label={revealed ? 'Hide password' : 'Show password'}
           >
-            {revealed ? <EyeOff className='size-4' /> : <Eye className='size-4' />}
+            {revealed ? <EyeOff className='size-3.5' /> : <Eye className='size-3.5' />}
           </Button>
         ) : undefined
       }
@@ -1730,6 +1730,7 @@ function ChipConfirmModalFooter({
   return (
     <ChipModalFooterShell defaultAction={defaultAction} error={error}>
       <Chip
+        size='md'
         onClick={dismiss}
         disabled={pending}
         data-chip-modal-dismiss-action=''
@@ -1743,16 +1744,23 @@ function ChipConfirmModalFooter({
 }
 
 /**
- * The message for a rejected confirm: a client error's own message (a name
- * already taken, a limit reached), and `fallback` for a server fault or a
- * dropped connection, whose text is not written for people.
+ * The message for a rejected confirm: the message a 4xx response body carries
+ * (a name already taken, a limit reached) or a client-side error raised on
+ * purpose, and `fallback` otherwise: a server fault, a dropped connection, or a
+ * response with no message, whose text is not written for people.
  */
 function getConfirmErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof TypeError) return fallback
-  const status =
-    typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined
-  if (typeof status === 'number' && status >= 500) return fallback
-  return error instanceof Error && error.message ? error.message : fallback
+  if (!(error instanceof Error) || error instanceof TypeError) return fallback
+  if (!('status' in error) || typeof error.status !== 'number') return error.message || fallback
+  if (error.status < 400 || error.status >= 500 || !('body' in error)) return fallback
+  return readErrorBodyMessage(error.body) ?? fallback
+}
+
+function readErrorBodyMessage(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null) return undefined
+  const message =
+    ('message' in body ? body.message : undefined) ?? ('error' in body ? body.error : undefined)
+  return typeof message === 'string' && message.length > 0 ? message : undefined
 }
 
 /**

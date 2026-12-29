@@ -6,7 +6,7 @@
  * (`packages/emcn/src`), and `native-title` and `icon-only-label` the extension and desktop shells.
  * Tests are not read.
  *
- * - `inline-props` (`.claude/rules/sim-components.md`, `sim-hooks.md` "Props interface required"):
+ * - `inline-props` (`.claude/rules/sim-components.md`, `sim-hooks.md` "Rules" 1):
  *   an `apps/sim` component (a PascalCase function in a `.tsx` file) or hook (`use*`) types its
  *   first parameter with an inline object type (`({ id }: { id: string })`) instead of a named
  *   `…Props` interface or type. Review bots flag every new one, so it fails here first.
@@ -43,8 +43,8 @@
  * - `alert-owner` (`sim-styling.md` "The sanctioned forms"): a JSX element with a literal
  *   `role='alert'`. The parts that announce a failure own the role: `ChipModalError` in a dialog,
  *   `FieldError` (or a field's `error`) beside a field, `ResourceLoadError` for a failed read. Not
- *   read: the workflow canvas and its preview, auth pages (files importing `@sim/auth-ui`), and
- *   `components/resource-states/`, which implements the load-failure part.
+ *   read: auth pages (files importing `@sim/auth-ui`) and `components/resource-states/`, which
+ *   implements the load-failure part.
  * - `loading-state` (`sim-styling.md` "The sanctioned forms"; no skeletons): an `animate-pulse`
  *   class, a JSX element whose name ends in `Skeleton`, or a DOM element whose own text opens
  *   `Loading` and is not `sr-only`. Loading is `LoadingStatus` or a `Spinner`.
@@ -977,7 +977,6 @@ const CHECKS: Array<Check<ComponentsRule>> = [
       f.ui &&
       f.tsx &&
       /role=['"{]+alert/.test(f.source) &&
-      !CANVAS_MODULE.test(f.path) &&
       !f.path.startsWith('apps/sim/components/resource-states/') &&
       !f.source.includes('@sim/auth-ui'),
     find: (f, program) => findHandAlerts(f.path, program),

@@ -19,7 +19,7 @@ interface WorkflowStats {
 }
 
 /** The stats read: per-workflow and aggregate buckets, totals, and the window they cover. */
-interface DashboardStatsResponse {
+interface LogStats {
   workflows: WorkflowStats[]
   aggregateSegments: SegmentStats[]
   totalRuns: number
@@ -103,7 +103,7 @@ export function resolveLogStatsWindow(
   }
 }
 
-export interface BuildDashboardStatsOptions {
+export interface BuildLogStatsOptions {
   /**
    * Whether `handledErrorRuns` is published. Only meaningful when the rows were
    * read with the count; otherwise it would publish a zero that means "not
@@ -122,8 +122,8 @@ export interface BuildDashboardStatsOptions {
   includeEmpty: boolean
 }
 
-export interface DashboardStatsResult {
-  stats: DashboardStatsResponse
+export interface LogStatsResult {
+  stats: LogStats
   /** Whether `stats.workflows` was cut down to `maxWorkflows`. */
   workflowsTruncated: boolean
 }
@@ -145,12 +145,12 @@ export interface DashboardStatsResult {
  * one `segmentCount`-length array per workflow: only the series that survive
  * `maxWorkflows` are ever densified.
  */
-export function buildDashboardStats(
+export function buildLogStats(
   rows: readonly LogStatsSegmentRow[],
   window: LogStatsWindow,
   segmentCount: number,
-  options: BuildDashboardStatsOptions
-): DashboardStatsResult {
+  options: BuildLogStatsOptions
+): LogStatsResult {
   const { startTime, endTime, segmentMs } = window
   const { includeEmpty } = options
   const segmentTimestamp = (index: number) =>

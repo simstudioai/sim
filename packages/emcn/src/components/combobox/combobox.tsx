@@ -761,11 +761,12 @@ const Combobox = memo(
               ? 'No options loaded'
               : emptyMessage ||
                 (searchQuery || (editable && value) ? 'No matching options' : 'No options')
+      const retryContinuation = onRetry ?? (hasMore ? continuationAction : undefined)
       const continuationFooter =
-        error && onRetry && filteredOptions.length > 0 ? (
+        error && retryContinuation && filteredOptions.length > 0 ? (
           <div className='pt-1'>
             <MenuErrorLine>{error}</MenuErrorLine>
-            <MenuRetryRow onRetry={onRetry} />
+            <MenuRetryRow onRetry={retryContinuation} />
           </div>
         ) : hasMore && continuationAction ? (
           <Button
@@ -789,8 +790,6 @@ const Combobox = memo(
                 <Spinner />
                 <span className='sr-only'>Loading</span>
               </>
-            ) : error ? (
-              'Retry'
             ) : (
               continuationLabel
             )}
@@ -1079,9 +1078,7 @@ const Combobox = memo(
                       {onRetry && <MenuRetryRow onRetry={onRetry} />}
                     </>
                   ) : filteredOptions.length === 0 ? (
-                    <div className='py-3.5 text-center text-caption text-[var(--text-muted)]'>
-                      {resolvedEmptyMessage}
-                    </div>
+                    <div className={MENU_STYLES.empty}>{resolvedEmptyMessage}</div>
                   ) : filteredGroups ? (
                     // Render grouped options with section headers
                     <div className='space-y-0.5'>

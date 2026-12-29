@@ -1,11 +1,11 @@
 import { and } from 'drizzle-orm'
-import { MAX_STATS_WORKFLOWS } from '@/lib/api/contracts/logs'
+import { MAX_STATS_WORKFLOWS } from '@/lib/api/contracts/v2/logs-stats'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { logDelegationAuthorization } from '@/lib/logs/application/authorization'
 import { logOperations } from '@/lib/logs/application/operations'
 import { folderScopeCondition, resolveLogFolderScope } from '@/lib/logs/folder-scope'
 import { buildLogFilters, type LogFilters } from '@/lib/logs/public-filters'
-import { buildDashboardStats, resolveLogStatsWindow } from '@/lib/logs/stats'
+import { buildLogStats, resolveLogStatsWindow } from '@/lib/logs/stats'
 import { readLogStatsBounds, readLogStatsSegments } from '@/lib/logs/stats-queries'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
@@ -22,7 +22,7 @@ export interface GetLogStatsInput {
   includeEmpty?: boolean
 }
 
-export type GetLogStatsResult = ReturnType<typeof buildDashboardStats>
+export type GetLogStatsResult = ReturnType<typeof buildLogStats>
 
 /**
  * Time-bucketed run counts, success counts, and mean latency for a workspace —
@@ -55,7 +55,7 @@ export const getLogStats = defineAuthorizedWorkspaceUseCase({
       window.segmentMs,
       { countHandledErrors: includeHandledErrors }
     )
-    return buildDashboardStats(rows, window, input.segmentCount, {
+    return buildLogStats(rows, window, input.segmentCount, {
       maxWorkflows: MAX_STATS_WORKFLOWS,
       includeEmpty: input.includeEmpty === true,
       includeHandledErrors,

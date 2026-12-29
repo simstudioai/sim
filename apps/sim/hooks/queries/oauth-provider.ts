@@ -102,7 +102,7 @@ export function useOAuthConsent() {
     mutationFn: async (accept: boolean): Promise<string> => {
       const { data, error } = await client.oauth2.consent({ accept })
       if (error || !data?.url) {
-        throw new Error(error?.message ?? 'Failed to authorize. Try again.')
+        throw new Error(error?.message ?? "Couldn't authorize. Try again.")
       }
       return data.url
     },

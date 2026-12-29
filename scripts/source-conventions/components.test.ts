@@ -221,7 +221,7 @@ describe('alert-owner', () => {
     expect(lines(COMPONENT, source, 'alert-owner')).toEqual([2, 4, 7, 8])
   })
 
-  it('leaves the owning parts, other roles, the canvas, auth pages and the owner module alone', () => {
+  it('leaves the owning parts, other roles, auth pages and the owner module alone', () => {
     const source = [
       'const a = <ChipModal open><ChipModalError>{error}</ChipModalError></ChipModal>',
       'const b = <FieldError>{error}</FieldError>',
@@ -229,9 +229,6 @@ describe('alert-owner', () => {
     ].join('\n')
     const alert = "const a = <p role='alert'>{error}</p>"
     expect(hits(COMPONENT, source, 'alert-owner')).toEqual([])
-    expect(
-      hits('apps/sim/app/workspace/[workspaceId]/w/[workflowId]/x.tsx', alert, 'alert-owner')
-    ).toEqual([])
     expect(
       hits(
         'apps/sim/app/(auth)/x.tsx',

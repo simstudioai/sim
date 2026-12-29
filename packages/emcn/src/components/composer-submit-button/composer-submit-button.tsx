@@ -4,7 +4,7 @@ import { cn } from '../../lib/cn'
 import { Button, type ButtonProps } from '../button/button'
 import { focusRingOnFillClass, forcedColorsEdgeClass } from '../chip/chrome'
 
-export interface ComposerSubmitButtonProps extends Omit<
+interface ComposerSubmitButtonProps extends Omit<
   ButtonProps,
   'variant' | 'size' | 'children' | 'onClick' | 'aria-label'
 > {

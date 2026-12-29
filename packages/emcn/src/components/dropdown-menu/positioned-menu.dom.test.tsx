@@ -4,7 +4,7 @@
 import { act, useState } from 'react'
 import { sleep } from '@sim/utils/helpers'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Bell } from '../../icons'
 import { PositionedMenu } from './positioned-menu'
 
@@ -31,15 +31,6 @@ function Harness() {
 }
 
 beforeEach(() => {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  )
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)

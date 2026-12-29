@@ -30,10 +30,9 @@
  */
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { perceivedBrightness } from '../packages/utils/src/color'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT = path.resolve(import.meta.dir, '..')
 const BLOCKS_DIR = path.join(ROOT, 'apps/sim/blocks/blocks')
 const ICONS_FILE = path.join(ROOT, 'apps/sim/components/icons.tsx')
 
@@ -67,7 +66,7 @@ interface Hazard {
   detail: string
 }
 
-export function analyzeIcon(body: string): { hazard: 'light' | 'dark' | null; detail: string } {
+function analyzeIcon(body: string): { hazard: 'light' | 'dark' | null; detail: string } {
   if (/currentColor/.test(body)) return { hazard: null, detail: 'uses currentColor' }
   if (/url\(#|<stop|inearGradient|adialGradient/.test(body))
     return { hazard: null, detail: 'gradient fill' }
@@ -144,4 +143,4 @@ async function main() {
   process.exit(1)
 }
 
-if (import.meta.main) main()
+main()

@@ -10,6 +10,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { authClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { forgetPasswordContract } from '@/lib/api/contracts'
 import { client } from '@/lib/auth/client'
@@ -97,7 +98,7 @@ async function addUser({
     data: { emailVerified },
     ...(password ? { password } : {}),
   })
-  if (error) throw new Error(error.message ?? 'Failed to add user')
+  if (error) throw authClientError(error)
   if (!data?.user) throw new Error('Failed to add user')
 
   const user = mapUser(data.user)
@@ -129,7 +130,7 @@ async function fetchAdminUsers(
       { query: { id: searchQuery.trim() } },
       { signal }
     )
-    if (error) throw new Error(error.message ?? 'Failed to fetch user', { cause: error })
+    if (error) throw authClientError(error)
     if (!data) return { users: [], total: 0 }
     return { users: [mapUser(data)], total: 1 }
   }
@@ -146,7 +147,7 @@ async function fetchAdminUsers(
     },
     { signal }
   )
-  if (error) throw new Error(error.message ?? 'Failed to fetch users', { cause: error })
+  if (error) throw authClientError(error)
   return {
     users: (data?.users ?? []).map(mapUser),
     total: data?.total ?? 0,
@@ -170,7 +171,7 @@ async function fetchAdminUsersByEmails(
         },
         { signal }
       )
-      if (error) throw new Error(error.message ?? 'Failed to fetch user', { cause: error })
+      if (error) throw authClientError(error)
       const user = (data?.users ?? [])[0]
       return user ? mapUser(user) : null
     })
@@ -267,7 +268,7 @@ export function useResetUserTwoFactor() {
   return useMutation({
     mutationFn: async ({ userId }: { userId: string; email: string }) => {
       const result = await client.admin.resetTwoFactor({ userId })
-      if (result.error) throw new Error(result.error.message ?? 'Failed to reset two-factor')
+      if (result.error) throw authClientError(result.error)
       return result.data
     },
     onError: (err) => {
@@ -281,7 +282,7 @@ export function useSetUserRole() {
   return useMutation({
     mutationFn: async ({ userId, role }: { userId: string; role: 'user' | 'admin' }) => {
       const result = await client.admin.setRole({ userId, role })
-      if (result.error) throw new Error(result.error.message ?? 'Failed to change role')
+      if (result.error) throw authClientError(result.error)
       return result
     },
     onSuccess: (_result, { userId, role }) => patchCachedUser(queryClient, userId, { role }),
@@ -299,7 +300,7 @@ export function useBanUser() {
         userId,
         ...(banReason ? { banReason } : {}),
       })
-      if (result.error) throw new Error(result.error.message ?? 'Failed to ban user')
+      if (result.error) throw authClientError(result.error)
       return result
     },
     onSuccess: (_result, { userId, banReason }) =>
@@ -315,7 +316,7 @@ export function useUnbanUser() {
   return useMutation({
     mutationFn: async ({ userId }: { userId: string }) => {
       const result = await client.admin.unbanUser({ userId })
-      if (result.error) throw new Error(result.error.message ?? 'Failed to unban user')
+      if (result.error) throw authClientError(result.error)
       return result
     },
     onSuccess: (_result, { userId }) =>
@@ -330,7 +331,7 @@ export function useImpersonateUser() {
   return useMutation({
     mutationFn: async ({ userId }: { userId: string }) => {
       const result = await client.admin.impersonateUser({ userId })
-      if (result.error) throw new Error(result.error.message ?? 'Failed to impersonate user')
+      if (result.error) throw authClientError(result.error)
       return result
     },
     onError: (err) => {

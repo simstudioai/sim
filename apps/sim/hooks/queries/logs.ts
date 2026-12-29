@@ -10,7 +10,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { ApiClientError, isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   getLogByExecutionIdContract,
@@ -690,8 +690,12 @@ export function useRetryExecution() {
         }),
       })
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data.error || 'Failed to retry execution')
+        const body: unknown = await res.json().catch(() => null)
+        throw new ApiClientError({
+          status: res.status,
+          message: `Retry request failed with ${res.status}`,
+          body,
+        })
       }
       const reader = res.body?.getReader()
       if (reader) {

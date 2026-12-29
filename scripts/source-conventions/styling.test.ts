@@ -212,14 +212,15 @@ describe('hover-reveal', () => {
 describe('hover-scale', () => {
   const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/home/card.tsx'
 
-  it('flags scale and blur under every hover variant', () => {
+  it('flags scale, translate and blur under every hover variant', () => {
     const source =
-      "const a = 'hover:scale-105 group-hover:scale-110 group-hover/card:blur-sm hover-hover:-scale-x-100'"
+      "const a = 'hover:scale-105 group-hover:scale-110 group-hover/card:blur-sm hover-hover:-scale-x-100 group-hover:-translate-y-0.5'"
     expect(hits(COMPONENT, source, 'hover-scale')).toEqual([
       'hover:scale-105',
       'group-hover:scale-110',
       'group-hover/card:blur-sm',
       'hover-hover:-scale-x-100',
+      'group-hover:-translate-y-0.5',
     ])
   })
 

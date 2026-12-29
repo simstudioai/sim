@@ -59,7 +59,7 @@ describe('OAuth provider hooks', () => {
 
   it.each([
     [{ data: null, error: { message: 'The request has expired.' } }, 'The request has expired.'],
-    [{ data: {}, error: null }, 'Failed to authorize. Try again.'],
+    [{ data: {}, error: null }, "Couldn't authorize. Try again."],
   ])('rejects a failed or incomplete consent response', async (response, message) => {
     mocks.consent.mockResolvedValue(response)
     const hook = renderHook(useOAuthConsent)

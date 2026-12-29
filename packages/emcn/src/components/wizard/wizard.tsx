@@ -94,8 +94,6 @@ interface WizardProps {
   height?: string
   /** One or more `<Wizard.Step>` elements. Non-step children are ignored. */
   children: React.ReactNode
-  /** Label for the Done button on the final step. @default 'Done' */
-  doneLabel?: string
   /**
    * Optional persistent header title shown (with `icon`) instead of the active
    * step's title, for a stable branded header across steps.
@@ -113,7 +111,6 @@ const WizardRoot: React.FC<WizardProps> = ({
   size = 'lg',
   height,
   children,
-  doneLabel = 'Done',
   title,
   icon: Icon,
 }) => {
@@ -165,7 +162,7 @@ const WizardRoot: React.FC<WizardProps> = ({
         primaryAdjacentAction={{ label: 'Back', onClick: handleBack, disabled: clamped === 0 }}
         primaryAction={
           isLast
-            ? { label: doneLabel, onClick: handleDone }
+            ? { label: 'Done', onClick: handleDone }
             : { label: 'Next', onClick: handleNext, disabled: !canAdvance }
         }
       />

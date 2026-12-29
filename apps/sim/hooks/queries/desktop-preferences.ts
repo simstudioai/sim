@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import type { DesktopPreferences } from '@sim/desktop-bridge'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePathname, useRouter } from 'next/navigation'
@@ -56,7 +56,10 @@ export function useDesktopPreferences() {
 /** Publishes preferences the shell returned from a write, so the page shows them without a re-read. */
 export function useSetDesktopPreferences() {
   const queryClient = useQueryClient()
-  return (next: DesktopPreferences) => {
-    queryClient.setQueryData(desktopPreferenceKeys.all, next)
-  }
+  return useCallback(
+    (next: DesktopPreferences) => {
+      queryClient.setQueryData(desktopPreferenceKeys.all, next)
+    },
+    [queryClient]
+  )
 }

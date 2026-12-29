@@ -17,7 +17,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { ApiClientError, isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { fileStorageStatusContract } from '@/lib/api/contracts/storage-transfer'
 import {
@@ -851,6 +851,15 @@ export function useReresolveFileRecord(workspaceId: string, fileId: string): () 
   )
 }
 
+/** A failed content read, with its status, so a refused read counts as one and its text stays internal. */
+function fileContentError(response: Response): ApiClientError {
+  return new ApiClientError({
+    status: response.status,
+    message: `File content request failed with ${response.status}`,
+    body: null,
+  })
+}
+
 /**
  * Fetch file content as text via a content-source URL
  */
@@ -859,9 +868,7 @@ async function fetchWorkspaceFileContent(url: string, signal?: AbortSignal): Pro
   const response = await fetch(url, { signal, cache: 'no-store' })
 
   if (response.status === 404) throw new StaleStorageKeyError()
-  if (!response.ok) {
-    throw new Error('Failed to fetch file content')
-  }
+  if (!response.ok) throw fileContentError(response)
 
   return readFileText(response)
 }
@@ -932,9 +939,7 @@ async function fetchSampleKind(url: string, signal?: AbortSignal): Promise<FileS
   })
 
   if (response.status === 404) throw new StaleStorageKeyError()
-  if (!response.ok) {
-    throw new Error('Failed to fetch file content')
-  }
+  if (!response.ok) throw fileContentError(response)
 
   return sampleKind(await readResponseSample(response, TEXT_SAMPLE_BYTES))
 }
@@ -989,7 +994,7 @@ async function fetchFileRange(
   if (response.status === 404) throw new StaleStorageKeyError()
   if (response.status !== 206) {
     await response.body?.cancel().catch(() => {})
-    throw new Error('Failed to fetch file content')
+    throw fileContentError(response)
   }
   return new Uint8Array(await response.arrayBuffer())
 }
@@ -1103,7 +1108,7 @@ async function fetchWorkspaceFileBinary(
   const response = await fetch(url, init)
   if (response.status === 409) throw new DocNotReadyError()
   if (response.status === 404) throw new StaleStorageKeyError()
-  if (!response.ok) throw new Error('Failed to fetch file content')
+  if (!response.ok) throw fileContentError(response)
   return response.arrayBuffer()
 }
 

@@ -29,7 +29,7 @@
  *   element itself to be hovered too, so a control hidden until its row is hovered never shows.
  *   The reveal is plain `group-hover/x:`.
  * - `hover-scale` (`sim-styling.md` "Tailwind" 4): a hover variant (`hover:`, `hover-hover:`,
- *   `group-hover…:`) that scales or blurs. Hover feedback is a tint, not motion; `active:scale-`
+ *   `group-hover…:`) that scales, translates or blurs. Hover feedback is a tint, not motion; `active:scale-`
  *   press feedback is not counted.
  * - `arbitrary-radius-shadow` (`sim-styling.md` "Never"): a `rounded-[…]`
  *   or `shadow-[…]` whose value is a literal, not one `var(--…)` or `inherit`. Radii and shadows
@@ -54,7 +54,7 @@ import {
 
 const FIXES = {
   'text-size-literal':
-    'Replace the literal with the token named on each line; type size is always a named token (.claude/rules/sim-styling.md "Text Scale").',
+    'Replace the literal with the token named on each line; type size is always a named token (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
   'static-inline-style':
     'Every value in this style object is static: replace it with Tailwind classes (on an SVG element, its presentation attribute, e.g. `stopColor=`). Inline `style` is only for a genuinely dynamic value or a CSS variable (.claude/rules/sim-styling.md "Tailwind" 1).',
   'raw-colour':
@@ -66,7 +66,7 @@ const FIXES = {
   'hover-reveal':
     'Reveal on the row\'s hover with plain `group-hover/x:` (and `group-focus-within/x:`); `hover-hover:group-hover…` also needs the hidden element itself hovered, so it never shows (.claude/rules/sim-styling.md "States").',
   'hover-scale':
-    'Hover feedback is the `--surface-hover` tint with `transition-colors`; drop the hover scale or blur (.claude/rules/sim-styling.md "Tailwind" 4).',
+    'Hover feedback is the `--surface-hover` tint with `transition-colors`; drop the hover scale, translate or blur (.claude/rules/sim-styling.md "Tailwind" 4).',
   'arbitrary-radius-shadow':
     'Use a radius or shadow token (`rounded-md`, `rounded-lg`, `rounded-xl`, `rounded-card`, `rounded-2xl`; `shadow-subtle`, `shadow-medium`, `shadow-overlay`, `shadow-kbd`, …), or `rounded-[inherit]` / one `var(--…)` (.claude/rules/sim-styling.md "Type, spacing, radii, shadows").',
 }
@@ -77,7 +77,10 @@ type Violation = SourceViolation<StylingRule>
 /** A type-size arbitrary value, alone or behind variants (`md:`, `!`). Colors and vars don't match. */
 const TEXT_SIZE_LITERAL = /(?:^|[\s'"`:!{(])text-\[(\d+(?:\.\d+)?)px\]/g
 
-/** The documented scale (`sim-styling.md` "Text Scale"), from the `@theme` block in globals.css. */
+/**
+ * The documented scale (`sim-styling.md` "Type, spacing, radii, shadows"), from the `@theme` block
+ * in globals.css.
+ */
 const TEXT_SIZE_TOKENS: Record<string, string> = {
   '10': 'text-micro',
   '11': 'text-xs',
@@ -86,6 +89,7 @@ const TEXT_SIZE_TOKENS: Record<string, string> = {
   '14': 'text-sm',
   '16': 'text-md',
   '18': 'text-lg',
+  '24': 'text-2xl',
 }
 
 /** Imports that mean the file renders without the app stylesheet, so inline style is the only option. */
@@ -246,7 +250,7 @@ function findOverlayZIndexes(file: string, program: Node): Violation[] {
 
 const HOVER_VARIANT = /(?:^|:)(?:hover|hover-hover|group-hover(?:\/[\w-]+)?):/
 
-const HOVER_MOTION = /^-?(?:scale(?:-[xy])?|blur)-/
+const HOVER_MOTION = /^-?(?:scale(?:-[xy])?|translate-[xy]|blur)-/
 
 const ARBITRARY_RADIUS_SHADOW =
   /^(?:rounded(?:-(?:[trblse]|tl|tr|br|bl|ss|se|es|ee))?|shadow)-\[(.+)\]$/

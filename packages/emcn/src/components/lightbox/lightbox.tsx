@@ -116,7 +116,8 @@ export function Lightbox({ children, src, alt }: LightboxProps) {
         overlayClassName='bg-black/80'
         className='h-dvh max-h-none w-screen max-w-none min-w-full gap-3 py-4 outline-none'
         onClick={(event) => {
-          if (!controlsRef.current?.contains(event.target as Node)) setOpen(false)
+          const { target } = event
+          if (!(target instanceof Node && controlsRef.current?.contains(target))) setOpen(false)
         }}
       >
         <div ref={attachViewport} className='min-h-0 flex-1 overflow-auto overscroll-contain'>

@@ -3,14 +3,14 @@
  * blob as a file. The helper handles what a direct call gets wrong (theme, Safari's deferred
  * clipboard path, revoking the object URL). Tests are not read.
  *
- * - `native-dialog` (`emcn-components.md`): `window.confirm/alert/prompt(…)` (also through
- *   `globalThis` or `self`), or a bare `confirm(…)`/`alert(…)`/`prompt(…)` in a file that binds no
- *   such name, anywhere in `apps/sim` outside `scripts/`, and in emcn. A mutation named `confirm`
- *   is a local binding and is not counted.
- * - `clipboard-direct`: an `apps/sim` module (outside `scripts/`) writes with
- *   `navigator.clipboard.writeText`/`write` instead of emcn's `writeTextToClipboard` /
- *   `useCopyToClipboard`, which own the Safari deferred-content path and the fallback. Reading
- *   (`readText`) is not counted.
+ * - `native-dialog` (`sim-styling.md` "The sanctioned forms"): `window.confirm/alert/prompt(…)`
+ *   (also through `globalThis` or `self`), or a bare `confirm(…)`/`alert(…)`/`prompt(…)` in a file
+ *   that binds no such name, anywhere in `apps/sim` outside `scripts/`, and in emcn. A mutation
+ *   named `confirm` is a local binding and is not counted.
+ * - `clipboard-direct` (`sim-styling.md` "The sanctioned forms"): an `apps/sim` module (outside
+ *   `scripts/`) writes with `navigator.clipboard.writeText`/`write` instead of emcn's
+ *   `writeTextToClipboard` / `useCopyToClipboard`, which own the Safari deferred-content path and
+ *   the fallback. Reading (`readText`) is not counted.
  * - `blob-download` (`sim-components.md`): an `apps/sim` module other than
  *   `lib/uploads/client/download.ts` that calls `URL.createObjectURL` and also sets a download on
  *   an anchor (`a.download = …`, or a JSX `download` attribute). `saveBlob` is the one way a blob
@@ -33,9 +33,9 @@ import {
 
 const FIXES = {
   'native-dialog':
-    "Ask through emcn `ChipConfirmModal` (a confirm), `ChipModal` (a typed answer) or a toast (a notice); the browser's `confirm`/`alert`/`prompt` block the page and ignore the theme (.claude/rules/emcn-components.md).",
+    'Ask through emcn `ChipConfirmModal` (a confirm), `ChipModal` (a typed answer) or a toast (a notice); the browser\'s `confirm`/`alert`/`prompt` block the page and ignore the theme (.claude/rules/sim-styling.md "The sanctioned forms").',
   'clipboard-direct':
-    'Write through `writeTextToClipboard` (or `useCopyToClipboard`) from `@sim/emcn`, which handles the deferred-content Safari path and the HTTP fallback; for a copy with a toast, `copyWithToast` in `…/components/row-actions` (.claude/rules/sim-ui-copy.md "Toast").',
+    'Write through `writeTextToClipboard` (or `useCopyToClipboard`) from `@sim/emcn`, which handles the deferred-content Safari path and the HTTP fallback; for a copy with a toast, `copyWithToast` in `…/components/row-actions` (.claude/rules/sim-styling.md "The sanctioned forms").',
   'blob-download':
     'Save the blob with `saveBlob(blob, fileName)` from `@/lib/uploads/client/download`, which attaches the anchor and revokes the object URL after the download starts; never build the anchor by hand (.claude/rules/sim-components.md).',
 }

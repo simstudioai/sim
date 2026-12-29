@@ -75,7 +75,7 @@ export function ChartFrame({
           ) : loading ? (
             <div
               role='status'
-              className='flex h-full items-center justify-center gap-2 text-caption text-[var(--text-muted)]'
+              className='flex h-full items-center justify-center text-[var(--text-muted)]'
             >
               <Spinner />
               <span className='sr-only'>Loading {title ?? 'chart'}</span>

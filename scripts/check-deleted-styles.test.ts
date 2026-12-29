@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { auditFile } from './check-deleted-styles'
 
 const APP = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
-const CANVAS =
-  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-edge/workflow-edge.tsx'
+const CANVAS = 'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/workflow.tsx'
 
 function messages(file: string, source: string) {
   return auditFile(file, source).map(({ line, message }) => `${line} ${message.split(':')[0]}`)

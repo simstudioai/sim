@@ -1,9 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { useQueryClient } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   CREDENTIAL_GROUP_OAUTH_FAILURE_MESSAGES,
   credentialGroupOAuthCompletionChannel,
@@ -200,7 +200,7 @@ export function useSearchIntegrationConnection({
       return true
     } catch (error) {
       tab?.close()
-      const message = getErrorMessage(error, "Couldn't connect. Try again.")
+      const message = getUserFacingErrorMessage(error, "Couldn't connect")
       const current = readSearchConnectionAttempt(key)
       if (next && current?.completionId === next.completionId && current.status === 'pending')
         writeSearchConnectionAttempt(key, { ...current, status: 'failed', error: message })

@@ -44,7 +44,6 @@
   --auth-shadow: rgb(0 0 0 / 4%);
   --auth-shadow-floating: rgb(0 0 0 / 6%);
   --auth-highlight: rgb(255 255 255 / 70%);
-  --auth-accent: #06c;
   --auth-focus: #0a0a0a75;
   --auth-error: #c83232;
   --auth-disabled: 0.4;
@@ -102,7 +101,6 @@
   --auth-shadow: rgb(0 0 0 / 40%);
   --auth-shadow-floating: rgb(0 0 0 / 32%);
   --auth-highlight: rgb(255 255 255 / 8%);
-  --auth-accent: #8abeff;
   --auth-focus: #8abeff;
   --auth-error: #f09a9a;
   color-scheme: dark;

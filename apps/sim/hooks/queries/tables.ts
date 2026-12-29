@@ -4,7 +4,6 @@
  * React Query hooks for managing user-defined tables.
  */
 
-import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { omit } from '@sim/utils/object'
 import {
@@ -20,7 +19,6 @@ import { useRouter } from 'next/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
 import {
   extractValidationIssues,
-  getUserFacingErrorMessage,
   isApiClientError,
   isValidationError,
 } from '@/lib/api/client/errors'
@@ -775,8 +773,8 @@ export function useDeleteTable(workspaceId: string) {
  * field with no message of its own), so a rule such as `NAME_PATTERN` must reach the user here.
  */
 function toastWithValidationIssue(title: string, error: unknown): void {
-  toast.error(title, {
-    description: extractValidationIssues(error)[0]?.message ?? getUserFacingErrorMessage(error, ''),
+  toastError(title, error, {
+    description: extractValidationIssues(error)[0]?.message,
     duration: 5000,
   })
 }

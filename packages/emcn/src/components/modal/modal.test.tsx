@@ -19,7 +19,6 @@ let root: Root | null = null
 let container: HTMLDivElement | null = null
 
 function mount(ui: ReactNode) {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)

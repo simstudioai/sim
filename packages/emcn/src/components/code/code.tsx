@@ -212,7 +212,7 @@ const MIN_COLLAPSIBLE_STRING_LENGTH = 80
  */
 const MAX_TRUNCATED_STRING_LENGTH = 30
 
-/** A search hit: the app-wide find tint, shared with chat and the file viewer. */
+/** A search hit, in the app-wide find tint. */
 const SEARCH_MATCH_CLASS = 'bg-[var(--highlight-search)] text-[var(--text-primary)]'
 
 /** The current search hit: a stronger fill of the same tint, underlined. */

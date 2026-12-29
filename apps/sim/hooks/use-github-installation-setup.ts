@@ -1,9 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { useQueryClient } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { StartGitHubSearchSetupBody } from '@/lib/api/contracts/knowledge/github-setup'
 import {
   credentialGroupOAuthCompletionChannel,
@@ -161,7 +161,7 @@ export function useGitHubInstallationSetup({
         await refetch()
       } catch (failure) {
         if (active.current === attempt && manual)
-          setError(getErrorMessage(failure, 'Failed to check GitHub. Try again.'))
+          setError(getUserFacingErrorMessage(failure, "Couldn't check GitHub"))
       } finally {
         if (checking.current === attempt.setupId) checking.current = null
       }
@@ -192,7 +192,7 @@ export function useGitHubInstallationSetup({
           callback.current(credentialId)
         } catch (failure) {
           if (!controller.signal.aborted)
-            setError(getErrorMessage(failure, "Couldn't connect GitHub. Try again."))
+            setError(getUserFacingErrorMessage(failure, "Couldn't connect GitHub"))
         } finally {
           if (nativeAbort.current === controller) nativeAbort.current = null
         }
@@ -222,7 +222,7 @@ export function useGitHubInstallationSetup({
         tab.close()
         active.current = null
         setSetupId(undefined)
-        setError(getErrorMessage(failure, "Couldn't connect GitHub. Try again."))
+        setError(getUserFacingErrorMessage(failure, "Couldn't connect GitHub"))
         void cancelSetup({ organizationId, setupId: id }).catch(() => undefined)
       }
     },

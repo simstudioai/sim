@@ -7,6 +7,7 @@ import {
   PERMISSION_GROUP_FIELDS,
   type PermissionGroupConfig,
   permissionGroupConfigSchema,
+  removedPermissionGroupReadShape,
 } from '@/lib/permission-groups/fields'
 
 /**
@@ -335,9 +336,10 @@ describe('permission group config key coverage', () => {
     expect(Object.keys(permissionGroupConfigSchema.shape)).toEqual(
       Object.keys(DEFAULT_PERMISSION_GROUP_CONFIG)
     )
-    expect(Object.keys(permissionGroupFullConfigSchema.shape)).toEqual(
-      Object.keys(DEFAULT_PERMISSION_GROUP_CONFIG)
-    )
+    expect(Object.keys(permissionGroupFullConfigSchema.shape)).toEqual([
+      ...Object.keys(DEFAULT_PERMISSION_GROUP_CONFIG),
+      ...Object.keys(removedPermissionGroupReadShape),
+    ])
   })
 
   it('registers every boolean restriction as a platform feature', () => {

@@ -2,9 +2,8 @@ import { forwardRef, type HTMLAttributes } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Check, Square, TriangleAlert, X } from '../../icons'
 import { cn } from '../../lib/cn'
-import { focusRingOutsetClass } from '../chip/chrome'
+import { Button } from '../button/button'
 import { Spinner } from '../spinner/spinner'
-import { Tooltip } from '../tooltip/tooltip'
 
 const progressItemVariants = cva('flex items-start gap-2 px-3 py-3 text-caption', {
   variants: {
@@ -87,22 +86,15 @@ const ProgressItem = forwardRef<HTMLDivElement, ProgressItemProps>(function Prog
         )}
       </div>
       {trailingAction && (
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <button
-              type='button'
-              onClick={trailingAction}
-              aria-label={trailingLabel}
-              className={cn(
-                '-mr-1 shrink-0 rounded-sm p-1 text-[var(--text-muted)] transition-colors hover-hover:text-[var(--text-primary)]',
-                focusRingOutsetClass
-              )}
-            >
-              {onCancel ? <Square className='size-3' /> : <X className='size-3.5' />}
-            </button>
-          </Tooltip.Trigger>
-          <Tooltip.Content>{trailingLabel}</Tooltip.Content>
-        </Tooltip.Root>
+        <Button
+          variant='quiet'
+          size='icon-sm'
+          className='-mr-1'
+          onClick={trailingAction}
+          aria-label={trailingLabel}
+        >
+          {onCancel ? <Square className='size-3' /> : <X className='size-3.5' />}
+        </Button>
       )}
     </div>
   )

@@ -14,7 +14,7 @@ export interface DetailsPanelResize extends Pick<
   max: number
 }
 
-export interface DetailsPanelProps extends HTMLAttributes<HTMLDivElement> {
+interface DetailsPanelProps extends HTMLAttributes<HTMLDivElement> {
   /**
    * Slide the panel into view. Closed content stays mounted but inert and unnamed, so a closed
    * panel never competes with an open one for its landmark name.

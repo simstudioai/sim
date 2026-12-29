@@ -13,15 +13,6 @@ vi.mock('next/navigation', () => ({
 let root: Root
 let container: HTMLDivElement
 beforeEach(() => {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-  )
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -43,6 +34,22 @@ describe('toast stack', () => {
           action: { label: 'Try again', onClick: () => {} },
         })
       }
+    })
+
+    expect(document.body.querySelectorAll('li')).toHaveLength(4)
+  })
+
+  it('shows a new toast raised over a full stack of notices instead of evicting it', () => {
+    act(() => {
+      for (const view of ['Members', 'Grants', 'Secrets']) {
+        toast.error(`Couldn't load ${view}`, {
+          id: `load-failure:${view}`,
+          duration: 0,
+          dismissible: false,
+          action: { label: 'Try again', onClick: () => {} },
+        })
+      }
+      toast.error("Couldn't save")
     })
 
     expect(document.body.querySelectorAll('li')).toHaveLength(4)

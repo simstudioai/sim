@@ -19,11 +19,11 @@ import { generateId } from '@sim/utils/id'
 import { compareStrings } from '@sim/utils/string'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { MAX_STATS_WORKFLOWS } from '@/lib/api/contracts/logs'
+import { MAX_STATS_WORKFLOWS } from '@/lib/api/contracts/v2/logs-stats'
 import { folderScopeCondition, type LogFolderScope } from '@/lib/logs/folder-scope'
 import { handledErrorSpanCondition } from '@/lib/logs/handled-errors'
 import { buildLogFilters, type LogFilters } from '@/lib/logs/public-filters'
-import { buildDashboardStats, type LogStatsWindow } from '@/lib/logs/stats'
+import { buildLogStats, type LogStatsWindow } from '@/lib/logs/stats'
 import { type LogStatsSegmentRow, readLogStatsSegments } from '@/lib/logs/stats-queries'
 
 const prefix = generateId()
@@ -116,11 +116,11 @@ async function expectSameStats(where: SQL | undefined, countHandledErrors = fals
     includeEmpty: true,
     includeHandledErrors: countHandledErrors,
   }
-  const expected = buildDashboardStats(canonical(before), WINDOW, SEGMENT_COUNT, options)
-  expect(buildDashboardStats(canonical(after), WINDOW, SEGMENT_COUNT, options)).toEqual(expected)
+  const expected = buildLogStats(canonical(before), WINDOW, SEGMENT_COUNT, options)
+  expect(buildLogStats(canonical(after), WINDOW, SEGMENT_COUNT, options)).toEqual(expected)
   const everyWorkflow = { maxWorkflows: Number.POSITIVE_INFINITY, includeEmpty: true }
-  expect(buildDashboardStats(canonical(after), WINDOW, SEGMENT_COUNT, everyWorkflow)).toEqual(
-    buildDashboardStats(canonical(before), WINDOW, SEGMENT_COUNT, everyWorkflow)
+  expect(buildLogStats(canonical(after), WINDOW, SEGMENT_COUNT, everyWorkflow)).toEqual(
+    buildLogStats(canonical(before), WINDOW, SEGMENT_COUNT, everyWorkflow)
   )
   return { before, after }
 }
@@ -255,12 +255,10 @@ describe('log stats segments', () => {
 
   it('cuts the per-workflow series at the same workflows, ordered by name inside a tie', async () => {
     const { after } = await expectSameStats(scopedTo(undefined))
-    const { stats, workflowsTruncated } = buildDashboardStats(
-      canonical(after),
-      WINDOW,
-      SEGMENT_COUNT,
-      { maxWorkflows: MAX_STATS_WORKFLOWS, includeEmpty: true }
-    )
+    const { stats, workflowsTruncated } = buildLogStats(canonical(after), WINDOW, SEGMENT_COUNT, {
+      maxWorkflows: MAX_STATS_WORKFLOWS,
+      includeEmpty: true,
+    })
 
     expect(workflowsTruncated).toBe(true)
     expect(stats.workflows).toHaveLength(MAX_STATS_WORKFLOWS)

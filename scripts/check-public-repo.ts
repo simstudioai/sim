@@ -174,7 +174,7 @@ if (failures.length > 0) {
   console.error(
     `Public-repo audit failed:\n\n${failures.join('\n')}\n\n` +
       '  A font needs its own license beside it, named after its family (geist-LICENSE.txt for Geist-Medium.ttf,\n' +
-      '  geist-mono-LICENSE.txt for geist-mono-variable.woff2);\n' +
+      '  geist-mono-LICENSE.txt for geist-mono.woff2);\n' +
       '  a font licensed only for use, not redistribution, does not belong in this repository.\n' +
       '  Replace internal hostnames and hosted resource names with placeholders.\n' +
       '  If you removed a finding, run `bun run scripts/check-public-repo.ts --update`.'

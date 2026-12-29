@@ -33,7 +33,7 @@ import {
 type ChipInputIcon = React.ComponentType<{ className?: string }>
 
 export interface ChipInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
-  /** Leading icon component (e.g. `Search` from `@sim/emcn/icons`). Rendered at 14px in `--text-icon`, with the chip's 1.5 gap. */
+  /** Leading icon component (e.g. `Search` from `@sim/emcn/icons`). Rendered at 16px in `--text-icon`, with the chip's 1.5 gap. */
   icon?: ChipInputIcon
   /**
    * Leading text that is not an icon, such as a fixed URL prefix, which the value continues with no

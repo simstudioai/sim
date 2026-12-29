@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { toastError } from '@/lib/api/client/error-toast'
+import { authClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput, ContractJsonResponse } from '@/lib/api/contracts'
 import {
@@ -212,9 +213,7 @@ async function fetchOrganization(orgId: string, signal?: AbortSignal) {
     query: { organizationId: orgId },
     fetchOptions: { signal },
   })
-  if (response.error) {
-    throw new Error(response.error.message || 'Failed to load organization')
-  }
+  if (response.error) throw authClientError(response.error)
   return response.data
 }
 

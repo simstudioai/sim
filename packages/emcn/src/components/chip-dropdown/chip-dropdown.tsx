@@ -82,7 +82,7 @@ function chipDropdownOptionMatchesSearch(option: ChipDropdownOption, query: stri
  */
 interface ChipDropdownBaseProps<T extends string> extends Omit<
   VariantProps<typeof chipVariants>,
-  'variant' | 'size'
+  'variant' | 'size' | 'edge' | 'destructiveHover' | 'iconOnly'
 > {
   /** The trigger button. */
   ref?: Ref<HTMLButtonElement>
@@ -346,7 +346,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
   const isPlaceholder = !isMultiple && !selectedOption && displayLabelOverride == null
 
   const iconClass = cn('size-4 shrink-0', !isInverse && 'text-[var(--text-icon)]')
-  const iconOnly = !isMultiple && props.iconOnly === true && Boolean(LeftIcon)
+  const iconOnly = props.multiple !== true && props.iconOnly === true && Boolean(LeftIcon)
   /**
    * The chevron sits in the same 16px slot as `leftIcon`, so the chip's gap reads
    * equal on both sides of the label (what `ChipChevronDown` draws, except that an
@@ -359,7 +359,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
    * flex parent with `grow`, or by a CSS grid cell with a fixed track.
    * On intrinsic-width triggers (`inline-flex` with no parent constraint) the
    * container is sized to max-content, so `grow` has no leftover space to
-   * consume and the layout collapses to the natural `gap-2` between items.
+   * consume and the layout collapses to the natural `gap-1.5` between items.
    *
    * The ghost pill's label is `--text-icon` (matching its chevron), not
    * `--text-body`: it sits in toolbars beside icon-only buttons, and a

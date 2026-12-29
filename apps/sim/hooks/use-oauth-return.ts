@@ -260,7 +260,7 @@ async function verifyOAuthChatAttempt(queryClient: QueryClient, attemptId: strin
       if (hasOAuthCredentialChanged(attempt, credentials)) {
         setOAuthChatAttemptStatus(attempt.id, 'connected')
         dispatchCredentialUpdate(attempt)
-        toast.success(`${attempt.displayName} connected`)
+        toast.success(`"${attempt.displayName}" connected`)
         return
       }
     } catch {
@@ -276,7 +276,7 @@ async function verifyOAuthChatAttempt(queryClient: QueryClient, attemptId: strin
   }
 
   setOAuthChatAttemptStatus(attempt.id, 'failed')
-  toast.error(`Couldn't verify the ${attempt.displayName} connection`)
+  toast.error(`Couldn't verify the "${attempt.displayName}" connection`)
 }
 
 /**

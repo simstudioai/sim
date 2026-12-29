@@ -7,6 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson, requestRaw } from '@/lib/api/client/request'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
@@ -111,7 +112,7 @@ export function useExportPeopleSyncIssues(organizationId: string) {
       if (truncated) toast.info('Only the first 100,000 warnings were exported')
       saveBlob(blob, fileName)
     },
-    onError: () => toast.error("Couldn't export sync warnings"),
+    onError: (error) => toastError("Couldn't export sync warnings", error),
   })
 }
 

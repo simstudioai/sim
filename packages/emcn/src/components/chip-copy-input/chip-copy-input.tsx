@@ -23,7 +23,7 @@ import { CopyButton } from '../copy-button/copy-button'
 import { overflowTextFadeClass } from '../overflow-text/overflow-text'
 import { useIsOverflowing } from '../tooltip/tooltip'
 
-export interface ChipCopyInputProps extends Omit<
+interface ChipCopyInputProps extends Omit<
   ChipInputProps,
   'value' | 'onChange' | 'readOnly' | 'endAdornment' | 'type'
 > {

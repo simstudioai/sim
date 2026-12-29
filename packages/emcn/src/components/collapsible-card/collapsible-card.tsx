@@ -92,7 +92,7 @@ export function CollapsibleCardBody({ className, ...props }: React.HTMLAttribute
   )
 }
 
-export interface CollapsibleCardProps {
+interface CollapsibleCardProps {
   /** Header label rendered with the standard fade-only overflow treatment. */
   title: React.ReactNode
   /** Optional trailing header content, e.g. a type `Badge`. */

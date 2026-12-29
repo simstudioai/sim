@@ -139,7 +139,7 @@ function withOverflowLabel(children: React.ReactNode): React.ReactNode {
 const MENU_MAX_HEIGHT_CLASS = 'max-h-[min(420px,var(--radix-popper-available-height,420px))]'
 
 /**
- * Root and submenu surfaces share the platform's 12px floating corner, a 4px
+ * Root and submenu surfaces share the platform's 10px floating corner, a 4px
  * gutter around the chip-radius rows, and the standard medium elevation.
  *
  * The open animation scales from the menu's center, not Radix's anchor origin: scaled
@@ -254,7 +254,7 @@ interface DropdownMenuContentProps extends React.ComponentPropsWithoutRef<
   onOpenAutoFocus?: (event: Event) => void
   /**
    * `menu` holds the platform's one menu width ({@link MENU_STYLES}`.width`), for an
-   * action or options menu; the default sizes to content up to 220px, as before.
+   * action or options menu; the default sizes to content up to 220px.
    * @default 'auto'
    */
   width?: 'auto' | 'menu'

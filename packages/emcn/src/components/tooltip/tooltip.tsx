@@ -127,7 +127,6 @@ export function useFloatingTooltip(
 } {
   const canShowRef = React.useRef(canShow)
   canShowRef.current = canShow
-  React.useEffect(installPressTracker, [])
   const preferAboveRef = React.useRef(options.preferAbove === true)
   preferAboveRef.current = options.preferAbove === true
 
@@ -517,7 +516,6 @@ installPressTracker()
  * so a closed menu never leaves a bubble over its trigger (or over a native page beside it).
  */
 function isFocusVisible(element: Element): boolean {
-  installPressTracker()
   if (!lastPressNavigates) return false
   try {
     return element.matches(':focus-visible')

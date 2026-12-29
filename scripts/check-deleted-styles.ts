@@ -190,7 +190,6 @@ const CANVAS_PATHS = [
   'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/action-bar/',
   'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/command-list/',
   'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/connection-block-selector/',
-  'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-edge/',
   'apps/sim/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow/',
   'apps/sim/app/workspace/[workspaceId]/w/components/workflow-diff/',
   'packages/workflow-renderer/',

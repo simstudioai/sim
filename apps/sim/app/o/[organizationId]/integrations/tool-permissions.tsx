@@ -163,11 +163,7 @@ function ToolPermissionGroup({
         >
           <div className='flex min-w-0 flex-1 items-center gap-2'>
             <span className='text-sm text-[var(--text-primary)]'>{tool.name}</span>
-            {tool.description && (
-              <Info side='top' className='shrink-0'>
-                {tool.description}
-              </Info>
-            )}
+            {tool.description && <Info className='shrink-0'>{tool.description}</Info>}
           </div>
           <ChipSwitch
             className='max-w-full shrink-0'

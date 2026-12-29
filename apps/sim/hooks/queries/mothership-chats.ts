@@ -431,7 +431,8 @@ export function useOrganizationMothershipChats(
 /**
  * A chat's name as its owner's chat list carries it (the list a rename or a generated title
  * refreshes), else as the chat's own history carries it (an archived chat, or one created since
- * the list loaded): `undefined` while either loads, `New chat` for a chat with no title.
+ * the list loaded): `undefined` while either loads or when the history read fails, `New chat` for a
+ * chat with no title.
  */
 export function useMothershipChatName(owner: MothershipChatOwner, chatId: string | undefined) {
   const organizationId = typeof owner === 'object' ? owner.organizationId : undefined
@@ -450,7 +451,7 @@ export function useMothershipChatName(owner: MothershipChatOwner, chatId: string
   })
   if (!chatId) return 'New chat'
   if (listed) return listed.name
-  if (list.isPending || history.isPending) return undefined
+  if (list.isPending || history.isPending || history.isError) return undefined
   return history.data ?? 'New chat'
 }
 
