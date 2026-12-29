@@ -342,7 +342,16 @@ function decodeCharacterReference(raw: string, code: number): string {
  * (`<https://acme.com>`), or a placeholder (`<redacted>`).
  */
 const HTML_TAG_PATTERN =
-  /<\/?(?:p|div|br|hr|ul|ol|li|h[1-6]|table|thead|tbody|tr|td|th|span|strong|em|b|i|u|a|code|pre|blockquote|img|figure)(?=[\s/>])[^>]*>/i
+  /<\/?(?:p|div|br|hr|ul|ol|li|h[1-6]|table|thead|tbody|tr|td|th|span|strong|em|b|i|u|a|code|pre|blockquote|img|figure)(?=[\s/>])/i
+
+/**
+ * The part of `value` a tag can lie in: up to its last `>`. A `<` past that point would scan to the
+ * end for a `>` that is not there, so matching tags in the whole text costs the square of its length
+ * when it repeats an unclosed `<`.
+ */
+export function taggedPart(value: string): string {
+  return value.slice(0, value.lastIndexOf('>') + 1)
+}
 
 /**
  * Reports whether a value carries real HTML markup and is therefore worth routing
@@ -350,7 +359,7 @@ const HTML_TAG_PATTERN =
  * connectors cannot drift apart on what counts as markup.
  */
 export function looksLikeHtml(value: string): boolean {
-  return HTML_TAG_PATTERN.test(value)
+  return HTML_TAG_PATTERN.test(taggedPart(value))
 }
 
 /**
@@ -361,7 +370,8 @@ export function looksLikeHtml(value: string): boolean {
  * punctuation as numeric references, which previously reached the index verbatim.
  */
 export function htmlToPlainText(html: string): string {
-  return decodeHtmlEntities(html.replace(/<[^>]*>/g, ' '))
+  const tagged = taggedPart(html)
+  return decodeHtmlEntities(tagged.replace(/<[^>]*>/g, ' ') + html.slice(tagged.length))
     .replace(/\s+/g, ' ')
     .trim()
 }
