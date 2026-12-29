@@ -962,6 +962,7 @@ async function handleExecutePost(
               workflowStateOverride,
               deploymentVersionId: _deploymentVersionId,
               triggerBlockId: _triggerBlockId,
+              startBlockId: _startBlockId,
               stopAfterBlockId: _stopAfterBlockId,
               runFromBlock: _runFromBlock,
               copilotToolCallId: _copilotToolCallId,
@@ -983,8 +984,16 @@ async function handleExecutePost(
       : isAsyncMode
         ? false
         : (useDraftState ?? auth.authType === AuthType.SESSION)
+    /**
+     * Choosing the start block skips every block before it, and at a trigger block makes the input
+     * that trigger's event, so it needs the role that could edit the workflow to do the same. A
+     * session also picks a trigger type, and all but `api` and `chat` can resolve to a trigger block.
+     */
+    const choosesStartBlock =
+      Boolean(triggerBlockId) ||
+      (auth.authType === AuthType.SESSION && triggerType !== 'api' && triggerType !== 'chat')
     const requiresWriteExecutionAccess = Boolean(
-      shouldUseDraftState || workflowStateOverride || rawRunFromBlock
+      shouldUseDraftState || workflowStateOverride || rawRunFromBlock || choosesStartBlock
     )
 
     if (req.signal.aborted) {

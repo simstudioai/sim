@@ -2322,7 +2322,8 @@ describe('workflow execute async route', () => {
   describe('execution access level', () => {
     it.each([
       [{}, 'write'],
-      [{ useDraftState: false }, 'read'],
+      [{ useDraftState: false }, 'write'],
+      [{ useDraftState: false, triggerType: 'api' }, 'read'],
     ] as const)('session run with %o authorizes at %s', async (bodyExtra, action) => {
       const response = await POST(
         createMockRequest(
