@@ -1341,6 +1341,7 @@ describe('stored connector key destination', () => {
       { workspaceHost: 'b.cloud.databricks.com' },
     ],
     ['zendesk', { subdomain: 'acme' }, { subdomain: 'attacker' }],
+    ['s3', { bucket: 'b' }, { bucket: 'b', endpoint: 'https://attacker.example' }],
     ['sftp', sftp, { ...sftp, host: 'attacker.example' }],
     ['sftp', sftp, { ...sftp, port: '2222' }],
   ])('refuses to send a saved %s key from %j to %j', async (type, stored, next) => {
@@ -1354,7 +1355,7 @@ describe('stored connector key destination', () => {
     ['mintlify', { siteUrl: 'https://docs.example/a' }, { siteUrl: 'docs.example/b/' }],
     ['gitlab', { host: 'http://gitlab.example.com' }, { host: 'gitlab.example.com' }],
     ['zendesk', { subdomain: 'Acme ' }, { subdomain: 'acme' }],
-    ['sftp', sftp, { ...sftp, port: 22, rootPath: '/other', hostFingerprint: 'SHA256:rotated' }],
+    ['sftp', sftp, { ...sftp, port: ' ', rootPath: '/other', hostFingerprint: 'SHA256:rotated' }],
   ])('still saves other %s settings on the same server', async (type, stored, next) => {
     await expect(validate(type, stored, next)).resolves.toBeNull()
   })

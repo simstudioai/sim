@@ -7,9 +7,9 @@ import type { SelectorKey } from '@/lib/selectors/manifest'
 import type { ConnectorSourceReasonState } from '@/connectors/source-error'
 
 /**
- * Where a connector sends its stored key: `fixed` when that is always the vendor's own service, or
- * the key never leaves Sim, and otherwise the server its source settings name. A change of
- * destination is refused unless the key is entered again.
+ * Where a connector sends its stored key: `fixed` when that is always the vendor's own service, and
+ * otherwise the server its source settings name. A change of destination is refused unless the key
+ * is entered again.
  */
 export type ConnectorKeyDestination = 'fixed' | ((sourceConfig: Record<string, unknown>) => string)
 

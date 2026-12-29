@@ -14,7 +14,7 @@ export const sftpConnectorMeta: ConnectorMeta = {
     label: 'Password or Private Key',
     placeholder: 'Password, or paste an unencrypted OpenSSH private key',
     /** Not the fingerprint: a server that replaces its host key is still the same server. */
-    keyDestination: ({ host, port }) => `${String(host ?? '').trim()}:${String(port || 22).trim()}`,
+    keyDestination: ({ host, port }) => `${String(host ?? '').trim()}:${Number(port) || 22}`,
   },
 
   supportsIncrementalSync: true,

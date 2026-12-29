@@ -1,4 +1,5 @@
 import { S3Icon } from '@/components/icons'
+import { configuredOrigin } from '@/connectors/key-destination'
 import type { ConnectorMeta } from '@/connectors/types'
 
 export const s3ConnectorMeta: ConnectorMeta = {
@@ -14,7 +15,8 @@ export const s3ConnectorMeta: ConnectorMeta = {
     label: 'Secret Access Key',
     placeholder: 'Enter your AWS Secret Access Key',
     savedCredential: { provider: 'aws', label: 'Saved AWS credential' },
-    keyDestination: 'fixed',
+    /** Only a signature is sent, but a weak secret can be guessed from one. */
+    keyDestination: ({ endpoint }) => configuredOrigin(endpoint, 'amazonaws.com'),
   },
 
   configFields: [
