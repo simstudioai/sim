@@ -557,7 +557,7 @@
       "gateways": {}
     },
     "app/workspace/[workspaceId]/tests/[name]/loading.tsx": {
-      "modules": 21,
+      "modules": 47,
       "gateways": {}
     },
     "app/workspace/[workspaceId]/tests/[name]/page.tsx": {
