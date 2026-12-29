@@ -57,6 +57,7 @@ export async function findSlackAccountOwners(
     teamId,
     and(
       eq(credential.providerSubjectId, slackUserId),
+      eq(credential.createdBy, credentialGroupEnrollment.userId),
       inArray(
         credentialGroupEnrollment.userId,
         db

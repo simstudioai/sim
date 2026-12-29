@@ -298,7 +298,7 @@ describe('Slack member accounts on the shared app without a Search bot', () => {
               headers: {
                 'x-oauth-scopes': [
                   ...SLACK_SHARED_SEARCH_BOT_SCOPES,
-                  ...SLACK_CUSTOM_SEARCH_BOT_SCOPES,
+                  ...(appId === SHARED_APP_ID ? [] : SLACK_CUSTOM_SEARCH_BOT_SCOPES),
                 ].join(','),
               },
             }

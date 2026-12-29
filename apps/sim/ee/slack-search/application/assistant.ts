@@ -49,7 +49,6 @@ import {
 } from '@/ee/slack-search/application/identity'
 import { sendSlackSearchOnboarding } from '@/ee/slack-search/application/onboarding'
 import { recordSlackSearchOutcome } from '@/ee/slack-search/application/repository'
-import { confirmSlackSearchSender } from '@/ee/slack-search/application/sender'
 import { generateSlackSearchChatTitle } from '@/ee/slack-search/application/title'
 import {
   requireSlackSearchTurnLease,
@@ -108,7 +107,6 @@ export async function runSlackSearchAssistant(
     controller.signal
   )
   if (!sender) throw new SlackSearchIdentityError()
-  if (!(await confirmSlackSearchSender(context, job, controller.signal))) return
   const resolveMember = () =>
     resolveSlackSearchMember({
       appKind: secret.appKind,

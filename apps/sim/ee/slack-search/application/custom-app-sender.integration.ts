@@ -93,16 +93,19 @@ const credentialId = generateId()
 const connectedId = generateId()
 /** A member of the organization who has not. */
 const unconnectedId = generateId()
+/** A member whose enrollment still holds a Slack account someone else connected. */
+const reassignedId = generateId()
 const emailOf = (userId: string) => `${userId}@custom-app-sender.test`
 /** Slack's own accounts, with the email its workspace's owner gave each one. */
 const slackEmails: Record<string, string> = {
   UCONNECTED: emailOf(connectedId),
   UUNCONNECTED: emailOf(unconnectedId),
+  UREASSIGNED: emailOf(reassignedId),
   UADMIN: 'admin@custom-app-sender.test',
 }
 let credentialVersion = ''
 
-async function connectSlack(userId: string, slackUserId: string) {
+async function connectSlack(userId: string, slackUserId: string, connectedBy = userId) {
   const now = new Date()
   const enrollmentId = generateId()
   await db.insert(credentialGroupEnrollment).values({
@@ -130,14 +133,14 @@ async function connectSlack(userId: string, slackUserId: string) {
     grantedAt: now,
     providerSubjectId: slackUserId,
     providerTenantId: TEAM,
-    createdBy: userId,
+    createdBy: connectedBy,
   })
 }
 
 beforeAll(async () => {
   const now = new Date()
   await db.insert(user).values(
-    [connectedId, unconnectedId].map((id) => ({
+    [connectedId, unconnectedId, reassignedId].map((id) => ({
       id,
       name: id,
       email: emailOf(id),
@@ -150,7 +153,7 @@ beforeAll(async () => {
     .insert(organization)
     .values({ id: organizationId, slug: organizationId, name: 'Custom app fixture' })
   await db.insert(member).values(
-    [connectedId, unconnectedId].map((userId) => ({
+    [connectedId, unconnectedId, reassignedId].map((userId) => ({
       id: generateId(),
       organizationId,
       userId,
@@ -165,6 +168,7 @@ beforeAll(async () => {
     options: [OPTION] as never,
   })
   await connectSlack(connectedId, 'UCONNECTED')
+  await connectSlack(reassignedId, 'UREASSIGNED', connectedId)
   const { encrypted: secret } = await encryptSecret('fixture-secret')
   await db.insert(slackApp).values({
     id: APP,
@@ -212,7 +216,7 @@ afterAll(async () => {
   await db.delete(credentialGroup).where(eq(credentialGroup.id, groupId))
   await db.delete(slackApp).where(eq(slackApp.id, APP))
   await db.delete(organization).where(eq(organization.id, organizationId))
-  await db.delete(user).where(inArray(user.id, [connectedId, unconnectedId]))
+  await db.delete(user).where(inArray(user.id, [connectedId, unconnectedId, reassignedId]))
 })
 
 interface Message {
@@ -262,6 +266,9 @@ async function ask(sent: Message, claimed: Message = sent) {
           })
         case 'chat.getPermalink':
           return reply({ permalink: `https://fixture.slack.com/archives/${sent.channel}/p1` })
+        case 'chat.postEphemeral':
+          replies.push(JSON.stringify(call.body))
+          return reply({})
         case 'chat.postMessage':
           replies.push(JSON.stringify(call.body))
           return reply({
@@ -342,6 +349,14 @@ describe("a question to a customer's own Slack app", () => {
     expect(replies.join()).toContain('couldn’t confirm with Slack')
   })
 
+  it('repeats nothing from an unconfirmed mention to the person it names', async () => {
+    const claimed = { user: 'UCONNECTED', channel: 'C1', text: `<@UBOT> ${TEXT}` }
+    await ask({ ...claimed, user: 'UADMIN' }, claimed)
+    expect(ranAs()).toEqual([])
+    expect(replies).toHaveLength(1)
+    expect(replies.join()).not.toContain(TEXT)
+  })
+
   it('refuses an event that changes what its sender wrote', async () => {
     const sent = { user: 'UCONNECTED', channel: 'D1', text: 'thanks!' }
     await ask(sent, { ...sent, text: TEXT })
@@ -354,6 +369,11 @@ describe("a question to a customer's own Slack app", () => {
     await deliver()
     await runLatestTurn()
     expect(ranAs()).toEqual([connectedId])
+  })
+
+  it('refuses a Slack account the member did not connect themselves', async () => {
+    await ask({ user: 'UREASSIGNED', channel: 'D3', text: TEXT })
+    expect(ranAs()).toEqual([])
   })
 
   it('never trusts a Slack email, and answers the original question once Slack is connected', async () => {

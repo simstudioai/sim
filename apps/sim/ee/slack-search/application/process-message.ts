@@ -11,6 +11,7 @@ import {
 } from '@/ee/slack-search/application/authorization'
 import { routeSlackSearchMentionToDm } from '@/ee/slack-search/application/mention'
 import { dispatchSlackSearchTurn } from '@/ee/slack-search/application/outbox'
+import { confirmSlackSearchSender } from '@/ee/slack-search/application/sender'
 import {
   persistSlackSearchTurn,
   requireSlackSearchTurnLease,
@@ -127,6 +128,10 @@ export const respondToSlackSearchMessage: OperationUseCase<
         'validation',
         'Send a search query between 1 and 2,000 characters'
       )
+    await requireSlackSearchTurnLease(input.turnId, input.leaseId)
+    const asked = await authorizeSlackSearchInstallation(principal, input.job)
+    if (!asked) throw new OrchestrationError('forbidden', 'Slack Search binding changed')
+    if (!(await confirmSlackSearchSender(asked, input.job, input.controller.signal))) return
     const job = await routeSlackSearchMentionToDm(principal, {
       ...input,
       signal: input.controller.signal,
