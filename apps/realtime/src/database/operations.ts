@@ -442,10 +442,10 @@ export async function persistWorkflowOperation(
           reconcile = (await handleBlocksOperationTx(tx, workflowId, op, payload, applied)) === true
           break
         case OPERATION_TARGETS.EDGE:
-          await handleEdgeOperationTx(tx, workflowId, op, payload, applied)
+          reconcile = await handleEdgeOperationTx(tx, workflowId, op, payload, applied)
           break
         case OPERATION_TARGETS.EDGES:
-          await handleEdgesOperationTx(tx, workflowId, op, payload, applied)
+          reconcile = await handleEdgesOperationTx(tx, workflowId, op, payload, applied)
           break
         case OPERATION_TARGETS.SUBFLOW:
           reconcile = await handleSubflowOperationTx(tx, workflowId, op, payload, applied)
@@ -1557,7 +1557,7 @@ async function handleEdgeOperationTx(
   operation: string,
   payload: any,
   applied: WorkflowEditCounts
-) {
+): Promise<boolean> {
   switch (operation) {
     case EDGE_OPERATIONS.ADD: {
       if (!payload.id || !payload.source || !payload.target) {
@@ -1585,7 +1585,7 @@ async function handleEdgeOperationTx(
             ? 'duplicate edge already exists'
             : `would create a cycle: ${payload.source} -> ${payload.target}`
         logger.info(`Skipping edge add - ${reason}`)
-        break
+        return Boolean(droppedCounts['protected target block'])
       }
 
       const [safeEdge] = safeEdges
@@ -1624,7 +1624,7 @@ async function handleEdgeOperationTx(
         isWorkflowBlockProtected(edgeToRemove.targetBlockId, await loadLockBlocks(tx, workflowId))
       ) {
         logger.info(`Skipping edge remove - target block is protected`)
-        break
+        return true
       }
 
       await tx
@@ -1640,6 +1640,8 @@ async function handleEdgeOperationTx(
       logger.warn(`Unknown edge operation: ${operation}`)
       throw new Error(`Unsupported edge operation: ${operation}`)
   }
+
+  return false
 }
 
 async function handleEdgesOperationTx(
@@ -1648,13 +1650,13 @@ async function handleEdgesOperationTx(
   operation: string,
   payload: any,
   applied: WorkflowEditCounts
-) {
+): Promise<boolean> {
   switch (operation) {
     case EDGES_OPERATIONS.BATCH_REMOVE_EDGES: {
       const { ids } = payload
       if (!Array.isArray(ids) || ids.length === 0) {
         logger.debug('No edge IDs provided for batch remove')
-        return
+        return false
       }
 
       logger.info(`Batch removing ${ids.length} edges from workflow ${workflowId}`)
@@ -1669,7 +1671,7 @@ async function handleEdgesOperationTx(
 
       if (edgesToRemove.length === 0) {
         logger.debug('No edges found to remove')
-        return
+        return false
       }
 
       type EdgeToRemove = (typeof edgesToRemove)[number]
@@ -1681,7 +1683,7 @@ async function handleEdgesOperationTx(
 
       if (safeEdgeIds.length === 0) {
         logger.info('All edges target protected blocks, skipping removal')
-        return
+        return true
       }
 
       await tx
@@ -1692,14 +1694,14 @@ async function handleEdgesOperationTx(
 
       applied.connectionsRemoved = safeEdgeIds.length
       logger.debug(`Batch removed ${safeEdgeIds.length} edges from workflow ${workflowId}`)
-      break
+      return safeEdgeIds.length < edgesToRemove.length
     }
 
     case EDGES_OPERATIONS.BATCH_ADD_EDGES: {
       const { edges } = payload
       if (!Array.isArray(edges) || edges.length === 0) {
         logger.debug('No edges provided for batch add')
-        return
+        return false
       }
 
       logger.info(`Batch adding ${edges.length} edges to workflow ${workflowId}`)
@@ -1725,9 +1727,11 @@ async function handleEdgesOperationTx(
         })
       }
 
+      const reconcile = Boolean(droppedCounts['protected target block'])
+
       if (safeEdges.length === 0) {
         logger.info('All edges were invalid, duplicate, or would create a cycle, skipping add')
-        return
+        return reconcile
       }
 
       const edgeValues = safeEdges.map((edge) => ({
@@ -1743,7 +1747,7 @@ async function handleEdgesOperationTx(
 
       applied.connectionsAdded = safeEdges.length
       logger.debug(`Batch added ${safeEdges.length} edges to workflow ${workflowId}`)
-      break
+      return reconcile
     }
 
     default:

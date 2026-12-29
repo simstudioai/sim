@@ -232,7 +232,9 @@ describe('block locks against PostgreSQL', () => {
 
   check('an added edge cannot take over the id of an edge into a locked block', async () => {
     const hijacked = { id: ids.edgeIntoLocked, source: ids.free, target: ids.unlockedParent }
-    await persist(OPERATION_TARGETS.EDGES, EDGES_OPERATIONS.BATCH_ADD_EDGES, { edges: [hijacked] })
+    const redirected = await persist(OPERATION_TARGETS.EDGES, EDGES_OPERATIONS.BATCH_ADD_EDGES, {
+      edges: [hijacked],
+    })
     const added = await persist(OPERATION_TARGETS.BLOCKS, BLOCKS_OPERATIONS.BATCH_ADD_BLOCKS, {
       blocks: [],
       edges: [hijacked],
@@ -241,6 +243,7 @@ describe('block locks against PostgreSQL', () => {
     })
 
     expect(await readEdges()).toEqual([{ id: ids.edgeIntoLocked, target: ids.locked }])
+    expect(redirected).toEqual({ reconcile: true })
     expect(added).toEqual({ reconcile: true })
   })
 
@@ -261,14 +264,17 @@ describe('block locks against PostgreSQL', () => {
       .insert(workflowEdges)
       .values({ id: stored.id, workflowId, sourceBlockId: source, targetBlockId: target })
 
-    await persist(OPERATION_TARGETS.EDGE, EDGE_OPERATIONS.REMOVE, { id: stored.id })
-    await persist(OPERATION_TARGETS.EDGES, EDGES_OPERATIONS.BATCH_REMOVE_EDGES, {
-      ids: [stored.id],
-    })
-    await persist(OPERATION_TARGETS.EDGES, EDGES_OPERATIONS.BATCH_ADD_EDGES, {
-      edges: [{ id: generateId(), source, target, sourceHandle: 'error' }],
-    })
+    const refused = [
+      await persist(OPERATION_TARGETS.EDGE, EDGE_OPERATIONS.REMOVE, { id: stored.id }),
+      await persist(OPERATION_TARGETS.EDGES, EDGES_OPERATIONS.BATCH_REMOVE_EDGES, {
+        ids: [stored.id],
+      }),
+      await persist(OPERATION_TARGETS.EDGES, EDGES_OPERATIONS.BATCH_ADD_EDGES, {
+        edges: [{ id: generateId(), source, target, sourceHandle: 'error' }],
+      }),
+    ]
 
+    expect(refused).toEqual(Array(3).fill({ reconcile: true }))
     const edges = await readEdges()
     expect(edges).toHaveLength(2)
     expect(edges).toContainEqual(stored)
