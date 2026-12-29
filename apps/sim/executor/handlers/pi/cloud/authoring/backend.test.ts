@@ -100,7 +100,12 @@ function existingPullRequestOutput(pullNumber = 7) {
 describe('runCloudPi', () => {
   beforeEach(() => {
     mockWithPiSandbox.mockImplementation((_options: unknown, fn: (runner: unknown) => unknown) =>
-      fn({ run: mockRun, readFile: mockReadFile, writeFile: mockWriteFile })
+      fn({
+        run: mockRun,
+        readFile: mockReadFile,
+        readFileBytes: async () => new ArrayBuffer(0),
+        writeFile: mockWriteFile,
+      })
     )
     mockProviderEnvVar.mockReturnValue('ANTHROPIC_API_KEY')
     mockReadFile.mockResolvedValue('diff content')
@@ -168,11 +173,11 @@ describe('runCloudPi', () => {
           )
           return Promise.resolve({ stdout: '', stderr: '', exitCode: 0 })
         }
-        if (command.includes('push')) {
-          return Promise.resolve({ stdout: '__PUSHED__=1', stderr: '', exitCode: 0 })
+        if (command.includes('push -q origin')) {
+          return Promise.resolve({ stdout: '', stderr: '', exitCode: 0 })
         }
         return Promise.resolve({
-          stdout: '__CHANGED__=src/x.ts\n__NEEDS_PUSH__=1',
+          stdout: '__CHANGED__=src/x.ts\n__NEW_SHA__=def456\n__NEEDS_PUSH__=1',
           stderr: '',
           exitCode: 0,
         })
@@ -187,7 +192,7 @@ describe('runCloudPi', () => {
     const [cloneCmd, cloneOpts] = mockRun.mock.calls[0]
     const [piCmd, piOpts] = mockRun.mock.calls[1]
     const [prepareCmd, prepareOpts] = mockRun.mock.calls[2]
-    const [pushCmd, pushOpts] = mockRun.mock.calls[3]
+    const [pushCmd, pushOpts] = mockRun.mock.calls[4]
 
     expect(cloneCmd).toContain('git clone')
     expect(cloneOpts.envs.GITHUB_TOKEN).toBe('ghp_secret')
@@ -209,20 +214,9 @@ describe('runCloudPi', () => {
     expect(prepareOpts.envs.GITHUB_TOKEN).toBeUndefined()
     expect(prepareOpts.envs.ANTHROPIC_API_KEY).toBeUndefined()
 
-    // PUSH is the only token-bearing command, hardened against planted git-config
-    // program execution (hooks, credential.helper, fsmonitor).
-    expect(pushCmd).toContain('push')
-    expect(pushCmd).toContain('core.hooksPath=/dev/null')
-    expect(pushCmd).toContain('credential.helper=')
-    expect(pushCmd).toContain('core.fsmonitor=')
-    expect(pushCmd).toContain('"HEAD:refs/heads/$BRANCH"')
+    expect(pushCmd).toContain('push -q origin')
     expect(pushOpts.envs.GITHUB_TOKEN).toBe('ghp_secret')
     expect(pushOpts.envs.ANTHROPIC_API_KEY).toBeUndefined()
-    // The `-c` flags do not reach config-driven URL rewriting, which would send
-    // the token's userinfo to another host; neutralizing the system and global
-    // scopes does, and leaves repo-local as the only writable one.
-    expect(pushOpts.envs.GIT_CONFIG_NOSYSTEM).toBe('1')
-    expect(pushOpts.envs.GIT_CONFIG_GLOBAL).toBe('/dev/null')
 
     expect(onEvent).toHaveBeenCalledWith({ type: 'text', text: 'done' })
   })
@@ -381,7 +375,7 @@ describe('runCloudPi', () => {
           return Promise.resolve({ stdout: '', stderr: '', exitCode: 0 })
         }
         return Promise.resolve({
-          stdout: '__CHANGED__=src/x.ts\n__NEEDS_PUSH__=1',
+          stdout: '__CHANGED__=src/x.ts\n__NEW_SHA__=def456\n__NEEDS_PUSH__=1',
           stderr: '',
           exitCode: 0,
         })
@@ -403,7 +397,7 @@ describe('runCloudPi', () => {
 
       const [, cloneOpts] = mockRun.mock.calls[0]
       const [, prepareOpts] = mockRun.mock.calls[2]
-      const [, pushOpts] = mockRun.mock.calls[3]
+      const [, pushOpts] = mockRun.mock.calls[4]
       for (const opts of [cloneOpts, prepareOpts, pushOpts]) {
         expect(JSON.stringify(opts.envs)).not.toContain('sk-search')
       }
@@ -427,11 +421,11 @@ describe('runCloudPi', () => {
             )
             return Promise.resolve({ stdout: '', stderr: '', exitCode: 0 })
           }
-          if (command.includes('push')) {
-            return Promise.resolve({ stdout: '__PUSHED__=1', stderr: '', exitCode: 0 })
+          if (command.includes('push -q origin')) {
+            return Promise.resolve({ stdout: '', stderr: '', exitCode: 0 })
           }
           return Promise.resolve({
-            stdout: '__CHANGED__=src/sk-search.ts\n__NEEDS_PUSH__=1',
+            stdout: '__CHANGED__=src/sk-search.ts\n__NEW_SHA__=def456\n__NEEDS_PUSH__=1',
             stderr: '',
             exitCode: 0,
           })
@@ -479,19 +473,19 @@ describe('runCloudPi', () => {
       if (command.includes('pi -p')) {
         return Promise.resolve({ stdout: '', stderr: '', exitCode: 0 })
       }
-      if (command.includes('push')) {
-        return Promise.resolve({ stdout: '', stderr: '', exitCode: 1 })
+      if (command.includes('push -q origin')) {
+        return Promise.resolve({
+          stdout: '',
+          stderr: `remote: Permission to octo/demo.git denied.\nfatal: unable to access 'https://x-access-token:${baseParams().githubToken}@github.com/octo/demo.git/': 403`,
+          exitCode: 1,
+        })
       }
       return Promise.resolve({
-        stdout: '__CHANGED__=src/x.ts\n__NEEDS_PUSH__=1',
+        stdout: '__CHANGED__=src/x.ts\n__NEW_SHA__=def456\n__NEEDS_PUSH__=1',
         stderr: '',
         exitCode: 0,
       })
     })
-    // The push step writes its stderr to a file; the backend reads + scrubs it.
-    mockReadFile.mockResolvedValue(
-      "remote: Permission to octo/demo.git denied.\nfatal: unable to access 'https://x-access-token:ghp_secret@github.com/octo/demo.git/': 403"
-    )
 
     const error = (await runCloudPi(baseParams(), { onEvent: vi.fn() }).catch((e) => e)) as Error
     expect(error.message).toMatch(/git push failed/)
@@ -522,8 +516,8 @@ describe('runCloudPi', () => {
       expect(prepareCmd).toContain('commit -F /workspace/pi-commit.txt')
       expect(prepareOpts.envs.GITHUB_TOKEN).toBeUndefined()
 
-      const [pushCmd, pushOpts] = mockRun.mock.calls[3]
-      expect(pushCmd).toContain('"HEAD:refs/heads/$BRANCH"')
+      const [pushCmd, pushOpts] = mockRun.mock.calls[4]
+      expect(pushCmd).toContain('"$NEW_SHA:refs/heads/$BRANCH"')
       expect(pushCmd).not.toContain('--force')
       expect(pushOpts.envs.BRANCH).toBe('feature/existing')
       expect(pushOpts.envs.GITHUB_TOKEN).toBe('ghp_secret')
@@ -626,7 +620,9 @@ describe('runCloudPi', () => {
         'PR creation failed for branch feature/existing: permission denied'
       )
       expect(error.message).not.toContain('pushed')
-      expect(mockRun.mock.calls.some(([command]: [string]) => command.includes('push'))).toBe(false)
+      expect(
+        mockRun.mock.calls.some(([command]: [string]) => command.includes('push -q origin'))
+      ).toBe(false)
     })
 
     it('scrubs every sandbox credential from PR discovery errors', async () => {
@@ -678,23 +674,26 @@ describe('runCloudPi', () => {
         if (command.includes('pi -p')) {
           return Promise.resolve({ stdout: '', stderr: '', exitCode: 0 })
         }
-        if (command.includes('push')) {
-          return Promise.resolve({ stdout: '', stderr: '', exitCode: 1 })
+        if (command.includes('push -q origin')) {
+          return Promise.resolve({
+            stdout: '',
+            stderr: '! [rejected] feature/existing -> feature/existing (non-fast-forward)',
+            exitCode: 1,
+          })
         }
         return Promise.resolve({
-          stdout: '__CHANGED__=src/x.ts\n__NEEDS_PUSH__=1',
+          stdout: '__CHANGED__=src/x.ts\n__NEW_SHA__=def456\n__NEEDS_PUSH__=1',
           stderr: '',
           exitCode: 0,
         })
       })
-      mockReadFile.mockResolvedValue(
-        '! [rejected] feature/existing -> feature/existing (non-fast-forward)'
-      )
 
       await expect(runCloudBranchPi(branchParams(), { onEvent: vi.fn() })).rejects.toThrow(
         /non-fast-forward/
       )
-      const pushCalls = mockRun.mock.calls.filter(([cmd]: [string]) => cmd.includes('push'))
+      const pushCalls = mockRun.mock.calls.filter(([cmd]: [string]) =>
+        cmd.includes('push -q origin')
+      )
       expect(pushCalls).toHaveLength(1)
       expect(pushCalls[0][0]).not.toContain('--force')
       expect(mockExecuteTool).toHaveBeenCalledTimes(1)

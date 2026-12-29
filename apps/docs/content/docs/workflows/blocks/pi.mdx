@@ -34,7 +34,7 @@ Plan clones the repository into a disposable sandbox and removes its authenticat
 
 ### Create PR
 
-Create PR runs in a disposable sandbox. It clones the repo, lets the agent work with full read/shell/edit/git, pushes a branch, and opens a PR.
+Create PR runs in a disposable sandbox. It clones the repo, lets the agent work with full read/shell/edit/git, pushes a branch from a separate sandbox, and opens a PR.
 
 - Requires sandbox execution to be enabled.
 - Requires **your own provider API key (BYOK)** — the model key is handed to the sandbox.
@@ -56,7 +56,7 @@ Waiting for checks and reviews does not use up **Maximum Rounds**. The sandbox s
 
 Babysit acts only on threads where every comment comes from an owner, member, collaborator, or GitHub App bot; it skips any other thread, and `threadsClean` stays `false`. Bots that post through ordinary user accounts are skipped unless their association is trusted. Optional check failures are shown to Pi in a fixing round but do not affect `checksGreen`. A required check that is failing, pending, missing after the push, or can't be read keeps `checksGreen` `false`.
 
-During Babysit, Pi has no GitHub token, GitHub tool, or Sim integration. Sim makes the GitHub calls itself from the block's settings, and workspace tool restrictions don't apply to them. The model and optional search keys do enter the editing sandbox, and the GitHub token is used there only to clone and push. This reduces risk but does not isolate the token: the push runs inside a sandbox the agent has controlled.
+During Babysit, Pi has no GitHub token, GitHub tool, or Sim integration. Sim makes the GitHub calls itself from the block's settings, and workspace tool restrictions don't apply to them. The model and optional search keys do enter the editing sandbox, and the GitHub token is used there only to clone, before Pi starts. Sim pushes from a separate sandbox that Pi never touches.
 
 - Requires at least one **Reviewer Mention**, such as `@greptile` or `@cursor review`.
 - Needs **Contents, Pull requests, Issues, Actions, and commit-status/check read access** as described in [Create PR setup](#setup-cloud-pr) and [Update PR setup](#setup-cloud-branch).
@@ -116,6 +116,8 @@ Search always uses your own key for the selected provider, entered in the block'
 
 <Callout type="warn">
   **Plan, Create PR, and Update PR expose keys to the sandbox.** These modes run the model client and the search client *inside* the sandbox, so the model key and the search key reach it as environment variables — and Pi copies its own environment into every shell command it runs. Your prompt, or instructions injected through the contents of the cloned repository, can therefore read either key and write it anywhere the agent can reach, including into the pull request itself. Sim strips verbatim key text out of run output, but that does not stop an agent that encodes the value first. Babysit Mode's continuation sandbox carries both keys the same way.
+
+  The GitHub token is handled differently: Sim uses it in the agent's sandbox only to clone, before Pi starts, and pushes from a separate sandbox that receives only the agent's commits. Still prefer a fine-grained token limited to the one repository. A classic `repo` token covers every repository its owner can access.
 
   This is why the search key has no **Settings → BYOK** fallback: a workspace key would be readable by anyone who can run a Pi block. Use keys you are willing to rotate.
 </Callout>
@@ -228,7 +230,7 @@ Create PR runs in a sandbox image with the Pi CLI, Git, Node.js, and Bun baked i
 
 1. **Enable sandbox execution.** Plan, Create PR, Update PR, and Review Code stay hidden until the deployment has a sandbox provider with the Pi image configured. On a self-hosted deployment, see [Sandbox setup](/platform/self-hosting/sandboxes).
 
-   A sandbox lives no longer than the run's remaining execution time, so one that expires before the push can lose uncommitted work. A run that finishes destroys its sandbox. Babysit Mode starts a second sandbox after the first is destroyed, and it is billed while it waits for checks and reviews.
+   A sandbox lives no longer than the run's remaining execution time, so one that expires before the push can lose uncommitted work. A run that finishes destroys its sandbox. Each push briefly uses a second sandbox, which is also billed, and can carry up to 50 MB of compressed changes. Babysit Mode starts its own sandbox after the authoring one is destroyed, and it is billed while it waits for checks and reviews.
 2. **Bring your own model key.** Set the provider API key in the block's API Key field, or store it in **Settings → BYOK** when the provider supports workspace BYOK.
 3. **Create a GitHub token** with permission to clone, push, and open a PR:
    - *Fine-grained:* select the repo, then **Contents: Read and write** + **Pull requests: Read and write**.
