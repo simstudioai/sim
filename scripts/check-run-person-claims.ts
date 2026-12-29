@@ -55,7 +55,8 @@ const CARRIERS = new Set([
 
 /** The claim's field, and the two it replaced, which `readRunPersonClaim` still reads as a claim. */
 const CLAIM_FIELD = /\b(personClaim|slackAsk|chatVisitorUserId)\b/
-const HAND_BUILT_CLAIM = /\bproof\s*:\s*['"`](slack_ask|chat_sso)['"`]/g
+/** A `proof` key, bare or quoted, set to a borrowed proof, on one line or wrapped across several. */
+const HAND_BUILT_CLAIM = /(?:\bproof|['"`]proof['"`])\s*:\s*['"`](slack_ask|chat_sso)['"`]/g
 const NAMED = Object.fromEntries(
   Object.keys(INGRESS).map((constructor) => [constructor, new RegExp(`\\b${constructor}\\b`)])
 )

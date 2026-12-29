@@ -34,6 +34,8 @@ describe('who may mint a claim', () => {
   it.each([
     "personClaim: { proof: 'chat_sso', userId: input.userId }",
     "personClaim: { proof: 'slack_ask', ask: body.ask }",
+    "personClaim: { 'proof': 'chat_sso', userId: input.userId }",
+    "personClaim: {\n  proof:\n    'slack_ask',\n  ask: body.ask,\n}",
   ])('reports a claim built by hand, which skips the constructors: %s', (source) => {
     const findings = auditSource('apps/sim/lib/workflows/executor/execution-core.ts', source)
     expect(findings).toHaveLength(1)
@@ -41,11 +43,14 @@ describe('who may mint a claim', () => {
   })
 })
 
-it('reports a legacy field set outside the carriers, which the adapter still reads as a claim', () => {
-  const findings = auditSource(ROUTE, 'chatVisitorUserId: body.userId')
-  expect(findings).toHaveLength(1)
-  expect(findings[0].message).toContain('chatVisitorUserId')
-})
+it.each(['personClaim', 'slackAsk', 'chatVisitorUserId'])(
+  'reports %s set outside the carriers, since the resolver reads it as a claim',
+  (field) => {
+    const findings = auditSource(ROUTE, `${field}: body.value`)
+    expect(findings).toHaveLength(1)
+    expect(findings[0].message).toContain(field)
+  }
+)
 
 describe('liveness', () => {
   it('reports a constructor the claim module no longer exports', () => {
