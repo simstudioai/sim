@@ -1,11 +1,13 @@
 import { compareStrings, truncateAtCodePoint } from '@sim/utils/string'
 import type { DbOrTx } from '@/lib/db/types'
-import { CAPABILITY_RULES, capabilityRefusal } from '@/lib/permission-groups/capabilities'
 import {
-  isOrganizationCapabilityWithheld,
-  isWorkspaceCapabilityWithheld,
-} from '@/lib/permission-groups/capability-assertions'
+  CAPABILITY_RULES,
+  capabilityDeniedBy,
+  capabilityRefusal,
+} from '@/lib/permission-groups/capabilities'
+import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { PermissionGroupCapabilityError } from '@/lib/permission-groups/capability-error'
+import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import { loadForkCopyableResourceLabels } from '@/lib/workflows/references/resources'
 
 const MAX_NAMED_TOOLS = 10
@@ -24,13 +26,16 @@ interface CustomToolCopyParams {
 
 async function isCustomToolCopyWithheld(params: CustomToolCopyParams): Promise<boolean> {
   const { executor, sourceWorkspaceId, target, userId, userHoldsGrants } = params
-  const withheldIn = (workspaceId: string) =>
-    isWorkspaceCapabilityWithheld(
-      userId,
-      workspaceId,
+  const withheldIn = async (workspaceId: string) =>
+    capabilityDeniedBy(
       'custom_tools.use',
-      { grants: userHoldsGrants },
-      executor
+      await resolvePermissionGroupConfig(
+        userId,
+        workspaceId,
+        undefined,
+        { grants: userHoldsGrants },
+        executor
+      )
     )
   if (await withheldIn(sourceWorkspaceId)) return true
   if ('workspaceId' in target) return withheldIn(target.workspaceId)
