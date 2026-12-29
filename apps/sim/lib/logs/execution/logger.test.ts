@@ -139,6 +139,7 @@ describe('ExecutionLogger', () => {
   beforeEach(() => {
     logger = new ExecutionLogger()
     resetDbChainMock()
+    maskClientMockFns.mockMaskPIIBatchViaHttp.mockReset()
   })
 
   describe('interface implementation', () => {
