@@ -586,15 +586,21 @@ export function SecretsEditor({
     initialWorkspaceVarsRef.current = variables
   }, [variables, hasChanges, isListSaving])
 
-  /** Brings the end of a list into view once rows appended to it have rendered. */
-  const scrollToEnd = useCallback((rows: RefObject<HTMLDivElement | null>) => {
-    requestAnimationFrame(() => {
-      rows.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-    })
-  }, [])
+  /**
+   * Brings the end of a list into view once rows appended to it have rendered: smoothly after
+   * the person adds or pastes rows, instantly when the page opens with a row already requested.
+   */
+  const scrollToEnd = useCallback(
+    (rows: RefObject<HTMLDivElement | null>, behavior: ScrollBehavior) => {
+      requestAnimationFrame(() => {
+        rows.current?.scrollIntoView({ behavior, block: 'end' })
+      })
+    },
+    []
+  )
 
   const applyPendingCredentialCreateRequest = useCallback(
-    (request: PendingCredentialCreateRequest) => {
+    (request: PendingCredentialCreateRequest, behavior: ScrollBehavior) => {
       if (request.workspaceId !== workspaceId) return
       if (Date.now() - request.requestedAt > 15 * 60 * 1000) {
         clearPendingCredentialCreateRequest()
@@ -609,7 +615,7 @@ export function SecretsEditor({
           const nonEmpty = prev.filter((v) => v.key || v.value)
           return [...nonEmpty, { key: envKey, value: '', id: generateRowId() }]
         })
-        scrollToEnd(personalRowsRef)
+        scrollToEnd(personalRowsRef, behavior)
       }
 
       clearPendingCredentialCreateRequest()
@@ -621,7 +627,7 @@ export function SecretsEditor({
     if (!workspaceId) return
     const request = readPendingCredentialCreateRequest()
     if (!request) return
-    applyPendingCredentialCreateRequest(request)
+    applyPendingCredentialCreateRequest(request, 'auto')
   }, [workspaceId, applyPendingCredentialCreateRequest])
 
   useEffect(() => {
@@ -630,7 +636,7 @@ export function SecretsEditor({
     const handlePendingCreateRequest = (event: Event) => {
       const request = (event as CustomEvent<PendingCredentialCreateRequest>).detail
       if (!request) return
-      applyPendingCredentialCreateRequest(request)
+      applyPendingCredentialCreateRequest(request, 'smooth')
     }
 
     window.addEventListener(
@@ -755,7 +761,7 @@ export function SecretsEditor({
         const existingVars = prev.filter((v) => v.key || v.value)
         return [...existingVars, ...parsedVars, createEmptyEnvVar()]
       })
-      scrollToEnd(personalRowsRef)
+      scrollToEnd(personalRowsRef, 'smooth')
     }
   }
 
@@ -794,7 +800,7 @@ export function SecretsEditor({
         const existing = current.rows.filter((v) => v.key || v.value)
         return { ...current, rows: [...existing, ...parsedVars, createEmptyEnvVar()] }
       })
-      scrollToEnd(workspaceRowsRef)
+      scrollToEnd(workspaceRowsRef, 'smooth')
     }
   }
 

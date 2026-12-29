@@ -72,7 +72,7 @@ describe('organization Search page gates', () => {
     ).rejects.toThrow('NEXT_NOT_FOUND')
   })
 
-  it('keeps an old Search link's query and filters when it opens Home in Search mode', async () => {
+  it('keeps the query and filters of an old Search link when it opens Home in Search mode', async () => {
     await expect(
       OrganizationSearchPage({
         params,
