@@ -28,6 +28,10 @@ import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createDeploymentAuthCookie } from '@/lib/core/security/deployment'
 import { encryptSecret } from '@/lib/core/security/encryption'
+// Loaded up front so the route's and registry's lazy imports don't count against the first test.
+import '@/lib/workflows/executor/execute-workflow'
+import '@/lib/workflows/streaming/streaming'
+import '@/ee/sim-search/internal/execute-tool'
 import { POST } from '@/app/api/chat/[identifier]/route'
 
 vi.mock('@/lib/auth', () => authMock)
