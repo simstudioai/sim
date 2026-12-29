@@ -157,6 +157,8 @@ export async function executeInboxTask(taskId: string): Promise<void> {
         type: 'mothership',
       })
       chatId = chatResult.chatId
+      /** Before anything can fail, so an external sender's chat never passes for the owner's own. */
+      if (actor.secretActorUserId === null) await markStandInChat(chatId)
 
       await db.update(mothershipInboxTask).set({ chatId }).where(eq(mothershipInboxTask.id, taskId))
 
@@ -272,7 +274,6 @@ export async function executeInboxTask(taskId: string): Promise<void> {
       ...(context.length > 0 ? { context } : {}),
     }
 
-    if (chatId && actor.secretActorUserId === null) await markStandInChat(chatId)
     const result = await runHeadlessCopilotLifecycle(requestPayload, {
       userId,
       workspaceId: ws.id,

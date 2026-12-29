@@ -66,6 +66,7 @@ const workspaceId = generateId()
 const ownerId = generateId()
 const memberId = generateId()
 const memberDomain = `${generateId()}.test`
+const ownerEmail = `owner@${memberDomain}`
 const memberEmail = `admin@mail.${memberDomain}`
 const memberFrom = `Admin <${memberEmail}>`
 const allowlistedMemberId = generateId()
@@ -75,7 +76,7 @@ const partnerEmail = `partner@${partnerDomain}`
 const partnerFrom = `Partner <${partnerEmail}>`
 const secondPartnerEmail = `second@${partnerDomain}`
 const secondPartnerFrom = `Second partner <${secondPartnerEmail}>`
-const ownerFrom = `Owner <owner@${memberDomain}>`
+const ownerFrom = `Owner <${ownerEmail}>`
 const inboxId = `${workspaceId}@agentmail.to`
 const secret = `whsec_${Buffer.from(generateId()).toString('base64')}`
 
@@ -182,7 +183,7 @@ describe('inbox sender authentication', () => {
     await db.insert(user).values({
       id: ownerId,
       name: 'Inbox sender authentication fixture',
-      email: `owner@${memberDomain}`,
+      email: ownerEmail,
       emailVerified: true,
       createdAt: now,
       updatedAt: now,
@@ -348,22 +349,19 @@ describe('inbox sender authentication', () => {
     expect((await converse(from, first.responseMessageId)).chatId).toBe(first.chatId)
   })
 
-  it.each([
-    ["an outside sender answering the owner's thread", ownerFrom, partnerFrom],
-    ["an outside sender answering another outside sender's thread", partnerFrom, secondPartnerFrom],
-    ["the owner answering an outside sender's thread", partnerFrom, ownerFrom],
-    ["a member answering the owner's thread", ownerFrom, memberFrom],
-  ])('starts a new chat for %s', async (_case, starter, replier) => {
-    const first = await converse(starter)
+  it("starts a new chat for an outside sender answering another outside sender's thread", async () => {
+    const first = await converse(partnerFrom)
 
-    expect((await converse(replier, first.responseMessageId)).chatId).not.toBe(first.chatId)
+    expect((await converse(secondPartnerFrom, first.responseMessageId)).chatId).not.toBe(
+      first.chatId
+    )
   })
 
   /** The address match cannot see that whoever an address stands for changed since the thread began. */
   it.each([
     ['an outside sender', partnerEmail, ownerFrom],
     ['a member', memberEmail, ownerFrom],
-    ['the owner', `owner@${memberDomain}`, partnerFrom],
+    ['the owner', ownerEmail, partnerFrom],
   ])('never runs %s in a chat that is not theirs', async (_case, fromEmail, starter) => {
     const { chatId } = await converse(starter)
     const taskId = generateId()

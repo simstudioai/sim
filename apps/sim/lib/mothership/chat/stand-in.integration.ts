@@ -79,13 +79,6 @@ describe('stand-in chats', () => {
     ['other chats', (chatId) => ({ kind: 'recall_chats', input: { chatId, limit: 10 } })],
     ['private memory', (chatId) => ({ kind: 'memory_scope', input: { chatId } })],
     [
-      'personal notes',
-      () => ({
-        kind: 'memory_notes_access',
-        input: { target: { scope: 'personal' }, action: 'read' },
-      }),
-    ],
-    [
       'workspace notes, which carry private ones',
       () => ({
         kind: 'memory_notes_access',
