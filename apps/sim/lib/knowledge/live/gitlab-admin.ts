@@ -1975,9 +1975,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     return withAnyTermMatches(page, search, answered, gaps)
   }
   /**
-   * The catalog's key for the project a search filter names: its ID or path as given, else the
-   * path its URL on the source's host names or its path in another case, when exactly one catalog
-   * path matches; otherwise the filter as given.
+   * The catalog's key for the project a search filter or a reference's container names: its ID or
+   * path as given, else the path its URL on the source's host names or its path in another case,
+   * when exactly one catalog path matches; otherwise the name as given.
    */
   const catalogKey = (named: string) => {
     if (projectsById.has(named) || projectsByPath.has(named)) return named
