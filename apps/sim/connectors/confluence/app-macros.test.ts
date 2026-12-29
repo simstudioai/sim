@@ -27,4 +27,12 @@ describe('extractOpticsHtmlMacroText', () => {
       'name: Zoom, url: https://zoom.us. name: Box.'
     )
   })
+
+  it.each([
+    ['a continued string holding /*', "const a = 'pick \\\nimage/*'; const d = {name: 'Zoom'}"],
+    ['a nested template holding /*', "const a = `${x ? `image/*` : ''}`; const d = {name: 'Zoom'}"],
+    ['a continued template', "const a = `one \\\ntwo`; // {name: 'Old'}\nconst d = {name: 'Zoom'}"],
+  ])('reads the data after %s', (_name, script) => {
+    expect(extractOpticsHtmlMacroText(opticsMacro(script))).toBe('name: Zoom.')
+  })
 })
