@@ -107,12 +107,7 @@ import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 const logger = createLogger('SearchModal')
 
-/**
- * Global row budget for the browse (empty-query) list, applied cumulatively in
- * section order. Individual sections are never capped in browse — the budget
- * exists purely to bound render cost when the combined lists are huge.
- * Currently disabled (Infinity); set a finite number to re-enable the bound.
- */
+/** Most rows a query shows: the file search's page size and the cap on the combined results. */
 const MAX_SEARCH_RESULTS = 50
 
 /** Stable empty default so a pending folder map does not remount the memos below. */
@@ -766,10 +761,13 @@ function SearchModalContent({
   const handleWorkflowSelect = useCallback(
     (workflow: WorkflowItem) => {
       if (!workflow.isCurrent && workflow.href) {
-        navigateAfterLeave(routerRef.current, workflow.href)
-        window.dispatchEvent(
-          new CustomEvent(SIDEBAR_SCROLL_EVENT, { detail: { itemId: workflow.id } })
-        )
+        const href = workflow.href
+        useSettingsDirtyStore.getState().requestLeave(() => {
+          routerRef.current.push(href)
+          window.dispatchEvent(
+            new CustomEvent(SIDEBAR_SCROLL_EVENT, { detail: { itemId: workflow.id } })
+          )
+        })
       }
       captureEvent(posthogRef.current, 'search_result_selected', {
         result_type: 'workflow',
@@ -783,7 +781,7 @@ function SearchModalContent({
 
   const handleWorkspaceSelect = useCallback(
     (workspace: WorkspaceItem) => {
-      if (!workspace.isCurrent) onSwitchWorkspace?.(workspace.id)
+      if (!workspace.isCurrent) onSwitchWorkspace(workspace.id)
       captureEvent(posthogRef.current, 'search_result_selected', {
         result_type: 'workspace',
         query_length: searchRef.current.length,

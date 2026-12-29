@@ -57,13 +57,6 @@ const loadOrganizationSearchResults = () =>
  */
 const OrganizationSearchResults = dynamic(loadOrganizationSearchResults, { ssr: false })
 
-/**
- * Opts a control out of the desktop shell's window-drag region. The header row is
- * draggable chrome, so anything clickable inside it has to say so or the click is
- * swallowed by the drag handler.
- */
-const DRAG_EXEMPT_CLASS = '[-webkit-app-region:no-drag]'
-
 interface OrganizationChatsProps extends Omit<
   ComponentProps<typeof ChatsSection>,
   'chats' | 'isLoading' | 'isFailed' | 'onRetry'
@@ -239,7 +232,6 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                   aria-label='Search'
                   onClick={() => openSearch()}
                   tabIndex={isCollapsed ? -1 : undefined}
-                  className={DRAG_EXEMPT_CLASS}
                 />
               </SidebarTooltip>
               <SidebarTooltip
@@ -252,10 +244,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                   aria-label='Collapse sidebar'
                   onClick={toggleCollapsed}
                   tabIndex={isCollapsed ? -1 : undefined}
-                  className={cn(
-                    DRAG_EXEMPT_CLASS,
-                    'max-md:hidden [[data-sim-desktop-title-bar=inset]_&]:hidden'
-                  )}
+                  className='max-md:hidden [[data-sim-desktop-title-bar=inset]_&]:hidden'
                 />
               </SidebarTooltip>
             </div>

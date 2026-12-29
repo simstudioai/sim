@@ -186,7 +186,7 @@ export interface SearchModalProps {
   onCreateFolder?: () => void
   onImportWorkflow?: () => void
   /** Switches workspace the way the workspace switcher does, asking first about unsaved edits. */
-  onSwitchWorkspace?: (workspaceId: string) => void
+  onSwitchWorkspace: (workspaceId: string) => void
 }
 
 export interface CommandItemProps {

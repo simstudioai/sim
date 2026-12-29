@@ -225,7 +225,7 @@ export function IntegrationDetail({
               detail: `${integration.name} · ${accountSummary(selected)}`,
               leading: <BrandIcon icon={integration.icon} />,
               actions: autoSelected
-                ? [...accountActions(selected), ...connectActions]
+                ? [...accountActions(selected), ...(target ? connectActions : [])]
                 : accountActions(selected),
             }
           : {

@@ -14,10 +14,15 @@ interface OrganizationProviderProps {
   children: ReactNode
   context: OrganizationSurfaceContext
   /**
-   * Whether this provider opens the organization's own socket and chat events. Off inside a
-   * workspace, which already has both: the workspace's socket then stays the one below.
+   * Whether the organization's socket and chat events are live. The socket provider stays
+   * mounted either way, so turning this on (the extension's first send) never remounts the tree.
    */
   connect?: boolean
+  /**
+   * Use the socket and chat events already above, opening none of its own. Set inside a
+   * workspace, whose socket must stay the one its children see.
+   */
+  inheritSocket?: boolean
 }
 
 /**
@@ -31,6 +36,7 @@ export function OrganizationProvider({
   children,
   context,
   connect = true,
+  inheritSocket = false,
 }: OrganizationProviderProps) {
   const { data: session } = useSession()
   useSeedDeploymentShape(context.deployment)
@@ -38,7 +44,7 @@ export function OrganizationProvider({
     context.mothershipAvailable || context.searchAccess.memberScoped
       ? { organizationId: context.organization.id }
       : undefined,
-    connect && context.deployment.chatEnabled
+    connect && !inheritSocket && context.deployment.chatEnabled
   )
   const content = context.searchAccess.memberScoped ? (
     <SourceHistoryProvider organizationId={context.organization.id} userId={session?.user?.id}>
@@ -49,10 +55,12 @@ export function OrganizationProvider({
   )
   return (
     <OrganizationContextValue.Provider value={context}>
-      {connect ? (
+      {inheritSocket ? (
+        content
+      ) : (
         <SocketProvider
           user={
-            session?.user
+            connect && session?.user
               ? {
                   id: session.user.id,
                   name: session.user.name ?? undefined,
@@ -63,8 +71,6 @@ export function OrganizationProvider({
         >
           {content}
         </SocketProvider>
-      ) : (
-        content
       )}
     </OrganizationContextValue.Provider>
   )

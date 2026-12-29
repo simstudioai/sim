@@ -1484,7 +1484,6 @@ export function Document({
             : undefined
         }
         onAddChunk={handleNewChunk}
-        disableAddChunk={cannotAddChunk}
         readOnly={chunksReadOnly}
       />
     </>

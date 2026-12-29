@@ -5,7 +5,7 @@ import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
  * it stays on reads, always `false`, for one release, because clients built against the earlier
  * schema require it.
  */
-export function presentPermissionGroupConfig<C extends PermissionGroupConfig>(config: C) {
+function presentPermissionGroupConfig<C extends PermissionGroupConfig>(config: C) {
   return { ...config, disableLogExport: false as const }
 }
 

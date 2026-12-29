@@ -1,6 +1,15 @@
 'use client'
 
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   ChipInput,
   cn,
@@ -444,7 +453,8 @@ export function SecretsEditor({
   const [renamingKey, setRenamingKey] = useState<string | null>(null)
   const [pendingKeyValue, setPendingKeyValue] = useState<string>('')
   const initialWorkspaceVarsRef = useRef<Record<string, string>>({})
-  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const workspaceRowsRef = useRef<HTMLDivElement>(null)
+  const personalRowsRef = useRef<HTMLDivElement>(null)
   const initialVarsRef = useRef<UIEnvironmentVariable[]>([])
   const acknowledgedPersonalRef = useRef<{
     data: typeof personalEnvData
@@ -576,12 +586,10 @@ export function SecretsEditor({
     initialWorkspaceVarsRef.current = variables
   }, [variables, hasChanges, isListSaving])
 
-  const scrollToBottom = useCallback(() => {
+  /** Brings the end of a list into view once rows appended to it have rendered. */
+  const scrollToEnd = useCallback((rows: RefObject<HTMLDivElement | null>) => {
     requestAnimationFrame(() => {
-      scrollContainerRef.current?.scrollTo({
-        top: scrollContainerRef.current.scrollHeight,
-        behavior: 'smooth',
-      })
+      rows.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
     })
   }, [])
 
@@ -601,12 +609,12 @@ export function SecretsEditor({
           const nonEmpty = prev.filter((v) => v.key || v.value)
           return [...nonEmpty, { key: envKey, value: '', id: generateRowId() }]
         })
-        scrollToBottom()
+        scrollToEnd(personalRowsRef)
       }
 
       clearPendingCredentialCreateRequest()
     },
-    [workspaceId, scrollToBottom]
+    [workspaceId, scrollToEnd]
   )
 
   useEffect(() => {
@@ -747,7 +755,7 @@ export function SecretsEditor({
         const existingVars = prev.filter((v) => v.key || v.value)
         return [...existingVars, ...parsedVars, createEmptyEnvVar()]
       })
-      scrollToBottom()
+      scrollToEnd(personalRowsRef)
     }
   }
 
@@ -786,7 +794,7 @@ export function SecretsEditor({
         const existing = current.rows.filter((v) => v.key || v.value)
         return { ...current, rows: [...existing, ...parsedVars, createEmptyEnvVar()] }
       })
-      scrollToBottom()
+      scrollToEnd(workspaceRowsRef)
     }
   }
 
@@ -1009,7 +1017,7 @@ export function SecretsEditor({
         filteredWorkspaceEntries.length > 0 ||
         filteredNewWorkspaceRows.length > 0) && (
         <SettingsSection label={details ? undefined : sectionLabel}>
-          <div className={GRID_COLS}>
+          <div ref={workspaceRowsRef} className={GRID_COLS}>
             {(searchTerm.trim() ? filteredWorkspaceEntries : Object.entries(workspaceVars)).map(
               ([key, value]) => {
                 const access = rowAccess?.get(key)
@@ -1055,7 +1063,7 @@ export function SecretsEditor({
 
       {personal && (!searchTerm.trim() || filteredEnvVars.length > 0) && (
         <SettingsSection label='Personal'>
-          <div className={GRID_COLS}>
+          <div ref={personalRowsRef} className={GRID_COLS}>
             {filteredEnvVars.map(({ envVar, originalIndex }) => (
               <div key={envVar.id || originalIndex} className='contents'>
                 {renderEnvVarRow(envVar, originalIndex)}
@@ -1085,7 +1093,6 @@ export function SecretsEditor({
             guard.guardBack(() => router.push(backHref))
           }}
           subject={{ title: 'Generic secrets', ...details, actions }}
-          scrollRef={scrollContainerRef}
         >
           <SearchField
             value={searchTerm}
@@ -1109,7 +1116,6 @@ export function SecretsEditor({
               back: { onSelect: () => leaveToSettingsPage(router, backHref) },
             }
           : { title: undefined, back: undefined })}
-        scrollContainerRef={scrollContainerRef}
         search={{
           value: searchTerm,
           onChange: setSearchTerm,

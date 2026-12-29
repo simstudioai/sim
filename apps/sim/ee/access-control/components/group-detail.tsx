@@ -692,7 +692,7 @@ export function GroupDetail({
                     To give specific people more access, use{' '}
                     <SettingsGuardedLink
                       href={organizationRoutes(organizationId).settingsSection('grants')}
-                      className='text-[var(--text-body)] hover:underline'
+                      className='text-[var(--text-primary)] hover:underline'
                     >
                       Grants
                     </SettingsGuardedLink>

@@ -206,7 +206,7 @@ async function run() {
         .waitFor()
       await input.press('Enter')
       skillsGate.resolve()
-      await page.getByText('No matching skills', { exact: true }).waitFor()
+      await page.getByText('No matching skills or MCP servers', { exact: true }).waitFor()
       assert.equal(chatSends().length, 0, 'Enter is held while the skills load')
       await expect(input).toHaveValue('/not-a-skill')
       await input.fill('')

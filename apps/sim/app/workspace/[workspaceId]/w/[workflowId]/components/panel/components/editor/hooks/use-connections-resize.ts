@@ -21,7 +21,7 @@ export function useConnectionsResize(height: number, setHeight: (height: number)
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLElement>) => {
-      if (teardownRef.current) return
+      if (e.button !== 0 || teardownRef.current) return
       const handle = e.currentTarget
       const { pointerId, clientY: startY } = e
       const startHeight = height

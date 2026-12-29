@@ -20,7 +20,7 @@ interface OrganizationScopeProps {
  */
 function OrganizationScope({ context, children }: OrganizationScopeProps) {
   return (
-    <OrganizationProvider context={context} connect={false}>
+    <OrganizationProvider context={context} inheritSocket>
       {children}
     </OrganizationProvider>
   )

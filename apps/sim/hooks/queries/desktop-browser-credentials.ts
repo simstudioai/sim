@@ -66,10 +66,12 @@ export function useBrowserCredentialWriters() {
         queryClient.setQueryData(browserCredentialKeys.list(), credentials)
         void queryClient.invalidateQueries({ queryKey: browserCredentialKeys.agentSignIns() })
       },
-      setAgentSignIns: (signIns: BrowserAgentSignIn[]) =>
-        queryClient.setQueryData(browserCredentialKeys.agentSignIns(), signIns),
-      setNeverSaved: (origins: string[]) =>
-        queryClient.setQueryData(browserCredentialKeys.neverSaved(), origins),
+      setAgentSignIns: (signIns: BrowserAgentSignIn[]) => {
+        queryClient.setQueryData(browserCredentialKeys.agentSignIns(), signIns)
+      },
+      setNeverSaved: (origins: string[]) => {
+        queryClient.setQueryData(browserCredentialKeys.neverSaved(), origins)
+      },
       /** Re-reads every list, such as after an import. */
       refetchAll: () => queryClient.invalidateQueries({ queryKey: browserCredentialKeys.all }),
     }),
