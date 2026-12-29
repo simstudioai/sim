@@ -9,6 +9,7 @@ import {
   billingAttributionMock,
   billingAttributionMockFns,
 } from '@sim/testing/mocks/billing-attribution.mock'
+import { billingThresholdMock } from '@sim/testing/mocks/billing-threshold.mock'
 import {
   billingUsageGateCacheMock,
   billingUsageGateCacheMockFns,
@@ -46,7 +47,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 const hoisted = vi.hoisted(() => ({
   allowedIntegrationTypes: vi.fn(),
   executeFileManage: vi.fn(),
-  settleOverage: vi.fn(),
 }))
 
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
@@ -105,9 +105,7 @@ vi.mock('@/lib/billing/core/usage-gate-cache', () => billingUsageGateCacheMock)
 
 vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
 
-vi.mock('@/lib/billing/threshold-billing', () => ({
-  checkAndBillPayerOverageThreshold: hoisted.settleOverage,
-}))
+vi.mock('@/lib/billing/threshold-billing', () => billingThresholdMock)
 
 import { observeContentDelivery } from '@/lib/core/application'
 import { markCopilotWorkspaceInvocation } from '@/lib/core/application/copilot-workspace-invocation'

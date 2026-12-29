@@ -3,6 +3,7 @@ import {
   billingAttributionMock,
   billingAttributionMockFns,
 } from '@sim/testing/mocks/billing-attribution.mock'
+import { billingThresholdMock } from '@sim/testing/mocks/billing-threshold.mock'
 import {
   billingUsageGateCacheMock,
   billingUsageGateCacheMockFns,
@@ -34,9 +35,7 @@ vi.mock('@/lib/auth/credential-access', () => ({
 }))
 vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
 vi.mock('@/lib/billing/core/usage-gate-cache', () => billingUsageGateCacheMock)
-vi.mock('@/lib/billing/threshold-billing', () => ({
-  checkAndBillPayerOverageThreshold: vi.fn(),
-}))
+vi.mock('@/lib/billing/threshold-billing', () => billingThresholdMock)
 vi.mock('@/lib/mothership/environment-context', () => mothershipEnvironmentContextMock)
 vi.mock('@/lib/guardrails/validate-hallucination', () => ({
   validateHallucination: mocks.validateHallucination,
