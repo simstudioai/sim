@@ -6,7 +6,12 @@ import {
   workflowBlocks,
   workflowDeploymentVersion,
 } from '@sim/db/schema'
-import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
+import {
+  dbChainMockFns,
+  flattenMockConditions,
+  queueTableRows,
+  resetDbChainMock,
+} from '@sim/testing'
 import {
   workflowsPersistenceUtilsMock,
   workflowsPersistenceUtilsMockFns,
@@ -267,6 +272,7 @@ describe('cleanup-failed', () => {
 
     it('clears only failed fork-document references when a user document keeps the KB alive', async () => {
       queueTableRows(knowledgeBase, [{ id: 'failed-kb' }])
+      queueTableRows(knowledgeBase, [{ id: 'failed-kb' }])
       queueTableRows(workflow, [{ id: 'wf-1' }])
       queueTableRows(workflowBlocks, [
         {
@@ -320,22 +326,43 @@ describe('cleanup-failed', () => {
       expect(deletes()).toEqual([{ table: userTableDefinitions }])
     })
 
-    it('guards the final KB delete against a non-fork document inserted during cleanup', async () => {
+    it('keeps a knowledge base it could not check and still cleans up the rest', async () => {
       queueTableRows(workflow, [])
+      dbChainMockFns.limit.mockRejectedValueOnce(new Error('connection lost'))
 
-      await clearFailedForkResourceReferences({
+      const cleaned = await clearFailedForkResourceReferences({
         childWorkspaceId: 'child-ws',
-        failures: [{ kind: 'knowledge-base', childId: 'failed-kb', documentChildIds: [] }],
+        failures: [
+          { kind: 'knowledge-base', childId: 'failed-kb', documentChildIds: [] },
+          { kind: 'table', childId: 'failed-table' },
+        ],
         requestId: 'test',
       })
 
-      const deletePredicate = dbChainMockFns.where.mock.calls.at(-1)?.[0]
-      expect(deletePredicate).toEqual(
-        expect.objectContaining({
-          type: 'and',
-          conditions: expect.arrayContaining([expect.objectContaining({ type: 'notExists' })]),
-        })
-      )
+      expect(cleaned).toEqual({ cleared: 1, clearingFailed: true })
+      expect(deletes()).toEqual([{ table: userTableDefinitions }])
+    })
+
+    it('drops the other knowledge bases when dropping one fails', async () => {
+      queueTableRows(workflow, [])
+      dbChainMockFns.transaction.mockRejectedValueOnce(new Error('connection lost'))
+
+      await clearFailedForkResourceReferences({
+        childWorkspaceId: 'child-ws',
+        failures: [
+          { kind: 'knowledge-base', childId: 'stuck-kb', documentChildIds: [] },
+          { kind: 'knowledge-base', childId: 'failed-kb', documentChildIds: [] },
+        ],
+        requestId: 'test',
+      })
+
+      expect(deletes()).toEqual([{ table: knowledgeBase }])
+      // The delete's own condition is the last one built.
+      expect(flattenMockConditions(dbChainMockFns.where.mock.lastCall?.[0])).toContainEqual({
+        type: 'eq',
+        left: knowledgeBase.id,
+        right: 'failed-kb',
+      })
     })
 
     it('sweeps a deployed target version even when no draft referenced the failed id', async () => {

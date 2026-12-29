@@ -22,6 +22,7 @@ import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
+import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike, omit } from '@sim/utils/object'
 import {
@@ -34,7 +35,6 @@ import {
   isNotNull,
   isNull,
   not,
-  or,
   type SQL,
   sql,
 } from 'drizzle-orm'
@@ -45,6 +45,7 @@ import {
   type StorageBillingContext,
 } from '@/lib/billing/storage'
 import { generateRequestId } from '@/lib/core/utils/request'
+import { withTransactionRetry } from '@/lib/db/transaction'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   type DurableSecretProvenance,
@@ -137,7 +138,6 @@ function isForkProvenancePageWithinBudget(sidecars: readonly { entries: unknown 
  * processes one page at a time, so peak concurrency stays at this cap regardless of KB size.
  */
 const KB_DOCUMENT_COPY_CONCURRENCY = 5
-export const FORK_DOCUMENT_ID_PATTERN = '^fork_document_[0-9a-f]{40}$'
 
 function deriveCopyIdentity(
   kind: 'document' | 'embedding' | 'table_row',
@@ -317,9 +317,9 @@ export interface ForkContentPlan {
 
 /**
  * A resource whose post-commit content fill failed, so every reference to it must be cleared.
- * A table carries its child definition id; a KB carries its child id (dropping it cascade-removes
- * its documents + embeddings) and the child ids of the document placeholders pre-created in the
- * fork tx, so `document-selector` references clear too. A standalone `knowledge-document` (a doc
+ * A table carries its child definition id; a KB carries its child id and the child ids of the
+ * documents this copy placed in it, which are the only ones its cleanup may remove and whose
+ * `document-selector` references clear too. A standalone `knowledge-document` (a doc
  * copied into an existing target KB) carries its child id and that KB's - dropping that one row (its
  * embeddings cascade) without touching the existing KB. A `file` carries the COPIED child storage
  * key whose blob duplication failed: its `file-upload` references are cleared so no block points at
@@ -1292,6 +1292,10 @@ export async function copyForkResourceContent(params: {
       copiedResources++
       continue
     }
+    /** Every document this copy placed or found under an ID it would place. */
+    const placedDocumentIds = new Set(Object.values(kb.documentIdMap))
+    /** Those this run finished, and so charged. One it found finished may be another sync's. */
+    const finishedDocumentIds: string[] = []
     try {
       await logSkippedConnectorDocuments(kb)
       let afterDocId: string | null = null
@@ -1330,6 +1334,7 @@ export async function copyForkResourceContent(params: {
           childDocumentId:
             kb.documentIdMap[source.id] ?? deriveCopyIdentity('document', kb.childId, source.id),
         }))
+        for (const { childDocumentId } of documentCopies) placedDocumentIds.add(childDocumentId)
         const finishedTargetDocumentIds = await getFinishedTargetDocumentIds(
           documentCopies.map(({ childDocumentId }) => ({
             childDocumentId,
@@ -1348,7 +1353,7 @@ export async function copyForkResourceContent(params: {
             async ({ source, childDocumentId }): Promise<unknown> => {
               try {
                 await ensureKbDocumentPlaceholder(source, childDocumentId, kb.childId, userId)
-                await copyKbDocument({
+                const finished = await copyKbDocument({
                   source,
                   control,
                   childDocumentId,
@@ -1357,6 +1362,7 @@ export async function copyForkResourceContent(params: {
                   userId,
                   billingContext: resolvedBillingContext,
                 })
+                if (finished) finishedDocumentIds.push(childDocumentId)
                 return null
               } catch (error) {
                 return error
@@ -1392,8 +1398,28 @@ export async function copyForkResourceContent(params: {
       copiedResources += 1
     } catch (error) {
       rethrowForkCopyInterruption(error, control)
+      const rollback = (mappingContext: ForkDocumentMappingContext | undefined) =>
+        rollbackCopiedKbDocuments({
+          childKnowledgeBaseId: kb.childId,
+          childWorkspaceId,
+          placedDocumentIds: [...placedDocumentIds],
+          finishedDocumentIds,
+          mappingContext,
+          control,
+        })
       try {
-        await rollbackCopiedKbDocuments(kb.childId, childWorkspaceId, control)
+        try {
+          await rollback(contentPlan.documentMappingContext)
+        } catch (withMappingsError) {
+          rethrowForkCopyInterruption(withMappingsError, control)
+          /** Better a mapping left on a placeholder than a charge left on a failed copy. */
+          logger.error('Failed to roll back a copied KB with its mappings; retrying without them', {
+            requestId,
+            childKnowledgeBaseId: kb.childId,
+            error: getErrorMessage(withMappingsError),
+          })
+          await rollback(undefined)
+        }
       } catch (rollbackError) {
         rethrowForkCopyInterruption(rollbackError, control)
         logger.error('Failed to roll back copied KB storage accounting', {
@@ -1406,27 +1432,11 @@ export async function copyForkResourceContent(params: {
           { cause: rollbackError }
         )
       }
-      if (contentPlan.documentMappingContext) {
-        try {
-          await deleteFailedKnowledgeBaseDocumentMappings(
-            kb.childId,
-            contentPlan.documentMappingContext,
-            control
-          )
-        } catch (mappingCleanupError) {
-          rethrowForkCopyInterruption(mappingCleanupError, control)
-          logger.error('Failed to clean mappings for a failed copied KB', {
-            requestId,
-            childKnowledgeBaseId: kb.childId,
-            error: getErrorMessage(mappingCleanupError),
-          })
-        }
-      }
       failedResources += 1
       failures.push({
         kind: 'knowledge-base',
         childId: kb.childId,
-        documentChildIds: Object.values(kb.documentIdMap),
+        documentChildIds: [...placedDocumentIds],
       })
       logger.warn('Failed to copy knowledge base content during fork', {
         requestId,
@@ -1611,43 +1621,64 @@ function finishedCopyCondition(): SQL<boolean> {
 }
 
 /**
- * Remove the placeholder of a failed document copy together with its mapping, unless another copy
- * has finished the document. One statement decides and deletes, so a copy finishing at the same time
- * is either kept or finds its placeholder gone and fails. The knowledge base is locked first, as
- * finishing a copy and deleting the base do. Returns false when a finished copy stays.
+ * Remove the placeholders of failed document copies into one knowledge base together with their
+ * mappings, except those another copy has finished. One statement decides and deletes, so a copy
+ * finishing at the same time is either kept or finds its placeholder gone and fails. The knowledge
+ * base is locked first, as finishing a copy and deleting the base do. A row that holds a file is
+ * charged, so it is never deleted here. Returns the IDs under which no finished copy stays.
  */
-export async function discardUnfinishedDocumentCopy(
-  target: TargetDocumentExpectation,
+export async function discardUnfinishedDocumentCopies(
+  target: { childDocumentIds: string[]; childKnowledgeBaseId: string },
   mappingContext: ForkDocumentMappingContext | undefined
-): Promise<boolean> {
-  const { childDocumentId, childKnowledgeBaseId } = target
+): Promise<string[]> {
+  const { childDocumentIds, childKnowledgeBaseId } = target
+  if (childDocumentIds.length === 0) return []
   return db.transaction(async (tx) => {
-    const isTarget = and(
-      eq(document.id, childDocumentId),
-      eq(document.knowledgeBaseId, childKnowledgeBaseId)
-    )
     await tx
       .select({ id: knowledgeBase.id })
       .from(knowledgeBase)
       .where(eq(knowledgeBase.id, childKnowledgeBaseId))
       .for('no key update')
-    await tx.delete(document).where(and(isTarget, not(finishedCopyCondition())))
-    const [kept] = await tx
-      .select({ storageKey: document.storageKey })
-      .from(document)
-      .where(isTarget)
-      .limit(1)
-    if (kept && (!kept.storageKey || isKbDocumentStorageKey(kept.storageKey, childDocumentId)))
-      return false
-    if (mappingContext) {
-      await deleteCopiedResourceMappingsByTargets({
-        executor: tx,
-        edgeChildWorkspaceId: mappingContext.edgeChildWorkspaceId,
-        sourceIsParent: mappingContext.sourceIsParent,
-        targets: [{ resourceType: 'knowledge_document', resourceId: childDocumentId }],
-      })
+    const discarded: string[] = []
+    for (const ids of chunkArray(childDocumentIds, CONTENT_PAGE)) {
+      const areTargets = and(
+        inArray(document.id, ids),
+        eq(document.knowledgeBaseId, childKnowledgeBaseId)
+      )
+      await tx
+        .delete(document)
+        .where(and(areTargets, isNull(document.storageKey), not(finishedCopyCondition())))
+      const left = await tx
+        .select({ id: document.id, storageKey: document.storageKey })
+        .from(document)
+        .where(areTargets)
+      const kept = new Set(
+        left.flatMap(({ id, storageKey }) =>
+          !storageKey || isKbDocumentStorageKey(storageKey, id) ? [id] : []
+        )
+      )
+      const removed = ids.filter((id) => !kept.has(id))
+      await deleteDocumentMappings(tx, removed, mappingContext)
+      discarded.push(...removed)
     }
-    return true
+    return discarded
+  })
+}
+
+async function deleteDocumentMappings(
+  tx: DbOrTx,
+  childDocumentIds: string[],
+  mappingContext: ForkDocumentMappingContext | undefined
+): Promise<void> {
+  if (!mappingContext || childDocumentIds.length === 0) return
+  await deleteCopiedResourceMappingsByTargets({
+    executor: tx,
+    edgeChildWorkspaceId: mappingContext.edgeChildWorkspaceId,
+    sourceIsParent: mappingContext.sourceIsParent,
+    targets: childDocumentIds.map((resourceId) => ({
+      resourceType: 'knowledge_document',
+      resourceId,
+    })),
   })
 }
 
@@ -1719,7 +1750,8 @@ async function ensureKbDocumentPlaceholder(
 /**
  * Activate one copied document and increment the target workspace plus payer as
  * one transaction. The archived-placeholder predicate is the replay guard: only
- * the transaction that activates it receives a row from `RETURNING` and charges.
+ * the transaction that activates it receives a row from `RETURNING` and charges. `activated` says
+ * whether this was that transaction; otherwise the storage key is that of the copy found finished.
  */
 async function finalizeKbDocument(params: {
   control?: ForkCopyControl
@@ -1731,7 +1763,7 @@ async function finalizeKbDocument(params: {
   fileOwnership?: KnowledgeBaseFileOwnership
   secretProvenance?: DurableSecretProvenance
   provenanceSource?: KnowledgeDocumentSourceValue
-}): Promise<string | null> {
+}): Promise<{ activated: boolean; storageKey: string | null }> {
   const {
     childDocumentId,
     childKnowledgeBaseId,
@@ -1818,7 +1850,7 @@ async function finalizeKbDocument(params: {
         )
       }
       assertForkCopyActive(params.control)
-      return filled.storageKey
+      return { activated: false, storageKey: filled.storageKey }
     }
 
     if (fileOwnership) {
@@ -1836,14 +1868,15 @@ async function finalizeKbDocument(params: {
 
     await incrementStorageUsageForBillingContextInTx(tx, billingContext, bytes)
     assertForkCopyActive(params.control)
-    return fileOwnership?.key ?? null
+    return { activated: true, storageKey: fileOwnership?.key ?? null }
   })
 }
 
 /**
  * Fill the placeholder of one document without external I/O in a transaction. Embeddings and
  * the blob are replay-safe via deterministic identities; activation is the final
- * step, so a failed copy leaves only a non-billable archived placeholder.
+ * step, so a failed copy leaves only a non-billable archived placeholder. Returns whether this copy
+ * finished the document, rather than finding that another one had.
  */
 async function copyKbDocument(params: {
   control?: ForkCopyControl
@@ -1853,7 +1886,7 @@ async function copyKbDocument(params: {
   childWorkspaceId: string
   userId: string
   billingContext: StorageBillingContext
-}): Promise<void> {
+}): Promise<boolean> {
   const {
     source,
     childDocumentId,
@@ -1938,7 +1971,7 @@ async function copyKbDocument(params: {
   }
   const copiedSource = createKnowledgeDocumentSourceValue(copiedValues)
   assertForkCopyActive(params.control)
-  const finalizedStorageKey = await finalizeKbDocument({
+  const finalized = await finalizeKbDocument({
     control: params.control,
     childDocumentId,
     childKnowledgeBaseId,
@@ -1968,7 +2001,7 @@ async function copyKbDocument(params: {
         }
       : {}),
   })
-  if (blob && finalizedStorageKey !== blob.storageKey) {
+  if (blob && finalized.storageKey !== blob.storageKey) {
     assertForkCopyActive(params.control)
     try {
       await deleteFile({ key: blob.storageKey, context: 'knowledge-base' })
@@ -1980,27 +2013,38 @@ async function copyKbDocument(params: {
       })
     }
   }
+  return finalized.activated
 }
 
 /**
- * Turn every document copied into a KB back into an unfilled placeholder when a later one fails,
- * preserving the existing all-or-nothing KB failure semantics without a long parent transaction.
- * That includes copies archived since, by the unused document review or with the KB: archiving does
- * not reverse their charge. A placeholder has no size, so no later delete or rollback reverses it
- * again. Limited to reserved deterministic fork identities rather than every document in the KB.
+ * Turn the documents this run finished in a KB back into unfilled placeholders when a later one
+ * fails, preserving the existing all-or-nothing KB failure semantics without a long parent
+ * transaction. That includes those archived since, by the unused document review or with the KB:
+ * archiving does not reverse their charge. A placeholder has no size, so no later delete or rollback
+ * reverses it again. A document this run cannot tell it finished, such as one another sync copied
+ * or one an earlier run of a resumed copy finished, stays with its charge and mapping.
+ *
+ * Repeatable: a failed attempt changes nothing, and one that did commit leaves nothing to reverse.
+ *
+ * Locks in the order the rest of the knowledge base code does: the KB, in the mode that lets
+ * embedding inserts finish, then reviews before the documents they archive, then files and storage.
  */
-async function rollbackCopiedKbDocuments(
-  childKnowledgeBaseId: string,
-  childWorkspaceId: string,
+async function rollbackCopiedKbDocuments(params: {
+  childKnowledgeBaseId: string
+  childWorkspaceId: string
+  placedDocumentIds: string[]
+  finishedDocumentIds: string[]
+  mappingContext: ForkDocumentMappingContext | undefined
   control?: ForkCopyControl
-): Promise<void> {
+}): Promise<void> {
+  const { childKnowledgeBaseId, childWorkspaceId, control } = params
   const billingContext = await resolveStorageBillingContext(childWorkspaceId)
-  await db.transaction(async (tx) => {
+  await withTransactionRetry(async (tx) => {
     const [lockedKnowledgeBase] = await tx
       .select({ workspaceId: knowledgeBase.workspaceId })
       .from(knowledgeBase)
       .where(eq(knowledgeBase.id, childKnowledgeBaseId))
-      .for('update')
+      .for('no key update')
     assertForkCopyActive(control)
     if (!lockedKnowledgeBase || lockedKnowledgeBase.workspaceId !== childWorkspaceId) {
       throw new Error(
@@ -2008,105 +2052,94 @@ async function rollbackCopiedKbDocuments(
       )
     }
 
-    const isCopy = and(
-      eq(document.knowledgeBaseId, childKnowledgeBaseId),
-      sql`${document.id} ~ ${FORK_DOCUMENT_ID_PATTERN}`,
-      isNull(document.deletedAt)
-    )
-    /** First, as a review locks its own row before the document it archives. */
-    await tx
-      .delete(documentReview)
-      .where(
-        and(
-          eq(documentReview.knowledgeBaseId, childKnowledgeBaseId),
-          sql`${documentReview.documentId} ~ ${FORK_DOCUMENT_ID_PATTERN}`
-        )
+    const finishedPages = chunkArray([...params.finishedDocumentIds].sort(), CONTENT_PAGE)
+    for (const ids of finishedPages) {
+      const areReviews = and(
+        inArray(documentReview.documentId, ids),
+        eq(documentReview.knowledgeBaseId, childKnowledgeBaseId)
       )
-    const [usage] = await tx
-      .select({ total: sql<string>`coalesce(sum(${document.fileSize}), 0)` })
-      .from(document)
-      .where(and(isCopy, isNotNull(document.storageKey)))
-    const bytes = Number(usage?.total ?? 0)
-    assertForkCopyActive(control)
-    await decrementStorageUsageForBillingContextInTx(tx, billingContext, bytes)
-    await tx
-      .update(workspaceFiles)
-      .set({ deletedAt: new Date() })
-      .where(
-        and(
-          eq(workspaceFiles.workspaceId, childWorkspaceId),
-          eq(workspaceFiles.context, 'knowledge-base'),
-          isNull(workspaceFiles.deletedAt),
-          exists(
-            tx
-              .select({ id: document.id })
-              .from(document)
-              .where(
-                and(
-                  isCopy,
-                  eq(document.storageKey, workspaceFiles.key),
-                  or(
-                    eq(workspaceFiles.key, sql<string>`'kb/fork-' || ${document.id}`),
-                    sql`${workspaceFiles.key} ~ ('^kb/fork-' || ${document.id} || '-[0-9a-f]{64}$')`
-                  )
-                )
-              )
+      await tx
+        .select({ documentId: documentReview.documentId })
+        .from(documentReview)
+        .where(areReviews)
+        .orderBy(asc(documentReview.documentId))
+        .for('update')
+      await tx.delete(documentReview).where(areReviews)
+    }
+    let bytes = 0
+    for (const ids of finishedPages) {
+      const finished = await tx
+        .select({
+          id: document.id,
+          storageKey: document.storageKey,
+          fileSize: document.fileSize,
+        })
+        .from(document)
+        .where(
+          and(
+            inArray(document.id, ids),
+            eq(document.knowledgeBaseId, childKnowledgeBaseId),
+            isNull(document.deletedAt)
           )
         )
+        .orderBy(asc(document.id))
+        .for('no key update')
+      /** A document given another file since is no longer this copy's. */
+      const copies = finished.filter(
+        ({ id, storageKey }) => !storageKey || isKbDocumentStorageKey(storageKey, id)
       )
-    await tx
-      .update(document)
-      .set({ archivedAt: new Date(), storageKey: null, fileUrl: '', fileSize: 0 })
-      .where(isCopy)
+      if (copies.length === 0) continue
+      await tx
+        .update(document)
+        .set({ archivedAt: new Date(), storageKey: null, fileUrl: '', fileSize: 0 })
+        .where(
+          inArray(
+            document.id,
+            copies.map(({ id }) => id)
+          )
+        )
+      const stored = copies.flatMap(({ storageKey, fileSize }) =>
+        storageKey ? [{ storageKey, fileSize }] : []
+      )
+      if (stored.length === 0) continue
+      bytes += stored.reduce((total, { fileSize }) => total + fileSize, 0)
+      await tx
+        .update(workspaceFiles)
+        .set({ deletedAt: new Date() })
+        .where(
+          and(
+            eq(workspaceFiles.workspaceId, childWorkspaceId),
+            eq(workspaceFiles.context, 'knowledge-base'),
+            isNull(workspaceFiles.deletedAt),
+            inArray(
+              workspaceFiles.key,
+              stored.map(({ storageKey }) => storageKey)
+            )
+          )
+        )
+    }
+    for (const ids of chunkArray(params.placedDocumentIds, CONTENT_PAGE)) {
+      const kept = await tx
+        .select({ id: document.id })
+        .from(document)
+        .where(
+          and(
+            inArray(document.id, ids),
+            eq(document.knowledgeBaseId, childKnowledgeBaseId),
+            finishedCopyCondition()
+          )
+        )
+      const keptIds = new Set(kept.map(({ id }) => id))
+      await deleteDocumentMappings(
+        tx,
+        ids.filter((id) => !keptIds.has(id)),
+        params.mappingContext
+      )
+    }
+    assertForkCopyActive(control)
+    await decrementStorageUsageForBillingContextInTx(tx, billingContext, bytes)
     assertForkCopyActive(control)
   })
-}
-
-/**
- * Remove the identity rows completed for earlier pages of a KB whose later page failed. Target
- * document ids are keyset-paged from the failed KB, so cleanup never retains the whole KB in app
- * memory. The target side is selected from the same serialized edge orientation used to write the
- * mappings.
- */
-async function deleteFailedKnowledgeBaseDocumentMappings(
-  childKnowledgeBaseId: string,
-  mappingContext: ForkDocumentMappingContext,
-  control?: ForkCopyControl
-): Promise<void> {
-  let afterId: string | null = null
-  for (;;) {
-    assertForkCopyActive(control)
-    const rows = await db
-      .select({ id: document.id })
-      .from(document)
-      .where(
-        afterId == null
-          ? and(
-              eq(document.knowledgeBaseId, childKnowledgeBaseId),
-              sql`${document.id} ~ ${FORK_DOCUMENT_ID_PATTERN}`
-            )
-          : and(
-              eq(document.knowledgeBaseId, childKnowledgeBaseId),
-              sql`${document.id} ~ ${FORK_DOCUMENT_ID_PATTERN}`,
-              gt(document.id, afterId)
-            )
-      )
-      .orderBy(asc(document.id))
-      .limit(CONTENT_PAGE)
-    if (rows.length === 0) break
-    assertForkCopyActive(control)
-    await deleteCopiedResourceMappingsByTargets({
-      executor: db,
-      edgeChildWorkspaceId: mappingContext.edgeChildWorkspaceId,
-      sourceIsParent: mappingContext.sourceIsParent,
-      targets: rows.map(({ id }) => ({
-        resourceType: 'knowledge_document' as const,
-        resourceId: id,
-      })),
-    })
-    if (rows.length < CONTENT_PAGE) break
-    afterId = rows[rows.length - 1].id
-  }
 }
 
 async function copyDocumentEmbeddings(

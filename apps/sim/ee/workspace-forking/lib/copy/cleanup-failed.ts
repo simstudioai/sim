@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import {
   document,
   knowledgeBase,
+  knowledgeConnector,
   userTableDefinitions,
   workflow,
   workflowBlocks,
@@ -11,8 +12,9 @@ import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
-import { and, asc, eq, exists, gt, inArray, isNull, notExists, sql } from 'drizzle-orm'
+import { and, asc, eq, exists, gt, inArray, not, type SQL, sql } from 'drizzle-orm'
 import { generateRequestId } from '@/lib/core/utils/request'
+import type { DbOrTx } from '@/lib/db/types'
 import type { SubBlockRecord } from '@/lib/workflows/persistence/remap-internal-ids'
 import { invalidateDeployedStateCache } from '@/lib/workflows/persistence/utils'
 import {
@@ -21,8 +23,7 @@ import {
   remapForkSubBlocks,
 } from '@/lib/workflows/references/remap-references'
 import {
-  discardUnfinishedDocumentCopy,
-  FORK_DOCUMENT_ID_PATTERN,
+  discardUnfinishedDocumentCopies,
   type ForkContentPlan,
   type ForkFailedResource,
 } from '@/ee/workspace-forking/lib/copy/copy-resources'
@@ -36,28 +37,48 @@ const WORKFLOW_PAGE = 200
 /** Deployment versions loaded per page so a workflow with many versions never loads all at once. */
 const DEPLOYMENT_VERSION_PAGE = 100
 
-async function findKnowledgeBasesWithNonForkDocuments(ids: string[]): Promise<Set<string>> {
-  if (ids.length === 0) return new Set()
+/**
+ * The knowledge base holds something. Asked once a failed copy has removed its own placeholders, so
+ * any document left, archived or not, is one a person added or another sync placed, and a connector
+ * is always a person's, as a copy never brings one.
+ */
+function knowledgeBaseHoldsAnything(executor: DbOrTx): SQL<boolean> {
+  const documents = executor
+    .select({ id: document.id })
+    .from(document)
+    .where(eq(document.knowledgeBaseId, knowledgeBase.id))
+  const connectors = executor
+    .select({ id: knowledgeConnector.id })
+    .from(knowledgeConnector)
+    .where(eq(knowledgeConnector.knowledgeBaseId, knowledgeBase.id))
+  return sql<boolean>`(${exists(documents)} OR ${exists(connectors)})`
+}
+
+async function isKnowledgeBaseInUse(id: string): Promise<boolean> {
   const rows = await db
     .select({ id: knowledgeBase.id })
     .from(knowledgeBase)
-    .where(and(inArray(knowledgeBase.id, ids), exists(liveNonForkDocumentQuery())))
-    .limit(ids.length)
-  return new Set(rows.map(({ id }) => id))
+    .where(and(eq(knowledgeBase.id, id), knowledgeBaseHoldsAnything(db)))
+    .limit(1)
+  return rows.length > 0
 }
 
-function liveNonForkDocumentQuery() {
-  return db
-    .select({ id: document.id })
-    .from(document)
-    .where(
-      and(
-        eq(document.knowledgeBaseId, knowledgeBase.id),
-        sql`${document.id} !~ ${FORK_DOCUMENT_ID_PATTERN}`,
-        isNull(document.deletedAt),
-        isNull(document.archivedAt)
-      )
-    )
+/**
+ * Deletes the knowledge base unless something was added to it. The lock waits for an upload in
+ * progress, and the statement after it sees what that upload committed; a single DELETE would wait
+ * too but then decide from before the upload.
+ */
+async function dropEmptyKnowledgeBase(id: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx
+      .select({ id: knowledgeBase.id })
+      .from(knowledgeBase)
+      .where(eq(knowledgeBase.id, id))
+      .for('update')
+    await tx
+      .delete(knowledgeBase)
+      .where(and(eq(knowledgeBase.id, id), not(knowledgeBaseHoldsAnything(tx))))
+  })
 }
 
 /** Identity-or-clear resolver: a failed id resolves to null (cleared), any other id to itself. */
@@ -89,8 +110,8 @@ function clearFailedSubBlockReferences(
 /**
  * Clean up after a resource whose post-commit content fill failed: clear every subblock
  * reference in the child workspace's workflows that points at the failed resource (so no
- * subblock keeps a dead id), then drop the orphaned placeholder rows (a KB cascade-drops its
- * documents + embeddings; a table cascade-drops its rows). In-content references inside copied
+ * subblock keeps a dead id), then drop the orphaned placeholder rows (a document cascade-drops its
+ * embeddings; a table cascade-drops its rows). In-content references inside copied
  * skill/markdown bodies are intentionally left as graceful broken links rather than mutated.
  *
  * The deployed-version sweep covers the draft-affected workflows UNION this sync's deployed
@@ -107,19 +128,24 @@ function clearFailedSubBlockReferences(
  * A failed document's placeholder is dropped FIRST, with its mapping, and its references cleared only
  * once it is gone: another sync may be copying the same document, and the drop decides between them.
  * A copy the other sync has finished stays, with its mapping and references; an unfinished one loses
- * all three. References a failed clear then leaves are no worse off: an archived placeholder already
- * reads as missing, and the next sync copies the document under the same id.
+ * all three. The documents of a failed KB go the same way, and the KB itself is dropped only when
+ * nothing else is in it: a document a person added or another sync finished keeps it, also while the
+ * KB is deleted and can still be restored. References a failed clear then leaves are no worse off:
+ * an archived placeholder already reads as missing, and the next sync copies the document under the
+ * same id.
  *
  * Returns `{ cleared, clearingFailed }` for the fork activity metadata. `cleared`
  * is the count of failed resources whose references were cleared. `clearingFailed` is true when some
- * were not: a document drop threw, which leaves only that document as it was, or a reference-clear
- * phase threw - table and KB placeholders were then NOT dropped, and `cleared` is 0, so the report
- * never claims references it did not actually clear.
+ * were not: a document drop threw, which leaves only those documents and their KB as they were, the
+ * check for other content in a KB threw, which keeps that KB, or a reference-clear phase threw -
+ * table and KB placeholders were then NOT dropped, and `cleared` is 0, so the report never claims
+ * references it did not actually clear.
  *
  * Storage accounting: this cleanup never decrements storage usage because it never removes
- * anything that remains counted. A failed file copy is not charged and leaves its metadata row
- * re-uploadable. A failed KB copy reverses its usage and retires its active file-ownership rows
- * before reaching this cleanup; deterministic blobs remain available for a safe retry.
+ * anything that remains counted, and a KB that still holds a document stays. A failed file copy is
+ * not charged and leaves its metadata row re-uploadable. A failed KB copy reverses its usage and
+ * retires its active file-ownership rows before reaching this cleanup; deterministic blobs remain
+ * available for a safe retry.
  */
 export async function clearFailedForkResourceReferences(params: {
   childWorkspaceId: string
@@ -132,12 +158,6 @@ export async function clearFailedForkResourceReferences(params: {
   const { childWorkspaceId, failures, requestId = generateRequestId() } = params
   if (failures.length === 0) return { cleared: 0, clearingFailed: false }
 
-  const failedKnowledgeBaseIds = failures.flatMap((failure) =>
-    failure.kind === 'knowledge-base' ? [failure.childId] : []
-  )
-  const retainedKnowledgeBaseIds =
-    await findKnowledgeBasesWithNonForkDocuments(failedKnowledgeBaseIds)
-
   const failedByKind = new Map<ForkRemapKind, Set<string>>()
   const markFailed = (kind: ForkRemapKind, id: string) => {
     const set = failedByKind.get(kind)
@@ -146,29 +166,30 @@ export async function clearFailedForkResourceReferences(params: {
   }
   let documentDropFailed = false
   /**
-   * Drops a document copied into a KB that stays, unless it is finished, and marks it for clearing.
-   * Returns whether it was dropped.
+   * Drops the documents this sync's copy left unfinished in a KB and marks them for clearing.
+   * Returns how many, or null when the drop failed and left them all.
    */
-  const discardDocument = async (
-    childDocumentId: string,
+  const discardDocuments = async (
+    childDocumentIds: string[],
     childKnowledgeBaseId: string
-  ): Promise<boolean> => {
+  ): Promise<number | null> => {
     try {
-      const discarded = await discardUnfinishedDocumentCopy(
-        { childDocumentId, childKnowledgeBaseId },
+      const discarded = await discardUnfinishedDocumentCopies(
+        { childDocumentIds, childKnowledgeBaseId },
         params.documentMappingContext
       )
-      if (discarded) markFailed('knowledge-document', childDocumentId)
-      return discarded
+      for (const id of discarded) markFailed('knowledge-document', id)
+      return discarded.length
     } catch (error) {
       documentDropFailed = true
-      logger.error('Failed to drop the placeholder of a failed document copy', {
+      logger.error('Failed to drop the placeholders of failed document copies', {
         requestId,
         childWorkspaceId,
-        childDocumentId,
+        childKnowledgeBaseId,
+        childDocumentIds: childDocumentIds.slice(0, 10),
         error: getErrorMessage(error),
       })
-      return false
+      return null
     }
   }
   const tableIds: string[] = []
@@ -180,20 +201,30 @@ export async function clearFailedForkResourceReferences(params: {
       tableIds.push(failure.childId)
       cleanupCount += 1
     } else if (failure.kind === 'knowledge-document') {
-      if (await discardDocument(failure.childId, failure.childKnowledgeBaseId)) cleanupCount += 1
+      if (await discardDocuments([failure.childId], failure.childKnowledgeBaseId)) cleanupCount += 1
     } else if (failure.kind === 'file') {
       // A failed file blob: clear `file-upload` references to its copied storage key. No row to
       // drop - the metadata row is left in place so the user can re-upload the missing blob.
       markFailed('file', failure.childKey)
       cleanupCount += 1
     } else {
-      if (retainedKnowledgeBaseIds.has(failure.childId)) {
-        let discarded = false
-        for (const docId of failure.documentChildIds) {
-          if (await discardDocument(docId, failure.childId)) discarded = true
-        }
-        if (discarded) cleanupCount += 1
-        logger.warn('Keeping a failed copied knowledge base that contains non-fork documents', {
+      const discarded = await discardDocuments(failure.documentChildIds, failure.childId)
+      if (discarded === null) continue
+      let inUse = true
+      try {
+        inUse = await isKnowledgeBaseInUse(failure.childId)
+      } catch (error) {
+        documentDropFailed = true
+        logger.error('Failed to check whether a failed copied knowledge base is in use', {
+          requestId,
+          childWorkspaceId,
+          childKnowledgeBaseId: failure.childId,
+          error: getErrorMessage(error),
+        })
+      }
+      if (inUse) {
+        if (discarded > 0) cleanupCount += 1
+        logger.warn('Keeping a failed copied knowledge base that may hold other content', {
           requestId,
           childWorkspaceId,
           childKnowledgeBaseId: failure.childId,
@@ -201,7 +232,6 @@ export async function clearFailedForkResourceReferences(params: {
         continue
       }
       markFailed('knowledge-base', failure.childId)
-      for (const docId of failure.documentChildIds) markFailed('knowledge-document', docId)
       kbIds.push(failure.childId)
       cleanupCount += 1
     }
@@ -250,9 +280,9 @@ export async function clearFailedForkResourceReferences(params: {
     })
   }
 
-  // Drop the orphaned table and KB placeholders. The KB delete cascades its documents +
-  // embeddings; the table delete cascades its rows. Done after the refs are cleared so a drop
-  // failure can't strand a workflow still pointing at the (now content-less) resource - and ONLY
+  // Drop the orphaned table and KB placeholders. A KB holds no document by now, unless one was added
+  // since, which keeps it; the table delete cascades its rows. Done after the refs are cleared so a
+  // drop failure can't strand a workflow still pointing at the (now content-less) resource - and ONLY
   // when clearing succeeded, so a clear failure never turns an empty placeholder into a dangling
   // reference to a deleted row.
   if (!clearingSucceeded) {
@@ -264,22 +294,24 @@ export async function clearFailedForkResourceReferences(params: {
     })
     return { cleared: 0, clearingFailed: true }
   }
-  try {
-    if (tableIds.length > 0) {
-      await db.delete(userTableDefinitions).where(inArray(userTableDefinitions.id, tableIds))
+  const drop = async (placeholderIds: string[], work: () => Promise<unknown>) => {
+    try {
+      await work()
+    } catch (error) {
+      logger.error('Failed to drop orphaned fork resource placeholders', {
+        requestId,
+        childWorkspaceId,
+        placeholderIds: placeholderIds.slice(0, 10),
+        error: getErrorMessage(error),
+      })
     }
-    if (kbIds.length > 0) {
-      await db
-        .delete(knowledgeBase)
-        .where(and(inArray(knowledgeBase.id, kbIds), notExists(liveNonForkDocumentQuery())))
-    }
-  } catch (error) {
-    logger.error('Failed to drop orphaned fork resource placeholders', {
-      requestId,
-      childWorkspaceId,
-      error: getErrorMessage(error),
-    })
   }
+  if (tableIds.length > 0) {
+    await drop(tableIds, () =>
+      db.delete(userTableDefinitions).where(inArray(userTableDefinitions.id, tableIds))
+    )
+  }
+  for (const id of kbIds) await drop([id], () => dropEmptyKnowledgeBase(id))
 
   return { cleared: cleanupCount, clearingFailed: documentDropFailed }
 }

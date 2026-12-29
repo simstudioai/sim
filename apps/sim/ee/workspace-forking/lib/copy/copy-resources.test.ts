@@ -104,6 +104,9 @@ function mappedDocumentPlan(): ForkContentPlan {
   })
 }
 
+/** The ID a copy of `doc-1` into `child-kb` takes. */
+const copiedDocumentId = `fork_document_${sha256Hex('document:child-kb:doc-1').slice(0, 40)}`
+
 describe('copyForkResourceContent', () => {
   beforeEach(() => {
     resetDbChainMock()
@@ -332,7 +335,14 @@ describe('copyForkResourceContent', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([sourceDoc])
       .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ id: 'copied-doc-target' }])
+    /** The base as the copy finishes and as it rolls back, no reviews, then the finished copy. */
+    dbChainMockFns.for
+      .mockResolvedValueOnce([{ workspaceId: 'child-ws' }])
+      .mockResolvedValueOnce([{ workspaceId: 'child-ws' }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { id: copiedDocumentId, storageKey: `kb/fork-${copiedDocumentId}`, fileSize: 321 },
+      ])
     storageServiceMockFns.mockHeadObject.mockResolvedValueOnce({})
     mockPersistCopiedResourceMappings.mockRejectedValueOnce(new Error('mapping write failed'))
 
@@ -350,14 +360,20 @@ describe('copyForkResourceContent', () => {
     expect(result).toEqual({
       copied: 0,
       failed: 1,
-      failures: [{ kind: 'knowledge-base', childId: 'child-kb', documentChildIds: [] }],
+      failures: [
+        { kind: 'knowledge-base', childId: 'child-kb', documentChildIds: [copiedDocumentId] },
+      ],
     })
-    expect(mockDecrementStorageUsageInTx).toHaveBeenCalled()
+    expect(mockDecrementStorageUsageInTx).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ workspaceId: 'child-ws' }),
+      321
+    )
     expect(mockDeleteCopiedResourceMappingsByTargets).toHaveBeenCalledWith({
       executor: expect.anything(),
       edgeChildWorkspaceId: 'edge-child-ws',
       sourceIsParent: true,
-      targets: [{ resourceType: 'knowledge_document', resourceId: 'copied-doc-target' }],
+      targets: [{ resourceType: 'knowledge_document', resourceId: copiedDocumentId }],
     })
     expect(dbChainMockFns.set).toHaveBeenCalledWith({ deletedAt: expect.any(Date) })
     expect(storageServiceMockFns.mockUploadFile).not.toHaveBeenCalled()
@@ -381,7 +397,9 @@ describe('copyForkResourceContent', () => {
     expect(result).toEqual({
       copied: 0,
       failed: 1,
-      failures: [{ kind: 'knowledge-base', childId: 'child-kb', documentChildIds: [] }],
+      failures: [
+        { kind: 'knowledge-base', childId: 'child-kb', documentChildIds: [copiedDocumentId] },
+      ],
     })
     expect(storageServiceMockFns.mockDownloadFile).not.toHaveBeenCalled()
     expect(storageServiceMockFns.mockUploadFile).not.toHaveBeenCalled()
@@ -615,7 +633,7 @@ describe('copyForkResourceContent', () => {
     expect(result.copied).toBe(0)
     expect(result.failed).toBe(1)
     expect(result.failures).toEqual([
-      { kind: 'knowledge-base', childId: 'child-kb', documentChildIds: [] },
+      { kind: 'knowledge-base', childId: 'child-kb', documentChildIds: [copiedDocumentId] },
     ])
   })
 
