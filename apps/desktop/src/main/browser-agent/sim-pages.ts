@@ -1,6 +1,6 @@
 import type { DownloadItem, WebContents } from 'electron'
 import { ToolError } from '@/main/browser-agent/errors'
-import { parseHttpUrl } from '@/main/navigation'
+import { isAppOrigin, parseHttpUrl } from '@/main/navigation'
 
 /** What the agent wants from a page: to look at it, or to send it input. */
 export type AgentPageUse = 'read' | 'act'
@@ -60,6 +60,7 @@ export function assertAgentMayOpenUrl(rawUrl: string, simOrigin: string | undefi
 /**
  * Whether the agent may use the document a tab shows. Reads the committed address: `getURL()`
  * already reports a pending navigation's, while the previous page is still the one on screen.
+ * Frames inside a Sim page count too, as they share its login.
  */
 export function agentMayUsePage(
   contents: WebContents,
@@ -67,7 +68,9 @@ export function agentMayUsePage(
   use: AgentPageUse
 ): boolean {
   if (!simOrigin || contents.isDestroyed()) return true
-  return mayUseUrl(contents.mainFrame.url, simOrigin, use)
+  const { url, framesInSubtree } = contents.mainFrame
+  if (!isAppOrigin(url, simOrigin)) return true
+  return framesInSubtree.every((frame) => mayUseUrl(frame.url, simOrigin, use))
 }
 
 /**

@@ -3961,7 +3961,7 @@ describe("Sim's own pages", () => {
     const show = (committed: string) =>
       Object.defineProperty(contents, 'mainFrame', {
         configurable: true,
-        value: { url: committed, frames: [], framesInSubtree: [] },
+        value: { url: committed, frames: [], framesInSubtree: [{ url: committed }] },
       })
     show(url)
     vi.mocked(contents.getURL).mockReturnValue(url)

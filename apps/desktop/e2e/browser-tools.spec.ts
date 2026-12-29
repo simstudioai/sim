@@ -351,6 +351,12 @@ const test = base.extend<{ tools: BrowserTools }, { toolsSite: ToolsSite }>({
               },
               '{}'
             )
+          case '/chat/embedding':
+            return reply(
+              200,
+              { 'Content-Type': 'text/html' },
+              `<!doctype html><title>Chat</title><iframe src="${API_KEYS_PATH}" width="600" height="300"></iframe>`
+            )
           case '/enter-settings':
             return reply(302, { Location: `${fixture.origin}${API_KEYS_PATH}` })
           case API_KEYS_PATH:
@@ -1285,6 +1291,12 @@ test.describe('browser tools', () => {
       expect(JSON.stringify(pressed)).not.toContain(CANARY_KEY)
       await refused('browser_type', { elementId: refFor(outline, 'Message'), text: 'hello' })
       await refused('browser_read_text')
+    })
+
+    await test.step('inside a page it may use', async () => {
+      await refused('browser_open_url', { url: `${origin}/chat/embedding` })
+      await refused('browser_read_text')
+      await refused('browser_screenshot')
     })
 
     await test.step('and lets it leave for a page it may use', async () => {
