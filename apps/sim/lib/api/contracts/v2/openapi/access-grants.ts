@@ -105,7 +105,7 @@ export const accessGrantOpenApiRoutes = [
       applicationOperation: accessGrantOperations.create,
       operationId: 'createAccessGrant',
       summary: 'Create access grant',
-      description: `Give named members, and optionally a directory group, items on top of the permission group that governs them, everywhere or in chosen workspaces. Set \`appliesEverywhere\` to true, or name its \`workspaceIds\`. Set \`audience\` to \`workspaces\` to give the items to the \`workspaceIds\` themselves instead of to people. Prerequisites of each item are added as items of their own. ${RULE} ${AUTHORITY('write')}`,
+      description: `Give named members, and optionally a directory group, items on top of the permission group that governs them, everywhere or in chosen workspaces. Set \`appliesEverywhere\` to true, or name its \`workspaceIds\`. Set \`audience\` to \`workspaces\` to give the items to the \`workspaceIds\` themselves instead of to people. Organization-wide items such as Search API need \`appliesEverywhere\`, so a grant for workspaces cannot hold them. Prerequisites of each item are added as items of their own. ${RULE} ${AUTHORITY('write')}`,
       tags: ['Access Grants'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: { description: 'The created grant.', headers: RATE_LIMIT_HEADERS },
