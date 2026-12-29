@@ -1,4 +1,5 @@
 import { WorkdayIcon } from '@/components/icons'
+import { configuredOrigin } from '@/connectors/key-destination'
 import type { ConnectorMeta } from '@/connectors/types'
 
 /**
@@ -67,6 +68,7 @@ export const workdayConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'Client Secret & Refresh Token',
     placeholder: 'clientSecret:refreshToken',
+    keyDestination: ({ tenantUrl }) => configuredOrigin(tenantUrl),
   },
 
   configFields: [

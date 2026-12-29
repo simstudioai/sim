@@ -1,4 +1,5 @@
 import { ServiceNowIcon } from '@/components/icons'
+import { configuredOrigin } from '@/connectors/key-destination'
 import type { ConnectorMeta } from '@/connectors/types'
 
 export const DEFAULT_MAX_ITEMS = 500
@@ -14,6 +15,7 @@ export const servicenowConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',
     placeholder: 'Enter your ServiceNow API key or password',
+    keyDestination: ({ instanceUrl }) => configuredOrigin(instanceUrl),
   },
 
   /** Articles often show their steps as screenshots, so images go through the vision extractor. */

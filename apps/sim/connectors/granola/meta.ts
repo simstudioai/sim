@@ -12,6 +12,7 @@ export const granolaConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',
     placeholder: 'Enter your Granola API key',
+    keyDestination: 'fixed',
   },
 
   supportsIncrementalSync: true,

@@ -1,4 +1,5 @@
 import { ObsidianIcon } from '@/components/icons'
+import { configuredOrigin } from '@/connectors/key-destination'
 import type { ConnectorMeta } from '@/connectors/types'
 
 export const obsidianConnectorMeta: ConnectorMeta = {
@@ -12,6 +13,7 @@ export const obsidianConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'API Key',
     placeholder: 'Enter your Obsidian Local REST API key',
+    keyDestination: ({ vaultUrl }) => configuredOrigin(vaultUrl),
   },
 
   configFields: [

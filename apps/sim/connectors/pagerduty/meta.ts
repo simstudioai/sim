@@ -12,6 +12,7 @@ export const pagerdutyConnectorMeta: ConnectorMeta = {
     mode: 'apiKey',
     label: 'REST API Key',
     placeholder: 'Enter your PagerDuty REST API key',
+    keyDestination: 'fixed',
   },
 
   /**

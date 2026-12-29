@@ -14,6 +14,7 @@ export const s3ConnectorMeta: ConnectorMeta = {
     label: 'Secret Access Key',
     placeholder: 'Enter your AWS Secret Access Key',
     savedCredential: { provider: 'aws', label: 'Saved AWS credential' },
+    keyDestination: 'fixed',
   },
 
   configFields: [

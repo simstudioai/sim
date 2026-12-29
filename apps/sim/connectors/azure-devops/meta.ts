@@ -14,6 +14,7 @@ export const azureDevopsConnectorMeta: ConnectorMeta = {
     label: 'Personal Access Token',
     placeholder:
       'Enter your Azure DevOps PAT (scopes: Project and Team Read, Wiki Read, Work Items Read, Code Read)',
+    keyDestination: 'fixed',
   },
 
   /**

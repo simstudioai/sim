@@ -82,8 +82,13 @@ vi.mock('@/lib/api-key/crypto', () => ({ decryptApiKey: hoisted.decryptApiKey })
 
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 
-vi.mock('@/connectors/registry.server', () => ({
+vi.mock('@/connectors/registry.server', async () => ({
   CONNECTOR_REGISTRY: {
+    ...Object.fromEntries(
+      Object.values((await import('@/connectors/registry')).CONNECTOR_META_REGISTRY)
+        .filter(({ auth }) => auth.mode === 'apiKey')
+        .map((meta) => [meta.id, { ...meta, validateConfig: hoisted.validateConnectorConfig }])
+    ),
     github: {
       auth: {
         mode: 'oauth',
@@ -94,15 +99,6 @@ vi.mock('@/connectors/registry.server', () => ({
     },
     confluence: {
       auth: { mode: 'oauth', requiredScopes: ['read:confluence-content.all'] },
-      validateConfig: hoisted.validateConnectorConfig,
-    },
-    s3: {
-      name: 'Amazon S3',
-      auth: {
-        mode: 'apiKey',
-        label: 'Secret Access Key',
-        savedCredential: { provider: 'aws', label: 'Saved AWS credential' },
-      },
       validateConfig: hoisted.validateConnectorConfig,
     },
     google_drive: {
@@ -1285,4 +1281,88 @@ describe('GitHub installation source rejection at the application boundary', () 
       expect(auditMockFns.mockRecordAudit).not.toHaveBeenCalled()
     }
   )
+})
+
+describe('stored connector key destination', () => {
+  const sftp = { host: 'files.example.com', hostFingerprint: 'SHA256:pinned' }
+
+  const validate = (
+    connectorType: string,
+    storedConfig: Record<string, unknown>,
+    sourceConfig: Record<string, unknown>,
+    options: { storesKey?: boolean; newKey?: boolean } = {}
+  ) =>
+    validateConnectorSourceConfig({
+      isSearchIndex: false,
+      principal: createSessionPrincipal({ userId: 'writer', sessionId: 'session' }),
+      requestId: 'request',
+      workspaceId: 'workspace-b',
+      actingUserId: 'writer',
+      sourceConfig,
+      connector: {
+        id: 'connector',
+        connectorType,
+        credentialId: null,
+        encryptedApiKey: options.storesKey === false ? null : 'encrypted',
+        accessMode: 'workspace',
+        sourceConfig: storedConfig,
+      } as Parameters<typeof validateConnectorSourceConfig>[0]['connector'],
+      ...(options.newKey && {
+        permissionChange: {
+          encryptedApiKey: 'encrypted',
+          requiresAclReset: false,
+          requiresContentSync: false,
+          populateSyncContext: () => {},
+          write: async () => {},
+        },
+      }),
+    })
+
+  beforeEach(() => {
+    hoisted.decryptApiKey.mockReset().mockResolvedValue({ decrypted: 'saved-key' })
+    mocks.validateConnectorConfig.mockReset().mockResolvedValue({ valid: true })
+  })
+
+  it.each([
+    ['gitlab', {}, { host: 'attacker.example' }],
+    ['gitlab', { host: 'gitlab.example.com' }, { host: 'gitlab.example.com@attacker.example' }],
+    ['gitlab', { host: 'gitlab.example.com' }, { host: ['gitlab.example.com'] }],
+    ['gitlab', { host: 'http://gitlab.example.com' }, { host: 'gitlab.example.com:80' }],
+    ['sentry', {}, { baseUrl: 'attacker.example' }],
+    ['plane', {}, { baseUrl: 'https://attacker.example' }],
+    ['obsidian', { vaultUrl: 'https://vault.example' }, { vaultUrl: 'https://attacker.example' }],
+    ['mintlify', { siteUrl: 'docs.example' }, { siteUrl: 'attacker.example' }],
+    ['website', { siteUrl: 'https://site.example' }, { siteUrl: 'http://site.example' }],
+    ['servicenow', { instanceUrl: 'a.service-now.com' }, { instanceUrl: 'b.service-now.com' }],
+    ['workday', { tenantUrl: 'a.workday.com' }, { tenantUrl: 'b.workday.com' }],
+    [
+      'databricks',
+      { workspaceHost: 'a.cloud.databricks.com' },
+      { workspaceHost: 'b.cloud.databricks.com' },
+    ],
+    ['zendesk', { subdomain: 'acme' }, { subdomain: 'attacker' }],
+    ['sftp', sftp, { ...sftp, host: 'attacker.example' }],
+    ['sftp', sftp, { ...sftp, port: '2222' }],
+  ])('refuses to send a saved %s key from %j to %j', async (type, stored, next) => {
+    await expect(validate(type, stored, next)).resolves.toMatchObject({ errorCode: 'validation' })
+    expect(hoisted.decryptApiKey).not.toHaveBeenCalled()
+    expect(mocks.validateConnectorConfig).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['gitlab', {}, { host: 'https://gitlab.com/', project: 'g/p' }],
+    ['mintlify', { siteUrl: 'https://docs.example/a' }, { siteUrl: 'docs.example/b/' }],
+    ['gitlab', { host: 'http://gitlab.example.com' }, { host: 'gitlab.example.com' }],
+    ['zendesk', { subdomain: 'Acme ' }, { subdomain: 'acme' }],
+    ['sftp', sftp, { ...sftp, port: 22, rootPath: '/other', hostFingerprint: 'SHA256:rotated' }],
+  ])('still saves other %s settings on the same server', async (type, stored, next) => {
+    await expect(validate(type, stored, next)).resolves.toBeNull()
+  })
+
+  it('lets a source move when its key is entered again or it has none', async () => {
+    const stored = { siteUrl: 'docs.example' }
+    const next = { siteUrl: 'new.example' }
+    await expect(validate('mintlify', stored, next, { newKey: true })).resolves.toBeNull()
+    await expect(validate('mintlify', stored, next, { storesKey: false })).resolves.toBeNull()
+  })
 })
