@@ -2,6 +2,11 @@ import { createLogger } from '@sim/logger'
 import { describeError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { backoffWithJitter } from '@sim/utils/retry'
+import {
+  type AccessRequestToolItem,
+  createAccessRequestCatalog,
+  getAccessItemState,
+} from '@/lib/access-requests/targets'
 import type { ShareAuthType } from '@/lib/api/contracts/public-shares'
 import {
   getAllowedIntegrationsFromEnv,
@@ -12,8 +17,11 @@ import { findDatabaseQueryError } from '@/lib/core/errors/database-query-error'
 import { isRetryableInfrastructureError } from '@/lib/core/errors/retryable-infrastructure'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import type { DbOrTx } from '@/lib/db/types'
-import { type AccessItem, isWithheldFromRequests } from '@/lib/permission-groups/access-items'
-import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
+import type { AccessItem } from '@/lib/permission-groups/access-items'
+import {
+  isAccessControlAllowlistRow,
+  isBlockTypeAccessControlExempt,
+} from '@/lib/permission-groups/block-access'
 import {
   CAPABILITY_RULES,
   refuseCapability,
@@ -37,8 +45,10 @@ import {
   getUserPermissionConfigForOrganization,
   mergeEnvAllowlist,
 } from '@/lib/permission-groups/resolve.server'
+import { isCustomBlockType } from '@/blocks/custom/build-config'
+import { getBlockTypesByToolName } from '@/blocks/registry'
 import type { ExecutionContext } from '@/executor/types'
-import { getModelSuccessor, isAutoModel } from '@/providers/models'
+import { getModelSuccessor, getStaticProviderModels, isAutoModel } from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
 
 /**
@@ -302,8 +312,41 @@ interface PermissionSubject {
 }
 
 /**
+ * Whether a workspace grant could lift `item` here: the group withholds neither it nor a
+ * prerequisite from requests, and the grant catalog offers it. That catalog
+ * (`loadAccessRequestRegistryCatalog`) reads the database, so the parts that rule out an item a run
+ * can name are repeated here from memory: custom blocks, retired and discovered models, and tools
+ * that do not belong to exactly one integration. It words a refusal and decides nothing.
+ */
+function canBeGranted(item: AccessItem, config: PermissionGroupConfig): boolean {
+  if (item.kind === 'integration' && isCustomBlockType(item.id)) return false
+  if (item.kind === 'model') {
+    const id = item.id.toLowerCase()
+    const model = getStaticProviderModels(getProviderFromModel(id)).find(
+      (candidate) => candidate.id.toLowerCase() === id
+    )
+    if (!model || model.sunset?.status === 'deprecated') return false
+  }
+  const tools: AccessRequestToolItem[] = []
+  if (item.kind === 'tool') {
+    const owners = getBlockTypesByToolName(item.id).filter(isAccessControlAllowlistRow)
+    if (owners.length !== 1) return false
+    tools.push({ id: item.id, label: item.id, integrationId: owners[0] })
+  }
+  const catalog = createAccessRequestCatalog({
+    integrations: [],
+    providers: [],
+    models: [],
+    tools,
+    knowledgeConnectors: [],
+    unavailableFeatures: [],
+  })
+  return getAccessItemState(item, config, catalog) === 'requestable'
+}
+
+/**
  * Adds to `error`, when no person is acting, that the workspace needs the grant: whoever reads it
- * may hold the item themselves. Left out for an item the group withholds, which no grant can give.
+ * may hold the item themselves. Left out when no grant could give the item.
  */
 function refusal(
   error: UserFailure,
@@ -311,7 +354,7 @@ function refusal(
   config: PermissionGroupConfig,
   subject: PermissionSubject
 ): UserFailure {
-  if (subject.automated && !isWithheldFromRequests(item, config))
+  if (subject.automated && canBeGranted(item, config))
     error.message += `. Automated runs don't use personal grants. Ask an admin to grant this to the workspace.`
   return error
 }

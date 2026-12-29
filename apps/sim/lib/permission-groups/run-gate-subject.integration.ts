@@ -347,6 +347,66 @@ describe('a run gate subject', () => {
     )
   })
 
+  it('tells a scheduled run to ask for a workspace grant only when one could be given', async () => {
+    const [group] = await db
+      .select({ config: permissionGroup.config })
+      .from(permissionGroup)
+      .where(eq(permissionGroup.organizationId, organizationId))
+    const setConfig = (config: unknown) =>
+      db
+        .update(permissionGroup)
+        .set({ config })
+        .where(eq(permissionGroup.organizationId, organizationId))
+    const refusalUnder = async (
+      config: Record<string, unknown>,
+      call: { blockType: string } | { model: string } | { toolId: string }
+    ) => {
+      await setConfig(config)
+      const error = await failureOf(
+        assertPermissionsAllowed({ userId: billedId, workspaceId, ctx: scheduleRun(), ...call })
+      )
+      const message = error instanceof Error ? error.message : ''
+      expect(message).toContain('not allowed based on your permission group settings')
+      return message.endsWith('Ask an admin to grant this to the workspace.') ? 'advised' : 'plain'
+    }
+    const retired = 'bedrock/amazon.titan-text-premier-v1:0'
+    const noMcpTools = {
+      allowedIntegrations: [],
+      disableMcpTools: true,
+      deniedAccessRequests: ['feature:disableMcpTools'],
+    }
+
+    try {
+      expect({
+        block: await refusalUnder({ allowedIntegrations: [] }, { blockType: 'mcp' }),
+        blockWithPrerequisiteWithheld: await refusalUnder(noMcpTools, { blockType: 'mcp' }),
+        customBlock: await refusalUnder(
+          { allowedIntegrations: [] },
+          { blockType: 'custom_block_fixture' }
+        ),
+        model: await refusalUnder({ deniedModels: ['gpt-4o'] }, { model: 'gpt-4o' }),
+        retiredModel: await refusalUnder({ deniedModels: [retired] }, { model: retired }),
+        discoveredModel: await refusalUnder(
+          { deniedModels: ['openrouter/fixture/model'] },
+          { model: 'openrouter/fixture/model' }
+        ),
+        tool: await refusalUnder({ deniedTools: ['slack_canvas'] }, { toolId: 'slack_canvas' }),
+        unlistedTool: await refusalUnder({ deniedTools: ['fixture'] }, { toolId: 'fixture' }),
+      }).toEqual({
+        block: 'advised',
+        blockWithPrerequisiteWithheld: 'plain',
+        customBlock: 'plain',
+        model: 'advised',
+        retiredModel: 'plain',
+        discoveredModel: 'plain',
+        tool: 'advised',
+        unlistedTool: 'plain',
+      })
+    } finally {
+      await setConfig(group.config)
+    }
+  })
+
   it('counts the person’s grants for an MCP call in a cell run their own edit started', async () => {
     await grantMcp(granteeId)
     const mcpCallIn = async (cellRun: ExecutionContext) =>
