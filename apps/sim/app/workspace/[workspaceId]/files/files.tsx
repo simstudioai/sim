@@ -50,7 +50,6 @@ import {
   isFileBrowserType,
 } from '@/lib/workspace-files/browser'
 import { MAX_WORKSPACE_FILE_BULK_REQUEST_IDS } from '@/lib/workspace-files/limits'
-import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import { FindBar, useFindShortcut } from '@/app/workspace/[workspaceId]/components/find-bar'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
@@ -109,17 +108,14 @@ import {
 import { DeleteConfirmModal } from '@/app/workspace/[workspaceId]/files/components/delete-confirm-modal'
 import { FileRowContextMenu } from '@/app/workspace/[workspaceId]/files/components/file-row-context-menu'
 import {
-  isCsvStreamOnly,
-  isMarkdownFile,
   isPreviewable,
-  isTextEditable,
   type PreviewMode,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
 import {
   FileControlsProvider,
   FileControlsSlot,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-controls'
-import { previewModeOptions } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-mode-options'
+import { fileViewModeOptions } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-mode-options'
 import { FileDocAvatars } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-avatars'
 import { FileDocRoomProvider } from '@/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-room-context'
 import { PENDING_DOWNLOAD_CHIP } from '@/app/workspace/[workspaceId]/files/components/pending-download-chip/pending-download-chip'
@@ -1628,20 +1624,10 @@ function FilesContent() {
     onOpen: handleFindOpen,
   })
 
-  const viewModeOptions = useMemo(() => {
-    if (!selectedFile) return null
-    // A large CSV renders as a read-only streamed preview (no editor), so it gets neither the
-    // edit/split/preview switch nor autosave — just like a non-editable file.
-    const streamOnly = isCsvStreamOnly(selectedFile)
-    const canEditText = isTextEditable(selectedFile) && !streamOnly
-    const canPreview = isPreviewable(selectedFile) && !streamOnly
-    // Markdown renders in the single-surface inline editor, which has no raw/split/preview modes.
-    const isInlineMarkdown = isMarkdownFile(selectedFile)
-    // A Sim page is locked to its rendered view — no code view to switch to.
-    const isSimPage = selectedFile.type === SIM_PAGE_CONTENT_TYPE
-    if (!canPreview || isInlineMarkdown || isSimPage) return null
-    return previewModeOptions({ canEdit: hasEditRole, split: canEditText })
-  }, [selectedFile, hasEditRole])
+  const viewModeOptions = useMemo(
+    () => (selectedFile ? fileViewModeOptions(selectedFile, { canEdit: hasEditRole }) : null),
+    [selectedFile, hasEditRole]
+  )
 
   const listRenameRef = useRef(listRename)
   listRenameRef.current = listRename

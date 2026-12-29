@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { OrganizationLanding } from '@/components/home'
+import { HomeFrame } from '@/components/home'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { HomeSections } from '@/app/o/[organizationId]/home/components/home-sections'
 import {
@@ -40,7 +40,7 @@ export function SearchResultsView({
   const widgetChoices = useHomeWidgetChoices(!hasQuery)
   return (
     <SourceOpenSurfaceProvider surface='search'>
-      <OrganizationLanding
+      <HomeFrame
         firstName={firstName}
         header={header}
         action={hasQuery ? undefined : <CustomizeHomeMenu choices={widgetChoices} />}
@@ -59,7 +59,7 @@ export function SearchResultsView({
         ) : (
           <HomeSections widgets={widgetChoices} />
         )}
-      </OrganizationLanding>
+      </HomeFrame>
     </SourceOpenSurfaceProvider>
   )
 }

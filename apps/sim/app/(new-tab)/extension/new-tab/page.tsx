@@ -7,6 +7,7 @@ import ExtensionLoading from '@/app/extension/loading'
 import { ExtensionOrganization } from '@/app/extension/o/[organizationId]/organization'
 import { ExtensionShell } from '@/app/extension/shell'
 import { ExtensionWorkspaces } from '@/app/extension/workspaces'
+import { canUseOrganizationChats } from '@/app/o/[organizationId]/home/home-redirect'
 
 export const metadata = { title: 'Sim Home', robots: { index: false, follow: false } }
 
@@ -27,7 +28,7 @@ async function Home() {
   const context = organizationId
     ? await getOrganizationSurfaceContext(organizationId, session.user.id)
     : null
-  if (context?.mothershipAvailable && (context.canBuild || context.searchAccess.memberScoped)) {
+  if (context && canUseOrganizationChats(context)) {
     return (
       <ExtensionOrganization
         key={organizationId}

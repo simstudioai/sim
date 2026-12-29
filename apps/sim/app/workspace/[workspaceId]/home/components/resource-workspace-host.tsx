@@ -36,6 +36,19 @@ interface ResourceUnavailableProps {
   noun?: string
 }
 
+interface InlineResourceUnavailableProps {
+  children: ReactNode
+}
+
+/** A muted line in the flow of a message, for a reference this viewer cannot open. */
+export function InlineResourceUnavailable({ children }: InlineResourceUnavailableProps) {
+  return (
+    <span role='status' className='text-sm text-[var(--text-muted)]'>
+      {children}
+    </span>
+  )
+}
+
 /** The one notice for a resource this viewer cannot open, on the panel's page edge. */
 export function ResourceUnavailable({ noun }: ResourceUnavailableProps) {
   return (
@@ -66,11 +79,12 @@ function LoadedResourceWorkspaceHost({
   children,
 }: ResourceWorkspaceHostProps) {
   const { data, isPending, error } = useWorkspaceHostContextQuery(workspaceId)
-  const unavailable =
-    error ||
-    !data ||
-    data.workspace.id !== workspaceId ||
-    (organizationId && data.hostOrganizationId !== organizationId)
+  const host =
+    !error &&
+    data?.workspace.id === workspaceId &&
+    (!organizationId || data.hostOrganizationId === organizationId)
+      ? data
+      : null
   if (isPending)
     return inline ? (
       <span role='status' className='inline-flex'>
@@ -82,16 +96,14 @@ function LoadedResourceWorkspaceHost({
         <LoadingStatus>Loading resource…</LoadingStatus>
       </div>
     )
-  if (unavailable || !data)
+  if (!host)
     return inline ? (
-      <span role='status' className='text-sm text-[var(--text-muted)]'>
-        {unavailableMessage(noun)}
-      </span>
+      <InlineResourceUnavailable>{unavailableMessage(noun)}</InlineResourceUnavailable>
     ) : (
       <ResourceUnavailable noun={noun} />
     )
   return (
-    <WorkspaceHostProvider workspaceId={workspaceId} initialContext={data}>
+    <WorkspaceHostProvider workspaceId={workspaceId} initialContext={host}>
       <WorkspacePermissionsProvider
         workspaceId={workspaceId}
         workflowId={workflowId}

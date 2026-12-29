@@ -7,7 +7,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter } from 'next/navigation'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
-import { ChatFallback, HomeFallback, OrganizationLanding } from '@/components/home'
+import { ChatFallback, HomeFallback, HomeFrame } from '@/components/home'
+import { RESOURCE_HEADER_CLASSES } from '@/components/home/resource-header'
 import { LoadingStatus } from '@/components/ui'
 import { LandingPromptStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'
 import {
@@ -20,7 +21,6 @@ import { captureEvent } from '@/lib/posthog/client'
 import { ChatHeader } from '@/app/workspace/[workspaceId]/home/components/chat-header'
 import { ChatPlanNotice } from '@/app/workspace/[workspaceId]/home/components/chat-plan-notice'
 import { ChatResourcePanel } from '@/app/workspace/[workspaceId]/home/components/chat-resource-panel'
-import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import { sendPayload } from '@/app/workspace/[workspaceId]/home/hooks/send-queue-policy'
 import { useChatErrorToast } from '@/app/workspace/[workspaceId]/home/hooks/use-chat-error-toast'
 import {
@@ -465,7 +465,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
           </div>
         )}
         {showEmptyState ? (
-          <OrganizationLanding
+          <HomeFrame
             firstName={firstName || undefined}
             action={
               organizationContext && (
@@ -509,7 +509,7 @@ function HomeContent({ chatId, userName, userId, organizationContext }: HomeProp
             ) : (
               <HomeSections workspaceId={workspaceId} />
             )}
-          </OrganizationLanding>
+          </HomeFrame>
         ) : (
           <MothershipChat
             onViewSources={(messageId, requestId) =>

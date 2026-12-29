@@ -12,7 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { ActivityRow, Chip, ChipSwitch, Section, TabStripAction, Tooltip } from '@sim/emcn'
+import { ActivityRow, Chip, ChipSwitch, Section, TabStripAction } from '@sim/emcn'
 import { ArrowUpRight, Workflow as WorkflowIcon } from '@sim/emcn/icons'
 import { type QueryKey, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
@@ -28,14 +28,10 @@ import { prefersInPlaceNavigation } from '@/lib/desktop'
 import type { FilePreviewSession } from '@/lib/mothership/request/session'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { getFileExtension, getMimeTypeFromExtension } from '@/lib/uploads/utils/file'
-import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
   FileViewer,
-  isCsvStreamOnly,
-  isMarkdownFile,
-  isPreviewable,
-  isTextEditable,
+  fileViewModeOptions,
   type PreviewMode,
   previewModeOptions,
   resolveFileCategory,
@@ -59,7 +55,7 @@ import { logKeys, useLogByExecutionId, useLogDetail } from '@/hooks/queries/logs
 import { useProjectFile } from '@/hooks/queries/projects'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 import { tableKeys } from '@/hooks/queries/utils/table-keys'
-import { workflowTestKeys } from '@/hooks/queries/workflow-tests'
+import { useWorkflowTest, workflowTestKeys } from '@/hooks/queries/workflow-tests'
 import { useWorkflowDetailIntoList, useWorkflows, workflowKeys } from '@/hooks/queries/workflows'
 import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 import {
@@ -489,15 +485,19 @@ export function ResourceOpenAction({
 }: ResourceOpenActionProps) {
   const openInternalLink = useOpenInternalLink()
   const host = useWorkspaceHostContextQuery(organizationId ? workspaceId : '')
+  // In an organization chat, only a workspace the viewer can reach is read: the others refuse.
+  const reachable =
+    !organizationId ||
+    (host.data?.workspace.id === workspaceId && host.data.hostOrganizationId === organizationId)
   const dashboardsEnabled = useFeatureFlag('dashboards')
   const testsEnabled = useFeatureFlag('workflow-tests')
   const { file } = useEmbeddedWorkspaceFile(
     workspaceId,
-    resource.type === 'file' ? resource.id : '',
+    reachable && resource.type === 'file' ? resource.id : '',
     resource.type === 'file' ? resource.path : undefined
   )
   const { data: log } = useLogDetail(
-    resource.type === 'log' && !resource.executionId ? resource.id : undefined,
+    reachable && resource.type === 'log' && !resource.executionId ? resource.id : undefined,
     workspaceId
   )
   const path = resourcePagePath(resource, {
@@ -507,22 +507,14 @@ export function ResourceOpenAction({
     testsEnabled,
   })
   const notHere = useResourceNotHere(workspaceId, resource)
-  const reachable =
-    !organizationId ||
-    (host.data?.workspace.id === workspaceId && host.data.hostOrganizationId === organizationId)
   if (!path || notHere || !reachable) return null
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <TabStripAction
-          onClick={() => openInternalLink(`/workspace/${workspaceId}/${path}`)}
-          aria-label={`Open ${title}`}
-        >
-          <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
-        </TabStripAction>
-      </Tooltip.Trigger>
-      <Tooltip.Content>Open</Tooltip.Content>
-    </Tooltip.Root>
+    <TabStripAction
+      onClick={() => openInternalLink(`/workspace/${workspaceId}/${path}`)}
+      aria-label={`Open ${title}`}
+    >
+      <ArrowUpRight className={RESOURCE_TAB_ICON_CLASS} />
+    </TabStripAction>
   )
 }
 
@@ -644,14 +636,7 @@ function EmbeddedFile({
   if (!file) return loadError ?? FILE_NOT_FOUND
 
   // A chat upload renders read-only and has no source or split view to switch to.
-  const viewOptions =
-    !isUpload &&
-    isPreviewable(file) &&
-    !isMarkdownFile(file) &&
-    !isCsvStreamOnly(file) &&
-    file.type !== SIM_PAGE_CONTENT_TYPE
-      ? previewModeOptions({ canEdit: hasEditRole, split: isTextEditable(file) })
-      : null
+  const viewOptions = isUpload ? null : fileViewModeOptions(file, { canEdit: hasEditRole })
 
   return (
     <Resource>
@@ -698,9 +683,11 @@ interface EmbeddedTestProps {
 function EmbeddedTest({ workspaceId, name }: EmbeddedTestProps) {
   const { hasEditRole } = useUserPermissionsContext()
   const [previewMode, setPreviewMode] = useState<PreviewMode>('preview')
+  const query = useWorkflowTest(workspaceId, name)
   return (
     <Resource>
       <Resource.Options
+        inert={!query.data}
         aside={
           <ChipSwitch
             aria-label='View mode'
@@ -778,7 +765,7 @@ function EmbeddedFolder({ workspaceId, folderId }: EmbeddedFolderProps) {
   const folder = folderList?.find((f) => f.id === folderId)
   const folderWorkflows = workflowList.filter((w) => w.folderId === folderId)
 
-  if (folders.isPending) return <ResourceLoading label='Loading folder…' />
+  if (folders.isPending || workflows.isPending) return <ResourceLoading label='Loading folder…' />
 
   const loadErrors = (
     <>

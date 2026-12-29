@@ -165,7 +165,6 @@ export function ChatResourcePanel({
                       toolCallId={pendingWait.id}
                       reason={waitForUserReason(pendingWait.params)}
                       waiting
-                      output={undefined}
                     />
                   </div>
                 )

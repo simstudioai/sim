@@ -27,7 +27,8 @@ interface WaitForUserCardProps {
   reason: string
   /** Still waiting; otherwise the card recaps how the wait ended. */
   waiting: boolean
-  output: unknown
+  /** The tool result that ended the wait; absent while waiting. */
+  output?: unknown
 }
 
 /**

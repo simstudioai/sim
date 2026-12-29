@@ -2,7 +2,8 @@
 
 import type { Ref } from 'react'
 import { Avatar, Chip, ChipLink, OverflowText, Section } from '@sim/emcn'
-import { ArrowUpRight, X } from '@sim/emcn/icons'
+import { ArrowUpRight, Eye, X } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
@@ -40,7 +41,7 @@ export function PersonCard({
     <aside
       ref={ref}
       aria-label='Person details'
-      className='order-last mr-4 mb-page-block flex min-h-0 w-[354px] flex-none flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-right-4 md:mr-page-inline @max-[640px]/stage:absolute @max-[640px]/stage:inset-y-0 @max-[640px]/stage:right-0 @max-[640px]/stage:z-10 @max-[640px]/stage:max-w-[calc(100%-2rem)] @max-[640px]/stage:shadow-medium'
+      className='order-last mr-4 mb-page-block flex min-h-0 w-88.5 flex-none flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-right-4 md:mr-page-inline @max-[640px]/stage:absolute @max-[640px]/stage:inset-y-0 @max-[640px]/stage:right-0 @max-[640px]/stage:z-10 @max-[640px]/stage:max-w-[calc(100%-2rem)] @max-[640px]/stage:shadow-medium'
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose()
       }}
@@ -75,6 +76,7 @@ export function PersonCard({
         organizationId={organizationId}
         memberId={person.memberId}
         pickHref={pickHref}
+        profileHref={profileHref(person.memberId)}
       />
     </aside>
   )
@@ -84,10 +86,12 @@ interface CardBodyProps {
   organizationId: string
   memberId: string
   pickHref: (memberId: string) => string
+  /** Their profile, linked from Direct reports when the card holds only some of them. */
+  profileHref: string
 }
 
 /** The card's details and reports, which scroll; keyed by person so each opens at its top. */
-function CardBody({ organizationId, memberId, pickHref }: CardBodyProps) {
+function CardBody({ organizationId, memberId, pickHref, profileHref }: CardBodyProps) {
   const query = usePerson(organizationId, memberId)
   const data = readableData(query)
   return (
@@ -98,7 +102,19 @@ function CardBody({ organizationId, memberId, pickHref }: CardBodyProps) {
       ) : (
         <>
           <PersonDetails person={data.person} managerHref={pickHref} />
-          <Section label='Direct reports' size='sm' bleed empty='No direct reports'>
+          <Section
+            label='Direct reports'
+            size='sm'
+            bleed
+            empty='No direct reports'
+            actions={
+              data.totalReports > data.reports.length && (
+                <ChipLink href={profileHref} leftIcon={Eye}>
+                  View all {formatCount(data.totalReports)}
+                </ChipLink>
+              )
+            }
+          >
             {data.reports.map((report) => (
               <PersonRow key={report.memberId} person={report} href={pickHref(report.memberId)} />
             ))}

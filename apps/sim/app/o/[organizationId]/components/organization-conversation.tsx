@@ -16,7 +16,7 @@ import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import { createSerializer, useQueryStates } from 'nuqs'
 import { AssistantActionReviewProvider } from '@/components/assistant-actions'
-import { ChatFallback, HomeFallback, OrganizationLanding } from '@/components/home'
+import { ChatFallback, HomeFallback, HomeFrame } from '@/components/home'
 import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
@@ -570,7 +570,7 @@ function OrganizationConversationContent({
           <ComposerScrollArea className='px-3 pb-3'>{composer}</ComposerScrollArea>
         </>
       ) : (
-        <OrganizationLanding
+        <HomeFrame
           heading={
             requestMode === 'plan'
               ? `What should we understand and plan${firstName ? `, ${firstName}` : ''}?`
@@ -592,7 +592,7 @@ function OrganizationConversationContent({
               }
             />
           )}
-        </OrganizationLanding>
+        </HomeFrame>
       )}
     </div>
   )

@@ -20,17 +20,17 @@ import {
 } from '@sim/emcn/icons'
 import { formatElapsed } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
-import { EmptyState } from '@/components/empty-state/empty-state'
 import { PublicPageHeader, PublicPageTitle } from '@/components/public-page'
 import { QueryLoadError } from '@/components/resource-states'
 import { LoadingStatus } from '@/components/ui'
-import { isApiClientError, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingWindow } from '@/lib/desktop/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import MeetingWindowLoading from '@/app/(meeting-window)/o/[organizationId]/meetings/[meetingId]/live/loading'
 import { Ask } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
 import { MeetingDocument } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-document'
+import { MeetingUnavailable } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-unavailable'
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
 import { useLiveTranscript } from '@/app/o/[organizationId]/meetings/[meetingId]/use-live-transcript'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
@@ -453,14 +453,7 @@ export function MeetingWindow({ organizationId, meetingId }: MeetingWindowProps)
           onLineChange={setLine}
         />
       ) : refused ? (
-        <EmptyState
-          inset='panel'
-          title={
-            isApiClientError(query.error) && query.error.status === 404
-              ? 'Meeting not found'
-              : 'This meeting is unavailable'
-          }
-        />
+        <MeetingUnavailable error={query.error} wasOpen={query.data !== undefined} inset='panel' />
       ) : query.error ? null : (
         <LoadingStatus>Loading meeting…</LoadingStatus>
       )}

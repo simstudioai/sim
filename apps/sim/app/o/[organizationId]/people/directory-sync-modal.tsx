@@ -22,7 +22,7 @@ import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { countLabel } from '@/lib/core/utils/count-label'
 import { DirectorySyncForm } from '@/app/o/[organizationId]/people/directory-sync-form'
 import { DirectorySyncWarnings } from '@/app/o/[organizationId]/people/directory-sync-warnings'
-import { IMPORT_SOURCES } from '@/app/o/[organizationId]/people/import-source'
+import { IMPORT_SOURCES, SOURCE_ROW_ARROW } from '@/app/o/[organizationId]/people/import-source'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { usePeopleSyncActions, usePeopleSyncStatus } from '@/hooks/queries/people-sync'
 
@@ -254,7 +254,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
             {paused && (
               <ChipModalDescription>
                 SCIM provisioning is disabled. Re-enable it in organization settings to resume
-                updates.
+                updates
               </ChipModalDescription>
             )}
             <SyncStatus sync={sync} onOpenWarnings={() => setMode('warnings')} />
@@ -299,13 +299,7 @@ export function DirectorySyncModal({ organizationId, onClose }: DirectorySyncMod
                       <ActivityRow
                         key={source}
                         title={name}
-                        detail={
-                          source === 'okta'
-                            ? 'Connect with an API token'
-                            : source === 'entra'
-                              ? 'Connect with an app registration'
-                              : 'Use your active provisioning connection'
-                        }
+                        textMetadata={SOURCE_ROW_ARROW}
                         leading={<Icon aria-hidden />}
                         onOpen={() => setMode(source)}
                         aria-label={`Connect ${name}`}

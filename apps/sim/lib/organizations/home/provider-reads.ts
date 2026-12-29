@@ -6,6 +6,11 @@ import {
   normalizeEmail,
   truncateAtCodePoint,
 } from '@sim/utils/string'
+import type {
+  OrganizationHomeCalendar,
+  OrganizationHomeCalendars,
+  OrganizationHomeEmail,
+} from '@/lib/api/contracts/organization-home'
 import { secureFetchWithValidation } from '@/lib/core/security/input-validation.server'
 import { hasRateLimitEvidence } from '@/lib/knowledge/documents/utils'
 import {
@@ -37,7 +42,7 @@ const RESPONSE_MAX_BYTES = 4 * 1024 * 1024
 const GMAIL_THREAD_CONCURRENCY = 5
 /** The Outlook read tool's own ceiling for a folder listing. */
 const OUTLOOK_MESSAGE_LIMIT = 10
-/** Asks only for what a widget shows, so no mail or event body is ever fetched. */
+/** Asks only for the headers a widget shows, so no mail body is ever fetched. */
 const GMAIL_THREAD_FIELDS = [
   ['metadataHeaders', 'From'],
   ['metadataHeaders', 'Subject'],
@@ -83,36 +88,19 @@ export class HomeProviderReadError extends Error {
   }
 }
 
-export interface HomeEmailThread {
-  id: string
-  sender: string
-  subject: string
-  receivedAt: string
-  messageCount?: number
-  url: string
-}
+/** One thread as the Email widget lists it, before the use case names its account. */
+export type HomeEmailThread = Omit<OrganizationHomeEmail['threads'][number], 'credentialId'>
 
-export interface HomeCalendarEvent {
-  id: string
-  title: string
-  allDay: boolean
-  startAt: string
-  endAt: string
-  url?: string
-}
+/** One event as the Calendar widget draws it, before the use case names its account. */
+export type HomeCalendarEvent = Omit<OrganizationHomeCalendar['events'][number], 'credentialId'>
 
-export interface HomeCalendarWindow {
-  startAt: string
-  endAt: string
-}
+export type HomeCalendarWindow = OrganizationHomeCalendar['window']
 
 /** One calendar an account can read events on, as Change calendar lists it. */
-export interface HomeCalendarOption {
-  id: string
-  name: string
-  /** The account's own calendar, which Home reads until the member picks another. */
-  primary: boolean
-}
+export type HomeCalendarOption = Omit<
+  OrganizationHomeCalendars['calendars'][number],
+  'credentialId'
+>
 
 interface ProviderReadInput {
   accessToken: string
@@ -159,7 +147,13 @@ function requestTool<P>(
   narrowing: readonly (readonly [string, string])[] = []
 ) {
   const { url, headers } = tool.request
-  const target = new URL(typeof url === 'function' ? url(params) : url)
+  let target: URL
+  try {
+    target = new URL(typeof url === 'function' ? url(params) : url)
+  } catch {
+    // An id the provider's URL cannot carry (a stale calendar pick): the request itself is bad.
+    throw new HomeProviderReadError('unavailable', 400)
+  }
   for (const [name, value] of narrowing) target.searchParams.append(name, value)
   return providerGet(target.toString(), headers(params), signal)
 }

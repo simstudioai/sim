@@ -83,7 +83,6 @@ export function IntegrationDetail({
 }: IntegrationDetailProps) {
   const connect = useConnectOrganizationAccount()
   const reconnect = useReconnectPersonalOrganizationAccount()
-  const onError = (error: Error) => toastError("Couldn't connect account", error)
   const [disconnecting, setDisconnecting] = useState(false)
   /** The account being disconnected, kept on screen until Back replaces the page. */
   const [leaving, setLeaving] = useState<IntegrationAccount | null>(null)
@@ -109,13 +108,15 @@ export function IntegrationDetail({
   const disconnectPending = disconnectManaged.isPending || removeSaved.isPending
   const connectionPending = connect.isPending || reconnect.isPending || disconnectPending
   const pendingReason = disconnectPending ? 'Disconnecting…' : 'Connecting…'
+  /** Connect is left out when there is nothing useful to say about why it can't be used. */
+  const connectHidden = integration.ready
+    ? !target && empty
+    : !integration.availability && !availabilityPending
   /** Why Connect is unavailable: the organization's policy, the account limit, or a connection in flight. */
   const connectReason = !integration.ready
-    ? (integration.availability ?? (availabilityPending ? 'Checking access…' : 'Not available'))
+    ? (integration.availability ?? 'Checking access…')
     : !target
-      ? empty
-        ? 'Not available'
-        : 'Account limit reached'
+      ? 'Account limit reached'
       : connectionPending
         ? pendingReason
         : undefined
@@ -126,7 +127,7 @@ export function IntegrationDetail({
     connect.mutate(
       { organizationId, ...target },
       {
-        onError,
+        onError: (error) => toastError("Couldn't connect account", error),
         onSuccess: () =>
           toast.success(
             repeatLogin ? `${integration.name} access updated` : `${integration.name} connected`
@@ -160,7 +161,7 @@ export function IntegrationDetail({
       return
     }
     reconnect.mutate(account.credentialId, {
-      onError,
+      onError: (error) => toastError(`Couldn't reconnect ${account.displayName}`, error),
       onSuccess: () => toast.success(`${integration.name} reconnected`),
     })
   }
@@ -201,14 +202,18 @@ export function IntegrationDetail({
     router.replace(backHref)
   }
 
-  const connectAction: SettingsAction = {
-    id: 'connect',
-    label: 'Connect',
-    icon: Plus,
-    disabled: connectReason !== undefined,
-    disabledReason: connectReason,
-    onSelect: handleConnect,
-  }
+  const connectActions: SettingsAction[] = connectHidden
+    ? []
+    : [
+        {
+          id: 'connect',
+          label: 'Connect',
+          icon: Plus,
+          disabled: connectReason !== undefined,
+          disabledReason: connectReason,
+          onSelect: handleConnect,
+        },
+      ]
 
   return (
     <DetailsPage
@@ -220,14 +225,14 @@ export function IntegrationDetail({
               detail: `${integration.name} · ${accountSummary(selected)}`,
               leading: <BrandIcon icon={integration.icon} />,
               actions: autoSelected
-                ? [...accountActions(selected), ...(target ? [connectAction] : [])]
+                ? [...accountActions(selected), ...connectActions]
                 : accountActions(selected),
             }
           : {
               title: integration.name,
               detail: integration.description,
               leading: <BrandIcon icon={integration.icon} />,
-              actions: integration.managed || accountId ? undefined : [connectAction],
+              actions: integration.managed || accountId ? undefined : connectActions,
             }
       }
     >

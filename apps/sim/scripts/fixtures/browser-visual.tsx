@@ -8,6 +8,7 @@ import {
 } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { PathParamsContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime'
 import { createRoot } from 'react-dom/client'
+import { RESOURCE_HEADER_CLASSES } from '@/components/home/resource-header'
 import { browserTabTitle } from '@/lib/browser-agent/tab-label'
 import {
   activateBrowserScope,
@@ -23,7 +24,6 @@ import {
 import { WaitForUserCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/wait-for-user-card'
 import { BrowserSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session'
 import { BrowserTabIcon } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry/browser-tab-icon'
-import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import {
   PromptEditor,
   usePromptEditor,

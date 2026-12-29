@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Avatar, ChipLink, Section } from '@sim/emcn'
 import { Eye, Settings } from '@sim/emcn/icons'
+import { formatCount } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
 import { DetailsPage } from '@/components/details-header/details-header'
 import { EmptyState } from '@/components/empty-state/empty-state'
@@ -96,7 +97,7 @@ export function Person({ organizationId, memberId }: PersonProps) {
             actions={
               data.totalReports > data.reports.length && (
                 <ChipLink href={chartHref} leftIcon={Eye}>
-                  View all {data.totalReports}
+                  View all {formatCount(data.totalReports)}
                 </ChipLink>
               )
             }

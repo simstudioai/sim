@@ -11,6 +11,7 @@ import {
   isAssistantOptionReady,
 } from '@/lib/credential-groups/member-integrations'
 import {
+  type CredentialGroupProvider,
   getCredentialGroupProviderId,
   getCredentialGroupProviderService,
 } from '@/lib/credential-groups/providers'
@@ -42,8 +43,10 @@ export function AssistantAccountIntegrations({
   const group = data.credentialGroup
   const { providers, visible } = assistantAccountOptions(data, search)
   const query = search.trim().toLowerCase()
+  // Slack reaches the Assistant through its own onboarding, never as an added app.
   const available = providers.filter(
-    (provider) =>
+    (provider): provider is Exclude<CredentialGroupProvider, 'slack'> =>
+      provider !== 'slack' &&
       getCredentialGroupProviderService(provider).name.toLowerCase().includes(query) &&
       data.availableProviders.includes(provider) &&
       !group?.options.some((option) => option.provider === provider)
@@ -65,7 +68,7 @@ export function AssistantAccountIntegrations({
             }))}
             onChange={(value) => {
               const provider = available.find((candidate) => candidate === value)
-              if (provider && provider !== 'slack')
+              if (provider)
                 ensure.mutate(
                   {
                     organizationId,

@@ -41,7 +41,7 @@ export function buildOrganizationNavItems(
     peopleEnabled = false,
     meetingsEnabled = false,
   }: OrganizationNavAvailability
-): SidebarNavItemData[] {
+): (SidebarNavItemData & { href: string })[] {
   const routes = organizationRoutes(organizationId)
   const available: Record<OrganizationNavRoute, boolean> = {
     home: homeAvailable,

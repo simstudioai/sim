@@ -11,6 +11,14 @@ export function canUseOrganizationHome(context: HomeAccessContext): boolean {
   return (context.mothershipAvailable && context.canBuild) || context.searchAccess.memberScoped
 }
 
+/**
+ * Whether the viewer has organization chats: the Agent, to build with or to ask over Search. Every
+ * surface listing or opening them (the sidebar, ⌘K, Recents, the extension) reads this one rule.
+ */
+export function canUseOrganizationChats(context: HomeAccessContext): boolean {
+  return context.mothershipAvailable && (context.canBuild || context.searchAccess.memberScoped)
+}
+
 /** Where a viewer who cannot build goes instead of an Agent chat: Home's search modes, or the organization entry. */
 export function getOrganizationHomeRedirect(
   context: HomeAccessContext,

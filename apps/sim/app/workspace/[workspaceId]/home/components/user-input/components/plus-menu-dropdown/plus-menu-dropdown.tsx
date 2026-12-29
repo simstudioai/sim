@@ -60,7 +60,6 @@ import { useCopilotTerminalStore } from '@/stores/copilot-terminal/store'
  * autocomplete. ~10 rows is enough to show several families at once.
  */
 const MENTION_MAX_HEIGHT_CLASS = 'max-h-[min(280px,var(--radix-popper-available-height,280px))]'
-const RESOURCE_MENU_WIDTH_CLASS = 'w-60 min-w-0 max-w-[calc(100vw-16px)]'
 
 type MentionCandidate =
   | ResourceMentionCandidate
@@ -411,10 +410,10 @@ export const PlusMenuDropdown = React.memo(
           sideOffset={8}
           avoidCollisions
           collisionPadding={8}
+          width='menu'
           className={cn(
             'flex flex-col',
             actions && filteredItems === null ? 'overflow-y-auto' : 'overflow-hidden',
-            RESOURCE_MENU_WIDTH_CLASS,
             isMention && MENTION_MAX_HEIGHT_CLASS
           )}
           onCloseAutoFocus={restoreComposerCaret(textareaRef, pendingCursorRef)}
@@ -456,7 +455,6 @@ export const PlusMenuDropdown = React.memo(
                     selectFolders
                     onSelect={handleSelect}
                     onSelectWorkspace={handleWorkspaceSelect}
-                    subContentClassName={RESOURCE_MENU_WIDTH_CLASS}
                   />
                 ))}
               <ResourceMenuSections
@@ -465,7 +463,6 @@ export const PlusMenuDropdown = React.memo(
                   organizationId ? visibleResources.filter(isNativeResourceGroup) : visibleResources
                 }
                 onSelect={handleSelect}
-                subContentClassName={RESOURCE_MENU_WIDTH_CLASS}
               />
             </div>
             {filteredItems !== null &&

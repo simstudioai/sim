@@ -21,6 +21,7 @@ import { GenericResourceContent } from '@/app/workspace/[workspaceId]/home/compo
 import { SearchResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/search-resource-content'
 import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
 import { TerminalSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session'
+import { getResourceConfig } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
 import {
   ResourceUnavailable,
   ResourceWorkspaceHost,
@@ -271,20 +272,6 @@ export const MothershipView = memo(function MothershipView({
   )
 })
 
-/** What each workspace record is called in the panel's no-access line. */
-const UNAVAILABLE_NOUN: Partial<Record<MothershipResourceType, string>> = {
-  workflow: 'workflow',
-  table: 'table',
-  file: 'file',
-  knowledgebase: 'knowledge base',
-  folder: 'folder',
-  filefolder: 'folder',
-  log: 'log',
-  test: 'test',
-  dashboard: 'dashboard',
-  integration: 'integration',
-}
-
 function ScopedResourceContent({
   workspaceId,
   organizationId,
@@ -325,7 +312,7 @@ function ScopedResourceContent({
           addsToChat={!organizationId}
         />
       )
-    return <ResourceUnavailable noun={UNAVAILABLE_NOUN[props.resource.type]} />
+    return <ResourceUnavailable noun={getResourceConfig(props.resource.type).noun} />
   }
   if (!organizationId) return <ResourceContent workspaceId={workspaceId} {...props} />
   return (
@@ -334,7 +321,7 @@ function ScopedResourceContent({
       organizationId={organizationId}
       workflowId={props.resource.type === 'workflow' ? props.resource.id : undefined}
       isFileViewer={props.resource.type === 'file'}
-      noun={UNAVAILABLE_NOUN[props.resource.type]}
+      noun={getResourceConfig(props.resource.type).noun}
     >
       <ResourceContent workspaceId={workspaceId} {...props} />
     </ResourceWorkspaceHost>

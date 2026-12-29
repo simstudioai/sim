@@ -200,7 +200,7 @@ function PasskeyPromptModal({ prompt, open, onRespond }: PromptModalProps<Browse
     <ChoicePromptModal
       open={open}
       title='Sign in with a passkey'
-      description={`Choose the account to sign in to ${prompt.relyingPartyId}.`}
+      description={`Choose the account to sign in to ${prompt.relyingPartyId}`}
       fieldTitle='Account'
       placeholder='Select account'
       options={prompt.accounts.map((account) => ({
@@ -229,7 +229,7 @@ function ClientCertificatePromptModal({
     <ChoicePromptModal
       open={open}
       title='Sign in with a certificate'
-      description={`${prompt.host} is asking you to identify yourself.`}
+      description={`${prompt.host} is asking you to identify yourself`}
       fieldTitle='Certificate'
       placeholder='Select certificate'
       options={prompt.certificates.map((certificate) => ({

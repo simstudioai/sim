@@ -29,9 +29,13 @@ import {
   useOrganizationHomeCalendar,
   useOrganizationHomeCalendars,
 } from '@/hooks/queries/organization-home'
+import { useDebounce } from '@/hooks/use-debounce'
 import { useOrganizationHomeStore } from '@/stores/organization-home/store'
 
 const NO_PICKS: Readonly<Record<string, string>> = {}
+
+/** How long a paged-to day must stay put before it is read. */
+const CALENDAR_DAY_SETTLE_MS = 250
 
 function dayLabel(date: string, today: string) {
   if (date === today) return 'Today'
@@ -129,6 +133,8 @@ export function CalendarWidget({
   const today = zonedWallClock(new Date(now), timeZone).slice(0, 10)
   const [offset, setOffset] = useState(0)
   const date = addCalendarDays(today, offset)
+  // Each day is a read across every calendar account, so paging reads only the day it settles on.
+  const settledDate = useDebounce(date, CALENDAR_DAY_SETTLE_MS)
   const viewerKey = `${userId}:${organizationId}`
   const stored = useOrganizationHomeStore((state) => state.calendarPicks[viewerKey]) ?? NO_PICKS
   // Only the accounts still connected, so a pick left by a disconnected account is never sent.
@@ -141,7 +147,7 @@ export function CalendarWidget({
   const viewer = { organizationId, userId }
   const calendar = useOrganizationHomeCalendar(
     viewer,
-    date,
+    settledDate,
     timeZone,
     Object.keys(picks).length ? picks : undefined,
     { enabled: connection.connected }
@@ -149,6 +155,8 @@ export function CalendarWidget({
   const calendars = useOrganizationHomeCalendars(viewer, { enabled: menuOpen })
   if (isRefusedReadError(calendar.error, { includeSignedOut: false })) return null
   const schedule = readableData(calendar)
+  /** The day on screen isn't the one asked for: it hasn't settled, or its read is in flight. */
+  const stale = calendar.isPlaceholderData || settledDate !== date
   const toolbar = (
     <div className='flex items-center gap-0.5'>
       <span className='px-1 text-caption text-[var(--text-muted)]' aria-live='polite'>
@@ -204,10 +212,7 @@ export function CalendarWidget({
       emptyLabel={offset === 0 ? 'No meetings today' : 'No meetings this day'}
     >
       {schedule && schedule.events.length > 0 && (
-        <div
-          aria-busy={calendar.isPlaceholderData}
-          className={cn('transition-opacity', calendar.isPlaceholderData && 'opacity-60')}
-        >
+        <div aria-busy={stale} className={cn('transition-opacity', stale && 'opacity-60')}>
           <CalendarTimeline calendar={schedule} timeZone={timeZone} now={now} />
         </div>
       )}

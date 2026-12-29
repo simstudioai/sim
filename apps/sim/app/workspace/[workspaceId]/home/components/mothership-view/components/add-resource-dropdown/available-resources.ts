@@ -263,13 +263,14 @@ export function useAvailableResources(
     Boolean(workspaceId) &&
     (listQueries.some((query) => query.isError) ||
       (integrationsIncluded && Boolean(integrationAccess.availabilityError)))
+  const { availabilityError, refetchAvailability } = integrationAccess
   const retryRef = useRef(noop)
   useEffect(() => {
     retryRef.current = () => {
       for (const query of listQueries) if (query.isError) void query.refetch()
-      if (integrationAccess.availabilityError) integrationAccess.refetchAvailability()
+      if (availabilityError) refetchAvailability()
     }
-  })
+  }, [listQueries, availabilityError, refetchAvailability])
   /** Re-reads only the lists that failed; stable, so the result memo below holds. */
   const retry = useCallback(() => retryRef.current(), [])
 

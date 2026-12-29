@@ -17,6 +17,7 @@ import {
   TerminalWindow,
   Workflow,
 } from '@sim/emcn/icons'
+import { toStringOrNull } from '@sim/utils/coerce'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { terminalIdFromResourceId } from '@/lib/terminal/resource-id'
 import { STATUS_TONE_COLOR } from '@/app/workspace/[workspaceId]/components/resource/components/status-text'
@@ -36,6 +37,8 @@ interface DropdownItemRenderProps {
 export interface ResourceTypeConfig {
   type: MothershipResourceType
   label: string
+  /** What one record is called in "No access to this {noun}", for a type a workspace holds. */
+  noun?: string
   icon: ElementType
   /** `desktopScopeId` names the desktop browser scope a browser tab belongs to. */
   renderTabIcon: (
@@ -111,9 +114,9 @@ function IntegrationDropdownItem({ item }: DropdownItemRenderProps) {
  * would mark nothing, so a plain success gets none.
  */
 function LogDropdownItem({ item }: DropdownItemRenderProps) {
-  const workflowName = (item.workflowName as string) ?? item.name
-  const time = (item.time as string) ?? ''
-  const status = getDisplayStatus(item.status as string | null | undefined)
+  const workflowName = toStringOrNull(item.workflowName) ?? item.name
+  const time = toStringOrNull(item.time) ?? ''
+  const status = getDisplayStatus(toStringOrNull(item.status))
   const statusColor = status === 'info' ? null : STATUS_TONE_COLOR[STATUS_CONFIG[status].tone]
   return (
     <>
@@ -171,6 +174,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   workflow: {
     type: 'workflow',
     label: 'Workflows',
+    noun: 'workflow',
     icon: Workflow,
     renderTabIcon: (_resource, className) => (
       <Workflow className={cn(className, 'text-[var(--text-icon)]')} />
@@ -180,6 +184,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   table: {
     type: 'table',
     label: 'Tables',
+    noun: 'table',
     icon: TableIcon,
     renderTabIcon: (_resource, className) => (
       <TableIcon className={cn(className, 'text-[var(--text-icon)]')} />
@@ -189,6 +194,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   dashboard: {
     type: 'dashboard',
     label: 'Dashboards',
+    noun: 'dashboard',
     icon: Dashboard,
     renderTabIcon: (_resource, className) => (
       <Dashboard className={cn(className, 'text-[var(--text-icon)]')} />
@@ -198,6 +204,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   test: {
     type: 'test',
     label: 'Tests',
+    noun: 'test',
     icon: ShieldCheck,
     renderTabIcon: (_resource, className) => (
       <ShieldCheck className={cn(className, 'text-[var(--text-icon)]')} />
@@ -207,6 +214,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   file: {
     type: 'file',
     label: 'Files',
+    noun: 'file',
     icon: Files,
     renderTabIcon: (resource, className) => {
       const DocIcon = getDocumentIcon('', resource.title)
@@ -217,6 +225,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   knowledgebase: {
     type: 'knowledgebase',
     label: 'Knowledge bases',
+    noun: 'knowledge base',
     icon: Database,
     renderTabIcon: (_resource, className) => (
       <Database className={cn(className, 'text-[var(--text-icon)]')} />
@@ -226,6 +235,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   folder: {
     type: 'folder',
     label: 'Folders',
+    noun: 'folder',
     icon: FolderIcon,
     renderTabIcon: (_resource, className) => (
       <FolderIcon className={cn(className, 'text-[var(--text-icon)]')} />
@@ -235,6 +245,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   filefolder: {
     type: 'filefolder',
     label: 'File folders',
+    noun: 'folder',
     icon: FolderIcon,
     renderTabIcon: (_resource, className) => (
       <FolderIcon className={cn(className, 'text-[var(--text-icon)]')} />
@@ -253,6 +264,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   log: {
     type: 'log',
     label: 'Logs',
+    noun: 'log',
     icon: Library,
     renderTabIcon: (_resource, className) => (
       <Library className={cn(className, 'text-[var(--text-icon)]')} />
@@ -262,6 +274,7 @@ export const RESOURCE_REGISTRY: Record<MothershipResourceType, ResourceTypeConfi
   integration: {
     type: 'integration',
     label: 'Integrations',
+    noun: 'integration',
     icon: Integration,
     renderTabIcon: (_resource, className) => (
       <Integration className={cn(className, 'text-[var(--text-icon)]')} />

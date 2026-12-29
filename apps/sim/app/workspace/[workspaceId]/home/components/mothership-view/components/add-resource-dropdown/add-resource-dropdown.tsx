@@ -82,7 +82,6 @@ interface ResourceFolderTreeItemsProps {
    */
   folderType?: MothershipResourceType
   onSelect: (resource: MothershipResource) => void
-  subContentClassName?: string
 }
 
 /** Renders a {@link buildResourceFolderTree} result as nested dropdown submenus. */
@@ -91,7 +90,6 @@ function ResourceFolderTreeItems({
   type,
   folderType,
   onSelect,
-  subContentClassName,
 }: ResourceFolderTreeItemsProps) {
   const config = getResourceConfig(type)
   return (
@@ -110,7 +108,7 @@ function ResourceFolderTreeItems({
               <Folder className='size-4' />
               <DropdownMenuItemLabel label={node.name} />
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className={subContentClassName}>
+            <DropdownMenuSubContent>
               {folderType && (
                 <DropdownMenuItem
                   onClick={() => onSelect({ type: folderType, id: node.id, title: node.name })}
@@ -124,7 +122,6 @@ function ResourceFolderTreeItems({
                 type={type}
                 folderType={folderType}
                 onSelect={onSelect}
-                subContentClassName={subContentClassName}
               />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
@@ -214,12 +211,6 @@ interface ResourceMenuSectionsProps {
   /** Every available family. Foldered ones are taken from `sections` instead. */
   groups: AvailableItemsByType[]
   onSelect: (resource: MothershipResource) => void
-  /**
-   * Width override for the submenu panels. The chat menu widens them past the
-   * canonical 280px and clamps to the viewport so a deep folder path cannot
-   * overflow a narrow window.
-   */
-  subContentClassName?: string
 }
 
 /**
@@ -229,12 +220,7 @@ interface ResourceMenuSectionsProps {
  * and then all the flat families would pin every tree to the top regardless of the
  * canonical order.
  */
-export function ResourceMenuSections({
-  sections,
-  groups,
-  onSelect,
-  subContentClassName,
-}: ResourceMenuSectionsProps) {
+export function ResourceMenuSections({ sections, groups, onSelect }: ResourceMenuSectionsProps) {
   const sectionByType = new Map(sections.map((section) => [section.type, section]))
   const entries = groups
     .filter(({ type, items }) =>
@@ -271,14 +257,13 @@ export function ResourceMenuSections({
               <Icon className='size-4' />
               <DropdownMenuItemLabel label={config.label} />
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className={subContentClassName}>
+            <DropdownMenuSubContent>
               {section ? (
                 <ResourceFolderTreeItems
                   nodes={section.nodes}
                   type={section.type}
                   folderType={section.folderType}
                   onSelect={onSelect}
-                  subContentClassName={subContentClassName}
                 />
               ) : (
                 items.map((item) => (
@@ -410,7 +395,6 @@ interface WorkspaceResourceMenuContentProps {
   /** Offers every folder as an attachable entry, as chat does. */
   selectFolders?: boolean
   onSelect: (resource: MothershipResource) => void
-  subContentClassName?: string
 }
 
 function WorkspaceResourceMenuContent({
@@ -420,7 +404,6 @@ function WorkspaceResourceMenuContent({
   searchable = true,
   selectFolders,
   onSelect,
-  subContentClassName,
 }: WorkspaceResourceMenuContentProps) {
   const [search, setSearch] = useState('')
   const { groups, structureFolders, isHydrating, isError, retry } = useAvailableResources(
@@ -437,12 +420,7 @@ function WorkspaceResourceMenuContent({
   /** Lists fill in as they load, so a trailing row keeps a loading workspace from reading as empty. */
   const menu = (
     <>
-      <ResourceMenuSections
-        sections={sections}
-        groups={groups}
-        onSelect={select}
-        subContentClassName={subContentClassName}
-      />
+      <ResourceMenuSections sections={sections} groups={groups} onSelect={select} />
       {isHydrating ? (
         <MenuLoadingRow />
       ) : (
@@ -476,7 +454,6 @@ interface WorkspaceResourceSubmenuProps {
    * offers its folder, for pickers that can attach a whole workspace.
    */
   onSelectWorkspace?: (workspace: Pick<WorkspaceSummary, 'id' | 'name'>) => void
-  subContentClassName?: string
 }
 
 /**
@@ -489,7 +466,6 @@ export function WorkspaceResourceSubmenu({
   selectFolders,
   onSelect,
   onSelectWorkspace,
-  subContentClassName,
 }: WorkspaceResourceSubmenuProps) {
   const [open, setOpen] = useState(false)
   const icon = (
@@ -501,9 +477,7 @@ export function WorkspaceResourceSubmenu({
         {icon}
         <DropdownMenuItemLabel label={workspace.name} />
       </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent
-        className={cn('flex w-60 flex-col overflow-hidden', subContentClassName)}
-      >
+      <DropdownMenuSubContent className='flex flex-col overflow-hidden'>
         {onSelectWorkspace && (
           <DropdownMenuItem onClick={() => onSelectWorkspace(workspace)}>
             {icon}
@@ -517,7 +491,6 @@ export function WorkspaceResourceSubmenu({
           searchable={false}
           selectFolders={selectFolders}
           onSelect={onSelect}
-          subContentClassName={subContentClassName}
         />
       </DropdownMenuSubContent>
     </DropdownMenuSub>

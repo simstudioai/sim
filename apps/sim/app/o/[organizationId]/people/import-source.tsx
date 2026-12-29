@@ -6,7 +6,7 @@ import {
   ChipModalDescription,
   ChipModalField,
 } from '@sim/emcn'
-import { ShieldCheck, Table } from '@sim/emcn/icons'
+import { ArrowRight, ShieldCheck, Table } from '@sim/emcn/icons'
 import { MicrosoftIcon, OktaIcon } from '@/components/icons'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { serializeSsoSettings } from '@/app/o/[organizationId]/settings/components/sso/search-params'
@@ -21,13 +21,10 @@ export const IMPORT_SOURCES = {
 
 export type ImportSource = keyof typeof IMPORT_SOURCES
 
-/** What each source imports from, under its name in the picker. */
-const SOURCE_DETAILS: Record<ImportSource, string> = {
-  okta: 'With an Okta API token',
-  entra: 'With a Microsoft Graph access token',
-  directory: 'From the accounts your identity provider provisions',
-  file: 'From a CSV, TSV, or Excel file',
-}
+/** The arrow on a source row: choosing it moves on to that source's step. */
+export const SOURCE_ROW_ARROW = (
+  <ArrowRight aria-hidden className='size-4 shrink-0 text-[var(--text-icon)]' />
+)
 
 interface ImportSourcePickerProps {
   canProvision: boolean
@@ -51,7 +48,7 @@ export function ImportSourcePicker({ canProvision, onChoose }: ImportSourcePicke
                   key={source}
                   leading={<Icon aria-hidden />}
                   title={name}
-                  detail={SOURCE_DETAILS[source]}
+                  textMetadata={SOURCE_ROW_ARROW}
                   onOpen={() => onChoose(source)}
                   aria-label={name}
                 />
@@ -88,7 +85,7 @@ export function ProviderFields({
         {okta
           ? 'Use an Okta API token that can read users in your organization.'
           : 'In Graph Explorer, sign in with your work or school account, grant delegated User.Read.All permission, and copy your access token. Microsoft commercial cloud is supported.'}{' '}
-        Sim uses the token for this import only.
+        Sim uses the token for this import only
       </ChipModalDescription>
       {okta && (
         <ChipModalField

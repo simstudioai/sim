@@ -124,7 +124,7 @@ export function TerminalContextMenu({
 
       <DropdownMenuItem onSelect={run(() => navigateToSettings({ section: 'desktop' }))}>
         <Settings />
-        Terminal settings
+        Desktop settings
       </DropdownMenuItem>
     </PositionedMenu>
   )

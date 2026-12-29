@@ -142,9 +142,6 @@ async function readViewerAccounts<T>(
   readers: Partial<Record<CredentialGroupProvider, ViewerAccountReader<T>>>
 ): Promise<WidgetReadResult<T>> {
   const { organizationId, userId } = context
-  // Only a member reading their own accounts: no other identity can be named as the reader.
-  if (principal.kind !== 'session' || principal.userId !== userId)
-    throw new OrchestrationError('forbidden', 'Only you can read your connected accounts')
   const attribution = resolvePrincipalAuditAttribution(principal)
   const [{ providers: allowed, config }, memberScoped] = await Promise.all([
     loadAssistantIntegrationTools({ organizationId, userId }),
@@ -332,15 +329,15 @@ function dayWindow(date: string, timeZone: string): HomeCalendarWindow {
 
 /**
  * Whether a picked calendar failed on its own account: gone (404), no longer shared (403), or an id
- * the provider's URL cannot carry. Reconnecting would fix none of these, so the primary is read.
- * A refused token, rate limit or outage is the account's, and is left to fail the read.
+ * the provider rejects or its URL cannot carry (400). Reconnecting would fix none of these, so the
+ * primary is read. A refused token, rate limit, outage or network failure is the account's, and is
+ * left to fail the read.
  */
 function isPickFailure(error: unknown) {
-  if (error instanceof HomeProviderReadError)
-    return error.httpStatus === 403 || error.httpStatus === 404
-  const aborted =
-    error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')
-  return !aborted && !(error instanceof ManagedOAuthCredentialError)
+  return (
+    error instanceof HomeProviderReadError &&
+    (error.httpStatus === 400 || error.httpStatus === 403 || error.httpStatus === 404)
+  )
 }
 
 /** Reads the picked calendar, or the primary one when the pick itself fails, never failing the day. */

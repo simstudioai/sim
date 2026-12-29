@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { cn } from '@sim/emcn'
-import { HomeHeaderRow } from '@/components/home/organization-landing'
+import { HomeHeaderRow } from '@/components/home/home-frame'
+import { RESOURCE_HEADER_CLASSES } from '@/components/home/resource-header'
 import { LoadingStatus } from '@/components/ui'
-import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 
 interface HomeFallbackProps {
   header?: ReactNode

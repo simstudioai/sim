@@ -166,6 +166,7 @@ export function QueuedMessages({
                         size='icon-sm'
                         aria-label='Send now'
                         disabled={isDispatching}
+                        disabledReason='Sending now'
                         onClick={(e) => {
                           e.stopPropagation()
                           void onSendNow(msg.id)

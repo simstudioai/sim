@@ -91,7 +91,10 @@ import {
   useOAuthChipConnection,
 } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/use-oauth-chip-connection'
 import { usePersonalCredentialConnection } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags/use-personal-credential-connection'
-import { ResourceWorkspaceHost } from '@/app/workspace/[workspaceId]/home/components/resource-workspace-host'
+import {
+  InlineResourceUnavailable,
+  ResourceWorkspaceHost,
+} from '@/app/workspace/[workspaceId]/home/components/resource-workspace-host'
 import { usePlanUpgradeLink } from '@/app/workspace/[workspaceId]/home/hooks/use-plan-upgrade-link'
 import type {
   ChatMessageContext,
@@ -1942,7 +1945,8 @@ export function WorkspaceResourceDisplay(props: WorkspaceResourceDisplayProps) {
   }>()
   if (organizationId) {
     const target = props.data.workspaceId
-    if (!target) return <span role='status'>This resource is unavailable</span>
+    if (!target)
+      return <InlineResourceUnavailable>No access to this resource</InlineResourceUnavailable>
     return (
       <ResourceWorkspaceHost
         key={target}
@@ -1955,7 +1959,11 @@ export function WorkspaceResourceDisplay(props: WorkspaceResourceDisplayProps) {
     )
   }
   if (!workspaceId || (props.data.workspaceId && props.data.workspaceId !== workspaceId))
-    return <span role='status'>This resource belongs to a different workspace</span>
+    return (
+      <InlineResourceUnavailable>
+        This resource belongs to a different workspace
+      </InlineResourceUnavailable>
+    )
   return <WorkspaceResourceDisplayContent {...props} workspaceId={workspaceId} />
 }
 

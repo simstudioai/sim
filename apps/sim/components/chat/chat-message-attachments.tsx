@@ -1,7 +1,12 @@
-import { cn, focusRingClass, Lightbox } from '@sim/emcn'
+'use client'
+
+import { useState } from 'react'
+import { cn, Lightbox } from '@sim/emcn'
 import {
   ATTACHMENT_CARD_CLASS,
+  ATTACHMENT_CARD_INTERACTIVE_CLASS,
   AttachmentCardContent,
+  AttachmentPreviewMedia,
   describeAttachment,
 } from '@/components/chat/attachment-card'
 import { getDocumentIcon } from '@/components/icons/document-icons'
@@ -14,8 +19,6 @@ export interface ChatMessageAttachment {
   size: number
   previewUrl?: string
 }
-
-const PREVIEW_MEDIA_CLASS = 'absolute inset-0 size-full object-cover'
 
 interface ChatMessageAttachmentsProps {
   attachments: ChatMessageAttachment[]
@@ -39,56 +42,50 @@ export function ChatMessageAttachments({
         className
       )}
     >
-      {attachments.map((att) => {
-        const card = {
-          icon: getDocumentIcon(att.media_type, att.filename),
-          name: att.filename,
-          meta: describeAttachment(att.filename, att.size),
-        }
-        if (!att.previewUrl) {
-          return (
-            <div key={att.id} className={ATTACHMENT_CARD_CLASS}>
-              <AttachmentCardContent {...card} />
-            </div>
-          )
-        }
-        if (att.media_type.startsWith('video/')) {
-          return (
-            <div key={att.id} className={ATTACHMENT_CARD_CLASS}>
-              <AttachmentCardContent
-                {...card}
-                preview={
-                  <video
-                    src={att.previewUrl}
-                    muted
-                    playsInline
-                    preload='metadata'
-                    className={PREVIEW_MEDIA_CLASS}
-                  />
-                }
-              />
-            </div>
-          )
-        }
-        return (
-          <Lightbox key={att.id} src={att.previewUrl} alt={att.filename}>
-            <button
-              type='button'
-              aria-label={`Preview ${att.filename}`}
-              className={cn(
-                ATTACHMENT_CARD_CLASS,
-                'cursor-pointer hover-hover:tint-hover',
-                focusRingClass
-              )}
-            >
-              <AttachmentCardContent
-                {...card}
-                preview={<img src={att.previewUrl} alt='' className={PREVIEW_MEDIA_CLASS} />}
-              />
-            </button>
-          </Lightbox>
-        )
-      })}
+      {attachments.map((att) => (
+        <SentAttachmentCard key={att.id} attachment={att} />
+      ))}
     </div>
+  )
+}
+
+interface SentAttachmentCardProps {
+  attachment: ChatMessageAttachment
+}
+
+/** One sent card: an image preview opens in the lightbox, and one that fails shows the icon. */
+function SentAttachmentCard({ attachment: att }: SentAttachmentCardProps) {
+  const [previewFailed, setPreviewFailed] = useState(false)
+  const previewSrc = previewFailed ? undefined : att.previewUrl
+  const content = (
+    <AttachmentCardContent
+      icon={getDocumentIcon(att.media_type, att.filename)}
+      name={att.filename}
+      meta={describeAttachment(att.filename, att.size)}
+      preview={
+        previewSrc && (
+          <AttachmentPreviewMedia
+            src={previewSrc}
+            type={att.media_type}
+            alt=''
+            onError={() => setPreviewFailed(true)}
+          />
+        )
+      }
+    />
+  )
+  if (!previewSrc || att.media_type.startsWith('video/')) {
+    return <div className={ATTACHMENT_CARD_CLASS}>{content}</div>
+  }
+  return (
+    <Lightbox src={previewSrc} alt={att.filename}>
+      <button
+        type='button'
+        aria-label={`Preview ${att.filename}`}
+        className={cn(ATTACHMENT_CARD_CLASS, ATTACHMENT_CARD_INTERACTIVE_CLASS)}
+      >
+        {content}
+      </button>
+    </Lightbox>
   )
 }

@@ -24,10 +24,9 @@ import { formatDay } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { DetailsHeader } from '@/components/details-header/details-header'
-import { EmptyState } from '@/components/empty-state/empty-state'
 import { QueryLoadError } from '@/components/resource-states'
 import { toastError } from '@/lib/api/client/error-toast'
-import { isApiClientError, readableData } from '@/lib/api/client/errors'
+import { readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
@@ -40,6 +39,7 @@ import {
   MeetingSummary,
   useSummarizeAgain,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary'
+import { MeetingUnavailable } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-unavailable'
 import {
   MEETING_TABS,
   meetingParsers,
@@ -414,14 +414,7 @@ export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
     <Resource>
       <DetailsHeader backHref={meetingsHref} />
       {refused ? (
-        <EmptyState
-          inset='page'
-          title={
-            isApiClientError(query.error) && query.error.status === 404
-              ? 'Meeting not found'
-              : 'This meeting is unavailable'
-          }
-        />
+        <MeetingUnavailable error={query.error} wasOpen={query.data !== undefined} inset='page' />
       ) : (
         loadError
       )}

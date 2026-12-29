@@ -121,6 +121,15 @@ function pageOffset(element: HTMLElement) {
   return { left, top }
 }
 
+/**
+ * Who is drawn as an element, as indexes into the `people` they were picked from: after a refetch
+ * the indexes name nobody in the new list until the view draws again.
+ */
+interface ShownPeople {
+  people: readonly GraphPerson[]
+  indices: readonly number[]
+}
+
 interface WebState {
   people: readonly GraphPerson[]
   tree: PeopleTree
@@ -152,7 +161,7 @@ function createWebView(
   surface: HTMLCanvasElement,
   /** The "No manager" caption over the list of people at the top who lead no one. */
   caption: HTMLElement,
-  onShown: (shown: readonly number[]) => void,
+  onShown: (shown: ShownPeople) => void,
   onResize: (width: number) => void,
   cover: () => HTMLElement | null
 ) {
@@ -165,7 +174,7 @@ function createWebView(
   let aim: { index: number; keepZoom: boolean } | null = null
   let frame: number | null = null
   let flight: number | null = null
-  let shown: readonly number[] = []
+  let shown: ShownPeople = { people: [], indices: [] }
   let walkTarget = -1
   let live = true
   const nodes = new Map<number, HTMLElement>()
@@ -377,9 +386,13 @@ function createWebView(
     // In the graph's order, not naming order: a pan that only reorders who is named re-renders
     // nothing, and React never moves an element it keeps, so keyboard focus survives the camera.
     next.sort((a, b) => a - b)
-    if (next.length !== shown.length || next.some((index, at) => index !== shown[at])) {
-      shown = next
-      onShown(next)
+    if (
+      people !== shown.people ||
+      next.length !== shown.indices.length ||
+      next.some((index, at) => index !== shown.indices[at])
+    ) {
+      shown = { people, indices: next }
+      onShown(shown)
     }
   }
 
@@ -998,7 +1011,7 @@ export function PeopleWeb({
   const canvas = useRef<HTMLCanvasElement>(null)
   const caption = useRef<HTMLSpanElement>(null)
   const view = useRef<WebView | null>(null)
-  const [shown, setShown] = useState<readonly number[]>([])
+  const [shown, setShown] = useState<ShownPeople>({ people: [], indices: [] })
   const [reach, setReach] = useState(0)
   const layout = useMemo(() => {
     const opened = new Set<number>()
@@ -1082,19 +1095,22 @@ export function PeopleWeb({
     [tree, layout]
   )
 
-  // One ref callback per index, kept across renders, so a re-render doesn't detach and reattach
-  // every person drawn.
-  const attachers = useRef<Map<number, RefCallback<HTMLButtonElement>> | null>(null)
+  // One ref callback per index of the current people, kept across renders, so a re-render doesn't
+  // detach and reattach every person drawn; a refetch starts afresh, since its indexes name others.
+  const attachers = useRef<{
+    people: readonly GraphPerson[]
+    byIndex: Map<number, RefCallback<HTMLButtonElement>>
+  } | null>(null)
   const attacherOf = (index: number) => {
-    attachers.current ??= new Map()
-    let attacher = attachers.current.get(index)
+    if (attachers.current?.people !== people) attachers.current = { people, byIndex: new Map() }
+    let attacher = attachers.current.byIndex.get(index)
     if (!attacher) {
       attacher = (element) => {
         if (!element) return
         view.current?.attach(index, element)
         return () => view.current?.detach(index)
       }
-      attachers.current.set(index, attacher)
+      attachers.current.byIndex.set(index, attacher)
     }
     return attacher
   }
@@ -1116,7 +1132,7 @@ export function PeopleWeb({
         >
           No manager
         </span>
-        {shown.map((index) => (
+        {(shown.people === people ? shown.indices : []).map((index) => (
           <PersonNode
             key={people[index].memberId}
             index={index}

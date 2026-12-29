@@ -1,10 +1,13 @@
 import type { ComponentType, ReactNode } from 'react'
-import { OverflowText } from '@sim/emcn'
+import { focusRingClass, OverflowText } from '@sim/emcn'
 import { formatFileSize, getFileExtension } from '@/lib/uploads/utils/file'
 
 /** The card box: 240×64 with a hairline border, shared by draft and sent attachments. */
 export const ATTACHMENT_CARD_CLASS =
   'relative flex h-16 w-60 max-w-full min-w-0 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2 text-left'
+
+/** A card that opens something: hover layers `--surface-hover` over its fill, so it shows in both themes. */
+export const ATTACHMENT_CARD_INTERACTIVE_CLASS = `cursor-pointer hover-hover:tint-hover ${focusRingClass}`
 
 /** "PDF · 1.2 MB": the type and size line under an attachment's name. */
 export function describeAttachment(name: string, size: number): string {
@@ -48,5 +51,24 @@ export function AttachmentCardContent({
         )}
       </span>
     </>
+  )
+}
+
+interface AttachmentPreviewMediaProps {
+  src: string
+  /** MIME type: a video plays muted in the slot, anything else shows as an image. */
+  type: string
+  alt: string
+  /** The image couldn't load (an expired link): the card falls back to its icon. */
+  onError: () => void
+}
+
+/** The image or video that covers a card's icon in its preview slot. */
+export function AttachmentPreviewMedia({ src, type, alt, onError }: AttachmentPreviewMediaProps) {
+  const className = 'absolute inset-0 size-full object-cover'
+  return type.startsWith('video/') ? (
+    <video src={src} muted playsInline preload='metadata' className={className} />
+  ) : (
+    <img src={src} alt={alt} onError={onError} className={className} />
   )
 }

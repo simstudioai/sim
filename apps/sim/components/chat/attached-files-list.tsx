@@ -4,7 +4,6 @@ import React, { useRef, useState } from 'react'
 import {
   Button,
   cn,
-  focusRingClass,
   Lightbox,
   scrollFadeAttributes,
   scrollFadeClass,
@@ -14,7 +13,9 @@ import {
 import { TextQuote, X } from '@sim/emcn/icons'
 import {
   ATTACHMENT_CARD_CLASS,
+  ATTACHMENT_CARD_INTERACTIVE_CLASS,
   AttachmentCardContent,
+  AttachmentPreviewMedia,
   describeAttachment,
 } from '@/components/chat/attachment-card'
 import { getDocumentIcon } from '@/components/icons/document-icons'
@@ -32,9 +33,6 @@ interface ChatDraftAttachment {
   uploading?: boolean
 }
 
-/** Hover layers `--surface-hover` over the card's fill (`tint-hover`), so it shows in both themes. */
-const CARD_INTERACTIVE = `cursor-pointer hover-hover:tint-hover ${focusRingClass}`
-
 /** Remove button in the card's trailing slot. */
 const REMOVE_CLASSES = 'absolute inset-y-0 right-1 my-auto'
 
@@ -51,8 +49,6 @@ const CARD_REMOVABLE = 'pr-8 max-md:pointer-coarse:pr-2'
  */
 const CARD_COMPACT_ON_TOUCH =
   'max-md:pointer-coarse:h-12 max-md:pointer-coarse:py-1 max-md:pointer-coarse:[&>span:first-child]:h-10'
-
-const PREVIEW_MEDIA_CLASS = 'absolute inset-0 size-full object-cover'
 
 interface AttachedFilesListProps {
   additionalAttachments?: React.ReactNode
@@ -136,17 +132,16 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
   onFileClick,
   onRemoveFile,
 }: AttachedFileChipProps) {
-  const isVideo = file.type.startsWith('video/')
   const [previewFailed, setPreviewFailed] = useState(false)
   const lightboxSrc = file.type.startsWith('image/') && !previewFailed ? file.previewUrl : undefined
   const interactive = Boolean(lightboxSrc || onFileClick)
-  const showPreview = Boolean(file.previewUrl) && !previewFailed
+  const previewSrc = previewFailed ? undefined : file.previewUrl
 
   const cardClass = cn(
     ATTACHMENT_CARD_CLASS,
     CARD_COMPACT_ON_TOUCH,
     CARD_REMOVABLE,
-    interactive && CARD_INTERACTIVE,
+    interactive && ATTACHMENT_CARD_INTERACTIVE_CLASS,
     'max-md:pointer-coarse:flex-1'
   )
   const cardContent = (
@@ -156,23 +151,14 @@ const AttachedFileChip = React.memo(function AttachedFileChip({
         name={file.name}
         meta={describeAttachment(file.name, file.size)}
         preview={
-          showPreview &&
-          (isVideo ? (
-            <video
-              src={file.previewUrl}
-              muted
-              playsInline
-              preload='metadata'
-              className={PREVIEW_MEDIA_CLASS}
-            />
-          ) : (
-            <img
-              src={file.previewUrl}
+          previewSrc && (
+            <AttachmentPreviewMedia
+              src={previewSrc}
+              type={file.type}
               alt={file.name}
               onError={() => setPreviewFailed(true)}
-              className={PREVIEW_MEDIA_CLASS}
             />
-          ))
+          )
         }
       />
       {file.uploading && (

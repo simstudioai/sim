@@ -220,7 +220,9 @@ export const SkillsMenuDropdown = React.memo(
               <MenuLoadingRow />
             ) : (
               <div className={MENU_STYLES.empty}>
-                {slashQuery?.trim() ? 'No matching skills' : 'No skills yet'}
+                {slashQuery?.trim()
+                  ? 'No matching skills or MCP servers'
+                  : 'No skills or MCP servers yet'}
               </div>
             )}
           </div>

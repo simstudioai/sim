@@ -2,7 +2,7 @@
 
 import type React from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Chip, cn, ComposerSubmitButton, FieldError } from '@sim/emcn'
+import { Chip, cn, ComposerSubmitButton, toast } from '@sim/emcn'
 import { Upload } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
@@ -38,7 +38,6 @@ export const ChatInput: React.FC<{
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [inputValue, setInputValue] = useState('')
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([])
-  const [uploadErrors, setUploadErrors] = useState<string[]>([])
   const [dragCounter, setDragCounter] = useState(0)
   const isDragOver = dragCounter > 0
 
@@ -80,7 +79,7 @@ export const ChatInput: React.FC<{
         (existing) => existing.name === file.name && existing.size === file.size
       )
       if (isDuplicate) {
-        errors.push(`${file.name} already added`)
+        errors.push(`${file.name} is already attached`)
         continue
       }
 
@@ -102,7 +101,7 @@ export const ChatInput: React.FC<{
     }
 
     if (newFiles.length > 0) setAttachedFiles((prev) => [...prev, ...newFiles])
-    setUploadErrors(errors)
+    if (errors.length > 0) toast.error("Couldn't add files", { description: errors.join('; ') })
     for (const file of newFiles) {
       if (file.type.startsWith('image/')) void loadPreview(file)
     }
@@ -110,7 +109,6 @@ export const ChatInput: React.FC<{
 
   const handleRemoveFile = (fileId: string) => {
     setAttachedFiles((prev) => prev.filter((f) => f.id !== fileId))
-    setUploadErrors([])
   }
 
   const handleSubmit = async () => {
@@ -118,7 +116,6 @@ export const ChatInput: React.FC<{
     if (!inputValue.trim() && attachedFiles.length === 0) return
     setInputValue('')
     setAttachedFiles([])
-    setUploadErrors([])
 
     const wasSent = await onSubmit?.(inputValue.trim(), attachedFiles)
     if (wasSent === false) {
@@ -149,14 +146,6 @@ export const ChatInput: React.FC<{
   return (
     <div className='relative flex w-full shrink-0 items-center justify-center bg-linear-to-t from-[var(--bg)] to-transparent px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:fixed md:right-0 md:bottom-0 md:left-0 md:px-6 md:pb-4'>
       <div className='w-full max-w-thread'>
-        {uploadErrors.length > 0 && (
-          <div className='mb-3 flex flex-col gap-1'>
-            {uploadErrors.map((error, idx) => (
-              <FieldError key={`${error}-${idx}`}>{error}</FieldError>
-            ))}
-          </div>
-        )}
-
         <div
           role='group'
           aria-label='Chat message input'

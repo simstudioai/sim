@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { cn } from '@sim/emcn'
 import { HomeHeader } from '@/components/home/home-header'
-import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
+import { RESOURCE_HEADER_CLASSES } from '@/components/home/resource-header'
 
-interface OrganizationLandingProps {
+interface HomeFrameProps {
   /** A fixed heading; without one the page greets the viewer as Home does. */
   heading?: string
   firstName?: string
@@ -42,13 +42,7 @@ export function HomeHeaderRow({ children }: HomeHeaderRowProps) {
  * (the 48px bar plus 20px), where workspace Home's does. The greeting, the composer and the
  * sections' labels share one content edge; rows below overhang it by their own inset.
  */
-export function OrganizationLanding({
-  heading,
-  firstName,
-  action,
-  header,
-  children,
-}: OrganizationLandingProps) {
+export function HomeFrame({ heading, firstName, action, header, children }: HomeFrameProps) {
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col', RESOURCE_HEADER_CLASSES.layout)}>
       {header && <HomeHeaderRow>{header}</HomeHeaderRow>}

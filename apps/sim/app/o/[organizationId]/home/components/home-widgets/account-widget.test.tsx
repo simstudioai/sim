@@ -32,7 +32,13 @@ it('offers Try again when the read succeeds but every provider was unreachable',
       <AccountWidgetFrame
         label='Email'
         noun='email'
-        connection={{ targets: [], credentialIds: ['cred-1'], providers: [], connected: true }}
+        connection={{
+          targets: [],
+          credentialIds: ['cred-1'],
+          providers: [],
+          reconnectIds: new Set(),
+          connected: true,
+        }}
         read={{
           isPending: false,
           isError: false,

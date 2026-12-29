@@ -72,7 +72,7 @@ export function AccountToolPermissions({
               )}
               {!data.account.active && (
                 <p className='text-caption text-[var(--text-muted)]'>
-                  This account is disconnected or paused. Reconnect it to allow tools automatically.
+                  This account is disconnected or paused. Reconnect it to allow tools automatically
                 </p>
               )}
             </div>

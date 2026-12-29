@@ -17,6 +17,7 @@ import {
   toast,
 } from '@sim/emcn'
 import type { TerminalTabState } from '@sim/terminal-protocol'
+import { RESOURCE_HEADER_CLASSES } from '@/components/home/resource-header'
 import { requestBrowserOmniboxFocus } from '@/lib/browser-agent/omnibox-focus'
 import { browserTabTitle } from '@/lib/browser-agent/tab-label'
 import {
@@ -34,7 +35,6 @@ import { useMothershipResources } from '@/app/workspace/[workspaceId]/home/compo
 import { AddResourceDropdown } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/add-resource-dropdown'
 import { useTerminalCloseConfirmation } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/use-terminal-close-confirmation'
 import { getResourceConfig } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
-import { RESOURCE_HEADER_CLASSES } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 import type {
   MothershipResource,
   MothershipResourceType,

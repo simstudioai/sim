@@ -135,6 +135,20 @@ export function useChatStreaming() {
           ]
         }
 
+        // Stopped before the reply began: the turn still ends, so the message isn't left unanswered.
+        if (lastMessage?.type === 'user') {
+          return [
+            ...prev,
+            {
+              id: generateId(),
+              content: '',
+              type: 'assistant',
+              timestamp: new Date(),
+              notice: CHAT_STOPPED_NOTICE,
+            },
+          ]
+        }
+
         return prev
       })
 

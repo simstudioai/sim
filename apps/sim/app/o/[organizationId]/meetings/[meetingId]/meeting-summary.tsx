@@ -15,9 +15,9 @@ import { hasSpeech, useMeetingTranscript, useRetryMeetingSummary } from '@/hooks
 
 /** What the owner is told about why the summary failed, when it is theirs to have fixed. */
 const SUMMARY_FAILURES: Record<NonNullable<Meeting['summaryFailure']>, string> = {
-  out_of_usage: 'Your organization is out of Sim usage.',
+  out_of_usage: 'Your organization is out of Sim usage',
   model_unavailable:
-    "Sim couldn't reach the model that writes summaries. Ask an admin to check the AI model settings.",
+    "Sim couldn't reach the model that writes summaries. Ask an admin to check the AI model settings",
 }
 
 interface SummaryOfMeetingProps {
@@ -182,7 +182,7 @@ export function MeetingSummary({ isBeingRecorded, onLineSelect, ...props }: Meet
   const failureNotice = meeting.status === 'failed' && (
     <SummaryNotice action={meeting.isOwner && <RetrySummary {...props} />}>
       {meeting.summaryFailure
-        ? `The summary couldn't be updated. ${SUMMARY_FAILURES[meeting.summaryFailure]}`
+        ? `The summary couldn't be updated; ${SUMMARY_FAILURES[meeting.summaryFailure]}`
         : "The summary couldn't be updated"}
     </SummaryNotice>
   )

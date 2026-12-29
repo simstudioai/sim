@@ -13,6 +13,10 @@ const OrganizationContextValue = createContext<OrganizationSurfaceContext | null
 interface OrganizationProviderProps {
   children: ReactNode
   context: OrganizationSurfaceContext
+  /**
+   * Whether this provider opens the organization's own socket and chat events. Off inside a
+   * workspace, which already has both: the workspace's socket then stays the one below.
+   */
   connect?: boolean
 }
 
@@ -36,30 +40,32 @@ export function OrganizationProvider({
       : undefined,
     connect && context.deployment.chatEnabled
   )
+  const content = context.searchAccess.memberScoped ? (
+    <SourceHistoryProvider organizationId={context.organization.id} userId={session?.user?.id}>
+      {children}
+    </SourceHistoryProvider>
+  ) : (
+    children
+  )
   return (
     <OrganizationContextValue.Provider value={context}>
-      <SocketProvider
-        user={
-          connect && session?.user
-            ? {
-                id: session.user.id,
-                name: session.user.name ?? undefined,
-                email: session.user.email,
-              }
-            : undefined
-        }
-      >
-        {context.searchAccess.memberScoped ? (
-          <SourceHistoryProvider
-            organizationId={context.organization.id}
-            userId={session?.user?.id}
-          >
-            {children}
-          </SourceHistoryProvider>
-        ) : (
-          children
-        )}
-      </SocketProvider>
+      {connect ? (
+        <SocketProvider
+          user={
+            session?.user
+              ? {
+                  id: session.user.id,
+                  name: session.user.name ?? undefined,
+                  email: session.user.email,
+                }
+              : undefined
+          }
+        >
+          {content}
+        </SocketProvider>
+      ) : (
+        content
+      )}
     </OrganizationContextValue.Provider>
   )
 }

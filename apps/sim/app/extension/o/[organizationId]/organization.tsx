@@ -14,6 +14,7 @@ import ExtensionLoading from '@/app/extension/loading'
 import { ExtensionSessionExpired, useExtensionIdentity } from '@/app/extension/providers'
 import { ExtensionUnavailable } from '@/app/extension/unavailable'
 import { OrganizationConversation } from '@/app/o/[organizationId]/components/organization-conversation'
+import { canUseOrganizationChats } from '@/app/o/[organizationId]/home/home-redirect'
 import { serializeOrganizationHome } from '@/app/o/[organizationId]/home/search-params'
 import { OrganizationProvider } from '@/app/o/[organizationId]/providers/organization-provider'
 import { resourceParam, resourceUrlKeys } from '@/app/workspace/[workspaceId]/home/search-params'
@@ -131,11 +132,7 @@ function ExtensionOrganizationChat({
     return (
       <ExtensionUnavailable
         scope='chat'
-        onBackToChat={
-          context.mothershipAvailable && (context.canBuild || context.searchAccess.memberScoped)
-            ? () => selectChat(null)
-            : undefined
-        }
+        onBackToChat={canUseOrganizationChats(context) ? () => selectChat(null) : undefined}
       />
     )
   const onChatIdResolved = (chatId: string) => {

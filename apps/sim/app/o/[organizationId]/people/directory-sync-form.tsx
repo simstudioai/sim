@@ -88,7 +88,7 @@ export function DirectorySyncForm({
         {source === 'entra' && (
           <ChipModalDescription>
             Register an app in your Microsoft Entra tenant and grant admin consent for the Microsoft
-            Graph User.Read.All application permission. Use the client secret value.
+            Graph User.Read.All application permission. Use the client secret value
           </ChipModalDescription>
         )}
         {source === 'okta' && (

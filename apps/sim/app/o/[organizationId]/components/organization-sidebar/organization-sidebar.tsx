@@ -17,7 +17,10 @@ import {
 } from '@/app/o/[organizationId]/components/organization-sidebar/components'
 import { useOrganizationChats } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import { buildOrganizationNavItems } from '@/app/o/[organizationId]/components/organization-sidebar/navigation'
-import { canUseOrganizationHome } from '@/app/o/[organizationId]/home/home-redirect'
+import {
+  canUseOrganizationChats,
+  canUseOrganizationHome,
+} from '@/app/o/[organizationId]/home/home-redirect'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { OrganizationSettingsSidebar } from '@/app/o/[organizationId]/settings/organization-settings-sidebar'
 import { useSidebarChrome } from '@/app/workspace/[workspaceId]/components/workspace-chrome'
@@ -122,7 +125,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
   useEffect(() => {
     void loadOrganizationSearchResults()
   }, [])
-  const canSearchChats = mothershipAvailable && (canBuild || searchAccess.memberScoped)
+  const canSearchChats = canUseOrganizationChats({ mothershipAvailable, canBuild, searchAccess })
   const navItems = buildOrganizationNavItems(organization.id, {
     searchAvailable: searchAccess.memberScoped,
     homeAvailable: canUseOrganizationHome({ mothershipAvailable, canBuild, searchAccess }),
@@ -284,7 +287,7 @@ export const OrganizationSidebar = memo(function OrganizationSidebar({
                       <SidebarNavChip
                         item={item}
                         active={active}
-                        onContextMenu={(e) => handleHrefContextMenu(e, item.href as string)}
+                        onContextMenu={(e) => handleHrefContextMenu(e, item.href)}
                       />
                     </SidebarTooltip>
                   )

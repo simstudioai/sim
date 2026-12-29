@@ -60,6 +60,11 @@ export interface AccountWidgetConnection {
   credentialIds: string[]
   /** The providers of those accounts, for the mark beside the widget's title. */
   providers: CredentialGroupProvider[]
+  /**
+   * Those accounts the viewer may reconnect themself, as Integrations offers: one whose
+   * connection option the organization removed would be refused.
+   */
+  reconnectIds: ReadonlySet<string>
   connected: boolean
 }
 
@@ -89,6 +94,7 @@ export function useAccountWidgetConnections(
     (data.credentialGroup?.options ?? []).map((option) => [option.id, option.provider] as const)
   )
   const entries = memberIntegrationEntries(data, policies.data)
+  const reconnectIds = new Set(entries.flatMap((entry) => entry.reconnectAccountIds))
   const connectionFor = (widgetProviders: readonly CredentialGroupProvider[]) => {
     const providers = widgetProviders.filter((provider) =>
       data.assistantProviders.includes(provider)
@@ -117,6 +123,7 @@ export function useAccountWidgetConnections(
       targets: [...targets.values()],
       credentialIds: owned.map((account) => account.credentialId),
       providers: [...new Set(owned.map((account) => account.provider))],
+      reconnectIds,
       connected: owned.length > 0,
     }
   }
@@ -171,13 +178,14 @@ function ReconnectChip({ account, named }: ReconnectChipProps) {
 
 interface AccountNotesProps {
   accounts: readonly HomeWidgetAccount[]
+  reconnectIds: ReadonlySet<string>
 }
 
 /**
  * One muted line for each account that added nothing to a read that otherwise worked, with
  * Reconnect beside an account whose access lapsed.
  */
-function AccountNotes({ accounts }: AccountNotesProps) {
+function AccountNotes({ accounts, reconnectIds }: AccountNotesProps) {
   const notes = accounts.flatMap((account) => {
     const note = ACCOUNT_NOTES[account.state]
     return note ? [{ account, text: `${account.displayName} ${note}` }] : []
@@ -191,7 +199,9 @@ function AccountNotes({ accounts }: AccountNotesProps) {
           className='flex min-h-7.5 list-none items-center justify-between gap-2'
         >
           <OverflowText label={text} className='text-caption text-[var(--text-muted)]' />
-          {account.state === 'needs_reauth' && <ReconnectChip account={account} named={false} />}
+          {account.state === 'needs_reauth' && reconnectIds.has(account.credentialId) && (
+            <ReconnectChip account={account} named={false} />
+          )}
         </li>
       ))}
     </ul>
@@ -309,7 +319,12 @@ export function AccountWidgetFrame({
   const accounts = read.accounts ?? []
   const ready = state === 'ready'
   const lapsed =
-    state === 'needs_reauth' ? accounts.filter((account) => account.state === 'needs_reauth') : []
+    state === 'needs_reauth'
+      ? accounts.filter(
+          (account) =>
+            account.state === 'needs_reauth' && connection.reconnectIds.has(account.credentialId)
+        )
+      : []
   const menu = (
     <DropdownMenu onOpenChange={ready ? onMenuOpenChange : undefined}>
       <DropdownMenuTrigger asChild>
@@ -341,7 +356,9 @@ export function AccountWidgetFrame({
     empty: `Connect ${appNames(connection.targets) || `your ${noun}`} to see your ${noun} here`,
     unavailable: null,
     not_offered: `Your organization does not allow your ${noun} here`,
-    needs_reauth: `Reconnect your ${noun} to keep it up to date here`,
+    needs_reauth: lapsed.length
+      ? `Reconnect your ${noun} to keep it up to date here`
+      : `Ask an organization admin to turn your ${noun} back on`,
     ready: emptyLabel,
   }[state]
   const Mark =
@@ -369,7 +386,7 @@ export function AccountWidgetFrame({
           />
         )}
       </Widget>
-      {ready && <AccountNotes accounts={accounts} />}
+      {ready && <AccountNotes accounts={accounts} reconnectIds={connection.reconnectIds} />}
     </div>
   )
 }

@@ -14,7 +14,6 @@ import {
   memberIntegrationEntries,
 } from '@/lib/credential-groups/member-integrations'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { IntegrationDetail } from '@/app/o/[organizationId]/integrations/integration-detail'
 import {
   connectionsSearchParsers,
@@ -37,7 +36,6 @@ import { BrandIcon } from '@/blocks/brand-icon'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
 import { useOrganizationSecretSource } from '@/hooks/queries/organization-secrets'
 import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
-import { useDebounce } from '@/hooks/use-debounce'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
 
 interface LiveMemberIntegrationsProps {
@@ -91,7 +89,6 @@ export function LiveMemberIntegrations({
   const setSearch = useDebouncedSearchSetter((value, options) =>
     setFilters({ search: value }, options)
   )
-  const filterSearch = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS)
   const clearFilters = () => void setFilters({ search: '', category: null })
   const inventory = useOrganizationAccounts(organizationId)
   const policies = useSearchIntegrations(organizationId)
@@ -154,7 +151,7 @@ export function LiveMemberIntegrations({
       </DetailsPage>
     )
   }
-  const query = filterSearch.toLowerCase()
+  const query = search.trim().toLowerCase()
   const categoryOptions = integrationCategoryOptions(entries.map((entry) => entry.category))
   /** A category no app here files under, or a stale link to one, falls back to All. */
   const selectedCategory = categoryOptions.includes(category) ? category : ALL_CATEGORY
@@ -237,6 +234,7 @@ export function LiveMemberIntegrations({
         {intro}
         {errors}
         {status}
+        {!status && !loaded && <LoadingStatus>Loading integrations…</LoadingStatus>}
         {loaded && (
           <>
             {(connected.length > 0 || (secretsRow && secretsConnected)) && (

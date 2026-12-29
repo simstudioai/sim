@@ -79,10 +79,10 @@ export function useResourcePanelController({
   const readsUrl = ownsUrl && !handOffPending
   const activeResourceParam = readsUrl ? urlResourceParam : localResourceParam
   const activeResourceParamRef = useRef(activeResourceParam)
-  const ownsUrlRef = useRef(readsUrl)
+  const readsUrlRef = useRef(readsUrl)
   useLayoutEffect(() => {
     activeResourceParamRef.current = activeResourceParam
-    ownsUrlRef.current = readsUrl
+    readsUrlRef.current = readsUrl
   })
   useEffect(() => {
     if (!handOffPending) return
@@ -103,7 +103,7 @@ export function useResourcePanelController({
     (action) => {
       const nextResourceId = resolveResourceSelectionUpdate(activeResourceParamRef.current, action)
       activeResourceParamRef.current = nextResourceId
-      if (!ownsUrlRef.current) {
+      if (!readsUrlRef.current) {
         setLocalResourceParam(nextResourceId)
         return
       }
@@ -181,7 +181,7 @@ export function useResourcePanelController({
           return next
         })
       }
-      if (presentation.activateResource && options?.tableViewId && ownsUrlRef.current) {
+      if (presentation.activateResource && options?.tableViewId && readsUrlRef.current) {
         /** A live view request replaces the host URL's previous table selection. */
         void setTableParams({ view: options.tableViewId, sort: null, dir: null })
       }

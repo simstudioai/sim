@@ -3,10 +3,8 @@
 import type { ReactNode, Ref } from 'react'
 import { Button, cn, TabStripAction } from '@sim/emcn'
 import { Expand, PanelLeft, Shrink } from '@sim/emcn/icons'
-import {
-  RESOURCE_HEADER_CLASSES,
-  RESOURCE_TAB_ICON_CLASS,
-} from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
+import { RESOURCE_HEADER_CLASSES } from '@/components/home/resource-header'
+import { RESOURCE_TAB_ICON_CLASS } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-tabs/resource-tab-controls'
 
 interface ChatPanelLayoutProps {
   /** The whole chat area, conversation and panel together. */

@@ -20,6 +20,7 @@ import { toastError } from '@/lib/api/client/error-toast'
 import { isRefusedReadError, readableData } from '@/lib/api/client/errors'
 import type { ViewedSearchSource } from '@/lib/api/contracts/knowledge/search-history'
 import { organizationChatHref } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
+import { canUseOrganizationChats } from '@/app/o/[organizationId]/home/home-redirect'
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
   SourceIcon,
@@ -135,9 +136,9 @@ export function HomeRecents({ workspaceId, onOpenChat }: HomeRecentsProps) {
   const history = useSearchHistory(searchOrganizationId, userId)
   const remove = useRemoveSearchHistorySources(searchOrganizationId, userId)
   const workspaceChats = useMothershipChats(workspaceId, { enabled: Boolean(workspaceId) })
-  // Organization chats need the Agent; a Search-only member still sees the documents they opened.
+  // A member without organization chats still sees the Search documents they opened.
   const chatsEnabled =
-    Boolean(workspaceId) || Boolean(organizationId && organization?.mothershipAvailable)
+    Boolean(workspaceId) || Boolean(organization && canUseOrganizationChats(organization))
   const organizationChats = useOrganizationMothershipChats(organizationId ?? '', 'active', {
     enabled: !workspaceId && chatsEnabled,
   })
