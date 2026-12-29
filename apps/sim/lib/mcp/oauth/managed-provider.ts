@@ -1,4 +1,7 @@
-import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
+import type {
+  OAuthClientProvider,
+  OAuthDiscoveryState,
+} from '@modelcontextprotocol/sdk/client/auth.js'
 import type {
   OAuthClientInformationMixed,
   OAuthClientMetadata,
@@ -17,6 +20,7 @@ import {
   withPinnedIssuer,
 } from '@/lib/mcp/oauth/provider'
 import { getMcpOauthRedirectUrl } from '@/lib/mcp/oauth/redirect-url'
+import { type McpAuthorizationResponse, McpSignInBinding } from '@/lib/mcp/oauth/sign-in-binding'
 import { clearClient, type McpOauthRow, saveClientInformation } from '@/lib/mcp/oauth/storage'
 
 interface ManagedMcpOauthProviderInit {
@@ -38,6 +42,7 @@ export class ManagedMcpOauthProvider implements PinnableOauthProvider {
   private currentTokens?: OAuthTokens
   private currentState?: string
   private currentCodeVerifier?: string
+  private readonly signIn: McpSignInBinding
   readonly isOriginPinned: boolean
   /** Defined only for a pinned registration, so every other client keeps the SDK's own handling. */
   addClientAuthentication?: OAuthClientProvider['addClientAuthentication']
@@ -56,6 +61,7 @@ export class ManagedMcpOauthProvider implements PinnableOauthProvider {
     this.currentTokens = tokens
     this.currentCodeVerifier = codeVerifier
     this.onSaveTokens = onSaveTokens
+    this.signIn = new McpSignInBinding(serverUrl)
     this.isOriginPinned = preregistered?.authorizationOrigin !== undefined
     this.addClientAuthentication = pinnedClientAuthentication(preregistered)
   }
@@ -90,8 +96,17 @@ export class ManagedMcpOauthProvider implements PinnableOauthProvider {
     }
   }
 
+  saveDiscoveryState(discovery: OAuthDiscoveryState): void {
+    this.signIn.discovered(discovery)
+  }
+
+  /** Must be called before exchanging the code this response carries. */
+  expectAuthorizationResponse(response: McpAuthorizationResponse): void {
+    this.signIn.expectResponse(response)
+  }
+
   async state(): Promise<string> {
-    this.currentState = `mcp_cg_${generateId()}`
+    this.currentState = this.signIn.bind(`mcp_cg_${generateId()}`)
     return this.currentState
   }
 
@@ -117,14 +132,16 @@ export class ManagedMcpOauthProvider implements PinnableOauthProvider {
   }
 
   tokens(): OAuthTokens | undefined {
-    return withPinnedIssuer(this.currentTokens, this.preregistered)
+    return withPinnedIssuer(this.signIn.usable(this.currentTokens), this.preregistered)
   }
 
   async saveTokens(tokens: OAuthTokens): Promise<void> {
     // A token response may leave `scope` out to mean what was asked for, or on a refresh what
     // was held. A pinned registration's grant is read for its scopes, so the record is kept.
     const scope = this.currentTokens?.scope ?? this.preregistered?.scope
-    const saved = this.isOriginPinned && !tokens.scope && scope ? { ...tokens, scope } : tokens
+    const saved = this.signIn.stamp(
+      this.isOriginPinned && !tokens.scope && scope ? { ...tokens, scope } : tokens
+    )
     await this.onSaveTokens(saved)
     this.currentTokens = saved
   }

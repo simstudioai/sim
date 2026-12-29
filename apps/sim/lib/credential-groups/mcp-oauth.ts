@@ -27,6 +27,7 @@ import {
   getOrCreateOauthRow,
   loadPreregisteredClient,
   mcpAuthGuarded,
+  type McpAuthorizationResponse,
   McpOauthRedirectRequired,
   withMcpOauthRefreshLock,
 } from '@/lib/mcp/oauth'
@@ -145,7 +146,7 @@ export async function identifyStoredManagedMcpConnections({
 export async function completeCredentialGroupMcpOAuth(
   context: CredentialGroupMcpOAuthContext,
   codeVerifier: string,
-  authorizationCode: string,
+  authorizationResponse: McpAuthorizationResponse,
   invitationToken: string,
   expectedConfigurationFingerprint?: string,
   connectionIntent?: CredentialGroupConnectionIntent
@@ -175,7 +176,7 @@ export async function completeCredentialGroupMcpOAuth(
   })
   const result = await mcpAuthGuarded(provider, {
     serverUrl: context.server.url,
-    authorizationCode,
+    authorizationResponse,
   })
   if (result !== 'AUTHORIZED' || !grantedTokens) {
     throw new Error('Managed MCP OAuth token exchange did not return usable tokens')

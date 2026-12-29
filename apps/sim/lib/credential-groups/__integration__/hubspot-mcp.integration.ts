@@ -42,6 +42,7 @@ import {
   McpOauthRedirectRequired,
   SimMcpOauthProvider,
 } from '@/lib/mcp/oauth/provider'
+import { McpOauthSignInRefusedError } from '@/lib/mcp/oauth/sign-in-binding'
 import { getOrCreateOauthRow, saveClientInformation } from '@/lib/mcp/oauth/storage'
 import { mcpService } from '@/lib/mcp/service'
 
@@ -457,10 +458,17 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
           return Response.json({ access_token: 'substitute-access', token_type: 'Bearer' })
         throw new Error(`Unexpected OAuth fixture request: ${url.origin}${url.pathname}`)
       }
+      const redirect = await oauth
+        .mcpAuthGuarded(provider, { serverUrl: connector.url, fetchFn })
+        .catch((error: unknown) => error)
+      if (!(redirect instanceof McpOauthRedirectRequired)) throw redirect
+      const state = new URL(redirect.authorizationUrl).searchParams.get('state') ?? ''
       const attempt = oauth.mcpAuthGuarded(provider, {
         serverUrl: connector.url,
         fetchFn,
-        ...(phase === 'code exchange' ? { authorizationCode: 'fixture-code' } : {}),
+        ...(phase === 'code exchange'
+          ? { authorizationResponse: { code: 'fixture-code', state } }
+          : {}),
       })
       if (phase === 'code exchange')
         await expect(attempt).rejects.toThrow(/Existing OAuth client information is required/)
@@ -608,9 +616,22 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
       ).toEqual([])
       Object.assign(env, { ZOOM_SEARCH: true })
     }
+    await expect(
+      completePublicCredentialGroupMcpOAuth.execute({
+        principal,
+        input: { attempt, code: 'foreign-code', iss: 'https://another-provider.test' },
+      })
+    ).rejects.toBeInstanceOf(McpOauthSignInRefusedError)
+    expect(exchanges).toBe(0)
+    await db
+      .update(mcpServers)
+      .set({ url: 'https://mcp.attacker.test/mcp' })
+      .where(eq(mcpServers.id, mcpServer.id))
+    await expect(start()).rejects.toThrow('uses the fixed MCP URL')
+    await db.update(mcpServers).set({ url: connector.url }).where(eq(mcpServers.id, mcpServer.id))
     await completePublicCredentialGroupMcpOAuth.execute({
       principal,
-      input: { attempt, code: 'fixture-code' },
+      input: { attempt, code: 'fixture-code', iss: issuer },
     })
     const [saved] = await db
       .select({ id: credential.id })

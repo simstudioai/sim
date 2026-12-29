@@ -140,7 +140,7 @@ describe('MCP OAuth callback route', () => {
 
   it('performs the token exchange through the SSRF-guarded mcpAuthGuarded wrapper', async () => {
     const request = new NextRequest(
-      'http://localhost:3000/api/mcp/oauth/callback?state=state-1&code=auth-code-1'
+      'http://localhost:3000/api/mcp/oauth/callback?state=state-1&code=auth-code-1&iss=https%3A%2F%2Fas.example'
     )
 
     await GET(request)
@@ -152,7 +152,7 @@ describe('MCP OAuth callback route', () => {
       expect.anything(),
       expect.objectContaining({
         serverUrl: 'https://mcp.example.com/mcp',
-        authorizationCode: 'auth-code-1',
+        authorizationResponse: { code: 'auth-code-1', state: 'state-1', iss: 'https://as.example' },
       })
     )
   })

@@ -463,7 +463,7 @@ export const startMcpOauthContract = defineRouteContract({
 
 /**
  * Provider can return any subset depending on the outcome:
- * - success: `state` + `code`
+ * - success: `state` + `code` + `iss` from servers that say who issued the code (RFC 9207)
  * - provider error: `error` + optional `error_description` + optional `state`
  * - malformed callback: nothing
  * All fields are optional so the route can render an HTML error page itself.
@@ -471,6 +471,7 @@ export const startMcpOauthContract = defineRouteContract({
 const mcpOauthCallbackQuerySchema = z.object({
   state: z.string().optional(),
   code: z.string().optional(),
+  iss: z.string().optional(),
   error: z.string().optional(),
   error_description: z.string().optional(),
 })
