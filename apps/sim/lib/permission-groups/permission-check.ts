@@ -12,6 +12,7 @@ import { findDatabaseQueryError } from '@/lib/core/errors/database-query-error'
 import { isRetryableInfrastructureError } from '@/lib/core/errors/retryable-infrastructure'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import type { DbOrTx } from '@/lib/db/types'
+import { type AccessItem, isWithheldFromRequests } from '@/lib/permission-groups/access-items'
 import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
 import {
   CAPABILITY_RULES,
@@ -19,6 +20,7 @@ import {
   type StaticCapabilityRule,
 } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
+import type { BooleanPermissionGroupConfigKey } from '@/lib/permission-groups/features'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import {
   governedSubjectHoldsGrants,
@@ -291,10 +293,44 @@ function isModelDenied(config: PermissionGroupConfig, model: string): boolean {
   return config.deniedModels.some((denied) => denied.toLowerCase() === normalized)
 }
 
-/** Identifies the caller in a log line; never used for a decision. */
+/** Who a check is about, for its log line and the wording of its refusal; never for the decision. */
 interface PermissionSubject {
   userId: string | undefined
   workspaceId: string | undefined
+  /** A workspace call no person is acting in, so only the workspace's own grants count. */
+  automated: boolean
+}
+
+/**
+ * Adds to `error`, when no person is acting, that the workspace needs the grant: whoever reads it
+ * may hold the item themselves. Left out for an item the group withholds, which no grant can give.
+ */
+function refusal(
+  error: UserFailure,
+  item: AccessItem,
+  config: PermissionGroupConfig,
+  subject: PermissionSubject
+): UserFailure {
+  if (subject.automated && !isWithheldFromRequests(item, config))
+    error.message += `. Automated runs don't use personal grants. Ask an admin to grant this to the workspace.`
+  return error
+}
+
+/** The subject of a run's check. Without a run nothing says who is acting, so it is not automated. */
+function runSubject(
+  actorUserId: string | undefined,
+  workspaceId: string | undefined,
+  ctx: ExecutionContext | undefined
+): PermissionSubject {
+  const userId = governedSubjectUserId(actorUserId, ctx)
+  return {
+    userId,
+    workspaceId,
+    automated:
+      ctx !== undefined &&
+      workspaceId !== undefined &&
+      !(userId && governedSubjectHoldsGrants(userId, ctx, false)),
+  }
 }
 
 /**
@@ -319,13 +355,18 @@ function assertModelAllowed(
 
     if (!config.allowedModelProviders.includes(providerId)) {
       logger.warn('Model provider blocked by permission group', { ...subject, model, providerId })
-      throw new ProviderNotAllowedError(providerId, model)
+      throw refusal(
+        new ProviderNotAllowedError(providerId, model),
+        { kind: 'provider', id: providerId },
+        config,
+        subject
+      )
     }
   }
 
   if (isModelDenied(config, model)) {
     logger.warn('Model blocked by permission group', { ...subject, model })
-    throw new ModelNotAllowedError(model)
+    throw refusal(new ModelNotAllowedError(model), { kind: 'model', id: model }, config, subject)
   }
 
   /**
@@ -338,7 +379,12 @@ function assertModelAllowed(
       model: runsOn,
       retiredModel: model,
     })
-    throw new ModelNotAllowedError(runsOn, model)
+    throw refusal(
+      new ModelNotAllowedError(runsOn, model),
+      { kind: 'model', id: runsOn },
+      config,
+      subject
+    )
   }
 }
 
@@ -367,9 +413,13 @@ function assertBlockTypeAllowed(
       : 'Integration blocked by permission group',
     { ...subject, blockType }
   )
-  throw new IntegrationNotAllowedError(
-    blockType,
-    blockedByEnv ? 'blocked by server ALLOWED_INTEGRATIONS policy' : undefined
+  if (blockedByEnv)
+    throw new IntegrationNotAllowedError(blockType, 'blocked by server ALLOWED_INTEGRATIONS policy')
+  throw refusal(
+    new IntegrationNotAllowedError(blockType),
+    { kind: 'integration', id: blockType },
+    config,
+    subject
   )
 }
 
@@ -433,12 +483,7 @@ export async function validateModelProvider(
     return
   }
 
-  assertModelAllowed(
-    config,
-    model,
-    { userId: governedSubjectUserId(userId, ctx), workspaceId },
-    runsOn
-  )
+  assertModelAllowed(config, model, runSubject(userId, workspaceId, ctx), runsOn)
 }
 
 export async function validateBlockType(
@@ -460,10 +505,7 @@ export async function validateBlockType(
     return
   }
 
-  assertBlockTypeAllowed(config, blockType, {
-    userId: governedSubjectUserId(userId, ctx),
-    workspaceId,
-  })
+  assertBlockTypeAllowed(config, blockType, runSubject(userId, workspaceId, ctx))
 }
 
 const INVITATIONS_RULE = CAPABILITY_RULES['invitations.send']
@@ -577,22 +619,30 @@ type ToolKind = 'mcp' | 'custom' | 'skill'
 const TOOL_KIND_GATES = {
   mcp: {
     rule: CAPABILITY_RULES['mcp_tools.use'],
+    configKey: 'disableMcpTools',
     error: McpToolsNotAllowedError,
     blocked: 'MCP tools blocked by permission group',
   },
   custom: {
     rule: CAPABILITY_RULES['custom_tools.use'],
+    configKey: 'disableCustomTools',
     error: CustomToolsNotAllowedError,
     blocked: 'Custom tools blocked by permission group',
   },
   skill: {
     rule: CAPABILITY_RULES['skills.use'],
+    configKey: 'disableSkills',
     error: SkillsNotAllowedError,
     blocked: 'Skills blocked by permission group',
   },
 } as const satisfies Record<
   ToolKind,
-  { rule: StaticCapabilityRule; error: new () => Error; blocked: string }
+  {
+    rule: StaticCapabilityRule
+    configKey: BooleanPermissionGroupConfigKey
+    error: new () => UserFailure
+    blocked: string
+  }
 >
 
 /**
@@ -691,7 +741,10 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
         )
       : mergeEnvAllowlist(null)
 
-  const subject = { userId, workspaceId }
+  /** A caller with no run says whether a person is acting, so `grants: false` is automated too. */
+  const subject = ctx
+    ? runSubject(req.userId, workspaceId, ctx)
+    : { userId, workspaceId, automated: workspaceId !== undefined && !grants }
 
   if (model && config) {
     assertModelAllowed(config, model, subject)
@@ -699,7 +752,12 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
 
   if (modelVendor && config?.deniedModelVendors.includes(modelVendor)) {
     logger.warn('Model vendor blocked by permission group', { ...subject, modelVendor })
-    throw new ModelVendorNotAllowedError(modelVendor)
+    throw refusal(
+      new ModelVendorNotAllowedError(modelVendor),
+      { kind: 'provider', id: modelVendor },
+      config,
+      subject
+    )
   }
 
   if (blockType && !blockTypeExempt && config) {
@@ -710,16 +768,21 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
     assertToolOwnersAllowed(config, toolOwnerBlockTypes, subject)
   }
 
-  if (toolId && !createToolAccessGate(config?.deniedTools)(toolId)) {
-    logger.warn('Tool blocked by permission group', { userId, workspaceId, toolId })
-    throw new ToolNotAllowedError(toolId)
+  if (toolId && config && !createToolAccessGate(config.deniedTools)(toolId)) {
+    logger.warn('Tool blocked by permission group', { ...subject, toolId })
+    throw refusal(new ToolNotAllowedError(toolId), { kind: 'tool', id: toolId }, config, subject)
   }
 
   if (toolKind && config) {
     const gate = TOOL_KIND_GATES[toolKind]
     if (gate.rule.deniedBy(config)) {
-      logger.warn(gate.blocked, { userId, workspaceId })
-      throw new gate.error()
+      logger.warn(gate.blocked, subject)
+      throw refusal(
+        new gate.error(),
+        { kind: 'feature', configKey: gate.configKey },
+        config,
+        subject
+      )
     }
   }
 }

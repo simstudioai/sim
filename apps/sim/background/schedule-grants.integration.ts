@@ -43,6 +43,7 @@ const billedId = generateId()
 const workflowIds: string[] = []
 
 const SCHEDULE = 'integration:schedule'
+const GROUP_CONFIG = { allowedIntegrations: ['response'] }
 const CRON = '0 0 * * *'
 const DEPLOYED_STATE = {
   blocks: {
@@ -148,7 +149,9 @@ async function fireDueSchedule() {
 const REFUSED = {
   trigger: 'schedule',
   status: 'failed',
-  error: expect.stringContaining('Integration "schedule" is not allowed'),
+  error: expect.stringMatching(
+    /Integration "schedule" is not allowed.*\. Automated runs don't use personal grants\. Ask an admin to grant this to the workspace\.$/
+  ),
 }
 
 beforeAll(async () => {
@@ -188,7 +191,7 @@ beforeAll(async () => {
     name: 'Basic',
     createdBy: billedId,
     isDefault: true,
-    config: { allowedIntegrations: ['response'] },
+    config: GROUP_CONFIG,
   })
 })
 
@@ -235,6 +238,26 @@ describe('a due schedule whose group withholds the Schedule trigger', () => {
     await db.insert(accessGrantMember).values({ id: generateId(), grantId, userId: billedId })
 
     expect(await fireDueSchedule()).toMatchObject(REFUSED)
+  })
+
+  it('is not told to ask for a grant when the group withholds Schedule from requests', async () => {
+    const setConfig = (config: Record<string, unknown>) =>
+      db
+        .update(permissionGroup)
+        .set({ config })
+        .where(eq(permissionGroup.organizationId, organizationId))
+    await setConfig({ ...GROUP_CONFIG, deniedAccessRequests: [SCHEDULE] })
+    try {
+      const run = await fireDueSchedule()
+      expect(run).toMatchObject({
+        status: 'failed',
+        error: expect.stringMatching(
+          /Integration "schedule" is not allowed based on your permission group settings$/
+        ),
+      })
+    } finally {
+      await setConfig(GROUP_CONFIG)
+    }
   })
 
   it('completes with a workspace grant', async () => {

@@ -40,7 +40,10 @@ function runDeclaring(capabilityGovernedUserId?: string | null): ExecutionContex
 
 describe('the subject a run’s permission gate is decided about', () => {
   beforeEach(() => {
-    mocks.getUserPermissionConfig.mockResolvedValue({ deniedTools: ['exa_search'] })
+    mocks.getUserPermissionConfig.mockResolvedValue({
+      deniedTools: ['exa_search'],
+      deniedAccessRequests: [],
+    })
   })
 
   /**

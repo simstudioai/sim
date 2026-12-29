@@ -330,8 +330,9 @@ describe('a run gate subject', () => {
     await expect(
       assertMcpIn(await cellRunAfterWriteBy(editorRun(granteeId)))
     ).resolves.toBeUndefined()
+    /** The whole message: a person's own run is not told that automated runs ignore grants. */
     await expect(assertMcpIn(await cellRunAfterWriteBy(editorRun(bystanderId)))).rejects.toThrow(
-      MCP_REFUSAL
+      new RegExp(`^${MCP_REFUSAL} based on your permission group settings$`)
     )
   })
 
@@ -341,7 +342,9 @@ describe('a run gate subject', () => {
     const cellRun = await cellRunAfterWriteBy(scheduleRun())
 
     expect(cellRun.metadata.capabilityGovernedUserId).toBe(billedId)
-    await expect(assertMcpIn(cellRun)).rejects.toThrow(MCP_REFUSAL)
+    await expect(assertMcpIn(cellRun)).rejects.toThrow(
+      new RegExp(`^${MCP_REFUSAL}.*Ask an admin to grant this to the workspace\\.$`)
+    )
   })
 
   it('counts the person’s grants for an MCP call in a cell run their own edit started', async () => {
