@@ -3,7 +3,7 @@ import type { workflow as workflowTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId, isValidUuid } from '@sim/utils/id'
-import type { BlockState } from '@sim/workflow-types/workflow'
+import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
 import type { V2WorkflowRunNotice } from '@/lib/api/contracts/v2/workflows'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
@@ -568,6 +568,7 @@ export async function executeWorkflowService(
     const processedInput = input
     let workflowVariables: Record<string, unknown> = {}
     let workflowBlocks: Record<string, unknown> = {}
+    let workflowEdges: WorkflowState['edges'] = []
     try {
       const workflowData = useDraftState
         ? (draftState ?? (await loadWorkflowFromNormalizedTables(workflowId)))
@@ -591,6 +592,7 @@ export async function executeWorkflowService(
 
       if (workflowData) {
         workflowBlocks = workflowData.blocks
+        workflowEdges = workflowData.edges
         workflowVariables =
           ('variables' in workflowData
             ? (workflowData.variables as Record<string, unknown> | undefined)
@@ -630,7 +632,11 @@ export async function executeWorkflowService(
      */
     let resolvedSelectedOutputs: string[] | undefined
     try {
-      resolvedSelectedOutputs = await resolveOutputIds(selectedOutputs, workflowBlocks)
+      resolvedSelectedOutputs = await resolveOutputIds(
+        selectedOutputs,
+        workflowBlocks,
+        isPublicApiAccess ? { edges: workflowEdges } : undefined
+      )
     } catch (error) {
       await releaseExecutionSlot(executionId)
       return failure({
@@ -1084,11 +1090,13 @@ export async function executeWorkflowService(
  */
 async function resolveOutputIds(
   selectedOutputs: string[] | undefined,
-  blocks: Record<string, unknown>
+  blocks: Record<string, unknown>,
+  publicAccess?: { edges: WorkflowState['edges'] }
 ): Promise<string[] | undefined> {
   return resolveOutputSelectors({
     selectedOutputs,
     currentBlocks: blocks as Record<string, BlockState>,
+    publicAccess,
   })
 }
 
