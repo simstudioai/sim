@@ -7,7 +7,7 @@ import { createLogger } from '@sim/logger'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { omit } from '@sim/utils/object'
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, ne, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { authorizeOrganizationAttempt } from '@/lib/core/application/attempt-authorization'
@@ -286,12 +286,18 @@ export const updateDataDrain = defineDrainUseCase({
     if (body.scheduleCadence !== undefined) updates.scheduleCadence = body.scheduleCadence
     if (body.enabled !== undefined) updates.enabled = body.enabled
     const destination = getDestination(drain.destinationType)
-    const keepsCredentials =
-      body.destinationConfig !== undefined && body.destinationCredentials === undefined
+    const changesConfig = body.destinationConfig !== undefined
+    const changesCredentials = body.destinationCredentials !== undefined
+    /** An update of only the address or only the credentials applies to the other half as read. */
+    let unchangedHalf: SQL | undefined
+    if (changesConfig && !changesCredentials)
+      unchangedHalf = eq(dataDrains.destinationCredentials, drain.destinationCredentials)
+    if (changesCredentials && !changesConfig)
+      unchangedHalf = eq(dataDrains.destinationConfig, drain.destinationConfig)
     if (body.destinationConfig !== undefined) {
       const config = destination.configSchema.parse(body.destinationConfig)
       if (
-        keepsCredentials &&
+        !changesCredentials &&
         destination.credentialDestination(config) !==
           destination.credentialDestination(drain.destinationConfig)
       )
@@ -314,10 +320,7 @@ export const updateDataDrain = defineDrainUseCase({
           and(
             eq(dataDrains.id, input.drainId),
             eq(dataDrains.organizationId, input.organizationId),
-            // Credentials saved since the drain was read may belong to a different destination.
-            keepsCredentials
-              ? eq(dataDrains.destinationCredentials, drain.destinationCredentials)
-              : undefined
+            unchangedHalf
           )
         )
         .returning()
@@ -326,7 +329,7 @@ export const updateDataDrain = defineDrainUseCase({
       throw error
     }
     if (!updated) {
-      if (keepsCredentials)
+      if (unchangedHalf)
         throw new OrchestrationError(
           'conflict',
           'This data drain changed while it was being saved. Try again.'

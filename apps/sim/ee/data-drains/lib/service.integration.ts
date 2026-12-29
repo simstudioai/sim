@@ -349,7 +349,11 @@ describe('data drain durable delivery', () => {
       credentials: { accessKeyId: 'AKIAFIXTURE', secretAccessKey: 'saved-secret' },
     }
 
-    async function save({ type, config, credentials }: typeof splunk | typeof webhook | typeof s3) {
+    async function save({
+      type,
+      config,
+      credentials,
+    }: typeof splunk | typeof elsewhere | typeof webhook | typeof s3) {
       const saved = {
         destinationType: type,
         destinationConfig: config,
@@ -403,6 +407,16 @@ describe('data drain durable delivery', () => {
       expect(await drainRow()).toMatchObject({ destinationConfig, destinationCredentials })
     })
 
+    it('rotates the credentials without the address', async () => {
+      const { destinationConfig } = await save(splunk)
+      await update({ destinationCredentials: { token: 'rotated-token' } })
+      const row = await drainRow()
+      expect(row.destinationConfig).toEqual(destinationConfig)
+      expect(await decryptCredentials(row.destinationCredentials)).toEqual({
+        token: 'rotated-token',
+      })
+    })
+
     it('moves the drain when the credentials come with the new address', async () => {
       await save(splunk)
       const destinationConfig = { url: 'https://splunk.new.example:8088' }
@@ -412,20 +426,37 @@ describe('data drain durable delivery', () => {
       expect(await decryptCredentials(row.destinationCredentials)).toEqual({ token: 'new-token' })
     })
 
-    it('does not pair credentials saved during the update with the address it read', async () => {
-      const elsewhere = { url: 'https://collector.other.example' }
-      await save({ ...splunk, config: { ...elsewhere, index: 'main' } })
+    const elsewhere = {
+      ...splunk,
+      config: { url: 'https://collector.other.example' },
+      credentials: { token: 'other-token' },
+    }
+    it.each([
+      {
+        half: 'a new address with credentials saved meanwhile',
+        before: elsewhere,
+        meanwhile: splunk,
+        body: { destinationConfig: { ...elsewhere.config, index: 'main' } },
+      },
+      {
+        half: 'new credentials with an address saved meanwhile',
+        before: splunk,
+        meanwhile: elsewhere,
+        body: { destinationCredentials: { token: 'rotated-token' } },
+      },
+    ])('refuses to pair $half', async ({ before, meanwhile, body }) => {
+      await save(before)
       let racing: Promise<unknown> | undefined
       await db.transaction(async (tx) => {
         await tx
           .update(dataDrains)
           .set({
-            destinationConfig: splunk.config,
-            destinationCredentials: await encryptCredentials(splunk.credentials),
+            destinationConfig: meanwhile.config,
+            destinationCredentials: await encryptCredentials(meanwhile.credentials),
           })
           .where(eq(dataDrains.id, drainId))
         await runOutsideTransactionContext(async () => {
-          racing = update({ destinationConfig: elsewhere }).catch((error: unknown) => error)
+          racing = update(body).catch((error: unknown) => error)
           await vi.waitFor(
             async () => {
               const [{ waiting }] = await db.execute<{ waiting: number }>(
@@ -438,7 +469,9 @@ describe('data drain durable delivery', () => {
         })
       })
       expect(await racing).toMatchObject({ code: 'conflict' })
-      expect((await drainRow()).destinationConfig).toEqual(splunk.config)
+      const row = await drainRow()
+      expect(row.destinationConfig).toEqual(meanwhile.config)
+      expect(await decryptCredentials(row.destinationCredentials)).toEqual(meanwhile.credentials)
     })
   })
 
