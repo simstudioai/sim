@@ -184,8 +184,10 @@ describe('fork and sync honor the custom tools capability', () => {
   })
 
   it('refuses when only one side of the copy withholds them', async () => {
+    const childId = await createChild(sourceWorkspaceId)
     await addGroup(true)
     await addGroup(false, [sourceWorkspaceId])
+    await expect(push(childId, [toolId])).rejects.toMatchObject(refused)
     await expect(fork([toolId])).rejects.toMatchObject(refused)
     await expect(
       previewWorkspaceFork.execute({
@@ -196,6 +198,7 @@ describe('fork and sync honor the custom tools capability', () => {
 
     await db.delete(permissionGroup).where(eq(permissionGroup.organizationId, organizationId))
     await addGroup(true, [sourceWorkspaceId])
+    await expect(push(childId, [toolId])).rejects.toMatchObject(refused)
     await expect(fork([toolId])).rejects.toMatchObject(refused)
   })
 

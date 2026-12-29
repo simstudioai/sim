@@ -62,6 +62,6 @@ export async function assertCustomToolCopyAllowed(params: CustomToolCopyParams):
   throw new PermissionGroupCapabilityError(
     'custom_tools.use',
     CAPABILITY_RULES['custom_tools.use'].detailCode,
-    `${capabilityRefusal('custom_tools.use')}, so these custom tools cannot be copied: ${listed.join(', ')}. Leave them out, or ask an organization admin for access.`
+    `${capabilityRefusal('custom_tools.use')}, so these custom tools cannot be copied: ${listed.join(', ')}. Leave them out, map them to existing tools if this is a sync, or ask an organization admin for access.`
   )
 }
