@@ -1,3 +1,4 @@
+import { expectLinearGrowth } from '@sim/testing/helpers/scaling'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { knowledgeDocumentsUtilsMock } from '@sim/testing/mocks/knowledge-documents-utils.mock'
 import { knowledgeSecureFetchMock } from '@sim/testing/mocks/knowledge-secure-fetch.mock'
@@ -11,6 +12,7 @@ import {
   assertMicrosoftGraphNextLink,
   BoundedLines,
   ConnectorListingScopeUnavailableError,
+  containsAnyTag,
   decodeMicrosoftGraphTraversalCursor,
   extractConnectorText,
   hasIndexablePayload,
@@ -182,6 +184,23 @@ describe('takeIndexableWithinCap', () => {
     expect(res.documents.map((i) => i.id)).toEqual([1])
     expect(res.indexableCount).toBe(1)
     expect(res.capReached).toBe(true)
+  })
+})
+
+describe('unclosed tags', () => {
+  it.each([
+    ['htmlToPlainText', htmlToPlainText, '<'],
+    ['looksLikeHtml', looksLikeHtml, '<p '],
+    ['containsAnyTag', containsAnyTag, '<a'],
+  ])('%s reads a run of them in linear time', (_name, read, unit) => {
+    expectLinearGrowth((n) => {
+      const text = unit.repeat(n)
+      return () => read(text)
+    }, 1000)
+  })
+
+  it('keeps the text after the last closed tag', () => {
+    expect(htmlToPlainText('<p>a</p> b < c')).toBe('a b < c')
   })
 })
 
