@@ -23,9 +23,9 @@ const logger = createLogger('OperationsHandlers')
 
 /**
  * Relays a persisted operation to the room. When persistence kept stored state over the payload
- * (a lock, a name conflict, or the workflow block cap), every client, the sender
- * included, is told to reload the stored graph instead of applying a payload that no longer
- * describes what was saved.
+ * (a lock, a name conflict, a block placed inside itself, or the workflow block cap), every client,
+ * the sender included, is told to reload the stored graph instead of applying a payload that no
+ * longer describes what was saved.
  */
 function relayPersistedOperation(
   socket: AuthenticatedSocket,
@@ -465,38 +465,6 @@ export function setupOperationsHandlers(socket: AuthenticatedSocket, roomManager
       if (
         target === OPERATION_TARGETS.BLOCKS &&
         operation === BLOCKS_OPERATIONS.BATCH_TOGGLE_HANDLES
-      ) {
-        await persistWorkflowOperation(workflowId, {
-          operation,
-          target,
-          payload,
-          timestamp: operationTimestamp,
-          userId: session.userId,
-        })
-
-        await roomManager.updateRoomLastModified(wf(workflowId))
-
-        socket.to(workflowId).emit('workflow-operation', {
-          operation,
-          target,
-          payload,
-          timestamp: operationTimestamp,
-          senderId: socket.id,
-          userId: session.userId,
-          userName: session.userName,
-          metadata: { workflowId, operationId: generateId() },
-        })
-
-        if (operationId) {
-          socket.emit('operation-confirmed', { operationId, serverTimestamp: Date.now() })
-        }
-
-        return
-      }
-
-      if (
-        target === OPERATION_TARGETS.BLOCKS &&
-        operation === BLOCKS_OPERATIONS.BATCH_UPDATE_PARENT
       ) {
         await persistWorkflowOperation(workflowId, {
           operation,

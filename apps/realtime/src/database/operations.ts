@@ -30,8 +30,10 @@ import { pruneWorkflowSourceMeta } from '@sim/workflow-persistence/source-meta'
 import { mergeSubBlockValues } from '@sim/workflow-persistence/subblocks'
 import type { DbOrTx } from '@sim/workflow-persistence/types'
 import {
+  type BlockData,
   filterAcyclicEdges,
   filterUniqueWorkflowEdges,
+  findBlocksOnParentCycles,
   getWorkflowBlockNameConflict,
   getWorkflowEdgeDropKind,
   isKnownWorkflowTriggerBlock,
@@ -42,6 +44,7 @@ import {
   normalizeWorkflowEdgeTargetHandle,
   preserveProtectedWorkflowBlocks,
   type WorkflowEdgeDropKind,
+  type WorkflowLockBlock,
 } from '@sim/workflow-types/workflow'
 import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { PgInsertValue } from 'drizzle-orm/pg-core'
@@ -294,6 +297,18 @@ function findDbDescendants(containerId: string, allBlocks: DbBlockRef[]): string
   return descendants
 }
 
+/**
+ * Whether storing `blocks` would leave one of the blocks this write sets inside itself. Only the
+ * written ids count, so a cycle stored before this check never refuses an unrelated edit.
+ */
+function nestsWrittenBlockInItself(
+  blocks: Record<string, WorkflowLockBlock>,
+  writtenIds: Iterable<string>
+): boolean {
+  const cyclic = findBlocksOnParentCycles(blocks)
+  return Array.from(writtenIds).some((id) => cyclic.has(id))
+}
+
 enum SubflowType {
   LOOP = 'loop',
   PARALLEL = 'parallel',
@@ -390,8 +405,8 @@ export async function getWorkflowState(workflowId: string) {
 export interface PersistedWorkflowOperation {
   /**
    * True when the stored graph kept state the payload tried to change (a lock, a name conflict,
-   * the block cap), so the payload no longer describes what was saved and every client must
-   * re-sync from the server.
+   * a block placed inside itself, the block cap), so the payload no longer describes what was
+   * saved and every client must re-sync from the server.
    */
   reconcile: boolean
 }
@@ -555,17 +570,16 @@ async function handleBlockOperationTx(
   payload: any,
   applied: WorkflowEditCounts
 ): Promise<boolean> {
-  if (operation !== BLOCK_OPERATIONS.UPDATE_POSITION) {
-    const lockBlocks = await loadLockBlocks(tx, workflowId)
-    const touchedIds =
-      operation === BLOCK_OPERATIONS.UPDATE_PARENT ? [payload.id, payload.parentId] : [payload.id]
-    if (touchedIds.some((id) => isWorkflowBlockProtected(id, lockBlocks))) {
-      logger.info('Skipping block operation on a locked block or container', {
-        operation,
-        blockId: payload.id,
-      })
-      return true
-    }
+  const lockBlocks =
+    operation === BLOCK_OPERATIONS.UPDATE_POSITION ? {} : await loadLockBlocks(tx, workflowId)
+  const touchedIds =
+    operation === BLOCK_OPERATIONS.UPDATE_PARENT ? [payload.id, payload.parentId] : [payload.id]
+  if (touchedIds.some((id) => isWorkflowBlockProtected(id, lockBlocks))) {
+    logger.info('Skipping block operation on a locked block or container', {
+      operation,
+      blockId: payload.id,
+    })
+    return true
   }
 
   switch (operation) {
@@ -667,25 +681,16 @@ async function handleBlockOperationTx(
         throw new Error('Missing block ID for update parent operation')
       }
 
-      // Fetch current parent to update subflow node list when detaching or reparenting
-      const [existing] = await tx
-        .select({
-          id: workflowBlocks.id,
-          parentId: sql<string | null>`${workflowBlocks.data}->>'parentId'`,
-        })
-        .from(workflowBlocks)
-        .where(and(eq(workflowBlocks.id, payload.id), eq(workflowBlocks.workflowId, workflowId)))
-        .limit(1)
-
       const isRemovingFromParent = !payload.parentId
 
-      const [currentBlock] = await tx
-        .select({ data: workflowBlocks.data })
-        .from(workflowBlocks)
-        .where(and(eq(workflowBlocks.id, payload.id), eq(workflowBlocks.workflowId, workflowId)))
-        .limit(1)
+      const landed = { ...lockBlocks, [payload.id]: { data: { parentId: payload.parentId } } }
+      if (nestsWrittenBlockInItself(landed, [payload.id])) {
+        logger.warn('Refusing to place a block inside itself', { blockId: payload.id })
+        return true
+      }
 
-      const currentData = currentBlock?.data || {}
+      const currentData = (lockBlocks[payload.id]?.data ?? {}) as BlockData
+      const existingParentId = currentData.parentId
 
       const { parentId: _removedParentId, extent: _removedExtent, ...restData } = currentData
       const updatedData = isRemovingFromParent
@@ -712,8 +717,8 @@ async function handleBlockOperationTx(
       if (payload.parentId) {
         await updateSubflowNodeList(tx, workflowId, payload.parentId)
       }
-      if (existing?.parentId && existing.parentId !== payload.parentId) {
-        await updateSubflowNodeList(tx, workflowId, existing.parentId)
+      if (existingParentId && existingParentId !== payload.parentId) {
+        await updateSubflowNodeList(tx, workflowId, existingParentId)
       }
 
       applied.blocksUpdated = 1
@@ -981,6 +986,16 @@ async function handleBlocksOperationTx(
         if (allowedBlocks.length === 0) {
           logger.info('All blocks filtered out due to locks, skipping add')
           return reconcile
+        }
+
+        if (
+          nestsWrittenBlockInItself(
+            landed,
+            allowedBlocks.map((block) => block.id as string)
+          )
+        ) {
+          logger.warn('Refusing batch add that places a block inside itself')
+          return true
         }
 
         // The workflow row lock taken in persistWorkflowOperation serializes this count with
@@ -1474,31 +1489,41 @@ async function handleBlocksOperationTx(
         allBlocks.map((b: ParentBlockRecord) => [b.id, b])
       )
 
-      const updatedIds = new Set<string>()
-      for (const update of updates) {
-        const { id, parentId, position } = update
-        if (!id) continue
+      const landed: Record<string, WorkflowLockBlock> = { ...blocksById }
+      const allowedUpdates = updates.filter(({ id, parentId }) => {
+        if (!id) return false
 
         if (isWorkflowBlockProtected(id, blocksById)) {
           logger.info(`Skipping block ${id} parent update - block is protected`)
-          continue
+          return false
         }
 
         // Skip if trying to move into a locked container (or any of its ancestors)
         if (parentId && isWorkflowBlockProtected(parentId, blocksById)) {
           logger.info(`Skipping block ${id} parent update - target parent ${parentId} is protected`)
-          continue
+          return false
         }
 
-        // Fetch current parent to update subflow node lists
-        const existing = blocksById[id]
-        const existingParentId = (existing?.data as Record<string, unknown> | null)?.parentId as
-          string | undefined
-
-        if (!existing) {
+        if (!blocksById[id]) {
           logger.warn(`Block ${id} not found for batch-update-parent`)
-          continue
+          return false
         }
+
+        landed[id] = { data: { parentId } }
+        return true
+      })
+
+      // Judged on where the whole batch lands: one that swaps two containers is fine in the end.
+      const updatedIds = new Set<string>(allowedUpdates.map(({ id }) => id))
+      if (nestsWrittenBlockInItself(landed, updatedIds)) {
+        logger.warn('Refusing batch parent update that places a block inside itself')
+        return true
+      }
+
+      for (const { id, parentId, position } of allowedUpdates) {
+        // Fetch current parent to update subflow node lists
+        const existingParentId = (blocksById[id].data as Record<string, unknown> | null)
+          ?.parentId as string | undefined
 
         const isRemovingFromParent = !parentId
 
@@ -1531,7 +1556,6 @@ async function handleBlocksOperationTx(
             updatedAt: new Date(),
           })
           .where(and(eq(workflowBlocks.id, id), eq(workflowBlocks.workflowId, workflowId)))
-        updatedIds.add(id)
 
         if (parentId) {
           await updateSubflowNodeList(tx, workflowId, parentId)
@@ -1543,7 +1567,7 @@ async function handleBlocksOperationTx(
 
       applied.blocksUpdated = updatedIds.size
       logger.debug(`Batch updated parent for ${updates.length} blocks`)
-      break
+      return allowedUpdates.length < updates.length
     }
 
     default:
@@ -2175,6 +2199,16 @@ async function handleWorkflowOperationTx(
           edges: incomingEdges,
         }
       )
+
+      if (
+        nestsWrittenBlockInItself(
+          merged.blocks,
+          Object.keys(merged.blocks).filter((id) => !merged.keptBlockIds.has(id))
+        )
+      ) {
+        logger.warn('Refusing state replacement that places a block inside itself')
+        return true
+      }
 
       await tx.delete(workflowBlocks).where(eq(workflowBlocks.workflowId, workflowId))
 

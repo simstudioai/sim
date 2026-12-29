@@ -8,6 +8,7 @@ import {
 import type { BlockRetryConfig } from '@sim/workflow-types/workflow'
 import {
   filterAcyclicEdges,
+  findBlocksOnParentCycles,
   getWorkflowBlockNameConflict,
   isWorkflowBlockProtected,
 } from '@sim/workflow-types/workflow'
@@ -123,6 +124,12 @@ export const useWorkflowStore = create<WorkflowStore>()(
             position: update.position,
             data: newData,
           }
+        }
+
+        const cyclic = findBlocksOnParentCycles(newBlocks)
+        if (updates.some(({ id }) => cyclic.has(id))) {
+          logger.warn('Skipped a parent update that would place a block inside itself')
+          return
         }
 
         set({
@@ -278,17 +285,10 @@ export const useWorkflowStore = create<WorkflowStore>()(
 
         const blocksToRemove = new Set<string>(ids)
 
-        const findAllDescendants = (parentId: string) => {
-          Object.entries(newBlocks).forEach(([blockId, block]) => {
-            if (block.data?.parentId === parentId) {
-              blocksToRemove.add(blockId)
-              findAllDescendants(blockId)
-            }
-          })
-        }
-
         for (const id of ids) {
-          findAllDescendants(id)
+          for (const descendantId of findAllDescendantNodes(id, newBlocks)) {
+            blocksToRemove.add(descendantId)
+          }
         }
 
         const newEdges = currentEdges.filter(
