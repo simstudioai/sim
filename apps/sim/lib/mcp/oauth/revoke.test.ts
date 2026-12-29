@@ -137,6 +137,29 @@ describe('revokeMcpOauthTokens — SSRF guard', () => {
     expect(mockValidateMcpServerSsrf).not.toHaveBeenCalledWith(BLOCKED_ENDPOINT, 'contentFetch')
   })
 
+  it('never revokes tokens at a site other than the one that issued them', async () => {
+    mockLoadOauthRow.mockResolvedValue({
+      tokens: {
+        access_token: 'access-secret',
+        refresh_token: 'refresh-secret',
+        issuer: PUBLIC_SERVER_URL,
+        tokenEndpoint: 'https://provider.example/token',
+      },
+      clientInformation: { client_id: 'client-123' },
+    })
+    mockDiscoverOAuthServerInfo.mockResolvedValue({
+      authorizationServerUrl: PUBLIC_SERVER_URL,
+      authorizationServerMetadata: {
+        issuer: PUBLIC_SERVER_URL,
+        revocation_endpoint: `${PUBLIC_SERVER_URL}/revoke`,
+      },
+    })
+
+    await revokeMcpOauthTokens('server-1', 'workspace-1')
+
+    expect(mockUndiciFetch).not.toHaveBeenCalled()
+  })
+
   it('never issues an outbound request to the blocked revocation endpoint', async () => {
     await revokeMcpOauthTokens('server-1', 'workspace-1')
 

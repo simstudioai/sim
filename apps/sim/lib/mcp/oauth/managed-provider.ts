@@ -132,14 +132,16 @@ export class ManagedMcpOauthProvider implements PinnableOauthProvider {
   }
 
   tokens(): OAuthTokens | undefined {
-    return withPinnedIssuer(this.currentTokens, this.preregistered)
+    return withPinnedIssuer(this.signIn.usable(this.currentTokens), this.preregistered)
   }
 
   async saveTokens(tokens: OAuthTokens): Promise<void> {
     // A token response may leave `scope` out to mean what was asked for, or on a refresh what
     // was held. A pinned registration's grant is read for its scopes, so the record is kept.
     const scope = this.currentTokens?.scope ?? this.preregistered?.scope
-    const saved = this.isOriginPinned && !tokens.scope && scope ? { ...tokens, scope } : tokens
+    const saved = this.signIn.stamp(
+      this.isOriginPinned && !tokens.scope && scope ? { ...tokens, scope } : tokens
+    )
     await this.onSaveTokens(saved)
     this.currentTokens = saved
   }

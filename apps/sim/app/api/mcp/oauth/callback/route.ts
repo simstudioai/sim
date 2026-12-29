@@ -364,7 +364,14 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
           serverId: server.id,
           error: outcome.message,
         })
-        return respond(outcome.message, false, 'token_exchange_failed', server.id)
+        return respond(
+          outcome.message,
+          false,
+          outcome instanceof McpOauthSignInRefusedError
+            ? 'sign_in_refused'
+            : 'token_exchange_failed',
+          server.id
+        )
       }
       result = outcome
     } catch (e) {

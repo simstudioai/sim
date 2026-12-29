@@ -215,12 +215,13 @@ export class SimMcpOauthProvider implements PinnableOauthProvider {
   }
 
   tokens(): OAuthTokens | undefined {
-    return withPinnedIssuer(this.row.tokens ?? undefined, this.preregistered)
+    return withPinnedIssuer(this.signIn.usable(this.row.tokens ?? undefined), this.preregistered)
   }
 
   async saveTokens(tokens: OAuthTokens): Promise<void> {
-    await saveTokensDb(this.row.id, tokens)
-    this.row.tokens = tokens
+    const grant = this.signIn.stamp(tokens)
+    await saveTokensDb(this.row.id, grant)
+    this.row.tokens = grant
   }
 
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {

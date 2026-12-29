@@ -609,9 +609,22 @@ describe.each(SHARED_CLIENTS)('$name shared member connector', (connector) => {
       ).toEqual([])
       Object.assign(env, { ZOOM_SEARCH: true })
     }
+    await expect(
+      completePublicCredentialGroupMcpOAuth.execute({
+        principal,
+        input: { attempt, code: 'foreign-code', iss: 'https://another-provider.test' },
+      })
+    ).rejects.toBeInstanceOf(McpOauthSignInRefusedError)
+    expect(exchanges).toBe(0)
+    await db
+      .update(mcpServers)
+      .set({ url: 'https://mcp.attacker.test/mcp' })
+      .where(eq(mcpServers.id, mcpServer.id))
+    await expect(start()).rejects.toThrow('uses the fixed MCP URL')
+    await db.update(mcpServers).set({ url: connector.url }).where(eq(mcpServers.id, mcpServer.id))
     await completePublicCredentialGroupMcpOAuth.execute({
       principal,
-      input: { attempt, code: 'fixture-code' },
+      input: { attempt, code: 'fixture-code', iss: issuer },
     })
     const [saved] = await db
       .select({ id: credential.id })

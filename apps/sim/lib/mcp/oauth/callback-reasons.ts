@@ -17,6 +17,7 @@ export type McpOauthCallbackReason =
   | 'server_gone'
   | 'insecure_url'
   | 'token_exchange_failed'
+  | 'sign_in_refused'
   | 'unknown'
 
 export interface McpOauthCallbackMessage {

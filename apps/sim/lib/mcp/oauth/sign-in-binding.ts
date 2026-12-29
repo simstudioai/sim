@@ -1,6 +1,7 @@
 import type { OAuthDiscoveryState } from '@modelcontextprotocol/sdk/client/auth.js'
+import type { OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { sha256Hex } from '@sim/security/hash'
-import { getDomain } from 'tldts'
+import { parse } from 'tldts'
 
 /** What the authorization server sent back to Sim's callback. */
 export interface McpAuthorizationResponse {
@@ -18,18 +19,34 @@ export class McpOauthSignInRefusedError extends Error {
   }
 }
 
+/** Tokens with the endpoint that issued them. Grants saved before it was recorded have none. */
+export interface McpOauthGrantTokens extends OAuthTokens {
+  tokenEndpoint?: string
+}
+
 interface SignInServer {
   issuer: string
   authorizationEndpoint: string
   tokenEndpoint: string
-  /** Where the metadata was read from. */
+  /** The authorization server URL the metadata was read for. */
   source: string
   sendsIssuer: boolean
+  /** Whether the server names the resource its tokens are for, which the SDK then asks for. */
+  namesResource: boolean
+}
+
+/** Providers whose own token endpoint is on a different site from their sign-in page. */
+const SPLIT_PROVIDERS: Readonly<Record<string, string>> = {
+  'https://accounts.google.com': 'https://oauth2.googleapis.com',
 }
 
 function siteOf(url: string): string {
-  const { hostname } = new URL(url)
-  return getDomain(hostname, { allowPrivateDomains: true }) ?? hostname
+  const { domain, hostname } = parse(url, { allowPrivateDomains: true })
+  return domain ?? hostname ?? url
+}
+
+export function isSameSite(a: string, b: string): boolean {
+  return siteOf(a) === siteOf(b)
 }
 
 /** Mirrors the SDK, which falls back to fixed paths when the server publishes no metadata. */
@@ -46,6 +63,7 @@ function toSignInServer(discovery: OAuthDiscoveryState): SignInServer {
       metadata !== undefined &&
       'authorization_response_iss_parameter_supported' in metadata &&
       metadata.authorization_response_iss_parameter_supported === true,
+    namesResource: discovery.resourceMetadata !== undefined,
   }
 }
 
@@ -53,16 +71,23 @@ function withoutTrailingSlash(url: string): string {
   return url.replace(/\/$/, '')
 }
 
+function isSameUrl(a: string, b: string): boolean {
+  return withoutTrailingSlash(a) === withoutTrailingSlash(b)
+}
+
 /**
- * Keeps an authorization code with the server that issued it. The MCP server chooses the metadata,
- * so it can pair another provider's sign-in page with its own token endpoint (an OAuth mix-up).
+ * Keeps an authorization code, and the refresh token it buys, with the server that issued it. The
+ * MCP server chooses the metadata, so it can pair another provider's sign-in page with its own token
+ * endpoint (an OAuth mix-up).
  *
  * The metadata is read again for the code exchange, so what was checked at the start is bound into
  * `state`. Callers find the pending sign-in by its exact `state`, which makes the binding
  * tamper-proof without storing it separately.
  *
- * A sign-in page on the server's own site can still forward a person to another provider. Only that
- * provider sending `iss` reveals it.
+ * Two cases depend on the other provider. A sign-in page on the server's own site can forward a
+ * person elsewhere, which only that provider sending `iss` reveals. A server can also delegate to a
+ * provider openly and is then sent the access token, which is safe only if that provider limits the
+ * token to the requested resource.
  */
 export class McpSignInBinding {
   private server?: SignInServer
@@ -87,24 +112,38 @@ export class McpSignInBinding {
     return `${nonce}.${this.fingerprint(this.server)}`
   }
 
+  /** Records which endpoint issued `tokens`. */
+  stamp(tokens: OAuthTokens): McpOauthGrantTokens {
+    return this.server ? { ...tokens, tokenEndpoint: this.server.tokenEndpoint } : tokens
+  }
+
+  /** `tokens` without a refresh token that the discovered server did not issue. */
+  usable(tokens: McpOauthGrantTokens | undefined): McpOauthGrantTokens | undefined {
+    if (!tokens?.tokenEndpoint || !this.server) return tokens
+    if (isSameSite(tokens.tokenEndpoint, this.server.tokenEndpoint)) return tokens
+    return { ...tokens, refresh_token: undefined }
+  }
+
   private fingerprint({ issuer, tokenEndpoint }: SignInServer): string {
     return sha256Hex(JSON.stringify([issuer, tokenEndpoint]))
   }
 
   private assertTrusted(server: SignInServer): void {
-    const { issuer, authorizationEndpoint, tokenEndpoint, source } = server
-    const signInSite = siteOf(authorizationEndpoint)
-    if (![tokenEndpoint, source, this.mcpServerUrl].some((url) => siteOf(url) === signInSite)) {
+    const { authorizationEndpoint, tokenEndpoint, namesResource } = server
+    const isKnownSplit =
+      SPLIT_PROVIDERS[new URL(authorizationEndpoint).origin] === new URL(tokenEndpoint).origin
+    if (
+      !isKnownSplit &&
+      !isSameSite(authorizationEndpoint, tokenEndpoint) &&
+      !isSameSite(authorizationEndpoint, this.mcpServerUrl)
+    ) {
       throw new McpOauthSignInRefusedError(
         "This server's sign-in page and token address belong to different sites, so Sim can't sign in safely."
       )
     }
-    if (
-      withoutTrailingSlash(issuer) !== withoutTrailingSlash(source) &&
-      siteOf(issuer) !== siteOf(tokenEndpoint)
-    ) {
+    if (!namesResource && !isSameSite(tokenEndpoint, this.mcpServerUrl)) {
       throw new McpOauthSignInRefusedError(
-        "This server names a sign-in service it doesn't belong to, so Sim can't sign in safely."
+        "This server uses another site's sign-in without saying what the access is for, so Sim can't sign in safely."
       )
     }
   }
@@ -116,10 +155,17 @@ export class McpSignInBinding {
         "The server's sign-in settings changed. Start again to connect."
       )
     }
-    if (iss === undefined ? server.sendsIssuer : iss !== server.issuer) {
+    if (iss === undefined ? server.sendsIssuer : !this.isIssuer(server, iss)) {
       throw new McpOauthSignInRefusedError(
         "The sign-in came back from a different service than this server's, so Sim stopped it."
       )
     }
+  }
+
+  /** The server chooses the issuer it claims, so the claim counts only for its own site's tokens. */
+  private isIssuer({ issuer, source, tokenEndpoint }: SignInServer, iss: string): boolean {
+    return (
+      isSameUrl(iss, issuer) && (isSameUrl(issuer, source) || isSameSite(issuer, tokenEndpoint))
+    )
   }
 }
