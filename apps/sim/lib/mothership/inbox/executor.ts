@@ -13,7 +13,7 @@ import {
   buildPersistedUserMessage,
   type PersistedFileAttachment,
 } from '@/lib/mothership/chat/persisted-message'
-import { markStandInChat } from '@/lib/mothership/chat/stand-in'
+import { markStandInChat, standInSelection } from '@/lib/mothership/chat/stand-in'
 import { MOTHERSHIP_CHAT_DEFAULT_MODEL } from '@/lib/mothership/constants'
 import { PROTOCOL_VERSION } from '@/lib/mothership/generated/protocol'
 import * as agentmail from '@/lib/mothership/inbox/agentmail-client'
@@ -95,22 +95,22 @@ export async function executeInboxTask(taskId: string): Promise<void> {
   let responseSent = false
 
   try {
-    const [[claimed], actor, workspaceChatId] = await Promise.all([
+    const [[claimed], actor] = await Promise.all([
       db
         .update(mothershipInboxTask)
         .set({ status: 'processing', processingStartedAt: new Date() })
         .where(and(eq(mothershipInboxTask.id, taskId), eq(mothershipInboxTask.status, 'received')))
         .returning({ id: mothershipInboxTask.id }),
       resolveInboxExecutionActor(inboxTask, ws),
-      resolveWorkspaceChatId(inboxTask),
     ])
     const userId = actor.executionUserId
-    chatId = workspaceChatId
 
     if (!claimed) {
       logger.info('Task already claimed by another execution, skipping', { taskId })
       return
     }
+
+    chatId = await resolveContinuedChatId(inboxTask, actor)
 
     // Blocked senders and banned accounts must not drive the agent; the sender
     // email is checked directly (domain list + the sender's own account ban)
@@ -362,30 +362,32 @@ export async function executeInboxTask(taskId: string): Promise<void> {
 }
 
 /**
- * The chat a task continues, only when it is a live chat in the task's
- * workspace. A reply inherits its parent task's chat, so a chat from any other
- * workspace (or one since deleted) is dropped and the run starts a fresh chat
- * instead of writing across tenants.
+ * The chat a task continues, only when it is a live chat in the task's workspace that belongs to
+ * this actor. An external sender runs as the workspace owner, so owning the chat is not enough: an
+ * external run continues only a chat an external run started, and a member only one of their own.
+ * Any other chat is dropped and the run starts a fresh one.
  */
-async function resolveWorkspaceChatId(
-  inboxTask: Pick<InboxTask, 'id' | 'workspaceId' | 'chatId'>
+async function resolveContinuedChatId(
+  inboxTask: Pick<InboxTask, 'id' | 'workspaceId' | 'chatId'>,
+  actor: InboxExecutionActor
 ): Promise<string | null> {
   if (!inboxTask.chatId) return null
 
   const [chat] = await db
-    .select({ id: copilotChats.id })
+    .select({ id: copilotChats.id, standIn: standInSelection })
     .from(copilotChats)
     .where(
       and(
         eq(copilotChats.id, inboxTask.chatId),
         eq(copilotChats.workspaceId, inboxTask.workspaceId),
+        eq(copilotChats.userId, actor.executionUserId),
         isNull(copilotChats.deletedAt)
       )
     )
     .limit(1)
-  if (chat) return chat.id
+  if (chat && chat.standIn === (actor.secretActorUserId === null)) return chat.id
 
-  logger.warn('Dropping inbox task chat that is not live in the task workspace', {
+  logger.warn("Dropping inbox task chat that is not the sender's live chat in this workspace", {
     taskId: inboxTask.id,
     chatId: inboxTask.chatId,
     workspaceId: inboxTask.workspaceId,
