@@ -1717,6 +1717,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'domainVerified',
     'jitProvisioningEnabled',
     'jitSeatClass',
+    'ownerApprovedAt',
   ],
   ssoDomain: [
     'id',

@@ -10741,6 +10741,7 @@ export type GetSsoProviderResponse = {
     samlConfig: string | null
     jitProvisioningEnabled: boolean
     jitSeatClass: 'platform' | 'search'
+    ownerApproved: boolean
     domainVerified: boolean
     isPrimary: boolean
   }
@@ -15081,6 +15082,7 @@ export type ListSsoProvidersResponse = {
     samlConfig: string | null
     jitProvisioningEnabled: boolean
     jitSeatClass: 'platform' | 'search'
+    ownerApproved: boolean
     domainVerified: boolean
     isPrimary: boolean
   }>

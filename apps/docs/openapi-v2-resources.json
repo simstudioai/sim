@@ -34834,6 +34834,10 @@
                   "enum": ["platform", "search"],
                   "description": "What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only."
                 },
+                "ownerApproved": {
+                  "type": "boolean",
+                  "description": "Whether an organization owner approved the provider's current settings by saving it. Until then it cannot sign in the owner. An owner's save that leaves out a stored UserInfo endpoint, audience, or signed-assertions setting does not approve them."
+                },
                 "domainVerified": {
                   "type": "boolean",
                   "description": "Whether the provider has a verified domain grant."
@@ -34854,6 +34858,7 @@
                 "samlConfig",
                 "jitProvisioningEnabled",
                 "jitSeatClass",
+                "ownerApproved",
                 "domainVerified",
                 "isPrimary"
               ],
@@ -34942,6 +34947,10 @@
                 "enum": ["platform", "search"],
                 "description": "What a member added by SSO sign-in joins with. `platform` uses a seat. `search` uses none and covers searching, the Search Assistant, the people directory and Sim Links only."
               },
+              "ownerApproved": {
+                "type": "boolean",
+                "description": "Whether an organization owner approved the provider's current settings by saving it. Until then it cannot sign in the owner. An owner's save that leaves out a stored UserInfo endpoint, audience, or signed-assertions setting does not approve them."
+              },
               "domainVerified": {
                 "type": "boolean",
                 "description": "Whether the provider has a verified domain grant."
@@ -34962,6 +34971,7 @@
               "samlConfig",
               "jitProvisioningEnabled",
               "jitSeatClass",
+              "ownerApproved",
               "domainVerified",
               "isPrimary"
             ],

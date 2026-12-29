@@ -3816,6 +3816,13 @@
       "when": 1798148445461,
       "tag": "0545_foreign_key_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 546,
+      "version": "7",
+      "when": 1798575578416,
+      "tag": "0546_sso_provider_owner_approved_at",
+      "breakpoints": true
     }
   ]
 }
