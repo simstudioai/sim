@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { compileLinearRegex } from '@/lib/core/security/linear-regex'
+import { compileLinearRegex, RegexTimeoutError } from '@/lib/core/security/linear-regex'
 
 const logger = createLogger('ValidateRegex')
 
@@ -59,7 +59,8 @@ export function validateRegexPattern(pattern: string): RegexPatternValidation {
  * shared event loop, so matching goes through RE2 — a backtracking engine here
  * lets one guardrail rule stall every other request on the instance. Patterns
  * RE2 cannot represent (lookaround, backreferences) are reported rather than
- * run on the built-in engine, which would reintroduce that exposure.
+ * run on the built-in engine, which would reintroduce that exposure. A pattern
+ * that runs past its time limit fails the check.
  */
 export function validateRegex(inputStr: string, pattern: string): ValidationResult {
   try {
@@ -78,12 +79,15 @@ export function validateRegex(inputStr: string, pattern: string): ValidationResu
     return {
       passed: false,
       error:
-        'Regex pattern uses syntax that cannot be evaluated safely (lookahead, lookbehind and backreferences are unsupported). Rewrite it without those constructs.',
+        'Regex pattern uses syntax that cannot be evaluated safely (lookahead, lookbehind and backreferences are unsupported) or is too long. Rewrite it without those constructs.',
     }
   }
 
-  if (regex.test(inputStr)) {
-    return { passed: true }
+  try {
+    if (regex.test(inputStr)) return { passed: true }
+  } catch (error) {
+    if (!(error instanceof RegexTimeoutError)) throw error
+    return { passed: false, error: error.message }
   }
   return { passed: false, error: 'Input does not match regex pattern' }
 }

@@ -13,6 +13,23 @@ describe('validateRegex', () => {
     expect(result.passed).toBe(false)
   })
 
+  it('fails closed on a short pattern that expands into a program too large to finish', () => {
+    const result = validateRegex('a'.repeat(16_384), `${'a{0,1000}'.repeat(20)}[^a]`)
+    expect(result.passed).toBe(false)
+    expect(result.error).toContain('took too long')
+  })
+
+  it('runs a word list over long text, however large its program', () => {
+    const words = Array.from({ length: 1_000 }, (_, i) => `word${i}`).join('|')
+    const text = `${'the quick brown fox '.repeat(5_000)}word7`
+    expect(validateRegex(text, `\\b(?:${words})\\b`)).toEqual({ passed: true })
+  })
+
+  it('runs a length check, however large its program', () => {
+    const upTo4000Characters = `^${'[\\s\\S]{0,1000}'.repeat(4)}$`
+    expect(validateRegex('a'.repeat(500), upTo4000Characters)).toEqual({ passed: true })
+  })
+
   it('reports syntax RE2 cannot evaluate rather than running it', () => {
     const result = validateRegex('anything', '(?=foo)bar')
     expect(result.passed).toBe(false)
