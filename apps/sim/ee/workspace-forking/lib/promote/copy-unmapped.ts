@@ -166,6 +166,8 @@ export async function copyPromoteUnmappedResources(params: {
   sourceWorkspaceId: string
   targetWorkspaceId: string
   userId: string
+  /** Whether `userId` is the person acting, so their access grants count. */
+  userHoldsGrants: boolean
   now: Date
   selection: PromoteCopySelection
   workflowIdMap: Map<string, string>
@@ -211,6 +213,7 @@ export async function copyPromoteUnmappedResources(params: {
     sourceWorkspaceId,
     childWorkspaceId: targetWorkspaceId,
     userId,
+    userHoldsGrants: params.userHoldsGrants,
     now,
     selection: {
       customTools: selection.customTools,

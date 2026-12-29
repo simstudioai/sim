@@ -833,6 +833,7 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
           sourceWorkspaceId,
           targetWorkspaceId,
           userId,
+          userHoldsGrants: params.userHoldsGrants,
           now,
           selection: copySelection,
           workflowIdMap: plan.workflowIdMap,

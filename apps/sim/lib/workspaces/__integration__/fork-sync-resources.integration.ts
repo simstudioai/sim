@@ -589,6 +589,7 @@ describe('authorized fork and sync against PostgreSQL', () => {
         sourceWorkspaceId: fixture.sourceWorkspaceId,
         childWorkspaceId: fixture.childWorkspaceId,
         userId,
+        userHoldsGrants: true,
         now: new Date(),
         selection: {
           customTools: [],

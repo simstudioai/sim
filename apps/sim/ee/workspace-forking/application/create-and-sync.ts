@@ -18,6 +18,7 @@ import {
 import { getWorkspaceCreationPolicy } from '@/lib/workspaces/policy'
 import { previewForkSync, type SyncChoices } from '@/ee/workspace-forking/application/preview-sync'
 import { loadForkPreviewRevision } from '@/ee/workspace-forking/application/revision'
+import { assertCustomToolCopyAllowed } from '@/ee/workspace-forking/lib/copy/custom-tool-access'
 import { loadSourceDeployedStates } from '@/ee/workspace-forking/lib/copy/deploy-bridge'
 import { createFork, type ForkResourceSelection } from '@/ee/workspace-forking/lib/create-fork'
 import { promoteFork, type PromoteForkParams } from '@/ee/workspace-forking/lib/promote/promote'
@@ -106,8 +107,24 @@ async function creationPolicy(workspace: ForkApplicationContext['workspace'], us
 
 export const previewWorkspaceFork = defineForkUseCase({
   operation: forkOperations.preview,
-  async execute({ input, context }: { input: ForkInput; context: ForkApplicationContext }) {
-    await creationPolicy(context.workspace, context.userId)
+  async execute({
+    input,
+    context,
+    principal,
+  }: {
+    input: ForkInput
+    context: ForkApplicationContext
+    principal: Principal
+  }) {
+    const policy = await creationPolicy(context.workspace, context.userId)
+    await assertCustomToolCopyAllowed({
+      executor: db,
+      toolIds: input.copy?.customTools ?? [],
+      sourceWorkspaceId: context.workspaceId,
+      target: { newWorkspaceOrganizationId: policy.organizationId },
+      userId: context.userId,
+      userHoldsGrants: principalHoldsGrants(principal, context.userId),
+    })
     const revision = await loadForkPreviewRevision(
       db,
       { sourceWorkspaceId: context.workspaceId },
@@ -161,6 +178,7 @@ export const forkWorkspace = defineForkUseCase<
         source: context.workspace,
         policy,
         userId: context.userId,
+        userHoldsGrants: principalHoldsGrants(principal, context.userId),
         actorName: await loadActorName(principal, context.userId),
         name: input.name,
         selection: choices.copy,
@@ -211,7 +229,7 @@ export const previewWorkspaceSync = defineForkUseCase({
     principal: Principal
   }) =>
     previewForkSync(
-      { ...syncContext(input, context), ...syncChoices(input) },
+      { ...syncContext(input, context), ...syncChoices(input), userId: context.userId },
       syncChoices(input),
       principal,
       context.workspacePrincipals
@@ -251,7 +269,7 @@ export const syncWorkspace = defineForkUseCase<
     const apply = async () => {
       if (admission)
         await previewForkSync(
-          { ...syncContext(input, context), ...choices },
+          { ...syncContext(input, context), ...choices, userId: context.userId },
           choices,
           principal,
           context.workspacePrincipals

@@ -27,6 +27,8 @@
  *      rule can read one, since a grant from any group counts
  *   G  every capability is read by a page, or exempt with the reason no page
  *      offers it. A server gate alone leaves a button that can only fail
+ *   I  every module that writes a table in `GOVERNED_TABLES` names the capability
+ *      governing it, so a new way to fill a governed library cannot skip its gate
  *
  * A capability the funnel cannot apply — one needing a request value, like an
  * auth mode — is declared at its call site instead:
@@ -94,6 +96,8 @@ const GRANT_RESOLVER_FILE = 'apps/sim/lib/permission-groups/resolve.server.ts'
 const ENFORCED_ANNOTATION = 'permission-group-enforced:'
 const EXEMPT_ANNOTATION = 'permission-group-exempt:'
 const MAX_ANNOTATION_LOOKBACK = 3
+/** Tables a capability governs, by schema export. Any other way in is a way around the group. */
+const GOVERNED_TABLES: Readonly<Record<string, string>> = { customTools: 'custom_tools.use' }
 /** Where a page decides what to offer. API routes are the server's half, checked above. */
 const PAGE_ROOTS = [
   'apps/sim/app',
@@ -599,6 +603,21 @@ export function hasExemptAnnotation(source: string, line: number): boolean {
   return false
 }
 
+/** Writes to a governed table in a module that never names the governing capability. */
+export function findUngatedTableWrites(
+  source: string,
+  governed: Readonly<Record<string, string>>
+): { table: string; capability: string; line: number }[] {
+  const named = new Set(parseEnforcedAnnotations(source))
+  return Object.entries(governed).flatMap(([table, capability]) => {
+    if (named.has(capability)) return []
+    const write = new RegExp(
+      `\\.(?:insert|update|delete)\\(\\s*(?:schema\\.)?${table}\\s*\\)`
+    ).exec(source)
+    return write ? [{ table, capability, line: lineAt(source, write.index) }] : []
+  })
+}
+
 function main(): void {
   const capabilitiesSource = readFileSync(join(ROOT, CAPABILITIES_FILE), 'utf8')
   const fieldsSource = readFileSync(join(ROOT, FIELDS_FILE), 'utf8')
@@ -645,6 +664,16 @@ function main(): void {
         findings.push({
           file: relativePath,
           message: `declares enforcement for unknown capability '${capability}'`,
+        })
+      }
+    }
+
+    if (!/\.integration\.ts$|\.test-helpers\.ts$/.test(file)) {
+      for (const { table, capability, line } of findUngatedTableWrites(source, GOVERNED_TABLES)) {
+        findings.push({
+          file: relativePath,
+          line,
+          message: `writes '${table}' without naming '${capability}' — refuse the write where the group withholds it, then say where with '${ENFORCED_ANNOTATION} ${capability} — <where>'`,
         })
       }
     }
