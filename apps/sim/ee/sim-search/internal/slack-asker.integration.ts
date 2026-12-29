@@ -1,3 +1,4 @@
+import { PrincipalSubjectUserRequiredError } from '@sim/auth/principal'
 /**
  * Organization Search in a run a customer's own Slack bot started, against real PostgreSQL: it acts
  * as the member who asked the bot, known by the Slack account they connected. Each refusal is a way
@@ -18,10 +19,13 @@ import {
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { encryptSecret } from '@/lib/core/security/encryption'
+import { createExecutorOrganizationPrincipal } from '@/lib/internal/principals/executor'
+import { ORGANIZATION_SEARCH_PERSONS } from '@/lib/internal/principals/run-person'
 import { slackMessageHash } from '@/lib/internal/slack/direct-ask'
+import { KNOWLEDGE_DELEGATION_AUDIENCE } from '@/lib/knowledge/application/authorization'
 import { executeOrganizationSearchTool } from '@/ee/sim-search/internal/execute-tool'
 import type { ExecutorDelegationOrigin, SlackAsk } from '@/executor/types'
 
@@ -228,7 +232,7 @@ function origin(
       provider: 'slack',
       subject: { kind: 'external_user', provider: 'slack', tenantId, subjectId: sender },
     },
-    slackAsk: ask(),
+    personClaim: { proof: 'slack_ask', ask: ask() },
     ...change,
   }
 }
@@ -310,12 +314,74 @@ describe('Organization Search in a run a Slack bot started', () => {
     }
   })
 
+  it('says Slack could not be reached, so the run may try again', async () => {
+    mockSlack.mockRejectedValue(new Error('socket hang up'))
+    const { status, text } = await listMyQuestions(origin('UASKER'))
+    expect(status).toBe(503)
+    expect(text).toContain('could not be reached')
+  })
+
+  it('refuses a Slack account two members connected, since either could be asking', async () => {
+    slackShows('UASKER')
+    const [enrollment] = await db
+      .select({ id: credentialGroupEnrollment.id })
+      .from(credentialGroupEnrollment)
+      .where(
+        and(
+          eq(credentialGroupEnrollment.credentialGroupId, groupId),
+          eq(credentialGroupEnrollment.userId, ownerId)
+        )
+      )
+    const duplicateId = generateId()
+    await db.insert(credential).values({
+      id: duplicateId,
+      organizationId,
+      type: 'managed_oauth',
+      displayName: 'UASKER',
+      providerId: 'slack',
+      authorizationAppId: 'app',
+      credentialGroupEnrollmentId: enrollment.id,
+      credentialGroupOptionId: OPTION.id,
+      managedOauthScopeVersion: 1,
+      managedOauthStatus: 'active',
+      grantedScopes: [],
+      encryptedOauthTokenSet: 'unused',
+      grantedAt: new Date(),
+      providerSubjectId: 'UASKER',
+      providerTenantId: TEAM,
+      createdBy: ownerId,
+    })
+    try {
+      const { status, text } = await listMyQuestions(origin('UASKER'))
+      expect(status).toBe(403)
+      expect(text).toContain('connected to more than one Sim account')
+    } finally {
+      await db.delete(credential).where(eq(credential.id, duplicateId))
+    }
+  })
+
+  it('refuses the asker to an operation whose policy does not accept a Slack ask', async () => {
+    slackShows('UASKER')
+    const refusal = createExecutorOrganizationPrincipal({
+      context: {
+        workflowId,
+        workspaceId,
+        userId: ownerId,
+        executorDelegationOrigin: origin('UASKER'),
+      },
+      audience: KNOWLEDGE_DELEGATION_AUDIENCE,
+      accepts: ORGANIZATION_SEARCH_PERSONS.filter((proof) => proof !== 'slack_ask'),
+    })
+    await expect(refusal).rejects.toBeInstanceOf(PrincipalSubjectUserRequiredError)
+    expect(mockSlack).not.toHaveBeenCalled()
+  })
+
   it.each([
     [
       'a sender claimed from another Slack workspace, where the same ID is someone else',
       () => origin('UASKER', {}, OTHER_TEAM),
     ],
-    ['a run with no message to confirm', () => origin('UASKER', { slackAsk: undefined })],
+    ['a run with no message to confirm', () => origin('UASKER', { personClaim: undefined })],
     [
       'a run someone else resumed',
       () => origin('UASKER', { resumedBy: { subjectUserId: ownerId } }),
@@ -326,7 +392,10 @@ describe('Organization Search in a run a Slack bot started', () => {
     ],
     [
       'a bot from another workspace',
-      () => origin('UASKER', { slackAsk: { ...ask(), credentialId: foreignBotId } }),
+      () =>
+        origin('UASKER', {
+          personClaim: { proof: 'slack_ask', ask: { ...ask(), credentialId: foreignBotId } },
+        }),
     ],
   ])('refuses %s', async (_case, run) => {
     slackShows('UASKER')

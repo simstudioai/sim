@@ -196,7 +196,8 @@ export const POST = withRouteHandler(async (req: Request) => {
     const inReplyTo = message.in_reply_to || null
 
     // Message ids are sender-controlled and shared with every recipient of a mail,
-    // so a task is only ever matched inside the workspace that owns this inbox.
+    // so a task is only ever matched inside the workspace that owns this inbox, and a reply
+    // continues a thread only for the sender who started it.
     const [existingResult, isAllowed, recentCount, parentTaskResult, isEntitled] =
       await Promise.all([
         emailMessageId
@@ -220,6 +221,7 @@ export const POST = withRouteHandler(async (req: Request) => {
               .where(
                 and(
                   eq(mothershipInboxTask.workspaceId, result.id),
+                  eq(mothershipInboxTask.fromEmail, fromEmail),
                   eq(mothershipInboxTask.responseMessageId, inReplyTo)
                 )
               )

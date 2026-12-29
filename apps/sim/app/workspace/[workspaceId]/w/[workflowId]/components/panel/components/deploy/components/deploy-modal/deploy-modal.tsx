@@ -591,6 +591,7 @@ export function DeployModal({
             <ApiDeploy
               workflowId={workflowId}
               deploymentInfo={deploymentInfo}
+              deployedState={deployedState}
               isLoading={isLoadingDeploymentInfo}
               needsRedeployment={needsRedeployment}
               getInputFormatExample={getInputFormatExample}

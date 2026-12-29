@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isBrowserToolName } from '@sim/browser-protocol'
 import {
   ChevronDown,
@@ -10,20 +10,21 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  OverflowText,
   ShieldCheck,
   toast,
-  Tooltip,
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { truncate } from '@sim/utils/string'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   ACTIVITY_ICON_SLOT_CLASS,
   ACTIVITY_ROW_CLASS,
   ActivityTextColumn,
 } from '@/components/ui/activity-status'
+import { ScrollableValue } from '@/components/ui/scrollable-value'
 import { requestJson } from '@/lib/api/client/request'
 import { copilotToolPermissionContract } from '@/lib/api/contracts/copilot'
+import { toolApprovalFields } from '@/lib/mothership/tools/approval'
 import { generalSettingsKeys } from '@/hooks/queries/current-user-data'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
 import { useToolPermissionStore } from '@/stores/tool-permission/store'
@@ -35,7 +36,7 @@ type Decision = 'allow' | 'allow_chat' | 'always_allow' | 'skip'
 interface ToolPermissionCardProps {
   toolCallId: string
   toolName: string
-  /** The same human phrase the ordinary tool row would show, e.g. "Run bun test". */
+  /** What the call does, worked out from its tool and arguments, never the model's words. */
   displayTitle: string
   params?: Record<string, unknown>
 }
@@ -54,28 +55,11 @@ function isGoneError(error: unknown): boolean {
 }
 
 /**
- * What the tool was asked to do, for the tooltip.
- *
- * Truncated hard: arguments can be arbitrarily large (a whole file body), and
- * this is a confirmation affordance, not an inspector.
- */
-function argsPreview(params: Record<string, unknown> | undefined): string | undefined {
-  if (!params || Object.keys(params).length === 0) return undefined
-  try {
-    const json = JSON.stringify(params, null, 2)
-    return truncate(json, 600, '…')
-  } catch {
-    return undefined
-  }
-}
-
-/**
  * The inline "Allow / Don't ask again / Skip" prompt for a gated tool call.
  *
  * Nothing runs until one of these is clicked: the Sim orchestrator is holding
  * the tool's result, and therefore the whole mothership turn, on the answer.
- * Rendered as a chip cluster on one row so a gated call reads as the same kind
- * of transcript line as every other tool, just one you have to answer.
+ * The arguments sit in the card itself, because they are what is being approved.
  */
 export function ToolPermissionCard({
   toolCallId,
@@ -139,7 +123,7 @@ export function ToolPermissionCard({
     [clearSubmitted, markSubmitted, queryClient, toolCallId]
   )
 
-  const preview = argsPreview(params)
+  const fields = useMemo(() => toolApprovalFields(toolName, params), [toolName, params])
   const busy = submitting !== null || isSubmitted
 
   if (expired) {
@@ -168,25 +152,10 @@ export function ToolPermissionCard({
           <ShieldCheck className='size-full' />
         </span>
         <div className='flex min-w-0 flex-1 flex-wrap items-center gap-1'>
-          {preview ? (
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <span className='mr-1 min-w-0 flex-1 cursor-default truncate text-sm text-[var(--text-body)]'>
-                  {displayTitle}
-                </span>
-              </Tooltip.Trigger>
-              <Tooltip.Content>
-                <div className='max-w-[320px]'>
-                  <div className='mb-1 text-xs'>{toolName}</div>
-                  <pre className='font-mono text-xs break-all whitespace-pre-wrap'>{preview}</pre>
-                </div>
-              </Tooltip.Content>
-            </Tooltip.Root>
-          ) : (
-            <span className='mr-1 min-w-0 flex-1 truncate text-sm text-[var(--text-body)]'>
-              {displayTitle}
-            </span>
-          )}
+          <OverflowText
+            label={displayTitle}
+            className='mr-1 flex-1 text-sm text-[var(--text-body)]'
+          />
 
           <Chip
             variant='primary'
@@ -217,6 +186,19 @@ export function ToolPermissionCard({
           </Chip>
         </div>
       </div>
+
+      <ActivityTextColumn>
+        <div className='flex flex-col gap-2'>
+          {fields.map((field) => (
+            <div key={field.label} className='flex min-w-0 flex-col gap-1'>
+              <span className='text-caption text-[var(--text-muted)]'>{field.label}</span>
+              <ScrollableValue label={field.label} className='font-mono text-caption break-all'>
+                {field.value}
+              </ScrollableValue>
+            </div>
+          ))}
+        </div>
+      </ActivityTextColumn>
 
       {showBulkActions && (
         <ActivityTextColumn>

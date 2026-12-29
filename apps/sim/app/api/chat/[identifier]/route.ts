@@ -21,6 +21,7 @@ import type { DeploymentAuthResult } from '@/lib/core/security/deployment-creden
 import { generateRequestId } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { preprocessExecution } from '@/lib/execution/preprocessing'
+import { chatSsoClaim } from '@/lib/internal/principals/run-person-claim'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { ChatFiles } from '@/lib/uploads'
 import { formatInternalOutputSelector } from '@/lib/workflows/streaming/output-selector'
@@ -394,7 +395,7 @@ export const POST = withRouteHandler(
                       }
                     : {}),
                 },
-                chatVisitorUserId: authResult.authenticatedUserId,
+                personClaim: chatSsoClaim(authResult.authenticatedUserId),
                 selectedOutputs,
                 isSecureMode: true,
                 workflowTriggerType: 'chat',

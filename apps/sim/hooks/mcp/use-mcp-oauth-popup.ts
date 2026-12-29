@@ -27,6 +27,8 @@ function reasonToMessage(reason: McpOauthCallbackReason | undefined): string {
       return 'The server URL must use HTTPS.'
     case 'token_exchange_failed':
       return 'Failed to complete token exchange with the authorization server.'
+    case 'sign_in_refused':
+      return 'Sim stopped this sign-in because it couldn’t confirm which service it came from. Try again. If it keeps happening, check the server URL.'
     case 'unauthenticated':
       return 'Sign in and try again.'
     case 'missing_params':

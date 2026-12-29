@@ -310,6 +310,46 @@ describe('serializePauseSnapshot', () => {
     expect(serialized.metadata.userId).toBe('workspace-billing-owner')
     expect(serialized.metadata.capabilityGovernedUserId).toBe('requesting-member')
   })
+
+  /**
+   * A run paused before its person's claim was one field stored it as `slackAsk` or
+   * `chatVisitorUserId`, and a worker still on that release reads only those. Each pause writes
+   * both forms, so a run paused twice across a deploy keeps its person whichever worker resumes it.
+   */
+  it.each([
+    [
+      'a Slack ask',
+      {
+        slackAsk: {
+          credentialId: 'bot',
+          channelId: 'C1',
+          messageTs: '1.0',
+          contentHash: 'h',
+          receivedAt: 1,
+        },
+      },
+      {
+        proof: 'slack_ask',
+        ask: {
+          credentialId: 'bot',
+          channelId: 'C1',
+          messageTs: '1.0',
+          contentHash: 'h',
+          receivedAt: 1,
+        },
+      },
+    ],
+    ['a chat visitor', { chatVisitorUserId: 'visitor' }, { proof: 'chat_sso', userId: 'visitor' }],
+  ])('carries %s in both the claim and the field an older worker reads', (_case, legacy, claim) => {
+    const context = createContext({
+      metadata: { ...createContext().metadata, ...legacy } as ExecutionContext['metadata'],
+    })
+
+    const { metadata } = JSON.parse(serializePauseSnapshot(context, ['next-block']).snapshot)
+
+    expect(metadata.personClaim).toEqual(claim)
+    expect(metadata).toMatchObject(legacy)
+  })
 })
 
 describe('buildCompletedExecutionState', () => {

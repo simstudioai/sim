@@ -37,7 +37,7 @@ export const readMemoryScope = defineAuthorizedChatUseCase({
   }: {
     principal: DelegatedPrincipal | OrganizationDelegatedPrincipal
     input: MemoryScopeRequest
-  }) => resolveOwnedChatContext(principal, input.chatId),
+  }) => resolveOwnedChatContext(principal, input.chatId, { refuseStandIn: true }),
   authorizationOptions: {
     delegation: {
       audience: MEMORY_SCOPE_AUDIENCE,

@@ -134,9 +134,9 @@ const WORKSPACE = {
 }
 
 /** Queues a task and, when it continues a chat, that chat as found in the task's workspace. */
-function queueInboxTask(task: { chatId: string | null }) {
+function queueInboxTask(task: { chatId: string | null }, { external = false } = {}) {
   queueTableRows(schemaMock.mothershipInboxTask, [task])
-  if (task.chatId) queueTableRows(schemaMock.copilotChats, [{ id: task.chatId }])
+  if (task.chatId) queueTableRows(schemaMock.copilotChats, [{ id: task.chatId, standIn: external }])
 }
 
 describe('Inbox execution actor', () => {
@@ -235,7 +235,7 @@ describe('Inbox execution actor', () => {
    * secret actor already refuses for a direct mount.
    */
   it('caps an external sender at read even when the owner is an admin', async () => {
-    queueInboxTask(INBOX_TASK)
+    queueInboxTask(INBOX_TASK, { external: true })
     queueTableRows(schemaMock.workspace, [WORKSPACE])
     queueTableRows(schemaMock.user, [])
     mockCheckWorkspaceAccess.mockResolvedValue({ permission: 'admin' })
@@ -258,7 +258,7 @@ describe('Inbox execution actor', () => {
   })
 
   it('leaves an external sender with no permission at none rather than promoting to read', async () => {
-    queueInboxTask(INBOX_TASK)
+    queueInboxTask(INBOX_TASK, { external: true })
     queueTableRows(schemaMock.workspace, [WORKSPACE])
     queueTableRows(schemaMock.user, [])
     mockCheckWorkspaceAccess.mockResolvedValue({ permission: null })
@@ -272,7 +272,10 @@ describe('Inbox execution actor', () => {
   it.each(['member', 'external'])(
     'makes inbox attachments readable without increasing %s tool authority',
     async (actor) => {
-      queueInboxTask({ ...INBOX_TASK, hasAttachments: true, agentmailMessageId: 'mail-1' })
+      queueInboxTask(
+        { ...INBOX_TASK, hasAttachments: true, agentmailMessageId: 'mail-1' },
+        { external: actor === 'external' }
+      )
       queueTableRows(schemaMock.workspace, [WORKSPACE])
       queueTableRows(schemaMock.user, actor === 'member' ? [{ id: 'member-1' }] : [])
       mockGetUserEntityPermissions.mockResolvedValue('write')

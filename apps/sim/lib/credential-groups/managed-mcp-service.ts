@@ -16,6 +16,7 @@ import {
 } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { encryptSecret } from '@/lib/core/security/encryption'
+import { isSameOrigin } from '@/lib/core/utils/validation'
 import {
   GleanClientRegistrationError,
   type GleanOauthClient,
@@ -612,6 +613,20 @@ export async function updateManagedMcpConnector(params: {
     }
     if (connectorId === 'databricks' && !nextOauthClientId) {
       throw new ManagedMcpConnectorError('Databricks OAuth Client ID is required', 'validation')
+    }
+    /**
+     * The new host names its own authorization server, so a saved secret never follows the
+     * connector there. A path on the same host is the same tenant and keeps it.
+     */
+    if (
+      encryptedSecret === undefined &&
+      locked.oauthClientSecret !== null &&
+      (!locked.url || !isSameOrigin(locked.url, url))
+    ) {
+      throw new ManagedMcpConnectorError(
+        'Enter the OAuth client secret again to change the server host',
+        'validation'
+      )
     }
     const nextOauthClientSecret =
       encryptedSecret === undefined ? locked.oauthClientSecret : encryptedSecret

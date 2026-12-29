@@ -47,6 +47,13 @@ class McpOauthInsecureUrlErrorMock extends Error {
   }
 }
 
+class McpOauthSignInRefusedErrorMock extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'McpOauthSignInRefusedErrorMock'
+  }
+}
+
 export class OauthStepTimeoutErrorMock extends Error {
   constructor(step: string, ms: number) {
     super(`MCP OAuth step "${step}" did not settle within ${ms}ms`)
@@ -95,6 +102,7 @@ export const mcpOauthMock = {
   withMcpOauthRefreshLock: mcpOauthMockFns.mockWithMcpOauthRefreshLock,
   McpOauthRedirectRequired: McpOauthRedirectRequiredMock,
   McpOauthInsecureUrlError: McpOauthInsecureUrlErrorMock,
+  McpOauthSignInRefusedError: McpOauthSignInRefusedErrorMock,
   OauthStepTimeoutError: OauthStepTimeoutErrorMock,
   SimMcpOauthProvider: vi.fn().mockImplementation(buildSimMcpOauthProvider),
   // Pass-through: run the step immediately, no bounding, so route tests exercise real behavior.
