@@ -64,7 +64,7 @@ describe('provider runtime context', () => {
       calls: [{ toolId, providerCallId: 'call-1', arguments: '{}' }],
       native: { protocol: 'responses', providerId: 'openai', model: 'm', binding: 'b', value: {} },
     })
-    const invocationId = session.resolveInvocationId('call-1', toolId)!
+    const invocationId = session.resolveInvocationId('call-1', toolId)
     mockExecuteTool.mockResolvedValueOnce({ success: true, output: { cost: { total: 7 } } })
 
     const { modelResponse } = await runWithProviderRuntimeContext(
@@ -74,6 +74,18 @@ describe('provider runtime context', () => {
 
     expect(session.getUsage().cost.toolCost).toBe(billed)
     expect(modelResponse.output).toEqual({ cost: { total: 7 } })
+  })
+
+  it.each([
+    ['custom_order_lookup', undefined],
+    ['deployed_block_executor_custom_block_1', 'run-1'],
+  ])('traces the child run %s returns as %s', async (toolId, childRun) => {
+    const output = { _childExecutionId: 'run-1' }
+    mockExecuteTool.mockResolvedValueOnce({ success: true, output })
+
+    const { rawResponse } = await executeProviderToolWithInput(toolId, {})
+
+    expect(rawResponse.output._childExecutionId).toBe(childRun)
   })
 
   it('lets no tool lower what another tool costs', () => {

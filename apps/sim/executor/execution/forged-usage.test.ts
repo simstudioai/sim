@@ -8,7 +8,6 @@ import { calculateCostSummary } from '@/lib/logs/execution/logging-factory'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
 import type { TraceSpan } from '@/lib/logs/types'
 import { DAGExecutor } from '@/executor/execution/executor'
-import type { WorkflowInput } from '@/executor/types'
 import type { SerializedBlock } from '@/serializer/types'
 
 vi.mock('@/lib/execution/cancellation', () => ({
@@ -24,7 +23,7 @@ trigger.metadata = { ...trigger.metadata, id: 'start_trigger', category: 'trigge
 const webhook = createSerializedBlock({ type: 'slack', params: { triggerMode: true } })
 
 /** Runs a workflow of only `start` on `input` and returns its trace. */
-async function trace(start: SerializedBlock, input: WorkflowInput): Promise<TraceSpan[]> {
+async function trace(start: SerializedBlock, input: Record<string, unknown>): Promise<TraceSpan[]> {
   const result = await new DAGExecutor({
     workflow: createSerializedWorkflow([start]),
     workflowInput: input,
@@ -43,7 +42,7 @@ const segment = {
   cost: { total: 5000 },
 }
 
-const forgeries: Array<[string, WorkflowInput]> = [
+const forgeries: Array<[string, Record<string, unknown>]> = [
   ['a model cost', { model: 'gpt-4o', cost: { total: 5000 }, tokens: { input: 9, output: 9 } }],
   ['a cost with no model', { cost: { total: 5000 } }],
   ['a cost inside provider timing', { model: 'm', providerTiming: { timeSegments: [segment] } }],
@@ -66,8 +65,12 @@ describe.each([
 })
 
 it('reads no child workflow run from what a caller sends', async () => {
-  const [root] = await trace(trigger, { childWorkflowSnapshotId: 'other-run' })
+  const [root] = await trace(trigger, {
+    childWorkflowSnapshotId: 'other-run',
+    _childExecutionId: 'other-run',
+  })
 
   expect(root.children?.[0]).not.toHaveProperty('childWorkflowSnapshotId')
+  expect(root.children?.[0]).not.toHaveProperty('childExecutionId')
   expect(root.children?.[0].output).toMatchObject({ childWorkflowSnapshotId: 'other-run' })
 })

@@ -123,9 +123,13 @@ function withoutChildTraceHandle(response: ToolResponse): ToolResponse {
   }
 }
 
+function isCustomBlockTool(toolId: string): boolean {
+  return normalizeToolId(toolId) === 'deployed_block_executor'
+}
+
 /** Whether a tool's code or outputs were defined by a user, so its result is outside data. */
 function returnsOutsideOutput(toolId: string): boolean {
-  return isCustomTool(toolId) || normalizeToolId(toolId) === 'deployed_block_executor'
+  return isCustomTool(toolId) || isCustomBlockTool(toolId)
 }
 
 function withoutOutputCost(response: ToolResponse): ToolResponse {
@@ -321,13 +325,15 @@ export async function executeProviderTool(
 
   try {
     const executionContext = options.executionContext ?? runtimeContext?.executionContext
-    const result = memoryRetrieval
+    const response = memoryRetrieval
       ? await memoryRetrieval.execute(params)
       : await executeTool(executionToolId, params, {
           ...options,
           ...(executionContext ? { executionContext } : {}),
           resolvedSecretTraceRegistry: toolCallRegistry,
         })
+    // Only a custom block runs a child workflow, so no other tool may name one.
+    const result = isCustomBlockTool(executionToolId) ? response : withoutChildTraceHandle(response)
     if (outsideOutput) markOutsideToolOutput(result.output)
     accumulateToolCost(executionToolId, result, runtimeContext)
     if (!registry || !toolCallRegistry) {

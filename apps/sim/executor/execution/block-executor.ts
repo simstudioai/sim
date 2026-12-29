@@ -452,12 +452,14 @@ export class BlockExecutor {
         if (compacted.childTraceSpans) {
           blockLog.childTraceSpans = compacted.childTraceSpans
         }
-        const childExecutionId = normalizedOutput[CHILD_EXECUTION_ID_OUTPUT_KEY]
-        if (typeof childExecutionId === 'string' && childExecutionId) {
-          blockLog.childExecution = { executionId: childExecutionId }
-        }
-        if (normalizedOutput[CHILD_TRACE_DISABLED_OUTPUT_KEY] === true) {
-          blockLog.childTraceDisabled = true
+        if (isCustomBlockType(block.metadata?.id)) {
+          const childExecutionId = normalizedOutput[CHILD_EXECUTION_ID_OUTPUT_KEY]
+          if (typeof childExecutionId === 'string' && childExecutionId) {
+            blockLog.childExecution = { executionId: childExecutionId }
+          }
+          if (normalizedOutput[CHILD_TRACE_DISABLED_OUTPUT_KEY] === true) {
+            blockLog.childTraceDisabled = true
+          }
         }
       }
 
