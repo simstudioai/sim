@@ -45,6 +45,7 @@ import { getWorkflowExecutionStatus } from '@/lib/workflows/executor/execution-s
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
 import { loadWorkflowDeploymentSnapshot } from '@/lib/workflows/persistence/utils'
 import { POST as sendChatMessage } from '@/app/api/chat/[identifier]/route'
+import type { SerializedSnapshot } from '@/executor/types'
 
 vi.mock('@/lib/auth', () => authMock)
 vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
@@ -134,9 +135,13 @@ async function deployChain(blocks: ReturnType<typeof createBlock>[]): Promise<st
 }
 
 /** Starts the deployed workflow as its starter and waits for its pause to be published. */
-async function pausedRun(workflowId: string, input: Record<string, unknown> = {}) {
+async function pausedRun(
+  workflowId: string,
+  input: Record<string, unknown> = {},
+  userId = starterId
+) {
   const result = await executeWorkflowOperation.execute({
-    principal: createSessionPrincipal({ userId: starterId, sessionId: generateId() }),
+    principal: createSessionPrincipal({ userId, sessionId: generateId() }),
     input: {
       workflowId,
       requestId: generateId(),
@@ -191,14 +196,14 @@ function approveAs(
 }
 
 /** Fires the run's timer as the resume poller does: no caller, so no resumer recorded. */
-async function fireTimer(workflowId: string, executionId: string) {
+async function fireTimer(workflowId: string, executionId: string, userId = starterId) {
   const timer = await pausedPoint(executionId, 'time')
   const started = await PauseResumeManager.enqueueOrStartResume({
     executionId,
     workflowId,
     contextId: timer.contextId,
     resumeInput: {},
-    userId: starterId,
+    userId,
     allowedPauseKinds: ['time'],
   })
   if (started.status !== 'starting') throw new Error('Expected the timer resume to start')
@@ -377,6 +382,46 @@ it('still acts as the chat visitor after a timer resumes the run', async () => {
   expect(result).toMatchObject({ success: true })
   expect(JSON.stringify(result)).toContain(question(colleagueId))
   expect(JSON.stringify(result)).not.toContain(question(starterId))
+})
+
+it('acts as the visitor of a chat run paused before its claim was stored as personClaim', async () => {
+  const workflowId = await deployChain([
+    createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
+    wait(generateId()),
+    chatHistory(generateId()),
+  ])
+  const { executionId, row } = await pausedChatRun(workflowId)
+  const stored = row.executionSnapshot as SerializedSnapshot
+  const snapshot = JSON.parse(stored.snapshot)
+  const { personClaim, ...metadata } = snapshot.metadata
+  expect(personClaim).toEqual({ proof: 'chat_sso', userId: colleagueId })
+  snapshot.metadata = { ...metadata, chatVisitorUserId: colleagueId }
+  await db
+    .update(pausedExecutions)
+    .set({ executionSnapshot: { ...stored, snapshot: JSON.stringify(snapshot) } })
+    .where(eq(pausedExecutions.executionId, executionId))
+
+  const result = await fireTimer(workflowId, executionId)
+  expect(result).toMatchObject({ success: true })
+  expect(JSON.stringify(result)).toContain(question(colleagueId))
+  expect(JSON.stringify(result)).not.toContain(question(starterId))
+})
+
+it('refuses to resume a run whose own person was banned during the pause', async () => {
+  const workflowId = await deployChain([
+    createBlock({ id: generateId(), type: 'start_trigger', name: 'Start' }),
+    wait(generateId()),
+    chatHistory(generateId()),
+  ])
+  const { executionId } = await pausedRun(workflowId, {}, colleagueId)
+  await db.update(user).set({ banned: true }).where(eq(user.id, colleagueId))
+  try {
+    const result = await fireTimer(workflowId, executionId, colleagueId)
+    expect(result).toMatchObject({ message: 'Account suspended' })
+    expect(JSON.stringify(result)).not.toContain(question(colleagueId))
+  } finally {
+    await db.update(user).set({ banned: false }).where(eq(user.id, colleagueId))
+  }
 })
 
 it.each([

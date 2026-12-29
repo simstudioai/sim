@@ -20,6 +20,7 @@ import {
   createExecutorOrganizationPrincipal,
   createExecutorPrincipalFromExecutionContext,
 } from '@/lib/internal/principals/executor'
+import { ASKER_ACCOUNT_PERSONS } from '@/lib/internal/principals/run-person'
 import type { BlockOutput } from '@/blocks/types'
 import { BlockType } from '@/executor/constants'
 import type { BlockHandler, ExecutionContext } from '@/executor/types'
@@ -175,6 +176,7 @@ export class CredentialBlockHandler implements BlockHandler {
         const asker = await createExecutorOrganizationPrincipal({
           context: ctx,
           audience: CREDENTIAL_GROUP_DELEGATION_AUDIENCE,
+          accepts: ASKER_ACCOUNT_PERSONS,
         }).catch((error: unknown) => {
           if (error instanceof PrincipalSubjectUserRequiredError)
             throw new OrchestrationError('forbidden', NO_ASKER_MESSAGE)

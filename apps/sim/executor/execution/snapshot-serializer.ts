@@ -1,5 +1,6 @@
 import { unboxJsonPrimitive } from '@/lib/core/utils/boxed-primitives'
 import { LARGE_VALUE_THRESHOLD_BYTES } from '@/lib/execution/payloads/large-value-ref'
+import { readRunPersonClaim } from '@/lib/internal/principals/run-person-claim'
 import type { DAG } from '@/executor/dag/builder'
 import type { EdgeManager } from '@/executor/execution/edge-manager'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
@@ -311,8 +312,7 @@ function buildExecutionSnapshot(
     stopAfterBlockId: metadataFromContext?.stopAfterBlockId,
     /** A resume by someone other than the run's person stays on the run for every later segment. */
     resumedBy: metadataFromContext?.resumedBy,
-    slackAsk: metadataFromContext?.slackAsk,
-    chatVisitorUserId: metadataFromContext?.chatVisitorUserId,
+    personClaim: metadataFromContext && readRunPersonClaim(metadataFromContext),
   }
 
   const snapshot = new ExecutionSnapshot(

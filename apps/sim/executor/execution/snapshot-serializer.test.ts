@@ -310,6 +310,47 @@ describe('serializePauseSnapshot', () => {
     expect(serialized.metadata.userId).toBe('workspace-billing-owner')
     expect(serialized.metadata.capabilityGovernedUserId).toBe('requesting-member')
   })
+
+  /**
+   * A run paused before its person's claim was one field stored it as `slackAsk` or
+   * `chatVisitorUserId`. Dropping those on a second pause would leave the resumed run acting for
+   * no one, so a Slack or chat run that paused twice across the change would lose its person.
+   */
+  it.each([
+    [
+      'a Slack ask',
+      {
+        slackAsk: {
+          credentialId: 'bot',
+          channelId: 'C1',
+          messageTs: '1.0',
+          contentHash: 'h',
+          receivedAt: 1,
+        },
+      },
+      {
+        proof: 'slack_ask',
+        ask: {
+          credentialId: 'bot',
+          channelId: 'C1',
+          messageTs: '1.0',
+          contentHash: 'h',
+          receivedAt: 1,
+        },
+      },
+    ],
+    ['a chat visitor', { chatVisitorUserId: 'visitor' }, { proof: 'chat_sso', userId: 'visitor' }],
+  ])('carries %s stored before claims were one field into the claim', (_case, legacy, claim) => {
+    const context = createContext({
+      metadata: { ...createContext().metadata, ...legacy } as ExecutionContext['metadata'],
+    })
+
+    const { metadata } = JSON.parse(serializePauseSnapshot(context, ['next-block']).snapshot)
+
+    expect(metadata.personClaim).toEqual(claim)
+    expect(metadata).not.toHaveProperty('slackAsk')
+    expect(metadata).not.toHaveProperty('chatVisitorUserId')
+  })
 })
 
 describe('buildCompletedExecutionState', () => {
