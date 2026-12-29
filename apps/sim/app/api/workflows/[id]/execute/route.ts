@@ -5,7 +5,6 @@ import { createLogger } from '@sim/logger'
 import { authorizeWorkflowByWorkspacePermission } from '@sim/platform-authz/workflow'
 import { findCause, getErrorMessage, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
-import type { BlockState } from '@sim/workflow-types/workflow'
 import { eq } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { READ_ONLY_API_KEY_DENIED, WORKSPACE_KEY_SCOPE_DENIED } from '@/lib/api-key/policy-messages'
@@ -328,16 +327,6 @@ function payloadTooLargeResponse(message = 'Workflow execution response exceeds 
     { success: false, error: message, code: 'workflow_response_too_large' },
     { status: 413 }
   )
-}
-
-async function resolveOutputIds(
-  selectedOutputs: string[] | undefined,
-  blocks: Record<string, BlockState>
-): Promise<string[] | undefined> {
-  return resolveOutputSelectors({
-    selectedOutputs,
-    currentBlocks: blocks,
-  })
 }
 
 function bindRequestAbort(
@@ -802,6 +791,14 @@ async function handleExecutePost(
       )
     }
 
+    /** Starting or stopping at a chosen block can make its output the run's result. */
+    if (isPublicApiAccess && (triggerBlockId || stopAfterBlockId)) {
+      return NextResponse.json(
+        { error: 'Public API callers cannot choose the block a run starts or stops at' },
+        { status: 400 }
+      )
+    }
+
     if (inputFromExecutionId && (isPublicApiAccess || auth.authType !== AuthType.SESSION)) {
       return NextResponse.json(
         { error: 'Stored execution input can only be reused by an authenticated session' },
@@ -978,7 +975,6 @@ async function handleExecutePost(
         : validatedInput
 
     // Public API callers must not inject arbitrary workflow state overrides (code injection risk).
-    // stopAfterBlockId and runFromBlock are safe — they control execution flow within the deployed state.
     const sanitizedWorkflowStateOverride = isPublicApiAccess ? undefined : workflowStateOverride
 
     // Public API callers always execute the deployed state, never the draft.
@@ -1454,6 +1450,7 @@ async function handleExecutePost(
       (sanitizedWorkflowStateOverride as unknown as ExecutionMetadata['workflowStateOverride']) ||
       cachedWorkflowData ||
       undefined
+    const publicAccess = isPublicApiAccess ? { edges: cachedWorkflowData?.edges ?? [] } : undefined
     const largeValueExecutionIds = [executionId]
     const largeValueKeys: string[] = []
     const fileKeys: string[] = []
@@ -1493,14 +1490,15 @@ async function handleExecutePost(
       /**
        * The executor reads only the internal selector form; a public `block.path` reaching
        * a child-workflow block would read as `workflow.block`. The sync response has never
-       * refused a stale selector, so one that names no block is dropped, not answered with 400.
+       * refused a stale selector, so one that cannot be resolved is dropped, not answered with 400.
        */
       const syncSelection = resolveOutputSelectorsLeniently({
         selectedOutputs,
         currentBlocks: effectiveWorkflowStateOverride?.blocks ?? {},
+        publicAccess,
       })
       if (syncSelection.rejected.length > 0) {
-        reqLogger.warn('Ignoring selected outputs that name no block', {
+        reqLogger.warn('Ignoring selected outputs that cannot be resolved', {
           rejected: syncSelection.rejected,
         })
       }
@@ -1743,10 +1741,11 @@ async function handleExecutePost(
 
       let resolvedSelectedOutputs: string[] | undefined
       try {
-        resolvedSelectedOutputs = await resolveOutputIds(
+        resolvedSelectedOutputs = resolveOutputSelectors({
           selectedOutputs,
-          cachedWorkflowData?.blocks || {}
-        )
+          currentBlocks: cachedWorkflowData?.blocks ?? {},
+          publicAccess,
+        })
       } catch (error) {
         await releaseExecutionSlot(executionId)
         return NextResponse.json(

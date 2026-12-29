@@ -16,6 +16,7 @@ import {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
   AGENT_STREAM_PROTOCOL_V1,
 } from '@/lib/workflows/streaming/agent-stream-protocol'
+import { resolveOutputSelectorsLeniently } from '@/lib/workflows/streaming/resolve-output-selectors'
 import { OutputSelect } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/chat/components/output-select/output-select'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 
@@ -87,6 +88,7 @@ export function ApiDeploy({
    * whether these flags can do anything.
    */
   const blocks = useWorkflowStore((state) => state.blocks)
+  const edges = useWorkflowStore((state) => state.edges)
   const hasAgentBlock = useMemo(
     () => Object.values(blocks).some((block) => block.type === 'agent'),
     [blocks]
@@ -108,8 +110,19 @@ export function ApiDeploy({
 
   const getStreamPayloadObject = (): Record<string, unknown> => {
     const payload: Record<string, unknown> = { ...getPayloadObject(), stream: true }
-    if (selectedStreamingOutputs && selectedStreamingOutputs.length > 0) {
-      payload.selectedOutputs = selectedStreamingOutputs
+    /** An output picked before access became public may be one the API now refuses. */
+    const refused = info?.isPublicApi
+      ? resolveOutputSelectorsLeniently({
+          selectedOutputs: selectedStreamingOutputs,
+          currentBlocks: blocks,
+          publicAccess: { edges },
+        }).rejected.map(({ selector }) => selector)
+      : []
+    const selectedOutputs = selectedStreamingOutputs.filter(
+      (selector) => !refused.includes(selector)
+    )
+    if (selectedOutputs.length > 0) {
+      payload.selectedOutputs = selectedOutputs
     }
     /** Paired with the protocol header, which the API requires alongside them. */
     if (hasAgentBlock) {
@@ -509,6 +522,7 @@ console.log(limits);`
               selectedOutputs={selectedStreamingOutputs}
               onOutputSelect={onSelectedStreamingOutputsChange}
               placeholder='Select outputs'
+              publicOnly={info.isPublicApi}
               valueMode='label'
               align='end'
             />

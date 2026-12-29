@@ -836,6 +836,39 @@ describe('workflow execute async route', () => {
     expect(capturedSignal?.aborted).toBe(false)
   })
 
+  it.each([
+    [
+      'select an intermediate block output',
+      { stream: true, selectedOutputs: ['fetch.data'] },
+      '"fetch.data" is not an output this public workflow returns',
+    ],
+    ['stop at an intermediate block', { stopAfterBlockId: 'fetch-1' }, 'starts or stops at'],
+    ['start at an intermediate block', { triggerBlockId: 'fetch-1' }, 'starts or stops at'],
+    ['start there by the older field', { startBlockId: 'fetch-1' }, 'starts or stops at'],
+  ])('refuses an anonymous public caller that tries to %s', async (_case, options, message) => {
+    const caller = EXECUTION_CALLERS.find(({ isPublic }) => isPublic)
+    if (!caller) throw new Error('Missing the public API caller fixture')
+    configureExecutionCaller(caller)
+    workflowsPersistenceUtilsMockFns.mockLoadDeployedWorkflowState.mockResolvedValue({
+      blocks: {
+        'fetch-1': { id: 'fetch-1', name: 'Fetch', type: 'api', enabled: true, subBlocks: {} },
+        'reply-1': { id: 'reply-1', name: 'Reply', type: 'response', enabled: true, subBlocks: {} },
+      },
+      edges: [{ id: 'edge-1', source: 'fetch-1', target: 'reply-1' }],
+      loops: {},
+      parallels: {},
+    })
+
+    const response = await POST(
+      createMockRequest('POST', options, { 'Content-Type': 'application/json' }),
+      createRouteContext({ id: 'workflow-1' })
+    )
+
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toContain(message)
+    expect(mockExecuteWorkflowCore).not.toHaveBeenCalled()
+  })
+
   it('fails the observer closed when an active-block snapshot cannot be persisted', async () => {
     mockSetExecutionActiveBlockStarts.mockResolvedValueOnce(false)
     mockExecuteWorkflowCore.mockImplementationOnce(async ({ callbacks, abortSignal }) => {
