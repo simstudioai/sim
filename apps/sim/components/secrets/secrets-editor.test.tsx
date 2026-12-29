@@ -19,6 +19,7 @@ vi.mock(
 let root: Root
 let container: HTMLDivElement
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
   mocks.save.mockResolvedValue(undefined)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal(
