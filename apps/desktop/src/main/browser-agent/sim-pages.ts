@@ -70,14 +70,21 @@ export function agentMayUsePage(
   return mayUseUrl(contents.mainFrame.url, simOrigin, use)
 }
 
-/** A tab's address and title as the agent may see them: an account page's can carry a token or name. */
+/**
+ * A tab's address and title as the agent may see them: an account page's can carry a token or name.
+ * While a tab leaves such a page, `url` is already the next page's but `title` still belongs to it.
+ */
 export function describeTabForAgent(
-  url: string,
-  title: string,
+  { url, title }: { url: string; title: string },
+  contents: WebContents | undefined,
   simOrigin: string | undefined
 ): { url: string; title: string } {
-  if (mayUseUrl(url, simOrigin, 'read')) return { url, title }
-  return { url: new URL(url).origin, title: 'Sim account page' }
+  const urlAllowed = mayUseUrl(url, simOrigin, 'read')
+  const titleAllowed = urlAllowed && (!contents || agentMayUsePage(contents, simOrigin, 'read'))
+  return {
+    url: urlAllowed ? url : new URL(url).origin,
+    title: titleAllowed ? title : 'Sim account page',
+  }
 }
 
 /**

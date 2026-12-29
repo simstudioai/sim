@@ -3993,6 +3993,19 @@ describe("Sim's own pages", () => {
     expect(contents.executeJavaScript).not.toHaveBeenCalled()
   })
 
+  it('hides the title of an account page the tab is still leaving', async () => {
+    const { contents } = await openSimTab(settingsUrl)
+    vi.mocked(contents.getURL).mockReturnValue(chatUrl)
+    vi.mocked(contents.getTitle).mockReturnValue('CANARY')
+    const tabId = session.requireTab().id
+
+    const listed = await driverModule.executeTool('chat-test', 'browser_list_tabs', {})
+    const switched = await driverModule.executeTool('chat-test', 'browser_switch_tab', { tabId })
+
+    expect([listed.ok, switched.ok]).toEqual([true, true])
+    expect(JSON.stringify([listed, switched])).not.toContain('CANARY')
+  })
+
   it('lists an account page that failed to load without its address', async () => {
     const { contents } = await openSimTab(chatUrl)
     session.recordPageLoadFailure(contents, {

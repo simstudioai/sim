@@ -1875,7 +1875,11 @@ function assertAgentMayUse(contents: WebContents, use: AgentPageUse): void {
 }
 
 function tabForAgent(contents: WebContents): { url: string; title: string } {
-  return describeTabForAgent(contents.getURL(), contents.getTitle(), driverAppSession?.origin)
+  return describeTabForAgent(
+    { url: contents.getURL(), title: contents.getTitle() },
+    contents,
+    driverAppSession?.origin
+  )
 }
 
 /** Refuses an address the agent may not open; `requester` is the tab that would load it, if any. */

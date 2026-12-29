@@ -4969,8 +4969,11 @@ export function getAutomationTabsState(): BrowserTabsState {
     tabs: listTabs().map((tab) => {
       const source = contentsById.get(tab.tabId)
       const shown = describeTabForAgent(
-        agentSecrets.redact(tab.url, source),
-        agentSecrets.redact(tab.title, source),
+        {
+          url: agentSecrets.redact(tab.url, source),
+          title: agentSecrets.redact(tab.title, source),
+        },
+        source,
         browserAppSession?.origin
       )
       return {
