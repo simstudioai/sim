@@ -37,7 +37,10 @@ export interface LinearRegexOptions {
   timeoutMs?: number
 }
 
-/** Longest pattern compiled. Compiling is synchronous too: 5 MB of pattern takes seconds. */
+/**
+ * Longest pattern accepted. Compiling is synchronous too: 5 MB of pattern takes seconds. A literal
+ * has no deadline, and one that nearly matches everywhere costs its length times the text's.
+ */
 const MAX_PATTERN_LENGTH = 10_000
 
 /**
@@ -60,7 +63,7 @@ export class RegexTimeoutError extends Error {
   }
 }
 
-/** A pattern refused because compiling it could hold the thread. */
+/** A pattern refused because compiling or searching for it could hold the thread. */
 export class RegexTooLongError extends Error {
   constructor() {
     super(
@@ -142,7 +145,7 @@ function compileTimed(source: string, options: LinearRegexOptions): TimedProgram
 
 /**
  * Every method throws {@link RegexTimeoutError} past the time limit, except on a
- * `literalRegex`, which cannot run long.
+ * `literalRegex`, which only the pattern length limits.
  */
 export interface LinearRegex {
   /** Whether the pattern matches anywhere in `text`. */
@@ -422,9 +425,11 @@ export function compileLookaroundSplit(
  *
  * Safe because an escaped literal cannot backtrack, and far quicker than RE2 —
  * worth taking whenever the pattern has no metacharacter to interpret, or as a
- * degradation path when RE2 rejects the syntax.
+ * degradation path when RE2 rejects the syntax. Throws {@link RegexTooLongError}
+ * for a pattern over {@link MAX_PATTERN_LENGTH}.
  */
 export function literalRegex(pattern: string, options: LinearRegexOptions = {}): LinearRegex {
+  if (pattern.length > MAX_PATTERN_LENGTH) throw new RegexTooLongError()
   const source = escapeRegExp(pattern)
   const caseFlag = options.ignoreCase ? 'i' : ''
   // Non-global, so `exec`/`test` keep no `lastIndex` between calls and one

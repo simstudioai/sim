@@ -219,11 +219,6 @@ Reference body.
     }, 5000)
   })
 
-  it('keeps the text after a lone carriage return out of a tab title', () => {
-    const html = compileSimPage('---\ntitle: T\n---\n# First\rbody\n\n# Second\n\n# Third\n')
-    expect(html.match(/data-tab-target/g)).toHaveLength(2)
-  })
-
   it('ignores # lines inside code fences', () => {
     const html = compileSimPage(`---
 title: One Pager

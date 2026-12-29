@@ -101,7 +101,8 @@ describe('time limit', () => {
     expect(regex?.test('a')).toBe(false)
   })
 
-  it('refuses a pattern too long to compile cheaply', () => {
+  it('refuses a pattern too long to compile or search for cheaply', () => {
+    expect(() => literalRegex('a'.repeat(10_001))).toThrow(RegexTooLongError)
     expect(() => compileLinearRegex('[ab]'.repeat(5_000))).toThrow(RegexTooLongError)
     expect(() => compileLookaroundSplit(`(?=${'[ab]'.repeat(5_000)})`)).toThrow(RegexTooLongError)
   })
