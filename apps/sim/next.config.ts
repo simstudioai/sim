@@ -365,7 +365,9 @@ const nextConfig: NextConfig = {
       {
         // A header set here replaces the route's own, so API paths are left out: withRouteHandler
         // adds this policy to a response whose route set none, and keeps a delivered SVG's sandbox.
-        source: '/((?!api/|workspace|chat|extension(?:/|$)|login|signup|$).*)',
+        // The two routes that do not use withRouteHandler still get the policy here.
+        source:
+          '/((?!api/(?!health$|auth/webhook/stripe$)|workspace|chat|extension(?:/|$)|login|signup|$).*)',
         headers: [{ key: 'Content-Security-Policy', value: getMainCSPPolicy() }],
       },
     ]

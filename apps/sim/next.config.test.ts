@@ -26,9 +26,15 @@ describe('integration redirects', () => {
 })
 
 describe('content security policy header', () => {
-  /** Next drops a route's own header when a rule here already set it, so no rule may cover the API. */
+  /**
+   * Next drops a route's own header when a rule here already set it, so a rule may cover only an
+   * API route that sets none.
+   */
   it.each([
     ['/api/workflows/w/executions/e/files/f', false],
+    ['/api/health', true],
+    ['/api/auth/webhook/stripe', true],
+    ['/api/healthy', false],
     ['/privacy', true],
     ['/apiary', true],
   ])('%s: set by the config is %s', async (pathname, expected) => {
