@@ -54,6 +54,11 @@ const SLACK_V2_CUSTOM_BOT_OPERATIONS = [
   ...SLACK_V2_LIST_OPERATIONS,
 ] as const
 
+/** The Sim app requests `assistant:write` only where the deployment enables Slack's extended scopes. */
+const SLACK_V2_ASSISTANT_SCOPE_OPERATIONS = getScopesForService('slack').includes('assistant:write')
+  ? []
+  : ['set_title', 'set_suggested_prompts']
+
 const CHANNEL_FIELD = ['channel', 'manualChannel'] as const
 
 /**
@@ -2923,6 +2928,7 @@ function adaptSubBlockForV2(sb: SubBlockConfig): SubBlockConfig {
     return {
       ...rest,
       credentialKind: 'any',
+      serviceAccountOperations: SLACK_V2_ASSISTANT_SCOPE_OPERATIONS,
       placeholder: 'Select Slack account or bot',
       credentialLabels: {
         oauthGroup: 'Sim app',
@@ -3552,6 +3558,7 @@ export const SlackV2Block: BlockConfig = {
   bestPractices: `${SlackBlock.bestPractices}
 Native agent-session streaming uses a custom Slack bot and a supported trigger event. Enable streamResponse and select the intended outputs in streamOutputs; Sim Chat (mothership) streams its content output. The trigger owns the streamed reply, so another send needs a separate purpose.
 To show an Agent's tool steps without posting its text (for example an analyst whose output a later block reviews), list that Agent in streamTimelineSources while streamOutputs keeps the block that posts the answer (a block cannot be in both), and optionally name its tools in streamToolLabels.
+Set Assistant Title and Set Assistant Suggested Prompts need assistant:write. Use a custom Slack bot for them unless the connected Sim app was granted that scope.
 The custom-bot manifest's baseline agent scopes are ${SLACK_AGENT_SCOPES.join(', ')}. Selected capabilities add their required scopes and event subscriptions. Verify the installed app's grants, resource access and event configuration; a saved credential or edited manifest alone does not prove access.
 streamIncludeToolCalls displays tool activity; it does not authorize tool execution. Configure Sim Chat's selected operations and their credentials separately. Choose streamIncludeThinking deliberately for the destination audience.
 Block Kit messages can contain buttons, selects and forms, but interactions require the app's interactivity request URL and the corresponding interaction trigger. Treat message events, button/select callbacks and modal submissions as separate paths. A control's action_id/value correlates work; runtime actor and state checks authorize it.`,

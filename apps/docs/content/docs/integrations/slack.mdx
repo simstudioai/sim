@@ -280,7 +280,7 @@ Read the latest messages from Slack channels. Retrieve conversation history with
 | `botToken` | string | No | Bot token for Custom Bot |
 | `channel` | string | No | Slack channel ID to read messages from \(e.g., C1234567890\) |
 | `dmUserId` | string | No | Slack user ID for DM conversation \(e.g., U1234567890\) |
-| `limit` | number | No | Number of messages to retrieve \(default: 10, max: 15\) |
+| `limit` | number | No | Number of messages to retrieve \(default: 10\). This tool accepts at most 15; read longer history with Slack Get Channel History. |
 | `oldest` | string | No | Start of time range \(timestamp\) |
 | `latest` | string | No | End of time range \(timestamp\) |
 
@@ -1187,7 +1187,7 @@ List all users in a Slack workspace. Returns user profiles with names and avatar
 |   ↳ `name` | string | Username \(handle\) |
 |   ↳ `real_name` | string | Full real name |
 |   ↳ `display_name` | string | Display name shown in Slack |
-|   ↳ `email` | string | Email address \(requires users:read.email scope\) |
+|   ↳ `email` | string | Email address. Empty when the connection was not granted users:read.email. The Sim app connection used in workflows does not request it; use a custom Slack bot with that scope. |
 |   ↳ `is_bot` | boolean | Whether the user is a bot |
 |   ↳ `is_admin` | boolean | Whether the user is a workspace admin |
 |   ↳ `is_owner` | boolean | Whether the user is the workspace owner |
@@ -1232,7 +1232,7 @@ Get detailed information about a specific Slack user by their user ID.
 |   ↳ `title` | string | Job title |
 |   ↳ `phone` | string | Phone number |
 |   ↳ `skype` | string | Skype handle |
-|   ↳ `email` | string | Email address \(requires users:read.email scope\) |
+|   ↳ `email` | string | Email address. Empty when the connection was not granted users:read.email. The Sim app connection used in workflows does not request it; use a custom Slack bot with that scope. |
 |   ↳ `is_bot` | boolean | Whether the user is a bot |
 |   ↳ `is_admin` | boolean | Whether the user is a workspace admin |
 |   ↳ `is_owner` | boolean | Whether the user is the workspace owner |
@@ -2879,7 +2879,7 @@ List one page of conversations accessible to the selected user. Continue with re
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `user` | string | No | User ID |
-| `types` | string | No | Comma-separated public_channel, private_channel, mpim, im. |
+| `types` | string | No | Comma-separated public_channel, private_channel, mpim, im \(default: public_channel\). mpim needs a connection granted mpim:read, such as a custom Slack bot with that scope. |
 | `exclude_archived` | boolean | No | Exclude Archived |
 | `exclude_muted` | boolean | No | Exclude Muted |
 | `cursor` | string | No | Cursor |

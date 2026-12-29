@@ -16,6 +16,7 @@ import {
   getMissingRequiredScopes,
   getServiceConfigByServiceId,
 } from '@/lib/oauth/utils'
+import { offersOnlyServiceAccounts } from '@/lib/workflows/subblocks/credential-kind'
 import { ConnectOAuthModal } from '@/app/workspace/[workspaceId]/components/connect-oauth-modal'
 import {
   ConnectServiceAccountModal,
@@ -111,6 +112,10 @@ export function CredentialSelector({
   const credentialsLoading = isAllCredentials ? allCredentialsLoading : oauthCredentialsLoading
 
   const credentialKind = subBlock.credentialKind
+  const hidesOAuthGroup = offersOnlyServiceAccounts(
+    subBlock,
+    previewContextValues ? previewContextValues.operation : operation
+  )
   const isMergedKinds = credentialKind === 'any'
   const { getAccess } = useIntegrationAccess(workspaceId, {
     enabled: !isAllCredentials && credentialKind !== 'service-account',
@@ -361,22 +366,24 @@ export function CredentialSelector({
       iconElement: getProviderIcon((cred.provider ?? provider) as OAuthProvider),
     })
 
+    const oauthGroup = {
+      section: labels?.oauthGroup ?? `${getProviderName(provider)} accounts`,
+      items: [
+        ...credentials.filter((c) => c.type !== 'service_account').map(toOption),
+        ...(oauthConnectAvailable
+          ? [
+              {
+                label: labels?.oauthConnect ?? `Connect ${getProviderName(provider)} account`,
+                value: '__connect_account__',
+                iconElement: <SquareArrowUpRight className='size-3' />,
+              },
+            ]
+          : []),
+      ],
+    }
+
     return [
-      {
-        section: labels?.oauthGroup ?? `${getProviderName(provider)} accounts`,
-        items: [
-          ...credentials.filter((c) => c.type !== 'service_account').map(toOption),
-          ...(oauthConnectAvailable
-            ? [
-                {
-                  label: labels?.oauthConnect ?? `Connect ${getProviderName(provider)} account`,
-                  value: '__connect_account__',
-                  iconElement: <SquareArrowUpRight className='size-3' />,
-                },
-              ]
-            : []),
-        ],
-      },
+      ...(hidesOAuthGroup ? [] : [oauthGroup]),
       {
         section: labels?.serviceAccountGroup ?? 'Service accounts',
         items: [
@@ -399,6 +406,7 @@ export function CredentialSelector({
     ]
   }, [
     isMergedKinds,
+    hidesOAuthGroup,
     subBlock.credentialLabels,
     credentials,
     serviceAccountConnectHidden,
@@ -498,6 +506,7 @@ export function CredentialSelector({
         searchPlaceholder='Search credentials...'
         isLoading={credentialsLoading}
         overlayContent={overlayContent}
+        overlayLabel={displayValue || undefined}
         className={overlayContent ? 'pl-7' : ''}
       />
 

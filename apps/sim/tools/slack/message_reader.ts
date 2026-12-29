@@ -61,7 +61,8 @@ export const slackMessageReaderTool: InternalToolConfig<
       type: 'number',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Number of messages to retrieve (default: 10, max: 15)',
+      description:
+        'Number of messages to retrieve (default: 10). This tool accepts at most 15; read longer history with Slack Get Channel History.',
     },
     oldest: {
       type: 'string',
