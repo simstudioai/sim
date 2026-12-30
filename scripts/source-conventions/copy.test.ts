@@ -527,6 +527,94 @@ describe('copy-period', () => {
   })
 })
 
+describe('copy-voice', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('flags two clauses joined by a semicolon, not a CSS list or a template boundary', () => {
+    expect(
+      lines(
+        COMPONENT,
+        "const a = <Field hint='Members are kept; the next sync restores them' />",
+        'copy-voice'
+      )
+    ).toEqual([1])
+    const source = [
+      "const a = <Banner text='color: red; width: 2px' />",
+      'const b = <Field hint={`${count}; ${total}`} />',
+      "const c = { label: 'Members are kept. The next sync restores them' }",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'copy-voice')).toEqual([])
+  })
+
+  it('flags a `, so` chain, not `so` inside a clause', () => {
+    expect(
+      lines(COMPONENT, 'toast.warning("Email isn\'t set up, so no invite was sent")', 'copy-voice')
+    ).toEqual([1])
+    expect(
+      hits(COMPONENT, "const a = { description: 'Sync so far: 3 of 5' }", 'copy-voice')
+    ).toEqual([])
+    expect(
+      hits(COMPONENT, "toast({ message: 'Saved, so it syncs', variant: 'default' })", 'copy-voice')
+    ).toHaveLength(1)
+  })
+
+  it('flags please, not a word that contains it', () => {
+    expect(lines(COMPONENT, 'const a = <p>Please try again</p>', 'copy-voice')).toEqual([1])
+    expect(lines(COMPONENT, "const signInReason = 'Sign in again, please'", 'copy-voice')).toEqual([
+      1,
+    ])
+    expect(hits(COMPONENT, "const a = { label: 'Pleased to meet you' }", 'copy-voice')).toEqual([])
+  })
+
+  it('flags in order to, not a plain to', () => {
+    expect(lines(COMPONENT, "setNameError('Add a name in order to save')", 'copy-voice')).toEqual([
+      1,
+    ])
+    expect(hits(COMPONENT, "setNameError('Add a name to save')", 'copy-voice')).toEqual([])
+  })
+
+  it('flags a sentence that opens You can, except You can restore', () => {
+    const source = [
+      "const a = { title: 'You can close this window' }",
+      "const b = { text: 'Sync is running. You can close this window' }",
+      "const ITEM_REASONS = { kept: 'You can edit it in Sim' }",
+      "function Confirm({ text = 'Access stops. You can reconnect later' }) {}",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'copy-voice')).toEqual([1, 2, 3, 4])
+    const allowed = [
+      "const a = { text: 'Its documents are deleted too. You can restore it from Recently deleted' }",
+      "const b = { text: 'Only admins can invite. Ask one if you can' }",
+    ].join('\n')
+    expect(hits(COMPONENT, allowed, 'copy-voice')).toEqual([])
+  })
+
+  it('flags lets you and This lets you, not lets alone', () => {
+    const source = [
+      "const a = <Field description='This lets you share a key' />",
+      "const b = { hint: 'A group lets you grant access once' }",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'copy-voice')).toEqual([1, 2])
+    expect(hits(COMPONENT, "const a = { hint: 'Lets the whole team in' }", 'copy-voice')).toEqual(
+      []
+    )
+  })
+
+  it('reads only product copy: not public pages, emails, logs, aria-labels or other strings', () => {
+    const copy = "const a = { description: 'Please try again' }"
+    expect(hits('apps/sim/hooks/use-connect.ts', copy, 'copy-voice')).toHaveLength(1)
+    expect(hits('apps/sim/lib/x/y.ts', copy, 'copy-voice')).toEqual([])
+    expect(hits('apps/sim/app/(auth)/login/login-form.tsx', copy, 'copy-voice')).toEqual([])
+    expect(hits('apps/sim/components/emails/welcome.tsx', copy, 'copy-voice')).toEqual([])
+    const other = [
+      "logger.info('Please retry; it failed')",
+      "const a = <Chip aria-label='Please open the menu' />",
+      "const note = 'Please try again'",
+      "const url = 'https://example.com/a;b'",
+    ].join('\n')
+    expect(hits(COMPONENT, other, 'copy-voice')).toEqual([])
+  })
+})
+
 describe('copy returned by a copy helper or held in a copy map', () => {
   const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
 

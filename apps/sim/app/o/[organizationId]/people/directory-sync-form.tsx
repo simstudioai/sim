@@ -208,7 +208,7 @@ export function DirectorySyncForm({
           <ChipModalDescription>Stored encrypted for scheduled syncs</ChipModalDescription>
         )}
         {disabled && (
-          <ChipModalDescription>Sync is running. You can close this window</ChipModalDescription>
+          <ChipModalDescription>Sync keeps running if you close this window</ChipModalDescription>
         )}
         <ChipModalError>
           {actions.error &&

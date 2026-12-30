@@ -1901,7 +1901,7 @@ export function Table({
         }
         text={
           deletingColumns && deletingColumns.length > 1
-            ? 'All data in these columns is removed. You can undo this'
+            ? 'All data in these columns is removed. This can be undone'
             : [
                 'All data in ',
                 {
@@ -1912,7 +1912,7 @@ export function Table({
                     'this column',
                   bold: true,
                 },
-                ' is removed. You can undo this',
+                ' is removed. This can be undone',
               ]
         }
         confirm={{
