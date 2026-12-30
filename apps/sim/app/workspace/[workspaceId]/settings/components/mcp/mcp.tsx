@@ -475,7 +475,7 @@ export function MCP() {
             )}
         </SettingsSection>
 
-        <SettingsList title='Tools' empty='No tools yet'>
+        <SettingsList title='Tools' empty='No tools available'>
           {tools.map((tool) => {
             const issues = getStoredToolIssues(server.id, tool.name)
             const affectedWorkflows = issues.map((i) => i.workflowName)

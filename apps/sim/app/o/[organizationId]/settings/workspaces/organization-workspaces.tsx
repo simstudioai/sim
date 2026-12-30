@@ -52,9 +52,9 @@ const MEMBER_GROUPS: readonly OrganizationWorkspaceGroup[] = ['member', 'retired
 const EMPTY_GROUP_TEXT: Record<OrganizationWorkspaceGroup, string> = {
   team: 'No team workspaces yet',
   member: 'No member workspaces yet',
-  retired: 'No retired workspaces yet',
-  deleted: 'No deleted member workspaces yet',
-  inactive: 'No inactive workspaces yet',
+  retired: 'No retired workspaces',
+  deleted: 'No deleted member workspaces',
+  inactive: 'No inactive workspaces',
 }
 
 /** Who owns an inactive workspace, when it was last used, and what it still holds. */

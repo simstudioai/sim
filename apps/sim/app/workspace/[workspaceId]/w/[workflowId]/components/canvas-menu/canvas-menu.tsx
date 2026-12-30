@@ -103,7 +103,7 @@ export function CanvasMenu({
           icon: Undo,
           shortcut: formatShortcut('Z'),
           disabled: !canUndo || Boolean(pausedReason),
-          disabledReason: pausedReason,
+          disabledReason: pausedReason ?? 'Nothing to undo',
           onSelect: onUndo,
         },
         canEdit && {
@@ -111,7 +111,7 @@ export function CanvasMenu({
           icon: Redo,
           shortcut: formatShortcut('Z', { shift: true }),
           disabled: !canRedo || Boolean(pausedReason),
-          disabledReason: pausedReason,
+          disabledReason: pausedReason ?? 'Nothing to redo',
           onSelect: onRedo,
         },
         canEdit && {
@@ -119,7 +119,7 @@ export function CanvasMenu({
           icon: Clipboard,
           shortcut: formatShortcut('V'),
           disabled: !hasClipboard || Boolean(pausedReason),
-          disabledReason: pausedReason,
+          disabledReason: pausedReason ?? 'Copy a block first',
           onSelect: onPaste,
         },
         canEdit && {
@@ -145,7 +145,7 @@ export function CanvasMenu({
             label: allBlocksLocked ? 'Unlock workflow' : 'Lock workflow',
             icon: allBlocksLocked ? Unlock : Lock,
             disabled: !hasBlocks || Boolean(pausedReason),
-            disabledReason: pausedReason,
+            disabledReason: pausedReason ?? 'Add a block first',
             onSelect: onToggleWorkflowLock,
           },
         {
