@@ -111,6 +111,7 @@ describe('verifyNames', () => {
     ['names them first in a list with and', 'Can you, Theo, and Dana take it?', 'Theo'],
     ['names them after someone greeted', 'Hi Ana, Theo.', 'Theo'],
     ['names two people', 'Ana, Theo.', 'Theo'],
+    ['names them before a hyphenated name', 'Theo, Jean-Luc and I will take it.', 'Theo'],
     ['describes them between commas', 'I told my manager, Theo, about it.', 'Theo'],
     ['stops mid-sentence after it', 'It is in your thread, Theo,', 'Theo'],
   ])('refuses a name someone %s rather than says to them', (_case, text, name) => {

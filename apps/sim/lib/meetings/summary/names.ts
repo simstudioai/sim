@@ -170,7 +170,7 @@ function mentions(text: string, name: readonly string[]): Mention[] {
   /** Whether a capitalized run from `index` ends where a list item does: at a comma, "and" or the end. */
   const endsListItem = (index: number) => {
     let end = index
-    while (isCapitalized(end + 1) && /^\s+$/u.test(gap(end + 1))) end++
+    while (isCapitalized(end + 1) && WITHIN_NAME.test(gap(end + 1))) end++
     const following = tokens[end + 1]
     return (
       following === undefined || /[,.!?…]/u.test(gap(end + 1)) || LIST_JOINERS.has(following.word)
