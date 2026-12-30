@@ -713,7 +713,7 @@ function ActionReview({ action, review }: ActionReviewProps) {
             />
           )}
           {!action.account?.active && (
-            <p className='text-sm text-[var(--text-muted)]'>This account is no longer available</p>
+            <p className='text-sm text-[var(--text-muted)]'>This account is unavailable</p>
           )}
           {review.query.isError && (
             <ReviewAvailability label="Couldn't refresh action review" query={review.query} />

@@ -100,6 +100,10 @@ export function useEditorSubblockLayout(
 
     const canonicalIndex = buildCanonicalIndexForSurface(config.subBlocks || [], displayTriggerMode)
     const effectiveAdvanced = displayAdvancedMode
+    // The baseline view reads the snapshot's own mode, not the live draft's.
+    const basicFieldAdvanced = isSnapshotView
+      ? Boolean(mergedState?.advancedMode)
+      : storedAdvancedMode
     const canonicalModeOverrides = blockData?.canonicalModes
     const rawValues = withCanonicalModes(buildSubBlockValues(stateToUse), canonicalModeOverrides)
 
@@ -130,7 +134,7 @@ export function useEditorSubblockLayout(
       if (
         !isSubBlockVisibleForMode(
           block,
-          block.mode === 'basic' ? storedAdvancedMode : effectiveAdvanced,
+          block.mode === 'basic' ? basicFieldAdvanced : effectiveAdvanced,
           canonicalIndex,
           rawValues,
           canonicalModeOverrides

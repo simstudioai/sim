@@ -245,7 +245,7 @@ export function SlackManagedUsersModal({
     }
     if (!organizationSetup && !bots.some((bot) => bot.id === verifiedCredentialId)) {
       toast.error("Couldn't verify the Slack app", {
-        description: 'The verified Slack app is no longer available',
+        description: 'The verified Slack app is unavailable',
       })
       return
     }

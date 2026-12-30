@@ -241,6 +241,23 @@ describe('ui-copy', () => {
   })
 })
 
+describe('ui-copy missing items', () => {
+  it('flags no longer available in any literal of a UI module, and not in server code', () => {
+    const source = [
+      'const a = <p>This account is no longer available</p>',
+      "const b = name ?? 'No longer available'",
+      'const c = `${noun} is no longer available`',
+      'const d = <p>This account is unavailable</p>',
+    ].join('\n')
+    expect(
+      lines('apps/sim/app/workspace/[workspaceId]/files/files.tsx', source, 'ui-copy')
+    ).toEqual([1, 2, 3])
+    expect(
+      hits('apps/sim/lib/x/y.ts', "throw new Error('The file is no longer available')", 'ui-copy')
+    ).toEqual([])
+  })
+})
+
 describe('ui-copy toasts, empty lines and confirm bodies', () => {
   const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
 

@@ -745,6 +745,16 @@ function findUiCopy(file: string, program: Node, uiModule: boolean): Violation[]
     } else if (node.type === 'StringLiteral' && /^Copied!$/.test(node.value as string)) {
       flag(node, "'Copied!' → Copied")
     }
+    // A missing item is `<Noun> not found` or `This <noun> is unavailable` (sim-styling.md).
+    const literal =
+      node.type === 'StringLiteral' || node.type === 'JSXText'
+        ? (node.value as string)
+        : node.type === 'TemplateElement'
+          ? (node.value as { cooked: string }).cooked
+          : undefined
+    if (productCopy && literal && /\bno longer available\b/i.test(literal)) {
+      flag(node, `'${literal.trim()}' → <Noun> not found / This <noun> is unavailable`)
+    }
   })
   return violations
 }
@@ -810,7 +820,7 @@ const CHECKS: Array<Check<CopyRule>> = [
     wants: (f) =>
       (f.inSim && !f.test && !f.api && /\btoast(?:Error)?\b/.test(f.source)) ||
       (f.ui &&
-        /Failed to |Could not |Unable to |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|[Ss]uccessfully|Are you sure|\bSee [a-z]|Go back|(?:Create|Add) new/.test(
+        /Failed to |Could not |Unable to |placeholder|Copied!|title|Select (?:an?|the) |No .+ found|will be|![\s'"`<]|[Ss]uccessfully|Are you sure|\bSee [a-z]|Go back|(?:Create|Add) new|[Nn]o longer available/.test(
           f.source
         )),
     find: (f, program) => findUiCopy(f.path, program, f.ui),

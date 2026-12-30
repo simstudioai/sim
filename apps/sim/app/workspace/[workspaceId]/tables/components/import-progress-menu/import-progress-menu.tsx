@@ -2,6 +2,7 @@
 
 import {
   Chip,
+  cn,
   Popover,
   POPOVER_ANIMATION_CLASSES,
   PopoverContent,
@@ -83,13 +84,14 @@ export function ImportProgressMenu({ workspaceId, tableId }: ImportProgressMenuP
         </Chip>
       </PopoverTrigger>
       <PopoverContent
+        appearance='panel'
         side='bottom'
         align='end'
         sideOffset={6}
-        minWidth={320}
-        maxWidth={420}
-        border
-        className={POPOVER_ANIMATION_CLASSES}
+        className={cn(
+          'flex max-h-[400px] max-w-[min(420px,calc(100vw-16px))] min-w-[320px] flex-col overflow-auto',
+          POPOVER_ANIMATION_CLASSES
+        )}
       >
         {imports.map((row) => {
           const stage = getImportStage(row)

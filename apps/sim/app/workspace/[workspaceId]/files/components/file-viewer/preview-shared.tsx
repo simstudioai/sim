@@ -163,7 +163,7 @@ export function previewFailureReason(error: unknown): string {
 /** The reason shown for a preview whose bytes could not be fetched. */
 export function fetchFailureReason(error: Error): string {
   if (error instanceof FileDisplayError || error instanceof FileTextSizeError) return error.message
-  if (isApiClientError(error) && error.status === 404) return 'This file is no longer available'
+  if (isApiClientError(error) && error.status === 404) return 'File not found'
   return FILE_LOAD_FAILED
 }
 

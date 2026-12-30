@@ -34,7 +34,7 @@ describe('resolvePreviewError', () => {
     [
       'a file the server no longer has',
       new ApiClientError({ status: 404, message: 'FileNotFoundError', body: null }),
-      'This file is no longer available',
+      'File not found',
     ],
     ['a failed request', new TypeError('Failed to fetch'), "Couldn't load file"],
   ])('words %s for the reader when fetching fails', (_case, error, reason) => {

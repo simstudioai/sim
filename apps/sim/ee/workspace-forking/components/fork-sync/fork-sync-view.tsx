@@ -906,7 +906,7 @@ export function ForkSyncView({ controller, onDirectionChange }: ForkSyncViewProp
                 : unavailableReason === 'no_baseline'
                   ? 'Available after a successful sync'
                   : unavailableReason === 'missing_baseline'
-                    ? 'The last synced version is no longer available'
+                    ? 'The last synced version is unavailable'
                     : undefined
             return (
               <ActivityRow

@@ -29,7 +29,7 @@ export const CHAT_REFUSAL_MESSAGES: Partial<Record<number, string>> = {
   401: 'Your access to this chat has expired. Refresh the page to sign in again.',
   402: "This chat can't reply right now. Try again later.",
   403: "This chat isn't available right now.",
-  404: 'This chat is no longer available.',
+  404: 'This chat is unavailable.',
   413: 'Your message is too large. Send fewer or smaller files.',
   429: 'This chat is busy. Wait a moment and try again.',
 }

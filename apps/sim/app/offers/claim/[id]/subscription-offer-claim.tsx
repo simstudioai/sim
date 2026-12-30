@@ -294,7 +294,7 @@ export default function SubscriptionOfferClaim({
             apiErrorField(detailsQuery.error, 'message') ??
             (queryErrorCode === 'email-mismatch'
               ? 'This offer was sent to a different email address.'
-              : 'This offer is invalid or no longer available.'),
+              : 'This offer is invalid or unavailable.'),
         }
       : null)
   if (error) {

@@ -206,7 +206,7 @@ export function AccessRequestReview({
                               <span className='sr-only'>Loading workspaces…</span>
                             </>
                           ) : grantPlaces.data.length === 0 ? (
-                            'Workspace no longer available'
+                            'This workspace is unavailable'
                           ) : (
                             grantPlaces.data.map((workspace) => workspace.name).join(', ')
                           )}
@@ -249,7 +249,7 @@ export function AccessRequestReview({
                   {!grants && data.changes.length > 0 && (
                     <ChipModalField type='custom' title='Permission group'>
                       <p className='text-sm break-words text-[var(--text-primary)]'>
-                        {data.group?.name ?? 'No longer available'}
+                        {data.group?.name ?? 'This group is unavailable'}
                       </p>
                     </ChipModalField>
                   )}
