@@ -140,7 +140,7 @@ interface AuthStatusContentProps {
   detail?: ReactNode
   children?: ReactNode
 }
-/** Composes a status heading, optional detail, and recovery actions in the Auth column. */
+/** Composes a status heading, optional detail, and recovery actions stacked full width, primary first. */
 export function AuthStatusContent({
   title,
   titleId,

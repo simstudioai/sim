@@ -65,16 +65,13 @@ export function AuthorizeHandoff({ state, port, email }: AuthorizeHandoffProps) 
           : `This signs in the Sim desktop app on this computer as ${email}.`
       }
     >
-      {
-        <AuthButton
-          fullWidth
-          variant='primary'
-          disabled={status === 'working'}
-          onClick={() => void authorize()}
-        >
-          {status === 'working' ? 'Signing in…' : status === 'error' ? 'Try again' : 'Continue'}
-        </AuthButton>
-      }
+      <AuthButton
+        variant='primary'
+        disabled={status === 'working'}
+        onClick={() => void authorize()}
+      >
+        {status === 'working' ? 'Signing in…' : status === 'error' ? 'Try again' : 'Continue'}
+      </AuthButton>
     </DesktopHandoffShell>
   )
 }

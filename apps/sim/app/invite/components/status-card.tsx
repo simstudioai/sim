@@ -1,6 +1,6 @@
 'use client'
-import { AuthButton, AuthStack } from '@sim/auth-ui'
-import { AuthHeader, AuthSubmitButton } from '@/app/(auth)/components'
+import { AuthButton, AuthStatusContent } from '@sim/auth-ui'
+import { AuthSubmitButton } from '@/app/(auth)/components'
 
 interface InviteStatusCardProps {
   title: string
@@ -25,12 +25,9 @@ export function InviteStatusCard({
   actions = EMPTY_ACTIONS,
 }: InviteStatusCardProps) {
   return (
-    <AuthStack>
-      <AuthHeader title={title} description={description} />
-
-      {details}
-      <div className='au:w-full au:space-y-2'>
-        {actions.map((action, index) =>
+    <AuthStatusContent title={title} description={description} detail={details}>
+      {actions.length > 0 &&
+        actions.map((action, index) =>
           index === 0 ? (
             <AuthSubmitButton
               key={action.label}
@@ -45,7 +42,6 @@ export function InviteStatusCard({
           ) : (
             <AuthButton
               key={action.label}
-              fullWidth
               onClick={action.onClick}
               disabled={action.disabled}
               loading={action.loading}
@@ -55,7 +51,6 @@ export function InviteStatusCard({
             </AuthButton>
           )
         )}
-      </div>
-    </AuthStack>
+    </AuthStatusContent>
   )
 }

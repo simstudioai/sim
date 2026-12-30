@@ -19,10 +19,10 @@ export default function NotFound() {
         title='Page not found'
         description="This page doesn't exist or has been moved."
       >
-        <NotFoundBack />
         <AuthLinkButton variant='primary' href='/'>
           Back to Sim
         </AuthLinkButton>
+        <NotFoundBack />
       </AuthStatusContent>
     </AuthShell>
   )
