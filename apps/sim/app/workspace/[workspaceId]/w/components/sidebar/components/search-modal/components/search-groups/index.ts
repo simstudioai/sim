@@ -1,1 +1,1 @@
-export { BlocksGroup, SearchEntryGroup, ToolsGroup } from './search-groups'
+export { SearchEntryGroup } from './search-groups'

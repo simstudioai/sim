@@ -300,7 +300,6 @@ export const OutputPanel = React.memo(function OutputPanel({
               count={matchCount}
               currentIndex={currentMatchIndex}
               truncated={false}
-              isLoading={false}
               inputRef={outputSearchInputRef}
             />
           </div>

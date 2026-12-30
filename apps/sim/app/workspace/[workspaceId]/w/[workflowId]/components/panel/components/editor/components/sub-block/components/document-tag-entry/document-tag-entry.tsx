@@ -223,7 +223,6 @@ export function DocumentTagEntry({
   const renderTagHeader = (tag: DocumentTag, index: number) => (
     <CollapsibleCardHeader
       collapsed={tag.collapsed}
-      aria-label={`Tag ${index + 1}`}
       onToggle={() => toggleCollapse(tag.id)}
       actions={
         rowEditing.hidden ? undefined : (

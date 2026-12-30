@@ -461,7 +461,7 @@ function CapabilityRow({ blockId, capability, checked, disabled }: CapabilityRow
       >
         {capability.label}
       </Label>
-      <Info label={capability.label}>{capability.description}</Info>
+      <Info label={`About ${capability.label}`}>{capability.description}</Info>
     </div>
   )
 }

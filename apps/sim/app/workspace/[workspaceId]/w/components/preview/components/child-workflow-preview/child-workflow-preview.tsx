@@ -2,7 +2,7 @@
 
 import { Chip, FieldDivider, Label, Spinner } from '@sim/emcn'
 import { ArrowUpRight } from '@sim/emcn/icons'
-import { QueryLoadError } from '@/components/resource-states/query-load-error'
+import { QueryLoadError } from '@/components/resource-states'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 import { PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow'

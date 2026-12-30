@@ -26,6 +26,7 @@ import {
 import { ChildWorkflowDeployBadge } from '@sim/workflow-renderer'
 import { McpIcon, WorkflowIcon } from '@/components/icons'
 import { McpOperationPolicyEditor } from '@/components/mcp/operation-policy-editor'
+import { toastError } from '@/lib/api/client/error-toast'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import { getManagedMcpConnectorBgColor } from '@/lib/credential-groups/managed-mcp-connectors'
 import { MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
@@ -151,7 +152,12 @@ function WorkflowToolDeployBadge({ workflowId }: { workflowId: string }) {
       isDeployed={isDeployed}
       isDeploying={isDeploying}
       canDeploy={userPermissions.hasAdminRole}
-      onDeploy={() => mutate({ workflowId })}
+      onDeploy={() =>
+        mutate(
+          { workflowId },
+          { onError: (error) => toastError("Couldn't deploy workflow", error) }
+        )
+      }
     />
   )
 }
@@ -1589,6 +1595,47 @@ export const ToolInput = memo(function ToolInput({
               : isSearchExpanded || !!tool.isExpanded
             : false
 
+          const toolLabel = (
+            <>
+              <div
+                className='flex size-4 shrink-0 items-center justify-center rounded-sm'
+                style={{
+                  backgroundColor: isCustomTool
+                    ? '#3B82F6'
+                    : isMcpFamily
+                      ? mcpTileColor
+                      : isWorkflowTool
+                        ? '#6366F1'
+                        : toolBlock?.bgColor,
+                }}
+              >
+                {isCustomTool ? (
+                  <Wrench className={cn('size-2.5', getTileIconColorClass('#3B82F6'))} />
+                ) : isMcpFamily ? (
+                  <IconComponent
+                    icon={McpFamilyIcon}
+                    className={cn('size-2.5', getTileIconColorClass(mcpTileColor))}
+                  />
+                ) : isWorkflowTool ? (
+                  <IconComponent
+                    icon={WorkflowIcon}
+                    className={cn('size-2.5', getTileIconColorClass('#6366F1'))}
+                  />
+                ) : (
+                  <IconComponent
+                    icon={toolBlock?.icon}
+                    className={cn('size-2.5', getTileIconColorClass(toolBlock?.bgColor))}
+                  />
+                )}
+              </div>
+              <span className='truncate text-control text-[var(--text-primary)]'>
+                {formatDisplayText(toolDisplayName ?? '', {
+                  workflowSearchHighlight: getToolTitleSearchHighlight(toolIndex),
+                })}
+              </span>
+            </>
+          )
+
           return (
             <div
               key={`${tool.customToolId || tool.toolId || toolIndex}-${toolIndex}`}
@@ -1606,111 +1653,62 @@ export const ToolInput = memo(function ToolInput({
               onDragOver={(e) => handleDragOver(e, toolIndex)}
               onDrop={(e) => handleDrop(e, toolIndex)}
             >
-              {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- role is 'button' whenever it takes the handlers; it holds its own buttons, so it cannot be a <button> */}
               <div
                 className={cn(
-                  'flex items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1.5',
-                  (isCustomTool || hasToolBody) && 'cursor-pointer',
+                  'flex items-center gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1.5',
                   showToolControl && isToolDisabled && 'opacity-40 grayscale'
                 )}
-                role={isCustomTool || hasToolBody ? 'button' : undefined}
-                tabIndex={isCustomTool || hasToolBody ? 0 : undefined}
-                onClick={() => {
-                  if (hasToolBody) {
-                    toggleToolExpansion(toolIndex)
-                  } else if (isCustomTool) {
-                    handleEditCustomTool(toolIndex)
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    if (hasToolBody) {
-                      toggleToolExpansion(toolIndex)
-                    } else if (isCustomTool) {
-                      handleEditCustomTool(toolIndex)
-                    }
-                  }
-                }}
               >
-                <div className='flex min-w-0 flex-1 items-center gap-2'>
-                  <div
-                    className='flex size-4 shrink-0 items-center justify-center rounded-sm'
-                    style={{
-                      backgroundColor: isCustomTool
-                        ? '#3B82F6'
-                        : isMcpFamily
-                          ? mcpTileColor
-                          : isWorkflowTool
-                            ? '#6366F1'
-                            : toolBlock?.bgColor,
-                    }}
+                {isCustomTool || hasToolBody ? (
+                  <button
+                    type='button'
+                    aria-expanded={hasToolBody ? isExpandedForDisplay : undefined}
+                    className={cn(
+                      'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left',
+                      focusRingOutsetClass
+                    )}
+                    onClick={() =>
+                      hasToolBody ? toggleToolExpansion(toolIndex) : handleEditCustomTool(toolIndex)
+                    }
                   >
-                    {isCustomTool ? (
-                      <Wrench className={cn('size-2.5', getTileIconColorClass('#3B82F6'))} />
-                    ) : isMcpFamily ? (
-                      <IconComponent
-                        icon={McpFamilyIcon}
-                        className={cn('size-2.5', getTileIconColorClass(mcpTileColor))}
-                      />
-                    ) : isWorkflowTool ? (
-                      <IconComponent
-                        icon={WorkflowIcon}
-                        className={cn('size-2.5', getTileIconColorClass('#6366F1'))}
-                      />
-                    ) : (
-                      <IconComponent
-                        icon={toolBlock?.icon}
-                        className={cn('size-2.5', getTileIconColorClass(toolBlock?.bgColor))}
-                      />
-                    )}
-                  </div>
-                  <span className='truncate text-control text-[var(--text-primary)]'>
-                    {formatDisplayText(toolDisplayName ?? '', {
-                      workflowSearchHighlight: getToolTitleSearchHighlight(toolIndex),
-                    })}
-                  </span>
-                  {isMcpTool &&
-                    !mcpDataLoading &&
-                    (() => {
-                      const issue = getMcpToolIssue(tool)
-                      if (!issue) return null
-                      const serverId = tool.params?.serverId
-                      return (
-                        <Tooltip.Root>
-                          <Tooltip.Trigger asChild>
-                            <button
-                              type='button'
-                              className={cn('flex shrink-0 rounded-md', focusRingOutsetClass)}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                e.preventDefault()
-                                navigateToSettings({ section: 'mcp', mcpServerId: serverId })
-                              }}
-                              onKeyDown={(e) => e.stopPropagation()}
-                            >
-                              <Badge variant={getIssueBadgeVariant(issue)} dot>
-                                {getIssueBadgeLabel(issue)}
-                              </Badge>
-                            </button>
-                          </Tooltip.Trigger>
-                          <Tooltip.Content>
-                            <span>{issue.message}: click to open settings</span>
-                          </Tooltip.Content>
-                        </Tooltip.Root>
-                      )
-                    })()}
-                  {(tool.type === 'workflow' || tool.type === 'workflow_input') &&
-                    tool.params?.workflowId && (
-                      <WorkflowToolDeployBadge workflowId={tool.params.workflowId} />
-                    )}
-                </div>
+                    {toolLabel}
+                  </button>
+                ) : (
+                  <div className='flex min-w-0 flex-1 items-center gap-2'>{toolLabel}</div>
+                )}
+                {isMcpTool &&
+                  !mcpDataLoading &&
+                  (() => {
+                    const issue = getMcpToolIssue(tool)
+                    if (!issue) return null
+                    const serverId = tool.params?.serverId
+                    return (
+                      <Tooltip.Root>
+                        <Tooltip.Trigger asChild>
+                          <button
+                            type='button'
+                            className={cn('flex shrink-0 rounded-md', focusRingOutsetClass)}
+                            onClick={() =>
+                              navigateToSettings({ section: 'mcp', mcpServerId: serverId })
+                            }
+                          >
+                            <Badge variant={getIssueBadgeVariant(issue)} dot>
+                              {getIssueBadgeLabel(issue)}
+                            </Badge>
+                          </button>
+                        </Tooltip.Trigger>
+                        <Tooltip.Content>
+                          <span>{issue.message}: click to open settings</span>
+                        </Tooltip.Content>
+                      </Tooltip.Root>
+                    )
+                  })()}
+                {(tool.type === 'workflow' || tool.type === 'workflow_input') &&
+                  tool.params?.workflowId && (
+                    <WorkflowToolDeployBadge workflowId={tool.params.workflowId} />
+                  )}
                 {((isCustomTool && hasToolBody) || !rowEditing.hidden) && (
-                  <div
-                    role='presentation'
-                    className='flex shrink-0 items-center gap-2'
-                    onClick={(event) => event.stopPropagation()}
-                    onKeyDown={(event) => event.stopPropagation()}
-                  >
+                  <div className='flex shrink-0 items-center gap-2'>
                     {/* Viewing a custom tool is never blocked, like the row click; its Save is. */}
                     {isCustomTool && hasToolBody && (
                       <Button

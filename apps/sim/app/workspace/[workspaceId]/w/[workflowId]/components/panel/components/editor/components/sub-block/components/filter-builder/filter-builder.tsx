@@ -120,7 +120,6 @@ export function FilterBuilder({
             logicalOptions={logicalOptions}
             isReadOnly={isReadOnly}
             rowEditing={rowEditing}
-            disabled={disabled}
             onAdd={addRule}
             onRemove={handleRemoveRule}
             onUpdate={updateRule}

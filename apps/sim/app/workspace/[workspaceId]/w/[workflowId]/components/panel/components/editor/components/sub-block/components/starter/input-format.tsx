@@ -63,12 +63,12 @@ interface FieldFormatProps {
   config?: any
 }
 
-/**
- * Type options for field type selection
- */
 /** A field whose text is drawn by the highlight overlay behind it, so only its caret shows. */
 const OVERLAY_INPUT_CLASS = '[letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
 
+/**
+ * Type options for field type selection
+ */
 const TYPE_OPTIONS: ComboboxOption[] = [
   { label: 'String', value: 'string' },
   { label: 'Number', value: 'number' },
@@ -407,7 +407,6 @@ function FieldFormat({
   const renderFieldHeader = (field: Field, index: number) => (
     <CollapsibleCardHeader
       collapsed={field.collapsed}
-      aria-label={`${title} ${index + 1}`}
       onToggle={() => toggleCollapse(field.id)}
       actions={
         rowEditing.hidden ? undefined : (
@@ -689,7 +688,10 @@ function FieldFormat({
                         }
                         disabled={isReadOnly}
                         autoComplete='off'
-                        className='allow-scroll w-full overflow-x-auto overflow-y-hidden [letter-spacing:inherit] text-transparent caret-[var(--text-primary)] placeholder:text-[var(--text-muted)]'
+                        className={cn(
+                          'allow-scroll w-full overflow-x-auto overflow-y-hidden placeholder:text-[var(--text-muted)]',
+                          OVERLAY_INPUT_CLASS
+                        )}
                       />
                       <div
                         ref={(el) => {

@@ -3,14 +3,12 @@
 import type { ReactElement } from 'react'
 import { memo } from 'react'
 import { Library } from '@sim/emcn'
-import { Database, Table } from '@sim/emcn/icons'
+import { Database, File, Table } from '@sim/emcn/icons'
 import { Command } from 'cmdk'
 import {
   MemoizedActionItem,
   MemoizedCommandItem,
-  MemoizedFileItem,
   MemoizedIconItem,
-  MemoizedPageItem,
   MemoizedTaskItem,
   MemoizedWorkflowItem,
   MemoizedWorkspaceItem,
@@ -19,67 +17,7 @@ import type {
   SearchEntry,
   SearchEntryHandlers,
 } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
-import {
-  CANVAS_GROUP_HEADING_CLASSNAME,
-  GROUP_HEADING_CLASSNAME,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
-import type { SearchBlockItem } from '@/stores/modals/search/types'
-
-/** Canvas block group, consumed by the connection block selector. */
-export const BlocksGroup = memo(function BlocksGroup({
-  items,
-  onSelect,
-  heading = 'Blocks',
-}: {
-  items: SearchBlockItem[]
-  onSelect: (block: SearchBlockItem) => void
-  heading?: string | null
-}) {
-  if (items.length === 0) return null
-  return (
-    <Command.Group heading={heading ?? undefined} className={CANVAS_GROUP_HEADING_CLASSNAME}>
-      {items.map((block) => (
-        <MemoizedCommandItem
-          key={block.id}
-          value={`${block.name} block-${block.id}`}
-          onSelect={() => onSelect(block)}
-          icon={block.icon}
-          bgColor={block.bgColor}
-          blockType={block.type}
-          label={block.name}
-          size='canvas'
-        />
-      ))}
-    </Command.Group>
-  )
-})
-
-/** Canvas tool group, consumed by the connection block selector. */
-export const ToolsGroup = memo(function ToolsGroup({
-  items,
-  onSelect,
-}: {
-  items: SearchBlockItem[]
-  onSelect: (tool: SearchBlockItem) => void
-}) {
-  if (items.length === 0) return null
-  return (
-    <Command.Group heading='Tools' className={CANVAS_GROUP_HEADING_CLASSNAME}>
-      {items.map((tool) => (
-        <MemoizedCommandItem
-          key={tool.id}
-          value={`${tool.name} tool-${tool.id}`}
-          onSelect={() => onSelect(tool)}
-          icon={tool.icon}
-          bgColor={tool.bgColor}
-          blockType={tool.type}
-          label={tool.name}
-          size='canvas'
-        />
-      ))}
-    </Command.Group>
-  )
-})
+import { GROUP_HEADING_CLASSNAME } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 
 interface RenderEntryOptions {
   keyPrefix: string
@@ -209,11 +147,12 @@ function renderSearchEntry(
       )
     case 'files':
       return (
-        <MemoizedFileItem
+        <MemoizedIconItem
           key={key}
           value={`${entry.item.name} ${entry.item.folderPath?.join(' / ') ?? ''} ${key}`}
           onSelect={() => handlers.onSelectFile(entry.item)}
           name={entry.item.name}
+          icon={File}
           folderPath={entry.item.folderPath}
         />
       )
@@ -252,7 +191,7 @@ function renderSearchEntry(
       )
     case 'pages':
       return (
-        <MemoizedPageItem
+        <MemoizedActionItem
           key={key}
           value={`${entry.item.name} ${key}`}
           onSelect={() => handlers.onSelectPage(entry.item)}

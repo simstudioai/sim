@@ -179,7 +179,7 @@ function ResolvedVariablesSection({
   if (workflowVars.length === 0 && envVars.length === 0) return null
 
   const handleValueContextMenu = (e: React.MouseEvent, value: string) => {
-    if (value && value !== '—' && value !== '[REDACTED]' && onContextMenu) {
+    if (value && value !== '—' && onContextMenu) {
       onContextMenu(e, value)
     }
   }
@@ -418,8 +418,8 @@ interface PreviewEditorProps {
   loops?: Record<string, Loop>
   /** Parallel configurations for subflow blocks */
   parallels?: Record<string, Parallel>
-  /** Optional close handler - if not provided, no close button is shown */
-  onClose?: () => void
+  /** Closes the preview panel */
+  onClose: () => void
 }
 
 const { MIN: MIN_CONNECTIONS_HEIGHT } = EDITOR_CONNECTIONS_HEIGHT
@@ -577,17 +577,15 @@ function PreviewEditorContent({
         <div className='-mx-px flex shrink-0 items-center gap-2 rounded-b-sm border-x border-b border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
           <BlockTile blockType={block.type} size='lg' />
           <OverflowText label={subflowName} className='flex-1 text-sm text-[var(--text-primary)]' />
-          {onClose && (
-            <Button
-              aria-label='Close preview'
-              variant='ghost'
-              iconPadding='sm'
-              className='shrink-0'
-              onClick={onClose}
-            >
-              <X className='size-3.5' />
-            </Button>
-          )}
+          <Button
+            aria-label='Close preview'
+            variant='ghost'
+            iconPadding='sm'
+            className='shrink-0'
+            onClick={onClose}
+          >
+            <X className='size-3.5' />
+          </Button>
         </div>
 
         {/* Subflow Configuration */}
@@ -656,17 +654,15 @@ function PreviewEditorContent({
           label={block.name || blockConfig.name}
           className='flex-1 text-sm text-[var(--text-primary)]'
         />
-        {onClose && (
-          <Button
-            aria-label='Close preview'
-            variant='ghost'
-            iconPadding='sm'
-            className='shrink-0'
-            onClick={onClose}
-          >
-            <X className='size-3.5' />
-          </Button>
-        )}
+        <Button
+          aria-label='Close preview'
+          variant='ghost'
+          iconPadding='sm'
+          className='shrink-0'
+          onClick={onClose}
+        >
+          <X className='size-3.5' />
+        </Button>
       </div>
 
       {/* Content area */}
@@ -720,20 +716,17 @@ function PreviewEditorContent({
           </div>
         </div>
 
-        {/* Connections Section - Only show when there are connections */}
-        {(resolvedWorkflowVars.length > 0 || resolvedEnvVars.length > 0) && (
-          <ResolvedVariablesSection
-            workflowVars={resolvedWorkflowVars}
-            envVars={resolvedEnvVars}
-            onContextMenu={openContextMenu}
-            height={connectionsHeight}
-            isResizing={isResizing}
-            isAtMinHeight={isConnectionsAtMinHeight}
-            onResizePointerDown={handleConnectionsResizePointerDown}
-            onResizeStep={handleConnectionsResizeStep}
-            onToggleCollapsed={toggleConnectionsCollapsed}
-          />
-        )}
+        <ResolvedVariablesSection
+          workflowVars={resolvedWorkflowVars}
+          envVars={resolvedEnvVars}
+          onContextMenu={openContextMenu}
+          height={connectionsHeight}
+          isResizing={isResizing}
+          isAtMinHeight={isConnectionsAtMinHeight}
+          onResizePointerDown={handleConnectionsResizePointerDown}
+          onResizeStep={handleConnectionsResizeStep}
+          onToggleCollapsed={toggleConnectionsCollapsed}
+        />
       </div>
 
       {/* Context Menu */}

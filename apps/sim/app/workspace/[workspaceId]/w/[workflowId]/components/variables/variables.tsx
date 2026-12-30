@@ -460,9 +460,9 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
         <div className='flex items-center gap-2'>
           {canEdit && (
             <Button
-              variant='ghost'
-              iconPadding='md'
-              className='-m-1.5 max-md:pointer-coarse:m-0 max-md:pointer-coarse:size-11'
+              variant='quiet'
+              size='icon-sm'
+              mobileCompact
               disabled={Boolean(pausedReason)}
               disabledReason={pausedReason}
               onClick={(e) => {
@@ -475,9 +475,9 @@ export function Variables({ canEdit, pausedReason }: VariablesProps) {
             </Button>
           )}
           <Button
-            variant='ghost'
-            iconPadding='md'
-            className='-m-1.5 max-md:pointer-coarse:m-0 max-md:pointer-coarse:size-11'
+            variant='quiet'
+            size='icon-sm'
+            mobileCompact
             onClick={handleClose}
             aria-label='Close variables panel'
           >

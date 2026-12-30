@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { cn, Combobox, type ComboboxOptionGroup, handleKeyboardActivation } from '@sim/emcn'
+import { cn, Combobox, type ComboboxOptionGroup, focusRingOutsetClass } from '@sim/emcn'
 import { Plus, Trash } from '@sim/emcn/icons'
 import { AgentSkillsIcon } from '@/components/icons'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
@@ -143,7 +143,6 @@ export function SkillInput({
           searchable
           searchPlaceholder='Search skills…'
           maxHeight={240}
-          emptyMessage='No matching skills'
         />
 
         {selectedSkills.length > 0 &&
@@ -164,50 +163,48 @@ export function SkillInput({
               valuePath: [index, 'name'],
               label: skillName,
             })
+            const skillLabel = (
+              <>
+                <div className='flex size-4 shrink-0 items-center justify-center rounded-sm bg-[var(--border)]'>
+                  <AgentSkillsIcon className='size-2.5 text-[var(--text-icon)]' />
+                </div>
+                <span className='truncate text-control text-[var(--text-primary)]'>
+                  {formatDisplayText(skillName, { workflowSearchHighlight })}
+                </span>
+              </>
+            )
             return (
               <div
                 key={stored.skillId}
                 className='group relative flex flex-col overflow-hidden rounded-sm border border-[var(--border)] transition-all duration-200 ease-in-out'
               >
-                {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- role is 'button' whenever it takes the handlers; it holds its own buttons, so it cannot be a <button> */}
-                <div
-                  className={cn(
-                    'flex items-center justify-between gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1.5',
-                    openEdit && 'cursor-pointer'
-                  )}
-                  role={openEdit ? 'button' : undefined}
-                  tabIndex={openEdit ? 0 : undefined}
-                  onClick={openEdit}
-                  onKeyDown={
-                    openEdit ? (event) => handleKeyboardActivation(event, openEdit) : undefined
-                  }
-                >
-                  <div className='flex min-w-0 flex-1 items-center gap-2'>
-                    <div className='flex size-4 shrink-0 items-center justify-center rounded-sm bg-[var(--border)]'>
-                      <AgentSkillsIcon className='size-2.5 text-[var(--text-icon)]' />
-                    </div>
-                    <span className='truncate text-control text-[var(--text-primary)]'>
-                      {formatDisplayText(skillName, { workflowSearchHighlight })}
-                    </span>
-                  </div>
-                  {!rowEditing.hidden && (
-                    <div
-                      role='presentation'
-                      onClick={(event) => event.stopPropagation()}
-                      onKeyDown={(event) => event.stopPropagation()}
+                <div className='flex items-center gap-2 rounded-t-sm bg-[var(--surface-4)] px-2 py-1.5'>
+                  {openEdit ? (
+                    <button
+                      type='button'
+                      onClick={openEdit}
+                      className={cn(
+                        'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left',
+                        focusRingOutsetClass
+                      )}
                     >
-                      <CardRowActions
-                        blockedReason={rowEditing.blockedReason}
-                        actions={[
-                          {
-                            label: 'Remove skill',
-                            icon: Trash,
-                            onClick: () => handleRemove(stored.skillId),
-                            destructive: true,
-                          },
-                        ]}
-                      />
-                    </div>
+                      {skillLabel}
+                    </button>
+                  ) : (
+                    <div className='flex min-w-0 flex-1 items-center gap-2'>{skillLabel}</div>
+                  )}
+                  {!rowEditing.hidden && (
+                    <CardRowActions
+                      blockedReason={rowEditing.blockedReason}
+                      actions={[
+                        {
+                          label: 'Remove skill',
+                          icon: Trash,
+                          onClick: () => handleRemove(stored.skillId),
+                          destructive: true,
+                        },
+                      ]}
+                    />
                   )}
                 </div>
               </div>

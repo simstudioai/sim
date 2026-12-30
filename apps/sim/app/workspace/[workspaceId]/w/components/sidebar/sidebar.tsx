@@ -129,7 +129,7 @@ import { useFolderMap, useFolders } from '@/hooks/queries/folders'
 import { type LogFilters, useLogsList } from '@/hooks/queries/logs'
 import type { MothershipChatMetadata } from '@/hooks/queries/mothership-chats'
 import { useMothershipChats } from '@/hooks/queries/mothership-chats'
-import { isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
+import { isFolderOrAncestorLocked } from '@/hooks/queries/utils/folder-tree'
 import { useUpdateWorkflow } from '@/hooks/queries/workflows'
 import type { WorkspaceSummary } from '@/hooks/queries/workspace'
 import { useContextMenu } from '@/hooks/use-context-menu'
@@ -803,7 +803,11 @@ export const Sidebar = memo(function Sidebar({
   )
 
   const getCollapsedWorkflowRenameDisabledReason = (workflow: WorkflowMetadata) =>
-    isWorkflowEffectivelyLocked(workflow, folderMap) ? 'Unlock to rename' : undefined
+    isFolderOrAncestorLocked(workflow.folderId, folderMap)
+      ? 'Locked by its folder'
+      : workflow.locked
+        ? 'Unlock to rename'
+        : undefined
 
   const handleCollapsedWorkflowRename = useCallback(
     (workflow: { id: string; name: string }) => {

@@ -32,6 +32,7 @@ import {
 } from '@xyflow/react'
 import { isEqual } from 'es-toolkit'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
+import { toastError } from '@/lib/api/client/error-toast'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { createMcpToolId } from '@/lib/mcp/shared'
@@ -1316,7 +1317,10 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       canAdmin={userPermissions.hasAdminRole}
       onDeployChild={() => {
         if (childWorkflowId && !isDeploying && userPermissions.hasAdminRole) {
-          deployChildWorkflow({ workflowId: childWorkflowId })
+          deployChildWorkflow(
+            { workflowId: childWorkflowId },
+            { onError: (error) => toastError("Couldn't deploy workflow", error) }
+          )
         }
       }}
       sunsetStatus={sunset?.status}

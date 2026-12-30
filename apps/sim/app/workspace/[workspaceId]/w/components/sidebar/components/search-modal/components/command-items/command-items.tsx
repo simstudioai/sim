@@ -3,7 +3,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import { memo } from 'react'
 import { cn, OverflowText } from '@sim/emcn'
-import { File, MessageSquareText, Workflow } from '@sim/emcn/icons'
+import { MessageSquareText, Workflow } from '@sim/emcn/icons'
 import { Command } from 'cmdk'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import { getWorkspaceInitial } from '@/lib/workspaces/initials'
@@ -185,40 +185,6 @@ export const MemoizedWorkflowItem = memo(
     sameFolderPath(prev.folderPath, next.folderPath)
 )
 
-export const MemoizedFileItem = memo(
-  function FileItem({
-    value,
-    onSelect,
-    name,
-    folderPath,
-    meta,
-  }: {
-    value: string
-    onSelect: (value: string) => void
-    name: string
-    folderPath?: string[]
-  } & ResultMetaProps) {
-    return (
-      <Command.Item value={value} onSelect={onSelect} className={COMMAND_ITEM_CLASSNAME}>
-        <File className='size-4 shrink-0 text-[var(--text-icon)]' />
-        <span className='flex max-w-[75%] min-w-0 shrink-0 text-[var(--text-primary)]'>
-          <OverflowText label={name} />
-        </span>
-        {meta ? (
-          <ItemMeta meta={meta} />
-        ) : folderPath && folderPath.length > 0 ? (
-          <ItemFolderPath folderPath={folderPath} />
-        ) : null}
-      </Command.Item>
-    )
-  },
-  (prev, next) =>
-    prev.value === next.value &&
-    prev.name === next.name &&
-    prev.meta === next.meta &&
-    sameFolderPath(prev.folderPath, next.folderPath)
-)
-
 export const MemoizedTaskItem = memo(
   function TaskItem({
     value,
@@ -291,37 +257,6 @@ export const MemoizedWorkspaceItem = memo(
     prev.name === next.name &&
     prev.isCurrent === next.isCurrent &&
     prev.logoUrl === next.logoUrl &&
-    prev.meta === next.meta
-)
-
-export const MemoizedPageItem = memo(
-  function PageItem({
-    value,
-    onSelect,
-    icon: Icon,
-    name,
-    shortcut,
-    meta,
-  }: {
-    value: string
-    onSelect: (value: string) => void
-    icon: ComponentType<{ className?: string }>
-    name: string
-    shortcut?: string
-  } & ResultMetaProps) {
-    return (
-      <Command.Item value={value} onSelect={onSelect} className={COMMAND_ITEM_CLASSNAME}>
-        <Icon className='size-4 shrink-0 text-[var(--text-icon)]' />
-        <OverflowText label={name} className='text-[var(--text-primary)]' />
-        {meta ? <ItemMeta meta={meta} /> : shortcut ? <ShortcutHint shortcut={shortcut} /> : null}
-      </Command.Item>
-    )
-  },
-  (prev, next) =>
-    prev.value === next.value &&
-    prev.icon === next.icon &&
-    prev.name === next.name &&
-    prev.shortcut === next.shortcut &&
     prev.meta === next.meta
 )
 

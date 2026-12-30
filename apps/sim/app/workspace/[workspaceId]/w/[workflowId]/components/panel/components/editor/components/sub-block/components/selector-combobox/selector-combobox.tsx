@@ -90,10 +90,6 @@ export function SelectorCombobox({
    * The search reaches the provider, so it is debounced before it enters the query key
    * rather than on every keystroke — several of these selectors are rate-limited by the
    * provider. Only the query sees the debounced value; the input stays on `searchTerm`.
-   *
-   * Clearing is not debounced: a multi-select pick resets the term so the next choice comes
-   * from the full list, and waiting out the delay would leave the previous filtered results
-   * on screen. This mirrors the shared debounced-search setter, which also flushes empty.
    */
   const activeSearch = useSearchFilterValue(searchTerm.trim(), SEARCH_DEBOUNCE_MS)
   const surfaceId = `${blockId}:${subBlock.id}`
