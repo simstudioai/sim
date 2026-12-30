@@ -224,3 +224,23 @@ describe('disabled-reason', () => {
     }
   })
 })
+
+describe('shortcut-literal', () => {
+  it('flags a hint that hard-codes a modifier or Enter', () => {
+    const source = [
+      "const a = <Tooltip.Shortcut keys='Shift+Enter'>Previous</Tooltip.Shortcut>",
+      "const b = <Tooltip.Shortcut keys='Enter'>Next</Tooltip.Shortcut>",
+      "const c = <Tooltip.Shortcut keys={'⌘K'}>Search</Tooltip.Shortcut>",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'shortcut-literal')).toEqual(['Shift+Enter', 'Enter', '⌘K'])
+  })
+
+  it('accepts formatShortcut and keys with one form everywhere', () => {
+    const source = [
+      "const a = <Tooltip.Shortcut keys={formatShortcut('Enter', { primary: false })}>Next</Tooltip.Shortcut>",
+      "const b = <Tooltip.Shortcut keys='Esc'>Close</Tooltip.Shortcut>",
+      "const c = <Tooltip.Shortcut keys='/'>Search</Tooltip.Shortcut>",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'shortcut-literal')).toEqual([])
+  })
+})

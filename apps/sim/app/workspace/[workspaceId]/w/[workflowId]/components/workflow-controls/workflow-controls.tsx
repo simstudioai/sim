@@ -41,21 +41,7 @@ function ToolbarButton({
   disabledReason,
   onClick,
 }: ToolbarButtonProps) {
-  if (disabledReason) {
-    return (
-      <Button
-        aria-label={label}
-        variant='quiet'
-        size='icon'
-        className='pointer-coarse:size-11'
-        disabled
-        disabledReason={disabledReason}
-        onClick={onClick}
-      >
-        <Icon className='size-3.5' />
-      </Button>
-    )
-  }
+  // One element whether or not it is disabled, so focus stays on it when the last undo disables it.
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
@@ -64,13 +50,16 @@ function ToolbarButton({
           variant='quiet'
           size='icon'
           className='pointer-coarse:size-11'
+          disabled={Boolean(disabledReason)}
+          disabledReason={disabledReason}
           onClick={onClick}
         >
           <Icon className='size-3.5' />
         </Button>
       </Tooltip.Trigger>
       <Tooltip.Content>
-        {shortcut ? <Tooltip.Shortcut keys={shortcut}>{label}</Tooltip.Shortcut> : label}
+        {disabledReason ??
+          (shortcut ? <Tooltip.Shortcut keys={shortcut}>{label}</Tooltip.Shortcut> : label)}
       </Tooltip.Content>
     </Tooltip.Root>
   )

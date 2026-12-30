@@ -14,6 +14,7 @@ import { LoadingStatus } from '@/components/ui'
 import { readableData } from '@/lib/api/client/errors'
 import { PEOPLE_GRAPH_MAX_PEOPLE } from '@/lib/api/contracts/people'
 import { countLabel } from '@/lib/core/utils/count-label'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { PEOPLE_SEARCH_MAX_LENGTH } from '@/lib/people/validation'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -229,7 +230,11 @@ export function People({ organizationId }: PeopleProps) {
                       </Button>
                     </Tooltip.Trigger>
                     <Tooltip.Content>
-                      <Tooltip.Shortcut keys='Shift+Enter'>Previous match</Tooltip.Shortcut>
+                      <Tooltip.Shortcut
+                        keys={formatShortcut('Enter', { shift: true, primary: false })}
+                      >
+                        Previous match
+                      </Tooltip.Shortcut>
                     </Tooltip.Content>
                   </Tooltip.Root>
                   <Tooltip.Root>
@@ -245,7 +250,9 @@ export function People({ organizationId }: PeopleProps) {
                       </Button>
                     </Tooltip.Trigger>
                     <Tooltip.Content>
-                      <Tooltip.Shortcut keys='Enter'>Next match</Tooltip.Shortcut>
+                      <Tooltip.Shortcut keys={formatShortcut('Enter', { primary: false })}>
+                        Next match
+                      </Tooltip.Shortcut>
                     </Tooltip.Content>
                   </Tooltip.Root>
                 </>

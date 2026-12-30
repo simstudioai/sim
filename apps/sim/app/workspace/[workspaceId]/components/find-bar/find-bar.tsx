@@ -4,6 +4,7 @@ import type React from 'react'
 import { memo, useRef, useState } from 'react'
 import { Button, Chip, ChipInput, cn, MENU_STYLES, Spinner, Tooltip } from '@sim/emcn'
 import { ChevronDown, ChevronRight, ChevronUp, Search, X } from '@sim/emcn/icons'
+import { formatShortcut } from '@/lib/core/utils/platform'
 
 const NO_MATCHES_REASON = 'No matches'
 
@@ -220,7 +221,9 @@ export const FindBar = memo(function FindBar({
           </Tooltip.Trigger>
           <Tooltip.Content>
             {navEnabled ? (
-              <Tooltip.Shortcut keys='Shift+Enter'>Previous match</Tooltip.Shortcut>
+              <Tooltip.Shortcut keys={formatShortcut('Enter', { shift: true, primary: false })}>
+                Previous match
+              </Tooltip.Shortcut>
             ) : (
               navBlockedReason
             )}
@@ -243,7 +246,9 @@ export const FindBar = memo(function FindBar({
           </Tooltip.Trigger>
           <Tooltip.Content>
             {navEnabled ? (
-              <Tooltip.Shortcut keys='Enter'>Next match</Tooltip.Shortcut>
+              <Tooltip.Shortcut keys={formatShortcut('Enter', { primary: false })}>
+                Next match
+              </Tooltip.Shortcut>
             ) : (
               navBlockedReason
             )}
