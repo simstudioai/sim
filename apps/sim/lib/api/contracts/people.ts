@@ -70,6 +70,12 @@ export const listPeopleContract = defineRouteContract({
     mode: 'json',
     schema: z.object({
       people: z.array(personSchema),
+      /**
+       * Departments are no longer filtered on, so this server always sends null. Kept so tabs from
+       * before the change, which require it, still parse the list during a deploy. Remove after
+       * the next release.
+       */
+      selectedDepartment: z.null(),
       nextCursor: z.string().nullable(),
     }),
   },

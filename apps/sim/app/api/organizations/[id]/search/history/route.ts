@@ -1,4 +1,5 @@
 import {
+  clearSearchHistoryContract,
   listSearchHistoryContract,
   recordSearchHistoryContract,
 } from '@/lib/api/contracts/knowledge/search-history'
@@ -9,6 +10,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import {
+  clearSearchHistory,
   listSearchHistory,
   recordSearchHistory,
   searchHistoryOperations,
@@ -34,5 +36,16 @@ export const POST = defineInternalJsonRoute({
   parseOptions: { maxBodyBytes: 24 * 1024 },
   mapInput: ({ params, body }) => ({ organizationId: params.id, event: body }),
   useCase: recordSearchHistory,
+  staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
+})
+/** For tabs from before Recents were removed one chip at a time. Remove after the next release. */
+export const DELETE = defineInternalJsonRoute({
+  contract: clearSearchHistoryContract,
+  auth: internalSessionAuth,
+  operation: searchHistoryOperations.clear,
+  rateLimit: internalRateLimits.user({ bucketName: 'search-history-write' }),
+  errorPolicy: internalOrchestrationErrorPolicy,
+  mapInput: ({ params }) => ({ organizationId: params.id }),
+  useCase: clearSearchHistory,
   staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
 })

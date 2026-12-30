@@ -224,7 +224,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
           ),
           controls: meeting.isOwner ? (
             <RowActionsMenu
-              label='Meeting actions'
+              label={`Actions for ${meeting.title}`}
               // Rename starts once the menu has handed focus back, so the field keeps it.
               onCloseAutoFocus={(event) => {
                 if (!renameOnClose.current) return

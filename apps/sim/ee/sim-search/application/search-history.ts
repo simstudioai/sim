@@ -33,6 +33,13 @@ export const searchHistoryOperations = {
     principalKinds: ['session'],
     capability: 'knowledge.use',
   }),
+  // audit-exempt: edits the person's own private navigation history, as record does.
+  clear: defineOrganizationOperation({
+    id: 'knowledge.search.history.clear',
+    minimumRole: 'member',
+    principalKinds: ['session'],
+    capability: 'knowledge.use',
+  }),
 } as const
 
 interface SearchHistoryInput {
@@ -74,6 +81,23 @@ export const removeSearchHistorySources = defineAuthorizedOrganizationUseCase({
   authorizeResource: ({ context }) => requireOrganizationSearchAvailable(context.organizationId),
   async execute({ input, context }: OrganizationUseCaseContext<RemoveSearchHistorySourcesInput>) {
     await updateSearchHistory(context, { kind: 'remove-sources', urls: input.urls })
+    return { success: true as const }
+  },
+})
+/**
+ * Empties the person's Recents, for tabs from before Recents were removed one chip at a time.
+ * Remove after the next release.
+ */
+export const clearSearchHistory = defineAuthorizedOrganizationUseCase({
+  operation: searchHistoryOperations.clear,
+  authorizeResource: ({ context }) => requireOrganizationSearchAvailable(context.organizationId),
+  async execute({ context }: OrganizationUseCaseContext<SearchHistoryInput>) {
+    const { sources } = await readSearchHistory(context)
+    if (sources.length > 0)
+      await updateSearchHistory(context, {
+        kind: 'remove-sources',
+        urls: sources.map((source) => source.url),
+      })
     return { success: true as const }
   },
 })

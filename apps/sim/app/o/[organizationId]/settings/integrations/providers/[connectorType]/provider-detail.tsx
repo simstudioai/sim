@@ -239,7 +239,6 @@ export function OrganizationProviderDetail({ connectorType }: OrganizationProvid
           organizationId={organization.id}
           group={group}
           onClose={() => setRemovingSlackAccounts(false)}
-          onRemoved={() => setRemovingSlackAccounts(false)}
         />
       )}
     </>
