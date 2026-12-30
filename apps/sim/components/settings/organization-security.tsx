@@ -91,7 +91,7 @@ function OrganizationTwoFactorSection({ organizationId }: OrganizationSecuritySe
   const loadError = policy.error && (
     <QueryLoadError query={policy} fallback="Couldn't load the two-factor requirement" />
   )
-  if (!data) return loadError || null
+  if (!data) return loadError
 
   const makeTwoFactorRequired = async () => {
     await updatePolicy.mutateAsync({ organizationId, requireTwoFactor: true })

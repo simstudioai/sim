@@ -396,7 +396,7 @@ const HtmlPreview = memo(function HtmlPreview({
     <div ref={containerRef} className='flex min-h-0 flex-1 flex-col overflow-hidden'>
       {hasBlockedContent && !isStreaming && (
         <PreviewNotice>
-          This page loads content from other sites, which previews block. Some parts may be missing.
+          This page loads content from other sites, which previews block. Some parts may be missing
         </PreviewNotice>
       )}
       {isRenderable && (
@@ -430,7 +430,7 @@ function SvgPreview({ content }: { content: string }) {
   }, [content])
 
   if (blobUrl && blobUrl === failedUrl) {
-    return <PreviewError label='SVG' error='This file is empty or is not a valid SVG image.' />
+    return <PreviewError label='SVG' error='This file is empty or is not a valid SVG image' />
   }
 
   return (

@@ -278,7 +278,7 @@ export function useConnectorSettingsForm({
   const searchSettingsAllowed =
     searchSourceSupported && (!isSearchIndex || persistedAccess.accessMode !== 'workspace')
   const searchSetupError = !searchSourceSupported
-    ? 'This source is not supported in Search. Use a separate knowledge base.'
+    ? 'This source is not supported in Search. Use a separate knowledge base'
     : !searchAccessAllowed
       ? 'Select Member accounts or Admin or service account for Search'
       : null

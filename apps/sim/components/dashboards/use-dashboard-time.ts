@@ -139,10 +139,8 @@ export function useDashboardTime({
           const selected = dashboardRangeFromCalendar(from, to, timeZone)
           setInputError(null)
           setState({ range: 'custom', ...selected })
-          return true
         } catch (error) {
           setInputError(getUserFacingErrorMessage(error, 'Invalid range'))
-          return false
         }
       },
       onRefresh: () => {

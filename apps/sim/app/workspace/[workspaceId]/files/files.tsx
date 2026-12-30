@@ -571,6 +571,8 @@ function FilesContent() {
   })
   const [showUnsavedChangesAlert, setShowUnsavedChangesAlert] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [showExtractConfirm, setShowExtractConfirm] = useState(false)
+  /** Kept after the confirm closes so its title holds through the exit; every open sets it. */
   const [extractTargetId, setExtractTargetId] = useState<string | null>(null)
   const extractTarget = extractTargetId ? (fileById.get(extractTargetId) ?? null) : null
   const contextMenuItemRef = useRef<FileResourceItem | null>(null)
@@ -928,7 +930,7 @@ function FilesContent() {
       Boolean(fileIdFromRoute) ||
       listRename.editingId !== null ||
       showDeleteConfirm ||
-      Boolean(extractTargetId) ||
+      showExtractConfirm ||
       Boolean(shareFileId),
     onDeleteSelected: hasEditRole ? () => handleBulkDelete() : undefined,
   })
@@ -1652,6 +1654,7 @@ function FilesContent() {
         const file = fileByIdRef.current.get(parsed.id)
         if (file && isArchiveFileName(file.name)) {
           setExtractTargetId(file.id)
+          setShowExtractConfirm(true)
           return
         }
         /**
@@ -2294,8 +2297,8 @@ function FilesContent() {
       />
 
       <ChipConfirmModal
-        open={Boolean(extractTarget)}
-        onOpenChange={(open) => !open && setExtractTargetId(null)}
+        open={showExtractConfirm}
+        onOpenChange={setShowExtractConfirm}
         title={`Unzip ${extractTarget?.name ?? 'archive'}`}
         defaultAction='confirm'
         text='Its contents are unzipped into a new folder next to it'

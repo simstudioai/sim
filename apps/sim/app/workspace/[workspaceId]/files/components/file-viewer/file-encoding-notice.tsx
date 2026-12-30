@@ -4,7 +4,7 @@ import { PreviewNotice } from '@/app/workspace/[workspaceId]/files/components/fi
 export function FileEncodingNotice() {
   return (
     <PreviewNotice>
-      This file isn't UTF-8, so it's read-only here. Download it to edit.
+      This file isn't UTF-8, so it's read-only here. Download it to edit
     </PreviewNotice>
   )
 }

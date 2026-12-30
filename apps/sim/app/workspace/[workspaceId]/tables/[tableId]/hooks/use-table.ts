@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { isApiClientError, isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import { isBlockingQueryError, isNotFoundRead, readableData } from '@/lib/api/client/errors'
 import type {
   ColumnDefinition,
   TableDefinition,
@@ -108,13 +108,10 @@ export interface UseTableReturn {
 export function useTable({ workspaceId, tableId, queryOptions }: UseTableParams): UseTableReturn {
   const queryClient = useQueryClient()
   const tableQuery = useTableQuery(workspaceId, tableId)
-  const tableBlocked = isBlockingQueryError(tableQuery)
   const tableData = readableData(tableQuery)
   const isLoadingTable = tableQuery.isLoading
   const tableError = tableQuery.error
-  const isTableNotFound =
-    (tableBlocked && isApiClientError(tableError) && tableError.status === 404) ||
-    (tableQuery.isSuccess && !tableQuery.data)
+  const isTableNotFound = isNotFoundRead(tableQuery)
   const { refetch: refetchTableQuery } = tableQuery
   const refetchTable = useCallback(() => {
     void refetchTableQuery()

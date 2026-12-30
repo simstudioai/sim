@@ -14,7 +14,7 @@ export interface FindTextShape {
  * Stands in for a boundary element, and separates blocks, in the searched text. Not whitespace,
  * which search folds together, so no query can match across it.
  */
-const BOUNDARY = '\uffff'
+export const FIND_TEXT_BOUNDARY = '\uffff'
 
 /**
  * Finds `query` (case- and whitespace-insensitive) in the text rendered under `root`, as DOM ranges
@@ -33,7 +33,7 @@ export function findTextRanges(
   function visit(node: Node) {
     if (node instanceof Element) {
       if (node.matches(boundary)) {
-        text += BOUNDARY
+        text += FIND_TEXT_BOUNDARY
         return
       }
       if (node.matches(excluded)) return
@@ -46,7 +46,7 @@ export function findTextRanges(
       const parentBlock = node.parentElement?.closest(block) ?? null
       if (!parentBlock && !node.data.trim()) return
       const offset = node.previousSibling?.nodeName === 'BR' && node.data.startsWith('\n') ? 1 : 0
-      if (nodes.length && parentBlock !== previousBlock) text += BOUNDARY
+      if (nodes.length && parentBlock !== previousBlock) text += FIND_TEXT_BOUNDARY
       previousBlock = parentBlock
       nodes.push({ node, start: text.length, offset, length: node.length - offset })
       text += node.data.slice(offset)

@@ -17,6 +17,8 @@ interface DateRangeFilterProps {
   onRangeChange: (start: string, end: string) => void
   /** Adds time-of-day to the range bounds. */
   showTime?: boolean
+  /** Today (`YYYY-MM-DD`) in the filter's timezone when it can differ from the browser's. */
+  today?: string
   align?: 'start' | 'end'
   /**
    * `ghost` on a toolbar line (after a search field, beside a page's tabs), like every filter
@@ -39,6 +41,7 @@ export function DateRangeFilter({
   onPresetChange,
   onRangeChange,
   showTime = false,
+  today,
   align = 'start',
   variant,
 }: DateRangeFilterProps) {
@@ -65,6 +68,7 @@ export function DateRangeFilter({
           startDate={isCustom ? startDate : undefined}
           endDate={isCustom ? endDate : undefined}
           showTime={showTime}
+          today={today}
           variant={variant}
           align={align}
           open={picking}

@@ -16,7 +16,7 @@ interface DashboardControlsProps {
   isFetching: boolean
   rangeError: boolean
   onPeriodChange: (period: DashboardRange | 'custom') => void
-  onCalendarChange: (from: string, to: string) => boolean
+  onCalendarChange: (from: string, to: string) => void
   onZoneChange: (zone: 'utc' | 'local') => void
   onRefresh: () => void
 }
@@ -49,6 +49,7 @@ export function DashboardControls({
       <DateRangeFilter
         variant='ghost'
         showTime
+        today={zonedWallClock(new Date(), timeZone).slice(0, 10)}
         align='end'
         options={RANGE_OPTIONS}
         customValue='custom'

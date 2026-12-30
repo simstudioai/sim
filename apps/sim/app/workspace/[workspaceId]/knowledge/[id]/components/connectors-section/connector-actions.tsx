@@ -38,7 +38,7 @@ export function ConnectorActions({ subject, state, triggerRef, history }: Connec
       <DropdownMenuContent align='end' width='menu'>
         <MenuActionItems
           actions={() => [
-            ...state.actions.map(({ variant, ...action }) => action),
+            ...state.actions,
             history && {
               id: 'history',
               label: history.expanded ? 'Hide history' : 'View history',
@@ -96,7 +96,7 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
           </ChipModalField>
         )}
         <ChipModalError>
-          {removal.error && getUserFacingErrorMessage(removal.error, "Couldn't remove connector")}
+          {removal.error && getUserFacingErrorMessage(removal.error, "Couldn't remove connection")}
         </ChipModalError>
       </ChipConfirmModal>
     </>
