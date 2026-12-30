@@ -90,15 +90,15 @@ function OfflinePage({ isSimCloud }: OfflinePageProps) {
             </p>
           }
         >
-          <AuthButton fullWidth id='retry' variant='primary' onClick={() => bridge?.offlineRetry()}>
+          <AuthButton id='retry' variant='primary' onClick={() => bridge?.offlineRetry()}>
             Retry
           </AuthButton>
           {isSimCloud ? (
-            <AuthButton fullWidth id='status' onClick={checkStatus}>
+            <AuthButton id='status' onClick={checkStatus}>
               Check status
             </AuthButton>
           ) : null}
-          <AuthButton fullWidth variant='ghost' id='server' onClick={() => bridge?.server?.open()}>
+          <AuthButton variant='ghost' id='server' onClick={() => bridge?.server?.open()}>
             Change server
           </AuthButton>
         </AuthStatusContent>

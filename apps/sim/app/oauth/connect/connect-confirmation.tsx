@@ -64,12 +64,7 @@ export function ConnectConfirmation({
         status === 'error' ? errorMessage : `Continue to ${serviceName} to approve access.`
       }
     >
-      <AuthButton
-        fullWidth
-        variant='primary'
-        loading={status === 'working'}
-        onClick={() => void connect()}
-      >
+      <AuthButton variant='primary' loading={status === 'working'} onClick={() => void connect()}>
         {status === 'error' ? 'Try again' : 'Continue'}
       </AuthButton>
     </DesktopHandoffShell>

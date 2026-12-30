@@ -55,10 +55,10 @@ export function ProviderSignIn({ provider, callbackURL }: ProviderSignInProps) {
       title='Sign in to Sim Desktop'
       description={errorMessage ?? `Continue with ${label} to sign in the Sim desktop app.`}
     >
-      <AuthButton fullWidth variant='primary' disabled={working} onClick={() => void signIn()}>
+      <AuthButton variant='primary' disabled={working} onClick={() => void signIn()}>
         {working ? 'Connecting…' : `Continue with ${label}`}
       </AuthButton>
-      <AuthLinkButton fullWidth href={`/login?callbackUrl=${encodeURIComponent(callbackURL)}`}>
+      <AuthLinkButton href={`/login?callbackUrl=${encodeURIComponent(callbackURL)}`}>
         Use another sign-in method
       </AuthLinkButton>
       <SignUpMarker />
