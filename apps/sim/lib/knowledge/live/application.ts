@@ -22,6 +22,7 @@ import {
 import { fingerprint, instantScopePart } from '@/lib/api/cursor-binding'
 import { admitContent } from '@/lib/core/application'
 import { env } from '@/lib/core/config/env'
+import { inheritFailureMarks } from '@/lib/core/errors/failure-log'
 import { isRetryableNetworkError } from '@/lib/core/errors/retryable-infrastructure'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
@@ -1395,7 +1396,7 @@ function liveReadFailure(error: unknown, provider: string, deadline?: AbortSigna
         `${name} is temporarily unavailable (${error.httpStatus}). Try again shortly.`,
         true
       )
-    return new LiveReadError(error.message, false)
+    return inheritFailureMarks(new LiveReadError(error.message, false), error)
   }
   if (deadline?.aborted || (error instanceof McpError && error.code === ErrorCode.RequestTimeout))
     return new LiveReadError(
