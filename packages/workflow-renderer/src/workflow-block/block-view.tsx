@@ -886,9 +886,7 @@ export function WorkflowBlockView({
                       </p>
                     </>
                   ) : (
-                    <p className='text-sm text-[var(--text-muted)]'>
-                      This workflow is triggered by a webhook.
-                    </p>
+                    <p className='text-sm text-[var(--text-muted)]'>Triggered by a webhook</p>
                   )}
                 </Tooltip.Content>
               </Tooltip.Root>

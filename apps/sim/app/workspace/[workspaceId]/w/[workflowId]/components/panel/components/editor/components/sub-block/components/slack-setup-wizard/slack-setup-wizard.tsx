@@ -368,8 +368,8 @@ function StepDone({ hasSigningSecret, hasBotToken }: StepDoneProps) {
   return (
     <div className='space-y-4'>
       <p className='text-sm leading-body text-[var(--text-muted)]'>
-        Click Done, then save and deploy the workflow. In Slack, open App Manifest and verify the
-        Request URL before using the trigger.
+        Click Done, then deploy the workflow. In Slack, open App Manifest and verify the Request
+        URL.
       </p>
       <div className='flex flex-col gap-2'>
         <StatusRow label='Signing secret' ok={hasSigningSecret} />

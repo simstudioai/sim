@@ -1120,7 +1120,7 @@ const WorkflowContent = React.memo(
 
         if (allProtected) {
           toast({
-            message: 'Cannot delete locked blocks or blocks inside them',
+            message: "Locked blocks and their contents can't be deleted",
           })
           return true
         }
@@ -1210,7 +1210,7 @@ const WorkflowContent = React.memo(
           const hasTrigger = pastedBlocksArray.some((b) => TriggerUtils.isTriggerBlock(b))
           if (hasTrigger) {
             toast.error("Couldn't place trigger", {
-              description: 'Triggers cannot go inside a loop or parallel',
+              description: "Triggers can't go inside a loop or parallel",
             })
             return
           }
@@ -1228,7 +1228,7 @@ const WorkflowContent = React.memo(
             (b) => (b.type === 'loop' || b.type === 'parallel') && ancestorIds.has(b.id)
           )
           if (wouldCreateCycle) {
-            toast.error("Couldn't paste", { description: 'A subflow cannot go inside itself' })
+            toast.error("Couldn't paste", { description: "A subflow can't go inside itself" })
             return
           }
 
@@ -1421,7 +1421,7 @@ const WorkflowContent = React.memo(
             : 'This workflow is locked by a parent folder'
           : isAdmin
             ? 'This workflow is locked'
-            : 'This workflow is locked; ask an admin to unlock it'
+            : 'This workflow is locked. Ask an admin to unlock it'
 
         const showInlineUnlock = isAdmin && !isFolderInherited
 
@@ -1539,7 +1539,7 @@ const WorkflowContent = React.memo(
       const isInsideSubflow =
         block.parentId && (block.parentType === 'loop' || block.parentType === 'parallel')
 
-      if (isInsideSubflow) return { canRun: false, reason: 'Cannot run from inside subflow' }
+      if (isInsideSubflow) return { canRun: false, reason: "Can't run from inside a subflow" }
       if (!dependenciesSatisfied) return { canRun: false, reason: 'Run previous blocks first' }
       if (isNoteBlock) return { canRun: false, reason: undefined }
       if (isExecuting) return { canRun: false, reason: undefined }
@@ -2037,7 +2037,7 @@ const WorkflowContent = React.memo(
         if (triggerIssue) {
           const message =
             triggerIssue.issue === 'legacy'
-              ? 'Triggers cannot be added to a workflow with a legacy Start block'
+              ? 'Remove the legacy Start block to add triggers'
               : `A workflow can only have one ${triggerIssue.triggerName} trigger block`
           toast.error("Couldn't add trigger", { description: message })
           return true
@@ -2239,7 +2239,7 @@ const WorkflowContent = React.memo(
 
             if (isTriggerBlock) {
               toast.error("Couldn't place trigger", {
-                description: 'Triggers cannot go inside a loop or parallel',
+                description: "Triggers can't go inside a loop or parallel",
               })
               return
             }
@@ -2533,9 +2533,9 @@ const WorkflowContent = React.memo(
         const { type, triggerName } = event.detail
         const message =
           type === 'trigger_in_subflow'
-            ? 'Triggers cannot be placed inside a loop or parallel'
+            ? "Triggers can't go inside a loop or parallel"
             : type === 'legacy_incompatibility'
-              ? 'Triggers cannot be added to a workflow with a legacy Start block'
+              ? 'Remove the legacy Start block to add triggers'
               : `A workflow can only have one ${triggerName || 'trigger'} trigger block`
         toast.error("Couldn't add trigger", { description: message })
       }
@@ -2587,8 +2587,8 @@ const WorkflowContent = React.memo(
         if (!event.dataTransfer?.types.includes('application/json')) return
         toast({
           message: userPermissions.hasAdminRole
-            ? 'Workflow is locked; unlock it to add blocks'
-            : 'Workflow is locked; ask an admin to unlock it',
+            ? 'Workflow is locked. Unlock it to add blocks'
+            : 'Workflow is locked. Ask an admin to unlock it',
         })
       },
       [userPermissions.hasAdminRole]
@@ -3479,7 +3479,7 @@ const WorkflowContent = React.memo(
           // Prevent connections to protected blocks (outbound from locked blocks is allowed)
           if (isEdgeProtected(normalizedConnection, blocks)) {
             toast({
-              message: 'Cannot connect to locked blocks or blocks inside them',
+              message: "Locked blocks and their contents can't be connected",
             })
             return
           }
@@ -3938,7 +3938,7 @@ const WorkflowContent = React.memo(
           const block = blocks[node.id]
           if (block && TriggerUtils.isTriggerBlock(block)) {
             toast.error("Couldn't place trigger", {
-              description: 'Triggers cannot go inside a loop or parallel',
+              description: "Triggers can't go inside a loop or parallel",
             })
             logger.warn('Prevented trigger block from being placed inside a container', {
               blockId: node.id,
@@ -3953,7 +3953,7 @@ const WorkflowContent = React.memo(
         // Prevent placing a container inside one of its own nested containers (would create cycle)
         if (potentialParentId && isDescendantOf(node.id, potentialParentId)) {
           toast({
-            message: 'Cannot place a subflow inside itself',
+            message: "A subflow can't go inside itself",
           })
           setPotentialParentId(null)
           return
@@ -4988,7 +4988,7 @@ const WorkflowContent = React.memo(
         if (protectedIds.length > 0) {
           if (allProtected) {
             toast({
-              message: 'Cannot delete locked blocks or blocks inside them',
+              message: "Locked blocks and their contents can't be deleted",
             })
             return
           }

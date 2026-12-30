@@ -169,14 +169,14 @@ export function validateTriggerPaste(
   existingBlocks: Record<string, BlockState>,
   action: 'paste' | 'duplicate'
 ): TriggerValidationResult {
-  const removeHint = action === 'paste' ? '; remove the existing one first' : ''
+  const removeHint = action === 'paste' ? '. Remove the existing one first' : ''
   for (const block of blocksToAdd) {
     if (TriggerUtils.isAnyTriggerType(block.type)) {
       const issue = TriggerUtils.getTriggerAdditionIssue(existingBlocks, block.type)
       if (issue) {
         const message =
           issue.issue === 'legacy'
-            ? "Triggers can't be added while a legacy Start block exists"
+            ? 'Remove the legacy Start block to add triggers'
             : `A workflow can only have one ${issue.triggerName} trigger block${removeHint}`
         return { isValid: false, message }
       }
