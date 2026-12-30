@@ -40,6 +40,22 @@ describe('describeRecording', () => {
     expect(message?.text).toMatch(text)
   })
 
+  it.each([
+    [{ me: 'silent', others: 'live' }, /can't hear your microphone/],
+    [{ me: 'silent', others: 'silent' }, /hasn't heard anything/],
+  ] as const)('points to the microphone settings when Sim hears nothing: %o', (tracks, text) => {
+    const message = describeRecording({ ...RECORDING, tracks })
+    expect(message).toMatchObject({ text: expect.stringMatching(text), settings: 'microphone' })
+  })
+
+  it('offers a retry, not the settings of either track, when neither is transcribed', () => {
+    const tracks = { me: 'failed', others: 'failed' } as const
+    expect(describeRecording({ ...RECORDING, tracks })).toEqual({
+      text: expect.stringMatching(/can't transcribe/),
+      remedy: { type: 'retry', track: 'me' },
+    })
+  })
+
   it('says transcription will pick up again while only speech-to-text is out of reach', () => {
     const tracks = { me: 'live', others: 'reconnecting' } as const
     expect(describeRecording({ ...RECORDING, tracks })?.text).toMatch(/pick up/)

@@ -1145,6 +1145,17 @@ describe('tracks', () => {
     expect(state).toMatchObject({ phase: 'stopped', notice: 'capture_failed' })
   })
 
+  it('goes on while a failed track is still heard, and stops once it is not', async () => {
+    await startRecording()
+    recorder.heard({ type: 'track', track: 'others', status: 'failed' })
+    recorder.heard({ type: 'track', track: 'me', status: 'failed', stillHeard: true })
+    await settle()
+    expect(state).toMatchObject({ phase: 'recording', tracks: { me: 'failed', others: 'failed' } })
+    recorder.heard({ type: 'track', track: 'me', status: 'failed' })
+    await settle()
+    expect(state).toMatchObject({ phase: 'stopped', notice: 'capture_failed' })
+  })
+
   it('keeps hearing through a long transcription outage, and transcribes again after it', async () => {
     await startRecording()
     recorder.heard({ type: 'track', track: 'me', status: 'reconnecting' })

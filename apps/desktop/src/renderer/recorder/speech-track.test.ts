@@ -324,6 +324,42 @@ describe('saying whether it transcribes', () => {
     await listen(10 * SECOND)
     expect(statuses().at(-1)).toBe('live')
   })
+
+  it('says it failed once no session Sim gives has become ready for two minutes', async () => {
+    connects = false
+    await listen(2 * MINUTE - 15 * SECOND)
+    expect(statuses().at(-1)).toBe('reconnecting')
+    await listen(90 * SECOND)
+    const failed = { type: 'track', track: 'me', status: 'failed', stillHeard: true }
+    expect(events.filter(({ type }) => type === 'track').at(-1)).toEqual(failed)
+    // It goes on trying all the same.
+    connects = true
+    await listen(MINUTE)
+    expect(statuses().at(-1)).toBe('live')
+  })
+
+  it('is reconnecting, never failed, however long Sim has no session to give', async () => {
+    available = false
+    await listen(5 * MINUTE)
+    expect(statuses()).not.toContain('failed')
+  })
+
+  it('tries again at once when asked to, after it failed', async () => {
+    connects = false
+    for (let i = 0; i < 180; i += 1) {
+      await listen(SECOND)
+      // Every session closes before it is ready, so none is ever left trying.
+      for (const session of sessions) if (!session.closed) session.die()
+    }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(statuses().at(-1)).toBe('failed')
+    connects = true
+    const asking = asked
+    track.retry()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(asked).toBe(asking + 1)
+    expect(statuses().slice(-2)).toEqual(['reconnecting', 'live'])
+  })
 })
 
 describe('silence', () => {

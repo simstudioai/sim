@@ -47,6 +47,9 @@ import { currentRealtimeSpeechModel } from '@/lib/speech/realtime'
 
 const logger = createLogger('MeetingRecording')
 
+/** A recording this long that heard nothing is likely one whose Mac could not hear the meeting. */
+const SILENT_RECORDING_MS = 60_000
+
 const ACTIVE_STATUSES = ['recording', 'paused'] as const
 /** Far more recordings than go silent in the minute between sweeps. */
 const WATCHDOG_BATCH_SIZE = 100
@@ -855,17 +858,46 @@ export async function stopRecording(
     refinement: { summaryRequestId: string; uploads: PendingUpload[] } | null
   }
 > {
-  return db.transaction(async (tx) => {
+  const { stopped, ended } = await db.transaction(async (tx) => {
     const row = await lockOwnMeeting(tx, actor, input.meetingId, 'update')
-    if (row.capture !== input.capture) return { ...row, resumable: false, refinement: null }
+    if (row.capture !== input.capture) {
+      return { stopped: { ...row, resumable: false, refinement: null }, ended: false }
+    }
     const now = new Date()
-    const stopped = await endByOwner(tx, row, now, input.audio)
+    const closed = await endByOwner(tx, row, now, input.audio)
     return {
-      ...stopped,
-      resumable: await mayResume(tx, stopped, now),
-      refinement: await pendingUploads(tx, stopped),
+      stopped: {
+        ...closed,
+        resumable: await mayResume(tx, closed, now),
+        refinement: await pendingUploads(tx, closed),
+      },
+      ended: isActive(row),
     }
   })
+  if (ended && stopped.recordedMs > SILENT_RECORDING_MS) void warnIfNothingSaid(stopped)
+  return stopped
+}
+
+/** Tells of a long recording that ended without any speech transcribed, in any of its captures. */
+async function warnIfNothingSaid({ id, capture, recordedMs }: Recording): Promise<void> {
+  try {
+    const [line] = await db
+      .select({ seq: meetingSegment.seq })
+      .from(meetingSegment)
+      .where(and(eq(meetingSegment.meetingId, id), eq(meetingSegment.kind, 'speech')))
+      .limit(1)
+    if (line) return
+    logger.warn('A recording stopped without a single line of speech', {
+      meetingId: id,
+      capture,
+      recordedMs,
+    })
+  } catch (error) {
+    logger.warn('Could not check a stopped recording for speech', {
+      meetingId: id,
+      error: getErrorMessage(error),
+    })
+  }
 }
 
 async function endByOwner(

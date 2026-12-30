@@ -110,6 +110,8 @@ interface Meeting {
   /** How long it had gone on when it was stopped. */
   stoppedAtMs: number | null
   tracks: DesktopMeetingRecording['tracks']
+  /** Failed tracks whose sound still comes, only none of it is transcribed: those do not end it. */
+  stillHeard: Set<DesktopMeetingTrack>
   notice: DesktopMeetingNotice | null
   prompt: DesktopMeetingRecording['prompt']
   /** The "Still recording?" nobody has answered yet. */
@@ -443,14 +445,34 @@ export class MeetingRecorder {
           reason: event.reason,
         })
         break
-      case 'track':
+      case 'session-failed':
+        logger.warn('A speech-to-text session never became ready', {
+          meetingId,
+          track: event.track,
+          reason: event.reason,
+        })
+        break
+      case 'speech-summary': {
+        const { type: _type, ...summary } = event
+        logger.info('A meeting track was transcribed', { meetingId, ...summary })
+        break
+      }
+      case 'track': {
         if (meeting.phase !== 'recording') return
-        meeting.tracks[event.track] = event.status
-        if (Object.values(meeting.tracks).every((status) => status === 'failed')) {
-          void this.stop('capture_failed')
+        const { track, status } = event
+        if (meeting.tracks[track] !== status) {
+          logger.info('A meeting track changed status', { meetingId, track, status })
         }
+        meeting.tracks[track] = status
+        if (event.stillHeard) meeting.stillHeard.add(track)
+        else meeting.stillHeard.delete(track)
+        const unheard = MEETING_TRACKS.every(
+          (name) => meeting.tracks[name] === 'failed' && !meeting.stillHeard.has(name)
+        )
+        if (unheard) void this.stop('capture_failed')
         this.changed()
         break
+      }
     }
   }
 
@@ -481,8 +503,23 @@ export class MeetingRecorder {
     try {
       return await this.deps.client.openSpeechSession(meeting, { track, capture })
     } catch (error) {
-      if (!(error instanceof MeetingRequestError) || this.disposed) return { retryAfterMs: null }
+      if (this.disposed) return { retryAfterMs: null }
+      if (!(error instanceof MeetingRequestError)) {
+        const message = getErrorMessage(error)
+        logger.warn('Sim gave no speech-to-text session', { meetingId: id, track, error: message })
+        return { retryAfterMs: null }
+      }
+      // Being offline is told by the heartbeat, and would be told here every few seconds.
       if (error.failure === 'unreachable') this.connection = 'offline'
+      else {
+        const { failure, detail } = error
+        logger.warn('Sim gave no speech-to-text session', {
+          meetingId: id,
+          track,
+          failure,
+          reason: detail.reason,
+        })
+      }
       // Sim has it as paused, or gave it up while this Mac was offline; a heartbeat corrects that.
       if (error.detail.reason === 'not_recording') this.beat()
       else if (!error.transient) await this.handleRefusal(error, id, 'speech')
@@ -627,6 +664,7 @@ export class MeetingRecorder {
       phase: 'stopped',
       stoppedAtMs: meeting.clock.now(),
       tracks: { ...OPENING },
+      stillHeard: new Set(),
       notice: null,
       prompt: null,
       asking: null,

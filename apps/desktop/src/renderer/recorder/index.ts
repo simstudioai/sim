@@ -2,6 +2,7 @@
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
 import { AudioKeeper } from '@/renderer/recorder/audio-keeper'
 import { CaptureTrack } from '@/renderer/recorder/capture-track'
+import { SilenceWatch } from '@/renderer/recorder/silence'
 import type { SpeechTrack } from '@/renderer/recorder/speech-track'
 import {
   type CaptureCommand,
@@ -22,6 +23,12 @@ declare global {
 const DEVICES_SETTLE_MS = 500
 
 const api = window.simRecorder
+const silence = new SilenceWatch((event) => api.send(event))
+/** What the tracks say goes through `silence`, which tells when they hear nothing. */
+const trackApi: CapturePageApi = {
+  openSpeechSession: (track) => api.openSpeechSession(track),
+  send: (event) => silence.report(event),
+}
 /** The microphone chosen to hear the person through; null is this Mac's default. */
 let microphone: string | null = null
 let settling: number | undefined
@@ -68,17 +75,19 @@ async function start(elapsedMs: number, chosen: string | null, keepAudio: boolea
   tracks = new Map()
   await handingOver
   if (turn !== mine) return
+  silence.reset(elapsedMs)
   tracks = new Map(
     MEETING_TRACKS.map((name) => [
       name,
       new CaptureTrack(
         name,
         clock,
-        api,
+        trackApi,
         takePaused(name),
         name === 'me' ? microphone : null,
         () => keyterms,
-        keeperFor(name, keepAudio)
+        keeperFor(name, keepAudio),
+        silence
       ),
     ])
   )
@@ -149,6 +158,8 @@ window.meetingCapture = (command): Promise<void> | undefined => {
       tracks.get('me')?.switchMicrophone(microphone)
       break
     case 'retry':
+      // Both tracks reach speech-to-text the same way, so one that gave up on it tries again too.
+      for (const track of tracks.values()) track.retryTranscription()
       void tracks.get(command.track)?.open()
       break
     case 'keyterms':
