@@ -194,15 +194,18 @@ export class CalendarWatch {
     if (!next || distance(next) !== distance(nearest)) nearest.offered = true
   }
 
+  /** Sets what comes next for a meeting to happen when it is due, or now if it already is. */
   private arm(key: string, watched: Watched): void {
     clearTimeout(watched.timer)
     const { due, event } = watched
     const at = due ? event.endsAt : event.startsAt - OFFER_BEFORE_MS
-    const waitMs = Math.max(0, at - Date.now())
-    watched.timer =
-      waitMs > MAX_TIMER_MS
-        ? setTimeout(() => this.arm(key, watched), MAX_TIMER_MS)
-        : setTimeout(() => (watched.due ? this.end(key) : this.begin(key, watched)), waitMs)
+    const waitMs = at - Date.now()
+    const next = () => (watched.due ? this.end(key) : this.begin(key, watched))
+    // A look that comes as an offer is due must not put it off by setting its timer again.
+    if (waitMs <= 0) next()
+    else if (waitMs > MAX_TIMER_MS)
+      watched.timer = setTimeout(() => this.arm(key, watched), MAX_TIMER_MS)
+    else watched.timer = setTimeout(next, waitMs)
   }
 
   private begin(key: string, watched: Watched): void {
