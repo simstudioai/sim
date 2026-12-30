@@ -75,13 +75,13 @@
  *   render and the browser can disagree.
  * - `copy-period` (`sim-ui-copy.md` "Wording"): one-line copy that ends in a period, in a UI module,
  *   a hook or a store: a copy prop or key (`description`, `disabledReason`, `emptyLabel`,
- *   `fallback`, `hint`, `label`, `message`, `placeholder`, `reason`, `text`, `title`; each
+ *   `error`, `fallback`, `hint`, `label`, `message`, `placeholder`, `reason`, `text`, `title`; each
  *   outcome of a conditional or `??`/`||`, a template's tail or, when it ends in an interpolation,
  *   that value's end, a segmented body's last segment), a local named for its copy
  *   (`seatLimitReason`, `emptyLabel`: a camelCase name ending in `Hint`, `Reason`, `Description`,
- *   `Placeholder`, `Fallback`, `Label` or `Title`), what a copy helper returns (a camelCase
+ *   `Placeholder`, `Fallback`, `Label`, `Title` or `Error`), what a copy helper returns (a camelCase
  *   function named for its copy: `…Message`, `…Reason`, `…Label`, `…Text`, `…Hint`, `…Notice`,
- *   `…Title` or `…Description`), each value of a copy map (`…_MESSAGES`, `…_REASONS`, `…_LABELS`,
+ *   `…Title`, `…Description` or `…Error`), each value of a copy map (`…_MESSAGES`, `…_REASONS`, `…_LABELS`,
  *   `…_TEXT`, `…_HINTS`, `…_NOTICES`, `…_TITLES`, `…_DESCRIPTIONS`, singular too), the fallback of
  *   `getUserFacingErrorMessage`/`getErrorMessage`, a `set…Error(…)` argument, and the own text of
  *   `ChipModalError`, `EmptyLine`, `EmptyState`, `FieldError` and `LoadingStatus`. An ellipsis and
@@ -1601,7 +1601,10 @@ function isClientState(path: string, test: boolean): boolean {
   return !test && /^apps\/sim\/(?:hooks|stores)\//.test(path)
 }
 
-/** Client code: UI modules, hooks, stores and any other `'use client'` module in `apps/sim`. */
+/**
+ * Client code: UI modules, hooks, stores, any other `'use client'` module in `apps/sim`, and an
+ * `apps/sim` module that imports `@sim/emcn` (it runs in the browser to drive the UI).
+ */
 function isClientCode(f: {
   path: string
   source: string
@@ -1612,7 +1615,7 @@ function isClientCode(f: {
   return (
     f.ui ||
     isClientState(f.path, f.test) ||
-    (f.inSim && !f.test && /^['"]use client['"]/.test(f.source))
+    (f.inSim && !f.test && /^['"]use client['"]|from '@sim\/emcn'/m.test(f.source))
   )
 }
 
