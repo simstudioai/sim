@@ -90,6 +90,7 @@ export function SimLinkModal({
     else create.mutate(parsed.data, { onSuccess: onSaved ?? onClose })
   }
 
+  const missingRequired = !draft.url.trim() || !draft.name.trim()
   const title = link ? `Edit ${link.name}` : 'New link'
   const [actionLabel, pendingLabel] = link ? ['Save', 'Saving…'] : ['Create', 'Creating…']
 
@@ -196,7 +197,8 @@ export function SimLinkModal({
         onCancel={onClose}
         primaryAction={{
           label: mutation.isPending ? pendingLabel : actionLabel,
-          disabled: mutation.isPending,
+          disabled: mutation.isPending || missingRequired,
+          disabledReason: missingRequired ? 'Destination URL and name are required' : undefined,
           onClick: save,
         }}
       />

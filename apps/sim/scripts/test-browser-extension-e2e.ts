@@ -1725,19 +1725,16 @@ try {
         ).toHaveValue(destination)
         await expect.poll(() => new URL(draft.url()).hash).toBe('')
         await screenshot('create-link-draft', draft)
-        await dialog.getByRole('button', { name: 'Create', exact: true }).click()
-        await expect(dialog.getByRole('textbox', { name: 'Name', exact: true })).toHaveAttribute(
-          'aria-invalid',
-          'true'
-        )
-        assert.equal(writes, 0, 'An invalid draft reached the create boundary')
+        const create = dialog.getByRole('button', { name: 'Create', exact: true })
+        await expect(create).toBeDisabled()
+        assert.equal(writes, 0, 'An incomplete draft reached the create boundary')
         await screenshot('create-link-validation', draft)
         await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('qa-draft')
         const saved = draft.waitForResponse(
           (response) =>
             new URL(response.url()).pathname === endpoint && response.request().method() === 'POST'
         )
-        await dialog.getByRole('button', { name: 'Create', exact: true }).click()
+        await create.click()
         assert.equal((await saved).status(), 200)
         await draft.waitForURL(`${base.origin}/o/${organizationId}/links`)
         const [row] =
