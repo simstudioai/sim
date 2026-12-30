@@ -9,7 +9,7 @@
  * emits no CSS, and a `var(--undefined)` resolves to nothing, so the element silently loses its
  * size, colour or shadow. Code written against an older branch or copied from one ships that way.
  *
- * Three rules, over every `apps/*` and `packages/*` source and stylesheet, tracked or new, except
+ * Four rules, over every `apps/*` and `packages/*` source and stylesheet, tracked or new, except
  * the docs site (`apps/docs`, which keeps its own scale):
  * - `deleted-class`: a class from {@link DELETED_CLASSES}, with or without variants (`md:text-base`),
  *   comments included, or a colour utility built from a deleted `--color-*` theme token
@@ -22,6 +22,12 @@
  *   `--text-body`, `--brand-accent`, …) outside the workflow canvas and the packages that draw it
  *   ({@link CANVAS_PATHS}). App code uses the replacement each one names
  *   (`.claude/rules/sim-styling.md` → "Color Tokens").
+ * - `unread-token`: a custom property a stylesheet declares (`--x: …` outside an `@theme` block)
+ *   that nothing reads: no `var(--x)`, `bg-(--x)` or `getPropertyValue('--x')` in any source or
+ *   stylesheet. A dead token reads as part of the palette, so the next change copies or restyles it
+ *   for nothing, and a token renamed in only one place leaves this half behind. `@theme` tokens
+ *   generate Tailwind utilities and are not read by `var()`, so they are not counted. Delete the
+ *   declaration in every theme (light and dark) it appears in.
  *
  * A comment that names a deleted class or token points the next reader at it, so both rules read
  * comments; say what changed in the commit instead.
@@ -241,6 +247,58 @@ function sourceFiles(): string[] {
   )
 }
 
+/** A read of any property, by name: `var(--x)`, `bg-(--x)`, `getPropertyValue('--x')`. */
+const READ_ANY = /(?:\bvar\(\s*|-\(|getPropertyValue\(\s*['"`])--([\w-]+)/g
+
+/** `source` with its comments and `@theme` blocks blanked out, keeping every newline in place. */
+function withoutThemeBlocks(source: string): string {
+  const blank = (text: string) => text.replace(/[^\n]/g, ' ')
+  let result = source.replace(/\/\*[\s\S]*?\*\//g, blank)
+  const theme = /@theme\b[^{]*\{/g
+  let match = theme.exec(result)
+  while (match) {
+    let depth = 1
+    let end = match.index + match[0].length
+    while (depth > 0 && end < result.length) {
+      if (result[end] === '{') depth++
+      else if (result[end] === '}') depth--
+      end++
+    }
+    result =
+      result.slice(0, match.index) + blank(result.slice(match.index, end)) + result.slice(end)
+    theme.lastIndex = end
+    match = theme.exec(result)
+  }
+  return result
+}
+
+/**
+ * Custom properties the `stylesheets` declare outside `@theme` that no file in `sources` (the
+ * stylesheets included) reads.
+ */
+export function findUnreadTokens(
+  stylesheets: ReadonlyArray<{ file: string; source: string }>,
+  sources: ReadonlyArray<{ source: string }>
+): Finding[] {
+  const read = new Set<string>()
+  for (const { source } of sources) {
+    for (const match of source.matchAll(READ_ANY)) read.add(match[1])
+  }
+  const findings: Finding[] = []
+  for (const { file, source } of stylesheets) {
+    const declarations = withoutThemeBlocks(source)
+    for (const match of declarations.matchAll(/(?<![\w-])--([\w-]+)\s*:/g)) {
+      if (read.has(match[1])) continue
+      findings.push({
+        file,
+        line: declarations.slice(0, match.index).split('\n').length,
+        message: `unread-token \`--${match[1]}\`: nothing reads it; delete it in every theme`,
+      })
+    }
+  }
+  return findings
+}
+
 /** Properties the file declares itself (`--name:`), which then scope its own copy. */
 function declaredTokens(source: string): Set<string> {
   return new Set(Array.from(source.matchAll(/(?<![\w-])--([\w-]+)\s*:/g), (match) => match[1]))
@@ -278,9 +336,17 @@ export function auditFile(file: string, source: string): Finding[] {
 }
 
 function main(): void {
-  const findings = sourceFiles().flatMap((file) =>
-    auditFile(file, readFileSync(path.join(ROOT, file), 'utf8'))
-  )
+  const sources = sourceFiles().map((file) => ({
+    file,
+    source: readFileSync(path.join(ROOT, file), 'utf8'),
+  }))
+  const findings = [
+    ...sources.flatMap(({ file, source }) => auditFile(file, source)),
+    ...findUnreadTokens(
+      sources.filter(({ file }) => file.endsWith('.css')),
+      sources
+    ),
+  ]
   if (findings.length > 0) {
     console.error(
       `✗ ${findings.length} use(s) of deleted styles (see scripts/check-deleted-styles.ts):`
@@ -288,7 +354,7 @@ function main(): void {
     for (const { file, line, message } of findings) console.error(`  ${file}:${line} ${message}`)
     process.exit(1)
   }
-  console.log('✓ no deleted classes or tokens in use')
+  console.log('✓ no deleted classes or tokens in use, and every declared token is read')
 }
 
 if (import.meta.main) main()

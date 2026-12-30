@@ -1,4 +1,5 @@
-/** The first load renders nothing: the page appears once its data is ready. */
-export default function Loading() {
-  return null
+import { LoadingStatus } from '@/components/ui'
+
+export default function AccessRequestsLoading() {
+  return <LoadingStatus>Loading requests…</LoadingStatus>
 }

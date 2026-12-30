@@ -33,6 +33,10 @@ feature/
 └── page.tsx             # Next.js page entry
 ```
 
+### Route boundaries
+
+A route that renders under `workspace/[workspaceId]/` or `o/[organizationId]/` has its own `error.tsx` (or one in an ancestor below that root): `ErrorState` from `@/app/workspace/[workspaceId]/components/error`, titled `Couldn't load <lowercase noun>`. Only the root says `Something went wrong`. A record route's error (`files/[fileId]`) adds a Back `ChipLink` with `leftIcon={ArrowLeft}` to its list. A `loading.tsx` never returns `null` (a slow load would paint a blank page), and a loader's `searchPlaceholder`/`placeholder` is a constant imported from the page's module. `check:route-boundaries` enforces these; the routes that catch their own errors (the workflow editor) are listed in its script with the reason.
+
 ## Enterprise features (`ee/`)
 
 Code under `apps/sim/ee/` is under the Sim Enterprise License (`apps/sim/ee/LICENSE`), not Apache 2.0. A feature folder groups its code by role (`api/`, `application/`, `components/`, `hooks/`, `internal/` for in-process tool surfaces, `lib/`), as `ee/workspace-forking` does. Next.js `page.tsx`, `layout.tsx`, and `route.ts` files stay under `app/` where routing needs them and import from `@/ee/...`.

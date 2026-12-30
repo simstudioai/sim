@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { auditFile } from './check-deleted-styles'
+import { auditFile, findUnreadTokens } from './check-deleted-styles'
 
 const APP = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
 const CANVAS = 'apps/sim/app/workspace/[workspaceId]/w/[workflowId]/workflow.tsx'
@@ -62,5 +62,31 @@ describe('check-deleted-styles', () => {
     const source = "const a = 'text-[var(--text-secondary)]'"
     expect(messages(APP, source)).toEqual(['1 canvas-token `--text-secondary` outside the canvas'])
     expect(messages(CANVAS, source)).toEqual([])
+  })
+
+  it('flags a declared token nothing reads, in light and dark alike, and skips @theme', () => {
+    const css = [
+      ':root {',
+      '  --bg: #fff;',
+      '  /* --commented: 1px; */',
+      '  --unused: 1px;',
+      '}',
+      '.dark { --unused: 2px; --bg: #000 }',
+      '@theme inline {',
+      '  --color-surface: var(--bg);',
+      '  --text-xs--line-height: 16px;',
+      '}',
+      '.x { --local: 1; width: var(--local) }',
+    ].join('\n')
+    const unread = (sources: string[]) =>
+      findUnreadTokens(
+        [{ file: 'apps/sim/app/_styles/globals.css', source: css }],
+        [css, ...sources].map((source) => ({ source }))
+      ).map(({ line, message }) => `${line} ${message.split(':')[0]}`)
+    expect(unread([])).toEqual(['4 unread-token `--unused`', '6 unread-token `--unused`'])
+    expect(unread(["const a = 'w-(--unused)'"])).toEqual([])
+    expect(unread(["el.style.getPropertyValue('--unused')"])).toEqual([])
+    // Setting it is not reading it.
+    expect(unread(["el.style.setProperty('--unused', '1px')"])).toHaveLength(2)
   })
 })
