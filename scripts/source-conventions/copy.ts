@@ -57,10 +57,11 @@
  *   errors; none counts.
  * - `ascii-ellipsis` (`.claude/rules/sim-ui-copy.md`): a string, template or JSX text literal in an
  *   `apps/sim` UI module (`app/` outside `app/api/`, `components/`, `ee/` outside a feature's server
- *   folders) writes three dots where the copy means `…`: dots that trail a word (`Loading...`) or
- *   open an interpolation. Dots that run into a name or a bracket (`...rest`, `[...a]`)
- *   are spread or rest syntax, and dots inside a sample's quotes, brackets, path or token (`"..."`,
- *   `{ ... }`, `https://...`) are placeholders; neither is counted.
+ *   folders), emcn, or the extension and desktop windows, outside tests, writes three dots where
+ *   the copy means `…`: dots that trail a word (`Loading...`) or open an interpolation. Dots that
+ *   run into a name or a bracket (`...rest`, `[...a]`) are spread or rest syntax, and dots inside a
+ *   sample's quotes, brackets, path or token (`"..."`, `{ ... }`, `https://...`) are placeholders;
+ *   neither is counted.
  * - `locale-format` (`sim-ui-copy.md` "Wording"): `.toLocaleString(`, `.toLocaleDateString(`,
  *   `.toLocaleTimeString(`, `new Intl.DateTimeFormat(` or a `date-fns` import in a UI module. Dates,
  *   times and counts go through the shared formatters (`formatDate`, `formatDay`,
@@ -1544,7 +1545,7 @@ const CHECKS: Array<Check<CopyRule>> = [
     find: (f, program) => findRawErrorText(f.path, program),
   },
   {
-    wants: (f) => f.ui && f.source.includes('...'),
+    wants: (f) => (f.chrome || f.styled) && f.source.includes('...'),
     find: (f, program) => findAsciiEllipses(f.path, program),
   },
   {
