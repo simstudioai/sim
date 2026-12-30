@@ -394,7 +394,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
           }
         }}
       >
-        {leading != null && <span className={OPTION_ICON_SLOT_CLASS}>{leading}</span>}
+        {leading != null && <div className={OPTION_ICON_SLOT_CLASS}>{leading}</div>}
         {typeof option.label === 'string' || typeof option.label === 'number' ? (
           <DropdownMenuItemLabel label={String(option.label)} />
         ) : (
@@ -481,7 +481,7 @@ function ChipDropdown<T extends string = string>(props: ChipDropdownProps<T>) {
               if (isMultiple) props.onChange?.([])
             }}
           >
-            {optionsHaveIcons && <span aria-hidden className={OPTION_ICON_SLOT_CLASS} />}
+            {optionsHaveIcons && <div aria-hidden className={OPTION_ICON_SLOT_CLASS} />}
             <DropdownMenuItemLabel label={allLabel} />
             {selectedValues.length === 0 ? (
               <Check aria-hidden className={MENU_STYLES.selectionIcon} />
