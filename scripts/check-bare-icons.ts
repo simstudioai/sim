@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Audits brand icons that render "bare" (without their colored tile) for
- * theme-safety. The suggested-actions surface and other bare contexts draw a
+ * theme-safety. An integration page's template rows and other bare contexts draw a
  * block's icon on a neutral page in both light and dark mode. An icon whose
  * SVG hardcodes only near-white fills vanishes on a light page; one that
  * hardcodes only near-black fills vanishes on a dark page. The fix is to draw
@@ -9,7 +9,7 @@
  * theme-aware foreground) and reserve hardcoded fills for genuinely
  * multi-color brand logos.
  *
- * Scope: blocks that contribute suggested-action prompt rows — i.e. blocks
+ * Scope: blocks that contribute template prompt rows — i.e. blocks
  * whose meta defines `templates`. New integrations land here, so this is where
  * regressions are caught. Multi-color icons and `currentColor` icons pass.
  *
@@ -24,7 +24,7 @@
  * near-black fills). It cannot catch an icon whose large primary shape is
  * white but which also has a small vivid accent (the accent clears the
  * heuristic) — that needs a visual light+dark check. Always eyeball new icons
- * on the suggested-actions surface in both themes.
+ * on an integration page's templates in both themes.
  *
  * Run: `bun run scripts/check-bare-icons.ts`
  */
@@ -124,7 +124,7 @@ async function main() {
   }
 
   if (hazards.length === 0) {
-    console.log('✓ All suggested-action brand icons render safely bare in light and dark mode.')
+    console.log('✓ All template brand icons render safely bare in light and dark mode.')
     process.exit(0)
   }
 

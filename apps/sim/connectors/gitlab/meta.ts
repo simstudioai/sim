@@ -12,8 +12,6 @@ export const gitlabConnectorMeta: ConnectorMeta = {
   version: '1.3.0',
   mirrorsSourceAcls: true,
   supportedAccessModes: ['admin', 'workspace'],
-  adminSetupHint:
-    'Use an administrator token, or a non-admin token with CSV permissions. Both require read_api access and a self-managed GitLab host.',
   icon: GitLabIcon,
 
   /**
@@ -103,7 +101,6 @@ export const gitlabConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'ref',
-      setupGroup: 'options',
       title: 'Branch',
       type: 'short-input',
       required: false,
@@ -113,7 +110,6 @@ export const gitlabConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'pathPrefix',
-      setupGroup: 'options',
       title: 'Path Filter',
       type: 'short-input',
       required: false,
@@ -124,7 +120,6 @@ export const gitlabConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'fileExtensions',
-      setupGroup: 'options',
       title: 'File Extensions',
       type: 'short-input',
       required: false,
@@ -135,7 +130,6 @@ export const gitlabConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'issueState',
-      setupGroup: 'options',
       title: 'Issue State',
       type: 'dropdown',
       required: false,
@@ -149,7 +143,6 @@ export const gitlabConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'issueLabels',
-      setupGroup: 'options',
       title: 'Issue Labels',
       type: 'short-input',
       required: false,
@@ -160,7 +153,6 @@ export const gitlabConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'issueMilestone',
-      setupGroup: 'options',
       title: 'Issue Milestone',
       type: 'short-input',
       required: false,
@@ -171,7 +163,6 @@ export const gitlabConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'maxItems',
-      setupGroup: 'options',
       title: 'Max Items',
       type: 'short-input',
       required: false,

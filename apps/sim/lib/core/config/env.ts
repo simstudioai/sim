@@ -326,7 +326,6 @@ export const env = createEnv({
     KB_IMAGE_EXTRACTION_MODEL:             z.string().optional(),                  // Vision model that extracts text from knowledge-base images on sources using semantic image extraction (Confluence, ServiceNow). Must be a Gemini 3 model in the catalog; anything else falls back to gemini-3.8-flash.
     KB_IMAGE_EXTRACTIONS_PER_SYNC:         z.number().optional(),                  // New or changed images one connector sync run may send for vision extraction (each member-accounts continuation run can read up to this many); the rest wait for the next sync. Defaults to 500.
     EMBEDDING_OUTPUT_DIMS:                 z.coerce.number().int().positive().optional(), // Vector width new knowledge bases are stored at. One of 384, 768, 1024, 1536, 3072, and the configured KB_EMBEDDING_MODEL must emit it; anything else falls back to 1536.
-    WAND_OPENAI_MODEL_NAME:                z.string().optional(),                  // Azure OpenAI deployment AI field generation (wand) runs on when AZURE_OPENAI_* is set; defaults to gpt-4o
     OCR_AZURE_ENDPOINT:                    z.string().url().optional(),            // Azure Mistral OCR service endpoint
     OCR_AZURE_MODEL_NAME:                  z.string().optional(),                  // Azure Mistral OCR model name for document processing
     OCR_AZURE_API_KEY:                     z.string().min(1).optional(),           // Azure Mistral OCR API key
@@ -350,12 +349,6 @@ export const env = createEnv({
 
     // Admin API
     ADMIN_API_KEY:                         z.string().min(32).optional(),          // Admin API key for self-hosted GitOps access (generate with: openssl rand -hex 32)
-
-    // Mothership Admin
-    MOTHERSHIP_API_ADMIN_KEY:              z.string().min(1).optional(),           // Admin API key for mothership/copilot admin endpoints
-    MOTHERSHIP_DEV_URL:                    z.string().url().optional(),            // Mothership dev environment URL
-    MOTHERSHIP_STAGING_URL:                z.string().url().optional(),            // Mothership staging environment URL
-    MOTHERSHIP_PROD_URL:                   z.string().url().optional(),            // Mothership production environment URL
 
     // Infrastructure & Deployment
     NEXT_RUNTIME:                          z.string().optional(),                  // Next.js runtime environment

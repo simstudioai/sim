@@ -30,6 +30,7 @@ export const credentialsManagedOauthMockFns = {
   mockEncryptManagedOAuthTokenSet: vi.fn(),
   mockDecryptManagedOAuthTokenSet: vi.fn(),
   mockLoadManagedOAuthCredentialApplicationContext: vi.fn(),
+  mockRecordManagedTokenRejected: vi.fn(),
   mockRejectManagedOAuthToken: vi.fn(),
   mockResolveManagedOAuthToken: vi.fn(),
 }
@@ -48,6 +49,7 @@ export const credentialsManagedOauthMock = {
   decryptManagedOAuthTokenSet: credentialsManagedOauthMockFns.mockDecryptManagedOAuthTokenSet,
   loadManagedOAuthCredentialApplicationContext:
     credentialsManagedOauthMockFns.mockLoadManagedOAuthCredentialApplicationContext,
+  recordManagedTokenRejected: credentialsManagedOauthMockFns.mockRecordManagedTokenRejected,
   rejectManagedOAuthToken: credentialsManagedOauthMockFns.mockRejectManagedOAuthToken,
   resolveManagedOAuthToken: credentialsManagedOauthMockFns.mockResolveManagedOAuthToken,
 }

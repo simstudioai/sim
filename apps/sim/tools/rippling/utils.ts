@@ -33,7 +33,7 @@ export function pickOutputFields(
 
 /**
  * `value[key]` when `value` is an object already wrapped in the body key the tool adds itself
- * (`{ "draft_hires": [...] }`), else `value`. Older block wand prompts generated the wrapped form,
+ * (`{ "draft_hires": [...] }`), else `value`. The block once suggested the wrapped form,
  * which the tool then wrapped a second time.
  */
 export function unwrapBodyKey(value: unknown, key: string): unknown {

@@ -1,11 +1,12 @@
 'use client'
 
 import { useCallback } from 'react'
-import { Button, cn, handleKeyboardActivation, Library } from '@sim/emcn'
+import { cn, focusRingClass, handleKeyboardActivation, Library, Tooltip } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import Image from 'next/image'
 import { AgentIcon } from '@/components/icons'
+import { formatShortcut, isMacPlatform } from '@/lib/core/utils/platform'
 import { useResourceRouter } from '@/app/workspace/[workspaceId]/components/resource/resource-navigation'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { usePreventZoom } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks'
@@ -13,87 +14,52 @@ import { useSearchModalStore } from '@/stores/modals/search/store'
 
 const logger = createLogger('WorkflowCommandList')
 
-/**
- * Command item data structure
- */
+type CommandId = 'new-agent' | 'logs' | 'search-blocks'
+
 interface CommandItem {
-  /** Display label for the command */
+  id: CommandId
   label: string
-  /** Icon component rendered beside the label */
   icon: React.ComponentType<{ className?: string }>
-  /** Keyboard shortcut keys (can be single or array for multiple keys) */
-  shortcut: string | string[]
+  /** The key pressed with the primary modifier */
+  shortcut: string
+  /** Whether Shift is held too */
+  shift?: boolean
+  /** Whether the command edits the workflow, so it pauses while edits are paused */
+  edits?: boolean
 }
 
-/**
- * Available commands list
- */
 const commands: CommandItem[] = [
-  {
-    label: 'New Agent',
-    icon: AgentIcon,
-    shortcut: ['⇧', 'A'],
-  },
-  {
-    label: 'Logs',
-    icon: Library,
-    shortcut: 'L',
-  },
-  {
-    label: 'Search Blocks',
-    icon: Search,
-    shortcut: 'K',
-  },
+  { id: 'new-agent', label: 'New agent', icon: AgentIcon, shortcut: 'A', shift: true, edits: true },
+  { id: 'logs', label: 'Logs', icon: Library, shortcut: 'L' },
+  { id: 'search-blocks', label: 'Search blocks', icon: Search, shortcut: 'K' },
 ]
+
+interface CommandListProps {
+  /** Why edits are paused (offline): the editing command shows disabled with it and drops are refused. */
+  pausedReason?: string
+}
 
 /**
  * CommandList component that displays available commands with keyboard shortcuts
  * Centered on the screen for empty workflows
  */
-export function CommandList() {
+export function CommandList({ pausedReason }: CommandListProps) {
   const { workspaceId } = useWorkflowScope()
   const router = useResourceRouter()
   const openSearchModal = useSearchModalStore((s) => s.open)
   const preventZoomRef = usePreventZoom()
 
-  /**
-   * Handle click on a command row.
-   *
-   * Mirrors the behavior of the corresponding global keyboard shortcuts:
-   * - New Agent: add an agent block to the canvas
-   * - Logs: navigate to workspace logs
-   * - Search Blocks: open the universal search modal
-   *
-   * @param label - Command label that was clicked.
-   */
-  const handleCommandClick = useCallback(
-    (label: string) => {
-      try {
-        switch (label) {
-          case 'New Agent': {
-            const event = new CustomEvent('add-block-from-toolbar', {
-              detail: { type: 'agent', enableTriggerMode: false },
-            })
-            window.dispatchEvent(event)
-            return
-          }
-          case 'Logs': {
-            router.push(`/workspace/${workspaceId}/logs`)
-            return
-          }
-          case 'Search Blocks': {
-            openSearchModal()
-            return
-          }
-          default:
-            logger.warn('Unknown command label clicked in command list', { label })
-        }
-      } catch (error) {
-        logger.error('Failed to handle command click in command list', { error, label })
-      }
-    },
-    [router, workspaceId, openSearchModal]
-  )
+  /** Each row does what its global keyboard shortcut does. */
+  const runCommand: Record<CommandId, () => void> = {
+    'new-agent': () =>
+      window.dispatchEvent(
+        new CustomEvent('add-block-from-toolbar', {
+          detail: { type: 'agent', enableTriggerMode: false },
+        })
+      ),
+    logs: () => router.push(`/workspace/${workspaceId}/logs`),
+    'search-blocks': openSearchModal,
+  }
 
   /**
    * Handle drag-over events from the toolbar.
@@ -104,13 +70,16 @@ export function CommandList() {
    *
    * @param event - Drag event from the browser.
    */
-  const handleDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    if (!event.dataTransfer?.types.includes('application/json')) {
-      return
-    }
-    event.preventDefault()
-    event.dataTransfer.dropEffect = 'move'
-  }, [])
+  const handleDragOver = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      if (pausedReason || !event.dataTransfer?.types.includes('application/json')) {
+        return
+      }
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+    },
+    [pausedReason]
+  )
 
   /**
    * Handle drops of toolbar items onto the command list.
@@ -154,9 +123,7 @@ export function CommandList() {
   return (
     <div
       ref={preventZoomRef}
-      className={cn(
-        'pointer-events-none absolute inset-0 mb-[50px] flex items-center justify-center'
-      )}
+      className='pointer-events-none absolute inset-0 mb-12.5 flex items-center justify-center'
     >
       <div
         className='pointer-events-auto flex flex-col gap-2'
@@ -170,31 +137,33 @@ export function CommandList() {
             alt='Sim'
             width={99.56}
             height={48.56}
-            className='opacity-70'
-            style={{
-              filter:
-                'brightness(0) saturate(100%) invert(69%) sepia(0%) saturate(0%) hue-rotate(202deg) brightness(94%) contrast(89%)',
-            }}
+            className='opacity-70 brightness-0 invert-[63%]'
           />
         </div>
 
         {commands.map((command) => {
           const Icon = command.icon
-          const shortcuts = Array.isArray(command.shortcut) ? command.shortcut : [command.shortcut]
-          return (
+          const shortcut = formatShortcut(command.shortcut, { shift: command.shift })
+          const keys = isMacPlatform() ? Array.from(shortcut) : shortcut.split('+')
+          const disabledReason = command.edits ? pausedReason : undefined
+          const run = disabledReason ? undefined : runCommand[command.id]
+          const row = (
             <div
-              key={command.label}
+              key={command.id}
               role='button'
               tabIndex={0}
-              className='group flex cursor-pointer items-center justify-between gap-[60px]'
-              onClick={() => handleCommandClick(command.label)}
-              onKeyDown={(event) =>
-                handleKeyboardActivation(event, () => handleCommandClick(command.label))
-              }
+              aria-disabled={disabledReason ? true : undefined}
+              className={cn(
+                'flex items-center justify-between gap-16 rounded-md',
+                disabledReason ? 'cursor-not-allowed opacity-40' : 'group cursor-pointer',
+                focusRingClass
+              )}
+              onClick={run}
+              onKeyDown={run ? (event) => handleKeyboardActivation(event, run) : undefined}
             >
               {/* Left side: Icon and Label */}
               <div className='flex items-center gap-2'>
-                <Icon className='size-[14px] text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]' />
+                <Icon className='size-4 text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]' />
                 <span className='text-sm text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)]'>
                   {command.label}
                 </span>
@@ -202,23 +171,23 @@ export function CommandList() {
 
               {/* Right side: Keyboard Shortcut */}
               <div className='flex items-center gap-1'>
-                <Button
-                  className='w-[26px] py-[3px] text-caption group-hover:-translate-y-0.5 group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
-                  variant='3d'
-                >
-                  <span>⌘</span>
-                </Button>
-                {shortcuts.map((shortcut) => (
-                  <Button
-                    key={shortcut}
-                    className='w-[26px] py-[3px] text-caption group-hover:-translate-y-0.5 group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:translate-y-0 hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
-                    variant='3d'
+                {keys.map((key) => (
+                  <kbd
+                    key={key}
+                    className='inline-flex h-8 min-w-6.5 items-center justify-center rounded-lg border-t border-r border-l border-[var(--border)] px-2.5 py-0.75 font-sans text-caption text-[var(--text-tertiary)] shadow-kbd-rest transition-[box-shadow,color] group-hover:text-[var(--text-primary)] group-hover:shadow-kbd hover-hover:text-[var(--text-tertiary)] hover-hover:shadow-kbd-sm'
                   >
-                    {shortcut}
-                  </Button>
+                    {key}
+                  </kbd>
                 ))}
               </div>
             </div>
+          )
+          if (!disabledReason) return row
+          return (
+            <Tooltip.Root key={command.id}>
+              <Tooltip.Trigger asChild>{row}</Tooltip.Trigger>
+              <Tooltip.Content>{disabledReason}</Tooltip.Content>
+            </Tooltip.Root>
           )
         })}
       </div>

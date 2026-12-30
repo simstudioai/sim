@@ -210,7 +210,7 @@ function contentStates(
 /** One file's revision and hash now, refusing a file that is gone. */
 async function stateOf(ctx: SourceContext, fileId: string): Promise<WorkspaceFileContentState> {
   const state = (await contentStates(ctx, [fileId])).get(fileId)
-  if (!state) throw new OrchestrationError('not_found', 'The file no longer exists.')
+  if (!state) throw new OrchestrationError('not_found', 'File not found.')
   return state
 }
 

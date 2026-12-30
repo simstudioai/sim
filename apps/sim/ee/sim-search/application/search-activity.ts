@@ -25,8 +25,8 @@ interface RecordSearchOpenInput {
 
 /**
  * Counts a Search result the member opened toward their adoption of its integration: which
- * integration and where, never which result. Kept apart from Search history, so clearing that
- * history leaves the counts alone.
+ * integration and where, never which result. Kept apart from Search history, so removing a
+ * document from Recents leaves the counts alone.
  */
 export const recordSearchOpen = defineAuthorizedOrganizationUseCase({
   operation: searchActivityOperations.recordOpen,

@@ -1,9 +1,9 @@
 'use client'
 
-import { chipFilledFillTokens, chipHoverSurfaceClass, cn, OverflowText } from '@sim/emcn'
+import { chipFilledFillTokens, cn, OverflowText } from '@sim/emcn'
+import { linkSiteName } from '@/components/chat/source-link'
 import { SourceIcon } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-chip/source-icon'
 import { useSourceNavigation } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-history-context'
-import { linkSiteName } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-link'
 import { SourcePreview } from '@/app/workspace/[workspaceId]/home/components/message-content/components/source-preview'
 import type { SourceTagData } from '@/app/workspace/[workspaceId]/home/components/message-content/components/special-tags'
 
@@ -43,9 +43,9 @@ export function SourceChip({ source }: SourceChipProps) {
         onClick={navigate}
         onAuxClick={navigate}
         className={cn(
-          'not-prose inline-flex h-[20px] max-w-[160px] shrink-0 items-center gap-1 rounded-full px-1.5 align-middle text-caption font-normal text-[var(--text-body)] no-underline transition-colors',
+          'inline-flex h-5 max-w-60 shrink-0 items-center gap-1 rounded-md px-1.5 align-middle text-caption font-normal text-[var(--text-primary)] no-underline transition-colors',
           chipFilledFillTokens,
-          chipHoverSurfaceClass
+          'hover-hover:tint-hover'
         )}
       >
         <SourceIcon source={source} size='inline' />

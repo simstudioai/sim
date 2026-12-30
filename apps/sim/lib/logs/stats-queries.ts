@@ -2,7 +2,12 @@ import { dbReplica } from '@sim/db'
 import { workflow, workflowExecutionLogs } from '@sim/db/schema'
 import { asc, desc, eq, type SQL, sql } from 'drizzle-orm'
 import { handledErrorSpanCondition } from '@/lib/logs/handled-errors'
-import { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
+
+/**
+ * Name the public log stats API reports for runs of a deleted workflow. Part of
+ * the v2 contract, so it stays fixed when the in-app label changes.
+ */
+const DELETED_WORKFLOW_API_NAME = 'Deleted Workflow'
 
 /** Oldest and newest run start in the filtered set, or nulls when it is empty. */
 export interface LogStatsBounds {
@@ -112,7 +117,7 @@ export async function readLogStatsSegments(
     .select({
       handledErrorRuns: grouped.handledErrorRuns,
       workflowId: sql<string>`COALESCE(${grouped.workflowId}, 'deleted')`,
-      workflowName: sql<string>`COALESCE(${workflow.name}, ${DELETED_WORKFLOW_LABEL})`,
+      workflowName: sql<string>`COALESCE(${workflow.name}, ${DELETED_WORKFLOW_API_NAME})`,
       segmentIndex: grouped.segmentIndex,
       totalExecutions: grouped.totalExecutions,
       successfulExecutions: grouped.successfulExecutions,

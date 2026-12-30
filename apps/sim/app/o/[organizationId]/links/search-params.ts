@@ -1,9 +1,6 @@
-import { truncateAtCodePoint } from '@sim/utils/string'
-import { createParser, createSerializer, parseAsString } from 'nuqs/server'
+import { createSerializer, parseAsString } from 'nuqs/server'
 import { SIM_LINK_SEARCH_MAX_LENGTH, SIM_LINK_SORTS } from '@/lib/sim-links/validation'
-import { createSortParams } from '@/lib/url-state'
-
-const boundedSearch = (value: string) => truncateAtCodePoint(value, SIM_LINK_SEARCH_MAX_LENGTH, '')
+import { createSortParams, parseAsBoundedSearch } from '@/lib/url-state'
 
 /**
  * `create` opens the new-link editor, prefilled with its value as the name. `search` filters by
@@ -11,7 +8,7 @@ const boundedSearch = (value: string) => truncateAtCodePoint(value, SIM_LINK_SEA
  */
 export const simLinksParsers = {
   create: parseAsString,
-  search: createParser({ parse: boundedSearch, serialize: boundedSearch }).withDefault(''),
+  search: parseAsBoundedSearch(SIM_LINK_SEARCH_MAX_LENGTH),
 } as const
 
 export const serializeSimLinkView = createSerializer(simLinksParsers)

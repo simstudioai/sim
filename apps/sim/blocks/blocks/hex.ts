@@ -195,27 +195,6 @@ export const HexBlock: BlockConfig = {
       type: 'code',
       placeholder: '{"param_name": "value"}',
       condition: { field: 'operation', value: 'run_project' },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert at creating Hex project input parameters.
-Generate ONLY the raw JSON object based on the user's request.
-The output MUST be a single, valid JSON object, starting with { and ending with }.
-
-Current parameters: {context}
-
-Do not include any explanations, markdown formatting, or other text outside the JSON object.
-The keys should match the input parameter names defined in the Hex project.
-
-Example:
-{
-  "date_range": "2024-01-01",
-  "department": "engineering",
-  "include_inactive": false
-}`,
-        placeholder: 'Describe the input parameters you need...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'viewId',
@@ -232,23 +211,6 @@ Example:
       placeholder: '[{"type": "FAILURE", "slackChannelIds": ["C0123456789"]}]',
       condition: { field: 'operation', value: 'run_project' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert at creating Hex run notification configs.
-Generate ONLY the raw JSON array based on the user's request.
-The output MUST be a single, valid JSON array, starting with [ and ending with ].
-
-Current value: {context}
-
-Do not include any explanations, markdown formatting, or other text outside the JSON array.
-Each item's "type" must be one of ALL, SUCCESS, or FAILURE. Optional fields: includeSuccessScreenshot (boolean), slackChannelIds, userIds, groupIds (arrays of strings).
-
-Example:
-[{"type": "FAILURE", "slackChannelIds": ["C0123456789"], "includeSuccessScreenshot": false}]`,
-        placeholder: 'Describe who should be notified and when...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'projectStatus',
@@ -311,22 +273,6 @@ Example:
       placeholder: '["uuid1", "uuid2"]',
       condition: { field: 'operation', value: 'create_group' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert at creating JSON arrays of user UUIDs.
-Generate ONLY the raw JSON array of user ID strings based on the user's request.
-The output MUST be a single, valid JSON array of strings, starting with [ and ending with ].
-
-Current value: {context}
-
-Do not include any explanations, markdown formatting, or other text outside the JSON array.
-
-Example:
-["a1b2c3d4-0000-0000-0000-000000000000", "e5f6a7b8-0000-0000-0000-000000000000"]`,
-        placeholder: 'Describe which users to add...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'groupAddUserIds',
@@ -335,19 +281,6 @@ Example:
       placeholder: '["uuid1", "uuid2"]',
       condition: { field: 'operation', value: 'update_group' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert at creating JSON arrays of user UUIDs.
-Generate ONLY the raw JSON array of user ID strings to add based on the user's request.
-The output MUST be a single, valid JSON array of strings, starting with [ and ending with ].
-
-Current value: {context}
-
-Do not include any explanations, markdown formatting, or other text outside the JSON array.`,
-        placeholder: 'Describe which users to add...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'groupRemoveUserIds',
@@ -356,19 +289,6 @@ Do not include any explanations, markdown formatting, or other text outside the 
       placeholder: '["uuid1", "uuid2"]',
       condition: { field: 'operation', value: 'update_group' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert at creating JSON arrays of user UUIDs.
-Generate ONLY the raw JSON array of user ID strings to remove based on the user's request.
-The output MUST be a single, valid JSON array of strings, starting with [ and ending with ].
-
-Current value: {context}
-
-Do not include any explanations, markdown formatting, or other text outside the JSON array.`,
-        placeholder: 'Describe which users to remove...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'collectionId',

@@ -3,10 +3,10 @@
 import { useCallback, useState } from 'react'
 import { ChipModalField } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
 import { ShareDialog, ShareDialogAddPeople, type ShareDialogKind } from '@/components/share-dialog'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import {
   existingAccessError,
   partitionSettledFailures,
@@ -16,6 +16,12 @@ import { workspacePermissionsQueryOptions } from '@/hooks/queries/workspace'
 import { MEMBER_ROLE_OPTIONS, type MemberRole } from './member-role-options'
 
 const logger = createLogger('AddPeopleModal')
+
+/** `title`, then the server's reason when it wrote one for people: `Couldn't add people. <reason>`. */
+function withReason(title: string, error: unknown): string {
+  const reason = getUserFacingErrorMessage(error, '')
+  return reason ? `${title}. ${reason}` : title
+}
 
 export interface AddPeopleTarget {
   email: string
@@ -107,17 +113,19 @@ export function AddPeopleModal({
           (result): result is PromiseRejectedResult => result.status === 'rejected'
         )
         logger.error('Failed to add some members', firstError?.reason)
-        const reason = getErrorMessage(firstError?.reason, 'Try again in a moment.')
         errors.push(
-          failures.length === targets.length
-            ? `Failed to add people. ${reason}`
-            : `Failed to add ${failures.length} of ${targets.length} people. ${reason}`
+          withReason(
+            failures.length === targets.length
+              ? "Couldn't add people"
+              : `Couldn't add ${failures.length} of ${targets.length} people`,
+            firstError?.reason
+          )
         )
       }
       setSubmitError(errors.join(' '))
     } catch (error) {
       logger.error('Failed to look up workspace members', error)
-      setSubmitError(`Failed to add people. ${getErrorMessage(error, 'Try again in a moment.')}`)
+      setSubmitError(withReason("Couldn't add people", error))
     } finally {
       setIsAdding(false)
     }
@@ -132,8 +140,8 @@ export function AddPeopleModal({
       pending={isAdding}
       error={submitError}
       primaryAction={{
-        label: isAdding ? 'Adding...' : 'Add',
-        onClick: handleAddPeople,
+        label: isAdding ? 'Adding…' : 'Add',
+        onClick: () => void handleAddPeople(),
         disabled: emailsToAdd.length === 0 || isAdding,
       }}
     >
@@ -142,7 +150,6 @@ export function AddPeopleModal({
         value={emailsToAdd}
         onChange={setEmailsToAdd}
         validate={validateAddEmail}
-        placeholder='Enter emails'
         disabled={isAdding}
       />
       {!hideRole && (
@@ -153,7 +160,7 @@ export function AddPeopleModal({
           value={roleToAdd}
           placeholder='Select role'
           align='start'
-          onChange={(role) => setRoleToAdd(role as MemberRole)}
+          onChange={setRoleToAdd}
           disabled={isAdding}
         />
       )}

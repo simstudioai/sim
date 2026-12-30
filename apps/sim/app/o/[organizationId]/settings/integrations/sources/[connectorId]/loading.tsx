@@ -1,4 +1,17 @@
-/** Keeps the source layout's heading visible while authorization and content load. */
+'use client'
+
+import { useParams } from 'next/navigation'
+import { SettingsDetailLoading } from '@/components/settings/settings-detail-loading'
+import { organizationRoutes } from '@/lib/navigation/paths'
+
+/** The connection page's Back while authorization and the connection load. */
 export default function OrganizationSourceLoading() {
-  return null
+  const { organizationId } = useParams<{ organizationId: string }>()
+
+  return (
+    <SettingsDetailLoading
+      backHref={organizationRoutes(organizationId).settingsSection('integrations')}
+      title='Connection'
+    />
+  )
 }

@@ -1,84 +1,109 @@
 'use client'
 
-import { Chip, toast } from '@sim/emcn'
-import { Task } from '@sim/emcn/icons'
-import { formatDate } from '@sim/utils/formatting'
-import { SettingsPanel } from '@/components/settings/settings-panel'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { useMemo } from 'react'
+import { compareStrings } from '@sim/utils/string'
+import { useRouter } from 'next/navigation'
+import { toastError } from '@/lib/api/client/error-toast'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+import { organizationChatHref } from '@/app/o/[organizationId]/components/organization-sidebar/hooks'
 import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+  DeletedItemsList,
+  type DeletedResource,
+} from '@/app/workspace/[workspaceId]/settings/components/recently-deleted/deleted-items-list'
+import {
+  recentlyDeletedSortParams,
+  recentlyDeletedUrlKeys,
+} from '@/app/workspace/[workspaceId]/settings/components/recently-deleted/search-params'
+import { useRestoreTracking } from '@/app/workspace/[workspaceId]/settings/components/recently-deleted/use-restore-tracking'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import {
-  type MothershipChatMetadata,
   useOrganizationMothershipChats,
   useRestoreMothershipChat,
 } from '@/hooks/queries/mothership-chats'
-
-interface DeletedChatRowProps {
-  organizationId: string
-  chat: MothershipChatMetadata
-}
-
-function DeletedChatRow({ organizationId, chat }: DeletedChatRowProps) {
-  const { mutate: restoreChat, isPending } = useRestoreMothershipChat({ organizationId })
-  return (
-    <SettingsResourceRow
-      icon={<Task />}
-      title={chat.name}
-      description={chat.deletedAt ? `Deleted ${formatDate(chat.deletedAt)}` : undefined}
-      trailing={
-        <Chip
-          variant='primary'
-          disabled={isPending}
-          onClick={() => restoreChat(chat.id, { onError: (error) => toast.error(error.message) })}
-        >
-          {isPending ? 'Restoring' : 'Restore'}
-        </Chip>
-      }
-    />
-  )
-}
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
+import { useUrlSort } from '@/hooks/use-url-sort'
 
 interface OrganizationRecentlyDeletedProps {
   organizationId: string
 }
 
+/**
+ * The organization's deleted chats, on the same Recently deleted page as a workspace's: search,
+ * sort, Restore, then View. Only chats are deleted at the organization level, so it has no type
+ * tabs, and the whole list arrives at once, so it has no Load more.
+ */
 export function OrganizationRecentlyDeleted({ organizationId }: OrganizationRecentlyDeletedProps) {
+  const router = useRouter()
   const [search, setSearch] = useSettingsSearch()
-  const {
-    data: chats = [],
-    isLoading,
-    error,
-  } = useOrganizationMothershipChats(organizationId, 'archived')
-  const searchTerm = search.trim().toLowerCase()
-  const filtered = chats
-    .filter((chat) => chat.name.toLowerCase().includes(searchTerm))
-    .sort(
-      (a, b) =>
-        (b.deletedAt?.getTime() ?? 0) - (a.deletedAt?.getTime() ?? 0) ||
-        a.name.localeCompare(b.name) ||
-        a.id.localeCompare(b.id)
-    )
+  const { sort, dir, activeSort, onSort, onClear } = useUrlSort(
+    recentlyDeletedSortParams,
+    recentlyDeletedUrlKeys
+  )
+  const chatsQuery = useOrganizationMothershipChats(organizationId, 'archived')
+  const { isLoading, error, isFetching, refetch } = chatsQuery
+  const loadBlocked = isBlockingQueryError(chatsQuery)
+  const chats = loadBlocked ? undefined : chatsQuery.data
+  /** A restored chat is back in the active list, which says which Home mode opens it. */
+  const activeChatsQuery = useOrganizationMothershipChats(organizationId, 'active')
+  const activeChats = readableData(activeChatsQuery)
+  const restoreChat = useRestoreMothershipChat({ organizationId })
+  const { restoringIds, restored, restoredIds, track } = useRestoreTracking<DeletedResource>()
+
+  const searchTerm = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim().toLowerCase()
+  const items = useMemo(() => {
+    const deleted: DeletedResource[] = (chats ?? []).map((chat) => ({
+      id: chat.id,
+      name: chat.name,
+      type: 'chat',
+      deletedAt: chat.deletedAt ?? undefined,
+      parentId: null,
+    }))
+    const ids = new Set(deleted.map((item) => item.id))
+    for (const [id, resource] of restored) if (!ids.has(id)) deleted.push(resource)
+    const direction = dir === 'asc' ? 1 : -1
+    return deleted
+      .filter((item) => item.name.toLowerCase().includes(searchTerm))
+      .sort(
+        (a, b) =>
+          direction *
+            (sort === 'name'
+              ? compareStrings(a.name, b.name)
+              : (a.deletedAt?.getTime() ?? 0) - (b.deletedAt?.getTime() ?? 0)) ||
+          compareStrings(a.id, b.id)
+      )
+  }, [chats, restored, searchTerm, sort, dir])
 
   return (
-    <SettingsPanel
-      search={{ value: search, onChange: setSearch, placeholder: 'Search deleted chats' }}
-    >
-      {error ? (
-        <SettingsEmptyState>{error.message}</SettingsEmptyState>
-      ) : isLoading ? null : filtered.length === 0 ? (
-        <SettingsEmptyState>
-          {searchTerm && chats.length > 0 ? 'No chats match your search' : 'No deleted chats'}
-        </SettingsEmptyState>
-      ) : (
-        <div className={RESOURCE_LIST_STACK}>
-          {filtered.map((chat) => (
-            <DeletedChatRow key={chat.id} organizationId={organizationId} chat={chat} />
-          ))}
-        </div>
-      )}
-    </SettingsPanel>
+    <DeletedItemsList
+      search={{ value: search, onChange: setSearch, placeholder: 'Search deleted chats…' }}
+      sort={{ active: activeSort, onSort, onClear }}
+      items={items}
+      noun='chats'
+      isLoading={isLoading}
+      loadError={error}
+      loadBlocked={loadBlocked}
+      isRetrying={isFetching}
+      onRetry={() => void refetch()}
+      showNoResults={searchTerm !== '' && items.length === 0 && (chats?.length ?? 0) > 0}
+      restoringIds={restoringIds}
+      restoredIds={restoredIds}
+      onRestore={(resource) =>
+        void track(
+          resource.id,
+          resource,
+          () => restoreChat.mutateAsync(resource.id),
+          (error) => toastError("Couldn't restore chat", error)
+        )
+      }
+      onView={(resource) =>
+        router.push(
+          organizationChatHref(
+            organizationId,
+            activeChats?.find((chat) => chat.id === resource.id) ?? resource
+          )
+        )
+      }
+    />
   )
 }

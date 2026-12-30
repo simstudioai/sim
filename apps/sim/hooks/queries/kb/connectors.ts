@@ -327,7 +327,7 @@ async function discoverGroup(
     return
   const { host, group, includeSubgroups } = sourceConfig
   if (typeof host !== 'string' || typeof group !== 'string')
-    throw new Error('Enter a GitLab host and group.')
+    throw new Error('Enter a GitLab host and group')
   const started = await requestJson(startSourceDiscoveryContract, {
     body: {
       organizationId,
@@ -345,7 +345,7 @@ async function discoverGroup(
     },
   })
   const { discoveryId } = started.data
-  if (!discoveryId) throw new Error('Could not start GitLab discovery.')
+  if (!discoveryId) throw new Error("Couldn't start GitLab discovery")
   const controller = new AbortController()
   const queryKey = searchSourceKeys.discovery(organizationId, discoveryId)
   let status = started.data
@@ -376,11 +376,11 @@ async function discoverGroup(
     }
     waiting.throwIfAborted()
     if (status.status !== 'ready')
-      throw new Error(status.error ?? 'GitLab discovery failed. Try again.')
+      throw new Error(status.error ?? 'GitLab discovery failed. Try again')
     permissionConfig.discoveryId = discoveryId
   } catch (error) {
     if (waiting.aborted && !controller.signal.aborted)
-      throw new Error('GitLab discovery timed out. Try again.')
+      throw new Error('GitLab discovery timed out. Try again')
     controller.signal.throwIfAborted()
     throw error
   } finally {
@@ -409,7 +409,6 @@ async function createConnector(
 function invalidateConnectorAccounts(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: credentialGroupKeys.workspaces() }),
-    queryClient.invalidateQueries({ queryKey: credentialGroupKeys.details() }),
     queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.details() }),
   ])
 }
@@ -630,7 +629,6 @@ export function useStartConnectorMemberEnrollment() {
   const refresh = (knowledgeBaseId: string) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: connectorKeys.lists(knowledgeBaseId) }),
-      queryClient.invalidateQueries({ queryKey: credentialGroupKeys.details() }),
       queryClient.invalidateQueries({ queryKey: searchSourceKeys.lists() }),
       queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.lists() }),
     ])

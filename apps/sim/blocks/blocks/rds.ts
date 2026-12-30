@@ -142,51 +142,6 @@ export const RDSBlock: BlockConfig = {
       placeholder: 'SELECT * FROM users WHERE active = true',
       condition: { field: 'operation', value: 'query' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert SQL database developer. Write SQL queries based on the user's request.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the SQL query. Do not include any explanations, markdown formatting, comments, or additional text. Just the raw SQL query.
-
-### QUERY GUIDELINES
-1. **Syntax**: Use standard SQL syntax compatible with both MySQL and PostgreSQL
-2. **Performance**: Write efficient queries with proper indexing considerations
-3. **Security**: Use parameterized queries when applicable
-4. **Readability**: Format queries with proper indentation and spacing
-5. **Best Practices**: Follow standard SQL naming conventions
-
-### EXAMPLES
-
-**Simple Select**: "Get all active users"
-→ SELECT id, name, email, created_at
-  FROM users
-  WHERE active = true
-  ORDER BY created_at DESC;
-
-**Complex Join**: "Get users with their order counts and total spent"
-→ SELECT
-      u.id,
-      u.name,
-      u.email,
-      COUNT(o.id) as order_count,
-      COALESCE(SUM(o.total), 0) as total_spent
-  FROM users u
-  LEFT JOIN orders o ON u.id = o.user_id
-  WHERE u.active = true
-  GROUP BY u.id, u.name, u.email
-  HAVING COUNT(o.id) > 0
-  ORDER BY total_spent DESC;
-
-### REMEMBER
-Return ONLY the SQL query - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the SQL query you need...',
-        generationType: 'sql-query',
-      },
     },
     {
       id: 'query',
@@ -195,46 +150,6 @@ Return ONLY the SQL query - no explanations, no markdown, no extra text.`,
       placeholder: 'SELECT * FROM table_name',
       condition: { field: 'operation', value: 'execute' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert SQL database developer. Write SQL queries based on the user's request.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY the SQL query. Do not include any explanations, markdown formatting, comments, or additional text. Just the raw SQL query.
-
-### QUERY GUIDELINES
-1. **Syntax**: Use standard SQL syntax compatible with both MySQL and PostgreSQL
-2. **Performance**: Write efficient queries with proper indexing considerations
-3. **Security**: Use parameterized queries when applicable
-4. **Readability**: Format queries with proper indentation and spacing
-5. **Best Practices**: Follow standard SQL naming conventions
-
-### EXAMPLES
-
-**Simple Select**: "Get all active users"
-→ SELECT id, name, email, created_at
-  FROM users
-  WHERE active = true
-  ORDER BY created_at DESC;
-
-**Create Table**: "Create a users table"
-→ CREATE TABLE users (
-      id INT PRIMARY KEY AUTO_INCREMENT,
-      name VARCHAR(255) NOT NULL,
-      email VARCHAR(255) UNIQUE NOT NULL,
-      active BOOLEAN DEFAULT true,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );
-
-### REMEMBER
-Return ONLY the SQL query - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the SQL query you need...',
-        generationType: 'sql-query',
-      },
     },
     // Data for insert operations
     {
@@ -245,36 +160,6 @@ Return ONLY the SQL query - no explanations, no markdown, no extra text.`,
       placeholder: '{\n  "name": "John Doe",\n  "email": "john@example.com",\n  "active": true\n}',
       condition: { field: 'operation', value: 'insert' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert database developer. Generate a JSON object for inserting data into an Amazon RDS table based on the user's request.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY a valid JSON object. Do not include any explanations, markdown formatting, or additional text.
-
-### GUIDELINES
-1. Use appropriate data types (strings in quotes, numbers without, booleans as true/false)
-2. Use snake_case for field names (common database convention)
-3. Include relevant fields based on the table structure
-4. Use null for optional fields that should be empty
-
-### EXAMPLE
-User: "Insert a new customer with name, email, and premium status"
-Output:
-{
-  "name": "John Doe",
-  "email": "john@example.com",
-  "is_premium": true
-}
-
-Values are bound as literal parameters, so SQL expressions such as NOW() are not evaluated: they are stored as text in text columns and fail on other column types. Leave out columns that should take a database default.`,
-        placeholder: 'Describe the data you want to insert...',
-        generationType: 'json-object',
-      },
     },
     // Set clause for updates
     {
@@ -284,35 +169,6 @@ Values are bound as literal parameters, so SQL expressions such as NOW() are not
       placeholder: '{\n  "name": "Jane Doe",\n  "email": "jane@example.com"\n}',
       condition: { field: 'operation', value: 'update' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert database developer. Generate a JSON object for updating data in an Amazon RDS table based on the user's request.
-
-### CONTEXT
-{context}
-
-### CRITICAL INSTRUCTION
-Return ONLY a valid JSON object containing the fields to update. Do not include any explanations, markdown formatting, or additional text.
-
-### GUIDELINES
-1. Only include fields that need to be updated
-2. Use appropriate data types (strings in quotes, numbers without, booleans as true/false)
-3. Use snake_case for field names
-4. Use literal values only; SQL expressions such as NOW() are not evaluated
-
-### EXAMPLE
-User: "Update the customer to inactive and clear their subscription"
-Output:
-{
-  "is_active": false,
-  "subscription_id": null
-}
-
-Values are bound as literal parameters, so SQL expressions such as NOW() are stored as text.`,
-        placeholder: 'Describe the fields you want to update...',
-        generationType: 'json-object',
-      },
     },
     // Conditions for update/delete (parameterized for SQL injection prevention)
     {
@@ -322,31 +178,6 @@ Values are bound as literal parameters, so SQL expressions such as NOW() are sto
       placeholder: '{\n  "id": 1\n}',
       condition: { field: 'operation', value: 'update' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object for RDS WHERE conditions based on the user's description.
-
-### CONTEXT
-{context}
-
-### GUIDELINES
-- Return ONLY a valid JSON object starting with { and ending with }
-- Each key-value pair represents a column and its expected value
-- Multiple conditions will be combined with AND
-- Use appropriate data types (strings, numbers, booleans)
-
-### EXAMPLE
-User: "Update records where user_id is 123 and status is active"
-Output:
-{
-  "user_id": 123,
-  "status": "active"
-}
-
-Return ONLY the JSON object.`,
-        placeholder: 'Describe the conditions...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'conditions',
@@ -355,32 +186,6 @@ Return ONLY the JSON object.`,
       placeholder: '{\n  "id": 1\n}',
       condition: { field: 'operation', value: 'delete' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object for RDS WHERE conditions based on the user's description.
-
-### CONTEXT
-{context}
-
-### GUIDELINES
-- Return ONLY a valid JSON object starting with { and ending with }
-- Each key-value pair represents a column and its expected value
-- Multiple conditions will be combined with AND
-- Use appropriate data types (strings, numbers, booleans)
-- Be careful with delete conditions - they determine which rows are removed
-
-### EXAMPLE
-User: "Delete records where status is expired and created before 2023"
-Output:
-{
-  "status": "expired",
-  "created_year": 2022
-}
-
-Return ONLY the JSON object.`,
-        placeholder: 'Describe the conditions...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'parameters',
@@ -389,18 +194,6 @@ Return ONLY the JSON object.`,
       placeholder: '{\n  "status": "active",\n  "id": 5\n}',
       condition: { field: 'operation', value: ['query', 'execute'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate the parameter values for an Amazon RDS Data API SQL statement based on the user's description.
-Each key is a placeholder name used in the SQL as :name, and each value is the value to bind.
-Example: {"status": "active", "id": 5}
-To cast a string to a specific type, use an array of entries with a typeHint of DATE, DECIMAL, JSON, TIME, TIMESTAMP, or UUID:
-[{"name": "created", "value": "2024-01-15 10:00:00", "typeHint": "TIMESTAMP"}]
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the values for each :placeholder...',
-        generationType: 'json-value',
-      },
     },
     {
       id: 'schema',

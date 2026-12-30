@@ -29,8 +29,6 @@ export interface OverflowTextProps {
   children?: ReactNode
   /** Layout and typography only; truncation and fade chrome are owned here. */
   className?: string
-  /** Forces the tooltip when the visible label was shortened before rendering. */
-  showWhen?: boolean
   /** Whether the full-value tooltip may open. Disable for visual mirror layers. */
   tooltipEnabled?: boolean
   /** Lets the nearest interactive ancestor own keyboard focus for this label. */
@@ -49,12 +47,11 @@ export const OverflowText = memo(function OverflowText({
   label,
   children,
   className,
-  showWhen,
   tooltipEnabled = true,
   focusTarget,
 }: OverflowTextProps) {
   const { ref: textRef, node, isOverflowing } = useIsOverflowing<HTMLSpanElement>(children ?? label)
-  const tooltipEligible = tooltipEnabled && label.length > 0 && (Boolean(showWhen) || isOverflowing)
+  const tooltipEligible = tooltipEnabled && label.length > 0 && isOverflowing
   const getFocusTarget = useCallback(() => {
     if (focusTarget !== 'nearest-interactive') return null
     return (
@@ -67,7 +64,7 @@ export const OverflowText = memo(function OverflowText({
     () => {
       const element = node.current
       if (!tooltipEnabled || !element || label.length === 0) return false
-      return Boolean(showWhen) || isTextClipped(element)
+      return isTextClipped(element)
     },
     {
       getFocusTarget: focusTarget === 'nearest-interactive' ? getFocusTarget : undefined,

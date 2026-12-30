@@ -6,6 +6,24 @@ describe('getTimezoneAbbreviation', () => {
     const result = getTimezoneAbbreviation('Europe/Berlin', new Date('2023-01-15'))
     expect(result).not.toBe('Europe/Berlin')
   })
+
+  it('names standard time on a winter day that is not January 1', () => {
+    expect(getTimezoneAbbreviation('America/New_York', new Date('2026-02-15T15:00:00Z'))).toBe(
+      'EST'
+    )
+    expect(getTimezoneAbbreviation('America/New_York', new Date('2026-07-15T15:00:00Z'))).toBe(
+      'EDT'
+    )
+  })
+
+  it('names daylight time in the southern hemisphere, where it falls in January', () => {
+    expect(getTimezoneAbbreviation('Australia/Sydney', new Date('2026-01-15T00:00:00Z'))).toBe(
+      'AEDT'
+    )
+    expect(getTimezoneAbbreviation('Australia/Sydney', new Date('2026-07-15T00:00:00Z'))).toBe(
+      'AEST'
+    )
+  })
 })
 
 describe('formatLowerBound', () => {

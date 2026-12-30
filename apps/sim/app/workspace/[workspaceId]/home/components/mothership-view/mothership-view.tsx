@@ -1,7 +1,8 @@
 'use client'
 
-import { type ComponentProps, forwardRef, memo, useCallback, useRef, useState } from 'react'
+import { type ComponentProps, memo, type ReactNode, useCallback, useRef } from 'react'
 import { cn } from '@sim/emcn'
+import { EmptyState } from '@/components/empty-state/empty-state'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import type { FilePreviewSession } from '@/lib/mothership/request/session'
@@ -9,17 +10,10 @@ import {
   getChatResourceSelectionId,
   getChatResourceWorkspaceId,
 } from '@/lib/mothership/resources/types'
-import type { FileDownloadSource } from '@/lib/uploads/client/download'
-import { getFileExtension } from '@/lib/uploads/utils/file'
-import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
-import type { PreviewMode } from '@/app/workspace/[workspaceId]/files/components/file-viewer'
 import {
-  isCsvStreamOnly,
-  isMarkdownFile,
-  isPreviewable,
-  RICH_PREVIEWABLE_EXTENSIONS,
-} from '@/app/workspace/[workspaceId]/files/components/file-viewer'
-import { ChatPanelContent } from '@/app/workspace/[workspaceId]/home/components/chat-panel-layout'
+  ChatPanelContent,
+  ChatPanelControls,
+} from '@/app/workspace/[workspaceId]/home/components/chat-panel-layout'
 import { useMothershipResources } from '@/app/workspace/[workspaceId]/home/components/mothership-resources-context'
 import type { BrowserPanelOverlayController } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-panel-occlusion'
 import { BrowserSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session'
@@ -27,17 +21,22 @@ import { GenericResourceContent } from '@/app/workspace/[workspaceId]/home/compo
 import { SearchResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/search-resource-content'
 import { SourcesResourceContent } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/sources-resource-content'
 import { TerminalSession } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/terminal-session/terminal-session'
-import { ResourceWorkspaceHost } from '@/app/workspace/[workspaceId]/home/components/resource-workspace-host'
+import { getResourceConfig } from '@/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-registry'
+import {
+  ResourceUnavailable,
+  ResourceWorkspaceHost,
+} from '@/app/workspace/[workspaceId]/home/components/resource-workspace-host'
 import { hasRenderableFilePreviewContent } from '@/app/workspace/[workspaceId]/home/hooks/preview'
 import type {
   MothershipResource,
   MothershipResourceType,
 } from '@/app/workspace/[workspaceId]/home/types'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
-import { useWorkspaceFileRecord } from '@/hooks/queries/workspace-files'
-import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
-import { useUserPermissions } from '@/hooks/use-user-permissions'
-import { EmbeddedProjectFile, ResourceActions, ResourceContent, ResourceTabs } from './components'
+import {
+  EmbeddedProjectFile,
+  ResourceContent,
+  ResourceOpenAction,
+  ResourceTabs,
+} from './components'
 
 /**
  * Panels that are kept mounted across resource switches rather than rebuilt.
@@ -68,12 +67,6 @@ function persistentPanelResources(resources: MothershipResource[]): MothershipRe
   return panels
 }
 
-const PREVIEW_CYCLE: Record<PreviewMode, PreviewMode> = {
-  editor: 'split',
-  split: 'preview',
-  preview: 'editor',
-} as const
-
 /**
  * Whether the active resource should show the in-progress file stream.
  * The synthetic `streaming-file` tab always shows it; a real file tab only shows it
@@ -85,11 +78,7 @@ function shouldShowStreamingFilePanel(
 ): boolean {
   if (!previewSession || !hasRenderableFilePreviewContent(previewSession) || !active) return false
   if (active.id === 'streaming-file') return true
-  if (active.type !== 'file') return false
-  if (active.id && previewSession.fileId === active.id) {
-    return true
-  }
-  return false
+  return active.type === 'file' && Boolean(active.id) && previewSession.fileId === active.id
 }
 
 interface MothershipViewProps {
@@ -103,167 +92,125 @@ interface MothershipViewProps {
   activeResourceId: string | null
   activityResourceIds?: ReadonlySet<string>
   isCollapsed: boolean
+  isExpanded: boolean
+  onToggleExpanded?: () => void
+  onClose: () => void
   className?: string
   previewSession?: FilePreviewSession | null
   isAgentResponding?: boolean
   onSummarize: (message: string, filters: WorkspaceSearchFilters) => void
   /** Claims the current resource selection after direct panel interaction. */
   onUserInteraction?: () => void
+  /** Something the conversation needs answered, shown under the tabs while the panel hides it. */
+  notice?: ReactNode
 }
 
-export const MothershipView = memo(
-  forwardRef<HTMLDivElement, MothershipViewProps>(function MothershipView(
-    {
-      workspaceId,
-      organizationId,
-      allowBuildControls,
-      chatId,
-      desktopScopeId,
-      resources,
-      onTableViewContextChange,
-      activeResourceId,
-      activityResourceIds,
-      isCollapsed,
-      className,
-      previewSession,
-      isAgentResponding,
-      onSummarize,
-      onUserInteraction,
-    }: MothershipViewProps,
-    ref
-  ) {
-    const active = resources.find((r) => getChatResourceSelectionId(r) === activeResourceId) ?? null
-    const activeWorkspaceId = active ? getChatResourceWorkspaceId(active, workspaceId) : workspaceId
-    const inheritedPermissions = useUserPermissionsContext()
-    const scopedHost = useWorkspaceHostContextQuery(organizationId ? (activeWorkspaceId ?? '') : '')
-    const scopedPermissions = useUserPermissions(scopedHost.data?.viewer.permission ?? null)
-    const canEdit = organizationId
-      ? Boolean(activeWorkspaceId) && !scopedHost.error && scopedPermissions.canEdit
-      : inheritedPermissions.canEdit
-    const { removeResource } = useMothershipResources()
-    const browserOverlayControllerRef = useRef<BrowserPanelOverlayController | null>(null)
-    const fileDownloadSourceRef = useRef<FileDownloadSource | null>(null)
+export const MothershipView = memo(function MothershipView({
+  workspaceId,
+  organizationId,
+  allowBuildControls,
+  chatId,
+  desktopScopeId,
+  resources,
+  onTableViewContextChange,
+  activeResourceId,
+  activityResourceIds,
+  isCollapsed,
+  isExpanded,
+  onToggleExpanded,
+  onClose,
+  className,
+  previewSession,
+  isAgentResponding,
+  onSummarize,
+  onUserInteraction,
+  notice,
+}: MothershipViewProps) {
+  const active = resources.find((r) => getChatResourceSelectionId(r) === activeResourceId) ?? null
+  const activeWorkspaceId = active ? getChatResourceWorkspaceId(active, workspaceId) : workspaceId
+  const browserOverlayControllerRef = useRef<BrowserPanelOverlayController | null>(null)
+  const { removeResource } = useMothershipResources()
 
-    const registerBrowserOverlayController = useCallback(
-      (controller: BrowserPanelOverlayController | null) => {
-        browserOverlayControllerRef.current = controller
-      },
-      []
-    )
+  const registerBrowserOverlayController = useCallback(
+    (controller: BrowserPanelOverlayController | null) => {
+      browserOverlayControllerRef.current = controller
+    },
+    []
+  )
 
-    const requestAddResourceOpen = useCallback(
-      (open: () => void) => {
-        const controller = browserOverlayControllerRef.current
-        if (active?.type !== 'browser' || !controller) {
-          open()
-          return
-        }
-        let didOpen = false
-        const openOnce = () => {
-          if (didOpen) return
-          didOpen = true
-          open()
-        }
-        void controller.requestOverlay('resources', openOnce).then(openOnce, openOnce)
-      },
-      [active?.type]
-    )
+  const requestAddResourceOpen = useCallback(
+    (open: () => void) => {
+      const controller = browserOverlayControllerRef.current
+      if (active?.type !== 'browser' || !controller) {
+        open()
+        return
+      }
+      let didOpen = false
+      const openOnce = () => {
+        if (didOpen) return
+        didOpen = true
+        open()
+      }
+      void controller.requestOverlay('resources', openOnce).then(openOnce, openOnce)
+    },
+    [active?.type]
+  )
 
-    const closeAddResource = useCallback(() => {
-      return browserOverlayControllerRef.current?.closeOverlay('resources') ?? Promise.resolve()
-    }, [])
+  const closeAddResource = useCallback(() => {
+    return browserOverlayControllerRef.current?.closeOverlay('resources') ?? Promise.resolve()
+  }, [])
 
-    const persistentResources = persistentPanelResources(resources)
+  const persistentResources = persistentPanelResources(resources)
 
-    const previewForActive =
-      previewSession && active && shouldShowStreamingFilePanel(previewSession, active)
-        ? previewSession
-        : undefined
+  const previewForActive =
+    previewSession && active && shouldShowStreamingFilePanel(previewSession, active)
+      ? previewSession
+      : undefined
 
-    const [previewMode, setPreviewMode] = useState<PreviewMode>('preview')
-    const handleCyclePreview = () => setPreviewMode((m) => PREVIEW_CYCLE[m])
-
-    const activeSelectionId = active ? getChatResourceSelectionId(active) : undefined
-    const [prevActiveId, setPrevActiveId] = useState(activeSelectionId)
-    if (prevActiveId !== activeSelectionId) {
-      setPrevActiveId(activeSelectionId)
-      setPreviewMode('preview')
-    }
-
-    // A large CSV renders read-only (streamed) with no editor, so it must not offer the
-    // edit/split/preview toggle. Its size lives on the file record, not the resource tab.
-    const { data: activeFileRecord, isLoading: activeFileLoading } = useWorkspaceFileRecord(
-      activeWorkspaceId ?? '',
-      active?.type === 'file' ? active.id : '',
-      { enabled: active?.type === 'file' }
-    )
-    const activeFile = active?.type === 'file' ? (activeFileRecord ?? undefined) : undefined
-    const isActiveCsv = active?.type === 'file' && getFileExtension(active.title) === 'csv'
-
-    const isActiveFilePreviewable =
-      canEdit &&
-      active?.type === 'file' &&
-      Boolean(activeWorkspaceId) &&
-      // Dashboards store extensionless names, so the record's type decides once it loads.
-      (activeFile
-        ? isPreviewable(activeFile)
-        : RICH_PREVIEWABLE_EXTENSIONS.has(getFileExtension(active.title))) &&
-      // Markdown renders in the single-surface inline editor (streamed preview → editable in place),
-      // so it has no raw/split/preview toggle to offer.
-      !isMarkdownFile(activeFile ?? { type: '', name: active.title }) &&
-      // Only a CSV's previewability depends on its size (large = read-only, no editor). Wait for
-      // the record before deciding so the toggle doesn't flash on for a large CSV — but don't gate
-      // other rich types (html, svg, …) on the record loading.
-      !(isActiveCsv && activeFileLoading) &&
-      !(activeFile && isCsvStreamOnly(activeFile)) &&
-      // A Sim page is locked to its rendered view (the pdf model — the raw
-      // source is not a mode this surface offers), so no toggle either.
-      activeFile?.type !== SIM_PAGE_CONTENT_TYPE
-    // A test shows its source, its results, or both, like an HTML file; the viewer enforces edits.
-    const isActivePreviewable = isActiveFilePreviewable || active?.type === 'test'
-
-    return (
-      <ChatPanelContent
-        ref={ref}
-        collapsed={isCollapsed}
-        onInteraction={onUserInteraction}
-        // The native page follows every width the panel passes through, so animating a
-        // collapse would squeeze it down to a sliver and leave it laid out that way while hidden.
-        className={cn(className, active?.type === 'browser' && 'transition-none!')}
-      >
-        <div className='flex min-h-0 flex-1 flex-col'>
-          <ResourceTabs
-            organizationId={organizationId}
-            allowBuildControls={allowBuildControls}
-            workspaceId={workspaceId}
-            desktopScopeId={desktopScopeId}
-            chatId={chatId}
-            resources={resources}
-            activeId={active ? getChatResourceSelectionId(active) : null}
-            activityIds={activityResourceIds}
-            actions={
-              active && active.type !== 'search' && activeWorkspaceId ? (
-                <ResourceWorkspaceHost
-                  workspaceId={activeWorkspaceId}
-                  organizationId={organizationId}
-                  workflowId={active.type === 'workflow' ? active.id : undefined}
-                  isFileViewer={active.type === 'file'}
-                >
-                  <ResourceActions
+  return (
+    <ChatPanelContent
+      collapsed={isCollapsed}
+      expanded={isExpanded}
+      onInteraction={onUserInteraction}
+      // The native page follows every width the panel passes through, so animating a
+      // collapse would squeeze it down to a sliver and leave it laid out that way while hidden.
+      className={cn(className, active?.type === 'browser' && 'transition-none!')}
+    >
+      <div className='flex min-h-0 flex-1 flex-col'>
+        <ResourceTabs
+          organizationId={organizationId}
+          allowBuildControls={allowBuildControls}
+          workspaceId={workspaceId}
+          desktopScopeId={desktopScopeId}
+          chatId={chatId}
+          resources={resources}
+          activeId={active ? getChatResourceSelectionId(active) : null}
+          activityIds={activityResourceIds}
+          actions={
+            active && activeWorkspaceId
+              ? (title) => (
+                  <ResourceOpenAction
                     workspaceId={activeWorkspaceId}
                     resource={active}
-                    downloadSourceRef={fileDownloadSourceRef}
+                    title={title}
+                    organizationId={organizationId}
                   />
-                </ResourceWorkspaceHost>
-              ) : null
-            }
-            previewMode={isActivePreviewable ? previewMode : undefined}
-            onCyclePreviewMode={isActivePreviewable ? handleCyclePreview : undefined}
-            onRequestAddResourceOpen={requestAddResourceOpen}
-            onAddResourceClose={closeAddResource}
-          />
-          <div className='relative min-h-0 flex-1 overflow-hidden'>
-            {/*
+                )
+              : undefined
+          }
+          onRequestAddResourceOpen={requestAddResourceOpen}
+          onAddResourceClose={closeAddResource}
+          panelControls={
+            <ChatPanelControls
+              expanded={isExpanded}
+              onToggleExpanded={onToggleExpanded}
+              onClose={onClose}
+            />
+          }
+        />
+        {notice}
+        <div className='relative min-h-0 flex-1 overflow-hidden'>
+          {/*
               The browser and terminal panels stay mounted while another
               resource is showing. Both are backed by state the renderer
               cannot cheaply rebuild — a live native view positioned from a
@@ -274,64 +221,56 @@ export const MothershipView = memo(
               screen": the browser reports no bounds and its native view hides
               itself, and the terminals stop being measured.
             */}
-            {persistentResources.map((resource) => {
-              const panelVisible = active?.type === resource.type
-              return (
-                <div
-                  key={`${desktopScopeId}:${resource.type}`}
-                  className={cn('absolute inset-0', !panelVisible && 'hidden')}
-                >
-                  {/*
+          {persistentResources.map((resource) => {
+            const panelVisible = active?.type === resource.type
+            return (
+              <div
+                key={`${desktopScopeId}:${resource.type}`}
+                className={cn('absolute inset-0', !panelVisible && 'hidden')}
+              >
+                {/*
                   A hidden persistent panel can otherwise only INFER it is off
                   screen by measuring itself, which is enough to pause xterm and
                   hide the native view but not to switch off document-wide
                   observers the panel installs. The explicit flag lets it stand
                   those down while hidden.
                 */}
-                  <ScopedResourceContent
-                    workspaceId={resource.workspaceId ?? workspaceId}
-                    organizationId={organizationId}
-                    desktopScopeId={desktopScopeId}
-                    resource={resource}
-                    onSummarize={onSummarize}
-                    visible={panelVisible}
-                    onBrowserOverlayControllerChange={registerBrowserOverlayController}
-                  />
-                </div>
-              )
-            })}
-            {active?.type === 'sources' && (
-              <SourcesResourceContent resource={active} chatId={chatId} />
-            )}
-            {active && active.type !== 'sources' && !isPersistentPanel(active) && (
-              <ScopedResourceContent
-                workspaceId={activeWorkspaceId}
-                organizationId={organizationId}
-                desktopScopeId={desktopScopeId}
-                resource={active}
-                onSummarize={onSummarize}
-                downloadSourceRef={fileDownloadSourceRef}
-                onTableViewContextChange={onTableViewContextChange}
-                previewMode={isActivePreviewable ? previewMode : undefined}
-                previewSession={previewForActive}
-                isAgentResponding={isAgentResponding}
-                previewContextKey={chatId}
-                onNotFound={(resourceId) =>
-                  removeResource({ type: 'log', id: resourceId, workspaceId: active.workspaceId })
-                }
-              />
-            )}
-            {!active && (
-              <div className='flex h-full items-center justify-center text-sm text-[var(--text-muted)]'>
-                {workspaceId ? 'No resource open' : 'Open a resource from the chat'}
+                <ScopedResourceContent
+                  workspaceId={resource.workspaceId ?? workspaceId}
+                  organizationId={organizationId}
+                  desktopScopeId={desktopScopeId}
+                  resource={resource}
+                  onSummarize={onSummarize}
+                  visible={panelVisible}
+                  onBrowserOverlayControllerChange={registerBrowserOverlayController}
+                />
               </div>
-            )}
-          </div>
+            )
+          })}
+          {active?.type === 'sources' && (
+            <SourcesResourceContent resource={active} chatId={chatId} />
+          )}
+          {active && active.type !== 'sources' && !isPersistentPanel(active) && (
+            <ScopedResourceContent
+              workspaceId={activeWorkspaceId}
+              organizationId={organizationId}
+              desktopScopeId={desktopScopeId}
+              resource={active}
+              onSummarize={onSummarize}
+              onTableViewContextChange={onTableViewContextChange}
+              previewSession={previewForActive}
+              isAgentResponding={isAgentResponding}
+              previewContextKey={chatId}
+              visible={!isCollapsed}
+              onNotFound={removeResource}
+            />
+          )}
+          {!active && <EmptyState title='No resource open' inset='page' />}
         </div>
-      </ChatPanelContent>
-    )
-  })
-)
+      </div>
+    </ChatPanelContent>
+  )
+})
 
 function ScopedResourceContent({
   workspaceId,
@@ -347,25 +286,33 @@ function ScopedResourceContent({
     return <SearchResourceContent resource={props.resource} onSummarize={onSummarize} />
   if (props.resource.type === 'file' && props.resource.owner?.entityType === 'project')
     return (
-      <EmbeddedProjectFile projectId={props.resource.owner.entityId} fileId={props.resource.id} />
+      <EmbeddedProjectFile
+        projectId={props.resource.owner.entityId}
+        fileId={props.resource.id}
+        enableFind={props.visible ?? true}
+      />
     )
   if (!workspaceId) {
     if (props.resource.type === 'generic') return <GenericResourceContent />
+    // Organization chat's composer takes no added context, so a live page or shell offers none.
     if (props.resource.type === 'browser')
       return (
         <BrowserSession
           scopeId={props.desktopScopeId}
           visible={props.visible ?? true}
+          addsToChat={!organizationId}
           onOverlayControllerChange={props.onBrowserOverlayControllerChange}
         />
       )
     if (props.resource.type === 'terminal')
-      return <TerminalSession scopeId={props.desktopScopeId} visible={props.visible ?? true} />
-    return (
-      <div role='status' className='p-4 text-sm text-[var(--text-muted)]'>
-        This resource is unavailable.
-      </div>
-    )
+      return (
+        <TerminalSession
+          scopeId={props.desktopScopeId}
+          visible={props.visible ?? true}
+          addsToChat={!organizationId}
+        />
+      )
+    return <ResourceUnavailable noun={getResourceConfig(props.resource.type).noun} />
   }
   if (!organizationId) return <ResourceContent workspaceId={workspaceId} {...props} />
   return (
@@ -374,6 +321,7 @@ function ScopedResourceContent({
       organizationId={organizationId}
       workflowId={props.resource.type === 'workflow' ? props.resource.id : undefined}
       isFileViewer={props.resource.type === 'file'}
+      noun={getResourceConfig(props.resource.type).noun}
     >
       <ResourceContent workspaceId={workspaceId} {...props} />
     </ResourceWorkspaceHost>

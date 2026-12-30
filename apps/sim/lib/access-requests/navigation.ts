@@ -48,11 +48,9 @@ export function getLegacyAccessRequestsSettingsQuery(
   return serializeSettingsSearchParams({
     view: review ? 'review' : params.view === 'catalog' ? 'catalog' : 'requests',
     search: params.search,
-    page: params.page,
     requestId: review ? null : params.requestId,
     'request-id': review ? (params['request-id'] ?? params.requestId) : null,
     'request-search': params['request-search'],
-    'request-page': params['request-page'],
     'request-status': params['request-status'],
   })
 }

@@ -1,3 +1,5 @@
+import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
+
 export type AvailableItem = { id: string; name: string; [key: string]: unknown }
 
 /**
@@ -52,7 +54,7 @@ export function buildResourceFolderTree(
   const knownFolderIds = new Set(folders.map((folder) => folder.id))
 
   const parentOf = (entry: AvailableItem, key: 'parentId' | 'folderId'): string | null => {
-    const id = (entry[key] as string | null | undefined) ?? null
+    const id = toStringOrNull(entry[key])
     return id && knownFolderIds.has(id) ? id : null
   }
 
@@ -72,7 +74,7 @@ export function buildResourceFolderTree(
   const itemsByFolder = new Map<string | null, AvailableItem[]>()
   for (const item of items) bucket(itemsByFolder, parentOf(item, 'folderId'), item)
 
-  const sortOrderOf = (entry: AvailableItem) => (entry.sortOrder as number | undefined) ?? 0
+  const sortOrderOf = (entry: AvailableItem) => toNumberOrNull(entry.sortOrder) ?? 0
 
   const compare = options?.orderBySortOrder
     ? (a: AvailableItem, b: AvailableItem) => sortOrderOf(a) - sortOrderOf(b)

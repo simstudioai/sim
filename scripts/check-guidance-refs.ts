@@ -13,6 +13,15 @@
  * - `skill`: `/name` on a line about skills, or `` `name` skill ``, with no `SKILL.md`.
  * - `import`: an `@/…` or `@sim/…` specifier that resolves to no file or package export.
  * - a rule's frontmatter `paths:` glob that matches no file, so the rule never loads.
+ * - `section`: a citation of a section, `<doc>.md "Heading"` or `<doc>.md → "Heading"`, optionally
+ *   with an item number (`sim-styling.md "Tailwind" 3`). The heading must be a `#` heading, a
+ *   `**Lead-in**` opening a line or list item, or the first cell of a table row in that document,
+ *   and the number an existing numbered item under it; a heading with a subtitle
+ *   (`Reference kinds: secrets and credentials`) may be cited by its title. Read in the guidance
+ *   and in every non-test `.ts` file under `scripts/`, whose headers and fix text cite sections
+ *   too. A bare document name resolves from the citing file's folder, the repo root and
+ *   `.claude/rules`, else from any file of that name. A renamed heading otherwise leaves every citation pointing at
+ *   nothing, and agents cite the section they remember rather than the one that exists.
  *
  * Anything containing `<…>`, `{…}`, `*`, or an ellipsis is a placeholder and skipped. There is
  * no baseline: fix the reference or delete the sentence.
@@ -22,9 +31,10 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseRule } from './sync-skills'
 
-const ROOT = path.resolve(import.meta.dir, '..')
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP_ROOT = path.join(ROOT, 'apps/sim')
 const SKILLS_DIR = path.join(ROOT, '.agents/skills')
 const SOURCE_EXTENSIONS = ['', '.ts', '.tsx', '.js', '.mjs', '.json', '.md', '.css']
@@ -32,8 +42,75 @@ const SOURCE_EXTENSIONS = ['', '.ts', '.tsx', '.js', '.mjs', '.json', '.md', '.c
 interface Finding {
   file: string
   line: number
-  kind: 'path' | 'script' | 'skill' | 'import'
+  kind: 'path' | 'script' | 'skill' | 'import' | 'section'
   ref: string
+}
+
+/** One `<doc>.md "Heading" N` citation found in a line of text. */
+export interface Citation {
+  doc: string
+  heading: string
+  item?: number
+}
+
+/**
+ * `sim-styling.md "Never"`, `` `sim-styling.md` → "Row actions" ``, `CLAUDE.md "Logging"`,
+ * `sim-styling.md "Tailwind" 3`; the doc may carry a path and the quotes may be escaped (`\"`).
+ */
+const CITATION = /([\w./-]*[\w-]\.md)`?\s*(?:→\s*)?"([^"\n]+)"(?: (\d+)\b)?/g
+
+/** Every section citation in one line; escaped quotes in source strings count as quotes. */
+export function findCitations(text: string): Citation[] {
+  return [...text.replaceAll('\\"', '"').matchAll(CITATION)].map((match) => ({
+    doc: match[1],
+    heading: match[2],
+    ...(match[3] ? { item: Number(match[3]) } : {}),
+  }))
+}
+
+function normalizeHeading(text: string): string {
+  return text
+    .replace(/`/g, '')
+    .replace(/[:.]\s*$/, '')
+    .trim()
+}
+
+/**
+ * Whether `markdown` has the cited section: a `#` heading, a `**Lead-in**` opening a line or
+ * list item, or the first cell of a table row; with `item`, a numbered item `N.` under it, before
+ * the next heading at its level or above (the next heading at all, for a lead-in or table row).
+ */
+export function citationResolves(markdown: string, heading: string, item?: number): boolean {
+  const wanted = normalizeHeading(heading)
+  const lines = markdown.split('\n')
+  let inFence = false
+  for (let index = 0; index < lines.length; index++) {
+    const text = lines[index]
+    if (/^\s*(```|~~~)/.test(text)) inFence = !inFence
+    if (inFence) continue
+    const headingMatch = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(text)
+    const leadIn = /^\s*(?:[-*+]\s+|\d+\.\s+)?\*\*([^*]+)\*\*/.exec(text)
+    const cell = /^\|\s*([^|]+?)\s*\|/.exec(text)
+    const found = headingMatch?.[2] ?? leadIn?.[1] ?? cell?.[1]
+    if (found === undefined) continue
+    // A heading with a subtitle (`Reference kinds: secrets and credentials`) or a row with a
+    // parenthetical gloss (`Missing item (a detail page whose record is gone)`) is cited by its title.
+    const title = normalizeHeading(found)
+    if (
+      title !== wanted &&
+      title.split(/:\s| — /)[0] !== wanted &&
+      title.replace(/\s*\([^)]*\)$/, '') !== wanted
+    )
+      continue
+    if (item === undefined) return true
+    const level = headingMatch ? headingMatch[1].length : 7
+    for (let next = index + 1; next < lines.length; next++) {
+      const below = /^(#{1,6})\s/.exec(lines[next])
+      if (below && below[1].length <= level) break
+      if (new RegExp(`^\\s*${item}\\.\\s`).test(lines[next])) return true
+    }
+  }
+  return false
 }
 
 /**
@@ -231,6 +308,49 @@ function trimProse(ref: string): string {
   return trimmed
 }
 
+/**
+ * The documents a cited name can mean: a path from the repo root or the citing file's folder, a
+ * bare name from that folder, the root or `.claude/rules`, else every file with that name.
+ */
+function citedDocuments(doc: string, citingDir: string, files: string[]): string[] {
+  const bases = doc.includes('/')
+    ? [ROOT, citingDir]
+    : [citingDir, ROOT, path.join(ROOT, '.claude/rules')]
+  for (const base of bases) {
+    const candidate = path.resolve(base, doc)
+    if (existsSync(candidate) && statSync(candidate).isFile()) return [candidate]
+  }
+  if (doc.includes('/')) return []
+  return files.filter((rel) => path.basename(rel) === doc).map((rel) => path.join(ROOT, rel))
+}
+
+const markdownCache = new Map<string, string>()
+
+/** Every section citation in one file that names a document without that section. */
+function auditCitations(relFile: string, files: string[]): Finding[] {
+  const findings: Finding[] = []
+  const citingDir = path.dirname(path.join(ROOT, relFile))
+  readFileSync(path.join(ROOT, relFile), 'utf8')
+    .split('\n')
+    .forEach((text, index) => {
+      for (const citation of findCitations(text)) {
+        if (isPlaceholder(citation.doc) || isPlaceholder(citation.heading)) continue
+        const docs = citedDocuments(citation.doc, citingDir, files)
+        // A document that does not exist is the path check's finding, not this one's.
+        if (docs.length === 0) continue
+        const resolves = docs.some((doc) => {
+          if (!markdownCache.has(doc)) markdownCache.set(doc, readFileSync(doc, 'utf8'))
+          return citationResolves(markdownCache.get(doc) as string, citation.heading, citation.item)
+        })
+        if (!resolves) {
+          const ref = `${citation.doc} "${citation.heading}"${citation.item ? ` ${citation.item}` : ''}`
+          findings.push({ file: relFile, line: index + 1, kind: 'section', ref })
+        }
+      }
+    })
+  return findings
+}
+
 /** Extracts every unresolved reference from one document. */
 function auditDocument(relFile: string, workspaces: Workspaces, files: string[]): Finding[] {
   const findings: Finding[] = []
@@ -347,7 +467,14 @@ if (import.meta.main) {
   const files = repoFiles()
   const docs = guidanceFiles(files)
   const workspaces = readWorkspaces(files)
-  const findings = docs.flatMap((doc) => auditDocument(doc, workspaces, files))
+  const scripts = files.filter((rel) => /^scripts\/.+\.ts$/.test(rel) && !rel.endsWith('.test.ts'))
+  const findings = [
+    ...docs.flatMap((doc) => [
+      ...auditDocument(doc, workspaces, files),
+      ...auditCitations(doc, files),
+    ]),
+    ...scripts.flatMap((script) => auditCitations(script, files)),
+  ]
 
   if (findings.length > 0) {
     const fixes: Record<Finding['kind'], string> = {
@@ -355,6 +482,7 @@ if (import.meta.main) {
       script: 'no package.json declares this script',
       skill: 'no .agents/skills/<name>/SKILL.md',
       import: 'specifier does not resolve to a file or package export',
+      section: 'the document has no such heading, lead-in, table row or numbered item',
     }
     console.error(`Guidance references that do not exist (${findings.length}):\n`)
     for (const finding of findings) {
@@ -369,5 +497,7 @@ if (import.meta.main) {
     process.exit(1)
   }
 
-  console.log(`Guidance references resolve: ${docs.length} documents checked.`)
+  console.log(
+    `Guidance references resolve: ${docs.length} documents and ${scripts.length} scripts checked.`
+  )
 }

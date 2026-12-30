@@ -10,7 +10,7 @@ import type { BatchInvitationResult } from '@/lib/api/contracts/invitations'
  * retry/auth affordances); this is the message-only slice for the in-app path.
  */
 const INVITATION_ERROR_MESSAGES: Record<string, string> = {
-  'not-found': 'This invitation is invalid or no longer exists.',
+  'not-found': 'This invitation is invalid or unavailable.',
   'invalid-token': 'This invitation link is invalid or has already been used.',
   expired: 'This invitation has expired. Ask for a new one.',
   'already-processed': 'This invitation has already been accepted or declined.',

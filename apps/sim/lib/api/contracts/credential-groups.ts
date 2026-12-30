@@ -550,20 +550,6 @@ export type StartSlackCredentialGroupConfigurationBody = z.input<
   typeof startSlackCredentialGroupConfigurationBodySchema
 >
 
-export const startSlackCredentialGroupConfigurationContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/workspaces/[id]/credential-groups/[groupId]/slack-managed-users',
-  params: credentialGroupDetailParamsSchema,
-  body: startSlackCredentialGroupConfigurationBodySchema,
-  response: {
-    mode: 'json',
-    schema: z.object({
-      authorizationUrl: z.string().url(),
-      state: z.string().min(1),
-    }),
-  },
-})
-
 export const slackCredentialGroupConfigurationCallbackContract = defineRouteContract({
   method: 'GET',
   path: '/api/credential-groups/slack-managed-users/callback',

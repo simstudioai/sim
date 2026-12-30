@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import {
-  Button,
+  Chip,
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -12,6 +12,7 @@ import {
   toast,
 } from '@sim/emcn'
 import { ChevronDown, ChevronRight } from '@sim/emcn/icons'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { mcpOauthCallbackContract } from '@/lib/api/contracts/mcp'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { GLEAN_SIGN_IN_SCOPES } from '@/lib/credential-groups/managed-mcp-connectors'
@@ -37,6 +38,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
   const [clientId, setClientId] = useState('')
   const [clientSecret, setClientSecret] = useState('')
   const pending = ensureAccounts.isPending || register.isPending
+  const setupError = ensureAccounts.error ?? register.error
   const hasClient = !usesOwnClient || Boolean(clientId.trim() && clientSecret.trim())
   const canSave = Boolean(url.trim()) && hasClient && !pending
 
@@ -66,7 +68,7 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
             },
             {
               onSuccess: () => {
-                toast.success('Glean is set up')
+                toast.success('Glean set up')
                 onClose()
               },
             }
@@ -99,21 +101,15 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
           maxLength={2048}
           required
         />
-        <Button
-          type='button'
-          variant='ghost'
+        <Chip
+          leftIcon={usesOwnClient ? ChevronDown : ChevronRight}
           aria-expanded={usesOwnClient}
           disabled={pending}
           onClick={toggleOwnClient}
-          className='gap-1 self-start py-0 text-small'
+          className='self-start'
         >
-          {usesOwnClient ? (
-            <ChevronDown className='size-[14px]' />
-          ) : (
-            <ChevronRight className='size-[14px]' />
-          )}
           Use your own OAuth client
-        </Button>
+        </Chip>
         {usesOwnClient && (
           <>
             <ChipModalField
@@ -127,12 +123,11 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
               title='Scopes'
               value={GLEAN_SIGN_IN_SCOPES.join(' ')}
               copyLabel='Copy scopes'
-              hint="Your Glean admin needs this redirect URI and these scopes to create Sim's OAuth client."
+              hint="Your Glean admin needs this redirect URI and these scopes to create Sim's OAuth client"
             />
             <ChipModalField
               type='input'
               title='OAuth client ID'
-              placeholder='Enter client ID'
               value={clientId}
               onChange={setClientId}
               autoComplete='off'
@@ -144,7 +139,6 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
               type='input'
               inputType='password'
               title='OAuth client secret'
-              placeholder='Enter client secret'
               value={clientSecret}
               onChange={setClientSecret}
               autoComplete='new-password'
@@ -154,13 +148,15 @@ export function RegistrationModal({ organizationId, onClose }: RegistrationModal
             />
           </>
         )}
-        <ChipModalError>{(ensureAccounts.error ?? register.error)?.message}</ChipModalError>
+        <ChipModalError>
+          {setupError && getUserFacingErrorMessage(setupError, "Couldn't set up Glean")}
+        </ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}
         cancelDisabled={pending}
         primaryAction={{
-          label: pending ? 'Setting up...' : 'Set up',
+          label: pending ? 'Setting up…' : 'Set up',
           onClick: submit,
           disabled: !canSave,
         }}

@@ -10,6 +10,7 @@ import { useCallback, useMemo } from 'react'
 import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import { McpIcon } from '@/components/icons'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import { getManagedMcpConnectorBgColor } from '@/lib/credential-groups/managed-mcp-connectors'
 import { createMcpToolId } from '@/lib/mcp/shared'
@@ -84,7 +85,7 @@ export function useMcpTools(workspaceId: string): UseMcpToolsResult {
   return {
     mcpTools,
     isLoading,
-    error: queryError instanceof Error ? queryError.message : null,
+    error: queryError ? getUserFacingErrorMessage(queryError, "Couldn't load MCP tools") : null,
     refreshTools,
     getToolsByServer,
   }

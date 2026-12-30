@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { PersonalCredential } from '@/lib/api/contracts/credentials'
 import {
   createOAuthChatAttempt,
@@ -155,7 +156,7 @@ export function usePersonalCredentialConnection({
       ? null
       : window.open('about:blank', '_blank', 'width=600,height=700')
     if (!tab && !desktop?.openExternal) {
-      toast.error('Allow pop-ups to connect your account.')
+      toast.error("Couldn't connect account", { description: 'Allow pop-ups for Sim' })
       return
     }
     if (tab) tab.opener = null
@@ -232,7 +233,11 @@ export function usePersonalCredentialConnection({
     retryMetadata: credentials.refetch,
     isStarting: start.isPending || (starting.current && credentials.isFetching),
     status: attempt?.status ?? null,
-    error: start.error?.message ?? credentials.error?.message,
+    error: start.error
+      ? getUserFacingErrorMessage(start.error, "Couldn't connect account")
+      : credentials.error
+        ? getUserFacingErrorMessage(credentials.error, "Couldn't load accounts")
+        : undefined,
     connectOAuth,
     beginPersonalToken: beginAttempt,
     connectedPersonalToken,

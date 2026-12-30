@@ -1,29 +1,35 @@
 'use client'
 
 import { memo, useId, useMemo, useState } from 'react'
+import { formatCount } from '@sim/utils/formatting'
+import { cn } from '../../lib/cn'
+import { EmptyLine } from '../empty-line/empty-line'
+import { ChartDataTable } from './data-table'
+import {
+  formatChartCompactNumber,
+  formatChartDate,
+  formatChartLatency,
+  formatChartTimestamp,
+} from './format'
 import {
   CHART_AXIS_LABEL_GAP,
   CHART_DEFAULT_HEIGHT,
   CHART_TICK_FILL,
   CHART_TICK_FONT_SIZE,
-  ChartDataTable,
-  ChartTooltip,
-  ChartTooltipRow,
-  cn,
-  estimateTooltipHeight,
-  estimateTooltipWidth,
-  formatChartCompactNumber,
-  formatChartDate,
-  formatChartLatency,
-  formatChartTimestamp,
   formatTimeTick,
-  positionChartTooltip,
   resolveBarTickValues,
   resolveChartPadding,
   resolveSpanMs,
   resolveTimeTickIndices,
-  useChartWidth,
-} from '@sim/emcn'
+} from './geometry'
+import {
+  ChartTooltip,
+  ChartTooltipRow,
+  estimateTooltipHeight,
+  estimateTooltipWidth,
+  positionChartTooltip,
+} from './tooltip'
+import { useChartWidth } from './use-chart-theme'
 
 interface BarChartPoint {
   timestamp: string
@@ -41,6 +47,8 @@ export interface BarChartSeries {
 interface BarChartBaseProps {
   /** Pass `''` for the caller-owned-wrapper form, mirroring {@link LineChart}. */
   label: string
+  /** The screen-reader name of the chart's data table; defaults to `label`. Set it when `label` is `''`. */
+  accessibleName?: string
   /** `''` | `'%'` | `'ms'` | `'latency'` | `'credits'` — drives tick and tooltip formatting. */
   unit?: string
   height?: number
@@ -48,8 +56,6 @@ interface BarChartBaseProps {
   timeZone?: string
   /** Calendar buckets retain date labels even for a single day. */
   xAxisFormat?: 'auto' | 'date'
-  /** Bucket drawn at full opacity, e.g. the period in progress. */
-  highlightIndex?: number
 }
 
 interface SingleSeriesBarChartProps extends BarChartBaseProps {
@@ -85,16 +91,16 @@ function formatBarValue(
   if (suffix === 'latency') return formatChartLatency(value)
   if (suffix.includes('ms')) return `${Math.round(value)}ms`
   if (suffix === 'credits' && !exact) return formatChartCompactNumber(value)
-  return `${Math.round(value).toLocaleString()}${suffix === 'credits' ? '' : (unit ?? '')}`
+  return `${formatCount(Math.round(value))}${suffix === 'credits' ? '' : (unit ?? '')}`
 }
 
 /** Discrete time buckets using the shared chart geometry and tooltip; one layer or a stack. */
 function BarChartComponent(props: BarChartProps) {
   const {
     label,
+    accessibleName,
     unit,
     height = CHART_DEFAULT_HEIGHT,
-    highlightIndex,
     timeZone,
     xAxisFormat = 'auto',
   } = props
@@ -200,7 +206,7 @@ function BarChartComponent(props: BarChartProps) {
         )}
         style={{ height }}
       >
-        <p className='text-sm text-[var(--text-muted)]'>No data</p>
+        <EmptyLine>No data in this time range</EmptyLine>
       </div>
     )
   }
@@ -208,10 +214,9 @@ function BarChartComponent(props: BarChartProps) {
   const spanMs = resolveSpanMs(buckets)
   const tickIndices = resolveTimeTickIndices(buckets.length, Math.max(1, chartWidth))
 
-  /** Opacity for one segment, combining the legend highlight with the hovered and current bucket. */
+  /** Opacity for one segment, combining the legend highlight with the hovered bucket. */
   const segmentOpacity = (layerId: string, index: number): number => {
     if (highlightedSeriesId !== null && highlightedSeriesId !== layerId) return 0.2
-    if (highlightIndex !== undefined && highlightIndex !== index) return 0.55
     if (hoverIndex !== null && hoverIndex !== index) return 0.75
     return 1
   }
@@ -222,7 +227,7 @@ function BarChartComponent(props: BarChartProps) {
       className={cn(
         /** Scroll below the minimum plot width without introducing a vertical scrollbar. */
         'w-full overflow-x-auto overflow-y-hidden',
-        !hasExternalWrapper && 'rounded-lg border bg-[var(--surface-1)] p-4 shadow-card'
+        !hasExternalWrapper && 'rounded-lg border bg-[var(--surface-1)] p-4 shadow-subtle'
       )}
     >
       {!hasExternalWrapper && (
@@ -232,7 +237,7 @@ function BarChartComponent(props: BarChartProps) {
       )}
       <div className='relative' style={{ width, height }}>
         <ChartDataTable
-          label={label || 'Values by date'}
+          label={accessibleName || label || 'Values by date'}
           series={layers}
           timeZone={timeZone}
           xAxisFormat={xAxisFormat}

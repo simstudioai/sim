@@ -28,3 +28,15 @@ export const v2PermissionGroupErrorPolicy: V2ErrorPolicy = {
     return v2CaughtOrchestrationError(error)
   },
 }
+
+/**
+ * Drops config keys the v2 contract still accepts only so older clients are not refused:
+ * `disableLogExport` governed logs export, which was removed.
+ */
+export function withoutRemovedConfigKeys<B extends { config?: { disableLogExport?: boolean } }>(
+  body: B
+) {
+  if (!body.config) return body
+  const { disableLogExport, ...config } = body.config
+  return { ...body, config }
+}

@@ -1,3 +1,4 @@
+import { formatCount } from '@sim/utils/formatting'
 import type {
   GleanOrganizationBlock,
   GleanOrganizationImport,
@@ -152,12 +153,12 @@ export function describeOutcomes({
   const kept = of('edited_in_sim')
   const notAdded = of('name_conflict', 'rejected', 'failed', 'waiting', 'deleted_in_sim', 'gone')
   const parts = [
-    `${of('imported').toLocaleString()} imported`,
-    of('already_in_sim') > 0 && `${of('already_in_sim').toLocaleString()} already in Sim`,
-    kept > 0 && `${kept.toLocaleString()} kept as changed in Sim`,
-    notAdded > 0 && `${notAdded.toLocaleString()} not added`,
+    `${formatCount(of('imported'))} imported`,
+    of('already_in_sim') > 0 && `${formatCount(of('already_in_sim'))} already in Sim`,
+    kept > 0 && `${formatCount(kept)} kept as changed in Sim`,
+    notAdded > 0 && `${formatCount(notAdded)} not added`,
     // It ended before it got to these, which happens when Sim Links is turned off meanwhile.
-    done < total && `${(total - done).toLocaleString()} not reached yet`,
+    done < total && `${formatCount(total - done)} not reached yet`,
   ]
   return `${parts.filter(Boolean).join(', ')}.`
 }

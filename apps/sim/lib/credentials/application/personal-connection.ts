@@ -75,8 +75,7 @@ export const startPersonalCredentialConnection = defineAuthorizedWorkspaceUseCas
       },
       options[0].id
     )
-    if (!oauth)
-      throw new OrchestrationError('forbidden', 'This account connection is no longer available')
+    if (!oauth) throw new OrchestrationError('forbidden', 'This account connection is unavailable')
     return {
       url: await startCredentialGroupOAuth(oauth, invitationToken, { completionRedirect: true }),
       providerId: input.providerId,

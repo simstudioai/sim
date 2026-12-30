@@ -9,13 +9,13 @@ import { DOCS_BASE_URL, SIM_SITE_URL } from '@/lib/urls'
 import './global.css'
 
 const geist = localFont({
-  src: './fonts/geist-variable.woff2',
+  src: '../../../packages/emcn/src/fonts/geist.woff2',
   variable: '--font-geist-sans',
   display: 'swap',
   weight: '100 900',
 })
 const mono = localFont({
-  src: './fonts/geist-mono-variable.woff2',
+  src: '../../../packages/emcn/src/fonts/geist-mono.woff2',
   variable: '--font-geist-mono',
   display: 'swap',
   weight: '100 900',
@@ -57,7 +57,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
         />
         <a
           href='#main-content'
-          className='sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-[var(--docs-canvas)] focus:px-4 focus:py-2'
+          className='sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-100 focus:rounded-lg focus:bg-[var(--docs-canvas)] focus:px-4 focus:py-2'
         >
           Skip to content
         </a>

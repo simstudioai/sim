@@ -152,7 +152,6 @@ export async function readFlow(
     throw new NativeSearchError('unavailable', 'Flow returned an unsupported item response.')
   const row = array(response).find((item) => string(item.id) === reference.id)
   const document = row && itemDocument(row, origin, reference.container)
-  if (!document)
-    throw new NativeSearchError('unavailable', 'This Flow item is no longer available.')
+  if (!document) throw new NativeSearchError('unavailable', 'This Flow item is unavailable.')
   return document
 }

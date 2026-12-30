@@ -28,7 +28,7 @@ export const oauthConnectionsKeys = {
 }
 
 /** OAuth service with connection status and linked accounts. */
-export interface ServiceInfo extends OAuthServiceConfig {
+interface ServiceInfo extends OAuthServiceConfig {
   id: string
   isConnected: boolean
   lastConnected?: string
@@ -126,14 +126,19 @@ async function fetchOAuthConnections(signal?: AbortSignal): Promise<ServiceInfo[
   }
 }
 
+interface UseOAuthConnectionsOptions {
+  enabled?: boolean
+}
+
 /**
  * Fetches all OAuth service connections with their status.
  * Returns service definitions merged with connection data.
  */
-export function useOAuthConnections() {
+export function useOAuthConnections({ enabled = true }: UseOAuthConnectionsOptions = {}) {
   return useQuery({
     queryKey: oauthConnectionsKeys.connections(),
     queryFn: ({ signal }) => fetchOAuthConnections(signal),
+    enabled,
     staleTime: OAUTH_CONNECTIONS_STALE_TIME,
     retry: false,
   })
@@ -165,7 +170,7 @@ export function useConnectOAuthService() {
           draftId ? { draftId } : undefined
         )
         if (!opened) {
-          throw new Error('Failed to open your browser. Try again.')
+          throw new Error("Couldn't open your browser")
         }
         return { success: true }
       }
@@ -194,7 +199,7 @@ export function useConnectOAuthService() {
       if (providerId === 'quickbooks' || providerId === 'bamboohr') {
         if (!draftId) {
           throw new Error(
-            `${OAUTH_PROVIDERS[providerId].name} authorization requires a credential connection draft.`
+            `${OAUTH_PROVIDERS[providerId].name} authorization requires a credential connection draft`
           )
         }
         const authorizeUrl = new URL('/api/auth/oauth2/authorize', window.location.origin)
@@ -210,11 +215,17 @@ export function useConnectOAuthService() {
       }
 
       const scopes = getPerRequestOAuthLinkScopes(providerId)
-      await client.oauth2.link({
+      // Better Auth answers a refused link (an untrusted origin, a disabled provider) with `error`
+      // instead of throwing, which would otherwise close the caller's dialog with no message.
+      const { error } = await client.oauth2.link({
         providerId,
         callbackURL: stateCallbackUrl.toString(),
         ...(scopes && { scopes }),
       })
+      if (error) {
+        logger.warn('OAuth link refused', { providerId, reason: error.message })
+        throw new Error("Couldn't start connecting this account")
+      }
 
       return { success: true }
     },

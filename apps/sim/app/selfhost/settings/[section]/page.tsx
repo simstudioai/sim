@@ -27,7 +27,7 @@ export async function generateMetadata({
     defaultSection: null,
   })
   const meta = parsed ? getSettingsSectionMeta('selfhost', parsed) : null
-  return { title: meta ? `${meta.label} - Self-host settings` : 'Self-host settings' }
+  return { title: meta ? `${meta.label} - Self-hosting settings` : 'Self-hosting settings' }
 }
 
 export default async function SelfHostSettingsSectionPage({

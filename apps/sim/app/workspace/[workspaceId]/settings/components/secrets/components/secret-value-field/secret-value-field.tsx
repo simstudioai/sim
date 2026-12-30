@@ -2,9 +2,18 @@
 
 import type { ComponentProps } from 'react'
 import { useState } from 'react'
-import { ChipInput } from '@sim/emcn'
+import { ChipInput, cn } from '@sim/emcn'
 
 const BULLET = '\u2022'
+
+/**
+ * A field the viewer can't change: no border and muted text, so a reader's row reads as locked
+ * rather than editable. `field` goes on the chip, `text` on its input.
+ */
+export const LOCKED_SECRET_FIELD = {
+  field: 'border-transparent',
+  text: 'text-[var(--text-muted)]',
+} as const
 
 /** Fixed-length masks avoid disclosing the secret's length. */
 const VIEWER_MASK_LENGTH = 10
@@ -66,11 +75,14 @@ export function SecretValueField({
   return (
     <ChipInput
       {...props}
-      className={className}
+      className={cn(className, !canEdit && LOCKED_SECRET_FIELD.field)}
       type='text'
       value={displayValue}
       readOnly
-      inputClassName={visuallyMaskEditableValue ? '[-webkit-text-security:disc]' : undefined}
+      inputClassName={cn(
+        visuallyMaskEditableValue && '[-webkit-text-security:disc]',
+        !canEdit && LOCKED_SECRET_FIELD.text
+      )}
       onChange={(event) => {
         if (editable) onChange?.(event.target.value)
       }}

@@ -1,5 +1,5 @@
 import type { ComponentType, HTMLAttributes } from 'react'
-import { chipIconSlotClass, ChipTag, cn } from '@sim/emcn'
+import { Badge, chipIconSlotClass, cn } from '@sim/emcn'
 import { isLightTileColor } from '@sim/workflow-renderer/tile-icon-color'
 
 const WORKFLOW_ROLE_ACCENTS = {
@@ -96,8 +96,8 @@ export const getWorkflowTypeAccent = (type: string) =>
  */
 const TILE_SIZE_CLASS = {
   lg: 'size-[18px]',
-  md: 'size-[16px]',
-  sm: 'size-[14px]',
+  md: 'size-4',
+  sm: 'size-3.5',
 } as const
 
 /** Icon drawn inside each slot. Only the header tile takes the larger glyph. */
@@ -200,10 +200,10 @@ function WorkflowTypeIcon({
   const typeAccent = getWorkflowTypeAccent(type)
 
   return (
-    <ChipTag
+    <Badge
       variant={typeAccent.variant}
       tone={typeAccent.tone}
-      className={cn('size-[16px] shrink-0 justify-center p-0', className)}
+      className={cn('size-4 shrink-0 justify-center p-0', className)}
       data-workflow-type-icon={type}
       {...props}
     >
@@ -213,7 +213,7 @@ function WorkflowTypeIcon({
           iconClassName
         )}
       />
-    </ChipTag>
+    </Badge>
   )
 }
 
@@ -251,7 +251,7 @@ export function WorkflowTypeTag({
 
   if (isIntegration) {
     return (
-      <ChipTag
+      <Badge
         variant='brand'
         brandColor={iconBgColor}
         brandForeground={isLightTileColor(iconBgColor) ? 'dark' : 'light'}
@@ -259,21 +259,21 @@ export function WorkflowTypeTag({
         data-workflow-type-accent={type}
         data-workflow-brand-tag=''
       >
-        <Icon className='size-[14px] shrink-0' />
+        <Icon className='size-3.5 shrink-0' />
         {label}
-      </ChipTag>
+      </Badge>
     )
   }
 
   return (
-    <ChipTag
+    <Badge
       variant={typeAccent.variant}
       tone={typeAccent.tone}
       className={sharedClassName}
       data-workflow-type-accent={type}
     >
-      <Icon className='size-[14px] shrink-0' />
+      <Icon className='size-3.5 shrink-0' />
       {label}
-    </ChipTag>
+    </Badge>
   )
 }

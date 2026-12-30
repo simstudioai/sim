@@ -7,8 +7,7 @@ export default function SettingsError({ error, reset }: ErrorBoundaryProps) {
     <ErrorState
       error={error}
       reset={reset}
-      title='Failed to load settings'
-      description='Something went wrong while loading your settings. Please try again.'
+      title="Couldn't load settings"
       loggerName='SettingsError'
     />
   )

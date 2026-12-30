@@ -1,17 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, DashedDividerLine, FieldDivider, Loader, Tooltip } from '@sim/emcn'
-import {
-  BookOpen,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Lock,
-  Pencil,
-  SquareArrowUpRight,
-  Unlock,
-} from '@sim/emcn/icons'
+import { Button, EmptyLine, FieldDivider, OverflowText, Tooltip } from '@sim/emcn'
+import { BookOpen, Check, Lock, Pencil, Unlock } from '@sim/emcn/icons'
 import {
   buildCanonicalIndex,
   evaluateSubBlockCondition,
@@ -36,9 +27,11 @@ import {
   isStandaloneAdvancedMode,
 } from '@/lib/workflows/subblocks/visibility'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
+import { DisclosureToggle } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/disclosure-toggle'
 import {
   ConnectionBlocks,
+  ConnectionsSection,
   RetrySettings,
   SubBlock,
   SubflowEditor,
@@ -55,14 +48,15 @@ import { LoopTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/component
 import { ParallelTool } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/subflows/parallel/parallel-config'
 import { getSubBlockStableKey } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/workflow-block/utils'
 import { useCurrentWorkflow } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks'
-import { PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/preview'
+import { ChildWorkflowPreview } from '@/app/workspace/[workspaceId]/w/components/preview'
 import { BlockTile } from '@/blocks/block-tile'
 import { getBlock } from '@/blocks/registry'
 import { useFolderMap } from '@/hooks/queries/folders'
 import { isWorkflowEffectivelyLocked } from '@/hooks/queries/utils/folder-tree'
-import { useWorkflowMap, useWorkflowState } from '@/hooks/queries/workflows'
+import { useWorkflowMap } from '@/hooks/queries/workflows'
 import { useCollaborativeWorkflow } from '@/hooks/use-collaborative-workflow'
 import { usePostHog } from '@/hooks/use-posthog'
+import { isConnectionsCollapsed } from '@/stores/constants'
 import { usePanelEditorSearchStore, usePanelEditorStore } from '@/stores/panel'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
@@ -81,6 +75,7 @@ export function Editor() {
   const {
     currentBlockId,
     connectionsHeight,
+    setConnectionsHeight,
     toggleConnectionsCollapsed,
     registerRenameCallback,
     clearCurrentBlock,
@@ -88,6 +83,7 @@ export function Editor() {
     useShallow((state) => ({
       currentBlockId: state.currentBlockId,
       connectionsHeight: state.connectionsHeight,
+      setConnectionsHeight: state.setConnectionsHeight,
       toggleConnectionsCollapsed: state.toggleConnectionsCollapsed,
       registerRenameCallback: state.registerRenameCallback,
       clearCurrentBlock: state.clearCurrentBlock,
@@ -144,6 +140,12 @@ export function Editor() {
     ? isWorkflowBlockAncestorLocked(currentBlockId, blocks)
     : false
   const canEditBlock = userPermissions.canEdit && !workflowLocked && !isLocked
+  const lockedReason = isAncestorLocked ? 'Container is locked' : 'Block is locked'
+  const readOnlyReason = workflowLocked
+    ? 'Workflow is locked'
+    : isLocked
+      ? lockedReason
+      : userPermissions.editPausedReason
 
   const { advancedMode, triggerMode } = useEditorBlockProperties(
     currentBlockId,
@@ -177,7 +179,7 @@ export function Editor() {
 
     return subBlocksForCanonical.some(
       (subBlock) =>
-        subBlock.mode === 'advanced' &&
+        isStandaloneAdvancedMode(subBlock.mode) &&
         (activeSearchTarget.subBlockId === subBlock.id ||
           activeSearchTarget.canonicalSubBlockId === (subBlock.canonicalParamId ?? subBlock.id))
     )
@@ -196,10 +198,11 @@ export function Editor() {
    * still opens expanded.
    */
   const [additionalFieldsExpanded, setAdditionalFieldsExpanded] = useState(advancedMode)
-
-  useEffect(() => {
+  const [disclosureSeed, setDisclosureSeed] = useState({ blockId: currentBlockId, advancedMode })
+  if (disclosureSeed.blockId !== currentBlockId || disclosureSeed.advancedMode !== advancedMode) {
+    setDisclosureSeed({ blockId: currentBlockId, advancedMode })
     setAdditionalFieldsExpanded(advancedMode)
-  }, [advancedMode, currentBlockId])
+  }
 
   const displayAdvancedOptions = canEditBlock
     ? additionalFieldsExpanded || activeSearchTargetNeedsAdvanced
@@ -257,9 +260,11 @@ export function Editor() {
 
   const { incomingConnections, hasIncomingConnections } = useBlockConnections(currentBlockId || '')
 
-  const { handleMouseDown: handleConnectionsResizeMouseDown, isResizing } = useConnectionsResize({
-    subBlocksRef,
-  })
+  const {
+    handlePointerDown: handleConnectionsResizePointerDown,
+    handleStep: handleConnectionsResizeStep,
+    isResizing,
+  } = useConnectionsResize(connectionsHeight, setConnectionsHeight)
 
   const {
     collaborativeSetBlockCanonicalMode,
@@ -408,19 +413,7 @@ export function Editor() {
 
   const childWorkflowId = isWorkflowBlock ? blockSubBlockValues?.workflowId : null
 
-  const { data: childWorkflowState, isLoading: isLoadingChildWorkflow } =
-    useWorkflowState(childWorkflowId)
-
-  /**
-   * Handles opening the child workflow in a new tab.
-   */
-  const handleOpenChildWorkflow = useCallback(() => {
-    if (childWorkflowId && workspaceId) {
-      window.open(`/workspace/${workspaceId}/w/${childWorkflowId}`, '_blank', 'noopener,noreferrer')
-    }
-  }, [childWorkflowId, workspaceId])
-
-  const isConnectionsAtMinHeight = connectionsHeight <= 35
+  const isConnectionsAtMinHeight = isConnectionsCollapsed(connectionsHeight)
 
   if (isNoteBlock) return null
 
@@ -428,7 +421,7 @@ export function Editor() {
     <ActiveSearchTargetProvider value={activeSearchTargetForCurrentBlock}>
       <div className='flex h-full flex-col'>
         {/* Header */}
-        <div className='mx-[-1px] flex shrink-0 items-center justify-between rounded-none border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
+        <div className='-mx-px flex shrink-0 items-center justify-between rounded-none border border-[var(--border)] bg-[var(--surface-4)] px-3 py-1.5'>
           <div className='flex min-w-0 flex-1 items-center gap-2'>
             {currentBlock && (blockConfig || isSubflow) && (
               <BlockTile blockType={currentBlock.type} size='lg' />
@@ -451,8 +444,7 @@ export function Editor() {
               />
             ) : (
               <h2
-                className='min-w-0 flex-1 cursor-pointer [overflow:clip] pr-2 text-sm text-ellipsis whitespace-nowrap text-[var(--text-primary)] select-none [overflow-clip-margin:3px]'
-                title={title}
+                className='min-w-0 flex-1 cursor-pointer pr-2 text-sm text-[var(--text-primary)] select-none'
                 onDoubleClick={handleStartRename}
                 onMouseDown={(e) => {
                   if (e.detail === 2) {
@@ -460,106 +452,68 @@ export function Editor() {
                   }
                 }}
               >
-                {blockNameSearchHighlight
-                  ? formatDisplayText(title, { workflowSearchHighlight: blockNameSearchHighlight })
-                  : title}
+                <OverflowText label={title}>
+                  {blockNameSearchHighlight
+                    ? formatDisplayText(title, {
+                        workflowSearchHighlight: blockNameSearchHighlight,
+                      })
+                    : title}
+                </OverflowText>
               </h2>
             )}
           </div>
-          <div className='flex shrink-0 items-center gap-2'>
-            {/* Locked indicator - clickable to unlock if user has admin permissions, block is locked directly, and not locked by an ancestor */}
-            {isLocked && currentBlock && (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  {userPermissions.canAdmin && currentBlock.locked && !isAncestorLocked ? (
-                    <Button
-                      variant='ghost'
-                      className='p-0'
-                      onClick={() => collaborativeBatchToggleLocked([currentBlockId!])}
-                      aria-label='Unlock block'
-                    >
-                      <Unlock className='size-[14px] text-[var(--text-secondary)]' />
-                    </Button>
-                  ) : (
+          <div className='flex shrink-0 items-center gap-0.5'>
+            {isLocked &&
+              currentBlock &&
+              (userPermissions.hasAdminRole && currentBlock.locked && !isAncestorLocked ? (
+                <Button
+                  variant='quiet'
+                  size='icon-sm'
+                  onClick={() => collaborativeBatchToggleLocked([currentBlock.id])}
+                  disabled={Boolean(userPermissions.editPausedReason)}
+                  disabledReason={userPermissions.editPausedReason}
+                  aria-label='Unlock block'
+                >
+                  <Unlock className='size-3.5 text-[var(--text-muted)]' />
+                </Button>
+              ) : (
+                <Tooltip.Root>
+                  <Tooltip.Trigger asChild>
                     <div className='flex items-center justify-center'>
-                      <Lock className='size-[14px] text-[var(--text-secondary)]' />
+                      <Lock className='size-3.5 text-[var(--text-muted)]' />
                     </div>
-                  )}
-                </Tooltip.Trigger>
-                <Tooltip.Content side='top'>
-                  <p>
-                    {isAncestorLocked
-                      ? 'Container is locked'
-                      : userPermissions.canAdmin && currentBlock.locked
-                        ? 'Unlock block'
-                        : 'Block is locked'}
-                  </p>
-                </Tooltip.Content>
-              </Tooltip.Root>
-            )}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>
+                    <p>{lockedReason}</p>
+                  </Tooltip.Content>
+                </Tooltip.Root>
+              ))}
             {/* Rename button */}
-            {currentBlock && (
-              <Tooltip.Root>
-                <Tooltip.Trigger asChild>
-                  <Button
-                    variant='ghost'
-                    className='p-0'
-                    onClick={isRenaming ? handleSaveRename : handleStartRename}
-                    disabled={!canEditBlock}
-                    aria-label={isRenaming ? 'Save name' : 'Rename block'}
-                  >
-                    {isRenaming ? (
-                      <Check className='size-[14px]' />
-                    ) : (
-                      <Pencil className='size-[14px]' />
-                    )}
-                  </Button>
-                </Tooltip.Trigger>
-                <Tooltip.Content side='top'>
-                  <p>{isRenaming ? 'Save name' : 'Rename block'}</p>
-                </Tooltip.Content>
-              </Tooltip.Root>
+            {currentBlock && userPermissions.hasEditRole && !workflowLocked && (
+              <Button
+                variant='quiet'
+                size='icon-sm'
+                onClick={isRenaming ? handleSaveRename : handleStartRename}
+                disabled={isLocked || !userPermissions.canEdit}
+                disabledReason={isLocked ? lockedReason : userPermissions.editPausedReason}
+                aria-label={isRenaming ? 'Save name' : 'Rename block'}
+              >
+                {isRenaming ? <Check className='size-3.5' /> : <Pencil className='size-3.5' />}
+              </Button>
             )}
-            {/* Focus on block button */}
-            {/* {currentBlock && (
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <Button
-                  variant='ghost'
-                  className='p-0'
-                  onClick={handleFocusOnBlock}
-                  aria-label='Focus on block'
-                >
-                  <Crosshair className='size-[14px]' />
-                </Button>
-              </Tooltip.Trigger>
-              <Tooltip.Content side='top'>
-                <p>Focus on block</p>
-              </Tooltip.Content>
-            </Tooltip.Root>
-          )} */}
-            <Tooltip.Root>
-              <Tooltip.Trigger asChild>
-                <Button
-                  variant='ghost'
-                  className='p-0'
-                  onClick={handleOpenDocs}
-                  aria-label='Open documentation'
-                >
-                  <BookOpen className='size-[14px]' />
-                </Button>
-              </Tooltip.Trigger>
-              <Tooltip.Content side='top'>
-                <p>Open docs</p>
-              </Tooltip.Content>
-            </Tooltip.Root>
+            <Button
+              variant='quiet'
+              size='icon-sm'
+              onClick={handleOpenDocs}
+              aria-label='Open documentation'
+            >
+              <BookOpen className='size-3.5' />
+            </Button>
           </div>
         </div>
 
         {!currentBlockId || !currentBlock ? (
-          <div className='flex flex-1 items-center justify-center text-small text-[var(--text-placeholder)]'>
-            Select a block to edit
-          </div>
+          <EmptyLine className='px-2.5 pt-3'>No block selected</EmptyLine>
         ) : isSubflow ? (
           <SubflowEditor
             currentBlock={currentBlock}
@@ -569,76 +523,25 @@ export function Editor() {
             isResizing={isResizing}
             hasIncomingConnections={hasIncomingConnections}
             incomingConnections={incomingConnections}
-            handleConnectionsResizeMouseDown={handleConnectionsResizeMouseDown}
+            handleConnectionsResizePointerDown={handleConnectionsResizePointerDown}
+            handleConnectionsResizeStep={handleConnectionsResizeStep}
             toggleConnectionsCollapsed={toggleConnectionsCollapsed}
             userCanEdit={canEditBlock}
             isConnectionsAtMinHeight={isConnectionsAtMinHeight}
           />
         ) : (
-          <div className='flex flex-1 flex-col overflow-hidden pt-[0px]'>
+          <div className='flex flex-1 flex-col overflow-hidden'>
             {/* Subblocks Section */}
             <div
               ref={subBlocksRef}
               className='subblocks-section flex flex-1 flex-col overflow-hidden'
             >
               <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2 [overflow-anchor:none]'>
-                {/* Workflow Preview - only for workflow blocks with a selected child workflow */}
                 {isWorkflowBlock && childWorkflowId && (
-                  <>
-                    <div className='subblock-content flex flex-col gap-[9.5px]'>
-                      <div className='pl-0.5 text-small leading-none text-[var(--text-primary)]'>
-                        Workflow preview
-                      </div>
-                      <div className='relative h-[160px] overflow-hidden rounded-sm border border-[var(--border)]'>
-                        {isLoadingChildWorkflow ? (
-                          <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                            <Loader className='size-5 text-[var(--text-tertiary)]' animate />
-                          </div>
-                        ) : childWorkflowState ? (
-                          <>
-                            <div className='size-full [&_*]:cursor-grab! [&_*:active]:cursor-grabbing! [&_.react-flow__handle]:hidden!'>
-                              <PreviewWorkflow
-                                workflowState={childWorkflowState}
-                                height={160}
-                                width='100%'
-                                isPannable={true}
-                                defaultZoom={0.6}
-                                fitPadding={0.15}
-                                cursorStyle='grab'
-                                lightweight
-                              />
-                            </div>
-                            <Tooltip.Root>
-                              <Tooltip.Trigger asChild>
-                                <Button
-                                  aria-label='Open workflow'
-                                  type='button'
-                                  variant='ghost'
-                                  onClick={handleOpenChildWorkflow}
-                                  className='absolute right-[6px] bottom-1.5 z-10 size-[24px] cursor-pointer border border-[var(--border)] bg-[var(--surface-2)] p-0 hover-hover:bg-[var(--surface-4)]'
-                                >
-                                  <SquareArrowUpRight className='size-[12px]' />
-                                </Button>
-                              </Tooltip.Trigger>
-                              <Tooltip.Content side='top'>Open workflow</Tooltip.Content>
-                            </Tooltip.Root>
-                          </>
-                        ) : (
-                          <div className='flex h-full items-center justify-center bg-[var(--surface-3)]'>
-                            <span className='text-small text-[var(--text-tertiary)]'>
-                              Failed to load preview
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <FieldDivider subblockMarker />
-                  </>
+                  <ChildWorkflowPreview workspaceId={workspaceId} workflowId={childWorkflowId} />
                 )}
                 {subBlocks.length === 0 && !isWorkflowBlock ? (
-                  <div className='flex h-full items-center justify-center text-center text-small text-[var(--text-placeholder)]'>
-                    This block has no settings
-                  </div>
+                  <EmptyLine className='pl-0.5'>This block has no settings</EmptyLine>
                 ) : (
                   <div className='flex flex-col'>
                     {regularSubBlocks.map((subBlock, index) => {
@@ -673,7 +576,7 @@ export function Editor() {
                             isPreview={false}
                             subBlockValues={subBlockState}
                             disabled={!canEditBlock}
-                            allowExpandInPreview={false}
+                            disabledReason={readOnlyReason}
                             canonicalToggle={
                               isCanonicalSwap && canonicalMode && canonicalId
                                 ? {
@@ -736,7 +639,7 @@ export function Editor() {
                               subblockMarker
                               className={
                                 regularSubBlocks[index + 1]?.hideDividerBefore
-                                  ? '[&>div]:invisible'
+                                  ? 'pt-2 pb-0'
                                   : undefined
                               }
                             />
@@ -746,30 +649,16 @@ export function Editor() {
                     })}
 
                     {hasAdditionalFields && canEditBlock && (
-                      <div className='flex items-center gap-2.5 px-0.5 pt-3.5 pb-3'>
-                        <DashedDividerLine className='flex-1' />
-                        <button
-                          type='button'
-                          onClick={handleToggleAdditionalFields}
-                          className='flex items-center gap-1.5 text-small whitespace-nowrap text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)]'
-                        >
-                          {displayAdvancedOptions
-                            ? 'Hide additional fields'
-                            : 'Show additional fields'}
-                          <ChevronDown
-                            className={`size-[14px] transition-transform duration-200 ${displayAdvancedOptions ? 'rotate-180' : ''}`}
-                          />
-                        </button>
-                        <DashedDividerLine className='flex-1' />
-                      </div>
+                      <DisclosureToggle
+                        label='Additional fields'
+                        expanded={displayAdvancedOptions}
+                        onToggle={handleToggleAdditionalFields}
+                        className='mx-0.5 mt-3.5 mb-3'
+                      />
                     )}
                     {hasAdditionalFields && !canEditBlock && displayAdvancedOptions && (
-                      <div className='flex items-center gap-2.5 px-0.5 pt-3.5 pb-3'>
-                        <DashedDividerLine className='flex-1' />
-                        <span className='text-small whitespace-nowrap text-[var(--text-secondary)]'>
-                          Additional fields
-                        </span>
-                        <DashedDividerLine className='flex-1' />
+                      <div className='px-0.5 pt-3.5 pb-3 text-control text-[var(--text-muted)]'>
+                        Additional fields
                       </div>
                     )}
 
@@ -788,14 +677,14 @@ export function Editor() {
                             isPreview={false}
                             subBlockValues={subBlockState}
                             disabled={!canEditBlock}
-                            allowExpandInPreview={false}
+                            disabledReason={readOnlyReason}
                           />
                           {(index < advancedOnlySubBlocks.length - 1 || showRetrySettings) && (
                             <FieldDivider
                               subblockMarker
                               className={
                                 advancedOnlySubBlocks[index + 1]?.hideDividerBefore
-                                  ? '[&>div]:invisible'
+                                  ? 'pt-2 pb-0'
                                   : undefined
                               }
                             />
@@ -817,53 +706,17 @@ export function Editor() {
               </div>
             </div>
 
-            {/* Connections Section - Only show when there are connections */}
             {hasIncomingConnections && (
-              <div
-                className={`connections-section flex shrink-0 flex-col overflow-hidden border-[var(--border)] border-t${
-                  !isResizing ? ' transition-[height] duration-100 ease-out' : ''
-                }`}
-                style={{ height: `${connectionsHeight}px` }}
+              <ConnectionsSection
+                height={connectionsHeight}
+                isResizing={isResizing}
+                isAtMinHeight={isConnectionsAtMinHeight}
+                onResizePointerDown={handleConnectionsResizePointerDown}
+                onResizeStep={handleConnectionsResizeStep}
+                onToggleCollapsed={toggleConnectionsCollapsed}
               >
-                {/* Resize Handle */}
-                <div className='relative'>
-                  <div
-                    role='separator'
-                    aria-orientation='horizontal'
-                    className='absolute top-[-4px] right-0 left-0 z-30 h-[8px] cursor-ns-resize'
-                    onMouseDown={handleConnectionsResizeMouseDown}
-                  />
-                </div>
-
-                {/* Connections Header with Chevron */}
-                <div
-                  className='flex shrink-0 cursor-pointer items-center gap-2 px-2.5 pt-[5px] pb-[5px]'
-                  onClick={toggleConnectionsCollapsed}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      toggleConnectionsCollapsed()
-                    }
-                  }}
-                  role='button'
-                  tabIndex={0}
-                  aria-label={
-                    isConnectionsAtMinHeight ? 'Expand connections' : 'Collapse connections'
-                  }
-                >
-                  <ChevronUp
-                    className={`size-[14px] transition-transform${
-                      !isConnectionsAtMinHeight ? ' rotate-180' : ''
-                    }`}
-                  />
-                  <div className='text-small text-[var(--text-primary)]'>Connections</div>
-                </div>
-
-                {/* Connections Content - Always visible */}
-                <div className='flex-1 overflow-x-hidden overflow-y-auto px-1.5 pb-2'>
-                  <ConnectionBlocks connections={incomingConnections} />
-                </div>
-              </div>
+                <ConnectionBlocks connections={incomingConnections} />
+              </ConnectionsSection>
             )}
           </div>
         )}

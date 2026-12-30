@@ -118,12 +118,12 @@ export function GroupedCheckboxList({
         disabled={disabled}
         onClick={() => setOpen(true)}
         className={cn(
-          'flex w-full cursor-pointer justify-between rounded-sm border border-[var(--border-1)] bg-[var(--surface-5)] font-sans text-sm text-[var(--text-primary)] focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-[var(--surface-5)]',
-          'hover-hover:bg-[var(--surface-active)]'
+          'flex w-full cursor-pointer justify-between rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] font-sans text-sm text-[var(--text-primary)] focus-visible:ring-0 focus-visible:ring-offset-0',
+          'hover-hover:tint-hover'
         )}
       >
         <span className='flex flex-1 items-center gap-2 truncate text-[var(--text-muted)]'>
-          <ManageWorkspace className='size-4 shrink-0 opacity-50' />
+          <ManageWorkspace className='size-4 shrink-0 text-[var(--text-icon)]' />
           <span className='truncate'>Configure PII types</span>
         </span>
         <SelectedCountDisplay
@@ -167,9 +167,7 @@ export function GroupedCheckboxList({
             <div className='flex flex-col gap-6'>
               {Object.entries(groupedOptions).map(([groupName, groupOptions]) => (
                 <div key={groupName}>
-                  <h3 className='mb-3 text-xs tracking-wider text-muted-foreground uppercase'>
-                    {groupName}
-                  </h3>
+                  <h3 className='mb-2 text-caption text-[var(--text-muted)]'>{groupName}</h3>
                   <div className='flex flex-col gap-3'>
                     {groupOptions.map((option) => {
                       const optionIndex = options.findIndex(

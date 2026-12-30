@@ -1,17 +1,14 @@
 import type { ReactElement } from 'react'
-import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   calculateGutterWidth,
-  Chip,
   cn,
   Code as CodeEditor,
   CODE_LINE_HEIGHT_PX,
-  Duplicate,
+  CopyButton,
   getCodeEditorProps,
-  highlight,
-  languages,
 } from '@sim/emcn'
-import { Check } from '@sim/emcn/icons'
+import { highlight, languages } from '@sim/emcn/prism'
 import { createLogger } from '@sim/logger'
 import Editor from 'react-simple-code-editor'
 import { CodeLanguage } from '@/lib/execution/languages'
@@ -40,7 +37,6 @@ import {
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
-import type { WandControlHandlers } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/sub-block'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import {
   escapeHtml,
@@ -48,11 +44,7 @@ import {
   restoreCursorAfterInsertion,
   restoreHighlightPlaceholders,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/utils'
-import { WandButton } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-button'
-import { WandPromptBar } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/wand-prompt-bar/wand-prompt-bar'
 import { useAccessibleReferencePrefixes } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-accessible-reference-prefixes'
-import { useWand } from '@/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-wand'
-import type { GenerationType } from '@/blocks/types'
 import { normalizeName } from '@/executor/constants'
 import { createEnvVarPattern, createReferencePattern } from '@/executor/utils/reference-validation'
 import { useTagSelection } from '@/hooks/kb/use-tag-selection'
@@ -61,65 +53,6 @@ import { useCodeUndoRedo } from '@/hooks/use-code-undo-redo'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 
 const logger = createLogger('Code')
-
-/**
- * Default AI prompt for Python code generation.
- */
-const PYTHON_AI_PROMPT = `You are an expert Python programmer.
-Generate ONLY raw Python source based on the user's request.
-The source runs as a module with __name__ set to '__main__'.
-- 'params' (object): Contains input parameters derived from the JSON schema. Access these directly using the parameter name wrapped in angle brackets, e.g., '<paramName>'. Do NOT use 'params.paramName'.
-- 'environmentVariables' (object): Contains environment variables. Reference these using the double curly brace syntax: '{{ENV_VAR_NAME}}'. Do NOT use os.environ or env.
-
-Current code context: {context}
-
-IMPORTANT FORMATTING RULES:
-1. Reference Environment Variables: Use the exact syntax {{VARIABLE_NAME}}. When the placeholder is the complete expression, prefer the unquoted form (for example, 'api_key = {{API_KEY}}'). Quoted and embedded string forms are also supported. Sim binds the resolved value separately from the source at execution time, preserving its exact string contents.
-2. Reference Input Parameters/Workflow Variables: Use the exact syntax <variable_name>. Do NOT wrap it in quotes.
-3. Module Source: You may define functions and classes and use an if __name__ == '__main__' guard. Assign the final structured value to __sim_result__. A top-level return is supported only for backward-compatible legacy snippets.
-4. Imports: The Python standard library is always available. Third-party packages are available ONLY when the block has a sandbox selected — the sandbox's package list is appended below when one is. Never import a package that is not on that list.
-5. No Markdown: Do NOT include backticks, code fences, or any markdown.
-6. Clarity: Write clean, readable Python code.
-7. No Explanations: Output the raw Python code only — no prose before or after it.
-
-Example Scenario:
-User Prompt: "Fetch user data from an API. Use the User ID passed in as 'userId' and an API Key stored as the 'SERVICE_API_KEY' environment variable."
-
-Generated Code:
-import json
-import urllib.error
-import urllib.request
-
-user_id = <userId>  # Correct: accessing an input parameter without quotes
-api_key = {{SERVICE_API_KEY}}  # Correct: accessing an environment variable without quotes
-url = f"https://api.example.com/users/{user_id}"
-
-request = urllib.request.Request(url, headers={"Authorization": f"Bearer {api_key}"})
-
-try:
-    with urllib.request.urlopen(request) as response:
-        # Assign the fetched data, which becomes the block's output
-        __sim_result__ = json.loads(response.read().decode())
-except urllib.error.HTTPError as error:
-    # Raising marks the block execution as failed
-    raise Exception(f"API request failed with status {error.code}: {error.read().decode()}")`
-
-const SHELL_AI_PROMPT = `You are an expert Bash programmer.
-Generate ONLY the raw Bash script based on the user's request.
-- Input parameters and workflow values use angle-bracket references such as <paramName>.
-- Environment variables use double curly braces such as {{ENV_VAR_NAME}}.
-
-Current code context: {context}
-
-IMPORTANT FORMATTING RULES:
-1. Reference environment variables with the exact {{VARIABLE_NAME}} syntax. For a complete argument, prefer the unquoted placeholder; quoted and embedded forms are also supported. Sim supplies the exact value through a runtime environment binding instead of inserting it into the script source.
-2. Reference input parameters and workflow variables with the exact <variable_name> syntax.
-3. Return only executable shell commands. Do not include markdown or code fences.
-4. Use set -euo pipefail when it is safe for the requested script.
-5. Only use commands available in the default image or the selected sandbox's CLI tools.
-6. To return a typed result, print exactly one line prefixed with __SIM_RESULT__= followed by JSON. Keep ordinary command output in stdout.
-7. A placeholder inside a quoted heredoc such as <<'EOF' is supported without enabling unrelated $VAR, backtick, or command substitutions in that heredoc.
-8. Write clean, readable Bash.`
 
 /**
  * Line height constant for consistent rendering.
@@ -232,7 +165,6 @@ interface CodeProps {
   /** Whether to conceal the value except while the editor is focused */
   password?: boolean
   language?: 'javascript' | 'json' | 'python' | 'shell'
-  generationType?: GenerationType
   value?: string
   isPreview?: boolean
   previewValue?: string | null
@@ -243,26 +175,14 @@ interface CodeProps {
   defaultValue?: string | number | boolean | Record<string, unknown> | Array<unknown>
   showCopyButton?: boolean
   onValidationChange?: (isValid: boolean) => void
-  wandConfig: {
-    enabled: boolean
-    prompt: string
-    generationType?: GenerationType
-    placeholder?: string
-    maintainHistory?: boolean
-  }
-  /** Ref to expose wand control handlers to parent */
-  wandControlRef?: React.MutableRefObject<WandControlHandlers | null>
-  /** Whether to hide the internal wand button (controlled by parent) */
-  hideInternalWand?: boolean
 }
 
 export const Code = memo(function Code({
   blockId,
   subBlockId,
-  placeholder = 'Write JavaScript...',
+  placeholder = 'Write JavaScript…',
   password = false,
   language = 'javascript',
-  generationType = 'javascript-function-body',
   value: propValue,
   isPreview = false,
   previewValue,
@@ -271,14 +191,10 @@ export const Code = memo(function Code({
   defaultValue,
   showCopyButton = false,
   onValidationChange,
-  wandConfig,
-  wandControlRef,
-  hideInternalWand = false,
 }: CodeProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const { workspaceId } = useWorkflowScope()
 
-  const [code, setCode] = useState<string>('')
   const [showTags, setShowTags] = useState(false)
   const [showEnvVars, setShowEnvVars] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
@@ -286,13 +202,27 @@ export const Code = memo(function Code({
   const [activeSourceBlockId, setActiveSourceBlockId] = useState<string | null>(null)
   const [visualLineHeights, setVisualLineHeights] = useState<number[]>([])
   const [activeLineNumber, setActiveLineNumber] = useState(1)
-  const [copied, setCopied] = useState(false)
   const [isFocused, setIsFocused] = useState(false)
 
+  const [storeValue, setStoreValue] = useSubBlockValue(blockId, subBlockId)
+
+  const getDefaultValueString = () => {
+    if (defaultValue === undefined || defaultValue === null) return ''
+    if (typeof defaultValue === 'string') return defaultValue
+    return JSON.stringify(defaultValue, null, 2)
+  }
+
+  const value = isPreview
+    ? previewValue
+    : propValue !== undefined
+      ? propValue
+      : readOnly && defaultValue !== undefined
+        ? getDefaultValueString()
+        : storeValue
+
+  const code = value?.toString() ?? ''
+
   const editorRef = useRef<HTMLDivElement>(null)
-  const handleStreamStartRef = useRef<() => void>(() => {})
-  const handleGeneratedContentRef = useRef<(generatedCode: string) => void>(() => {})
-  const handleStreamChunkRef = useRef<(chunk: string) => void>(() => {})
   const codeRef = useRef(code)
   codeRef.current = code
 
@@ -334,104 +264,23 @@ export const Code = memo(function Code({
     return calculateGutterWidth(lineCount)
   }, [code])
 
-  const aiPromptPlaceholder = useMemo(() => {
-    switch (generationType) {
-      case 'json-schema':
-        return 'Describe the JSON schema to generate...'
-      case 'json-object':
-      case 'table-schema':
-        return 'Describe the JSON object to generate...'
-      default:
-        return 'Describe the JavaScript code to generate...'
-    }
-  }, [generationType])
-
   const dynamicPlaceholder = useMemo(() => {
     if (languageValue === CodeLanguage.Python) {
-      return 'Write Python...'
+      return 'Write Python…'
     }
     if (languageValue === CodeLanguage.Shell) {
-      return 'Write shell commands...'
+      return 'Write shell commands…'
     }
     return placeholder
   }, [languageValue, placeholder])
 
-  const dynamicWandConfig = useMemo(() => {
-    if (languageValue === CodeLanguage.Python) {
-      return {
-        ...wandConfig,
-        prompt: PYTHON_AI_PROMPT,
-        placeholder: 'Describe the Python script you want to create...',
-      }
-    }
-    if (languageValue === CodeLanguage.Shell) {
-      return {
-        ...wandConfig,
-        prompt: SHELL_AI_PROMPT,
-        placeholder: 'Describe the shell commands you want to run...',
-      }
-    }
-    return wandConfig
-  }, [wandConfig, languageValue])
-
-  const [tableIdValue] = useSubBlockValue<string>(blockId, 'tableId')
-  const [sandboxIdValue] = useSubBlockValue<string>(blockId, 'sandboxId')
-
-  const wandHook = useWand({
-    workspaceId,
-    wandConfig: dynamicWandConfig || { enabled: false, prompt: '' },
-    currentValue: code,
-    contextParams: {
-      tableId: typeof tableIdValue === 'string' ? tableIdValue : null,
-      sandboxId: typeof sandboxIdValue === 'string' ? sandboxIdValue : null,
-    },
-    // Keyed off the same value that swaps the prompt below, so history from the
-    // previous language cannot steer the next generation back to it.
-    historyResetKey: typeof languageValue === 'string' ? languageValue : undefined,
-    onStreamStart: () => handleStreamStartRef.current?.(),
-    onStreamChunk: (chunk: string) => handleStreamChunkRef.current?.(chunk),
-    onGeneratedContent: (content: string) => handleGeneratedContentRef.current?.(content),
-  })
-
-  const isAiLoading = wandHook?.isLoading || false
-  const isAiStreaming = wandHook?.isStreaming || false
-  const generateCodeStream = wandHook?.generateStream || (() => {})
-  const isPromptVisible = wandHook?.isPromptVisible || false
-  const showPromptInline = wandHook?.showPromptInline || (() => {})
-  const hidePromptInline = wandHook?.hidePromptInline || (() => {})
-  const promptInputValue = wandHook?.promptInputValue || ''
-  const updatePromptValue = wandHook?.updatePromptValue || (() => {})
-  const cancelGeneration = wandHook?.cancelGeneration || (() => {})
-
-  const { recordChange, recordReplace, flushPending, startSession, undo, redo } = useCodeUndoRedo({
+  const { recordChange, flushPending, startSession, undo, redo } = useCodeUndoRedo({
     blockId,
     subBlockId,
     value: code,
     enabled: isFunctionCode,
     isReadOnly: readOnly || disabled || isPreview,
-    isStreaming: isAiStreaming,
   })
-
-  const [storeValue, setStoreValue] = useSubBlockValue(blockId, subBlockId, false, {
-    isStreaming: isAiStreaming,
-    onStreamingEnd: () => {
-      logger.debug('AI streaming ended, value persisted', { blockId, subBlockId })
-    },
-  })
-
-  const getDefaultValueString = () => {
-    if (defaultValue === undefined || defaultValue === null) return ''
-    if (typeof defaultValue === 'string') return defaultValue
-    return JSON.stringify(defaultValue, null, 2)
-  }
-
-  const value = isPreview
-    ? previewValue
-    : propValue !== undefined
-      ? propValue
-      : readOnly && defaultValue !== undefined
-        ? getDefaultValueString()
-        : storeValue
 
   useEffect(() => {
     if (!onValidationChange) return
@@ -449,24 +298,6 @@ export const Code = memo(function Code({
 
     return () => clearTimeout(timeoutId)
   }, [isValidJson, onValidationChange, shouldValidateJson])
-
-  useEffect(() => {
-    handleStreamStartRef.current = () => {
-      setCode('')
-    }
-
-    handleStreamChunkRef.current = (chunk: string) => {
-      setCode((prev: string) => prev + chunk)
-    }
-
-    handleGeneratedContentRef.current = (generatedCode: string) => {
-      setCode(generatedCode)
-      if (!isPreview && !disabled) {
-        setStoreValue(generatedCode)
-        recordReplace(generatedCode)
-      }
-    }
-  }, [disabled, isPreview, recordReplace, setStoreValue])
 
   useEffect(() => {
     if (!editorRef.current) return
@@ -495,14 +326,6 @@ export const Code = memo(function Code({
       observer.disconnect()
     }
   }, [readOnly])
-
-  useEffect(() => {
-    if (isAiStreaming) return
-    const valueString = value?.toString() ?? ''
-    if (valueString !== code) {
-      setCode(valueString)
-    }
-  }, [value, code, isAiStreaming])
 
   useEffect(() => {
     const textarea = editorRef.current?.querySelector('textarea')
@@ -606,8 +429,6 @@ export const Code = memo(function Code({
       const textarea = editorRef.current?.querySelector('textarea')
       const dropPosition = textarea?.selectionStart ?? code.length
       const newValue = `${code.slice(0, dropPosition)}<${code.slice(dropPosition)}`
-
-      setCode(newValue)
       setStoreValue(newValue)
       recordChange(newValue)
       const newCursorPosition = dropPosition + 1
@@ -639,7 +460,6 @@ export const Code = memo(function Code({
     const textarea = editorRef.current?.querySelector('textarea') as HTMLTextAreaElement | null
 
     if (!isPreview && !readOnly) {
-      setCode(newValue)
       emitTagSelection(newValue)
       recordChange(newValue)
       restoreCursorAfterInsertion(textarea, newCursorPosition)
@@ -659,7 +479,6 @@ export const Code = memo(function Code({
     const textarea = editorRef.current?.querySelector('textarea') as HTMLTextAreaElement | null
 
     if (!isPreview && !readOnly) {
-      setCode(newValue)
       emitTagSelection(newValue)
       recordChange(newValue)
       restoreCursorAfterInsertion(textarea, newCursorPosition)
@@ -667,18 +486,6 @@ export const Code = memo(function Code({
       setTimeout(() => textarea?.focus(), 0)
     }
     setShowEnvVars(false)
-  }
-
-  /**
-   * Handles copying the code to the clipboard.
-   */
-  const handleCopy = () => {
-    const textToCopy = code
-    if (textToCopy) {
-      navigator.clipboard.writeText(textToCopy)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    }
   }
 
   /**
@@ -720,18 +527,6 @@ export const Code = memo(function Code({
     [accessiblePrefixes]
   )
 
-  useImperativeHandle(
-    wandControlRef,
-    () => ({
-      onWandTrigger: (prompt: string) => {
-        generateCodeStream({ prompt })
-      },
-      isWandActive: isPromptVisible,
-      isWandStreaming: isAiStreaming,
-    }),
-    [generateCodeStream, isPromptVisible, isAiStreaming]
-  )
-
   const shouldHighlightEnvVar = useMemo(
     () => createShouldHighlightEnvVar(availableEnvVars),
     [availableEnvVars]
@@ -757,8 +552,7 @@ export const Code = memo(function Code({
 
   const handleValueChange = useCallback(
     (newCode: string) => {
-      if (!isAiStreaming && !isPreview && !disabled && !readOnly) {
-        setCode(newCode)
+      if (!isPreview && !disabled && !readOnly) {
         setStoreValue(newCode)
         recordChange(newCode)
 
@@ -779,7 +573,7 @@ export const Code = memo(function Code({
         }
       }
     },
-    [isAiStreaming, isPreview, disabled, readOnly, recordChange, setStoreValue]
+    [isPreview, disabled, readOnly, recordChange, setStoreValue]
   )
 
   const handleKeyDown = useCallback(
@@ -787,10 +581,6 @@ export const Code = memo(function Code({
       if (e.key === 'Escape') {
         setShowTags(false)
         setShowEnvVars(false)
-      }
-      if (isAiStreaming) {
-        e.preventDefault()
-        return
       }
       if (!isFunctionCode) return
       const isUndo = (e.key === 'z' || e.key === 'Z') && (e.metaKey || e.ctrlKey) && !e.shiftKey
@@ -809,7 +599,7 @@ export const Code = memo(function Code({
         redo()
       }
     },
-    [isAiStreaming, isFunctionCode, redo, undo]
+    [isFunctionCode, redo, undo]
   )
 
   const handleEditorFocus = useCallback(() => {
@@ -840,7 +630,7 @@ export const Code = memo(function Code({
         <div
           key={`${lineNumber}-0`}
           className={cn(
-            'text-right text-xs leading-[21px] tabular-nums',
+            'text-right text-xs leading-5.25 tabular-nums',
             isActive
               ? 'text-[var(--text-primary)] dark:text-[var(--code-foreground)]'
               : 'text-[var(--text-muted)] dark:text-[var(--code-line-number)]'
@@ -853,7 +643,7 @@ export const Code = memo(function Code({
         numbers.push(
           <div
             key={`${lineNumber}-${i}`}
-            className={cn('invisible text-right text-xs leading-[21px] tabular-nums')}
+            className={cn('invisible text-right text-xs leading-5.25 tabular-nums')}
           >
             {lineNumber}
           </div>
@@ -867,7 +657,7 @@ export const Code = memo(function Code({
         <div
           key={'1-0'}
           className={cn(
-            'text-right text-xs leading-[21px] tabular-nums',
+            'text-right text-xs leading-5.25 tabular-nums',
             'text-[var(--text-muted)] dark:text-[var(--code-line-number)]'
           )}
         >
@@ -881,42 +671,8 @@ export const Code = memo(function Code({
 
   return (
     <>
-      {showCopyButton && code && (
-        <Chip
-          onClick={handleCopy}
-          disabled={!code}
-          leftIcon={copied ? Check : Duplicate}
-          aria-label='Copy code'
-        />
-      )}
-      {!hideInternalWand && (
-        <WandPromptBar
-          isVisible={isPromptVisible}
-          isLoading={isAiLoading}
-          isStreaming={isAiStreaming}
-          promptValue={promptInputValue}
-          onSubmit={(prompt: string) => generateCodeStream({ prompt })}
-          onCancel={isAiStreaming ? cancelGeneration : hidePromptInline}
-          onChange={updatePromptValue}
-          placeholder={dynamicWandConfig?.placeholder || aiPromptPlaceholder}
-        />
-      )}
-
+      {showCopyButton && code && <CopyButton value={code} label='Copy code' />}
       <CodeEditor.Container onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}>
-        <div className='absolute top-2 right-3 z-10 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100'>
-          {wandConfig?.enabled &&
-            !isAiStreaming &&
-            !isPreview &&
-            !readOnly &&
-            !hideInternalWand && (
-              <WandButton
-                onClick={isPromptVisible ? hidePromptInline : showPromptInline}
-                disabled={isAiLoading || isAiStreaming}
-                aria-label='Generate code with AI'
-              />
-            )}
-        </div>
-
         <CodeEditor.Gutter width={gutterWidthPx}>{renderLineNumbers()}</CodeEditor.Gutter>
 
         <CodeEditor.Content paddingLeft={`${gutterWidthPx}px`} editorRef={editorRef}>
@@ -931,10 +687,10 @@ export const Code = memo(function Code({
             onFocus={handleEditorFocus}
             onBlur={handleEditorBlur}
             highlight={shouldMask ? highlightMaskedCode : highlightCode}
-            {...getCodeEditorProps({ isStreaming: isAiStreaming, isPreview, disabled })}
+            {...getCodeEditorProps({ isPreview, disabled })}
           />
 
-          {showEnvVars && !isAiStreaming && !readOnly && (
+          {showEnvVars && !readOnly && (
             <EnvVarDropdown
               visible={showEnvVars}
               onSelect={handleEnvVarSelect}
@@ -952,7 +708,7 @@ export const Code = memo(function Code({
             />
           )}
 
-          {showTags && !isAiStreaming && !readOnly && (
+          {showTags && !readOnly && (
             <TagDropdown
               visible={showTags}
               onSelect={handleTagSelect}

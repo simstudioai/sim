@@ -241,8 +241,7 @@ async function authorizeReader(attempt: GitHubSetupAttempt) {
     },
     binding.credentialGroupOptionId
   )
-  if (!context)
-    throw new OrchestrationError('forbidden', 'This account connection is no longer available.')
+  if (!context) throw new OrchestrationError('forbidden', 'This account connection is unavailable')
   const connected = await db
     .select({ id: credential.id })
     .from(credential)
@@ -403,7 +402,7 @@ export const continueGitHubSearchSetup = defineAuthorizedKnowledgeUseCase({
     try {
       const result = await discoverInstallations(principal, attempt)
       if (!result)
-        throw new OrchestrationError('forbidden', 'Your GitHub connection is no longer available.')
+        throw new OrchestrationError('forbidden', 'This GitHub connection is unavailable')
       return result
     } catch (error) {
       return failAttempt(attempt, error)

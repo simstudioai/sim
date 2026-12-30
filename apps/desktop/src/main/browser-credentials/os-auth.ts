@@ -138,7 +138,7 @@ async function promptForSecret(reason: string, action: string): Promise<boolean>
       buttons: ['Cancel', action],
       defaultId: 0,
       cancelId: 0,
-      message: `${action}?`,
+      message: action,
       detail: `Sim is about to ${reason}. Make sure nobody can see your screen.`,
       noLink: true,
     }

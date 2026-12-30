@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChipTag, Combobox, type ComboboxOption } from '@sim/emcn'
+import { Badge, Combobox, type ComboboxOption } from '@sim/emcn'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import {
@@ -21,9 +21,9 @@ import { getBlock } from '@/blocks/registry'
 import type { SubBlockConfig } from '@/blocks/types'
 import { ResponseBlockHandler } from '@/executor/handlers/response/handler'
 import { useWorkspaceOrganizationAccounts } from '@/hooks/queries/organization-accounts'
-import { useDebounce } from '@/hooks/use-debounce'
 import { useOperationAccess } from '@/hooks/use-operation-access'
 import { useReactiveConditions } from '@/hooks/use-reactive-conditions'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
@@ -90,8 +90,6 @@ interface DropdownProps {
   dependsOn?: SubBlockConfig['dependsOn']
   /** Enable search input in dropdown */
   searchable?: boolean
-  /** Render option labels verbatim instead of lowercasing them */
-  preserveLabelCase?: boolean
 }
 
 /**
@@ -112,13 +110,12 @@ export const Dropdown = memo(function Dropdown({
   isPreview = false,
   previewValue,
   disabled,
-  placeholder = 'Select an option...',
+  placeholder = 'Select option',
   multiSelect = false,
   selectorKey,
   selectorExcludeSelf,
   dependsOn,
   searchable = false,
-  preserveLabelCase = false,
 }: DropdownProps) {
   const activeSearchTarget = useActiveSearchTarget()
   const { getDeniedOperations, resolveDefaultOperation, isPermissionLoading } = useOperationAccess()
@@ -195,8 +192,7 @@ export const Dropdown = memo(function Dropdown({
   )
 
   const [selectorSearch, setSelectorSearch] = useState('')
-  const debouncedSelectorSearch = useDebounce(selectorSearch.trim(), SEARCH_DEBOUNCE_MS)
-  const activeSelectorSearch = selectorSearch.trim() === '' ? '' : debouncedSelectorSearch
+  const activeSelectorSearch = useSearchFilterValue(selectorSearch.trim(), SEARCH_DEBOUNCE_MS)
 
   const {
     fetchedOptions,
@@ -301,13 +297,12 @@ export const Dropdown = memo(function Dropdown({
   }, [subBlockId, blockConfig, allOptions, getDeniedOperations])
 
   const comboboxOptions = useMemo((): ComboboxOption[] => {
-    const toLabel = (raw: string) => (preserveLabelCase ? raw : raw.toLowerCase())
     return allOptions.map((opt) => {
       if (typeof opt === 'string') {
-        return { label: toLabel(opt), value: opt, hidden: deniedOperationIds.has(opt) }
+        return { label: opt, value: opt, hidden: deniedOperationIds.has(opt) }
       }
       return {
-        label: toLabel(opt.label),
+        label: opt.label,
         value: opt.id,
         icon: 'icon' in opt ? opt.icon : undefined,
         hidden:
@@ -317,13 +312,7 @@ export const Dropdown = memo(function Dropdown({
           (hideOrganizationOperations && ORGANIZATION_OPERATIONS.includes(opt.id)),
       }
     })
-  }, [
-    allOptions,
-    deniedOperationIds,
-    preserveLabelCase,
-    hideOrganizationOperations,
-    hiddenCredentialOptions,
-  ])
+  }, [allOptions, deniedOperationIds, hideOrganizationOperations, hiddenCredentialOptions])
 
   const optionMap = useMemo(() => {
     return new Map(comboboxOptions.map((opt) => [opt.value, opt.label]))
@@ -479,8 +468,7 @@ export const Dropdown = memo(function Dropdown({
     return (
       <div className='flex items-center gap-1 overflow-hidden whitespace-nowrap'>
         {visibleValues.map((selectedValue: string, index) => {
-          const rawLabel = optionMap.get(selectedValue) || selectedValue
-          const label = preserveLabelCase ? rawLabel : rawLabel.toLowerCase()
+          const label = optionMap.get(selectedValue) || selectedValue
           const workflowSearchHighlight = getWorkflowSearchLabelHighlight({
             activeSearchTarget,
             blockId,
@@ -489,29 +477,21 @@ export const Dropdown = memo(function Dropdown({
             label,
           })
           return (
-            <ChipTag key={selectedValue} variant='field' className='min-w-0 shrink'>
+            <Badge key={selectedValue} variant='field' className='min-w-0 shrink'>
               <span className='truncate'>
                 {formatDisplayText(label, { workflowSearchHighlight })}
               </span>
-            </ChipTag>
+            </Badge>
           )
         })}
         {overflowCount > 0 && (
-          <ChipTag variant='field' className='shrink-0'>
+          <Badge variant='field' className='shrink-0'>
             +{overflowCount}
-          </ChipTag>
+          </Badge>
         )}
       </div>
     )
-  }, [
-    activeSearchTarget,
-    blockId,
-    multiSelect,
-    multiValues,
-    optionMap,
-    preserveLabelCase,
-    subBlockId,
-  ])
+  }, [activeSearchTarget, blockId, multiSelect, multiValues, optionMap, subBlockId])
 
   const singleSelectOverlay = useMemo(() => {
     if (multiSelect || !singleValue) return undefined
@@ -559,7 +539,7 @@ export const Dropdown = memo(function Dropdown({
       error={fetchError}
       searchable={isSearchable}
       onSearchChange={setSelectorSearch}
-      searchPlaceholder='Search...'
+      searchPlaceholder='Search…'
     />
   )
 })

@@ -3,32 +3,33 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DesktopMeetingRecording } from '@sim/desktop-bridge'
 import {
-  ChipLink,
-  ChipSwitch,
+  Chip,
+  ChipTabs,
   cn,
+  RowActionsMenu,
   scrollFadeAttributes,
   scrollFadeClass,
-  toast,
   useScrollEdges,
 } from '@sim/emcn'
 import {
+  ArrowUpRight,
   Calendar,
   FileText,
   MessageSquareText,
   Mic,
-  Pencil,
+  PlayOutline,
   RefreshCw,
-  Send,
-  Trash,
 } from '@sim/emcn/icons'
+import { formatDay } from '@sim/utils/formatting'
 import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
-import { EmptyState } from '@/components/empty-state/empty-state'
+import { DetailsHeader } from '@/components/details-header/details-header'
+import { QueryLoadError } from '@/components/resource-states'
+import { toastError } from '@/lib/api/client/error-toast'
+import { readableData } from '@/lib/api/client/errors'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { MEETING_CALL_SURFACE_NAMES, MEETING_IMPORT_SOURCE_NAMES } from '@/lib/meetings/constants'
-import { organizationRoutes } from '@/lib/navigation/paths'
-import { PAGE_COLUMN_CLASS } from '@/app/o/[organizationId]/components/organization-page'
 import { AskPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/ask-panel'
 import { LinkEventModal } from '@/app/o/[organizationId]/meetings/[meetingId]/link-event-modal'
 import MeetingLoading from '@/app/o/[organizationId]/meetings/[meetingId]/loading'
@@ -38,20 +39,27 @@ import {
   MeetingSummary,
   useSummarizeAgain,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-summary'
+import { MeetingUnavailable } from '@/app/o/[organizationId]/meetings/[meetingId]/meeting-unavailable'
 import {
   MEETING_TABS,
   meetingParsers,
 } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
+import { useMeetingsHref } from '@/app/o/[organizationId]/meetings/[meetingId]/use-meetings-href'
 import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-meeting-modal'
-import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
+import { formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
 import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/share-meeting-modal'
 import { resumeAction } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { useRecording } from '@/app/o/[organizationId]/meetings/use-recording'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
-import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
+import { InlineRenameInput } from '@/app/workspace/[workspaceId]/components/inline-rename-input'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import {
+  deleteAction,
+  renameAction,
+  shareAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import {
   hasSpeech,
   isRecording,
@@ -77,7 +85,7 @@ function describeMeeting({
 }: Meeting): string {
   return [
     !isOwner && owner.name,
-    formatMeetingDate(startedAt),
+    formatDay(startedAt),
     !isRecording(status) && formatMeetingLength(startedAt, endedAt),
     importSource && `Imported from ${MEETING_IMPORT_SOURCE_NAMES[importSource]}`,
     callNotice && `Notice posted in ${MEETING_CALL_SURFACE_NAMES[callNotice.postedIn]} chat`,
@@ -101,12 +109,18 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
   const [sharing, setSharing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [linkingEvent, setLinkingEvent] = useState(false)
-  const rename = useRenameMeeting(organizationId, meeting.id)
+  const renameOnClose = useRef(false)
+  const rename = useRenameMeeting(organizationId)
   const regenerate = useSummarizeAgain(organizationId, meeting)
   const { editingId, editValue, isSaving, setEditValue, startRename, submitRename, cancelRename } =
     useInlineRename({
       onSave: (_id, title) =>
-        rename.mutateAsync(title, { onError: (error) => toast.error(error.message) }),
+        rename.mutateAsync(
+          { meetingId: meeting.id, title },
+          {
+            onError: (error) => toastError("Couldn't rename meeting", error),
+          }
+        ),
     })
 
   // Decided once, so that clearing the notes while writing them does not leave them.
@@ -151,120 +165,132 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
     meeting.importSource === null &&
     !isBeingRecorded
 
+  const meetingsHref = useMeetingsHref(organizationId)
+  const toggleTranscript = transcriptOpen
+    ? closeTranscript
+    : () => void setPanel({ panel: 'transcript', line: null })
+  // With the transcript open over Ask, pressing Ask returns to it rather than closing it.
+  const toggleAsk =
+    askOpen && !transcriptOpen ? closeAsk : () => void setPanel({ panel: 'ask', line: null })
+  const hasViews = !meeting.transcriptUnavailable || canAsk
+  // The Transcript and Ask toggles end the tabs line; with no tabs, they end the subject row.
+  const panelToggles = hasViews ? (
+    <div className='flex shrink-0 items-center gap-1'>
+      {!meeting.transcriptUnavailable && (
+        <Chip
+          leftIcon={FileText}
+          active={transcriptOpen}
+          aria-pressed={transcriptOpen}
+          onClick={toggleTranscript}
+        >
+          Transcript
+        </Chip>
+      )}
+      {canAsk && (
+        <Chip
+          leftIcon={MessageSquareText}
+          active={askOpen}
+          aria-pressed={askOpen}
+          onClick={toggleAsk}
+        >
+          Ask
+        </Chip>
+      )}
+    </div>
+  ) : undefined
+
   return (
     <Resource>
-      <Resource.Header
-        icon={Mic}
-        breadcrumbs={[
-          {
-            label: 'Meetings',
-            onClick: () => router.push(organizationRoutes(organizationId).meetings),
-          },
-          meeting.isOwner
-            ? {
-                label: meeting.title,
-                editing: {
-                  isEditing: editingId !== null,
-                  value: editValue,
-                  onChange: setEditValue,
-                  onSubmit: submitRename,
-                  onCancel: cancelRename,
-                  disabled: isSaving,
-                },
-                dropdownItems: [
-                  {
-                    label: 'Rename',
-                    icon: Pencil,
-                    onClick: () => startRename(meeting.id, meeting.title),
-                  },
-                  ...(canLinkEvent
-                    ? [
-                        {
-                          label: 'Link calendar event',
-                          icon: Calendar,
-                          onClick: () => setLinkingEvent(true),
-                        },
-                      ]
-                    : []),
-                  ...(canRegenerate
-                    ? [
-                        {
-                          label: 'Regenerate summary',
-                          icon: RefreshCw,
-                          onClick: regenerate.start,
-                          disabled: regenerate.isPending,
-                        },
-                      ]
-                    : []),
-                  ...(stopped
-                    ? [{ label: 'Delete', icon: Trash, onClick: () => setDeleting(true) }]
-                    : []),
-                ],
-              }
-            : { label: meeting.title },
-        ]}
-        aside={
-          <span className='mr-2 flex min-w-0 items-center gap-2 max-md:hidden'>
-            <MeetingStatus status={status} />
-            <span className='text-sm whitespace-nowrap text-[var(--text-muted)]'>
+      <DetailsHeader
+        backHref={meetingsHref}
+        subject={{
+          title: meeting.title,
+          titleContent:
+            editingId !== null ? (
+              <InlineRenameInput
+                value={editValue}
+                onChange={setEditValue}
+                onSubmit={submitRename}
+                onCancel={cancelRename}
+                disabled={isSaving}
+              />
+            ) : undefined,
+          leading: <Mic />,
+          detail: (
+            <span className='flex flex-wrap items-center gap-x-2'>
+              <MeetingStatus status={status} />
               {description}
             </span>
-          </span>
+          ),
+          controls: meeting.isOwner ? (
+            <RowActionsMenu
+              label='Meeting actions'
+              // Rename starts once the menu has handed focus back, so the field keeps it.
+              onCloseAutoFocus={(event) => {
+                if (!renameOnClose.current) return
+                renameOnClose.current = false
+                event.preventDefault()
+                startRename(meeting.id, meeting.title)
+              }}
+              actions={() => [
+                renameAction(() => {
+                  renameOnClose.current = true
+                }),
+                canLinkEvent && {
+                  label: 'Link calendar event',
+                  icon: Calendar,
+                  onSelect: () => setLinkingEvent(true),
+                },
+                canRegenerate && {
+                  label: 'Regenerate summary',
+                  icon: RefreshCw,
+                  onSelect: regenerate.start,
+                  disabled: regenerate.isPending,
+                },
+                stopped && deleteAction(() => setDeleting(true)),
+              ]}
+            />
+          ) : (
+            panelToggles
+          ),
+          actions: [
+            ...(recorder && isBeingRecorded
+              ? [
+                  {
+                    id: 'open-recording',
+                    label: 'Open recording',
+                    icon: ArrowUpRight,
+                    onSelect: () => void recorder.openWindow(),
+                  },
+                ]
+              : []),
+            ...(resume
+              ? [
+                  {
+                    id: 'resume',
+                    label: 'Resume',
+                    icon: PlayOutline,
+                    onSelect: () => void resume(),
+                  },
+                ]
+              : []),
+            ...(meeting.isOwner && stopped ? [shareAction(() => setSharing(true))] : []),
+          ],
+        }}
+        tabs={
+          meeting.isOwner && (
+            <>
+              <ChipTabs
+                aria-label='Meeting view'
+                value={shownTab}
+                options={MEETING_TABS}
+                onChange={(next) => void setPanel({ tab: next })}
+              />
+              {/* The panels open on the right, so their toggles end the line. */}
+              <div className='ml-auto md:-mr-2'>{panelToggles}</div>
+            </>
+          )
         }
-        actions={[
-          ...(recorder && isBeingRecorded
-            ? [
-                {
-                  id: 'open-recording',
-                  text: 'Open recording',
-                  icon: Mic,
-                  onSelect: () => void recorder.openWindow(),
-                },
-              ]
-            : []),
-          ...(meeting.transcriptUnavailable
-            ? []
-            : [
-                {
-                  id: 'transcript',
-                  text: 'Transcript',
-                  icon: FileText,
-                  active: transcriptOpen,
-                  onSelect: transcriptOpen
-                    ? closeTranscript
-                    : () => void setPanel({ panel: 'transcript', line: null }),
-                },
-              ]),
-          ...(canAsk
-            ? [
-                {
-                  id: 'ask',
-                  text: 'Ask',
-                  icon: MessageSquareText,
-                  active: askOpen,
-                  // With the transcript open over Ask, pressing Ask returns to it rather than closing it.
-                  onSelect:
-                    askOpen && !transcriptOpen
-                      ? closeAsk
-                      : () => void setPanel({ panel: 'ask', line: null }),
-                },
-              ]
-            : []),
-          ...(resume
-            ? [{ id: 'resume', text: 'Resume', icon: Mic, onSelect: () => void resume() }]
-            : []),
-          ...(meeting.isOwner && stopped
-            ? [
-                {
-                  id: 'share',
-                  text: 'Share',
-                  icon: Send,
-                  variant: 'primary' as const,
-                  onSelect: () => setSharing(true),
-                },
-              ]
-            : []),
-        ]}
       />
       <div className='@container flex min-h-0 flex-1'>
         <div
@@ -274,26 +300,13 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
             bothOpen && '@4xl:@max-6xl:hidden'
           )}
         >
-          {meeting.isOwner && (
-            <div className='flex shrink-0 px-4 py-2'>
-              <ChipSwitch
-                aria-label='Meeting view'
-                value={shownTab}
-                options={MEETING_TABS}
-                onChange={(next) => void setPanel({ tab: next })}
-              />
-            </div>
-          )}
           <div
             ref={contentRef}
             className={cn(scrollFadeClass, 'min-h-0 flex-1 overflow-y-auto')}
             {...scrollFadeAttributes(contentEdges)}
           >
-            <div className={cn(PAGE_COLUMN_CLASS, 'flex min-h-full flex-col py-6')}>
-              <div className='mb-4 flex items-center gap-2 text-small text-[var(--text-muted)] md:hidden'>
-                <MeetingStatus status={status} />
-                {description}
-              </div>
+            {/* The body starts on the subject's edge, as a details page's does, at a reading measure. */}
+            <div className='flex min-h-full w-full max-w-chat flex-col px-4 pt-4 pb-page-block md:px-page-inline'>
               <MeetingEvent organizationId={organizationId} meeting={meeting} />
               {shownTab === 'notes' ? (
                 <MeetingDocument
@@ -308,11 +321,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
                   meeting={meeting}
                   isBeingRecorded={isBeingRecorded}
                   onLineSelect={showLine}
-                  onTranscriptOpen={
-                    transcriptOpen
-                      ? undefined
-                      : () => void setPanel({ panel: 'transcript', line: null })
-                  }
+                  onTranscriptOpen={transcriptOpen ? undefined : toggleTranscript}
                 />
               )}
             </div>
@@ -359,7 +368,7 @@ function MeetingView({ organizationId, meeting, ownRecording }: MeetingViewProps
           organizationId={organizationId}
           meeting={meeting}
           onClose={() => setDeleting(false)}
-          onDeleted={() => router.push(organizationRoutes(organizationId).meetings)}
+          onDeleted={() => router.push(meetingsHref)}
         />
       )}
     </Resource>
@@ -373,6 +382,7 @@ interface MeetingPageProps {
 
 export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
   const query = useMeeting(organizationId, meetingId)
+  const meetingsHref = useMeetingsHref(organizationId)
   const recording = useRecording()
   const ownRecording = recording?.meetingId === meetingId ? recording : null
   const phase = ownRecording?.phase
@@ -385,32 +395,30 @@ export function MeetingPage({ organizationId, meetingId }: MeetingPageProps) {
     if (previous !== undefined && phase !== undefined && phase !== previous) void refetch()
   }, [phase, refetch])
   const refused = isRefused(query.error)
+  const meeting = readableData(query)
+  const loadError = query.error && (
+    <QueryLoadError query={query} fallback="Couldn't load this meeting" />
+  )
   // A failed check keeps the page as it was; a refusal takes it away.
-  if (query.data && !refused)
+  if (meeting)
     return (
-      <MeetingView
-        organizationId={organizationId}
-        meeting={query.data}
-        ownRecording={ownRecording}
-      />
+      <>
+        {loadError}
+        <MeetingView
+          organizationId={organizationId}
+          meeting={meeting}
+          ownRecording={ownRecording}
+        />
+      </>
     )
   if (!query.error) return <MeetingLoading />
   return (
     <Resource>
-      <Resource.Header icon={Mic} title='Meetings' />
+      <DetailsHeader backHref={meetingsHref} />
       {refused ? (
-        <EmptyState
-          title={
-            query.data ? 'You no longer have access to this meeting' : 'This meeting is unavailable'
-          }
-          action={
-            <ChipLink variant='border' href={organizationRoutes(organizationId).meetings}>
-              Back to meetings
-            </ChipLink>
-          }
-        />
+        <MeetingUnavailable error={query.error} wasOpen={query.data !== undefined} inset='page' />
       ) : (
-        <ResourceLoadError message={query.error.message} onRetry={() => void query.refetch()} />
+        loadError
       )}
     </Resource>
   )

@@ -1,16 +1,17 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import { Button } from '@sim/emcn'
+import { Chip, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
 import { useTableColumns } from '@/lib/table/hooks'
 import type { FilterRule } from '@/lib/table/query-builder/constants'
 import { useFilterBuilder } from '@/lib/table/query-builder/use-query-builder'
+import { FilterRuleRow } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/filter-builder/components/filter-rule-row'
 import { useCanonicalSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-canonical-sub-block-value'
+import { useCardRowEditing } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-card-row-editing'
 import { useSubBlockInput } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-input'
 import { useSubBlockValue } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
-import { FilterRuleRow } from './components/filter-rule-row'
 
 interface FilterBuilderProps {
   blockId: string
@@ -45,6 +46,7 @@ export function FilterBuilder({
   const value = isPreview ? previewValue : storeValue
   const rules: FilterRule[] = Array.isArray(value) ? value : []
   const isReadOnly = isPreview || disabled
+  const rowEditing = useCardRowEditing(isPreview, isReadOnly)
 
   const { comparisonOptions, logicalOptions, addRule, removeRule, updateRule } = useFilterBuilder({
     columns,
@@ -82,16 +84,21 @@ export function FilterBuilder({
   )
 
   if (rules.length === 0) {
-    if (isReadOnly) return null
     return (
-      <Button
-        variant='ghost'
-        onClick={addRule}
-        className='h-7 w-full justify-start gap-1.5 border border-dashed border-[var(--border-1)] text-small text-[var(--text-muted)]'
-      >
-        <Plus className='size-[14px]' />
-        Add filter condition
-      </Button>
+      <div className='flex flex-col gap-2'>
+        <EmptyLine>No filter conditions</EmptyLine>
+        {!rowEditing.hidden && (
+          <Chip
+            leftIcon={Plus}
+            className='self-start'
+            onClick={addRule}
+            disabled={Boolean(rowEditing.blockedReason)}
+            disabledReason={rowEditing.blockedReason}
+          >
+            Add condition
+          </Chip>
+        )}
+      </div>
     )
   }
 
@@ -112,7 +119,7 @@ export function FilterBuilder({
             comparisonOptions={comparisonOptions}
             logicalOptions={logicalOptions}
             isReadOnly={isReadOnly}
-            isPreview={isPreview}
+            rowEditing={rowEditing}
             disabled={disabled}
             onAdd={addRule}
             onRemove={handleRemoveRule}

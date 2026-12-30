@@ -302,7 +302,7 @@ describe.skipIf(!smokeEnabled)('sandbox file I/O smoke', () => {
         // Without this the caller sees a raw `lstat ... no such file or
         // directory`, which reads like a platform fault rather than their own
         // `rmtree`.
-      ).rejects.toThrow(/no longer exists — the code deleted it/)
+      ).rejects.toThrow(/was not found — the code deleted it/)
     },
     CASE_TIMEOUT_MS
   )

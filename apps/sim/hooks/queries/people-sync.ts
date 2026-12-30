@@ -7,6 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson, requestRaw } from '@/lib/api/client/request'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
@@ -38,7 +39,7 @@ const syncKeys = {
 
 type SyncResult = ContractJsonResponse<typeof getPeopleSyncContract>
 
-export function isDirectorySyncAccessError(error: unknown) {
+function isDirectorySyncAccessError(error: unknown) {
   return isApiClientError(error) && [401, 403, 404].includes(error.status)
 }
 
@@ -108,10 +109,10 @@ export function useExportPeopleSyncIssues(organizationId: string) {
       }
     },
     onSuccess: ({ blob, fileName, truncated }) => {
-      if (truncated) toast.info('Only the first 100,000 warnings were exported.')
+      if (truncated) toast.info('Only the first 100,000 warnings were exported')
       saveBlob(blob, fileName)
     },
-    onError: () => toast.error('Failed to export sync warnings. Try again.'),
+    onError: (error) => toastError("Couldn't export sync warnings", error),
   })
 }
 

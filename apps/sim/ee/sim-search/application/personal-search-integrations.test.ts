@@ -244,7 +244,7 @@ describe('live Search connection controls', () => {
   ])('rejects a forged or stale live target: %j', async (target) => {
     await expect(
       resolvePersonalSearchConnection.execute({ principal, input: { ...input, target } })
-    ).rejects.toThrow('no longer available')
+    ).rejects.toThrow('This connection is unavailable')
   })
 
   it.each(['disabled', 'unconfigured', 'unapproved', 'unverified', 'missing'])(

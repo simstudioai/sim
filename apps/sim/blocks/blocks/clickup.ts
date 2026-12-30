@@ -11,14 +11,6 @@ import {
 } from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
-const TIMESTAMP_WAND_PROMPT = `Generate a Unix timestamp in milliseconds based on the user's description.
-Examples:
-- "tomorrow at noon" -> Calculate tomorrow at 12:00 and return its Unix ms timestamp
-- "next Friday" -> Calculate next Friday at 00:00 and return its Unix ms timestamp
-- "in 3 days" -> Calculate 3 days from now and return its Unix ms timestamp
-
-Return ONLY the numeric timestamp in milliseconds - no explanations, no quotes, no extra text.`
-
 /**
  * Splits a comma-separated block input into trimmed values. An array (the shape a model
  * sends for the tool's array params on a tool call) is accepted as already split.
@@ -612,12 +604,6 @@ export const ClickUpBlock: BlockConfig = {
         field: 'operation',
         value: ['create_task', 'update_task'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: TIMESTAMP_WAND_PROMPT,
-        placeholder: 'Describe the due date (e.g., "tomorrow", "next Friday")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'startDate',
@@ -628,12 +614,6 @@ export const ClickUpBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['create_task', 'update_task'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: TIMESTAMP_WAND_PROMPT,
-        placeholder: 'Describe the start date (e.g., "today", "next Monday")...',
-        generationType: 'timestamp',
       },
     },
     {
@@ -867,12 +847,6 @@ export const ClickUpBlock: BlockConfig = {
         field: 'operation',
         value: ['get_tasks', 'search_tasks'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: TIMESTAMP_WAND_PROMPT,
-        placeholder: 'Describe the earliest due date (e.g., "start of this week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'dueDateLt',
@@ -883,12 +857,6 @@ export const ClickUpBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['get_tasks', 'search_tasks'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: TIMESTAMP_WAND_PROMPT,
-        placeholder: 'Describe the latest due date (e.g., "end of next week")...',
-        generationType: 'timestamp',
       },
     },
     {
@@ -901,12 +869,6 @@ export const ClickUpBlock: BlockConfig = {
         field: 'operation',
         value: ['get_tasks', 'search_tasks'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: TIMESTAMP_WAND_PROMPT,
-        placeholder: 'Describe the earliest creation date (e.g., "start of this week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'dateCreatedLt',
@@ -917,12 +879,6 @@ export const ClickUpBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['get_tasks', 'search_tasks'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: TIMESTAMP_WAND_PROMPT,
-        placeholder: 'Describe the latest creation date (e.g., "yesterday")...',
-        generationType: 'timestamp',
       },
     },
     {
@@ -935,12 +891,6 @@ export const ClickUpBlock: BlockConfig = {
         field: 'operation',
         value: ['get_tasks', 'search_tasks'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: TIMESTAMP_WAND_PROMPT,
-        placeholder: 'Describe the earliest update time (e.g., "1 hour ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'dateUpdatedLt',
@@ -951,12 +901,6 @@ export const ClickUpBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['get_tasks', 'search_tasks'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: TIMESTAMP_WAND_PROMPT,
-        placeholder: 'Describe the latest update time (e.g., "now")...',
-        generationType: 'timestamp',
       },
     },
     {
@@ -1094,19 +1038,6 @@ export const ClickUpBlock: BlockConfig = {
         field: 'operation',
         value: ['set_custom_field_value'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate the value for a ClickUp custom field. The shape depends on the field type:
-- Text / short text: a plain string
-- Number: a number
-- Drop down: the option UUID as a string
-- Labels: a JSON array of option UUIDs
-- Date: a Unix timestamp in milliseconds
-
-Return ONLY the value (plain string, number, or JSON) - no explanations, no extra text.`,
-        placeholder: 'Describe the value to set...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'checklistId',
@@ -1190,12 +1121,6 @@ Return ONLY the value (plain string, number, or JSON) - no explanations, no extr
         field: 'operation',
         value: ['create_time_entry', 'update_time_entry'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: TIMESTAMP_WAND_PROMPT,
-        placeholder: 'Describe the start time (e.g., "today at 9am")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'entryEnd',
@@ -1205,12 +1130,6 @@ Return ONLY the value (plain string, number, or JSON) - no explanations, no extr
       condition: {
         field: 'operation',
         value: ['update_time_entry'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: TIMESTAMP_WAND_PROMPT,
-        placeholder: 'Describe the end time (e.g., "today at 5pm")...',
-        generationType: 'timestamp',
       },
     },
     {
@@ -1303,12 +1222,6 @@ Return ONLY the value (plain string, number, or JSON) - no explanations, no extr
         field: 'operation',
         value: ['get_time_entries'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: TIMESTAMP_WAND_PROMPT,
-        placeholder: 'Describe the range start (e.g., "start of this month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'timeEndDate',
@@ -1319,12 +1232,6 @@ Return ONLY the value (plain string, number, or JSON) - no explanations, no extr
       condition: {
         field: 'operation',
         value: ['get_time_entries'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: TIMESTAMP_WAND_PROMPT,
-        placeholder: 'Describe the range end (e.g., "now")...',
-        generationType: 'timestamp',
       },
     },
     {

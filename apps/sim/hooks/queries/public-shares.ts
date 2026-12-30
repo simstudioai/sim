@@ -1,5 +1,5 @@
-import { toast } from '@sim/emcn'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toastError } from '@/lib/api/client/error-toast'
 import { requestJson } from '@/lib/api/client/request'
 import {
   authenticatePublicFileContract,
@@ -66,7 +66,7 @@ export function useUpsertFileShare() {
       queryClient.setQueryData(shareKeys.detail(workspaceId, fileId), data.share)
     },
     onError: (error) => {
-      toast.error(error.message)
+      toastError("Couldn't update sharing", error)
     },
     onSettled: (_data, _error, { workspaceId }) => {
       void invalidateWorkspaceFileReads(queryClient, workspaceId)

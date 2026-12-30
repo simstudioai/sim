@@ -11,7 +11,6 @@ import {
   inviteCredentialGroupEnrollmentsContract,
   managedMcpConnectorIdSchema,
   startSlackCredentialGroupConfigurationBodySchema,
-  startSlackCredentialGroupConfigurationContract,
   updateCredentialGroupBodySchema,
 } from '@/lib/api/contracts/credential-groups'
 import { organizationIdSchema, workspaceIdSchema } from '@/lib/api/contracts/primitives'
@@ -173,7 +172,10 @@ export const startOrganizationSlackConfigurationContract = defineRouteContract({
       message: 'Select the Slack app and its workspace together',
       path: ['appId'],
     }),
-  response: startSlackCredentialGroupConfigurationContract.response,
+  response: {
+    mode: 'json',
+    schema: z.object({ authorizationUrl: z.string().url(), state: z.string().min(1) }),
+  },
 })
 export type OrganizationAccountsSettings = z.output<
   typeof getOrganizationAccountsContract.response.schema

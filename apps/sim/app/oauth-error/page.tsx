@@ -12,7 +12,7 @@ import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { DesktopHandoffShell } from '@/app/desktop/components/desktop-handoff-shell'
 
 export const metadata: Metadata = {
-  title: 'Sign-in couldn’t be completed',
+  title: "Sign-in couldn't be completed",
   robots: { index: false },
 }
 
@@ -34,7 +34,7 @@ interface OAuthErrorPageProps {
  */
 const FRIENDLY: Record<string, string> = {
   access_denied: 'You declined the request, so nothing was connected.',
-  oAuth_code_missing: 'The provider didn’t return a valid response. Try again.',
+  oAuth_code_missing: "The provider didn't return a valid response. Try again.",
   /**
    * A closed `REGISTRATION_MODE` rejecting a first-time social sign-in. Better Auth
    * reports this as `signup disabled`, which it slugs into the `error` param.
@@ -61,7 +61,7 @@ const FRIENDLY: Record<string, string> = {
   [DISPOSABLE_EMAIL_ERROR_CODE]: DISPOSABLE_EMAIL_MESSAGE,
   [DISPOSABLE_EMAIL_MESSAGE.split(' ').join('_')]: DISPOSABLE_EMAIL_MESSAGE,
   /** The provider returned no email claim, so there is nothing to sign in as. */
-  email_not_found: 'Your identity provider didn’t share your email address. Contact your admin.',
+  email_not_found: "Your identity provider didn't share your email address. Ask your admin.",
 }
 
 /**
@@ -84,7 +84,7 @@ export default async function OAuthErrorPage({ searchParams }: OAuthErrorPagePro
 
   return (
     <DesktopHandoffShell
-      title={isInactiveLink ? 'This link is no longer active' : 'Sign-in couldn’t be completed'}
+      title={isInactiveLink ? 'This link is no longer active' : "Sign-in couldn't be completed"}
       description={`${
         isInactiveLink ? 'It may have expired or already been used.' : messageForError(code)
       } If you started in the Sim desktop app, close this tab and return to it.`}

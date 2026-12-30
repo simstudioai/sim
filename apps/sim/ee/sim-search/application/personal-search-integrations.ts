@@ -229,7 +229,7 @@ export const resolvePersonalSearchConnection = defineAuthorizedKnowledgeUseCase(
     if (!selected)
       throw new OrchestrationError(
         'validation',
-        'This connection is no longer available. Refresh your integrations and try again.'
+        'This connection is unavailable. Refresh your integrations and try again'
       )
     return selected
   },

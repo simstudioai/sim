@@ -350,26 +350,6 @@ export const MintlifyBlock: BlockConfig = {
       placeholder: '["customers", "internal"]',
       condition: { field: 'operation', value: DOMAIN_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Mintlify documentation group identifiers the caller is authorized to access.
-
-### CONTEXT
-{context}
-
-### GUIDELINES
-- Return ONLY a valid JSON array of strings, starting with [ and ending with ]
-- Each entry is a group identifier configured on the deployment's auth or userAuth setup
-
-### EXAMPLE
-User: "customers and internal staff"
-Output:
-["customers", "internal"]
-
-Return ONLY the JSON array.`,
-        placeholder: 'Describe the authorized groups...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'messages',
@@ -378,27 +358,6 @@ Return ONLY the JSON array.`,
       placeholder: '[{"id": "1", "role": "user", "parts": [{"type": "text", "text": "Hello"}]}]',
       condition: { field: 'operation', value: 'create_assistant_message' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of AI SDK messages for the Mintlify assistant.
-
-### CONTEXT
-{context}
-
-### GUIDELINES
-- Return ONLY a valid JSON array starting with [ and ending with ]
-- Each message has "id" (unique string), "role" ("user", "assistant", or "system"), and "parts"
-- Each part is an object with "type": "text" and a "text" string
-
-### EXAMPLE
-User: "A user asking about pricing, then a follow-up about enterprise plans"
-Output:
-[{"id": "1", "role": "user", "parts": [{"type": "text", "text": "What does it cost?"}]}, {"id": "2", "role": "user", "parts": [{"type": "text", "text": "What about enterprise plans?"}]}]
-
-Return ONLY the JSON array.`,
-        placeholder: 'Describe the conversation...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'threadId',
@@ -439,27 +398,6 @@ Return ONLY the JSON array.`,
       placeholder: '[{"type": "code", "value": "const x = 1", "elementId": "code-block-1"}]',
       condition: { field: 'operation', value: 'create_assistant_message' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Mintlify assistant context objects.
-
-### CONTEXT
-{context}
-
-### GUIDELINES
-- Return ONLY a valid JSON array starting with [ and ending with ]
-- Each object requires "type" ("code" or "textSelection") and "value" (the snippet or selected text)
-- Optionally include "path" (source file or page) and "elementId" (UI element identifier)
-
-### EXAMPLE
-User: "A code snippet from the quickstart page"
-Output:
-[{"type": "code", "value": "npm install mintlify", "path": "guides/quickstart", "elementId": "code-block-1"}]
-
-Return ONLY the JSON array.`,
-        placeholder: 'Describe the context to provide...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'dateFrom',
@@ -468,12 +406,6 @@ Return ONLY the JSON array.`,
       placeholder: '2026-01-01',
       condition: { field: 'operation', value: ANALYTICS_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an inclusive start date in YYYY-MM-DD format for a Mintlify analytics export. Return ONLY the date string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'dateTo',
@@ -482,12 +414,6 @@ Return ONLY the JSON array.`,
       placeholder: '2026-02-01',
       condition: { field: 'operation', value: ANALYTICS_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an exclusive end date in YYYY-MM-DD format for a Mintlify analytics export. Results include dates before, but not on, this date. Return ONLY the date string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'feedbackSource',

@@ -1,9 +1,15 @@
 'use client'
 
-import { useState } from 'react'
-import { Chip, OverflowText, toast } from '@sim/emcn'
+import { useSyncExternalStore } from 'react'
+import { Chip, OverflowText } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { answerWaitForUser, readWaitForUserOutcome } from '@/lib/mothership/tools/wait-for-user'
+import { toastError } from '@/lib/api/client/error-toast'
+import {
+  answerWaitForUser,
+  isWaitForUserAnswered,
+  readWaitForUserOutcome,
+  subscribeWaitForUserAnswers,
+} from '@/lib/mothership/tools/wait-for-user'
 import { InteractionCard } from '@/app/workspace/[workspaceId]/home/components/message-content/components/interaction-card'
 
 const logger = createLogger('WaitForUserCard')
@@ -21,7 +27,8 @@ interface WaitForUserCardProps {
   reason: string
   /** Still waiting; otherwise the card recaps how the wait ended. */
   waiting: boolean
-  output: unknown
+  /** The tool result that ended the wait; absent while waiting. */
+  output?: unknown
 }
 
 /**
@@ -30,17 +37,19 @@ interface WaitForUserCardProps {
  * only control here.
  */
 export function WaitForUserCard({ toolCallId, reason, waiting, output }: WaitForUserCardProps) {
-  const [sending, setSending] = useState(false)
+  const answered = useSyncExternalStore(
+    subscribeWaitForUserAnswers,
+    () => isWaitForUserAnswered(toolCallId),
+    () => false
+  )
   const settled = waiting ? null : recap(output)
 
   const finish = async () => {
-    setSending(true)
     try {
       await answerWaitForUser(toolCallId, { answer: 'done' })
     } catch (error) {
       logger.warn('Failed to finish the wait for the user', { toolCallId, error })
-      toast.error('Failed to tell Sim you are done. Try again.')
-      setSending(false)
+      toastError("Couldn't tell Sim you're done", error)
     }
   }
 
@@ -49,7 +58,7 @@ export function WaitForUserCard({ toolCallId, reason, waiting, output }: WaitFor
       title={reason}
       actions={
         waiting ? (
-          <Chip variant='primary' disabled={sending} onClick={() => void finish()}>
+          <Chip variant='primary' disabled={answered} onClick={() => void finish()}>
             Done
           </Chip>
         ) : settled ? (

@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { requestJson } from '@/lib/api/client/request'
-import { startSlackCredentialGroupConfigurationContract } from '@/lib/api/contracts/credential-groups'
 import {
   consumeDesktopSourceRequestContract,
   type DesktopSourceRequest,
@@ -119,15 +118,10 @@ async function startRequest(
     }
     case 'slack-managed-users': {
       const { owner, body, credentialGroupId } = request
-      const result = owner.organizationId
-        ? await requestJson(startOrganizationSlackConfigurationContract, {
-            params: { id: owner.organizationId, groupId: credentialGroupId },
-            body: { appId: body.appId, teamId: body.teamId, requiredScopes: body.requiredScopes },
-          })
-        : await requestJson(startSlackCredentialGroupConfigurationContract, {
-            params: { id: owner.workspaceId!, groupId: credentialGroupId },
-            body,
-          })
+      const result = await requestJson(startOrganizationSlackConfigurationContract, {
+        params: { id: owner.organizationId, groupId: credentialGroupId },
+        body: { appId: body.appId, teamId: body.teamId, requiredScopes: body.requiredScopes },
+      })
       return {
         url: result.authorizationUrl,
         match: { kind: 'slack-managed-users', id: result.state },

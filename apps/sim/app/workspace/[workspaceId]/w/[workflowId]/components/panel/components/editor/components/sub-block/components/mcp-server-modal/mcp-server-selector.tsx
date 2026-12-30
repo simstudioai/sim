@@ -3,6 +3,7 @@
 import { Combobox } from '@sim/emcn'
 import { McpIcon } from '@/components/icons'
 import { getMcpTargetOptions } from '@/components/mcp/target-options'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 import { useWorkflowScope } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
@@ -75,7 +76,7 @@ export function McpServerSelector({
       searchable
       filterOptions={false}
       isLoading={isLoading}
-      error={error instanceof Error ? error.message : null}
+      error={error ? getUserFacingErrorMessage(error, "Couldn't load servers") : null}
       overlayLabel={inputValue || undefined}
       overlayContent={
         workflowSearchHighlight ? (

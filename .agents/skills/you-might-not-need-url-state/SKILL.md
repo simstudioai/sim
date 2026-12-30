@@ -1,6 +1,6 @@
 ---
 name: you-might-not-need-url-state
-description: Analyze and fix URL/query-param state anti-patterns — manual useSearchParams reads, hand-built query mutations, view-state trapped in useState, and objects in the URL
+description: Find and fix URL-state anti-patterns: manual `useSearchParams` reads, hand-built query mutations, shareable view-state trapped in useState, objects in the URL. Use when reviewing tabs, filters, search, sort, pagination or selection state, or as the URL-state pass of `/cleanup`.
 argument-hint: "[scope] [fix=true|false]"
 ---
 
@@ -12,23 +12,17 @@ Arguments:
 
 User arguments: $ARGUMENTS
 
-## Context
-
-Shareable client view-state (active tab/panel, filters, search query, sort, pagination, selected-entity id, an open "view" modal/drawer that is a destination) lives in the URL via [`nuqs`](https://nuqs.dev) — driven by a co-located `search-params.ts`, never read via `useSearchParams().get(...)` and never mutated by hand-built query strings. Remote data stays in React Query; high-frequency / large / ephemeral / socket-synced state stays in Zustand; purely local UI stays in `useState`.
-
-`.claude/rules/sim-url-state.md` is the source of truth — read it first.
-
 ## References
 
 Read these before analyzing:
-1. `.claude/rules/sim-url-state.md` — the decision framework, conventions, debounced-input pattern, sort convention, selected-entity deep-link pattern, and the workflow-editor carve-out
+1. `.claude/rules/sim-url-state.md` — the source of truth: decision framework, conventions, debounced input, sort, selected-entity deep links, the workflow-editor carve-out
 2. https://nuqs.dev/docs/parsers — parsers (`parseAsString`/`parseAsInteger`/`parseAsBoolean`/`parseAsStringLiteral`/`parseAsArrayOf`/`createParser`)
 3. https://nuqs.dev/docs/options — `withDefault`, `history`, `shallow`, `clearOnDefault`
 4. https://nuqs.dev/docs/server-side — `createSearchParamsCache` for server reads
 
 ## Anti-patterns to detect
 
-1. **Manual param reads for state**: `useSearchParams().get(...)` or `new URLSearchParams(window.location.search)` used to *read* view-state. Replace with `useQueryState`/`useQueryStates` bound to a `search-params.ts`. (Read-once auth/invite/redirect signals are NOT view-state — the list and the per-surface `new` caveat are in `.claude/rules/sim-url-state.md` "Read-once auth / redirect signals"; leave those on `useSearchParams`.)
+1. **Manual param reads for state**: `useSearchParams().get(...)` or `new URLSearchParams(window.location.search)` used to *read* view-state. Replace with `useQueryState`/`useQueryStates` bound to a `search-params.ts`. (Read-once auth/invite/redirect signals are NOT view-state — the list and the per-surface `new` caveat are in `.claude/rules/sim-url-state.md` → Anti-patterns ("Read-once auth / redirect signals"); leave those on `useSearchParams`.)
 2. **Hand-built query mutation**: constructing a query string + `router.replace`/`router.push` to change a param on the current path. Use a nuqs setter. (A `router.push` that changes the route *path* is fine; an outbound `new URLSearchParams` building an `href`/`window.open`/download/API URL is fine.)
 3. **`window.history.replaceState`/`pushState`** to mutate a param.
 4. **URL state duplicated into a store/useState + synced with an effect** (or a `popstate` listener). The URL is the single source of truth; derive from it, don't mirror it. (Exception: the remembered list-preference snapshot for Files/Tables/Knowledge via `useResourceListPreferences`, per `sim-url-state.md` "Remembered list-preference exception".)

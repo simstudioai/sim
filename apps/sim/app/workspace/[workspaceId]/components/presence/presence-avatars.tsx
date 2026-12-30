@@ -1,6 +1,7 @@
 'use client'
 
 import { Avatar, AvatarFallback, AvatarImage, cn, Tooltip } from '@sim/emcn'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { getUserColor } from '@/lib/workspaces/colors'
 
 /** Minimal presence shape the avatar stack renders — shared by workflow and files. */
@@ -45,7 +46,7 @@ function UserAvatar({ user, index }: UserAvatarProps) {
     return (
       <Tooltip.Root>
         <Tooltip.Trigger asChild>{avatarElement}</Tooltip.Trigger>
-        <Tooltip.Content side='bottom'>
+        <Tooltip.Content>
           <span>{user.userName}</span>
         </Tooltip.Content>
       </Tooltip.Root>
@@ -93,16 +94,14 @@ export function PresenceAvatars({
             <Avatar
               size='xs'
               style={{ zIndex: 0 }}
-              aria-label={`${overflowCount} more ${overflowCount === 1 ? 'user' : 'users'}`}
+              aria-label={countLabel(overflowCount, 'more user')}
             >
-              <AvatarFallback className='border-0 bg-gray-700 text-[7px] font-semibold text-white'>
+              <AvatarFallback className='border-0 bg-[var(--surface-6)] text-[var(--text-primary)]'>
                 +{overflowCount}
               </AvatarFallback>
             </Avatar>
           </Tooltip.Trigger>
-          <Tooltip.Content side='bottom'>
-            {overflowCount} more user{overflowCount > 1 ? 's' : ''}
-          </Tooltip.Content>
+          <Tooltip.Content>{countLabel(overflowCount, 'more user')}</Tooltip.Content>
         </Tooltip.Root>
       )}
       {visibleUsers.map((user, index) => (

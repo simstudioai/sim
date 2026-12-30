@@ -12,6 +12,9 @@ type ErrorEvent = Extract<PersistedStreamEventEnvelope, { type: 'error' }>
 export function handleErrorEvent(ctx: StreamLoopContext, parsed: ErrorEvent): void {
   const { state, ops, deps } = ctx
   state.sawStreamError = true
-  deps.setError(mothershipErrorText(parsed.payload) ?? 'An error occurred')
+  deps.setError({
+    title: "Couldn't get a response",
+    description: mothershipErrorText(parsed.payload),
+  })
   ops.flush()
 }

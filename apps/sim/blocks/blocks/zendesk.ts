@@ -259,18 +259,6 @@ export const ZendeskBlock: BlockConfig = {
         field: 'operation',
         value: ['create_ticket', 'update_ticket'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a clear, concise support ticket subject line based on the user's description.
-Keep it brief but informative (under 100 characters).
-Examples:
-- "customer can't log in" -> Unable to access account - Login authentication issue
-- "billing question about renewal" -> Billing inquiry: Subscription renewal question
-- "feature request for dark mode" -> Feature Request: Dark mode support
-
-Return ONLY the subject line - no explanations.`,
-        placeholder: 'Describe the ticket issue briefly...',
-      },
     },
     {
       id: 'description',
@@ -284,23 +272,6 @@ Return ONLY the subject line - no explanations.`,
       condition: {
         field: 'operation',
         value: ['create_ticket'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Write a detailed support ticket description based on the user's input.
-Include relevant details that would help support agents understand the issue.
-Structure the description clearly with:
-- Issue summary
-- Steps to reproduce (if applicable)
-- Expected vs actual behavior
-- Any relevant context
-
-Examples:
-- "user forgot password and email not working" -> Detailed description of password reset issue with email delivery problems
-- "subscription not renewing automatically" -> Clear explanation of billing/subscription issue
-
-Return ONLY the description text - no explanations.`,
-        placeholder: 'Describe the issue in detail...',
       },
     },
     {
@@ -423,22 +394,6 @@ Return ONLY the description text - no explanations.`,
         field: 'operation',
         value: ['create_ticket', 'update_ticket'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object for Zendesk custom ticket fields based on the user's description.
-Each key is a numeric custom field ID and each value is the value to set.
-Format: {"field_id": "field_value"}
-
-Examples:
-- "set product to Enterprise and region to EMEA" ->
-  {"123456": "enterprise", "789012": "emea"}
-- "mark as VIP customer with priority support" ->
-  {"111111": true, "222222": "priority"}
-
-Return ONLY the JSON object - no explanations.`,
-        placeholder: 'Describe the custom field values to set...',
-        generationType: 'json-object',
-      },
       mode: 'advanced',
     },
     {
@@ -450,25 +405,6 @@ Return ONLY the JSON object - no explanations.`,
       condition: {
         field: 'operation',
         value: ['create_tickets_bulk'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Zendesk ticket objects based on the user's description.
-Each ticket object should include: subject, description (comment.body), and optionally priority, status, tags.
-
-Example structure:
-[
-  {
-    "subject": "Issue title",
-    "comment": {"body": "Issue description"},
-    "priority": "normal",
-    "tags": ["tag1", "tag2"]
-  }
-]
-
-Return ONLY the JSON array - no explanations.`,
-        placeholder: 'Describe the tickets to create...',
-        generationType: 'json-object',
       },
     },
     {
@@ -583,25 +519,6 @@ Return ONLY the JSON array - no explanations.`,
         field: 'operation',
         value: ['create_users_bulk', 'update_users_bulk'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Zendesk user objects based on the user's description.
-Each user object should include: name, email, and optionally role, phone, organization_id, tags.
-
-Example structure:
-[
-  {
-    "name": "John Doe",
-    "email": "john@example.com",
-    "role": "end-user",
-    "phone": "+1234567890"
-  }
-]
-
-Return ONLY the JSON array - no explanations.`,
-        placeholder: 'Describe the users to create or update...',
-        generationType: 'json-object',
-      },
     },
     // Organization fields
     {
@@ -685,25 +602,6 @@ Return ONLY the JSON array - no explanations.`,
         field: 'operation',
         value: ['create_organizations_bulk'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Zendesk organization objects based on the user's description.
-Each organization object should include: name, and optionally domain_names, tags, notes.
-
-Example structure:
-[
-  {
-    "name": "Acme Corp",
-    "domain_names": ["acme.com", "acme.io"],
-    "tags": ["enterprise", "priority"],
-    "notes": "Key customer since 2020"
-  }
-]
-
-Return ONLY the JSON array - no explanations.`,
-        placeholder: 'Describe the organizations to create...',
-        generationType: 'json-object',
-      },
     },
     // Search fields
     {
@@ -718,26 +616,6 @@ Return ONLY the JSON array - no explanations.`,
       condition: {
         field: 'operation',
         value: ['search_users', 'search', 'search_count'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Zendesk search query based on the user's description.
-Use Zendesk search syntax for precise results:
-- type:ticket, type:user, type:organization - filter by type (Search ignores type: and uses Resource Type)
-- status:open, status:pending, status:solved - ticket status
-- priority:urgent, priority:high - ticket priority
-- assignee:name - assigned to specific agent
-- created>2024-01-01 - date filters
-- tags:billing - filter by tags
-- "exact phrase" - exact match
-
-Examples:
-- "urgent tickets from last week" -> type:ticket priority:urgent created>1week
-- "open tickets about billing" -> type:ticket status:open tags:billing
-- "customers named John" -> type:user name:John*
-
-Return ONLY the search query - no explanations.`,
-        placeholder: 'Describe what you want to search for...',
       },
     },
     {
@@ -992,17 +870,6 @@ Return ONLY the search query - no explanations.`,
       title: 'Custom User Fields',
       type: 'long-input',
       placeholder: '{"plan": "enterprise"}',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of Zendesk custom user fields based on the user's description.
-Each key is the field key set in Zendesk and each value is the value to set.
-
-Example: {"plan": "enterprise", "renewal_date": "2026-01-31"}
-
-Return ONLY the JSON object - no explanations.`,
-        placeholder: 'Describe the custom field values to set...',
-        generationType: 'json-object',
-      },
       condition: {
         field: 'operation',
         value: ['create_user', 'update_user', 'create_or_update_user'],
@@ -1014,17 +881,6 @@ Return ONLY the JSON object - no explanations.`,
       title: 'Custom Organization Fields',
       type: 'long-input',
       placeholder: '{"plan": "enterprise"}',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of Zendesk custom organization fields based on the user's description.
-Each key is the field key set in Zendesk and each value is the value to set.
-
-Example: {"plan": "enterprise", "renewal_date": "2026-01-31"}
-
-Return ONLY the JSON object - no explanations.`,
-        placeholder: 'Describe the custom field values to set...',
-        generationType: 'json-object',
-      },
       condition: { field: 'operation', value: ['create_organization', 'update_organization'] },
       mode: 'advanced',
     },

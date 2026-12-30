@@ -231,12 +231,6 @@ export const DubBlock = {
       placeholder: 'ISO 8601 date (e.g., 2025-12-31T23:59:59Z)',
       condition: { field: 'operation', value: ['create_link', 'upsert_link', 'update_link'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description. Return ONLY the timestamp string - no explanations, no extra text.`,
-        placeholder: 'Describe the expiration (e.g., "in 30 days", "end of year")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'password',
@@ -514,12 +508,6 @@ export const DubBlock = {
       placeholder: 'ISO 8601 date (overrides interval)',
       condition: { field: 'operation', value: 'get_analytics' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description. Return ONLY the timestamp string - no explanations, no extra text.`,
-        placeholder: 'Describe the start date (e.g., "7 days ago", "start of month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'analyticsEnd',
@@ -528,12 +516,6 @@ export const DubBlock = {
       placeholder: 'ISO 8601 date (defaults to now)',
       condition: { field: 'operation', value: 'get_analytics' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description. Return ONLY the timestamp string - no explanations, no extra text.`,
-        placeholder: 'Describe the end date (e.g., "today", "end of last month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'analyticsCountry',
@@ -625,12 +607,6 @@ export const DubBlock = {
       placeholder: '[\n  { "url": "https://example.com", "key": "my-link" }\n]',
       condition: { field: 'operation', value: 'bulk_create_links' },
       required: { field: 'operation', value: 'bulk_create_links' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Dub link objects based on the user's description. Each object must include a "url" and may include "key", "domain", "tagIds" (array), and UTM fields. Return ONLY the JSON array - no explanations, no extra text.`,
-        placeholder: 'Describe the links to create (e.g., "links for these 5 product pages")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'bulkUpdateLinkIds',
@@ -655,12 +631,6 @@ export const DubBlock = {
       placeholder: '{\n  "archived": true,\n  "tagIds": ["tag_123"]\n}',
       condition: { field: 'operation', value: 'bulk_update_links' },
       required: { field: 'operation', value: 'bulk_update_links' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object of Dub link fields to update based on the user's description (e.g. archived, tagIds, expiresAt, comments, UTM fields). Return ONLY the JSON object - no explanations, no extra text.`,
-        placeholder: 'Describe the changes to apply (e.g., "archive them and add the Q3 tag")...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'bulkDeleteLinkIds',
@@ -730,12 +700,6 @@ export const DubBlock = {
       placeholder: 'ISO 8601 date (overrides interval)',
       condition: { field: 'operation', value: 'get_events' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description. Return ONLY the timestamp string - no explanations, no extra text.`,
-        placeholder: 'Describe the start date (e.g., "7 days ago", "start of month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'eventsEnd',
@@ -744,12 +708,6 @@ export const DubBlock = {
       placeholder: 'ISO 8601 date (defaults to now)',
       condition: { field: 'operation', value: 'get_events' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description. Return ONLY the timestamp string - no explanations, no extra text.`,
-        placeholder: 'Describe the end date (e.g., "today", "end of last month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'eventsCountry',

@@ -14,14 +14,6 @@ export const useLogDetailsUIStore = create<LogDetailsUIState>()(
       setPanelWidth: (width) => {
         set({ panelWidth: clampPanelWidth(width) })
       },
-      isResizing: false,
-      /**
-       * Updates the resize state flag.
-       * @param isResizing - True while the panel is being resized via mouse drag.
-       */
-      setIsResizing: (isResizing) => {
-        set({ isResizing })
-      },
     }),
     {
       name: 'log-details-ui-state',

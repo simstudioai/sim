@@ -4,6 +4,7 @@ import * as React from 'react'
 import * as AvatarPrimitive from '@radix-ui/react-avatar'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '../../lib/cn'
+import { avatarInitial } from './initial'
 
 /**
  * Variant styles for the Avatar component.
@@ -22,33 +23,6 @@ const avatarVariants = cva('relative flex shrink-0 overflow-hidden rounded-full'
     size: 'md',
   },
 })
-
-/**
- * Variant styles for the status indicator.
- */
-const avatarStatusVariants = cva(
-  'absolute right-0 bottom-0 rounded-full border-2 border-[var(--bg)]',
-  {
-    variants: {
-      status: {
-        online: 'bg-[var(--success)]',
-        offline: 'bg-[var(--text-muted)]',
-        busy: 'bg-[var(--error)]',
-        away: 'bg-[var(--caution)]',
-      },
-      size: {
-        xs: 'size-1.5 border',
-        sm: 'size-2',
-        md: 'size-2.5',
-        lg: 'size-3',
-      },
-    },
-    defaultVariants: {
-      status: 'online',
-      size: 'md',
-    },
-  }
-)
 
 /**
  * Variant styles for the fallback, keyed by the enclosing avatar's size. `xs` is a
@@ -77,15 +51,11 @@ type AvatarSize = VariantProps<typeof avatarVariants>['size']
 /** Lets `AvatarFallback` size its glyph to the avatar it sits in. */
 const AvatarSizeContext = React.createContext<AvatarSize>(undefined)
 
-type AvatarStatus = 'online' | 'offline' | 'busy' | 'away'
-
-interface AvatarBaseProps
-  extends
-    Omit<React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root>, 'children'>,
-    VariantProps<typeof avatarVariants> {
-  /** Shows a status indicator badge on the avatar */
-  status?: AvatarStatus
-}
+type AvatarBaseProps = Omit<
+  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root>,
+  'children'
+> &
+  VariantProps<typeof avatarVariants>
 
 /**
  * Either a person — `name`, and optionally `src` — or composed `children`. The two
@@ -95,7 +65,7 @@ type AvatarProps = AvatarBaseProps &
   (
     | {
         /**
-         * A person's name, used as the accessible label (with any `status`) — pass
+         * A person's name, used as the accessible label — pass
          * `aria-hidden` where the name is already visible beside it. The avatar renders
          * `src` with the name's initial as its fallback.
          */
@@ -122,13 +92,10 @@ type AvatarProps = AvatarBaseProps &
  *   <AvatarImage src="/avatar.jpg" alt="User" />
  *   <AvatarFallback>JD</AvatarFallback>
  * </Avatar>
- *
- * // With status indicator
- * <Avatar status="online" name="Ada Lovelace" />
  * ```
  */
 const Avatar = React.forwardRef<React.ElementRef<typeof AvatarPrimitive.Root>, AvatarProps>(
-  ({ className, size, status, name, src, children, ...props }, ref) => {
+  ({ className, size, name, src, children, ...props }, ref) => {
     const hidden = props['aria-hidden'] === true || props['aria-hidden'] === 'true'
     const label = name?.trim()
     const labelled = Boolean(label) && !hidden
@@ -138,9 +105,7 @@ const Avatar = React.forwardRef<React.ElementRef<typeof AvatarPrimitive.Root>, A
           <AvatarPrimitive.Root
             ref={ref}
             className={cn(avatarVariants({ size }), className)}
-            {...(labelled
-              ? { role: 'img', 'aria-label': status ? `${label}, ${status}` : label }
-              : {})}
+            {...(labelled ? { role: 'img', 'aria-label': label } : {})}
             {...props}
           >
             {name === undefined ? (
@@ -148,23 +113,10 @@ const Avatar = React.forwardRef<React.ElementRef<typeof AvatarPrimitive.Root>, A
             ) : (
               <>
                 {src && <AvatarImage src={src} alt='' referrerPolicy='no-referrer' />}
-                <AvatarFallback>{label?.charAt(0).toUpperCase() || '?'}</AvatarFallback>
+                <AvatarFallback>{avatarInitial(label)}</AvatarFallback>
               </>
             )}
           </AvatarPrimitive.Root>
-          {/**
-           * A named avatar carries its status in its own label, and a hidden one
-           * carries nothing; only a composed avatar announces the dot itself.
-           */}
-          {status && (
-            <span
-              data-slot='avatar-status'
-              className={cn(avatarStatusVariants({ status, size }))}
-              {...(labelled || hidden
-                ? { 'aria-hidden': true }
-                : { role: 'img', 'aria-label': `Status: ${status}` })}
-            />
-          )}
         </div>
       </AvatarSizeContext.Provider>
     )

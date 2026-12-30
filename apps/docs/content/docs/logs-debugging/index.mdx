@@ -5,21 +5,21 @@ description: Trace a workflow failure through the inputs, outputs, and errors re
 
 import { Image } from '@/components/ui/image'
 
-Open **Logs** to inspect a recorded workflow run. Start with its error, then follow the resolved inputs back to the block that supplied the unexpected value. See [Run logs](/logs-debugging/logging) for filters, the editor console, and snapshots.
+Open **Logs** to inspect a recorded workflow run. Start with its error, then follow the resolved inputs back to the block that supplied the unexpected value. See [Run logs](/logs-debugging/logging) for filters and the editor console.
 
 ## Read a run trace
 
 Each run records an execution ID, trigger, status, duration, and cost in credits. Runs started from Chat show the **Sim agent** trigger.
 
-A run's **Trace** shows timed spans for blocks, nested workflows, model requests, and tool calls. Permission groups can hide trace, snapshot, or cost details.
+A run's **Trace** shows timed spans for blocks, nested workflows, model requests, and tool calls. Permission groups can hide trace or cost details.
 
 <Image
   variant="detail"
   background="canyon"
   src="/static/docs-captures/log-trace.webp"
-  alt="Trace for the summarizer workflow, showing Start and Summarize update with their durations"
-  width={1036}
-  height={650}
+  alt="Logs with a Customer onboarding run open on its Trace, showing Score ticket and Route to queue with their durations"
+  width={1120}
+  height={700}
 />
 
 A span's **Input** shows the values after references resolve; **Output** shows what the step returned. Secret values are masked; see [Execution log protection](/platform/credentials#execution-log-protection).
@@ -57,6 +57,6 @@ Sim Cloud Free keeps logs for 30 days by default; see [Run logs](/logs-debugging
 
 ## Related docs
 
-- [Run logs](/logs-debugging/logging) for filters, details, console, and snapshots
+- [Run logs](/logs-debugging/logging) for filters, details, and the console
 - [Alerts](/logs-debugging/alerts) for failure and operational notifications
 - [Data flow](/workflows/data-flow) for resolving block references

@@ -288,7 +288,7 @@ describe('administrator-managed live GitLab authorization', () => {
       'issue:7': docs[0].metadata.confidential ? [] : [grant],
     }))
     await expect(current.read({ id: '7', container: '42', kind: 'issues' })).rejects.toThrow(
-      'no longer available'
+      'unavailable to your account'
     )
     expect(mocks.acl).toHaveBeenCalledTimes(2)
   })

@@ -1,22 +1,19 @@
 'use client'
 
-import { useState } from 'react'
-import { Badge, ChipTag } from '@sim/emcn'
+import { ActivityRow, Badge } from '@sim/emcn'
 import { Database, Plus } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
-import { useQueryState } from 'nuqs'
+import { formatDay } from '@sim/utils/formatting'
+import { QueryLoadError } from '@/components/resource-states'
+import type { SettingsAction } from '@/components/settings/settings-header'
+import { SettingsList } from '@/components/settings/settings-list'
+import { SettingsPanel } from '@/components/settings/settings-panel'
+import { useSettingsSubview } from '@/components/settings/use-settings-subview'
+import { isBlockingQueryError, readableData } from '@/lib/api/client/errors'
 import type { ListedDataDrain } from '@/lib/api/contracts/data-drains'
 import {
+  dataDrainCreateParam,
   dataDrainIdParam,
-  dataDrainIdUrlKeys,
 } from '@/app/workspace/[workspaceId]/settings/[section]/search-params'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
-import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
-import {
-  RESOURCE_LIST_STACK,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/components/use-settings-search'
 import { DataDrainCreate } from '@/ee/data-drains/components/data-drain-create'
 import { DataDrainDetail } from '@/ee/data-drains/components/data-drain-detail'
@@ -27,37 +24,30 @@ interface DataDrainsSettingsProps {
   organizationId: string
 }
 
-interface DrainBadgeProps {
-  drain: ListedDataDrain
-}
-
 /** Marks a drain that is off or keeps failing. */
-function DrainBadge({ drain }: DrainBadgeProps) {
-  if (!drain.enabled) return <ChipTag variant='gray'>Disabled</ChipTag>
+function drainStatus(drain: ListedDataDrain) {
+  if (!drain.enabled) return <Badge>Disabled</Badge>
   return drain.failing ? (
-    <Badge variant='red' size='sm' dot>
+    <Badge variant='red' dot>
       Failing
     </Badge>
-  ) : null
+  ) : undefined
 }
 
 export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) {
-  const { data: drains, isPending, error } = useDataDrains(organizationId)
+  const drainsQuery = useDataDrains(organizationId)
+  const { isPending, error } = drainsQuery
+  const loadBlocked = isBlockingQueryError(drainsQuery)
+  const drains = readableData(drainsQuery)
 
   const [searchTerm, setSearchTerm] = useSettingsSearch()
-  const [selectedDrainId, setSelectedDrainId] = useQueryState(dataDrainIdParam.key, {
-    ...dataDrainIdParam.parser,
-    ...dataDrainIdUrlKeys,
+  const drainView = useSettingsSubview({
+    idParam: dataDrainIdParam.key,
+    createParam: dataDrainCreateParam.key,
   })
-  /** The create flow has no entity id and is not deep-linkable — stays local. */
-  const [isCreating, setIsCreating] = useState(false)
+  const selectedDrainId = drainView.id
 
   const selectedDrain = selectedDrainId ? drains?.find((d) => d.id === selectedDrainId) : undefined
-
-  const closeDetail = () => {
-    setIsCreating(false)
-    void setSelectedDrainId(null, { history: 'replace' })
-  }
 
   const query = searchTerm.trim().toLowerCase()
   const filteredDrains = !query
@@ -72,13 +62,7 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
       )
 
   const actions: SettingsAction[] = [
-    {
-      text: 'Create drain',
-      icon: Plus,
-      variant: 'primary',
-      onSelect: () => setIsCreating(true),
-      disabled: isPending,
-    },
+    { label: 'New drain', icon: Plus, variant: 'primary', onSelect: drainView.create },
   ]
 
   /**
@@ -86,17 +70,14 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
    * link never flashes the list before jumping to it. A dead id still falls back
    * to the list.
    */
-  if (selectedDrainId !== null && isPending) return null
+  if ((selectedDrainId !== null || drainView.creating) && isPending) return null
 
-  if (isCreating) {
+  if (drainView.creating) {
     return (
       <DataDrainCreate
         organizationId={organizationId}
-        onBack={() => setIsCreating(false)}
-        onCreated={(drainId) => {
-          setIsCreating(false)
-          void setSelectedDrainId(drainId)
-        }}
+        onBack={drainView.close}
+        onCreated={drainView.showCreated}
       />
     )
   }
@@ -107,10 +88,14 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
         key={selectedDrain.id}
         organizationId={organizationId}
         drain={selectedDrain}
-        onBack={closeDetail}
+        onBack={drainView.close}
       />
     )
   }
+
+  const loadError = error && (
+    <QueryLoadError query={drainsQuery} fallback="Couldn't load data drains" />
+  )
 
   return (
     <SettingsPanel
@@ -118,47 +103,38 @@ export function DataDrainsSettings({ organizationId }: DataDrainsSettingsProps) 
       search={{
         value: searchTerm,
         onChange: setSearchTerm,
-        placeholder: 'Search data drains...',
-        disabled: isPending,
+        placeholder: 'Search data drains…',
       }}
     >
-      {error ? (
-        <SettingsEmptyState>
-          {getErrorMessage(error, "Couldn't load data drains")}
-        </SettingsEmptyState>
-      ) : isPending ? null : drains && drains.length > 0 ? (
-        <div className={RESOURCE_LIST_STACK}>
-          {filteredDrains.map((drain) => (
-            <SettingsResourceRow
-              key={drain.id}
-              icon={<Database className='text-[var(--text-icon)]' />}
-              iconFilled
-              title={drain.name}
-              description={
-                <>
-                  {`${SOURCE_LABELS[drain.source]} → ${DESTINATION_LABELS[drain.destinationType]} · ${CADENCE_LABELS[drain.scheduleCadence]} · `}
-                  <span suppressHydrationWarning>
-                    {drain.lastRunAt
-                      ? `Last run ${new Date(drain.lastRunAt).toLocaleDateString()}`
-                      : 'Never run'}
-                  </span>
-                </>
-              }
-              onClick={() => void setSelectedDrainId(drain.id)}
-              clickLabel={`Open ${drain.name}`}
-              navigable
-              badge={<DrainBadge drain={drain} />}
-            />
-          ))}
-          {filteredDrains.length === 0 && (
-            <SettingsEmptyState variant='inline'>
-              No drains found matching "{searchTerm}"
-            </SettingsEmptyState>
-          )}
-        </div>
-      ) : (
-        <SettingsEmptyState>No data drains yet</SettingsEmptyState>
-      )}
+      {!loadBlocked && loadError}
+      <SettingsList
+        empty={
+          drains && query && filteredDrains.length === 0
+            ? 'No matching data drains'
+            : isPending
+              ? undefined
+              : 'No data drains yet'
+        }
+        status={loadBlocked && loadError}
+      >
+        {filteredDrains.map((drain) => (
+          <ActivityRow
+            key={drain.id}
+            leading={<Database />}
+            title={drain.name}
+            detail={
+              <>
+                {`${SOURCE_LABELS[drain.source]} → ${DESTINATION_LABELS[drain.destinationType]} · ${CADENCE_LABELS[drain.scheduleCadence]} · `}
+                <span suppressHydrationWarning>
+                  {drain.lastRunAt ? `Last run ${formatDay(drain.lastRunAt)}` : 'Never run'}
+                </span>
+              </>
+            }
+            textMetadata={drainStatus(drain)}
+            onOpen={() => drainView.open(drain.id)}
+          />
+        ))}
+      </SettingsList>
     </SettingsPanel>
   )
 }

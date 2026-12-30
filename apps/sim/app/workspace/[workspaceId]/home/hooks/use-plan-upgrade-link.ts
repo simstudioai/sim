@@ -61,20 +61,20 @@ export function usePlanUpgradeLink(data: PlanUpgradeLinkInput): PlanUpgradeLink 
       ? organizationContext.viewer.isAdmin
       : Boolean(hostContext && canManageWorkspaceBilling(hostContext, session?.user?.id)))
   const action = planRequired
-    ? 'upgrade this workspace’s plan'
-    : 'manage this workspace’s usage limits'
+    ? "upgrade this workspace's plan"
+    : "manage this workspace's usage limits"
   const unavailableMessage = organizationContext
     ? planRequired
-      ? 'Contact an organization admin to upgrade this organization’s plan.'
-      : 'Contact an organization admin to manage usage limits.'
+      ? "Ask your admin to upgrade this organization's plan."
+      : 'Ask your admin to manage usage limits.'
     : hostContext?.hostOrganizationId
-      ? `Contact an organization admin to ${action}.`
+      ? `Ask your admin to ${action}.`
       : `Only the workspace owner can ${action}.`
 
   return {
     href,
     opensInNewTab: !hosted || navigationTarget === '_blank',
-    buttonLabel: data.action === 'upgrade_plan' ? 'Upgrade Plan' : 'Increase Limit',
+    buttonLabel: data.action === 'upgrade_plan' ? 'Upgrade plan' : 'Increase limit',
     canManageBilling,
     unavailableMessage,
   }

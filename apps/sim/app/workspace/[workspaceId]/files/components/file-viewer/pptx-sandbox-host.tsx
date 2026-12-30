@@ -213,14 +213,12 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
   }
 
   return (
-    <div className='flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-[var(--surface-1)]'>
+    <div className='flex size-full min-h-0 flex-1 flex-col overflow-hidden bg-[var(--surface-1)]'>
       <PreviewToolbar
         navigation={{
           current: currentSlide,
           total: slideCount,
           label: 'slide',
-          canPrevious: slideCount > 0 && currentSlide > 1,
-          canNext: slideCount > 0 && currentSlide < slideCount,
           onPrevious: () => goToSlide(currentSlide - 1),
           onNext: () => goToSlide(currentSlide + 1),
         }}
@@ -228,7 +226,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
           label: `${zoomPercent}%`,
           canZoomOut: zoomPercent > ZOOM_MIN,
           canZoomIn: zoomPercent < ZOOM_MAX,
-          onReset: () => {
+          onFit: () => {
             void applyZoomFromCenter(100)
           },
           onZoomOut: () => {

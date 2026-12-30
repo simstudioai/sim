@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useId } from 'react'
-import { ChevronDown, cn, Expandable, ExpandableContent, handleKeyboardActivation } from '@sim/emcn'
+import { ChevronDown, cn, Expandable, ExpandableContent } from '@sim/emcn'
 import { ActivityViewport } from '@/app/workspace/[workspaceId]/home/components/message-content/components/agent-group/activity-viewport'
 
 export interface ActivityDisclosureProps {
@@ -29,33 +29,32 @@ export function ActivityDisclosure({
 
   return (
     <div className='flex min-w-0 flex-col'>
-      <div
-        role={collapsible ? 'button' : undefined}
-        tabIndex={collapsible ? 0 : undefined}
-        aria-expanded={collapsible ? expanded : undefined}
-        aria-controls={collapsible ? contentId : undefined}
-        aria-labelledby={collapsible ? headerId : undefined}
-        onClick={collapsible ? onToggle : undefined}
-        onKeyDown={collapsible ? (event) => handleKeyboardActivation(event, onToggle) : undefined}
-        className={cn(
-          'flex w-full min-w-0 items-center gap-2 text-left',
-          collapsible && 'group/agent cursor-pointer'
-        )}
-      >
-        <span id={headerId} className='flex min-w-0'>
-          {header}
-        </span>
-        {collapsible && (
+      {collapsible ? (
+        <button
+          type='button'
+          aria-expanded={expanded}
+          aria-controls={contentId}
+          aria-labelledby={headerId}
+          onClick={onToggle}
+          className='group/agent flex w-full min-w-0 cursor-pointer items-center gap-2 text-left'
+        >
+          <span id={headerId} className='flex min-w-0'>
+            {header}
+          </span>
           <ChevronDown
             aria-hidden
             className={cn(
-              'size-[14px] shrink-0 text-[var(--text-icon)] transition-[transform,opacity] duration-150',
+              'size-3.5 shrink-0 text-[var(--text-icon)] transition-[transform,opacity] duration-150',
               !expanded &&
                 '-rotate-90 opacity-0 group-hover/agent:opacity-100 group-focus-visible/agent:opacity-100'
             )}
           />
-        )}
-      </div>
+        </button>
+      ) : (
+        <div className='flex w-full min-w-0 items-center gap-2 text-left'>
+          <span className='flex min-w-0'>{header}</span>
+        </div>
+      )}
       {collapsible && (
         <Expandable expanded={expanded}>
           <ExpandableContent id={contentId}>

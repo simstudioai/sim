@@ -7,7 +7,7 @@ import { ResumeExecutionUnavailable } from '@/app/(interfaces)/resume/[workflowI
 import ResumeExecutionPage from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-page-client'
 
 export const metadata: Metadata = {
-  title: 'Resume Execution',
+  title: 'Resume execution',
   robots: { index: false, follow: false },
 }
 

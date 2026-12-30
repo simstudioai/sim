@@ -18,7 +18,7 @@ export const secretDetailViewUrlKeys = {
 
 /**
  * Active tab inside the usage view, so a shared `secret-view=usage` link can land on either
- * reading. Defaults to `logs`, which is what the header's "See usage" opened before References
+ * reading. Defaults to `logs`, which is what the header's "View usage" opened before References
  * existed — the action's name still promises the trail.
  */
 export const secretUsageTabParam = {

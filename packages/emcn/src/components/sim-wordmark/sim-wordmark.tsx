@@ -1,22 +1,19 @@
-import { WORDMARK_PATHS, WORDMARK_VIEW_BOX } from '@sim/emcn'
+import { WORDMARK_PATHS, WORDMARK_VIEW_BOX } from './paths'
 
 const WORDMARK_FILLS = {
   body: 'var(--text-body)',
   'brand-muted': 'var(--text-tertiary)',
-  inherit: 'currentColor',
-  'muted-inverse': 'var(--text-muted-inverse)',
 } as const
 
 const WORDMARK_SIZES = {
   nav: { width: 37, height: 18, className: '-translate-y-[1.5px] h-[18px] w-auto' },
-  tag: { width: 21, height: 10, className: 'h-[10px] w-auto' },
   loading: { width: 67, height: 32, className: 'h-8 w-auto' },
 } as const
 
 export interface SimWordmarkProps {
-  /** Navbar, compact 20px ChipTag, or centered application loading mark. */
+  /** Navbar, or the centered application loading mark. */
   size?: keyof typeof WORDMARK_SIZES
-  /** Body ink, inherited foreground, muted brand ink, or light ink for inverse surfaces. */
+  /** Body ink, or the muted brand ink. */
   tone?: keyof typeof WORDMARK_FILLS
 }
 

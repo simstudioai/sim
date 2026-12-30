@@ -204,7 +204,7 @@ describe('connecting an account in a sign-in window', () => {
     await start('account')
     await start('reconnect')
     expect(controls.reconnect.error?.message).toBe(
-      'Finish or cancel your current account connection first.'
+      'Finish or cancel your current account connection first'
     )
     expect(signIn.windows).toHaveLength(1)
 

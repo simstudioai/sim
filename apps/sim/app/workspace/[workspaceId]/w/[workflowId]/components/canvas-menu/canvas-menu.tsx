@@ -1,7 +1,23 @@
 'use client'
 
 import type { RefObject } from 'react'
-import { Popover, PopoverAnchor, PopoverContent, PopoverDivider, PopoverItem } from '@sim/emcn'
+import { PositionedMenu } from '@sim/emcn'
+import {
+  BubbleChatClose,
+  BubbleChatPreview,
+  Clipboard,
+  Layout,
+  Library,
+  Lock,
+  Plus,
+  Redo,
+  Search,
+  SelectAll,
+  TypeJson,
+  Undo,
+  Unlock,
+} from '@sim/emcn/icons'
+import { formatShortcut } from '@/lib/core/utils/platform'
 
 /**
  * Props for CanvasMenu component
@@ -25,13 +41,17 @@ export interface CanvasMenuProps {
   isVariablesOpen?: boolean
   isChatOpen?: boolean
   hasClipboard?: boolean
-  disableEdit?: boolean
+  /** Whether the viewer's role can edit the workflow; without it the edit rows are left out. */
+  canEdit?: boolean
   canAdmin?: boolean
+  /** Why the edit rows are paused while the workflow connection is down; they stay, disabled with it. */
+  pausedReason?: string
+  /** Whether the viewer's role can run the workflow (and so use the test chat), even while it is locked. */
+  canRun?: boolean
   canUndo?: boolean
   canRedo?: boolean
-  isInvitationsDisabled?: boolean
-  /** Whether the workflow has locked blocks (disables auto-layout) */
-  hasLockedBlocks?: boolean
+  /** From `getAutoLayoutBlockedReason`: why Auto layout is disabled, if it is. */
+  autoLayoutBlockedReason?: string
   /** Whether all blocks in the workflow are locked */
   allBlocksLocked?: boolean
   /** Whether the workflow has any blocks */
@@ -61,145 +81,105 @@ export function CanvasMenu({
   isVariablesOpen = false,
   isChatOpen = false,
   hasClipboard = false,
-  disableEdit = false,
+  canEdit = false,
   canAdmin = false,
+  pausedReason,
+  canRun = false,
   canUndo = false,
   canRedo = false,
-  hasLockedBlocks = false,
+  autoLayoutBlockedReason,
   allBlocksLocked = false,
   hasBlocks = false,
 }: CanvasMenuProps) {
   return (
-    <Popover open={isOpen} onOpenChange={(open) => !open && onClose()} size='sm'>
-      <PopoverAnchor
-        style={{
-          position: 'fixed',
-          left: `${position.x}px`,
-          top: `${position.y}px`,
-          width: '1px',
-          height: '1px',
-        }}
-      />
-      <PopoverContent ref={menuRef} align='start' side='bottom' sideOffset={4}>
-        {/* History actions */}
-        <PopoverItem
-          className='group'
-          disabled={disableEdit || !canUndo}
-          onClick={() => {
-            onUndo()
-            onClose()
-          }}
-        >
-          <span>Undo</span>
-          <span className='ml-auto opacity-70 group-hover:opacity-100'>⌘Z</span>
-        </PopoverItem>
-        <PopoverItem
-          className='group'
-          disabled={disableEdit || !canRedo}
-          onClick={() => {
-            onRedo()
-            onClose()
-          }}
-        >
-          <span>Redo</span>
-          <span className='ml-auto opacity-70 group-hover:opacity-100'>⌘⇧Z</span>
-        </PopoverItem>
-        <PopoverItem
-          className='group'
-          disabled={disableEdit || !hasClipboard}
-          onClick={() => {
-            onPaste()
-            onClose()
-          }}
-        >
-          <span>Paste</span>
-          <span className='ml-auto opacity-70 group-hover:opacity-100'>⌘V</span>
-        </PopoverItem>
-
-        {/* Edit and creation actions */}
-        <PopoverDivider />
-        <PopoverItem
-          className='group'
-          disabled={disableEdit}
-          onClick={() => {
-            onAddBlock()
-            onClose()
-          }}
-        >
-          <span>Add block</span>
-          <span className='ml-auto opacity-70 group-hover:opacity-100'>⌘K</span>
-        </PopoverItem>
-        <PopoverItem
-          className='group'
-          disabled={disableEdit || hasLockedBlocks}
-          onClick={() => {
-            onAutoLayout()
-            onClose()
-          }}
-          title={hasLockedBlocks ? 'Unlock blocks to use auto-layout' : undefined}
-        >
-          <span>Auto-layout</span>
-          <span className='ml-auto opacity-70 group-hover:opacity-100'>⇧L</span>
-        </PopoverItem>
-        {canAdmin && onToggleWorkflowLock && (
-          <PopoverItem
-            disabled={!hasBlocks}
-            onClick={() => {
-              onToggleWorkflowLock()
-              onClose()
-            }}
-          >
-            <span>{allBlocksLocked ? 'Unlock workflow' : 'Lock workflow'}</span>
-          </PopoverItem>
-        )}
-        <PopoverItem
-          onClick={() => {
-            onFitToView()
-            onClose()
-          }}
-        >
-          Fit to view
-        </PopoverItem>
-
-        {/* Navigation actions */}
-        <PopoverDivider />
-        <PopoverItem
-          className='group'
-          onClick={() => {
-            onOpenSearchReplace()
-            onClose()
-          }}
-        >
-          <span>Search and replace</span>
-          <span className='ml-auto opacity-70 group-hover:opacity-100'>⌘F</span>
-        </PopoverItem>
-        <PopoverItem
-          className='group'
-          onClick={() => {
-            onOpenLogs()
-            onClose()
-          }}
-        >
-          <span>Open logs</span>
-          <span className='ml-auto opacity-70 group-hover:opacity-100'>⌘L</span>
-        </PopoverItem>
-        <PopoverItem
-          onClick={() => {
-            onToggleVariables()
-            onClose()
-          }}
-        >
-          {isVariablesOpen ? 'Close variables' : 'Open variables'}
-        </PopoverItem>
-        <PopoverItem
-          onClick={() => {
-            onToggleChat()
-            onClose()
-          }}
-        >
-          {isChatOpen ? 'Close chat' : 'Open chat'}
-        </PopoverItem>
-      </PopoverContent>
-    </Popover>
+    <PositionedMenu
+      open={isOpen}
+      position={position}
+      onClose={onClose}
+      ref={menuRef}
+      actions={() => [
+        canEdit && {
+          label: 'Undo',
+          icon: Undo,
+          shortcut: formatShortcut('Z'),
+          disabled: !canUndo || Boolean(pausedReason),
+          disabledReason: pausedReason,
+          onSelect: onUndo,
+        },
+        canEdit && {
+          label: 'Redo',
+          icon: Redo,
+          shortcut: formatShortcut('Z', { shift: true }),
+          disabled: !canRedo || Boolean(pausedReason),
+          disabledReason: pausedReason,
+          onSelect: onRedo,
+        },
+        canEdit && {
+          label: 'Paste',
+          icon: Clipboard,
+          shortcut: formatShortcut('V'),
+          disabled: !hasClipboard || Boolean(pausedReason),
+          disabledReason: pausedReason,
+          onSelect: onPaste,
+        },
+        canEdit && {
+          label: 'Add block',
+          icon: Plus,
+          shortcut: formatShortcut('K'),
+          separatorBefore: true,
+          disabled: Boolean(pausedReason),
+          disabledReason: pausedReason,
+          onSelect: onAddBlock,
+        },
+        canEdit && {
+          label: 'Auto layout',
+          icon: Layout,
+          shortcut: formatShortcut('L', { shift: true, primary: false }),
+          disabled: Boolean(autoLayoutBlockedReason),
+          disabledReason: autoLayoutBlockedReason,
+          onSelect: onAutoLayout,
+        },
+        canAdmin &&
+          onToggleWorkflowLock && {
+            id: 'lock',
+            label: allBlocksLocked ? 'Unlock workflow' : 'Lock workflow',
+            icon: allBlocksLocked ? Unlock : Lock,
+            disabled: !hasBlocks || Boolean(pausedReason),
+            disabledReason: pausedReason,
+            onSelect: onToggleWorkflowLock,
+          },
+        {
+          label: 'Fit to view',
+          icon: SelectAll,
+          shortcut: formatShortcut('F', { shift: true }),
+          onSelect: onFitToView,
+        },
+        {
+          label: 'Search and replace',
+          icon: Search,
+          shortcut: formatShortcut('F'),
+          separatorBefore: true,
+          onSelect: onOpenSearchReplace,
+        },
+        {
+          label: 'Open logs',
+          icon: Library,
+          shortcut: formatShortcut('L'),
+          onSelect: onOpenLogs,
+        },
+        {
+          id: 'variables',
+          label: isVariablesOpen ? 'Close variables' : 'Open variables',
+          icon: TypeJson,
+          onSelect: onToggleVariables,
+        },
+        canRun && {
+          id: 'test-chat',
+          label: isChatOpen ? 'Close test chat' : 'Open test chat',
+          icon: isChatOpen ? BubbleChatClose : BubbleChatPreview,
+          onSelect: onToggleChat,
+        },
+      ]}
+    />
   )
 }

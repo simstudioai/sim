@@ -11,11 +11,12 @@ import {
   useState,
 } from 'react'
 import {
+  Badge,
   ChipModalField,
-  ChipTag,
   cn,
   CollapsibleCard,
   disclosureChevronClass,
+  EmptyLine,
   InfoCard,
   Label,
   OverflowText,
@@ -117,11 +118,7 @@ export function ChangeList({
   }, [selectedBlockId])
 
   if (!summary.hasChanges) {
-    return (
-      <div className='flex h-full items-center justify-center px-6 text-center text-small text-[var(--text-placeholder)]'>
-        These versions are identical
-      </div>
-    )
+    return <EmptyLine className='px-4 py-3'>These versions are identical</EmptyLine>
   }
 
   const hasConnectionChanges = summary.edgeChanges.added > 0 || summary.edgeChanges.removed > 0
@@ -271,7 +268,7 @@ const BlockCard = memo(function BlockCard({
         }
         badge={
           <>
-            <ChipTag variant='gray'>{DIFF_LABEL[entry.status]}</ChipTag>
+            <Badge>{DIFF_LABEL[entry.status]}</Badge>
             {hasBody && (
               <ChevronDown className={cn(disclosureChevronClass, collapsed && '-rotate-90')} />
             )}
@@ -282,13 +279,13 @@ const BlockCard = memo(function BlockCard({
           {entry.moved && (
             <div className='flex flex-col gap-1'>
               {entry.moved.into && (
-                <span className='text-small text-[var(--text-primary)]'>
+                <span className='text-control text-[var(--text-primary)]'>
                   Moved into{' '}
                   <span className='font-medium'>{humanizeBlockName(entry.moved.into)}</span>
                 </span>
               )}
               {entry.moved.outOf && (
-                <span className='text-small text-[var(--text-primary)]'>
+                <span className='text-control text-[var(--text-primary)]'>
                   Moved out of{' '}
                   <span className='font-medium'>{humanizeBlockName(entry.moved.outOf)}</span>
                 </span>
@@ -356,7 +353,7 @@ interface NamedRowProps {
 /** A signed one-line entry: a connection, a variable, or a block that entered or left a container. */
 function NamedRow({ kind, name }: NamedRowProps) {
   return (
-    <div className='flex items-center gap-2 text-small'>
+    <div className='flex items-center gap-2 text-control'>
       <span className={cn('w-3 shrink-0 text-center font-mono', DIFF_SIGN_CLASS[kind])}>
         {DIFF_SIGN[kind]}
       </span>

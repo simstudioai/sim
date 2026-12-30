@@ -7,19 +7,30 @@ import {
 } from '@/lib/core/orchestration/types'
 import { FILE_CACHE_CONTROL } from '@/lib/uploads/server/delivery'
 
-/** Keep the public cookie endpoints' existing error envelope and retry header. */
+/** What a visitor reads for each machine code the shared deployment gate refuses with. */
+const AUTH_CODE_COPY = new Map([
+  ['auth_required_password', 'Enter the password to view this file.'],
+  ['auth_required_email', 'Verify your email to view this file.'],
+  ['auth_required_verified_email', 'Verify your email to view this file.'],
+  ['otp_required', 'Enter the verification code sent to your email.'],
+  ['auth_required_sso', 'Sign in with SSO to view this file.'],
+])
+
+/**
+ * The public cookie endpoints' refusal, with its retry header. `error` is always copy a visitor can
+ * read; a refusal the gate names by code (`auth_required_password`) carries it in `code`.
+ */
 export function publicFileAuthDenied(result: {
   error?: string
   status?: number
   retryAfterMs?: number
 }) {
-  const response = NextResponse.json(
-    { error: result.error ?? 'auth_required_password' },
-    {
-      status: result.status ?? 401,
-      headers: { 'Cache-Control': FILE_CACHE_CONTROL.noStore, 'X-Content-Type-Options': 'nosniff' },
-    }
-  )
+  const code = result.error ?? 'auth_required_password'
+  const copy = AUTH_CODE_COPY.get(code)
+  const response = NextResponse.json(copy ? { error: copy, code } : { error: code }, {
+    status: result.status ?? 401,
+    headers: { 'Cache-Control': FILE_CACHE_CONTROL.noStore, 'X-Content-Type-Options': 'nosniff' },
+  })
   if (result.status === 429 && result.retryAfterMs !== undefined)
     response.headers.set('Retry-After', String(Math.ceil(result.retryAfterMs / 1000)))
   return response

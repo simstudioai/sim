@@ -299,12 +299,6 @@ export const VantaBlock: BlockConfig = {
       placeholder: 'ISO 8601 date (e.g., 2026-06-01)',
       condition: { field: 'operation', value: 'upload_document_file' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date (e.g., 2026-06-01) for when the document is effective from. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'frameworkMatchesAny',
@@ -623,12 +617,6 @@ export const VantaBlock: BlockConfig = {
       placeholder: 'ISO 8601 date (e.g., 2026-06-01)',
       condition: { field: 'operation', value: 'list_vulnerabilities' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date (e.g., 2026-06-01) for the start of the SLA deadline range. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'slaDeadlineBeforeDate',
@@ -637,12 +625,6 @@ export const VantaBlock: BlockConfig = {
       placeholder: 'ISO 8601 date (e.g., 2026-06-30)',
       condition: { field: 'operation', value: 'list_vulnerabilities' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date (e.g., 2026-06-30) for the end of the SLA deadline range. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'isRemediatedOnTime',
@@ -664,12 +646,6 @@ export const VantaBlock: BlockConfig = {
       placeholder: 'ISO 8601 date (e.g., 2026-06-01)',
       condition: { field: 'operation', value: 'list_vulnerability_remediations' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date (e.g., 2026-06-01) for the start of the remediation date range. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'remediatedBeforeDate',
@@ -678,12 +654,6 @@ export const VantaBlock: BlockConfig = {
       placeholder: 'ISO 8601 date (e.g., 2026-06-30)',
       condition: { field: 'operation', value: 'list_vulnerability_remediations' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date (e.g., 2026-06-30) for the end of the remediation date range. Return ONLY the date string - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'assetType',

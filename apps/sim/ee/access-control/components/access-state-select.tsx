@@ -27,7 +27,7 @@ export function AccessStateSelect({
     <ChipDropdown
       aria-label={`${label}: ${ACCESS_OPTIONS.find((option) => option.value === value)?.label}`}
       value={value}
-      onChange={(next) => onChange(next as PermissionGroupAccessState)}
+      onChange={onChange}
       options={
         canRequest
           ? ACCESS_OPTIONS
@@ -37,7 +37,7 @@ export function AccessStateSelect({
       }
       disabled={disabled}
       matchTriggerWidth={false}
-      className='w-[132px] shrink-0'
+      className='w-33 shrink-0'
     />
   )
 }
@@ -52,10 +52,10 @@ interface BulkAccessSelectProps {
 export function BulkAccessSelect({ onChange, disabled, canRequest = true }: BulkAccessSelectProps) {
   return (
     <ChipDropdown
+      variant='ghost'
       aria-label='Set shown permissions to'
-      placeholder='Set shown to...'
-      value=''
-      onChange={(next) => onChange(next as PermissionGroupAccessState)}
+      placeholder='Set shown to…'
+      onChange={onChange}
       options={
         canRequest
           ? ACCESS_OPTIONS
@@ -63,7 +63,7 @@ export function BulkAccessSelect({ onChange, disabled, canRequest = true }: Bulk
       }
       disabled={disabled}
       matchTriggerWidth={false}
-      className='w-[140px] shrink-0 max-sm:min-w-0 max-sm:flex-1'
+      className='w-35 shrink-0'
     />
   )
 }

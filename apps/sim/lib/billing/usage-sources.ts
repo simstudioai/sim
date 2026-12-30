@@ -16,6 +16,12 @@ export const INTERNAL_USAGE_LOG_SOURCES = [
 
 export type InternalUsageLogSource = (typeof INTERNAL_USAGE_LOG_SOURCES)[number]
 
+/**
+ * The sources a new charge may name. `wand` was AI generation in the workflow editor, which is
+ * gone; it stays readable so past ledger rows, invoices and the public usage filter keep working.
+ */
+export type ChargeableUsageLogSource = Exclude<InternalUsageLogSource, 'wand'>
+
 export const BILLING_USAGE_LOG_SOURCES = [
   'workflow',
   'wand',

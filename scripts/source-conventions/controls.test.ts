@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest'
+import { hits, lines } from './testing'
+
+const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/row.tsx'
+
+describe('search-filter-value', () => {
+  it('flags useDebounce on a search term, however it is read', () => {
+    const source = [
+      'const a = useDebounce(searchQuery, SEARCH_DEBOUNCE_MS)',
+      'const b = useDebounce(selectorSearch.trim(), SEARCH_DEBOUNCE_MS)',
+      "const c = useDebounce(suggestionQuery ?? '', 200)",
+      'const d = useDebounce(filters.term.toLowerCase(), 300)',
+      'const e = useDebounce(filterText, 300)',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'search-filter-value')).toEqual([1, 2, 3, 4, 5])
+    expect(hits('apps/sim/hooks/use-people.ts', source, 'search-filter-value')).toHaveLength(5)
+  })
+
+  it('leaves debounced values that are not a search, the settled hook, and tests alone', () => {
+    const source = [
+      'const a = useDebounce(selectedLogId, 300)',
+      'const b = useDebounce(date, 300)',
+      'const c = useDebounce(scale, 100) || scale',
+      'const d = useDebounce(filters, 300)',
+      'const e = useSearchFilterValue(searchQuery, SEARCH_DEBOUNCE_MS).trim()',
+      'const f = useDebounce(terminalWidth, 100)',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'search-filter-value')).toEqual([])
+    expect(
+      hits('apps/sim/app/row.test.tsx', 'useDebounce(search, 1)', 'search-filter-value')
+    ).toEqual([])
+  })
+})
+
+describe('confirm-contract', () => {
+  const modal = (open: string, onClick: string) =>
+    `const m = <ChipConfirmModal open={${open}} onOpenChange={setOpen} confirm={{ label: 'Delete', onClick: ${onClick} }} />`
+
+  it('flags a fire-and-forget mutate, a self-close and a swallowed catch', () => {
+    expect(hits(COMPONENT, modal('open', '() => remove.mutate(id)'), 'confirm-contract')).toEqual([
+      '.mutate(',
+    ])
+    expect(
+      hits(
+        COMPONENT,
+        modal(
+          'Boolean(pendingDelete)',
+          'async () => { await remove.mutateAsync(id); setPendingDelete(null) }'
+        ),
+        'confirm-contract'
+      )
+    ).toEqual(['setPendingDelete(…)'])
+    expect(
+      hits(
+        COMPONENT,
+        modal(
+          'isOpen',
+          'async () => { try { await remove.mutateAsync(id) } catch (e) { toast(e) } }'
+        ),
+        'confirm-contract'
+      )
+    ).toEqual(['catch'])
+  })
+
+  it('follows a handler the file declares, as a function, a const or a useCallback', () => {
+    const declared = [
+      'function handleDelete() { remove.mutate(id) }',
+      modal('open', 'handleDelete'),
+    ].join('\n')
+    expect(hits(COMPONENT, declared, 'confirm-contract')).toEqual(['.mutate('])
+    const callback = [
+      'const handleDelete = useCallback(() => { setOpen(false) }, [])',
+      modal('open', 'handleDelete'),
+    ].join('\n')
+    expect(hits(COMPONENT, callback, 'confirm-contract')).toEqual(['setOpen(…)'])
+  })
+
+  it('allows a returned promise, a rethrowing catch, teardown of other state, and opening', () => {
+    const fine = [
+      modal('open', '() => remove.mutateAsync(id)'),
+      modal('open', 'async () => { try { await run() } catch (e) { log(e); throw e } }'),
+      modal('open', 'async () => { try { await run() } catch (e) { return Promise.reject(e) } }'),
+      modal('Boolean(target)', 'async () => { await run(); setSelection(null) }'),
+      modal('open', 'async () => { await run(); setOpen(true) }'),
+    ].join('\n')
+    expect(hits(COMPONENT, fine, 'confirm-contract')).toEqual([])
+  })
+})
+
+describe('confirm-label', () => {
+  it('flags a destructive verb that repeats its noun, and passes the bare verb and `… all`', () => {
+    const source = [
+      "const a = <ChipConfirmModal confirm={{ label: 'Delete account', onClick: run }} />",
+      "const b = <ChipConfirmModal confirm={{ label: 'Revoke key', onClick: run }} />",
+      "const c = <ChipConfirmModal confirm={{ label: 'Delete', onClick: run }} />",
+      "const d = <ChipConfirmModal confirm={{ label: 'Remove all', onClick: run }} />",
+      "const e = <ChipConfirmModal confirm={{ label: 'Discard draft', onClick: run }} />",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'confirm-label')).toEqual(['Delete account', 'Revoke key'])
+  })
+})
+
+describe('popover-panel-focus', () => {
+  const popover = (props: string, body: string) =>
+    [
+      "import { Chip, PopoverContent } from '@sim/emcn'",
+      `const p = <PopoverContent${props}>${body}</PopoverContent>`,
+    ].join('\n')
+
+  it('flags a default popover that renders focusable controls itself', () => {
+    expect(hits(COMPONENT, popover('', '<Chip>View all</Chip>'), 'popover-panel-focus')).toEqual([
+      '<PopoverContent> renders <Chip>',
+    ])
+    expect(
+      hits(
+        COMPONENT,
+        popover(" appearance='default'", '<div><a href={u}>x</a></div>'),
+        'popover-panel-focus'
+      )
+    ).toEqual(['<PopoverContent> renders <a>'])
+    const linked = [
+      "import Link from 'next/link'",
+      "import { PopoverContent } from '@sim/emcn'",
+      "const p = <PopoverContent appearance='tooltip'><Link href={u}>x</Link></PopoverContent>",
+    ].join('\n')
+    expect(hits(COMPONENT, linked, 'popover-panel-focus')).toEqual([
+      '<PopoverContent> renders <Link>',
+    ])
+  })
+
+  it('leaves a panel, its own focus handling, a typeahead anchor and text-only content alone', () => {
+    expect(
+      hits(COMPONENT, popover(" appearance='panel'", '<Chip>x</Chip>'), 'popover-panel-focus')
+    ).toEqual([])
+    expect(
+      hits(
+        COMPONENT,
+        popover(' onOpenAutoFocus={focusFirst}', '<Chip>x</Chip>'),
+        'popover-panel-focus'
+      )
+    ).toEqual([])
+    expect(hits(COMPONENT, popover('', '<p>Saved</p>'), 'popover-panel-focus')).toEqual([])
+    const typeahead = popover('', '<Chip>x</Chip>').replace(
+      'PopoverContent }',
+      'PopoverAnchor, PopoverContent }'
+    )
+    expect(hits(COMPONENT, typeahead, 'popover-panel-focus')).toEqual([])
+  })
+})
+
+describe('clickable-badge', () => {
+  it('flags a Badge with onClick anywhere, and leaves a status badge alone', () => {
+    const source = [
+      "import { Badge } from '@sim/emcn'",
+      'const a = <Badge onClick={fix}>Update</Badge>',
+      "const b = <Badge variant='red'>Failed</Badge>",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'clickable-badge')).toEqual([2])
+    expect(lines('packages/workflow-renderer/src/block.tsx', source, 'clickable-badge')).toEqual([
+      2,
+    ])
+  })
+})
+
+describe('stable-action-id', () => {
+  it('flags an action whose label flips with state and that sets no id', () => {
+    const source = [
+      "const a = [{ label: pending ? 'Adding…' : 'Add', icon: Plus, onSelect: add }]",
+      "const b = [{ label: open ? 'Close' : 'Open', href: url, icon: Eye }]",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'stable-action-id')).toEqual([1, 2])
+  })
+
+  it('leaves an action with an id or a spread, a fixed label, and picker options alone', () => {
+    const source = [
+      "const a = [{ id: 'add', label: pending ? 'Adding…' : 'Add', icon: Plus, onSelect: add }]",
+      "const b = [{ ...base, label: pending ? 'Adding…' : 'Add', onSelect: add }]",
+      'const c = [{ label: `Hide ${noun}`, icon: EyeOff, onSelect: hide }]',
+      "const d = [{ value: 'new', label: n ? 'Connect another' : 'Connect', onSelect: connect }]",
+      "const e = { label: open ? 'Close' : 'Open' }",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'stable-action-id')).toEqual([])
+  })
+})
+
+describe('disabled-reason', () => {
+  const chip = "import { Button, Chip } from '@sim/emcn'"
+
+  it('flags a disabled control or menu action that does not say why', () => {
+    const source = [
+      chip,
+      'const a = <Chip disabled={!canEdit} onClick={edit}>Edit</Chip>',
+      "const b = <Button size='icon' disabled aria-label='Close' />",
+      "const c = [{ label: 'Rename', icon: Pencil, onSelect: rename, disabled: locked }]",
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'disabled-reason')).toEqual(['<Chip>', '<Button>', 'action'])
+  })
+
+  it('accepts a reason, a spread, a submit, a form action and a pending label on the condition', () => {
+    const source = [
+      chip,
+      "const a = <Chip disabled={!canEdit} disabledReason='Only editors can rename'>Edit</Chip>",
+      'const b = <Chip disabled={x} {...rest}>Edit</Chip>',
+      "const c = <Chip type='submit' disabled={!valid}>Save</Chip>",
+      "const d = <Chip disabled={saving}>{saving ? 'Saving…' : 'Save'}</Chip>",
+      "const e = [{ label: 'Rename', onSelect: rename, disabled: locked, disabledReason: why }]",
+      "const f = [{ label: 'Rename', onSelect: rename, ...disabledBy(why) }]",
+      "const g = [{ label: busy ? 'Renaming…' : 'Rename', onSelect: rename, disabled: busy }]",
+      "const h = <ChipModal primaryAction={{ label: 'Save', onSelect: save, disabled: !valid }} />",
+      'const i = <Chip disabled={false}>Edit</Chip>',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'disabled-reason')).toEqual([])
+  })
+
+  it('does not read route loaders, the resource chrome fallback or tests', () => {
+    const source = `${chip}\nconst a = <Chip disabled>New</Chip>`
+    for (const file of [
+      'apps/sim/app/workspace/[workspaceId]/files/loading.tsx',
+      'apps/sim/app/workspace/[workspaceId]/components/resource/components/resource-chrome-fallback/resource-chrome-fallback.tsx',
+      'apps/sim/app/workspace/[workspaceId]/files/row.test.tsx',
+    ]) {
+      expect(hits(file, source, 'disabled-reason')).toEqual([])
+    }
+  })
+})

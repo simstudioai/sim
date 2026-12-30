@@ -1,4 +1,5 @@
 import type { McpServer } from '@/lib/api/contracts/mcp'
+import { countLabel } from '@/lib/core/utils/count-label'
 
 interface NamedTool {
   name: string
@@ -11,7 +12,7 @@ export function getServerToolsLabel(
   authType?: McpServer['authType']
 ): string {
   if (connectionStatus === 'error') {
-    return lastError?.trim() || 'Unable to connect'
+    return lastError?.trim() || "Couldn't connect"
   }
 
   if (connectionStatus === 'disconnected') {
@@ -21,7 +22,6 @@ export function getServerToolsLabel(
   }
 
   const count = tools.length
-  const plural = count !== 1 ? 's' : ''
   const names = count > 0 ? `: ${tools.map((tool) => tool.name).join(', ')}` : ''
-  return `${count} tool${plural}${names}`
+  return `${countLabel(count, 'tool')}${names}`
 }

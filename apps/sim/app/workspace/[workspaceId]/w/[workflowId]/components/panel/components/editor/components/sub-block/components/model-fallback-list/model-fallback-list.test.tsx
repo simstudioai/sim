@@ -166,6 +166,6 @@ describe('ModelFallbackList', () => {
     const html = render()
     expect(html).not.toContain('aria-label="Move up"')
     expect(html).not.toContain('sk-raw-through-socket')
-    expect(html).toContain('data-combobox="Select a secret" data-value=""')
+    expect(html).toContain('data-combobox="Select secret" data-value=""')
   })
 })

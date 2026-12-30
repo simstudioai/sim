@@ -19,7 +19,6 @@ export interface MenuDeps {
   openSettings: () => void
   /** Opens the native server picker (see main/server-window.ts). */
   openServerSettings: () => void
-  openFolderAccess: (parent: BrowserWindow) => void
   newWindow: () => void
   newChat: () => void
   openQuickChat: () => void
@@ -54,7 +53,6 @@ interface SharedMenuItems {
   meetingsItems: MenuItemConstructorOptions[]
   checkForUpdatesItem: MenuItemConstructorOptions
   signOutItem: MenuItemConstructorOptions
-  folderAccessItem: MenuItemConstructorOptions
   newWindowItem: MenuItemConstructorOptions
   newChatItem: MenuItemConstructorOptions
   quickChatItem: MenuItemConstructorOptions
@@ -238,13 +236,6 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     click: deps.checkForUpdates,
   }
   const signOutItem: MenuItemConstructorOptions = { label: 'Sign Out', click: deps.signOut }
-  const folderAccessItem: MenuItemConstructorOptions = {
-    label: 'Folder Access…',
-    click: (_item, focusedWindow) => {
-      const win = focusedWindowOrMain(focusedWindow)
-      if (win) deps.openFolderAccess(win)
-    },
-  }
   const newWindowItem: MenuItemConstructorOptions = {
     label: 'New Window',
     accelerator: 'CmdOrCtrl+Shift+N',
@@ -348,7 +339,6 @@ function sharedMenuItems(deps: MenuDeps): SharedMenuItems {
     meetingsItems,
     checkForUpdatesItem,
     signOutItem,
-    folderAccessItem,
     newWindowItem,
     newChatItem,
     quickChatItem,
@@ -365,7 +355,6 @@ function buildWindowsMenu({
   serverItem,
   checkForUpdatesItem,
   signOutItem,
-  folderAccessItem,
   newWindowItem,
   newChatItem,
   quickChatItem,
@@ -379,7 +368,6 @@ function buildWindowsMenu({
         newChatItem,
         quickChatItem,
         { type: 'separator' },
-        folderAccessItem,
         settingsItem,
         serverItem,
         { type: 'separator' },
@@ -421,7 +409,6 @@ function buildMacMenu({
   meetingsItems,
   checkForUpdatesItem,
   signOutItem,
-  folderAccessItem,
   newWindowItem,
   newChatItem,
   quickChatItem,
@@ -448,8 +435,6 @@ function buildMacMenu({
     {
       label: 'File',
       submenu: [
-        folderAccessItem,
-        { type: 'separator' },
         newWindowItem,
         newChatItem,
         quickChatItem,

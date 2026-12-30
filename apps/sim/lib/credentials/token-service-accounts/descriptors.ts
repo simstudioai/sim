@@ -1404,7 +1404,7 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'domain',
         label: 'Region',
-        placeholder: 'Select a region',
+        placeholder: 'Select region',
         secret: false,
         options: LANGSMITH_REGIONS.options,
         defaultValue: LANGSMITH_REGIONS.defaultRegion,
@@ -1433,7 +1433,7 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'domain',
         label: 'Instance',
-        placeholder: 'Select an instance',
+        placeholder: 'Select instance',
         secret: false,
         options: LAUNCHDARKLY_INSTANCES.options,
         defaultValue: LAUNCHDARKLY_INSTANCES.defaultRegion,
@@ -1603,7 +1603,7 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'domain',
         label: 'Region',
-        placeholder: 'Select a region',
+        placeholder: 'Select region',
         secret: false,
         options: SENDGRID_REGIONS.options,
         defaultValue: SENDGRID_REGIONS.defaultRegion,
@@ -1690,7 +1690,7 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'domain',
         label: 'Environment',
-        placeholder: 'Select an environment',
+        placeholder: 'Select environment',
         secret: false,
         options: SQUARE_ENVIRONMENTS.options,
         defaultValue: SQUARE_ENVIRONMENTS.defaultRegion,
@@ -2132,7 +2132,7 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'domain',
         label: 'Data storage region',
-        placeholder: 'Select a region',
+        placeholder: 'Select region',
         secret: false,
         options: SENTRY_REGIONS.options,
         defaultValue: SENTRY_REGIONS.defaultRegion,
@@ -2460,7 +2460,7 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'domain',
         label: 'Region',
-        placeholder: 'Select a data center',
+        placeholder: 'Select data center',
         secret: false,
         options: NEW_RELIC_REGIONS.options,
         hintMessage: 'us, eu, or jp: the data center your New Relic account is in.',
@@ -2752,7 +2752,7 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'domain',
         label: 'Region',
-        placeholder: 'Select a region',
+        placeholder: 'Select region',
         secret: false,
         options: JUMPCLOUD_REGIONS.options,
         defaultValue: JUMPCLOUD_REGIONS.defaultRegion,
@@ -2957,7 +2957,7 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'domain',
         label: 'Data residency',
-        placeholder: 'Select a region',
+        placeholder: 'Select region',
         secret: false,
         options: [
           { value: 'us', label: 'US (app.amplitude.com)' },
@@ -3124,7 +3124,7 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'domain',
         label: 'Token type',
-        placeholder: 'Select a token type',
+        placeholder: 'Select token type',
         secret: false,
         options: [
           { value: 'account', label: 'Account token' },

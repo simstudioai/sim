@@ -113,39 +113,6 @@ export const TinyFishBlock: BlockConfig = {
       description: 'JSON Schema draft-07 contract the extracted result must satisfy',
       condition: { field: 'operation', value: AUTOMATION_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON Schema (draft-07) describing the data the web agent should return.
-
-Rules:
-- Root must be an object with a "type" and "properties".
-- Use "array" with "items" for repeated records such as products, plans, or listings.
-- Only include fields the agent could actually read off the page.
-- Mark the fields that must always be present in "required".
-
-Example:
-{
-  "type": "object",
-  "properties": {
-    "plans": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "name": { "type": "string" },
-          "monthlyPrice": { "type": "number" }
-        },
-        "required": ["name", "monthlyPrice"]
-      }
-    }
-  },
-  "required": ["plans"]
-}
-
-Return ONLY the JSON Schema - no explanations, no extra text.`,
-        placeholder: 'Describe the data you want the agent to bring back...',
-        generationType: 'json-schema',
-      },
     },
     {
       id: 'browserProfile',
@@ -312,19 +279,6 @@ Return ONLY the JSON Schema - no explanations, no extra text.`,
       placeholder: '2026-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'tinyfish_list_runs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-
-Examples:
-- "yesterday at midnight UTC" -> 2026-01-01T00:00:00Z
-- "start of last week" -> appropriate ISO 8601 date
-- "3 days ago" -> appropriate ISO 8601 date
-
-Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the cutoff (e.g., "3 days ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'createdBefore',
@@ -333,19 +287,6 @@ Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`
       placeholder: '2026-02-01T00:00:00Z',
       condition: { field: 'operation', value: 'tinyfish_list_runs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-
-Examples:
-- "yesterday at midnight UTC" -> 2026-01-01T00:00:00Z
-- "start of last week" -> appropriate ISO 8601 date
-- "3 days ago" -> appropriate ISO 8601 date
-
-Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the cutoff (e.g., "3 days ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'sortDirection',
@@ -403,18 +344,6 @@ Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`
       description: 'Comma-separated, 1-10 URLs. Each is fetched independently',
       condition: { field: 'operation', value: 'tinyfish_fetch' },
       required: { field: 'operation', value: 'tinyfish_fetch' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of at most 10 absolute URLs from the user's description.
-
-Rules:
-- Every entry must start with http:// or https://.
-- Separate entries with a comma and a space.
-- Never invent a page that would not plausibly exist.
-
-Return ONLY the comma-separated URL list - no explanations, no extra text.`,
-        placeholder: 'Describe the pages to fetch...',
-      },
     },
     {
       id: 'format',

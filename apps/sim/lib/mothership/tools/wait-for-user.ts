@@ -33,6 +33,24 @@ export function readWaitForUserOutcome(output: unknown): WaitForUserOutcome | nu
 }
 
 const answeredWaits = new LRUCache<string, true>({ max: 200 })
+const answeredWaitListeners = new Set<() => void>()
+
+function setWaitAnswered(toolCallId: string, answered: boolean): void {
+  if (answered) answeredWaits.set(toolCallId, true)
+  else answeredWaits.delete(toolCallId)
+  for (const listener of answeredWaitListeners) listener()
+}
+
+/**
+ * Subscribes to {@link isWaitForUserAnswered} changes, for `useSyncExternalStore`: every Done
+ * button for one wait (the chat's and the resource panel's) disables as soon as either is pressed.
+ */
+export function subscribeWaitForUserAnswers(listener: () => void): () => void {
+  answeredWaitListeners.add(listener)
+  return () => {
+    answeredWaitListeners.delete(listener)
+  }
+}
 
 /**
  * Whether this tab already answered the wait. The call stays executing on screen until the
@@ -57,7 +75,7 @@ export async function answerWaitForUser(
   toolCallId: string,
   answer: WaitForUserAnswer
 ): Promise<boolean> {
-  answeredWaits.set(toolCallId, true)
+  setWaitAnswered(toolCallId, true)
   const body = { toolCallId, status: 'success' as const, message: answer.answer, data: answer }
   for (let attempt = 1; ; attempt++) {
     try {
@@ -68,7 +86,7 @@ export async function answerWaitForUser(
       return attempt === 1 && response.alreadySettled !== true
     } catch (error) {
       if (attempt >= ANSWER_ATTEMPTS) {
-        answeredWaits.delete(toolCallId)
+        setWaitAnswered(toolCallId, false)
         throw error
       }
     }

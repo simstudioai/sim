@@ -19,8 +19,6 @@ export {
   buildMoveOptions,
   buildMoveOptionsExcludingSubtrees,
   parseMoveOptionValue,
-  renderMoveOption,
-  renderMoveOptions,
 } from './move-options'
 export type { SortableResource } from './resource-sort'
 export { compareSortableResources, sortResources } from './resource-sort'

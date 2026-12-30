@@ -463,14 +463,12 @@ function unparkView(view: WebContentsView): void {
  *
  * The renderer's measured report is the ONLY writer of bounds. This module
  * used to also predict a rect on the window's own `resize` event, on the
- * premise that the panel was right-anchored at a constant width — true only
- * after a divider drag pins an inline pixel width. The panel's default is
- * `w-1/2`, so the prediction was wrong by half the frame's window travel and,
+ * premise that the panel was right-anchored at a constant width. The panel is
+ * half (or all) of the chat area, so the prediction was wrong by half the
+ * frame's window travel and,
  * because it shared this dedup key, the two writers each invalidated the
  * other's key and applied a different rect twice per frame. That double
  * compositor resize was the "swimming" the prediction was meant to prevent.
- * A divider drag still gets a predicted rect, from the renderer, where the
- * arithmetic is exact because only the panel's left edge moves.
  *
  * The window's `resize` does drive this function (see {@link bindHostResize}),
  * but only as a trigger — it supplies no rect. The report the renderer already

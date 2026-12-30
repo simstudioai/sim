@@ -15,11 +15,12 @@
         data-src="https://www.sim.ai/extension/new-tab"
         referrerpolicy="no-referrer"
         allow="clipboard-write https://www.sim.ai; microphone https://www.sim.ai"
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-top-navigation-by-user-activation"
       ></iframe>
       <p id="offline" role="status" hidden>You're offline. Sim Home will reconnect when you're back online.</p>
     </main>
     <footer>
+      <button type="button" id="most-visited" hidden>Show most visited</button>
       <a href="https://www.sim.ai/home" referrerpolicy="no-referrer">Open Sim Home</a>
       <button type="button" id="retry" disabled>Reload Sim</button>
       <button type="button" id="restore">Restore previous new tab</button>

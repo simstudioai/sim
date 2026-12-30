@@ -1,4 +1,17 @@
-/** Keeps the workspace layout's heading visible while authorization and content load. */
+'use client'
+
+import { useParams } from 'next/navigation'
+import { SettingsDetailLoading } from '@/components/settings/settings-detail-loading'
+import { organizationRoutes } from '@/lib/navigation/paths'
+
+/** The workspace page's Back while authorization and the roster load. */
 export default function OrganizationWorkspaceLoading() {
-  return null
+  const { organizationId } = useParams<{ organizationId: string }>()
+
+  return (
+    <SettingsDetailLoading
+      backHref={organizationRoutes(organizationId).settingsSection('workspaces')}
+      title='Workspace'
+    />
+  )
 }

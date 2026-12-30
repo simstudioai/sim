@@ -84,7 +84,6 @@ async function fetchDeployedChatConfig(
       if (authType) {
         return { kind: 'auth', authType }
       }
-      throw new Error('Unauthorized', { cause: error })
     }
 
     throw error

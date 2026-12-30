@@ -50,7 +50,9 @@ async function show(data: ArrayBuffer) {
   binary.data = data
   const file = { id: 'file-1', key: 'key-1', size: 1, updatedAt: new Date(0) }
   await act(async () => {
-    root.render(<DocxPreview file={file as WorkspaceFileRecord} workspaceId='ws-1' />)
+    root.render(
+      <DocxPreview file={file as WorkspaceFileRecord} workspaceId='ws-1' enableFind={false} />
+    )
   })
   await settle()
 }
@@ -182,12 +184,12 @@ describe('DocxPreview', () => {
 
   it('shows a newer version after one that failed to render', async () => {
     await show(await createLinkedDocx('broken', { extraBody: UNRENDERABLE }))
-    expect(container.textContent).toContain('Failed to preview')
+    expect(container.textContent).toContain("Couldn't preview")
     expect(pageText()).toBeUndefined()
 
     await show(await createLinkedDocx('repaired'))
     expect(pageText()).toBe('repaired')
-    expect(container.textContent).not.toContain('Failed to preview')
+    expect(container.textContent).not.toContain("Couldn't preview")
   })
 
   it('fits the widest page, whichever comes first', async () => {

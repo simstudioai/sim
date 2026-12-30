@@ -578,11 +578,6 @@ export const CloudflareBlock: BlockConfig = {
           'create_access_service_token',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare name value. Return ONLY the value.',
-        placeholder: 'Describe the name',
-      },
     },
     {
       id: 'status',
@@ -618,11 +613,6 @@ export const CloudflareBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare page value. Return ONLY the value.',
-        placeholder: 'Describe the page',
-      },
     },
     {
       id: 'per_page',
@@ -645,11 +635,6 @@ export const CloudflareBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare per page value. Return ONLY the value.',
-        placeholder: 'Describe the per page',
-      },
     },
     {
       id: 'accountId',
@@ -754,11 +739,6 @@ export const CloudflareBlock: BlockConfig = {
           'update_tunnel_configuration',
           'update_tunnel',
         ],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare account id value. Return ONLY the value.',
-        placeholder: 'Describe the account id',
       },
     },
     {
@@ -877,11 +857,6 @@ export const CloudflareBlock: BlockConfig = {
           'update_zone',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare zone id value. Return ONLY the value.',
-        placeholder: 'Describe the zone id',
-      },
     },
     {
       id: 'type',
@@ -922,11 +897,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Record value, or provide structured record data',
       condition: { field: 'operation', value: ['list_dns_records', 'create_dns_record'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare content value. Return ONLY the value.',
-        placeholder: 'Describe the content',
-      },
     },
     {
       id: 'dnsOrder',
@@ -972,11 +942,6 @@ export const CloudflareBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare search value. Return ONLY the value.',
-        placeholder: 'Describe the search',
-      },
     },
     {
       id: 'tag',
@@ -985,11 +950,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Exact tag name to filter by',
       condition: { field: 'operation', value: 'list_dns_records' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare tag filter value. Return ONLY the value.',
-        placeholder: 'Describe the tag filter',
-      },
     },
     {
       id: 'tag_match',
@@ -1011,11 +971,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Filter by comment content (substring match)',
       condition: { field: 'operation', value: 'list_dns_records' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare comment filter value. Return ONLY the value.',
-        placeholder: 'Describe the comment filter',
-      },
     },
     {
       id: 'recordType',
@@ -1054,11 +1009,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: '1 (automatic)',
       condition: { field: 'operation', value: ['create_dns_record', 'update_dns_record'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare ttl (seconds) value. Return ONLY the value.',
-        placeholder: 'Describe the ttl (seconds)',
-      },
     },
     {
       id: 'recordProxied',
@@ -1079,11 +1029,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'MX/URI priority (e.g., 10)',
       condition: { field: 'operation', value: ['create_dns_record', 'update_dns_record'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare priority value. Return ONLY the value.',
-        placeholder: 'Describe the priority',
-      },
     },
     {
       id: 'comment',
@@ -1092,11 +1037,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Optional comment',
       condition: { field: 'operation', value: ['create_dns_record', 'update_dns_record'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare comment value. Return ONLY the value.',
-        placeholder: 'Describe the comment',
-      },
     },
     {
       id: 'recordTags',
@@ -1105,11 +1045,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Comma-separated tags (e.g., production,web)',
       condition: { field: 'operation', value: 'create_dns_record' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare tags value. Return ONLY the value.',
-        placeholder: 'Describe the tags',
-      },
     },
     {
       id: 'recordId',
@@ -1120,11 +1055,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['update_dns_record', 'delete_dns_record', 'get_dns_record'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare record id value. Return ONLY the value.',
-        placeholder: 'Describe the record id',
       },
     },
     {
@@ -1166,11 +1096,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'e.g., example.com or sub.example.com',
       condition: { field: 'operation', value: 'update_dns_record' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare record name value. Return ONLY the value.',
-        placeholder: 'Describe the record name',
-      },
     },
     {
       id: 'updateRecordContent',
@@ -1179,11 +1104,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'e.g., 192.0.2.1',
       condition: { field: 'operation', value: 'update_dns_record' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare new content value. Return ONLY the value.',
-        placeholder: 'Describe the new content',
-      },
     },
     {
       id: 'updateRecordProxied',
@@ -1205,11 +1125,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Comma-separated tags (e.g., production,web)',
       condition: { field: 'operation', value: 'update_dns_record' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare tags value. Return ONLY the value.',
-        placeholder: 'Describe the tags',
-      },
     },
     {
       id: 'certificateStatus',
@@ -1243,11 +1158,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Comma-separated setting IDs (blank reads the default set)',
       condition: { field: 'operation', value: 'get_zone_settings' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare settings value. Return ONLY the value.',
-        placeholder: 'Describe the settings',
-      },
     },
     {
       id: 'settingId',
@@ -1279,12 +1189,6 @@ export const CloudflareBlock: BlockConfig = {
       required: { field: 'settingId', value: 'ssl_recommender', not: true },
       placeholder: 'e.g., full, strict, on, off, medium',
       condition: { field: 'operation', value: 'update_zone_setting' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the correct value for a Cloudflare zone setting based on the user\'s description.\n\nCommon settings and their valid values:\n- ssl: "off", "flexible", "full", "strict"\n- always_use_https: "on", "off"\n- security_level: "off", "essentially_off", "low", "medium", "high", "under_attack"\n- cache_level: "aggressive", "basic", "simplified"\n- browser_cache_ttl: number in seconds (e.g., 14400 for 4 hours, 86400 for 1 day)\n- rocket_loader: "on", "off"\n- email_obfuscation: "on", "off"\n- hotlink_protection: "on", "off"\n- ip_geolocation: "on", "off"\n- http2: "on", "off"\n- http3: "on", "off"\n- websockets: "on", "off"\n- tls_1_3: "on", "off", "zrt"\n- min_tls_version: "1.0", "1.1", "1.2", "1.3"\n\nFor simple string/boolean settings, return the plain value (e.g., "full", "on").\nFor numeric settings like browser_cache_ttl, return the number (e.g., 14400).\n\nReturn ONLY the value - no explanations, no extra text.',
-        placeholder: 'Describe the value',
-      },
     },
     {
       id: 'since',
@@ -1292,13 +1196,6 @@ export const CloudflareBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'ISO 8601 or relative (e.g., 2024-01-01T00:00:00Z or -6h)',
       condition: { field: 'operation', value: 'dns_analytics' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a timestamp or relative time expression for the Cloudflare DNS Analytics API based on the user\'s description.\nCloudflare accepts either ISO 8601 timestamps (e.g., 2024-01-01T00:00:00Z) or relative expressions (e.g., -6h, -7d, -30d).\nExamples:\n- "last 6 hours" -> -6h\n- "last 24 hours" -> -24h\n- "last 7 days" -> -7d\n- "last 30 days" -> -30d\n- "since January 1st 2024" -> 2024-01-01T00:00:00Z\n- "beginning of this month" -> First day of current month at 00:00:00Z\n- "1 hour ago" -> -1h\n\nReturn ONLY the timestamp or relative expression - no explanations, no quotes, no extra text.',
-        placeholder: 'Describe the start date',
-        generationType: 'timestamp',
-      },
       mode: 'advanced',
     },
     {
@@ -1307,13 +1204,6 @@ export const CloudflareBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'ISO 8601 or relative (e.g., 2024-01-31T23:59:59Z or now)',
       condition: { field: 'operation', value: 'dns_analytics' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a timestamp or relative time expression for the Cloudflare DNS Analytics API based on the user\'s description.\nCloudflare accepts either ISO 8601 timestamps (e.g., 2024-01-31T23:59:59Z) or relative expressions (e.g., now).\nExamples:\n- "now" -> now\n- "today" -> Today\'s date at 23:59:59Z\n- "end of yesterday" -> Yesterday\'s date at 23:59:59Z\n- "end of last month" -> Last day of previous month at 23:59:59Z\n\nReturn ONLY the timestamp or relative expression - no explanations, no quotes, no extra text.',
-        placeholder: 'Describe the end date',
-        generationType: 'timestamp',
-      },
       mode: 'advanced',
     },
     {
@@ -1322,12 +1212,6 @@ export const CloudflareBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Comma-separated (e.g., queryCount,uncachedCount,responseTimeAvg)',
       condition: { field: 'operation', value: 'dns_analytics' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Cloudflare DNS Analytics metrics based on the user\'s description.\n\nAvailable metrics:\n- queryCount: Total number of DNS queries\n- uncachedCount: Number of DNS queries not served from cache\n- staleCount: Number of stale DNS responses served\n- responseTimeAvg: Average response time in milliseconds\n- responseTimeMedian: Median response time in milliseconds\n- responseTime90th: 90th percentile response time\n- responseTime99th: 99th percentile response time\n\nExamples:\n- "query counts" -> queryCount\n- "all query metrics" -> queryCount,uncachedCount,staleCount\n- "response times" -> responseTimeAvg,responseTimeMedian,responseTime90th,responseTime99th\n- "everything" -> queryCount,uncachedCount,staleCount,responseTimeAvg,responseTimeMedian,responseTime90th,responseTime99th\n\nReturn ONLY the comma-separated metric names - no explanations, no quotes, no extra text.',
-        placeholder: 'Describe the metrics',
-      },
     },
     {
       id: 'dimensions',
@@ -1336,12 +1220,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Comma-separated (e.g., queryName,queryType,responseCode)',
       condition: { field: 'operation', value: 'dns_analytics' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Cloudflare DNS Analytics dimensions based on the user\'s description.\n\nAvailable dimensions:\n- queryName: DNS record name being queried\n- queryType: DNS query type (A, AAAA, CNAME, MX, etc.)\n- responseCode: DNS response code (NOERROR, NXDOMAIN, SERVFAIL, etc.)\n- responseCached: Whether the response was cached\n- coloName: Cloudflare data center handling the query\n- origin: Origin server\n- dayOfWeek: Day of the week\n- tcp: Whether the query used TCP\n- ipVersion: IP version (4 or 6)\n\nExamples:\n- "by record type" -> queryType\n- "by record name and type" -> queryName,queryType\n- "by data center" -> coloName\n- "by response code and cache status" -> responseCode,responseCached\n\nReturn ONLY the comma-separated dimension names - no explanations, no quotes, no extra text.',
-        placeholder: 'Describe the dimensions',
-      },
     },
     {
       id: 'filters',
@@ -1350,12 +1228,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'e.g., queryType==A',
       condition: { field: 'operation', value: 'dns_analytics' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Cloudflare DNS Analytics filter expression based on the user\'s description.\n\nFilter syntax: field==value or field!=value\nMultiple filters can be combined with semicolons: field1==value1;field2==value2\n\nAvailable filter fields:\n- queryType: DNS record type (A, AAAA, CNAME, MX, TXT, NS, SRV, etc.)\n- queryName: DNS record name\n- responseCode: DNS response code (NOERROR, NXDOMAIN, SERVFAIL, REFUSED)\n- responseCached: Whether cached (0 or 1)\n- coloName: Data center name\n- origin: Origin server\n\nExamples:\n- "only A records" -> queryType==A\n- "only CNAME records" -> queryType==CNAME\n- "failed queries" -> responseCode==SERVFAIL\n- "non-existent domains" -> responseCode==NXDOMAIN\n- "A records that weren\'t cached" -> queryType==A;responseCached==0\n- "queries for example.com" -> queryName==example.com\n\nReturn ONLY the filter expression - no explanations, no quotes, no extra text.',
-        placeholder: 'Describe the filters',
-      },
     },
     {
       id: 'sort',
@@ -1364,11 +1236,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'e.g., +queryCount or -responseTimeAvg',
       condition: { field: 'operation', value: 'dns_analytics' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare sort value. Return ONLY the value.',
-        placeholder: 'Describe the sort',
-      },
     },
     {
       id: 'limit',
@@ -1377,11 +1244,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Max results (e.g., 100)',
       condition: { field: 'operation', value: 'dns_analytics' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare limit value. Return ONLY the value.',
-        placeholder: 'Describe the limit',
-      },
     },
     {
       id: 'purge_everything',
@@ -1405,12 +1267,6 @@ export const CloudflareBlock: BlockConfig = {
         value: 'purge_cache',
         and: { field: 'purge_everything', value: 'true', not: true },
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of URLs to purge from Cloudflare\'s cache based on the user\'s description.\n\nEach URL should be a full URL including the protocol (https://).\nExamples:\n- "the homepage and about page of example.com" -> https://example.com/, https://example.com/about\n- "all CSS and JS files" -> https://example.com/style.css, https://example.com/app.js\n- "the API endpoint" -> https://example.com/api/v1/data\n\nReturn ONLY the comma-separated URLs - no explanations, no extra text.',
-        placeholder: 'Describe the files to purge',
-      },
     },
     {
       id: 'tags',
@@ -1423,11 +1279,6 @@ export const CloudflareBlock: BlockConfig = {
         and: { field: 'purge_everything', value: 'true', not: true },
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare cache tags value. Return ONLY the value.',
-        placeholder: 'Describe the cache tags',
-      },
     },
     {
       id: 'hosts',
@@ -1440,11 +1291,6 @@ export const CloudflareBlock: BlockConfig = {
         and: { field: 'purge_everything', value: 'true', not: true },
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare hostnames value. Return ONLY the value.',
-        placeholder: 'Describe the hostnames',
-      },
     },
     {
       id: 'prefixes',
@@ -1457,11 +1303,6 @@ export const CloudflareBlock: BlockConfig = {
         and: { field: 'purge_everything', value: 'true', not: true },
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare url prefixes value. Return ONLY the value.',
-        placeholder: 'Describe the url prefixes',
-      },
     },
     {
       id: 'phase',
@@ -1493,11 +1334,6 @@ export const CloudflareBlock: BlockConfig = {
       required: true,
       placeholder: 'e.g. Zone rate limiting ruleset',
       condition: { field: 'operation', value: 'create_ruleset' },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare ruleset name value. Return ONLY the value.',
-        placeholder: 'Describe the ruleset name',
-      },
     },
     {
       id: 'kind',
@@ -1518,14 +1354,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'JSON array of rules to seed the ruleset with',
       condition: { field: 'operation', value: 'create_ruleset' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt:
-          'Generate a Cloudflare ruleset rules array from the user\'s description.\n\nEach rule is an object with:\n- "action": the action to take, e.g. "block", "challenge", "managed_challenge", "js_challenge", "log", "skip", "execute"\n- "expression": a Cloudflare filter expression selecting matching requests\n- "description": optional human-readable description\n- "enabled": optional boolean, defaults to true\n\nA rate limiting rule (http_ratelimit phase) also takes "ratelimit" with "characteristics", "period", and "requests_per_period".\n\nExamples:\n- "block traffic from Russia" -> [{"action":"block","expression":"(ip.geoip.country eq \\"RU\\")","description":"Block RU"}]\n- "rate limit the login endpoint to 10 requests a minute per IP" -> [{"action":"block","expression":"(http.request.uri.path eq \\"/login\\")","description":"Login rate limit","ratelimit":{"characteristics":["ip.src","cf.colo.id"],"period":60,"requests_per_period":10}}]\n\nReturn ONLY the JSON array - no explanations, no markdown fences.',
-        placeholder: 'Describe the initial rules',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'rulesetId',
@@ -1546,11 +1374,6 @@ export const CloudflareBlock: BlockConfig = {
           'update_ruleset',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare ruleset id value. Return ONLY the value.',
-        placeholder: 'Describe the ruleset id',
-      },
     },
     {
       id: 'ruleId',
@@ -1562,11 +1385,6 @@ export const CloudflareBlock: BlockConfig = {
         field: 'operation',
         value: ['update_ruleset_rule', 'delete_ruleset_rule', 'update_rate_limit_rule'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare rule id value. Return ONLY the value.',
-        placeholder: 'Describe the rule id',
-      },
     },
     {
       id: 'action',
@@ -1575,11 +1393,6 @@ export const CloudflareBlock: BlockConfig = {
       required: { field: 'operation', value: ['create_ruleset_rule', 'update_ruleset_rule'] },
       placeholder: 'block, challenge, managed_challenge, js_challenge, log, skip, execute',
       condition: { field: 'operation', value: ['create_ruleset_rule', 'update_ruleset_rule'] },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare action value. Return ONLY the value.',
-        placeholder: 'Describe the action',
-      },
     },
     {
       id: 'rateLimitAction',
@@ -1632,12 +1445,6 @@ export const CloudflareBlock: BlockConfig = {
           'update_rate_limit_rule',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Cloudflare Ruleset Engine filter expression from the user\'s description.\n\nSyntax uses fields, operators, and logical connectors:\n- ip.src, ip.src.country, ip.src.asnum\n- http.host, http.request.uri.path, http.request.uri.query, http.request.method\n- http.user_agent, http.referer\n- cf.threat_score, cf.bot_management.score, cf.client.bot\n- ssl\n\nOperators: eq, ne, lt, gt, contains, matches (regex), in { }\nConnectors: and, or, not, with parentheses\n\nExamples:\n- "block traffic from the UK and France" -> (ip.src.country in {"GB" "FR"})\n- "everything under /api" -> (http.request.uri.path matches "^/api/")\n- "the login page from non-verified bots" -> (http.request.uri.path eq "/login" and cf.client.bot)\n- "all requests" -> true\n\nReturn ONLY the expression - no explanations, no quotes around the whole expression, no extra text.',
-        placeholder: 'Describe the expression',
-      },
     },
     {
       id: 'description',
@@ -1653,11 +1460,6 @@ export const CloudflareBlock: BlockConfig = {
           'create_rate_limit_rule',
           'update_rate_limit_rule',
         ],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare description value. Return ONLY the value.',
-        placeholder: 'Describe the description',
       },
     },
     {
@@ -1696,11 +1498,6 @@ export const CloudflareBlock: BlockConfig = {
         value: ['create_ruleset_rule', 'update_ruleset_rule', 'update_rate_limit_rule'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare reference tag value. Return ONLY the value.',
-        placeholder: 'Describe the reference tag',
-      },
     },
     {
       id: 'ratelimit',
@@ -1710,11 +1507,6 @@ export const CloudflareBlock: BlockConfig = {
         '{"characteristics":["cf.colo.id","ip.src"],"period":60,"requests_per_period":100}',
       condition: { field: 'operation', value: 'update_ruleset_rule' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare rate limiting configuration value. Return ONLY the value.',
-        placeholder: 'Describe the rate limiting configuration',
-      },
     },
     {
       id: 'logging',
@@ -1723,11 +1515,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: '{"enabled":true}',
       condition: { field: 'operation', value: ['update_ruleset_rule', 'update_rate_limit_rule'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare logging configuration value. Return ONLY the value.',
-        placeholder: 'Describe the logging configuration',
-      },
     },
     {
       id: 'actionParameters',
@@ -1736,13 +1523,6 @@ export const CloudflareBlock: BlockConfig = {
       required: { field: 'action', value: 'execute' },
       placeholder: '{"id":"<MANAGED_RULESET_ID>","overrides":{"action":"log"}}',
       condition: { field: 'operation', value: ['create_ruleset_rule', 'update_ruleset_rule'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the JSON action_parameters object for a Cloudflare ruleset rule from the user\'s description.\n\nFor an "execute" rule that deploys a WAF managed ruleset:\n{"id":"<MANAGED_RULESET_ID>"}\n\nTo override the whole managed ruleset:\n{"id":"<MANAGED_RULESET_ID>","overrides":{"action":"log"}}\n\nTo override specific categories:\n{"id":"<MANAGED_RULESET_ID>","overrides":{"categories":[{"category":"wordpress","action":"block","enabled":true}]}}\n\nTo override specific rules:\n{"id":"<MANAGED_RULESET_ID>","overrides":{"rules":[{"id":"<RULE_ID>","action":"log","enabled":true}]}}\n\n"action" and "enabled" are overridable at every level. Individual managed rulesets may accept more: an OWASP Core Ruleset rule override also takes "score_threshold", e.g.\n{"id":"<OWASP_RULESET_ID>","overrides":{"rules":[{"id":"<RULE_ID>","score_threshold":60,"action":"managed_challenge"}]}}\n\nReturn ONLY the JSON object - no explanations, no markdown fences.',
-        placeholder: 'Describe the action parameters',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'position',
@@ -1751,11 +1531,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: '{"index":1} or {"before":"<RULE_ID>"} or {"after":"<RULE_ID>"}',
       condition: { field: 'operation', value: 'create_ruleset_rule' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare position value. Return ONLY the value.',
-        placeholder: 'Describe the position',
-      },
     },
     {
       id: 'characteristics',
@@ -1766,12 +1541,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['create_rate_limit_rule', 'update_rate_limit_rule'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Cloudflare rate limiting counting characteristics from the user\'s description.\n\ncf.colo.id is mandatory in every list. ip.src and cf.unique_visitor_id are mutually exclusive - include at most one, and neither is required. Do not add an IP or visitor characteristic the user did not ask for; a rule keyed on host, path, country, header, cookie or JA3/JA4 alone is valid.\n\nAvailable characteristics:\n- cf.colo.id (mandatory)\n- ip.src\n- cf.unique_visitor_id\n- http.host\n- http.request.uri.path\n- ip.src.asnum\n- ip.src.country\n- http.request.headers["<name>"]\n- http.request.cookies["<name>"]\n- http.request.uri.args["<name>"]\n- cf.bot_management.ja3_hash\n- cf.bot_management.ja4\n\nExamples:\n- "per IP address" -> cf.colo.id,ip.src\n- "per visitor" -> cf.colo.id,cf.unique_visitor_id\n- "per API key header" -> cf.colo.id,http.request.headers["x-api-key"]\n- "per country" -> cf.colo.id,ip.src.country\n\nReturn ONLY the comma-separated list - no explanations, no extra text.',
-        placeholder: 'Describe the characteristics',
       },
     },
     {
@@ -1802,11 +1571,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['create_rate_limit_rule', 'update_rate_limit_rule'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare requests per period value. Return ONLY the value.',
-        placeholder: 'Describe the requests per period',
       },
     },
     {
@@ -1841,11 +1605,6 @@ export const CloudflareBlock: BlockConfig = {
         value: ['create_rate_limit_rule', 'update_rate_limit_rule'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare counting expression value. Return ONLY the value.',
-        placeholder: 'Describe the counting expression',
-      },
     },
     {
       id: 'requestsToOrigin',
@@ -1870,13 +1629,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder:
         '{"response":{"status_code":429,"content":"{\\"error\\":\\"rate limited\\"}","content_type":"application/json"}}',
       condition: { field: 'operation', value: 'update_rate_limit_rule' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the JSON action_parameters object for a Cloudflare rate limiting rule from the user\'s description.\n\nOnly a "block" action takes action_parameters, and only to define a custom response:\n{"response":{"status_code":429,"content":"You have been rate limited.","content_type":"text/plain"}}\n\nstatus_code must be in the 400-499 range. content_type is one of "text/plain", "text/html", or "application/json". For a JSON body, "content" is the JSON payload as a string:\n{"response":{"status_code":429,"content":"{\\"error\\":\\"rate limited\\"}","content_type":"application/json"}}\n\nChallenge and log actions take no action_parameters - return {} for those.\n\nReturn ONLY the JSON object - no explanations, no markdown fences.',
-        placeholder: 'Describe the action parameters',
-        generationType: 'json-object',
-      },
       mode: 'advanced',
     },
     {
@@ -1897,11 +1649,6 @@ export const CloudflareBlock: BlockConfig = {
           'delete_access_policy',
           'get_access_policy',
         ],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare application id value. Return ONLY the value.',
-        placeholder: 'Describe the application id',
       },
     },
     {
@@ -1964,11 +1711,6 @@ export const CloudflareBlock: BlockConfig = {
         field: 'operation',
         value: ['create_access_application', 'update_access_application'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare domain value. Return ONLY the value.',
-        placeholder: 'Describe the domain',
-      },
     },
     {
       id: 'saasApp',
@@ -1988,11 +1730,6 @@ export const CloudflareBlock: BlockConfig = {
               value: 'saas',
               and: { field: 'operation', value: 'create_access_application' },
             },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare saas application value. Return ONLY the value.',
-        placeholder: 'Describe the saas application',
-      },
     },
     {
       id: 'targetCriteria',
@@ -2012,11 +1749,6 @@ export const CloudflareBlock: BlockConfig = {
               value: ['infrastructure', 'rdp'],
               and: { field: 'operation', value: 'create_access_application' },
             },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare target criteria value. Return ONLY the value.',
-        placeholder: 'Describe the target criteria',
-      },
     },
     {
       id: 'accessAppDomainFilter',
@@ -2025,11 +1757,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Filter by the hostname the application secures',
       condition: { field: 'operation', value: 'list_access_applications' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare domain filter value. Return ONLY the value.',
-        placeholder: 'Describe the domain filter',
-      },
     },
     {
       id: 'listNameFilter',
@@ -2046,11 +1773,6 @@ export const CloudflareBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare name filter value. Return ONLY the value.',
-        placeholder: 'Describe the name filter',
-      },
     },
     {
       id: 'aud',
@@ -2059,11 +1781,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Filter by application AUD tag',
       condition: { field: 'operation', value: 'list_access_applications' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare audience tag value. Return ONLY the value.',
-        placeholder: 'Describe the audience tag',
-      },
     },
     {
       id: 'exact',
@@ -2093,11 +1810,6 @@ export const CloudflareBlock: BlockConfig = {
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare session duration value. Return ONLY the value.',
-        placeholder: 'Describe the session duration',
-      },
     },
     {
       id: 'allowedIdps',
@@ -2109,11 +1821,6 @@ export const CloudflareBlock: BlockConfig = {
         value: ['create_access_application', 'update_access_application'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare allowed identity providers value. Return ONLY the value.',
-        placeholder: 'Describe the allowed identity providers',
-      },
     },
     {
       id: 'appLauncherVisible',
@@ -2157,11 +1864,6 @@ export const CloudflareBlock: BlockConfig = {
         value: ['create_access_application', 'update_access_application'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare custom deny message value. Return ONLY the value.',
-        placeholder: 'Describe the custom deny message',
-      },
     },
     {
       id: 'customDenyUrl',
@@ -2173,11 +1875,6 @@ export const CloudflareBlock: BlockConfig = {
         value: ['create_access_application', 'update_access_application'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare custom deny url value. Return ONLY the value.',
-        placeholder: 'Describe the custom deny url',
-      },
     },
     {
       id: 'logoUrl',
@@ -2189,11 +1886,6 @@ export const CloudflareBlock: BlockConfig = {
         value: ['create_access_application', 'update_access_application'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare logo url value. Return ONLY the value.',
-        placeholder: 'Describe the logo url',
-      },
     },
     {
       id: 'accessAppTags',
@@ -2205,11 +1897,6 @@ export const CloudflareBlock: BlockConfig = {
         value: ['create_access_application', 'update_access_application'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare tags value. Return ONLY the value.',
-        placeholder: 'Describe the tags',
-      },
     },
     {
       id: 'policies',
@@ -2221,11 +1908,6 @@ export const CloudflareBlock: BlockConfig = {
         value: ['create_access_application', 'update_access_application'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare policies value. Return ONLY the value.',
-        placeholder: 'Describe the policies',
-      },
     },
     {
       id: 'policyId',
@@ -2236,11 +1918,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['update_access_policy', 'delete_access_policy', 'get_access_policy'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare policy id value. Return ONLY the value.',
-        placeholder: 'Describe the policy id',
       },
     },
     {
@@ -2277,13 +1954,6 @@ export const CloudflareBlock: BlockConfig = {
       required: true,
       placeholder: '[{"email_domain":{"domain":"example.com"}}]',
       condition: { field: 'operation', value: ['create_access_policy', 'update_access_policy'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Cloudflare Access rules from the user\'s description. These are evaluated with OR logic.\n\nRule shapes:\n- {"email":{"email":"user@example.com"}}\n- {"email_domain":{"domain":"example.com"}}\n- {"email_list":{"id":"<LIST_ID>"}}\n- {"everyone":{}}\n- {"ip":{"ip":"192.0.2.1/32"}}\n- {"ip_list":{"id":"<LIST_ID>"}}\n- {"group":{"id":"<ACCESS_GROUP_ID>"}}\n- {"service_token":{"token_id":"<SERVICE_TOKEN_ID>"}}\n- {"any_valid_service_token":{}}\n- {"certificate":{}}\n- {"geo":{"country_code":"US"}}\n- {"azureAD":{"id":"<GROUP_ID>","connection_id":"<IDP_ID>"}}\n- {"okta":{"name":"<GROUP_NAME>","connection_id":"<IDP_ID>"}}\n- {"gsuite":{"email":"<GROUP_EMAIL>","connection_id":"<IDP_ID>"}}\n\nExamples:\n- "anyone at example.com" -> [{"email_domain":{"domain":"example.com"}}]\n- "a specific person" -> [{"email":{"email":"user@example.com"}}]\n- "any service token" -> [{"any_valid_service_token":{}}]\n- "everyone" -> [{"everyone":{}}]\n\nReturn ONLY the JSON array - no explanations, no markdown fences.',
-        placeholder: 'Describe the include rules',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'exclude',
@@ -2292,11 +1962,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'JSON array of Access rules evaluated with NOT logic',
       condition: { field: 'operation', value: ['create_access_policy', 'update_access_policy'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare exclude rules value. Return ONLY the value.',
-        placeholder: 'Describe the exclude rules',
-      },
     },
     {
       id: 'require',
@@ -2305,11 +1970,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'JSON array of Access rules evaluated with AND logic',
       condition: { field: 'operation', value: ['create_access_policy', 'update_access_policy'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare require rules value. Return ONLY the value.',
-        placeholder: 'Describe the require rules',
-      },
     },
     {
       id: 'precedence',
@@ -2318,11 +1978,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Evaluation order within the application',
       condition: { field: 'operation', value: ['create_access_policy', 'update_access_policy'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare precedence value. Return ONLY the value.',
-        placeholder: 'Describe the precedence',
-      },
     },
     {
       id: 'approvalRequired',
@@ -2370,11 +2025,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Why do you need access?',
       condition: { field: 'operation', value: ['create_access_policy', 'update_access_policy'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare purpose justification prompt value. Return ONLY the value.',
-        placeholder: 'Describe the purpose justification prompt',
-      },
     },
     {
       id: 'duration',
@@ -2383,11 +2033,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'e.g., 8760h',
       condition: { field: 'operation', value: 'create_access_service_token' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare duration value. Return ONLY the value.',
-        placeholder: 'Describe the duration',
-      },
     },
     {
       id: 'serviceTokenId',
@@ -2404,11 +2049,6 @@ export const CloudflareBlock: BlockConfig = {
           'rotate_access_service_token',
           'update_access_service_token',
         ],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare service token id value. Return ONLY the value.',
-        placeholder: 'Describe the service token id',
       },
     },
     {
@@ -2429,11 +2069,6 @@ export const CloudflareBlock: BlockConfig = {
           'update_r2_bucket_cors',
           'update_r2_bucket_lifecycle',
         ],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare bucket name value. Return ONLY the value.',
-        placeholder: 'Describe the bucket name',
       },
     },
     {
@@ -2499,11 +2134,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Filter buckets by name substring',
       condition: { field: 'operation', value: 'list_r2_buckets' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare name contains value. Return ONLY the value.',
-        placeholder: 'Describe the name contains',
-      },
     },
     {
       id: 'start_after',
@@ -2512,11 +2142,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Bucket name to start listing after',
       condition: { field: 'operation', value: 'list_r2_buckets' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare start after value. Return ONLY the value.',
-        placeholder: 'Describe the start after',
-      },
     },
     {
       id: 'r2Cursor',
@@ -2525,11 +2150,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Pagination cursor from a previous call',
       condition: { field: 'operation', value: 'list_r2_buckets' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare cursor value. Return ONLY the value.',
-        placeholder: 'Describe the cursor',
-      },
     },
     {
       id: 'rulesetCursor',
@@ -2538,11 +2158,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Pagination cursor from a previous call',
       condition: { field: 'operation', value: 'list_rulesets' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare cursor value. Return ONLY the value.',
-        placeholder: 'Describe the cursor',
-      },
     },
     {
       id: 'scriptName',
@@ -2554,11 +2169,6 @@ export const CloudflareBlock: BlockConfig = {
         field: 'operation',
         value: ['get_worker_script_settings', 'delete_worker_script'],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare script name value. Return ONLY the value.',
-        placeholder: 'Describe the script name',
-      },
     },
     {
       id: 'workerTagFilter',
@@ -2567,11 +2177,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Filter scripts by tag',
       condition: { field: 'operation', value: 'list_worker_scripts' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare tag filter value. Return ONLY the value.',
-        placeholder: 'Describe the tag filter',
-      },
     },
     {
       id: 'tunnelId',
@@ -2589,11 +2194,6 @@ export const CloudflareBlock: BlockConfig = {
           'update_tunnel_configuration',
           'update_tunnel',
         ],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare tunnel id value. Return ONLY the value.',
-        placeholder: 'Describe the tunnel id',
       },
     },
     {
@@ -2618,11 +2218,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Filter by tunnel UUID',
       condition: { field: 'operation', value: 'list_tunnels' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare tunnel uuid value. Return ONLY the value.',
-        placeholder: 'Describe the tunnel uuid',
-      },
     },
     {
       id: 'is_deleted',
@@ -2644,11 +2239,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Only tunnels whose name starts with this prefix',
       condition: { field: 'operation', value: 'list_tunnels' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare include name prefix value. Return ONLY the value.',
-        placeholder: 'Describe the include name prefix',
-      },
     },
     {
       id: 'exclude_prefix',
@@ -2657,11 +2247,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Skip tunnels whose name starts with this prefix',
       condition: { field: 'operation', value: 'list_tunnels' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare exclude name prefix value. Return ONLY the value.',
-        placeholder: 'Describe the exclude name prefix',
-      },
     },
     {
       id: 'existed_at',
@@ -2670,12 +2255,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'RFC 3339 timestamp',
       condition: { field: 'operation', value: 'list_tunnels' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare existed at value. Return ONLY the value.',
-        placeholder: 'Describe the existed at',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'was_active_at',
@@ -2684,12 +2263,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'RFC 3339 timestamp',
       condition: { field: 'operation', value: 'list_tunnels' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare was active at value. Return ONLY the value.',
-        placeholder: 'Describe the was active at',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'was_inactive_at',
@@ -2698,12 +2271,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'RFC 3339 timestamp',
       condition: { field: 'operation', value: 'list_tunnels' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate a Cloudflare was inactive at value. Return ONLY the value.',
-        placeholder: 'Describe the was inactive at',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'apiKey',
@@ -2724,12 +2291,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare destinations value. JSON array. List of destinations secured by Access. This supersedes `self_hosted_domains` to allow for more flexibility in defining different types of domains. If `destinations` are provided, then `self_hosted_domains` will be ignored. Fields: overrides, type, uri, cidr, hostname, l4_protocol, port_range, vnet_id, mcp_server_id, worker_id. Return ONLY the value.',
-        placeholder: 'Describe the destinations',
-      },
     },
     {
       id: 'accessApplicationOauthConfiguration',
@@ -2744,12 +2305,6 @@ export const CloudflareBlock: BlockConfig = {
         field: params?.operation === 'update_access_application' ? 'updateAppType' : 'appType',
         value: 'end_user',
       }),
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare oauth configuration value. JSON object. **Beta:** Optional configuration for managing an OAuth authorization flow controlled by Access. When set, Access will act as the OAuth authorization server for this application. Only compatible with OAuth clients that support [RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707) (Resource Indicators for OAuth 2.0). This feature is currently in beta. Fields: dynamic_client_registration, enabled, grant. Return ONLY the value.',
-        placeholder: 'Describe the oauth configuration',
-      },
     },
     {
       id: 'accessApplicationSelfHostedDomains',
@@ -2762,12 +2317,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare self hosted domains value. JSON array. List of public domains that Access will secure. This field is deprecated in favor of `destinations` and will be supported until **November 21, 2025.** If `destinations` are provided, then `self_hosted_domains` will be ignored. Return ONLY the value.',
-        placeholder: 'Describe the self hosted domains',
-      },
     },
     {
       id: 'accessApplicationUserPopulations',
@@ -2782,12 +2331,6 @@ export const CloudflareBlock: BlockConfig = {
         field: params?.operation === 'update_access_application' ? 'updateAppType' : 'appType',
         value: 'end_user',
       }),
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare user populations value. JSON array. The single user population associated with this application. Return ONLY the value.',
-        placeholder: 'Describe the user populations',
-      },
     },
     {
       id: 'accessApplicationAllowAuthenticateViaWarp',
@@ -2836,12 +2379,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare cors headers value. JSON object. cors headers Fields: allow_all_headers, allow_all_methods, allow_all_origins, allow_credentials, allowed_headers, allowed_methods, allowed_origins, max_age. Return ONLY the value.',
-        placeholder: 'Describe the cors headers',
-      },
     },
     {
       id: 'accessApplicationCustomNonIdentityDenyUrl',
@@ -2854,12 +2391,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare custom non identity deny url value. The custom URL a user is redirected to when they are denied access to the application when failing non-identity rules. Return ONLY the value.',
-        placeholder: 'Describe the custom non identity deny url',
-      },
     },
     {
       id: 'accessApplicationCustomPages',
@@ -2872,12 +2403,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare custom pages value. JSON array. The custom pages that will be displayed when applicable for this application Return ONLY the value.',
-        placeholder: 'Describe the custom pages',
-      },
     },
     {
       id: 'accessApplicationEagerRedirectCookieSetting',
@@ -2944,12 +2469,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare mfa config value. JSON object. Configures multi-factor authentication (MFA) settings. Fields: allowed_authenticators, mfa_disabled, session_duration. Return ONLY the value.',
-        placeholder: 'Describe the mfa config',
-      },
     },
     {
       id: 'accessApplicationOptionsPreflightBypass',
@@ -2998,12 +2517,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare read service tokens from header value. Allows matching Access Service Tokens passed HTTP in a single header with this name. This works as an alternative to the (CF-Access-Client-Id, CF-Access-Client-Secret) pair of headers. The header value will be interpreted as a json object similar to: { "cf-access-client-id": "<CLIENT_ID>", "cf-access-client-secret": "<CLIENT_SECRET>" } Return ONLY the value.',
-        placeholder: 'Describe the read service tokens from header',
-      },
     },
     {
       id: 'accessApplicationSameSiteCookieAttribute',
@@ -3016,12 +2529,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare same site cookie attribute value. Sets the SameSite cookie setting, which provides increased security against CSRF attacks. Return ONLY the value.',
-        placeholder: 'Describe the same site cookie attribute',
-      },
     },
     {
       id: 'accessApplicationScimConfig',
@@ -3034,12 +2541,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare scim config value. JSON object. Configuration for provisioning to this application via SCIM. This is currently in closed beta. Fields: authentication, deactivate_on_delete, enabled, idp_uid, mappings, remote_uri. Return ONLY the value.',
-        placeholder: 'Describe the scim config',
-      },
     },
     {
       id: 'accessApplicationServiceAuth401Redirect',
@@ -3106,12 +2607,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare app launcher logo url value. The image URL of the logo shown in the App Launcher header. Return ONLY the value.',
-        placeholder: 'Describe the app launcher logo url',
-      },
     },
     {
       id: 'accessApplicationBgColor',
@@ -3124,12 +2619,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare bg color value. The background color of the App Launcher page. Return ONLY the value.',
-        placeholder: 'Describe the bg color',
-      },
     },
     {
       id: 'accessApplicationFooterLinks',
@@ -3142,12 +2631,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare footer links value. JSON array. The links in the App Launcher footer. Fields: name, url. Return ONLY the value.',
-        placeholder: 'Describe the footer links',
-      },
     },
     {
       id: 'accessApplicationHeaderBgColor',
@@ -3160,12 +2643,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare header bg color value. The background color of the App Launcher header. Return ONLY the value.',
-        placeholder: 'Describe the header bg color',
-      },
     },
     {
       id: 'accessApplicationLandingPageDesign',
@@ -3178,12 +2655,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare landing page design value. JSON object. The design of the App Launcher landing page shown to users when they log in. Fields: button_color, button_text_color, image_url, message, title. Return ONLY the value.',
-        placeholder: 'Describe the landing page design',
-      },
     },
     {
       id: 'accessApplicationSkipAppLauncherLoginPage',
@@ -3211,12 +2682,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_access_group', 'update_access_group'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare exclude value. JSON array. Rules evaluated with a NOT logical operator. To match a policy, a user cannot meet any of the Exclude rules. Fields: group, any_valid_service_token, auth_context, auth_method, azureAD, certificate, common_name, geo, device_posture, email_domain, email_list, email, everyone, external_evaluation, github-organization, gsuite, login_method, ip_list, ip, okta, saml, oidc, service_token, linked_app_token, user_risk_score, cloudflare_account_member. Return ONLY the value.',
-        placeholder: 'Describe the exclude',
-      },
     },
     {
       id: 'accessGroupInclude',
@@ -3225,12 +2690,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Enter include as JSON',
       condition: { field: 'operation', value: ['create_access_group', 'update_access_group'] },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare include value. JSON array. Rules evaluated with an OR logical operator. A user needs to meet only one of the Include rules. Fields: group, any_valid_service_token, auth_context, auth_method, azureAD, certificate, common_name, geo, device_posture, email_domain, email_list, email, everyone, external_evaluation, github-organization, gsuite, login_method, ip_list, ip, okta, saml, oidc, service_token, linked_app_token, user_risk_score, cloudflare_account_member. Return ONLY the value.',
-        placeholder: 'Describe the include',
-      },
     },
     {
       id: 'accessGroupIsDefault',
@@ -3254,12 +2713,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Enter name',
       condition: { field: 'operation', value: ['create_access_group', 'update_access_group'] },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare name value. The name of the Access group. Return ONLY the value.',
-        placeholder: 'Describe the name',
-      },
     },
     {
       id: 'accessGroupRequire',
@@ -3269,12 +2722,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_access_group', 'update_access_group'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare require value. JSON array. Rules evaluated with an AND logical operator. To match a policy, a user must meet all of the Require rules. Fields: group, any_valid_service_token, auth_context, auth_method, azureAD, certificate, common_name, geo, device_posture, email_domain, email_list, email, everyone, external_evaluation, github-organization, gsuite, login_method, ip_list, ip, okta, saml, oidc, service_token, linked_app_token, user_risk_score, cloudflare_account_member. Return ONLY the value.',
-        placeholder: 'Describe the require',
-      },
     },
     {
       id: 'accessPolicyApprovalGroups',
@@ -3284,12 +2731,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_access_policy', 'update_access_policy'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare approval groups value. JSON array. Administrators who can approve a temporary authentication request. Fields: approvals_needed, email_addresses, email_list_uuid. Return ONLY the value.',
-        placeholder: 'Describe the approval groups',
-      },
     },
     {
       id: 'accessPolicyConnectionRules',
@@ -3299,12 +2740,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_access_policy', 'update_access_policy'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare connection rules value. JSON object. The rules that define how users may connect to the targets secured by your application. Fields: rdp, ssh. Return ONLY the value.',
-        placeholder: 'Describe the connection rules',
-      },
     },
     {
       id: 'accessPolicyMfaConfig',
@@ -3314,12 +2749,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_access_policy', 'update_access_policy'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare mfa config value. JSON object. Configures multi-factor authentication (MFA) settings for infrastructure applications. Fields: allowed_authenticators, mfa_disabled, session_duration. Return ONLY the value.',
-        placeholder: 'Describe the mfa config',
-      },
     },
     {
       id: 'accessServiceTokenClientSecretVersion',
@@ -3332,12 +2761,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare client secret version value. A version number identifying the current `client_secret` associated with the service token. Incrementing it triggers a rotation; the previous secret will still be accepted until the time indicated by `previous_client_secret_expires_at`. If the service token was reported as leaked, `previous_client_secret_expires_at` is not required, may not be in the future, and the previous secret is discarded immediately. Return ONLY the value.',
-        placeholder: 'Describe the client secret version',
-      },
     },
     {
       id: 'accessServiceTokenEnabled',
@@ -3368,13 +2791,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare previous client secret expires at value. The expiration of the previous `client_secret`. This can be modified at any point after a rotation. For example, you may extend it further into the future if you need more time to update services with the new secret; or move it into the past to immediately invalidate the previous token in case of compromise. Rotating a service token that was reported as leaked discards the previous secret entirely, so no grace period can be set. Return ONLY the value.',
-        placeholder: 'Describe the previous client secret expires at',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'dnsRecordSettings',
@@ -3384,12 +2800,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_dns_record', 'update_dns_record'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare settings value. JSON object. Settings for the DNS record. Fields: ipv4_only, ipv6_only, flatten_cname. Return ONLY the value.',
-        placeholder: 'Describe the settings',
-      },
     },
     {
       id: 'dnsRecordPrivateRouting',
@@ -3414,12 +2824,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_dns_record', 'update_dns_record'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare data value. JSON object. Structured record data; fields depend on the DNS record type. Fields: flags, tag, value, algorithm, certificate, key_tag, type, protocol, public_key, digest, digest_type, priority, target, altitude, lat_degrees, lat_direction, lat_minutes, lat_seconds, long_degrees, long_direction, long_minutes, long_seconds, precision_horz, precision_vert, size, order, preference, regex, replacement, service, matching_type, selector, usage, port, weight, fingerprint. Return ONLY the value.',
-        placeholder: 'Describe the data',
-      },
     },
     {
       id: 'dnsRecordIncludeShadowMetadata',
@@ -3444,12 +2848,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_rate_limit_rule'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate the Cloudflare action parameters value. JSON object. The parameters configuring the rule's action. Fields: response, algorithms, id, matched_data, overrides, cookie_fields, raw_response_fields, request_fields, response_fields, transformed_request_fields, from_list, from_value, headers, uri, host_header, origin, sni, increment, content_type, status_code, content, asset_name, immutable, max-age, must-revalidate, must-understand, no-cache, no-store, no-transform, private, proxy-revalidate, public, s-maxage, stale-if-error, stale-while-revalidate, additional_cacheable_ports, browser_ttl, cache, cache_key, cache_reserve, edge_ttl, origin_cache_control, origin_error_page_passthru, origin_range_requests, read_timeout, respect_strong_etags, serve_stale, shared_dictionary, strip_etags, strip_last_modified, strip_set_cookie, vary, operation, values, expression, automatic_https_rewrites, autominify, bic, content_converter, disable_apps, disable_pay_per_crawl, disable_rum, disable_zaraz, email_obfuscation, fonts, hotlink_protection, mirage, opportunistic_encryption, polish, redirects_for_ai_training, request_body_buffering, response_body_buffering, rocket_loader, security_level, server_side_excludes, ssl, sxg, webmcp_enabled, webmcp_packs, phase, phases, products, rules, ruleset, rulesets, link_maze. Return ONLY the value.",
-        placeholder: 'Describe the action parameters',
-      },
     },
     {
       id: 'rateLimitRuleExposedCredentialCheck',
@@ -3462,12 +2860,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare exposed credential check value. JSON object. Configuration for exposed credential checking. Fields: password_expression, username_expression. Return ONLY the value.',
-        placeholder: 'Describe the exposed credential check',
-      },
     },
     {
       id: 'rateLimitRuleId',
@@ -3477,12 +2869,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_rate_limit_rule'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare id value. The unique ID of the rule. Return ONLY the value.',
-        placeholder: 'Describe the id',
-      },
     },
     {
       id: 'rateLimitRuleLogging',
@@ -3492,12 +2878,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_rate_limit_rule'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate the Cloudflare logging value. JSON object. An object configuring the rule's logging behavior. Fields: enabled. Return ONLY the value.",
-        placeholder: 'Describe the logging',
-      },
     },
     {
       id: 'rateLimitRuleRef',
@@ -3507,12 +2887,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_rate_limit_rule'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate the Cloudflare ref value. The reference of the rule (the rule's ID by default). Return ONLY the value.",
-        placeholder: 'Describe the ref',
-      },
     },
     {
       id: 'rateLimitRulePosition',
@@ -3525,12 +2899,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare position value. JSON object. An object configuring where the rule will be placed. Fields: before, after, index. Return ONLY the value.',
-        placeholder: 'Describe the position',
-      },
     },
     {
       id: 'rateLimitRuleScorePerPeriod',
@@ -3543,12 +2911,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare score per period value. The score threshold per period for which the action will be executed the first time. Return ONLY the value.',
-        placeholder: 'Describe the score per period',
-      },
     },
     {
       id: 'rateLimitRuleScoreResponseHeaderName',
@@ -3561,12 +2923,6 @@ export const CloudflareBlock: BlockConfig = {
       },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare score response header name value. A response header name provided by the origin, which contains the score to increment rate limit counter with. Return ONLY the value.',
-        placeholder: 'Describe the score response header name',
-      },
     },
     {
       id: 'rateLimitRuleDryRun',
@@ -3594,12 +2950,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_ruleset_rule', 'update_ruleset_rule'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare exposed credential check value. JSON object. Configuration for exposed credential checking. Fields: password_expression, username_expression. Return ONLY the value.',
-        placeholder: 'Describe the exposed credential check',
-      },
     },
     {
       id: 'rulesetRuleId',
@@ -3609,12 +2959,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_ruleset_rule'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare id value. The unique ID of the rule. Return ONLY the value.',
-        placeholder: 'Describe the id',
-      },
     },
     {
       id: 'rulesetRuleLogging',
@@ -3624,12 +2968,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_ruleset_rule'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate the Cloudflare logging value. JSON object. An object configuring the rule's logging behavior. Fields: enabled. Return ONLY the value.",
-        placeholder: 'Describe the logging',
-      },
     },
     {
       id: 'rulesetRuleRatelimit',
@@ -3639,12 +2977,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_ruleset_rule'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate the Cloudflare ratelimit value. JSON object. An object configuring the rule's rate limit behavior. Fields: characteristics, counting_expression, mitigation_timeout, period, requests_per_period, requests_to_origin, score_per_period, score_response_header_name. Return ONLY the value.",
-        placeholder: 'Describe the ratelimit',
-      },
     },
     {
       id: 'rulesetRuleDryRun',
@@ -3697,12 +3029,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Enter name',
       condition: { field: 'operation', value: ['create_tunnel', 'update_tunnel'] },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare name value. A user-friendly name for a tunnel. Return ONLY the value.',
-        placeholder: 'Describe the name',
-      },
     },
     {
       id: 'tunnelTunnelSecret',
@@ -3721,12 +3047,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Enter pattern',
       condition: { field: 'operation', value: ['create_worker_route', 'update_worker_route'] },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare pattern value. Pattern to match incoming requests against. [Learn more](https://developers.cloudflare.com/workers/configuration/routing/routes/#matching-behavior). Return ONLY the value.',
-        placeholder: 'Describe the pattern',
-      },
     },
     {
       id: 'workerRouteScript',
@@ -3736,12 +3056,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_worker_route', 'update_worker_route'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare script value. Name of the script to run if the route matches. Return ONLY the value.',
-        placeholder: 'Describe the script',
-      },
     },
     {
       id: 'groupId',
@@ -3753,11 +3067,6 @@ export const CloudflareBlock: BlockConfig = {
         value: ['delete_access_group', 'get_access_group', 'update_access_group'],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate the Cloudflare group id value. Group id Return ONLY the value.',
-        placeholder: 'Describe the group id',
-      },
     },
     {
       id: 'deleteRulesetRuleDryRun',
@@ -3799,11 +3108,6 @@ export const CloudflareBlock: BlockConfig = {
         value: ['delete_worker_route', 'get_worker_route', 'update_worker_route'],
       },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate the Cloudflare route id value. Route id Return ONLY the value.',
-        placeholder: 'Describe the route id',
-      },
     },
     {
       id: 'deleteWorkerScriptForce',
@@ -3843,12 +3147,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_access_applications'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare target attributes value. Target Criteria attributes in key=value format. Return ONLY the value.',
-        placeholder: 'Describe the target attributes',
-      },
     },
     {
       id: 'listAccessIdentityProvidersScimEnabled',
@@ -3858,12 +3156,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_access_identity_providers'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare scim enabled value. Indicates to Access to only retrieve identity providers that have the System for Cross-Domain Identity Management (SCIM) enabled. Return ONLY the value.',
-        placeholder: 'Describe the scim enabled',
-      },
     },
     {
       id: 'listAccessIdentityProvidersPage',
@@ -3873,12 +3165,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_access_identity_providers'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare page value. Page number of results. Return ONLY the value.',
-        placeholder: 'Describe the page',
-      },
     },
     {
       id: 'listAccessIdentityProvidersPerPage',
@@ -3888,12 +3174,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_access_identity_providers'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare per page value. Number of results per page. Return ONLY the value.',
-        placeholder: 'Describe the per page',
-      },
     },
     {
       id: 'listDnsRecordsNameContains',
@@ -3903,12 +3183,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare name contains value. Substring of the DNS record name. Name filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the name contains',
-      },
     },
     {
       id: 'listDnsRecordsNameStartswith',
@@ -3918,12 +3192,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare name startswith value. Prefix of the DNS record name. Name filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the name startswith',
-      },
     },
     {
       id: 'listDnsRecordsNameEndswith',
@@ -3933,12 +3201,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare name endswith value. Suffix of the DNS record name. Name filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the name endswith',
-      },
     },
     {
       id: 'listDnsRecordsContentContains',
@@ -3948,12 +3210,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare content contains value. Substring of the DNS record content. Content filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the content contains',
-      },
     },
     {
       id: 'listDnsRecordsContentStartswith',
@@ -3963,12 +3219,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare content startswith value. Prefix of the DNS record content. Content filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the content startswith',
-      },
     },
     {
       id: 'listDnsRecordsContentEndswith',
@@ -3978,12 +3228,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare content endswith value. Suffix of the DNS record content. Content filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the content endswith',
-      },
     },
     {
       id: 'listDnsRecordsCommentPresent',
@@ -4023,12 +3267,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare comment exact value. Exact value of the DNS record comment. Comment filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the comment exact',
-      },
     },
     {
       id: 'listDnsRecordsCommentStartswith',
@@ -4038,12 +3276,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare comment startswith value. Prefix of the DNS record comment. Comment filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the comment startswith',
-      },
     },
     {
       id: 'listDnsRecordsCommentEndswith',
@@ -4053,12 +3285,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare comment endswith value. Suffix of the DNS record comment. Comment filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the comment endswith',
-      },
     },
     {
       id: 'listDnsRecordsTagPresent',
@@ -4068,12 +3294,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare tag present value. Name of a tag which must be present on the DNS record. Tag filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the tag present',
-      },
     },
     {
       id: 'listDnsRecordsTagAbsent',
@@ -4083,12 +3303,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare tag absent value. Name of a tag which must *not* be present on the DNS record. Tag filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the tag absent',
-      },
     },
     {
       id: 'listDnsRecordsTagContains',
@@ -4098,12 +3312,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare tag contains value. A tag and value, of the form `<tag-name>:<tag-value>`. The API will only return DNS records that have a tag named `<tag-name>` whose value contains `<tag-value>`. Tag filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the tag contains',
-      },
     },
     {
       id: 'listDnsRecordsTagStartswith',
@@ -4113,12 +3321,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare tag startswith value. A tag and value, of the form `<tag-name>:<tag-value>`. The API will only return DNS records that have a tag named `<tag-name>` whose value starts with `<tag-value>`. Tag filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the tag startswith',
-      },
     },
     {
       id: 'listDnsRecordsTagEndswith',
@@ -4128,12 +3330,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare tag endswith value. A tag and value, of the form `<tag-name>:<tag-value>`. The API will only return DNS records that have a tag named `<tag-name>` whose value ends with `<tag-value>`. Tag filters are case-insensitive. Return ONLY the value.',
-        placeholder: 'Describe the tag endswith',
-      },
     },
     {
       id: 'listDnsRecordsIncludeShadowMetadata',
@@ -4158,12 +3354,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare shadowed by name value. Filters the response to records at or below the specified NS delegation name. NS, DS, and NSEC records at the delegation name are excluded because they are not shadowed by that delegation. Those record types are included only when they exist below the delegation. The value must be a non-apex subdomain of the zone. Requires `include_shadow_metadata=true`. See [Shadowed records](https://developers.cloudflare.com/dns/manage-dns-records/reference/shadowed-records). Return ONLY the value.',
-        placeholder: 'Describe the shadowed by name',
-      },
     },
     {
       id: 'listDnsRecordsShadowingName',
@@ -4173,12 +3363,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_dns_records'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare shadowing name value. Returns NS records that shadow the given name, searching at the name itself and each of its ancestor names within the zone, excluding the zone apex. The value must be a subdomain of the zone; the zone apex is not accepted. See [Shadowed records](https://developers.cloudflare.com/dns/manage-dns-records/reference/shadowed-records). Return ONLY the value.',
-        placeholder: 'Describe the shadowing name',
-      },
     },
     {
       id: 'listR2BucketsOrder',
@@ -4201,12 +3385,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_zones'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare type value. Comma-separated zone types: full, partial, secondary, internal Return ONLY the value.',
-        placeholder: 'Describe the type',
-      },
     },
     {
       id: 'listZonesAccountName',
@@ -4216,12 +3394,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['list_zones'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare account name value. An account Name. Optional filter operators can be provided to extend refine the search: * `equal` (default) * `not_equal` * `starts_with` * `ends_with` * `contains` * `starts_with_case_sensitive` * `ends_with_case_sensitive` * `contains_case_sensitive` Return ONLY the value.',
-        placeholder: 'Describe the account name',
-      },
     },
     {
       id: 'rotateAccessServiceTokenPreviousClientSecretExpiresAt',
@@ -4231,13 +3403,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['rotate_access_service_token'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare previous client secret expires at value. The expiration of the previous `client_secret`. If not provided, it defaults to the current timestamp in order to immediately expire the previous secret. If the service token was reported as leaked, this must not be in the future; the leaked secret is discarded immediately. Return ONLY the value.',
-        placeholder: 'Describe the previous client secret expires at',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'accessServiceTokenDuration',
@@ -4247,12 +3412,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['update_access_service_token'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare duration value. The duration for how long the service token will be valid. Must be in the format `300ms` or `2h45m`, or the special value `forever` for non-expiring tokens. Valid time units are: ns, us (or µs), ms, s, m, h. The default is 1 year in hours (8760h). Return ONLY the value.',
-        placeholder: 'Describe the duration',
-      },
     },
     {
       id: 'accessServiceTokenName',
@@ -4262,12 +3421,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['update_access_service_token'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare name value. The name of the service token. Return ONLY the value.',
-        placeholder: 'Describe the name',
-      },
     },
     {
       id: 'dnsRecordClearcomment',
@@ -4292,12 +3445,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['update_r2_bucket_cors'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare rules value. JSON array. rules Fields: allowed, exposeHeaders, id, maxAgeSeconds. Return ONLY the value.',
-        placeholder: 'Describe the rules',
-      },
     },
     {
       id: 'r2BucketLifecycleRules',
@@ -4306,12 +3453,6 @@ export const CloudflareBlock: BlockConfig = {
       placeholder: 'Enter all lifecycle rules as JSON; [] removes all rules',
       condition: { field: 'operation', value: ['update_r2_bucket_lifecycle'] },
       required: true,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the complete Cloudflare lifecycle rules JSON array. Include every existing rule the user wants to retain. Use [] only when the user wants to remove all lifecycle rules. Fields: abortMultipartUploadsTransition, conditions, deleteObjectsTransition, enabled, id, storageClassTransitions. Return ONLY the value.',
-        placeholder: 'Describe the rules',
-      },
     },
     {
       id: 'rulesetRulePosition',
@@ -4321,12 +3462,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['update_ruleset_rule'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare position value. JSON object. An object configuring where the rule will be placed. Fields: before, after, index. Return ONLY the value.',
-        placeholder: 'Describe the position',
-      },
     },
     {
       id: 'rulesetDescription',
@@ -4336,12 +3471,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['update_ruleset'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare description value. An informative description of the ruleset. Return ONLY the value.',
-        placeholder: 'Describe the description',
-      },
     },
 
     {
@@ -4354,12 +3483,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['update_ruleset'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare rules value. JSON array replacing the complete rule list. Preserve every existing rule the user wants to keep from their Get Ruleset output. Omitted rules are removed, and [] removes all rules. Fields: action, action_parameters, categories, description, enabled, exposed_credential_check, expression, id, last_updated, logging, ratelimit, ref, version. Return ONLY the value.',
-        placeholder: 'Describe the rules',
-      },
     },
     {
       id: 'tunnelConfigurationConfig',
@@ -4369,12 +3492,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['update_tunnel_configuration'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare config value. JSON object. The tunnel configuration and ingress rules. Fields: ingress, originRequest, warp-routing. Return ONLY the value.',
-        placeholder: 'Describe the config',
-      },
     },
     {
       id: 'zoneSettingEnabled',
@@ -4417,12 +3534,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['update_zone'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Generate the Cloudflare plan value. JSON object. (Deprecated) Please use the `/zones/{zone_id}/subscription` API to update a zone's plan. Changing this value will create/cancel associated subscriptions. To view available plans for this zone, see Zone Plans. Fields: id. Return ONLY the value.",
-        placeholder: 'Describe the plan',
-      },
     },
     {
       id: 'zoneVanityNameServers',
@@ -4432,12 +3543,6 @@ export const CloudflareBlock: BlockConfig = {
       condition: { field: 'operation', value: ['update_zone'] },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate the Cloudflare vanity name servers value. JSON array. An array of domains used for custom name servers. This is only available for Business and Enterprise plans. Return ONLY the value.',
-        placeholder: 'Describe the vanity name servers',
-      },
     },
   ],
   tools: {

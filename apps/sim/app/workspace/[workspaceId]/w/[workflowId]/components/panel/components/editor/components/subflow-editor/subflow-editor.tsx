@@ -7,23 +7,29 @@ import {
   getCodeEditorProps,
   Input,
   Label,
+  type PanelResizerKey,
 } from '@sim/emcn'
-import { ChevronUp } from '@sim/emcn/icons'
 import SimpleCodeEditor from 'react-simple-code-editor'
 import { WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS } from '@/lib/workflows/search-replace/subflow-fields'
+import { ConnectionBlocks } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/connection-blocks'
+import { ConnectionsSection } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/connections-section/connections-section'
+import { WORKFLOW_SEARCH_HIGHLIGHT_CLASS } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/constants'
 import {
   formatDisplayText,
   getValidWorkflowSearchRange,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import { TagDropdown } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tag-dropdown/tag-dropdown'
 import { getActiveWorkflowSearchHighlight } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/workflow-search-highlight'
+import {
+  getSubflowConfigLabel,
+  PARALLEL_BATCH_SIZE_HINT,
+  SUBFLOW_ITERATIONS_HINT,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/subflow-editor/subflow-fields'
+import type { ConnectedBlock } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/hooks/use-block-connections'
+import { useSubflowEditor } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/hooks/use-subflow-editor'
 import { useActiveSearchTarget } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/providers/active-search-target-provider'
 import { escapeHtml } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/utils'
 import type { BlockState } from '@/stores/workflows/workflow/types'
-import type { ConnectedBlock } from '../../hooks/use-block-connections'
-import { useSubflowEditor } from '../../hooks/use-subflow-editor'
-import { ConnectionBlocks } from '../connection-blocks'
-import { WORKFLOW_SEARCH_HIGHLIGHT_CLASS } from '../constants'
 
 const WORKFLOW_SEARCH_MATCH_PLACEHOLDER = '__WORKFLOW_SEARCH_MATCH__'
 
@@ -35,7 +41,8 @@ interface SubflowEditorProps {
   isResizing: boolean
   hasIncomingConnections: boolean
   incomingConnections: ConnectedBlock[]
-  handleConnectionsResizeMouseDown: (e: React.MouseEvent) => void
+  handleConnectionsResizePointerDown: (e: React.PointerEvent<HTMLElement>) => void
+  handleConnectionsResizeStep: (key: PanelResizerKey) => void
   toggleConnectionsCollapsed: () => void
   userCanEdit: boolean
   isConnectionsAtMinHeight: boolean
@@ -55,7 +62,8 @@ export function SubflowEditor({
   isResizing,
   hasIncomingConnections,
   incomingConnections,
-  handleConnectionsResizeMouseDown,
+  handleConnectionsResizePointerDown,
+  handleConnectionsResizeStep,
   toggleConnectionsCollapsed,
   userCanEdit,
   isConnectionsAtMinHeight,
@@ -117,23 +125,23 @@ export function SubflowEditor({
   }
 
   return (
-    <div className='flex flex-1 flex-col overflow-hidden pt-[0px]'>
+    <div className='flex flex-1 flex-col overflow-hidden'>
       <div ref={subBlocksRef} className='subblocks-section flex flex-1 flex-col overflow-hidden'>
-        <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-[9px] pb-2'>
+        <div className='flex-1 overflow-x-hidden overflow-y-auto px-2 pt-3 pb-2'>
           <div
             data-workflow-search-subblock-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.type}
             data-workflow-search-canonical-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.type}
             className='rounded-md'
           >
-            <Label className='mb-[6.5px] block pl-0.5 text-small'>
-              {currentBlock.type === 'loop' ? 'Loop Type' : 'Parallel Type'}
+            <Label className='mb-2 block pl-0.5'>
+              {currentBlock.type === 'loop' ? 'Loop type' : 'Parallel type'}
             </Label>
             <Combobox
               options={typeOptions}
               value={currentType || ''}
               onChange={handleSubflowTypeChange}
               disabled={!userCanEdit}
-              placeholder='Select type...'
+              placeholder='Select type'
             />
           </div>
 
@@ -144,12 +152,8 @@ export function SubflowEditor({
             data-workflow-search-canonical-id={configSearchFieldId}
             className='rounded-md'
           >
-            <Label className='mb-[6.5px] block pl-0.5 text-small'>
-              {isCountMode
-                ? `${currentBlock.type === 'loop' ? 'Loop' : 'Parallel'} Iterations`
-                : isConditionMode
-                  ? 'While Condition'
-                  : `${currentBlock.type === 'loop' ? 'Collection' : 'Parallel'} Items`}
+            <Label className='mb-2 block pl-0.5'>
+              {getSubflowConfigLabel(currentBlock.type, currentType)}
             </Label>
 
             {isCountMode ? (
@@ -167,8 +171,8 @@ export function SubflowEditor({
                     workflowSearchHighlight: configSearchHighlight,
                   })}
                 </div>
-                <div className='text-micro text-[var(--text-muted)]'>
-                  Enter a whole number greater than 0.
+                <div className='text-caption text-[var(--text-muted)]'>
+                  {SUBFLOW_ITERATIONS_HINT}
                 </div>
               </div>
             ) : (
@@ -215,24 +219,26 @@ export function SubflowEditor({
             <div
               data-workflow-search-subblock-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.batchSize}
               data-workflow-search-canonical-id={WORKFLOW_SEARCH_SUBFLOW_FIELD_IDS.batchSize}
-              className='relative mt-4 rounded-md'
+              className='mt-4 rounded-md'
             >
-              <Label className='mb-[6.5px] block pl-0.5 text-small'>Parallel Batch Size</Label>
-              <Input
-                type='text'
-                value={batchSizeValue}
-                onChange={handleParallelBatchSizeChange}
-                onBlur={handleParallelBatchSizeBlur}
-                disabled={!userCanEdit}
-                className='mb-1 [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
-              />
-              <div className='pointer-events-none absolute inset-x-0 top-[26px] flex h-8 items-center overflow-hidden px-2 font-sans text-sm'>
-                {formatDisplayText(batchSizeValue, {
-                  workflowSearchHighlight: batchSizeSearchHighlight,
-                })}
-              </div>
-              <div className='text-micro text-[var(--text-muted)]'>
-                Run 1 to 20 parallel branches at a time.
+              <Label className='mb-2 block pl-0.5'>Parallel batch size</Label>
+              <div className='relative'>
+                <Input
+                  type='text'
+                  value={batchSizeValue}
+                  onChange={handleParallelBatchSizeChange}
+                  onBlur={handleParallelBatchSizeBlur}
+                  disabled={!userCanEdit}
+                  className='mb-1 [letter-spacing:inherit] text-transparent caret-[var(--text-primary)]'
+                />
+                <div className='pointer-events-none absolute inset-x-0 top-0 flex h-8 items-center overflow-hidden px-2 font-sans text-sm'>
+                  {formatDisplayText(batchSizeValue, {
+                    workflowSearchHighlight: batchSizeSearchHighlight,
+                  })}
+                </div>
+                <div className='text-caption text-[var(--text-muted)]'>
+                  {PARALLEL_BATCH_SIZE_HINT}
+                </div>
               </div>
             </div>
           )}
@@ -240,46 +246,16 @@ export function SubflowEditor({
       </div>
 
       {hasIncomingConnections && (
-        <div
-          className={`connections-section flex shrink-0 flex-col overflow-hidden border-[var(--border)] border-t${
-            !isResizing ? ' transition-[height] duration-100 ease-out' : ''
-          }`}
-          style={{ height: `${connectionsHeight}px` }}
+        <ConnectionsSection
+          height={connectionsHeight}
+          isResizing={isResizing}
+          isAtMinHeight={isConnectionsAtMinHeight}
+          onResizePointerDown={handleConnectionsResizePointerDown}
+          onResizeStep={handleConnectionsResizeStep}
+          onToggleCollapsed={toggleConnectionsCollapsed}
         >
-          <div className='relative'>
-            <div
-              role='separator'
-              aria-orientation='horizontal'
-              className='absolute top-[-4px] right-0 left-0 z-30 h-[8px] cursor-ns-resize'
-              onMouseDown={handleConnectionsResizeMouseDown}
-            />
-          </div>
-
-          <div
-            className='flex shrink-0 cursor-pointer items-center gap-2 px-2.5 pt-[5px] pb-[5px]'
-            onClick={toggleConnectionsCollapsed}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                toggleConnectionsCollapsed()
-              }
-            }}
-            role='button'
-            tabIndex={0}
-            aria-label={isConnectionsAtMinHeight ? 'Expand connections' : 'Collapse connections'}
-          >
-            <ChevronUp
-              className={`size-[14px] transition-transform${
-                !isConnectionsAtMinHeight ? ' rotate-180' : ''
-              }`}
-            />
-            <div className='text-small text-[var(--text-primary)]'>Connections</div>
-          </div>
-
-          <div className='flex-1 overflow-x-hidden overflow-y-auto px-1.5 pb-2'>
-            <ConnectionBlocks connections={incomingConnections} />
-          </div>
-        </div>
+          <ConnectionBlocks connections={incomingConnections} />
+        </ConnectionsSection>
       )}
     </div>
   )

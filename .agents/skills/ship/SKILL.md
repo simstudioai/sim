@@ -6,16 +6,14 @@ argument-hint: "[optional context or scope notes]"
 
 # Ship Command
 
-You help ship code by creating commits, pushing to the remote branch, and creating PRs in the user's voice.
+Create the commit, push the current branch, and open a PR to staging in the user's voice. Don't ask the user to confirm the commit message or PR description first.
 
-## Your Task
+## Steps
 
-When the user runs `/ship`:
-
-1. **Check git status** - See what files have changed
-2. **Sync check**: `git fetch origin staging && git log --oneline origin/staging..HEAD`. The list must contain ONLY commits you can attribute to this session (recognizable subjects/SHAs) — a worktree/branch cut from a stale local `staging` silently drags in unrelated commits.
-   - If it shows commits you don't recognize, fix it now, **before** staging/committing any new work (step 7 hasn't run yet):
-     - If the working tree has uncommitted changes, stash them first so the rebase below isn't blocked by dirty state, and pin the entry by SHA — the stash list is shared across every worktree of the repo, so `stash@{0}` and `git stash pop` can grab another session's entry:
+1. **Check git status** to see what changed.
+2. **Sync check**: `git fetch origin staging && git log --oneline origin/staging..HEAD`. The list must contain ONLY commits you can attribute to this session (recognizable subjects/SHAs); a worktree or branch cut from a stale local `staging` silently drags in unrelated commits.
+   - If it shows commits you don't recognize, fix it now, **before** staging or committing new work:
+     - If the working tree has uncommitted changes, stash them first so the rebase isn't blocked, and pin the entry by SHA. The stash list is shared across every worktree, so `stash@{0}` and `git stash pop` can grab another session's entry:
        ```bash
        git stash push -u -m ship-sync-fix && SHIP_STASH=$(git rev-parse 'stash@{0}')
        # once the branch is fixed (`git stash drop` rejects a raw SHA, so resolve the pinned
@@ -25,103 +23,82 @@ When the user runs `/ship`:
          { [ -z "$SHIP_STASH_REF" ] || git stash drop "$SHIP_STASH_REF"; }
        ```
      - Try `git rebase origin/staging` first.
-     - **A rebase finishing without conflicts does NOT by itself mean the branch is clean** — it can replay stray commits onto the new base with no conflict at all. After the rebase (clean or not), re-run `git log --oneline origin/staging..HEAD` and re-check the commit list against what you recognize.
+     - **A rebase that finishes without conflicts does NOT mean the branch is clean**: it can replay stray commits onto the new base. After the rebase, re-run `git log --oneline origin/staging..HEAD` and re-check the list.
      - If the rebase conflicted on unrecognized commits, OR finished cleanly but the log still shows them, abandon it (`git rebase --abort` if mid-rebase) and rebuild, in this exact order:
-       1. Still on `<original-branch>`, list `git log --oneline --reverse origin/staging..<original-branch>` and write down ONLY the SHA(s) that are this session's work — the range also contains the stray commits, so cherry-picking the whole range recreates the polluted branch. Capture them now; after step 4 they are no longer in `HEAD`.
+       1. Still on `<original-branch>`, list `git log --oneline --reverse origin/staging..<original-branch>` and write down ONLY this session's SHA(s). The range also contains the stray commits, so cherry-picking the whole range recreates the polluted branch. Capture them now; after step 4 they are no longer in `HEAD`.
        2. `git checkout <original-branch>` (required if an interrupted attempt left you on `ship-sync-tmp`)
        3. `git branch -D ship-sync-tmp 2>/dev/null || true`
        4. `git checkout -b ship-sync-tmp origin/staging`
        5. `git cherry-pick` the captured SHAs, oldest-first. Resolve conflicts.
        6. `git branch -f <original-branch> HEAD && git checkout <original-branch> && git branch -D ship-sync-tmp`
-   - Re-verify with `git log --oneline origin/staging..HEAD` — it must list only commits you recognize before you proceed to committing new work.
-3. **Generate a commit message** following this format: `type(scope): description`
-  - Types: `fix`, `feat`, `improvement`, `chore`
-  - Scope: short identifier (e.g., `undo-redo`, `api`, `ui`)
-  - Keep it concise
-4. **Run the cleanup and test gates.** Before the first push, do the review rounds in CLAUDE.md ("Before opening a PR"); a `/babysit` fix round needs only your own review.
-  - If the diff modifies UI code (any non-test `.tsx` file, or anything under `apps/sim/components/`, `apps/sim/hooks/`, or `apps/sim/stores/`), run `/cleanup` unless it already ran on this diff. It fans out the React/UI passes (effects, memo, callbacks, state, React Query, emcn, url-state), the comment pass, and the test-audit pass, and applies fixes so they land in this commit.
-  - Otherwise, if the diff adds or changes tests (`*.test.ts(x)`, `*.integration.ts`, `**/e2e/**`, `apps/sim/scripts/test-*-e2e.ts`), run `/test-audit audit <changed test files>` on its own. Every new or changed test must pass the authoring gate; delete the ones that don't rather than shipping them.
-  - Then run the test files the diff adds or changes, plus the existing tests beside changed source files, with `bun run --cwd <workspace> test <paths>` (`bun run --cwd apps/sim test <paths>` for the app; `*.integration.ts` needs the setup in `.claude/rules/sim-testing.md`). A failing test aborts ship.
-  - Then run root `bun run test` from the repo root. It chains `test:scripts` (the `scripts/*.test.ts` suite CI runs) before every workspace suite; workspace-scoped runs skip it, which is how a `scripts/check-*.test.ts` failure has reached CI. A failing test aborts ship.
-5. **Run migration safety** — only if the diff touches `packages/db/migrations/**` or `packages/db/schema.ts`:
-  - Run `/db-migrate` to review the migration for zero-downtime safety (expand/contract phasing, backward-compatibility with the deployed app version).
-  - `(cd packages/db && bunx drizzle-kit generate && git status --porcelain ./migrations)` must print nothing (CI's schema/migration sync step).
-  - `bun run check:migrations origin/staging` must pass (staging is the PR base). Do not silence a flagged statement with a `-- migration-safe:` annotation unless `/db-migrate` confirmed the old code no longer depends on it; otherwise split the destructive change into a later deploy.
-6. **Run pre-ship checks** from the repo root before staging. This has two phases: first **regenerate** every committed artifact so generated files never drift into a CI failure (this is what catches things like `agent-stream-docs` going stale after a `models.ts` edit), then run the **full audit suite** CI's `lint` job enforces. Both phases abort ship if any generator or audit fails: their runners (`scripts/generate-all.ts`, `scripts/run-audits.ts`) collect each job's exit code and exit non-zero, so never replace them with a backgrounded loop and a bare `wait`, which swallows child exit codes.
+   - Re-verify with `git log --oneline origin/staging..HEAD`: it must list only commits you recognize before you commit new work.
+3. **Write the commit message** as `type(scope): description`, matching the repo's history:
+   ```
+   fix(scope): description for bug fixes
+   feat(scope): description for new features
+   improvement(scope): description for enhancements
+   chore(scope): description for maintenance
+   ```
+   Scope is a short identifier (`undo-redo`, `api`, `ui`). Keep it concise. No "Co-Authored-By" lines.
+4. **Run the cleanup and test gates.** Before the first push, do steps 1–2 of CLAUDE.md → "Before opening a PR" (`/simplify`, then the review rounds); a `/babysit` fix round needs only your own review.
+   - If the diff modifies UI code (any non-test `.tsx` file, or anything under `apps/sim/components/`, `apps/sim/hooks/`, or `apps/sim/stores/`), run `/cleanup` unless it already ran on this diff. It runs the React/UI passes, the comment pass, and the test-audit pass, and applies fixes so they land in this commit.
+   - Otherwise, if the diff adds or changes tests (`*.test.ts(x)`, `*.integration.ts`, `**/e2e/**`, `apps/sim/scripts/test-*-e2e.ts`), run `/test-audit audit <changed test files>`. Every new or changed test must pass the authoring gate; delete the ones that don't.
+   - Then run the test files the diff adds or changes, plus the existing tests beside changed source files, with `bun run --cwd <workspace> test <paths>` (`bun run --cwd apps/sim test <paths>` for the app; `*.integration.ts` needs the setup in `.claude/rules/sim-testing.md`). A failing test aborts ship.
+   - Then run root `bun run test`. It chains `test:scripts` (the `scripts/*.test.ts` suite CI runs) before every workspace suite, which workspace-scoped runs skip. A failing test aborts ship.
+5. **Run migration safety**, only if the diff touches `packages/db/migrations/**` or `packages/db/schema.ts`:
+   - Run `/db-migrate` to review the migration for zero-downtime safety.
+   - `(cd packages/db && bunx drizzle-kit generate && git status --porcelain ./migrations)` must print nothing (CI's schema/migration sync step).
+   - `bun run check:migrations origin/staging` must pass. Do not silence a flagged statement with a `-- migration-safe:` annotation unless `/db-migrate` confirmed the old code no longer depends on it; otherwise split the destructive change into a later deploy.
+6. **Run pre-ship checks** from the repo root before staging: Phase A regenerates every committed artifact, Phase B runs the full audit suite CI's `lint` job enforces. Either phase failing aborts ship. Their runners (`scripts/generate-all.ts`, `scripts/run-audits.ts`) exit non-zero when any job fails; never replace them with a backgrounded loop and a bare `wait`, which swallows child exit codes.
 
-  **Phase A — regenerate the always-in-repo committed artifacts, then let step 7 stage whatever changed.** Run the umbrella generator. It derives its list from package.json (every `generate:<x>` that has a matching `check:<x>`, plus `skills:sync`; see the header of `scripts/generate-all.ts`), so it covers every repo-local generator an ordinary code change can drift (a `models.ts` edit drifts `agent-stream-docs` and the SDK fixture catalog, a tool change drifts `tool-metadata`), runs them in the order their inputs require, and each is idempotent (a no-op when already in sync):
-  ```bash
-  # A non-zero exit means a generator FAILED: the summary names it and its output is above. Fix it
-  # before shipping; a silently-failed generate leaves a stale artifact that Phase B / CI then
-  # rejects. Keep the `exit 1`: it makes the block's own status non-zero so a caller actually stops.
-  bun run generate || { echo "❌ generator(s) failed — do not ship"; exit 1; }
-  echo "✅ artifacts regenerated"
-  ```
-  Then `git status --short` to see what regenerated — those files must be staged in step 7 alongside your own changes.
+   **Phase A: regenerate.** The umbrella generator runs every `generate:<x>` that has a matching `check:<x>`, plus `skills:sync` (see `scripts/generators.ts`), in dependency order; each is a no-op when in sync.
+   ```bash
+   # Non-zero means a generator FAILED: the summary names it. Keep the `exit 1` so a caller stops.
+   bun run generate || { echo "❌ generator(s) failed — do not ship"; exit 1; }
+   echo "✅ artifacts regenerated"
+   ```
+   Then `git status --short` to see what regenerated; stage those files in step 7 with your changes.
 
-  **Do NOT blanket-run the domain generators here.** `mship-tools:generate` merges Sim's tool contracts into the base tool catalog in the **external** Mothership worker checkout (`<mothership>/worker/packages/contracts/tool-catalog-v1.json`), which most worktrees lack, so it hard-fails with `ENOENT` and would abort ship for an unrelated reason. The other mothership contracts in `apps/sim/lib/mothership/generated/` are copied in by the worker's `contracts:sync`, never generated here. `generate:pi-model-catalog` (under `apps/sim`) likewise regenerates from the installed Pi package, not repo source. `scripts/generate-docs.ts` rewrites the integration docs and client-safe catalog; run it when this PR changes their block or icon inputs or when `check:integration-catalog` reports drift, then review its broad generated diff. Only when **this PR's diff actually touches** a domain generator's input do you regenerate it deliberately and run its matching `:check` (e.g. `bun run mship-tools:check`) — with the external source present.
+   **Do NOT blanket-run the domain generators.** `mship-tools:generate` reads the base catalog from the **external** Mothership worker checkout (`<copilot>/worker/packages/contracts/tool-catalog-v1.json`, the sibling `copilot` checkout; it fails with `ENOENT` where that is absent) and writes `apps/sim/lib/mothership/generated/tool-catalog-v1.ts` and `tool-schemas-v1.ts`. The other generated files there come from the worker's `contracts:sync`, never generated here. `generate:pi-model-catalog` (under `apps/sim`) regenerates from the installed Pi package, not repo source. `scripts/generate-docs.ts` rewrites the integration docs and client-safe catalog; run it when this PR changes their block or icon inputs or when `check:integration-catalog` reports drift, then review its broad diff. Regenerate a domain artifact only when **this PR's diff touches** its input, then run its matching check (e.g. `bun run mship-tools:check`) with the external source present.
 
-  **Phase B — run lint + every audit CI enforces, in parallel, and abort ship if any fails.** Before running the commands, compare this list with `.github/workflows/checks.yml`; when CI adds an audit, run it and update this skill instead of trusting a stale snapshot. The env-flag audit is currently an inline workflow block rather than a package script: when `apps/sim/lib/core/config/env-flags.ts` changed, run that current workflow block verbatim instead of copying a second version into this skill. Run `bun run lint` first (it autofixes formatting and mutates files, so don't parallelize it with the read-only audits), then run the base-sensitive block-registry check, then fan the independent audits out and collect exit codes:
-  ```bash
-  # autofix formatting first (mutating; not parallel-safe with the audits). Gate its exit too —
-  # a non-zero lint (unfixable errors) must abort before the audits run, not be ignored.
-  bun run lint || { echo "❌ lint failed — do not ship"; exit 1; }
-  bun run apps/sim/scripts/check-block-registry.ts origin/staging || {
-    echo "❌ block registry audit failed — do not ship"
-    exit 1
-  }
-  # Runs every audit CI runs, concurrently, and replays the output of any that fail.
-  # The audit list is derived in scripts/run-audits.ts — do not hand-list audits here.
-  # Workflow lint (actionlint) runs only in CI's "Lint workflows" step.
-  bun run check:audits || { echo "❌ audit(s) failed — do not ship"; exit 1; }
-  bun run type-check || { echo "❌ type-check failed — do not ship"; exit 1; }
-  # CI's "Security audit" `bun audit` step is `continue-on-error` — advisory only, not a gate —
-  # so it is deliberately not run here.
-  ```
-  If Phase A regenerated a file, its matching `check:*` audit in Phase B now passes trivially — that parity is the point. Do not ship with any generator or audit failing; fix the cause (never silence it) and re-run. `check:migrations` is covered by step 5 and is not repeated here.
-7. **Stage and commit** the changes with the generated message — including any files Phase A regenerated in step 6
-8. **Push to origin** using the current branch name — `--force-with-lease` if step 2's sync
-   check did any history rewrite (a clean rebase or a cherry-pick rebuild) on a branch that had
-   already been pushed once; a plain push would be rejected in exactly the polluted-remote case
-   step 2 exists to fix
-9. **Create a PR** to staging with a description in the user's voice, then do a final content check — not a count check — comparing what actually landed:
+   **Phase B: lint, then every audit CI enforces.** The env-flag audit is an inline workflow block, not a package script: when `apps/sim/lib/core/config/env-flags.ts` changed, run that workflow block verbatim. Run `bun run lint` first (it mutates files, so never in parallel with the audits):
+   ```bash
+   # lint autofixes and mutates; a non-zero lint must abort before the audits run.
+   bun run lint || { echo "❌ lint failed — do not ship"; exit 1; }
+   bun run apps/sim/scripts/check-block-registry.ts origin/staging || {
+     echo "❌ block registry audit failed — do not ship"
+     exit 1
+   }
+   # Runs every audit CI runs, concurrently; the list is derived in scripts/run-audits.ts.
+   # Workflow lint (actionlint) runs only in CI's "Lint workflows" step.
+   bun run check:audits || { echo "❌ audit(s) failed — do not ship"; exit 1; }
+   bun run type-check || { echo "❌ type-check failed — do not ship"; exit 1; }
+   # CI's `bun audit` step is continue-on-error (advisory), so it is not run here.
+   ```
+   Fix the cause of any failure (never silence it) and re-run. `check:migrations` is covered by step 5.
+7. **Stage and commit** the changes with the message, including any files Phase A regenerated.
+8. **Push to origin** on the current branch name. Use `--force-with-lease` if step 2 rewrote history (a clean rebase or a cherry-pick rebuild) on a branch that had already been pushed; a plain push is rejected in exactly the polluted-remote case step 2 fixes.
+9. **Create the PR** to staging (see below), then do a final content check, not a count check:
    ```bash
    git fetch origin staging && git log --oneline --reverse origin/staging..HEAD
    gh pr view <n> --json commits -q '.commits[].messageHeadline'
    ```
-   Re-fetch first — comparing against a stale local `origin/staging` ref can mask real drift or
-   flag a false mismatch even when the branch and push are correct. `--reverse` makes the git log
-   oldest-first, matching the PR commit list's order — plain `git log` is newest-first, and a
-   positional/line-by-line comparison against the PR's oldest-first list can spuriously fail on
-   any multi-commit branch. These two lists must describe the same commits in the same order
-   (same subjects, the last one being the commit from step 7). If they don't match, the branch
-   still has a problem — redo step 2's fix and `git push --force-with-lease`.
-
-## Commit Message Format
-
-Based on the repo's commit history:
-
-```
-fix(scope): description for bug fixes
-feat(scope): description for new features
-improvement(scope): description for enhancements
-chore(scope): description for maintenance
-```
+   Re-fetch first; a stale local `origin/staging` can mask drift or flag a false mismatch. `--reverse` makes the log oldest-first, matching the PR list. The two lists must describe the same commits in the same order, the last being step 7's commit. If they don't match, redo step 2's fix and `git push --force-with-lease`.
 
 ## What to Omit
 
-The repo is public. **Everything you publish — title, description, commit messages, and every later comment — must stand on its own without the incident that produced it.** Never include:
+The repo is public. **Everything you publish (title, description, commit messages, every later comment) must stand on its own without the incident that produced it.** Never include:
 
 - Customer, company, or user names; workspace/user/org/KB/connector IDs; email addresses
 - Prod or staging operational data: log lines, DB rows, metrics, timestamps, incident details, canary/alert output
 - Infrastructure specifics: hostnames (incl. tenant subdomains), ARNs, internal URLs, env var values, secret names
 - Verbatim customer content: file names, document titles, sheet/column names, folder paths
 
-Describe the bug by its mechanism, not by how you found it. "Expired OAuth credentials fail to refresh in the worker" — not "the Sheets canary failed at 16:31Z for workspace abc-123". Aggregate counts are fine once detached from the tenant ("1,379 PDFs failed"); the same number attributed to a named customer is not. Replace real examples with placeholders (`<real sheet name>`) rather than cutting them — the illustration is usually the useful part.
+Describe the bug by its mechanism, not by how you found it: "Expired OAuth credentials fail to refresh in the worker", not "the Sheets canary failed at 16:31Z for workspace abc-123". Aggregate counts are fine once detached from the tenant ("1,379 PDFs failed"). Replace real examples with placeholders (`<real sheet name>`) rather than cutting them.
 
-**Measurements are not the problem; absolute production scale is.** Keep the numbers that justify a change — durations, ratios, before/after timings, test and audit counts. They are the evidence a reviewer needs, and stripping them makes the rationale unfalsifiable. What does not belong is anything that sizes production or a tenant: table and index byte sizes, row/chunk/document totals, dead-tuple counts, buffer and heap-fetch counts, worker or instance counts. "Visiting four times as many tuples took 5.1s and 9.7s on consecutive runs" is fine; "on a 132k-chunk index" or "reclaims ~19 GB" is not. The same rule applies to code comments and migration comments, which are published exactly like a PR body — this is the most commonly missed case, because they do not feel like publishing.
+**Keep measurements; drop absolute production scale.** Durations, ratios, before/after timings, and test and audit counts are the evidence a reviewer needs. Table and index byte sizes, row/chunk/document totals, dead-tuple counts, buffer and heap-fetch counts, and worker or instance counts size production or a tenant and do not belong. "Visiting four times as many tuples took 5.1s and 9.7s" is fine; "on a 132k-chunk index" or "reclaims ~19 GB" is not. Code and migration comments are published exactly like a PR body; they are the most commonly missed case.
 
-**Scrub before publishing, not after** — a leak is public the instant it posts, and editing later does not unsend the notification email. This applies to every PR you open, including ones created directly with `gh pr create` rather than through this skill. Grep the title, body, `git log origin/staging..HEAD`, AND the diff itself before publishing:
+**Scrub before publishing**: a leak is public the instant it posts, and editing does not unsend the notification email. This applies to every PR, including ones opened directly with `gh pr create`. Grep the title, body, `git log origin/staging..HEAD`, AND the diff:
 
 ```bash
 # identities, IDs, infrastructure
@@ -130,16 +107,18 @@ grep -niE 'customer-or-company-name|@[a-z0-9.-]+\.(com|io|ai)|[0-9a-f]{8}-[0-9a-
 grep -niE '[0-9][0-9.,]* ?(TB|GB)\b|[0-9]+(\.[0-9]+)?[kKmM][- ](row|chunk|document|vector|tuple|doc)|[0-9]{1,3}(,[0-9]{3}){2,}'
 ```
 
-The second pattern deliberately allows ordinary engineering numbers (`5.1s`, `46 audits`, `2,921 tests`) and flags only production sizing.
+The second pattern allows ordinary engineering numbers (`5.1s`, `46 audits`, `2,921 tests`) and flags only production sizing.
 
-## PR Description Format
+## PR Description
 
-Use this exact template in the user's voice (concise, bullet points):
+Use this exact template in the user's voice: short, direct, active-voice bullets.
 
 ```markdown
 ## Summary
 - bullet point describing what changed
 - another bullet point if needed
+
+Fixes SIM-<n>
 
 ## Type of Change
 - [x] Bug fix (or appropriate type)
@@ -155,19 +134,10 @@ Describe the checks, tests, and E2E artifacts run
 - [x] I confirm that I have read and agree to the terms outlined in the [Contributor License Agreement (CLA)](./CONTRIBUTING.md#contributor-license-agreement-cla)
 ```
 
-## PR Creation Command
-
-Use this command structure:
+- Testing names what actually ran: the test files, lint, `check:audits`, `check:migrations` when migrations changed, and any E2E artifacts.
+- Fill in checkboxes to match what was done.
+- No screenshots section unless UI changed.
 
 ```bash
 gh pr create --base staging --title "COMMIT_MESSAGE" --body "PR_BODY"
 ```
-
-## Voice and notes
-
-- Don't ask the user to confirm the commit message or PR description first
-- Short, direct bullet points in active voice; no unnecessary explanation
-- The Testing section names what actually ran: the test files, lint, `check:audits`, (when migrations changed) `check:migrations`, and any E2E artifacts
-- Checkboxes filled in to match what was done
-- No screenshots section unless UI changed
-- No "Co-Authored-By" lines in commits

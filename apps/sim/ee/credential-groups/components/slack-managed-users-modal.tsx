@@ -5,34 +5,27 @@ import {
   Chip,
   ChipModal,
   ChipModalBody,
-  ChipModalError,
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  Skeleton,
   toast,
 } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { SlackIcon } from '@/components/icons'
-import type { WorkspaceCredential } from '@/lib/api/contracts'
-import type { OrganizationCredential } from '@/lib/api/contracts/organization-credentials'
-import { resourceScopeFields, resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import { QueryLoadError } from '@/components/resource-states'
+import { LoadingStatus } from '@/components/ui'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   hasSlackSearchUserScopes,
-  resolveSlackManagedUserScopes,
-  SLACK_MANAGED_USER_SCOPES,
   SLACK_SEARCH_USER_SCOPES,
 } from '@/lib/credential-groups/slack-managed-user-scopes'
 import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
-import { ConnectSlackBotModal } from '@/app/workspace/[workspaceId]/integrations/components/connect-slack-bot-modal/connect-slack-bot-modal'
-import { useSearchIntegrations } from '@/ee/sim-search/hooks/search-integrations'
 import { SlackSearchSetupWizard } from '@/ee/slack-search/components/slack-search-setup-wizard'
 import { useSlackSearchInstallations } from '@/ee/slack-search/hooks/slack-search'
 import { useStartSlackCredentialGroupConfiguration } from '@/hooks/queries/credential-groups'
 import { useOrganizationAccounts } from '@/hooks/queries/organization-accounts'
-import { credentialGroupKeys } from '@/hooks/queries/utils/credential-group-queries'
+import { useSearchIntegrations } from '@/hooks/queries/search-integrations'
 import { organizationAccountsKeys } from '@/hooks/queries/utils/organization-accounts-keys'
 import { slackSearchKeys } from '@/hooks/queries/utils/slack-search-keys'
 
@@ -40,16 +33,10 @@ const CHANNEL_NAME = 'slack-managed-users'
 const AUTHORIZATION_TIMEOUT_MS = 10 * 60 * 1000
 
 interface SlackManagedUsersModalProps {
-  bots: Array<WorkspaceCredential | OrganizationCredential>
   credentialGroupId: string
-  error: Error | null
-  initialCredentialId?: string
-  initialRequiredScopes?: readonly string[]
-  isLoading: boolean
   onOpenChange: (open: boolean) => void
   open: boolean
-  workspaceId?: string
-  organizationId?: string
+  organizationId: string
 }
 
 interface SlackManagedUsersMessage {
@@ -58,7 +45,6 @@ interface SlackManagedUsersMessage {
   reason?: string
   state?: string
   credentialGroupId?: string
-  slackBotCredentialId?: string
 }
 
 function getSlackManagedUsersFailureNotification(reason?: string): {
@@ -67,16 +53,16 @@ function getSlackManagedUsersFailureNotification(reason?: string): {
 } {
   return reason === 'provider_error'
     ? { message: 'Slack authorization canceled', variant: 'warning' }
-    : { message: 'Slack app verification failed. Try again.', variant: 'error' }
+    : { message: "Couldn't verify the Slack app", variant: 'error' }
 }
 
 /** `optionActive` is undefined until the organization has a Slack sign-in option. */
 function memberAccountsMessage(previousAppSetup: boolean, optionActive: boolean | undefined) {
   if (previousAppSetup)
-    return 'Remove app setup on the Slack source to clear the previous Slack app first.'
-  if (optionActive === undefined) return 'Verify member permissions in your Slack workspace.'
-  if (!optionActive) return 'Enable Slack in Credential Groups first.'
-  return 'Verify member permissions. Members must reconnect if the app or permissions change.'
+    return 'Remove app setup on the Slack source to clear the previous Slack app first'
+  if (optionActive === undefined) return 'Verify member permissions in your Slack workspace'
+  if (!optionActive) return 'Enable Slack in credential groups first'
+  return 'Verify member permissions. Members must reconnect if the app or permissions change'
 }
 
 function isSlackManagedUsersMessage(value: unknown): value is SlackManagedUsersMessage {
@@ -87,42 +73,33 @@ function isSlackManagedUsersMessage(value: unknown): value is SlackManagedUsersM
     typeof message.ok === 'boolean' &&
     (message.reason === undefined || typeof message.reason === 'string') &&
     (message.state === undefined || typeof message.state === 'string') &&
-    (message.credentialGroupId === undefined || typeof message.credentialGroupId === 'string') &&
-    (message.slackBotCredentialId === undefined || typeof message.slackBotCredentialId === 'string')
+    (message.credentialGroupId === undefined || typeof message.credentialGroupId === 'string')
   )
 }
 
+/** Sets up the organization's Slack app for member accounts and Sim Search. */
 export function SlackManagedUsersModal({
-  bots,
   credentialGroupId,
-  error,
-  initialCredentialId,
-  initialRequiredScopes,
-  isLoading,
   onOpenChange,
   open,
-  workspaceId,
   organizationId,
 }: SlackManagedUsersModalProps) {
-  const scope = resourceScopeFromOwner({ workspaceId, organizationId })
   const queryClient = useQueryClient()
   const startAuthorization = useStartSlackCredentialGroupConfiguration()
   const [appSetupOpen, setAppSetupOpen] = useState(false)
-  const [selectedCredentialId, setSelectedCredentialId] = useState<string | null>(null)
   const [appId, setAppId] = useState('')
-  const organizationSetup = scope.kind === 'organization'
-  const apps = useSlackSearchInstallations(open && organizationSetup ? organizationId : undefined)
+  const apps = useSlackSearchInstallations(open ? organizationId : undefined)
   const availableApps = apps.data?.installations ?? []
   const selectedApp =
     availableApps.find((app) => app.appId === appId) ??
     (availableApps.length === 1 && !appId ? availableApps[0] : undefined)
-  const sharedAppInstalled = organizationSetup && selectedApp?.appKind === 'shared'
-  const noInstalledApp = organizationSetup && apps.isSuccess && availableApps.length === 0
+  const sharedAppInstalled = selectedApp?.appKind === 'shared'
+  const noInstalledApp = apps.isSuccess && availableApps.length === 0
   /** The shared app connects member accounts without a Search bot installation. */
   const sharedAppWithoutBot = noInstalledApp && Boolean(apps.data?.sharedAppAvailable)
   const previousAppSetup = sharedAppWithoutBot && apps.data?.memberAppKind === 'custom'
   const sharedSetup = sharedAppInstalled || sharedAppWithoutBot
-  const searchPolicies = useSearchIntegrations(organizationId ?? '', {
+  const searchPolicies = useSearchIntegrations(organizationId, {
     enabled: open && sharedSetup,
   })
   const searchApproved = searchPolicies.data?.some(
@@ -166,43 +143,13 @@ export function SlackManagedUsersModal({
     sharedAppCanAuthorize &&
     (memberOption?.configurationStatus === 'needs_update' ||
       (memberOption?.configurationStatus === 'ready' && searchPermissionsMissing))
-  const [clientId, setClientId] = useState('')
-  const [clientSecret, setClientSecret] = useState('')
   const [pending, setPending] = useState(false)
-  const [access, setAccess] = useState<'search' | 'workflow' | null>(null)
   const expectedState = useRef<string | null>(null)
-  const expectedCredentialId = useRef<string | null>(null)
   const popup = useRef<Window | null>(null)
   const nativeAbort = useRef<AbortController | null>(null)
   const authorizationTimeout = useRef<number | null>(null)
 
-  const defaultCredentialId = initialCredentialId
-    ? bots.some((bot) => bot.id === initialCredentialId)
-      ? initialCredentialId
-      : ''
-    : bots.length === 1
-      ? bots[0].id
-      : ''
-  const effectiveCredentialId = selectedCredentialId ?? defaultCredentialId
-  const selectedBot = bots.find((bot) => bot.id === effectiveCredentialId)
-  const currentScopes = resolveSlackManagedUserScopes(
-    initialRequiredScopes ?? SLACK_SEARCH_USER_SCOPES
-  )
-  const effectiveAccess =
-    access ??
-    (currentScopes.some(
-      (scope) => !SLACK_SEARCH_USER_SCOPES.some((searchScope) => searchScope === scope)
-    )
-      ? 'workflow'
-      : 'search')
-  const requiredScopes =
-    scope.kind === 'organization'
-      ? selectedApp || sharedAppWithoutBot
-        ? [...SLACK_SEARCH_USER_SCOPES]
-        : []
-      : access === null
-        ? currentScopes
-        : [...(access === 'search' ? SLACK_SEARCH_USER_SCOPES : SLACK_MANAGED_USER_SCOPES)]
+  const requiredScopes = selectedApp || sharedAppWithoutBot ? [...SLACK_SEARCH_USER_SCOPES] : []
 
   const reset = () => {
     nativeAbort.current?.abort()
@@ -212,22 +159,15 @@ export function SlackManagedUsersModal({
     if (authorizationTimeout.current !== null) window.clearTimeout(authorizationTimeout.current)
     authorizationTimeout.current = null
     expectedState.current = null
-    expectedCredentialId.current = null
     setAppSetupOpen(false)
-    setSelectedCredentialId(null)
-    setClientId('')
-    setClientSecret('')
     setAppId('')
     setPending(false)
-    setAccess(null)
     startAuthorization.reset()
   }
 
   const handleAuthorizationMessage = (message: SlackManagedUsersMessage) => {
     if (!expectedState.current || message.state !== expectedState.current) return
-    const verifiedCredentialId = expectedCredentialId.current
     expectedState.current = null
-    expectedCredentialId.current = null
     if (authorizationTimeout.current !== null) window.clearTimeout(authorizationTimeout.current)
     authorizationTimeout.current = null
     popup.current?.close()
@@ -239,38 +179,21 @@ export function SlackManagedUsersModal({
       else toast.error(notification.message)
       return
     }
-    if (
-      message.credentialGroupId !== credentialGroupId ||
-      (!organizationSetup &&
-        (!verifiedCredentialId || message.slackBotCredentialId !== verifiedCredentialId))
-    ) {
-      toast.error('Slack app verification failed. Try again.')
+    if (message.credentialGroupId !== credentialGroupId) {
+      toast.error("Couldn't verify the Slack app")
       return
     }
-    if (!organizationSetup && !bots.some((bot) => bot.id === verifiedCredentialId)) {
-      toast.error('The verified Slack app is no longer available.')
-      return
-    }
-    if (scope.kind === 'organization') {
-      void queryClient.invalidateQueries({
-        queryKey: organizationAccountsKeys.detail(scope.organizationId),
-      })
-      void queryClient.invalidateQueries({ queryKey: slackSearchKeys.list(scope.organizationId) })
-    } else {
-      void queryClient.invalidateQueries({
-        queryKey: credentialGroupKeys.workspace(scope.workspaceId),
-      })
-      void queryClient.invalidateQueries({
-        queryKey: credentialGroupKeys.detail(scope.workspaceId, credentialGroupId),
-      })
-    }
+    void queryClient.invalidateQueries({
+      queryKey: organizationAccountsKeys.detail(organizationId),
+    })
+    void queryClient.invalidateQueries({ queryKey: slackSearchKeys.list(organizationId) })
     toast.success('Slack configured')
     onOpenChange(false)
     reset()
   }
 
   /**
-   * Routing the handler through a ref keeps a bots refetch from reopening the
+   * Routing the handler through a ref keeps a query refetch from reopening the
    * channel mid-flow and dropping an already-queued authorization message.
    */
   const messageHandler = useRef(handleAuthorizationMessage)
@@ -300,7 +223,6 @@ export function SlackManagedUsersModal({
       popup.current = null
       authorizationTimeout.current = null
       expectedState.current = null
-      expectedCredentialId.current = null
     },
     []
   )
@@ -310,34 +232,16 @@ export function SlackManagedUsersModal({
     if (!nextOpen) reset()
   }
 
-  const handleSelectBot = (credentialId: string) => {
-    if (pending) return
-    setSelectedCredentialId(credentialId)
-    setClientId('')
-    setClientSecret('')
-    startAuthorization.reset()
-  }
-
   const handleSubmit = async () => {
     if (
       pending ||
       (sharedAppInstalled && !sharedAppNeedsUpdate) ||
       (sharedAppWithoutBot && !memberOnlyCanAuthorize) ||
-      (!organizationSetup && !selectedBot)
+      !requiredScopes.length
     )
       return
-    if (organizationSetup ? !requiredScopes.length : !clientId.trim() || !clientSecret.trim())
-      return
     const body = {
-      ...(organizationSetup
-        ? selectedApp
-          ? { appId: selectedApp.appId, teamId: selectedApp.teamId }
-          : {}
-        : {
-            slackBotCredentialId: selectedBot?.id,
-            clientId: clientId.trim(),
-            clientSecret: clientSecret.trim(),
-          }),
+      ...(selectedApp ? { appId: selectedApp.appId, teamId: selectedApp.teamId } : {}),
       requiredScopes,
     }
 
@@ -349,30 +253,25 @@ export function SlackManagedUsersModal({
         await connectDesktopSource(
           {
             kind: 'slack-managed-users',
-            owner: resourceScopeFields(scope),
+            owner: { organizationId },
             credentialGroupId,
             body,
           },
           controller.signal
         )
         controller.signal.throwIfAborted()
-        if (scope.kind === 'organization')
-          await Promise.all([
-            queryClient.invalidateQueries({
-              queryKey: organizationAccountsKeys.detail(scope.organizationId),
-            }),
-            queryClient.invalidateQueries({
-              queryKey: slackSearchKeys.list(scope.organizationId),
-            }),
-          ])
-        else await queryClient.invalidateQueries({ queryKey: credentialGroupKeys.all })
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: organizationAccountsKeys.detail(organizationId),
+          }),
+          queryClient.invalidateQueries({ queryKey: slackSearchKeys.list(organizationId) }),
+        ])
         controller.signal.throwIfAborted()
         toast.success('Slack configured')
         onOpenChange(false)
         reset()
       } catch (failure) {
-        if (!controller.signal.aborted)
-          toast.error(getErrorMessage(failure, 'Could not connect Slack'))
+        if (!controller.signal.aborted) toastError("Couldn't connect Slack", failure)
       } finally {
         if (nativeAbort.current === controller) {
           nativeAbort.current = null
@@ -383,20 +282,19 @@ export function SlackManagedUsersModal({
     }
     const opened = window.open('about:blank', 'slack-managed-users', 'width=720,height=760')
     if (!opened) {
-      toast.error('Allow popups to verify the Slack app')
+      toast.error("Couldn't verify the Slack app", { description: 'Allow pop-ups for Sim' })
       return
     }
     popup.current = opened
     setPending(true)
     try {
       const result = await startAuthorization.mutateAsync({
-        ...resourceScopeFields(scope),
+        organizationId,
         credentialGroupId,
         body,
       })
       if (popup.current !== opened) return
       expectedState.current = result.state
-      expectedCredentialId.current = selectedBot?.id ?? null
       opened.location.href = result.authorizationUrl
       /** COOP can report a live OAuth popup as closed; only the deadline expires its state. */
       authorizationTimeout.current = window.setTimeout(() => {
@@ -405,22 +303,20 @@ export function SlackManagedUsersModal({
         opened.close()
         popup.current = null
         expectedState.current = null
-        expectedCredentialId.current = null
         setPending(false)
-        toast.error('Slack authorization expired. Try again.')
+        toast.error("Couldn't verify the Slack app", { description: 'Authorization expired' })
       }, AUTHORIZATION_TIMEOUT_MS)
     } catch (authorizationError) {
       if (popup.current !== opened) return
       opened.close()
       popup.current = null
       setPending(false)
-      toast.error(getErrorMessage(authorizationError, 'Could not start Slack authorization'))
+      toastError("Couldn't start Slack authorization", authorizationError)
     }
   }
 
   if (sharedAppReady && !appSetupOpen) return null
 
-  const noBots = !organizationSetup && !isLoading && bots.length === 0
   const needsApp = noInstalledApp && !sharedAppWithoutBot
   const checkingSetup =
     apps.isPending ||
@@ -437,25 +333,18 @@ export function SlackManagedUsersModal({
       : sharedSetup && accounts.error
         ? accounts
         : null
-  const title = organizationSetup ? 'Set up Slack app' : 'Set up Slack'
-  const primaryLabel = isLoading
-    ? 'Loading...'
-    : pending
-      ? 'Waiting for Slack...'
-      : sharedAppNeedsUpdate || (sharedAppWithoutBot && memberOption)
-        ? 'Update member access'
-        : 'Verify and add'
+  const title = 'Set up Slack app'
+  const primaryLabel = pending
+    ? 'Waiting for Slack…'
+    : sharedAppNeedsUpdate || (sharedAppWithoutBot && memberOption)
+      ? 'Update member access'
+      : 'Verify and add'
   const primaryDisabled =
-    isLoading ||
-    noBots ||
-    (!organizationSetup && !selectedBot) ||
     pending ||
-    (organizationSetup
-      ? checkingSetup ||
-        Boolean(failedSetup) ||
-        (sharedAppWithoutBot && !memberOnlyCanAuthorize) ||
-        !requiredScopes.length
-      : !clientId.trim() || !clientSecret.trim())
+    checkingSetup ||
+    Boolean(failedSetup) ||
+    (sharedAppWithoutBot && !memberOnlyCanAuthorize) ||
+    !requiredScopes.length
 
   return (
     <>
@@ -469,156 +358,67 @@ export function SlackManagedUsersModal({
           {title}
         </ChipModalHeader>
         <ChipModalBody>
-          {organizationSetup ? (
-            checkingSetup ? (
-              <ChipModalField type='custom' title='Sim Search app'>
-                <p role='status' className='text-sm text-[var(--text-secondary)]'>
-                  Checking the installed Slack app…
-                </p>
-              </ChipModalField>
-            ) : failedSetup ? (
-              <ChipModalField
-                type='custom'
-                title='Sim Search app'
-                error={failedSetup.error?.message}
-              >
-                <Chip onClick={() => void failedSetup.refetch()} disabled={failedSetup.isFetching}>
-                  Retry
-                </Chip>
-              </ChipModalField>
-            ) : sharedAppWithoutBot ? (
-              <ChipModalField type='custom' title='Member accounts'>
-                <p className='text-sm text-[var(--text-secondary)]'>
-                  {memberAccountsMessage(
-                    previousAppSetup,
-                    memberOption && memberOption.status === 'active'
-                  )}
-                </p>
-              </ChipModalField>
-            ) : needsApp ? (
-              <ChipModalField type='custom' title='Install Sim Search first'>
-                <p className='text-sm text-[var(--text-secondary)]'>
-                  Install the Sim Search app in your Slack workspace to use the bot and connect
-                  Slack accounts.
-                </p>
-              </ChipModalField>
-            ) : (
-              <>
-                {availableApps.length > 1 ? (
-                  <ChipModalField
-                    type='dropdown'
-                    title='Sim Search app'
-                    value={selectedApp?.appId}
-                    onChange={setAppId}
-                    disabled={pending}
-                    options={availableApps.map((app) => ({
-                      value: app.appId,
-                      label: app.teamName,
-                      icon: SlackIcon,
-                    }))}
-                    placeholder='Select the Slack workspace'
-                    required
-                  />
-                ) : (
-                  <ChipModalField type='custom' title='Sim Search app'>
-                    <p className='text-sm text-[var(--text-body)]'>
-                      Installed in {selectedApp?.teamName}
-                    </p>
-                  </ChipModalField>
+          {checkingSetup ? (
+            <ChipModalField type='custom' title='Sim Search app'>
+              <LoadingStatus>Checking the installed Slack app…</LoadingStatus>
+            </ChipModalField>
+          ) : failedSetup ? (
+            <QueryLoadError query={failedSetup} fallback="Couldn't check the installed Slack app" />
+          ) : sharedAppWithoutBot ? (
+            <ChipModalField type='custom' title='Member accounts'>
+              <p className='text-sm text-[var(--text-muted)]'>
+                {memberAccountsMessage(
+                  previousAppSetup,
+                  memberOption && memberOption.status === 'active'
                 )}
-                <ChipModalField type='custom' title='Member accounts'>
-                  <p className='text-sm text-[var(--text-secondary)]'>
-                    {sharedAppInstalled
-                      ? sharedAppNeedsUpdate
-                        ? 'Verify member permissions. Members must reconnect if the app or permissions change.'
-                        : 'The Sim Search installation needs attention. Manage the app to finish setup.'
-                      : 'Verify member permissions. Members must reconnect if the app or permissions change.'}
-                  </p>
-                  {selectedApp && (
-                    <Chip onClick={() => setAppSetupOpen(true)} disabled={pending}>
-                      Manage Sim Search app
-                    </Chip>
-                  )}
-                </ChipModalField>
-              </>
-            )
-          ) : isLoading ? (
-            <div className='flex flex-col gap-[9px] px-2'>
-              <Skeleton className='h-4 w-24 rounded' />
-              <Skeleton className='h-[30px] w-full rounded-lg' />
-            </div>
-          ) : noBots ? (
-            <ChipModalField
-              type='custom'
-              title='Slack app'
-              hint='Set up a Slack app so members can connect their accounts.'
-            >
-              <Chip onClick={() => setAppSetupOpen(true)}>Set up Slack app</Chip>
+              </p>
+            </ChipModalField>
+          ) : needsApp ? (
+            <ChipModalField type='custom' title='Sim Search app'>
+              <p className='text-sm text-[var(--text-muted)]'>
+                Not installed in your Slack workspace
+              </p>
             </ChipModalField>
           ) : (
             <>
-              <ChipModalField
-                type='dropdown'
-                title='Slack app'
-                value={effectiveCredentialId || undefined}
-                onChange={handleSelectBot}
-                options={bots.map((bot) => ({
-                  value: bot.id,
-                  label: bot.displayName,
-                  icon: SlackIcon,
-                }))}
-                placeholder='Select a Slack app'
-                disabled={pending}
-                required
-              />
-              {selectedBot ? (
-                <>
-                  {scope.kind === 'workspace' && (
-                    <ChipModalField
-                      type='dropdown'
-                      title='Access'
-                      value={effectiveAccess}
-                      onChange={(value) => {
-                        if (value === 'search' || value === 'workflow') setAccess(value)
-                      }}
-                      options={[
-                        { value: 'search', label: 'Search documents' },
-                        { value: 'workflow', label: 'Workflow tools' },
-                      ]}
-                      hint={
-                        effectiveAccess === 'search'
-                          ? 'Read messages members can access. Changing access requires members to reconnect.'
-                          : 'Read and write Slack content for workflows. Changing access requires members to reconnect.'
-                      }
-                      disabled={pending}
-                    />
-                  )}
-                  <ChipModalField
-                    type='input'
-                    title='Client ID'
-                    value={clientId}
-                    onChange={setClientId}
-                    placeholder='Paste the client ID'
-                    autoComplete='off'
-                    disabled={pending}
-                    required
-                  />
-                  <ChipModalField
-                    type='input'
-                    inputType='password'
-                    title='Client secret'
-                    value={clientSecret}
-                    onChange={setClientSecret}
-                    placeholder='Paste the client secret'
-                    autoComplete='off'
-                    disabled={pending}
-                    required
-                  />
-                </>
-              ) : null}
+              {availableApps.length > 1 ? (
+                <ChipModalField
+                  type='dropdown'
+                  title='Sim Search app'
+                  value={selectedApp?.appId}
+                  onChange={setAppId}
+                  disabled={pending}
+                  options={availableApps.map((app) => ({
+                    value: app.appId,
+                    label: app.teamName,
+                    icon: SlackIcon,
+                  }))}
+                  placeholder='Select Slack workspace'
+                  required
+                />
+              ) : (
+                <ChipModalField type='custom' title='Sim Search app'>
+                  <p className='text-sm text-[var(--text-primary)]'>
+                    Installed in {selectedApp?.teamName}
+                  </p>
+                </ChipModalField>
+              )}
+              <ChipModalField type='custom' title='Member accounts'>
+                <p className='text-sm text-[var(--text-muted)]'>
+                  {sharedAppInstalled
+                    ? sharedAppNeedsUpdate
+                      ? 'Verify member permissions. Members must reconnect if the app or permissions change.'
+                      : 'The Sim Search installation needs attention. Manage the app to finish setup.'
+                    : 'Verify member permissions. Members must reconnect if the app or permissions change.'}
+                </p>
+                {selectedApp && (
+                  <Chip onClick={() => setAppSetupOpen(true)} disabled={pending}>
+                    Manage Sim Search app
+                  </Chip>
+                )}
+              </ChipModalField>
             </>
           )}
-          <ChipModalError>{error ? getErrorMessage(error) : null}</ChipModalError>
         </ChipModalBody>
         <ChipModalFooter
           onCancel={() => handleOpenChange(false)}
@@ -631,37 +431,26 @@ export function SlackManagedUsersModal({
               }
             : sharedAppInstalled && !sharedAppNeedsUpdate
               ? { defaultAction: 'dismiss' as const }
-              : noBots
-                ? { defaultAction: 'dismiss' as const }
-                : {
-                    primaryAction: {
-                      label: primaryLabel,
-                      onClick: () => void handleSubmit(),
-                      disabled: primaryDisabled,
-                    },
-                  })}
+              : {
+                  primaryAction: {
+                    label: primaryLabel,
+                    onClick: () => void handleSubmit(),
+                    disabled: primaryDisabled,
+                  },
+                })}
         />
       </ChipModal>
-      {open &&
-        appSetupOpen &&
-        (scope.kind === 'organization' ? (
-          <SlackSearchSetupWizard
-            organizationId={scope.organizationId}
-            installationId={selectedApp?.id}
-            appId={selectedApp?.appId}
-            initialName={
-              apps.data?.bots.find((bot) => bot.id === selectedApp?.credentialId)?.displayName
-            }
-            onClose={() => setAppSetupOpen(false)}
-          />
-        ) : (
-          <ConnectSlackBotModal
-            open
-            onOpenChange={setAppSetupOpen}
-            workspaceId={scope.workspaceId}
-            onCreated={setSelectedCredentialId}
-          />
-        ))}
+      {open && appSetupOpen && (
+        <SlackSearchSetupWizard
+          organizationId={organizationId}
+          installationId={selectedApp?.id}
+          appId={selectedApp?.appId}
+          initialName={
+            apps.data?.bots.find((bot) => bot.id === selectedApp?.credentialId)?.displayName
+          }
+          onClose={() => setAppSetupOpen(false)}
+        />
+      )}
     </>
   )
 }

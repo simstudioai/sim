@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { emcnIconsMock } from '@sim/testing/mocks/emcn-icons.mock'
+import { emcnMock } from '@sim/testing/mocks/emcn.mock'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -18,8 +19,8 @@ const { stubInput } = vi.hoisted(() => {
 })
 
 vi.mock('@sim/emcn', () => ({
+  ...emcnMock,
   Button: ({ children }: { children?: ReactNode }) => <button type='button'>{children}</button>,
-  cn: (...classes: unknown[]) => classes.filter(Boolean).join(' '),
   Input: () => null,
   Label: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Tooltip: ({ children }: { children?: ReactNode }) => <>{children}</>,

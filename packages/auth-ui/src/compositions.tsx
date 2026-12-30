@@ -58,18 +58,12 @@ export function AuthField({ htmlFor, label, errors, hint, action, children }: Au
 
 interface AuthFormMessageProps {
   type: 'error' | 'success' | 'info'
-  align?: 'left' | 'center'
   children: ReactNode
 }
 /** Announces errors as alerts and other feedback as status, without owning validation. */
-export function AuthFormMessage({ type, align = 'left', children }: AuthFormMessageProps) {
+export function AuthFormMessage({ type, children }: AuthFormMessageProps) {
   return (
-    <div
-      className={styles.feedback}
-      data-align={align}
-      data-tone={type}
-      role={type === 'error' ? 'alert' : 'status'}
-    >
+    <div className={styles.feedback} data-tone={type} role={type === 'error' ? 'alert' : 'status'}>
       <span className={styles.feedbackIcon}>
         <AuthIcon name={type === 'error' ? 'error' : 'check'} />
       </span>

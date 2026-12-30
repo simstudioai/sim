@@ -1,8 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AuthButton as Chip } from '@sim/auth-ui'
-import { getErrorMessage } from '@sim/utils/errors'
+import { AuthButton } from '@sim/auth-ui'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { client } from '@/lib/auth/client'
 import { getPerRequestOAuthLinkScopes } from '@/lib/oauth/utils'
 import { DesktopHandoffShell } from '@/app/desktop/components/desktop-handoff-shell'
@@ -45,7 +45,7 @@ export function ConnectLauncher({ providerId, completeUrl }: ConnectLauncherProp
         errorCallbackURL: completeUrl,
       })
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to start the connection.'))
+      setError(getUserFacingErrorMessage(err, "Couldn't start the connection."))
     }
   }, [providerId, completeUrl])
 
@@ -57,10 +57,10 @@ export function ConnectLauncher({ providerId, completeUrl }: ConnectLauncherProp
 
   if (error) {
     return (
-      <DesktopHandoffShell title='Failed to connect' description={error}>
-        <Chip variant='primary' onClick={() => void start()}>
+      <DesktopHandoffShell title="Couldn't connect" description={error}>
+        <AuthButton variant='primary' onClick={() => void start()}>
           Try again
-        </Chip>
+        </AuthButton>
       </DesktopHandoffShell>
     )
   }
@@ -68,7 +68,7 @@ export function ConnectLauncher({ providerId, completeUrl }: ConnectLauncherProp
   return (
     <DesktopHandoffShell
       title='Connecting your account'
-      description='Taking you to the provider to authorize Sim...'
+      description='Taking you to the provider to authorize Sim…'
     />
   )
 }

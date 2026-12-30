@@ -1,5 +1,5 @@
 import { type ReactNode, type RefObject, useEffect, useId } from 'react'
-import { cn } from '@sim/emcn'
+import { cn, MENU_STYLES, MenuLoadingRow } from '@sim/emcn'
 import type { Editor } from '@tiptap/core'
 import {
   SUGGESTION_GROUP_LABEL_CLASS,
@@ -27,8 +27,10 @@ interface SuggestionListProps<T> {
   ariaLabel: string
   /** Human-readable prefix; an instance identifier keeps IDs unique across editors. */
   idPrefix: string
-  /** Shown in place of the list when there are no groups (e.g. "No results" / "Loading…"). */
+  /** Shown in place of the list when there are no groups and nothing is loading. */
   emptyLabel: string
+  /** With no groups yet, the rows are still arriving: one unworded spinner row. */
+  loading?: boolean
   itemKey: (item: T) => string
   renderItem: (item: T) => ReactNode
 }
@@ -54,6 +56,7 @@ export function SuggestionList<T>({
   ariaLabel,
   idPrefix,
   emptyLabel,
+  loading = false,
   itemKey,
   renderItem,
 }: SuggestionListProps<T>) {
@@ -91,9 +94,13 @@ export function SuggestionList<T>({
   if (!hasOptions) {
     return (
       <div className={SUGGESTION_SURFACE_CLASS}>
-        <p role='status' className='px-2 py-1.5 text-caption text-[var(--text-tertiary)]'>
-          {emptyLabel}
-        </p>
+        {loading ? (
+          <MenuLoadingRow />
+        ) : (
+          <p role='status' className={MENU_STYLES.heading}>
+            {emptyLabel}
+          </p>
+        )}
       </div>
     )
   }

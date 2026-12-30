@@ -14,9 +14,10 @@ export type NavigationSection = UnifiedNavigationSection
 export type NavigationItem = UnifiedSettingsNavigationItem
 
 export const sectionConfig: { key: NavigationSection; title: string }[] = [
-  { key: 'account', title: 'Account' },
+  { key: 'account', title: 'Personal' },
   { key: 'workspace', title: 'Workspace' },
-  { key: 'organization', title: 'Organization' },
+  { key: 'tools', title: 'Tools' },
+  { key: 'enterprise', title: 'Enterprise' },
   { key: 'platform', title: 'Platform' },
 ]
 
@@ -24,11 +25,10 @@ export const sectionConfig: { key: NavigationSection; title: string }[] = [
 export const allNavigationItems: NavigationItem[] = buildUnifiedSettingsCatalog()
 
 /**
- * Catalog entries indexed by id. Every routed navigation resolves a section, so the
- * lookup runs on each settings request rather than only on the ones that render a list.
- * Built first-wins to match the `find` it replaces.
+ * Catalog entries indexed by id, first-wins; every settings request resolves a section through
+ * it. Keyed by `string` so a raw route segment looks up without a cast.
  */
-const navigationItemsById = new Map<SettingsSection, NavigationItem>()
+const navigationItemsById = new Map<string, NavigationItem>()
 for (const item of allNavigationItems) {
   if (!navigationItemsById.has(item.id)) navigationItemsById.set(item.id, item)
 }
@@ -45,6 +45,12 @@ const SECTION_ALIASES: Readonly<Record<string, SettingsSection>> = {
   /** Verified domains moved into the SSO page. */
   domains: 'sso',
   sessions: 'security',
+  /** The removed Mothership operations page; old links land on Admin. */
+  mothership: 'admin',
+  /** Terminal moved into Desktop. */
+  terminal: 'desktop',
+  /** The removed Self-hosting page; its Chat keys link is on BYOK. */
+  'self-host': 'byok',
 }
 
 export interface ResolvedSettingsSection {
@@ -58,18 +64,15 @@ export interface ResolvedSettingsSection {
  * viewer may open a section is the page gate's decision, not the route's.
  */
 export function resolveSettingsSection(section: string): ResolvedSettingsSection | null {
-  const item = navigationItemsById.get((SECTION_ALIASES[section] ?? section) as SettingsSection)
+  const item = navigationItemsById.get(SECTION_ALIASES[section] ?? section)
   return item ? { id: item.id, meta: toSettingsHeaderMeta(item) } : null
 }
 
 /**
- * Title + description for a settings section, the single source of truth used by
- * `SettingsPanel` to render the page header. Falls back to `null` for sections
- * that are gated off (callers render no title in that case).
+ * Title for a settings section, the single source of truth used by `SettingsPanel` to render the
+ * page header, or `null` for an id the catalog does not hold (callers render no title then).
  */
-export function getSettingsSectionMeta(
-  section: SettingsSection
-): { label: string; description: string; docsLink?: string } | null {
+export function getSettingsSectionMeta(section: SettingsSection): { label: string } | null {
   const item = navigationItemsById.get(section)
-  return item ? { label: item.label, description: item.description, docsLink: item.docsLink } : null
+  return item ? { label: item.label } : null
 }

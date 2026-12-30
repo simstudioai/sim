@@ -1,14 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import {
-  cn,
-  OverflowText,
-  scrollFadeAttributes,
-  scrollFadeClass,
-  Skeleton,
-  useScrollEdges,
-} from '@sim/emcn'
+import { cn, OverflowText, scrollFadeAttributes, scrollFadeClass, useScrollEdges } from '@sim/emcn'
 import { ArrowRight } from '@sim/emcn/icons'
 import {
   buildWorkflowDiffOverlay,
@@ -19,23 +12,6 @@ import { PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/components/prev
 import { getPreviewBlockDimensions } from '@/app/workspace/[workspaceId]/w/components/preview/components/preview-workflow/preview-dimensions'
 import { ChangeList } from '@/app/workspace/[workspaceId]/w/components/workflow-diff/components/change-list'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
-
-const CHANGE_LIST_WIDTH_CLASS = 'w-[440px] max-w-[45%]'
-
-/** The two empty panes a host shows while it loads the sides of a comparison. */
-export function WorkflowDiffSkeleton() {
-  return (
-    <div className='flex h-full'>
-      <Skeleton className='h-full flex-1 rounded-none' />
-      <Skeleton
-        className={cn(
-          CHANGE_LIST_WIDTH_CLASS,
-          'h-full rounded-none border-l border-[var(--border)]'
-        )}
-      />
-    </div>
-  )
-}
 
 interface WorkflowDiffViewProps {
   /** The older or source side of the comparison */
@@ -111,12 +87,12 @@ export function WorkflowDiffView({
   ].filter((count) => count.value > 0)
 
   return (
-    <div className='flex h-full min-h-0 flex-col'>
-      <div className='flex h-[40px] shrink-0 items-center gap-3 border-b border-[var(--border)] px-4'>
+    <div className='workflow-palette flex h-full min-h-0 flex-col'>
+      <div className='flex h-10 shrink-0 items-center gap-3 border-b border-[var(--border)] px-4'>
         {baseLabel && targetLabel && (
-          <div className='flex min-w-0 items-center gap-2 text-small'>
+          <div className='flex min-w-0 items-center gap-2 text-control'>
             <OverflowText label={baseLabel} className='text-[var(--text-secondary)]' />
-            <ArrowRight className='size-[12px] shrink-0 text-[var(--text-icon)]' />
+            <ArrowRight className='size-3.5 shrink-0 text-[var(--text-icon)]' />
             <OverflowText label={targetLabel} className='font-medium text-[var(--text-primary)]' />
           </div>
         )}
@@ -144,7 +120,6 @@ export function WorkflowDiffView({
             selectedBlockId={selectedBlockId}
             onNodeClick={handleNodeClick}
             onPaneClick={handlePaneClick}
-            isPannable
             cursorStyle='pointer'
             defaultZoom={0.8}
           />
@@ -152,9 +127,8 @@ export function WorkflowDiffView({
         <div
           ref={setListElement}
           className={cn(
-            CHANGE_LIST_WIDTH_CLASS,
             scrollFadeClass,
-            'h-full shrink-0 overflow-y-auto border-l border-[var(--border)] bg-[var(--surface-1)]'
+            'h-full w-110 max-w-[45%] shrink-0 overflow-y-auto border-l border-[var(--border)] bg-[var(--surface-1)]'
           )}
           {...scrollFadeAttributes(listEdges)}
         >

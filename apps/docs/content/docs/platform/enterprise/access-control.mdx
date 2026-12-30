@@ -13,7 +13,7 @@ Organization owners and **Admins** manage groups under **Settings → Organizati
 
 1. Open **Settings → Organization → Permission groups** and click **Create group**.
 2. Enter a name, then select its workspaces or make it the organization's **Default group**.
-3. Open the group and configure its **General**, **Model Providers**, **Blocks**, and **Platform** tabs.
+3. Open the group and configure its **General**, **Model providers**, **Blocks**, and **Platform** tabs.
 4. Click **Save**.
 
 <Callout type="warn">
@@ -40,7 +40,7 @@ Groups govern workspaces, not people. Each workspace has one governing group:
 
 A workspace can be listed by only one group. The default group is a fallback: its restrictions are not added to a workspace's group. Making a group the default turns the previous default into an ordinary group with no workspaces.
 
-### Model Providers
+### Model providers
 
 All providers are allowed until you restrict them. Expand a provider to restrict individual models. A workspace's **BYOK** page lists only the allowed providers, plus any that already have a key so it can be removed.
 
@@ -82,8 +82,7 @@ Restricted features are hidden from members and refused by the server, except wh
 | Tools | Tool Auto-Approval | Members can't skip confirmation for future tool calls. |
 | Tools | Computer Use | Chat can't operate apps on members' Macs. |
 | Logs | Trace Spans | Logs, run results, and API responses leave out run inputs, outputs, and trace spans. |
-| Logs | Log Export | Members can't download execution logs. |
-| Logs | Execution Cost | Logs and exports leave out cost and token usage. [Data drains](/platform/enterprise/data-drains) still include it. |
+| Logs | Execution Cost | Logs leave out cost and token usage. [Data drains](/platform/enterprise/data-drains) still include it. |
 | Collaboration | Invitations | Members can't invite people. With **Invites need approval** on, workspace Admins can instead ask an organization owner or Admin to add organization members. Owners and **Admins** always invite directly. |
 | Collaboration | Workspace Creation | Members can't create workspaces. |
 | Collaboration | Member Directory | Members can't see the organization's member list. People still see others in workspaces they share, and owners and **Admins** see everyone. |
@@ -161,7 +160,7 @@ Manage grants in **Settings → Grants**. A grant has a name, a reason, its item
 - Search API, OAuth apps, and other account-level items need a people grant that applies everywhere.
 - A people grant applies only to organization members. Leaving the organization removes someone from every grant.
 
-To see why a member has a setting, use **Check access** in **Settings → Grants**, or **View access** on a member. Grants are also available through the [API](/api-reference) and `sim grants`.
+To see why a member has a setting, use **Check access** in **Settings → Grants**. Grants are also available through the [API](/api-reference) and `sim grants`.
 
 ## Access requests
 

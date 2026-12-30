@@ -1,11 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
-import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
+import { toastError } from '@/lib/api/client/error-toast'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { captureEvent } from '@/lib/posthog/client'
+import type { FailedItem } from '@/lib/workflows/operations/import-export'
 import { loadImportExport } from '@/lib/workflows/operations/load-import-export'
+import { toastFailedItems } from '@/app/workspace/[workspaceId]/w/hooks/toast-failed-items'
 import { useCreateFolder } from '@/hooks/queries/folders'
 import { folderKeys } from '@/hooks/queries/utils/folder-keys'
 import { invalidateWorkflowLists } from '@/hooks/queries/utils/invalidate-workflow-lists'
@@ -66,7 +68,7 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
       })
 
       if (!result) {
-        throw new Error('The file does not contain valid workflow JSON.')
+        throw new Error('The file does not contain valid workflow JSON')
       }
 
       return result.workflowId
@@ -91,13 +93,15 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
         const jsonFiles = fileArray.filter((f) => f.name.toLowerCase().endsWith('.json'))
 
         const importedWorkflowIds: string[] = []
+        const failed: FailedItem[] = []
+        let attempted = 0
 
         if (hasZip && fileArray.length === 1) {
           const zipFile = fileArray[0]
           const { workflows: extractedWorkflows, metadata } = await extractWorkflowsFromZip(
             zipFile
           ).catch((error: unknown) => {
-            throw new Error('Failed to import ZIP file. Check that it is a valid ZIP archive.', {
+            throw new Error("Couldn't import ZIP file. Check that it is a valid ZIP archive", {
               cause: error,
             })
           })
@@ -158,6 +162,7 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
             }
           }
 
+          attempted = extractedWorkflows.length
           for (const workflow of extractedWorkflows) {
             try {
               let targetFolderId = importFolder.id
@@ -197,23 +202,26 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
               )
               if (workflowId) importedWorkflowIds.push(workflowId)
             } catch (error) {
-              logger.error(`Failed to import ${workflow.name}:`, error)
-              toast.error(`Failed to import ${workflow.name}`, {
-                description: getErrorMessage(error, 'Workflow import failed'),
+              logger.error('Failed to import workflow', { name: workflow.name, error })
+              failed.push({
+                name: workflow.name,
+                reason: getUserFacingErrorMessage(error, 'Try again'),
               })
             }
           }
         } else if (jsonFiles.length > 0) {
           const extractedWorkflows = await extractWorkflowsFromFiles(jsonFiles)
+          attempted = extractedWorkflows.length
 
           for (const workflow of extractedWorkflows) {
             try {
               const workflowId = await importSingleWorkflow(workflow.content, workflow.name)
               if (workflowId) importedWorkflowIds.push(workflowId)
             } catch (error) {
-              logger.error(`Failed to import ${workflow.name}:`, error)
-              toast.error(`Failed to import ${workflow.name}`, {
-                description: getErrorMessage(error, 'Workflow import failed'),
+              logger.error('Failed to import workflow', { name: workflow.name, error })
+              failed.push({
+                name: workflow.name,
+                reason: getUserFacingErrorMessage(error, 'Try again'),
               })
             }
           }
@@ -222,7 +230,8 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
         await invalidateWorkflowLists(queryClient, workspaceId)
         await queryClient.invalidateQueries({ queryKey: folderKeys.list(workspaceId) })
 
-        logger.info(`Import complete. Imported ${importedWorkflowIds.length} workflow(s)`)
+        toastFailedItems('import', failed, attempted)
+        logger.info('Import complete', { importedCount: importedWorkflowIds.length })
 
         if (importedWorkflowIds.length > 0) {
           captureEvent(posthogRef.current, 'workflow_imported', {
@@ -236,7 +245,7 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
         }
       } catch (error) {
         logger.error('Failed to import workflows:', error)
-        toast.error(getErrorMessage(error, 'Failed to import workflows'))
+        toastError("Couldn't import workflows", error)
       } finally {
         setIsImporting(false)
 

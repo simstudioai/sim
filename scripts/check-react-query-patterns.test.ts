@@ -117,3 +117,120 @@ describe('eager-refetch', () => {
     expect(categories(source)).toEqual(['eager-refetch@2', 'eager-refetch@3', 'eager-refetch@7'])
   })
 })
+
+describe('query-hook-location', () => {
+  const at = (file: string, source: string) =>
+    scanFile(file, source).map(({ category, line }) => `${category}@${line}`)
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/home/components/tabs/tabs.tsx'
+
+  it('flags every query and mutation hook imported outside the query layers', () => {
+    const source = [
+      "import { useQueryClient } from '@tanstack/react-query'",
+      'import {',
+      '  keepPreviousData,',
+      '  useMutation,',
+      '  useQueries as useAll,',
+      "} from '@tanstack/react-query'",
+      "import { useSuspenseQueries, useInfiniteQuery } from '@tanstack/react-query'",
+    ].join('\n')
+    expect(at(COMPONENT, source)).toEqual([
+      'query-hook-location@2',
+      'query-hook-location@2',
+      'query-hook-location@7',
+      'query-hook-location@7',
+    ])
+    expect(at('apps/sim/hooks/use-github-installation-setup.ts', source)).toHaveLength(4)
+  })
+
+  it('leaves the query layers, scripts, types, the client and helpers alone', () => {
+    const hooks = "import { useMutation, useQuery } from '@tanstack/react-query'"
+    expect(at('apps/sim/hooks/queries/tables.ts', hooks)).toEqual([])
+    expect(at('apps/sim/ee/sso/hooks/sso.ts', hooks)).toEqual([])
+    expect(at('apps/sim/scripts/fixtures/desktop-source-connect.tsx', hooks)).toEqual([])
+    const source = [
+      "import type { UseQueryResult } from '@tanstack/react-query'",
+      "import type { useQuery } from '@tanstack/react-query'",
+      "import { type UseMutationResult, skipToken, useQueryClient } from '@tanstack/react-query'",
+    ].join('\n')
+    expect(at(COMPONENT, source)).toEqual([])
+  })
+})
+
+describe('loading-error-flag', () => {
+  const at = (file: string, source: string) =>
+    scanFile(file, source).map(({ category, line }) => `${category}@${line}`)
+
+  it('flags isLoadingError read or destructured anywhere outside the client helpers', () => {
+    const source = [
+      'const { data, isLoadingError } = useTables(workspaceId)',
+      'if (query.isLoadingError) return <QueryLoadError query={query} />',
+    ].join('\n')
+    expect(at('apps/sim/app/workspace/[workspaceId]/tables/tables.tsx', source)).toEqual([
+      'loading-error-flag@1',
+      'loading-error-flag@2',
+    ])
+    expect(at('apps/sim/hooks/queries/tables.ts', source)).toHaveLength(2)
+  })
+
+  it('leaves comments and the client helpers alone', () => {
+    const source = [
+      '// unlike isLoadingError, this also clears a refused refetch',
+      ' * isLoadingError is false once data has loaded',
+    ].join('\n')
+    expect(at('apps/sim/app/x/page.tsx', source)).toEqual([])
+    expect(at('apps/sim/lib/api/client/errors.ts', 'return query.isLoadingError')).toEqual([])
+  })
+})
+
+describe('scan gate', () => {
+  it('scans a file that only invalidates through the query client', () => {
+    const source = [
+      "import { useQueryClient } from '@tanstack/react-query'",
+      "queryClient.invalidateQueries({ queryKey: ['organizations'] })",
+    ].join('\n')
+    expect(
+      scanFile('apps/sim/app/_shell/providers/session-provider.tsx', source).map(
+        ({ category, line }) => `${category}@${line}`
+      )
+    ).toEqual(['inline-query-key@2'])
+  })
+})
+
+describe('workspace-query-fanout', () => {
+  const fanouts = (source: string) =>
+    scanFile('apps/sim/app/o/[organizationId]/home/composer.tsx', source)
+      .filter(({ category }) => category === 'workspace-query-fanout')
+      .map(({ line }) => line)
+
+  it('flags useQueries mapped over a workspace list, however it is reached', () => {
+    const source = [
+      'useQueries({ queries: workspaces.map((ws) => getSkillsQueryOptions(ws.id)) })',
+      'useSuspenseQueries({ queries: workspaceIds.map((id) => listOptions(id)) })',
+      'useQueries({ queries: data.workspaces.map((ws) => listOptions(ws.id)) })',
+      'rq.useQueries({ queries: (orgWorkspaces as Ws[]).filter(isActive).flatMap((ws) => both(ws)) })',
+      'useQueries({ queries: (data?.workspaces ?? []).map((ws) => listOptions(ws.id)) })',
+      'useQueries({ queries: workspaces?.map((ws) => listOptions(ws.id)) || [] })',
+      'useQueries({ queries: enabled ? workspaces.map((ws) => listOptions(ws.id)) : [] })',
+      'useQueries({ queries: (off ? [] : workspaceIds).map((id) => listOptions(id)) })',
+      'useQueries({ queries: cachedQueries ?? workspaces.map((ws) => listOptions(ws.id)) })',
+      'useQueries({ queries: (override ?? workspaces).map((ws) => listOptions(ws.id)) })',
+    ].join('\n')
+    expect(fanouts(source)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  })
+
+  it('scans a file whose only parallel query is useSuspenseQueries', () => {
+    expect(
+      fanouts('useSuspenseQueries({ queries: workspaces.map((ws) => listOptions(ws.id)) })')
+    ).toEqual([1])
+  })
+
+  it('leaves other lists, fixed query arrays and plain renders alone', () => {
+    const source = [
+      'useQueries({ queries: owners.map((owner) => getWorkflowListQueryOptions(owner)) })',
+      'useQueries({ queries: selectedIds.map((id) => detailOptions(id)) })',
+      'useQueries({ queries: [usersOptions(), workspacesOptions()] })',
+      'const rows = workspaces.map((ws) => <Row key={ws.id} />)',
+    ].join('\n')
+    expect(fanouts(source)).toEqual([])
+  })
+})

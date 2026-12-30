@@ -206,21 +206,6 @@ export const MicrosoftDataverseBlock = {
         'JSON object with column values (e.g., {"name": "Contoso", "telephone1": "555-0100"})',
       condition: { field: 'operation', value: ['create_record', 'update_record', 'upsert_record'] },
       required: { field: 'operation', value: ['create_record', 'update_record', 'upsert_record'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Dataverse record JSON object based on the user's description.
-The JSON should contain column logical names as keys and appropriate values.
-Common Dataverse column naming conventions:
-- Text: "name", "description", "emailaddress1", "telephone1"
-- Lookup: "_primarycontactid_value" (read-only), use "primarycontactid@odata.bind": "/contacts(guid)" for setting
-- Choice/OptionSet: integer values (e.g., "statecode": 0, "statuscode": 1)
-- Date: ISO 8601 format (e.g., "createdon": "2024-01-15T00:00:00Z")
-- Currency: decimal numbers (e.g., "revenue": 1000000.00)
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the record data you want to create or update...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'returnRecord',
@@ -238,24 +223,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
         '<fetch top="50"><entity name="account"><attribute name="name"/><filter><condition attribute="statecode" operator="eq" value="0"/></filter></entity></fetch>',
       condition: { field: 'operation', value: 'fetchxml_query' },
       required: { field: 'operation', value: 'fetchxml_query' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a FetchXML query for the Microsoft Dataverse Web API based on the user's description.
-FetchXML structure:
-- Root: <fetch top="N" aggregate="true|false" distinct="true|false">
-- Entity: <entity name="logical_name"> (singular table name, e.g., "account")
-- Attributes: <attribute name="column"/> or <all-attributes/>
-- Filter: <filter type="and|or"><condition attribute="name" operator="eq" value="val"/></filter>
-- Order: <order attribute="name" descending="true|false"/>
-- Link-entity: <link-entity name="contact" from="parentcustomerid" to="accountid" alias="c">
-- Aggregation: <attribute name="revenue" aggregate="sum" alias="total"/>
-
-Operators: eq, ne, gt, ge, lt, le, like, not-like, in, not-in, null, not-null, between, not-between, contains, not-contain
-
-Return ONLY valid FetchXML - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the query you want to run...',
-        generationType: 'json-object',
-      },
     },
     // Search
     {
@@ -349,18 +316,6 @@ Return ONLY valid FetchXML - no explanations, no markdown code blocks.`,
       placeholder:
         'JSON object with action parameters (e.g., {"Target": {"@odata.type": "Microsoft.Dynamics.CRM.account", "accountid": "..."}})',
       condition: { field: 'operation', value: 'execute_action' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object containing parameters for a Microsoft Dataverse action based on the user's description.
-For entity references, include @odata.type annotations:
-- {"Target": {"@odata.type": "Microsoft.Dynamics.CRM.account", "accountid": "guid"}}
-- {"EntityMoniker": {"@odata.type": "Microsoft.Dynamics.CRM.contact", "contactid": "guid"}}
-For simple values, just use the parameter name and value.
-
-Return ONLY valid JSON - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the action parameters...',
-        generationType: 'json-object',
-      },
     },
     // Bulk operations
     {
@@ -395,20 +350,6 @@ Return ONLY valid JSON - no explanations, no markdown code blocks.`,
       placeholder: 'JSON array of records (e.g., [{"name": "Contoso"}, {"name": "Fabrikam"}])',
       condition: { field: 'operation', value: ['create_multiple', 'update_multiple'] },
       required: { field: 'operation', value: ['create_multiple', 'update_multiple'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Dataverse records based on the user's description.
-Each record should be an object with column logical names as keys.
-For UpdateMultiple, each record must include its primary key (e.g., accountid).
-Common column naming conventions:
-- Text: "name", "description", "emailaddress1", "telephone1"
-- Choice/OptionSet: integer values (e.g., "statecode": 0)
-- Date: ISO 8601 format (e.g., "2024-01-15T00:00:00Z")
-
-Return ONLY a valid JSON array - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the records you want to create or update...',
-        generationType: 'json-object',
-      },
     },
     // File operations
     {
@@ -466,19 +407,6 @@ Return ONLY a valid JSON array - no explanations, no markdown code blocks.`,
       placeholder: 'Comma-separated columns (e.g., name,telephone1,emailaddress1)',
       condition: { field: 'operation', value: ['list_records', 'get_record'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of Dataverse column logical names based on the user's description.
-Use lowercase logical names without spaces.
-Common columns by table:
-- Accounts: name, accountnumber, telephone1, emailaddress1, address1_city, revenue, industrycode
-- Contacts: firstname, lastname, fullname, emailaddress1, telephone1, jobtitle, birthdate
-- General: statecode, statuscode, createdon, modifiedon, ownerid, createdby
-
-Return ONLY the comma-separated column names - no explanations.`,
-        placeholder: 'Describe which columns you want to retrieve...',
-        generationType: 'odata-expression',
-      },
     },
     {
       id: 'filter',
@@ -486,21 +414,6 @@ Return ONLY the comma-separated column names - no explanations.`,
       type: 'short-input',
       placeholder: "OData filter (e.g., statecode eq 0 and contains(name,'Contoso'))",
       condition: { field: 'operation', value: ['list_records', 'search'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an OData $filter expression for the Dataverse Web API based on the user's description.
-OData filter syntax:
-- Comparison: eq, ne, gt, ge, lt, le (e.g., "revenue gt 1000000")
-- Logical: and, or, not (e.g., "statecode eq 0 and revenue gt 1000000")
-- String functions: contains(name,'value'), startswith(name,'value'), endswith(name,'value')
-- Date functions: year(createdon) eq 2024, month(createdon) eq 1
-- Null check: fieldname eq null, fieldname ne null
-- Status: statecode eq 0 (active), statecode eq 1 (inactive)
-
-Return ONLY the filter expression - no $filter= prefix, no explanations.`,
-        placeholder: 'Describe which records you want to filter for...',
-        generationType: 'odata-expression',
-      },
     },
     {
       id: 'orderBy',
@@ -509,19 +422,6 @@ Return ONLY the filter expression - no $filter= prefix, no explanations.`,
       placeholder: 'e.g., name asc, createdon desc',
       condition: { field: 'operation', value: ['list_records', 'search'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an OData $orderby expression for sorting Dataverse records based on the user's description.
-Format: column_name asc|desc, separated by commas for multi-column sort.
-Examples:
-- "name asc" - Sort by name alphabetically
-- "createdon desc" - Sort by creation date, newest first
-- "name asc, createdon desc" - Sort by name, then by date
-
-Return ONLY the orderby expression - no $orderby= prefix, no explanations.`,
-        placeholder: 'Describe how you want to sort the results...',
-        generationType: 'odata-expression',
-      },
     },
     {
       id: 'top',
@@ -566,20 +466,6 @@ Return ONLY the orderby expression - no $orderby= prefix, no explanations.`,
       placeholder: 'Navigation properties to expand (e.g., primarycontactid)',
       condition: { field: 'operation', value: ['list_records', 'get_record'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an OData $expand expression for the Dataverse Web API based on the user's description.
-$expand retrieves related records through navigation properties.
-Examples:
-- "primarycontactid" - Expand the primary contact lookup
-- "contact_customer_accounts" - Expand related contacts for an account
-- "primarycontactid($select=fullname,emailaddress1)" - Expand with selected columns
-- "contact_customer_accounts($select=fullname;$top=5;$orderby=fullname asc)" - Expand with query options
-
-Return ONLY the expand expression - no $expand= prefix, no explanations.`,
-        placeholder: 'Describe which related records you want to include...',
-        generationType: 'odata-expression',
-      },
     },
     // Associate/Disassociate
     {

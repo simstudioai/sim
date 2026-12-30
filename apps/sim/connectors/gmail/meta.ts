@@ -25,8 +25,6 @@ export const gmailConnectorMeta: ConnectorMeta = {
 
   permissionScopedListing: { capFieldIds: ['maxThreads'] },
   mirrorsSourceAcls: true,
-  adminSetupHint:
-    'Use a service account with domain-wide delegation to index selected Google Workspace mailboxes. Each mailbox remains private to its owner.',
   /** A personal mailbox is indexed from the last six months unless the source says otherwise. */
   searchDefaultSourceConfig: { dateRange: '6m' },
   configFields: [
@@ -44,7 +42,6 @@ export const gmailConnectorMeta: ConnectorMeta = {
       id: 'userEmails',
       title: 'Users',
       showInAdminModeOnly: true,
-      setupGroup: 'options',
       type: 'short-input',
       multi: true,
       required: false,
@@ -94,7 +91,6 @@ export const gmailConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'excludePromotions',
-      setupGroup: 'options',
       title: 'Exclude Promotions',
       type: 'dropdown',
       required: false,
@@ -106,7 +102,6 @@ export const gmailConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'excludeSocial',
-      setupGroup: 'options',
       title: 'Exclude Social',
       type: 'dropdown',
       required: false,
@@ -118,7 +113,6 @@ export const gmailConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'query',
-      setupGroup: 'options',
       title: 'Search Filter',
       type: 'short-input',
       placeholder: 'e.g. from:boss@company.com subject:report has:attachment',
@@ -127,7 +121,6 @@ export const gmailConnectorMeta: ConnectorMeta = {
     },
     {
       id: 'maxThreads',
-      setupGroup: 'options',
       title: 'Max Threads',
       type: 'short-input',
       required: false,

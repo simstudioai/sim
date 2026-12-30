@@ -400,7 +400,9 @@ export function useEditableFileContent({
     onRestoreDraft: isUnsupportedEncoding ? restoreConflictingDraft : setDraftContent,
     onRestoreConflictingDraft: restoreConflictingDraft,
     onDiscardCorrectionFailed: () =>
-      toast.error(`Failed to discard changes to "${file.name}". They may still be saved.`),
+      toast.error(`Couldn't discard changes to "${file.name}"`, {
+        description: 'They may still be saved',
+      }),
   })
   const saveStatus = hasConflict ? 'error' : autosaveStatus
 
@@ -414,9 +416,9 @@ export function useEditableFileContent({
       raw: GENERATED_SOURCE_FILE_TYPES.has(file.type),
     })
     if (streamActiveRef.current)
-      throw new Error('An agent edit started while reloading. Retry after it finishes.')
+      throw new Error('An agent edit started while reloading. Retry after it finishes')
     if (contentRef.current !== draftAtStart)
-      throw new Error('Your draft changed while reloading. Download it or retry reload.')
+      throw new Error('Your draft changed while reloading. Download it or retry reload')
     if (!result.file.contentUpdatedAt) throw new Error('The latest file version is unavailable')
     const latestContent =
       normalizeBaseline && !everStreamedRef.current

@@ -2,6 +2,8 @@
 
 import { useId } from 'react'
 import { ChipModal, ChipModalBody, ChipModalHeader } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
+import { readableData } from '@/lib/api/client/errors'
 import { Preview } from '@/app/workspace/[workspaceId]/w/components/preview'
 import { useDeploymentVersionState } from '@/hooks/queries/workflows'
 
@@ -20,7 +22,8 @@ export function WorkflowVersionPreview({
   onClose,
 }: WorkflowVersionPreviewProps) {
   const descriptionId = useId()
-  const { data: workflowState, error } = useDeploymentVersionState(workflowId, version)
+  const versionQuery = useDeploymentVersionState(workflowId, version)
+  const workflowState = readableData(versionQuery)
   return (
     <ChipModal
       open
@@ -30,20 +33,18 @@ export function WorkflowVersionPreview({
       srTitle='Workflow preview'
       aria-describedby={descriptionId}
       size='full'
-      className='h-[90vh] [&>div]:h-full'
     >
       <ChipModalHeader onClose={onClose}>{title}</ChipModalHeader>
       <ChipModalBody fullBleed>
         <p id={descriptionId} className='sr-only'>
           The workflow version this test ran against.
         </p>
-        {error ? (
-          <p role='alert' className='p-6 text-small text-[var(--text-error)]'>
-            {error.message}
-          </p>
-        ) : workflowState ? (
-          <Preview workflowState={workflowState} autoSelectLeftmost />
-        ) : null}
+        {versionQuery.error && (
+          <div className='p-6'>
+            <QueryLoadError query={versionQuery} fallback="Couldn't load this version" />
+          </div>
+        )}
+        {workflowState && <Preview workflowState={workflowState} />}
       </ChipModalBody>
     </ChipModal>
   )

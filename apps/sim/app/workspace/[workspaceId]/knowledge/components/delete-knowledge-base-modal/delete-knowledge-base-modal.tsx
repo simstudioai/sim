@@ -13,13 +13,10 @@ interface DeleteKnowledgeBaseModalProps {
    */
   onClose: () => void
   /**
-   * Callback when delete is confirmed
+   * Callback when delete is confirmed. Return the delete's promise and the
+   * modal tracks pending, closes on success, and shows a failure inline.
    */
-  onConfirm: () => void
-  /**
-   * Whether the delete operation is in progress
-   */
-  isDeleting: boolean
+  onConfirm: () => unknown
   /**
    * Name of the knowledge base being deleted
    */
@@ -34,42 +31,18 @@ export const DeleteKnowledgeBaseModal = memo(function DeleteKnowledgeBaseModal({
   isOpen,
   onClose,
   onConfirm,
-  isDeleting,
   knowledgeBaseName,
 }: DeleteKnowledgeBaseModalProps) {
   return (
     <ChipConfirmModal
       open={isOpen}
       onOpenChange={onClose}
-      srTitle='Delete knowledge base'
-      title='Delete knowledge base'
-      defaultAction='dismiss'
-      text={
-        knowledgeBaseName
-          ? [
-              'Delete ',
-              { text: knowledgeBaseName, bold: true },
-              '? ',
-              {
-                text: 'All of its documents will be removed.',
-                error: true,
-              },
-              ' You can restore it from Recently deleted in Settings.',
-            ]
-          : [
-              'Delete this knowledge base? ',
-              {
-                text: 'All of its documents will be removed.',
-                error: true,
-              },
-              ' You can restore it from Recently deleted in Settings.',
-            ]
-      }
+      title={`Delete ${knowledgeBaseName ?? 'knowledge base'}`}
+      text='Its documents are deleted too. You can restore it from Recently deleted in Settings'
       confirm={{
         label: 'Delete',
         onClick: onConfirm,
-        pending: isDeleting,
-        pendingLabel: 'Deleting...',
+        pendingLabel: 'Deleting…',
       }}
     />
   )

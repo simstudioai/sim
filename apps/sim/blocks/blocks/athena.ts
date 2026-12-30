@@ -214,20 +214,6 @@ export const AthenaBlock: BlockConfig = {
           'update_prepared_statement',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an SQL query for AWS Athena based on the user's description.
-Athena uses Trino/Presto SQL syntax. Common patterns:
-- SELECT * FROM "database"."table" LIMIT 10
-- SELECT column1, COUNT(*) FROM table GROUP BY column1
-- SELECT * FROM table WHERE date_column > DATE '2024-01-01'
-- CREATE TABLE new_table AS SELECT ... FROM source_table
-- SELECT * FROM table WHERE column IN ('value1', 'value2')
-- Prepared statements use ? placeholders: SELECT * FROM table WHERE region = ? AND day > ?
-
-Return ONLY the SQL query — no explanations, no markdown code blocks.`,
-        placeholder: 'Describe what data you want to query...',
-      },
     },
     {
       id: 'database',
@@ -312,15 +298,6 @@ Return ONLY the SQL query — no explanations, no markdown code blocks.`,
       placeholder: '["2024-01-01", "US"] — values for ? placeholders, in order',
       condition: { field: 'operation', value: 'start_query' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate the execution parameter values for an AWS Athena parameterized query based on the user's description.
-The values fill the ? placeholders in the query in order, so list them in placeholder order.
-Every value is a string, including numbers and dates, e.g. ["2024-01-01", "US", "100"].
-
-Return ONLY a JSON array of strings — no explanations, no markdown code blocks.`,
-        placeholder: 'Describe the values for each ? placeholder in order...',
-      },
     },
     {
       id: 'resultReuseEnabled',

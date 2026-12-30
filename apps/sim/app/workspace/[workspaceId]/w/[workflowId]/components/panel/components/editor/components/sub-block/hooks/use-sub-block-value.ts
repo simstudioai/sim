@@ -13,30 +13,20 @@ import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 
 const logger = createLogger('SubBlockValue')
 
-interface UseSubBlockValueOptions {
-  isStreaming?: boolean
-  onStreamingEnd?: () => void
-}
-
 /**
  * Custom hook to get and set values for a sub-block in a workflow.
  * Handles complex object values properly by using deep equality comparison.
- * Supports explicit streaming mode for AI generation.
  *
  * @param blockId The ID of the block containing the sub-block
  * @param subBlockId The ID of the sub-block
  * @param triggerWorkflowUpdate Whether to trigger a workflow update when the value changes
- * @param options Configuration for debouncing and streaming behavior
  * @returns A tuple containing the current value and setter function
  */
 export function useSubBlockValue<T = any>(
   blockId: string,
   subBlockId: string,
-  triggerWorkflowUpdate = false,
-  options?: UseSubBlockValueOptions
+  triggerWorkflowUpdate = false
 ): readonly [T | null, (value: T) => void] {
-  const { isStreaming = false, onStreamingEnd } = options || {}
-
   const { collaborativeSetSubblockValue, collaborativeSetBlockCanonicalMode } =
     useCollaborativeWorkflow()
 
@@ -56,10 +46,6 @@ export function useSubBlockValue<T = any>(
   )
 
   const valueRef = useRef<T | null>(null)
-
-  const lastEmittedValueRef = useRef<T | null>(null)
-  const streamingValueRef = useRef<T | null>(null)
-  const wasStreamingRef = useRef<boolean>(false)
 
   const storeValue = useStoreWithEqualityFn(
     useSubBlockStore,
@@ -90,24 +76,9 @@ export function useSubBlockValue<T = any>(
   const hasSnapshotValue = snapshotSubBlock !== undefined
   const snapshotValue = hasSnapshotValue ? ((snapshotSubBlock as any)?.value ?? null) : null
 
-  // Check if this is an API key field that could be auto-filled
-  const isApiKey =
-    subBlockId === 'apiKey' || (subBlockId?.toLowerCase().includes('apikey') ?? false)
-
-  // Always call this hook unconditionally - don't wrap it in a condition
-  // Optimized: only re-render if model value actually changes
-  const modelSubBlockValue = useStoreWithEqualityFn(
-    useSubBlockStore,
-    useCallback((state) => (blockId ? state.getValue(blockId, 'model') : null), [blockId]),
-    (a, b) => a === b
-  )
-
   // Determine if this is a provider-based block type
   const isProviderBasedBlock =
     blockType === 'agent' || blockType === 'router' || blockType === 'evaluator'
-
-  // Compute the modelValue based on block type
-  const modelValue = isProviderBasedBlock ? (modelSubBlockValue as string) : null
 
   // Emit the value to socket/DB and update local store
   const emitValue = useCallback(
@@ -127,7 +98,6 @@ export function useSubBlockValue<T = any>(
         }
       }
       collaborativeSetSubblockValue(blockId, subBlockId, value)
-      lastEmittedValueRef.current = value
     },
     [
       blockId,
@@ -137,18 +107,6 @@ export function useSubBlockValue<T = any>(
       collaborativeSetBlockCanonicalMode,
     ]
   )
-
-  // Handle streaming mode changes
-  useEffect(() => {
-    // If we just exited streaming mode, emit the final value
-    if (wasStreamingRef.current && !isStreaming && streamingValueRef.current !== null) {
-      logger.debug('Streaming ended, persisting final value', { blockId, subBlockId })
-      emitValue(streamingValueRef.current)
-      streamingValueRef.current = null
-      onStreamingEnd?.()
-    }
-    wasStreamingRef.current = isStreaming
-  }, [isStreaming, blockId, subBlockId, emitValue, onStreamingEnd])
 
   // Hook to set a value in the subblock store
   const setValue = useCallback(
@@ -177,13 +135,7 @@ export function useSubBlockValue<T = any>(
               ? structuredClone(newValue)
               : newValue
 
-        // If streaming, hold value locally and do not update global store to avoid render-phase updates
-        if (isStreaming) {
-          streamingValueRef.current = valueCopy
-          return
-        }
-
-        // Handle model changes for provider-based blocks - clear API key when provider changes (non-streaming)
+        // Handle model changes for provider-based blocks - clear API key when provider changes
         if (
           subBlockId === 'model' &&
           isProviderBasedBlock &&
@@ -212,12 +164,8 @@ export function useSubBlockValue<T = any>(
     [
       blockId,
       subBlockId,
-      blockType,
-      isApiKey,
       storeValue,
       triggerWorkflowUpdate,
-      modelValue,
-      isStreaming,
       emitValue,
       isBaselineView,
       collaborativeSetSubblockValue,
@@ -232,11 +180,6 @@ export function useSubBlockValue<T = any>(
       ? storeValue
       : initialValue
 
-  // Initialize valueRef on first render
-  useEffect(() => {
-    valueRef.current = effectiveValue
-  }, [])
-
   // Update the ref if the effective value changes
   // This ensures we're always working with the latest value
   useEffect(() => {
@@ -246,6 +189,5 @@ export function useSubBlockValue<T = any>(
     }
   }, [effectiveValue])
 
-  // Return appropriate tuple based on whether options were provided
   return [effectiveValue, setValue] as const
 }

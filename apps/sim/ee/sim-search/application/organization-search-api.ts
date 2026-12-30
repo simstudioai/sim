@@ -21,8 +21,7 @@ type OrganizationSearchResult = Awaited<ReturnType<typeof searchOrganizationSour
 
 /**
  * One search of an organization's sources over the API: the same search, projection and size limit as
- * the Search MCP `search` tool. It is never added to the person's recent searches, and counts toward
- * their adoption as API use.
+ * the Search MCP `search` tool. It counts toward the person's adoption as API use.
  */
 export const searchOrganization: OperationUseCase<
   typeof operation,

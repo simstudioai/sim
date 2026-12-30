@@ -352,8 +352,6 @@ export interface ConnectorConfigField {
   required?: boolean
   /** Required when an administrator account supplies documents and source permissions. */
   requiredInAdminMode?: true
-  /** Secondary Search setup controls, shown in the shared More options disclosure. */
-  setupGroup?: 'options'
   description?: string
   /** Setup guidance specific to a central crawl that mirrors source permissions. */
   descriptionInAdminMode?: string
@@ -510,8 +508,6 @@ export interface ConnectorMeta {
    * for every document it returns.
    */
   mirrorsSourceAcls?: true
-  /** Provider prerequisites shown when an administrator configures permission-aware indexing. */
-  adminSetupHint?: string
   /** Mirrored ACLs identify people by their own verified OAuth subject instead of email. */
   requiresMemberIdentity?: true
 }

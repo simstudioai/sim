@@ -82,7 +82,7 @@ export default async function OrganizationSettingsSectionPage({
     return <OrganizationSettings section={resolved.section} />
   }
 
-  if (resolved.section === 'admin' || resolved.section === 'mothership') {
+  if (resolved.section === 'admin') {
     if (!(await isPlatformAdmin(session.user.id))) notFound()
   }
 

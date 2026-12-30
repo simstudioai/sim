@@ -25,7 +25,7 @@ function Label({ className, ...props }: LabelProps) {
   return (
     <LabelPrimitive.Root
       className={cn(
-        'inline-flex items-center text-small leading-none text-[var(--text-primary)] peer-disabled:cursor-not-allowed peer-disabled:opacity-50',
+        'inline-flex items-center text-sm leading-none text-[var(--text-primary)] peer-disabled:cursor-not-allowed peer-disabled:opacity-40',
         className
       )}
       {...props}

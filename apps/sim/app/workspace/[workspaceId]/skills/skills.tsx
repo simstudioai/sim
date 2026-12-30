@@ -1,30 +1,26 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { Chip, ChipInput, Search } from '@sim/emcn'
+import { ActivityRow, EmptyLine } from '@sim/emcn'
 import { Plus } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
+import { AgentSkillsIcon } from '@/components/icons'
+import { QueryLoadError, ResourceNoResults } from '@/components/resource-states'
+import { readableData } from '@/lib/api/client/errors'
 import { IntegrationTabsHeader } from '@/app/workspace/[workspaceId]/components/integration-tabs-header'
-import { SkillTile } from '@/app/workspace/[workspaceId]/components/skill-tile'
-import { ShowcaseWithExplore } from '@/app/workspace/[workspaceId]/integrations/components/showcase-with-explore'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import {
-  RESOURCE_LIST_GRID,
-  SettingsResourceRow,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import { IntegrationSection } from '@/app/workspace/[workspaceId]/integrations/components/integration-section'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   skillIdParam,
   skillIdUrlKeys,
+  SKILLS_SEARCH_PLACEHOLDER,
   skillSearchParam,
   skillSearchUrlKeys,
 } from '@/app/workspace/[workspaceId]/skills/search-params'
 import { useSkills } from '@/hooks/queries/skills'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
-
-const SKILLS_LABEL = 'Skills'
 
 export function Skills() {
   const params = useParams()
@@ -32,7 +28,10 @@ export function Skills() {
   const workspaceId = (params?.workspaceId as string) || ''
   const skillsHref = `/workspace/${workspaceId}/skills`
 
-  const { data: skills = [], isLoading, error } = useSkills(workspaceId)
+  const skillsQuery = useSkills(workspaceId)
+  const data = readableData(skillsQuery)
+  const skills = data ?? []
+  const { hasEditRole } = useUserPermissionsContext()
 
   const [searchTerm, setSearchTermParam] = useQueryState(skillSearchParam.key, {
     ...skillSearchParam.parser,
@@ -61,73 +60,64 @@ export function Skills() {
    */
   const setSearchTerm = useDebouncedSearchSetter(setSearchTermParam)
 
-  const filteredSkills = skills.filter((s) => {
-    if (!searchTerm.trim()) return true
-    const searchLower = searchTerm.trim().toLowerCase()
-    return (
-      s.name.toLowerCase().includes(searchLower) ||
-      s.description.toLowerCase().includes(searchLower)
-    )
-  })
-
-  const showNoResults = searchTerm.trim() && filteredSkills.length === 0
-
-  const addButton = (
-    <Chip
-      variant='primary'
-      onClick={() => router.push(`${skillsHref}/new`)}
-      disabled={isLoading}
-      leftIcon={Plus}
-    >
-      Add to Sim
-    </Chip>
-  )
+  const term = searchTerm.trim().toLowerCase()
+  const filteredSkills = term
+    ? skills.filter(
+        (s) => s.name.toLowerCase().includes(term) || s.description.toLowerCase().includes(term)
+      )
+    : skills
 
   return (
-    <div className='flex h-full flex-col bg-[var(--bg)]'>
-      <IntegrationTabsHeader active='skills' workspaceId={workspaceId} rightSlot={addButton} />
-      <div className='min-h-0 flex-1 [scrollbar-gutter:stable_both-edges] overflow-y-auto px-6'>
-        <div className='mx-auto flex max-w-[48rem] flex-col gap-7 pb-3'>
-          <ShowcaseWithExplore prompt='Explain the skills in Sim and which ones I should add to my agents.' />
-          <div className='flex items-center gap-2'>
-            <ChipInput
-              icon={Search}
-              placeholder='Search skills...'
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              disabled={isLoading}
-              className='min-w-0 flex-1'
+    <Resource>
+      <IntegrationTabsHeader active='skills' workspaceId={workspaceId} />
+      <Resource.Options
+        search={{
+          value: searchTerm,
+          onChange: setSearchTerm,
+          placeholder: SKILLS_SEARCH_PLACEHOLDER,
+        }}
+        actions={
+          hasEditRole
+            ? [
+                {
+                  id: 'add',
+                  label: 'New skill',
+                  icon: Plus,
+                  onSelect: () => router.push(`${skillsHref}/new`),
+                },
+              ]
+            : []
+        }
+      />
+      <Resource.Body className='gap-8'>
+        {skillsQuery.error && (
+          <QueryLoadError query={skillsQuery} fallback="Couldn't load skills" />
+        )}
+        {!data ? null : filteredSkills.length > 0 ? (
+          <IntegrationSection>
+            {filteredSkills.map((s) => (
+              <ActivityRow
+                key={s.id}
+                leading={<AgentSkillsIcon />}
+                title={s.name}
+                detail={s.description || undefined}
+                href={`${skillsHref}/${s.id}`}
+              />
+            ))}
+          </IntegrationSection>
+        ) : term ? (
+          <EmptyLine>
+            <ResourceNoResults
+              noun='skills'
+              search={searchTerm}
+              filterCount={0}
+              onClear={() => void setSearchTermParam('')}
             />
-          </div>
-
-          <div className='flex flex-col gap-7'>
-            {error ? (
-              <SettingsEmptyState variant='inline'>
-                {getErrorMessage(error, 'Failed to load skills')}
-              </SettingsEmptyState>
-            ) : filteredSkills.length > 0 ? (
-              <SettingsSection label={SKILLS_LABEL}>
-                <div className={RESOURCE_LIST_GRID}>
-                  {filteredSkills.map((s) => (
-                    <SettingsResourceRow
-                      key={s.id}
-                      iconVariant='custom'
-                      icon={<SkillTile />}
-                      title={s.name}
-                      description={s.description || undefined}
-                      onClick={() => router.push(`${skillsHref}/${s.id}`)}
-                      clickLabel={`Open ${s.name}`}
-                      navigable
-                    />
-                  ))}
-                </div>
-              </SettingsSection>
-            ) : showNoResults ? (
-              <SettingsEmptyState variant='inline'>No skills found</SettingsEmptyState>
-            ) : null}
-          </div>
-        </div>
-      </div>
-    </div>
+          </EmptyLine>
+        ) : (
+          <EmptyLine>No skills yet</EmptyLine>
+        )}
+      </Resource.Body>
+    </Resource>
   )
 }

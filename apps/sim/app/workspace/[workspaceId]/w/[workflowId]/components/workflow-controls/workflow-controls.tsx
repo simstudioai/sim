@@ -1,43 +1,102 @@
 'use client'
 
-import { memo, useRef, useState } from 'react'
+import { type ComponentType, memo, useState } from 'react'
 import {
   Button,
   ChevronDown,
-  chipHoverSurfaceClass,
   cn,
   Cursor,
   disclosureChevronClass,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
   Hand,
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-  PopoverItem,
-  PopoverTrigger,
+  MenuActionItems,
   Tooltip,
 } from '@sim/emcn'
-import { Redo, Undo } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
+import { Redo, SelectAll, Undo } from '@sim/emcn/icons'
 import { useReactFlow } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
-import { CanvasToolbar, CanvasToolbarButton } from '@/components/canvas-toolbar'
-import { useSession } from '@/lib/auth/client'
+import { formatShortcut } from '@/lib/core/utils/platform'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
 import { createCommand } from '@/app/workspace/[workspaceId]/utils/commands'
-import { useShowActionBar, useUpdateGeneralSetting } from '@/hooks/queries/general-settings'
 import { useCanvasViewport } from '@/hooks/use-canvas-viewport'
 import { useCollaborativeWorkflow } from '@/hooks/use-collaborative-workflow'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useCanvasModeStore } from '@/stores/canvas-mode'
-import { useUndoRedoStore } from '@/stores/undo-redo'
-import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 
-const logger = createLogger('WorkflowControls')
+interface ToolbarButtonProps {
+  label: string
+  icon: ComponentType<{ className?: string }>
+  onClick: () => void
+  shortcut?: string
+  disabled?: boolean
+  /** Why the button is disabled; shown as its tooltip in place of the label. */
+  disabledReason?: string
+}
+
+function ToolbarButton({
+  label,
+  icon: Icon,
+  shortcut,
+  disabled,
+  disabledReason,
+  onClick,
+}: ToolbarButtonProps) {
+  if (disabled && disabledReason) {
+    return (
+      <Button
+        aria-label={label}
+        variant='quiet'
+        size='icon'
+        className='pointer-coarse:size-11'
+        disabled
+        disabledReason={disabledReason}
+        onClick={onClick}
+      >
+        <Icon className='size-3.5' />
+      </Button>
+    )
+  }
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <Button
+          aria-label={label}
+          variant='quiet'
+          size='icon'
+          className='pointer-coarse:size-11'
+          disabled={disabled}
+          onClick={onClick}
+        >
+          <Icon className='size-3.5' />
+        </Button>
+      </Tooltip.Trigger>
+      <Tooltip.Content>
+        {shortcut ? <Tooltip.Shortcut keys={shortcut}>{label}</Tooltip.Shortcut> : label}
+      </Tooltip.Content>
+    </Tooltip.Root>
+  )
+}
+
+interface WorkflowControlsProps {
+  /** Whether the viewer's role can change this workflow; without it Undo and Redo are left out. */
+  canEdit: boolean
+  /** Why Undo and Redo are paused while the connection is down. */
+  pausedReason?: string
+  canUndo: boolean
+  canRedo: boolean
+}
 
 /**
  * Floating controls for canvas mode, undo/redo, and fit-to-view.
  */
-export const WorkflowControls = memo(function WorkflowControls() {
+export const WorkflowControls = memo(function WorkflowControls({
+  canEdit,
+  pausedReason,
+  canUndo,
+  canRedo,
+}: WorkflowControlsProps) {
   const isMobile = useIsMobile()
   const reactFlowInstance = useReactFlow()
   const { fitViewToBounds } = useCanvasViewport(reactFlowInstance)
@@ -45,16 +104,6 @@ export const WorkflowControls = memo(function WorkflowControls() {
     useShallow((s) => ({ mode: s.mode, setMode: s.setMode }))
   )
   const { undo, redo } = useCollaborativeWorkflow()
-  const showWorkflowControls = useShowActionBar()
-  const updateSetting = useUpdateGeneralSetting()
-  const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
-  const { data: session } = useSession()
-  const userId = session?.user?.id || 'unknown'
-  const stacks = useUndoRedoStore((s) => s.stacks)
-  const key = activeWorkflowId && userId ? `${activeWorkflowId}:${userId}` : ''
-  const stack = (key && stacks[key]) || { undo: [], redo: [] }
-  const canUndo = stack.undo.length > 0
-  const canRedo = stack.redo.length > 0
 
   const handleFitToView = () => {
     fitViewToBounds({ padding: 0.1, duration: 300 })
@@ -67,131 +116,76 @@ export const WorkflowControls = memo(function WorkflowControls() {
     }),
   ])
 
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
   const [isCanvasModeOpen, setIsCanvasModeOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
-
-  const handleContextMenu = (e: React.MouseEvent) => {
-    e.preventDefault()
-    setContextMenu({ x: e.clientX, y: e.clientY })
-  }
-
-  const handleHide = async () => {
-    try {
-      await updateSetting.mutateAsync({ key: 'showActionBar', value: false })
-    } catch (error) {
-      logger.error('Failed to hide workflow controls', error)
-    } finally {
-      setContextMenu(null)
-    }
-  }
-
-  if (!showWorkflowControls) {
-    return <div className='hidden' />
-  }
+  const modeLabel = mode === 'hand' ? 'Mover' : 'Pointer'
+  const ModeIcon = mode === 'hand' ? Hand : Cursor
 
   return (
-    <>
-      <CanvasToolbar
-        fitLabel='Fit to view'
-        fitShortcut='⌘⇧F'
-        onFit={handleFitToView}
-        onContextMenu={handleContextMenu}
-      >
-        {/* Canvas Mode Selector */}
-        {!isMobile && (
-          <Popover open={isCanvasModeOpen} onOpenChange={setIsCanvasModeOpen} size='sm'>
-            <Tooltip.Root>
-              <PopoverTrigger asChild>
-                <div className='flex cursor-pointer items-center gap-1'>
-                  <Tooltip.Trigger asChild>
-                    <Button
-                      aria-label={mode === 'hand' ? 'Mover' : 'Pointer'}
-                      className='size-[28px] rounded-sm p-0 pointer-coarse:size-11'
-                      variant='active'
-                    >
-                      {mode === 'hand' ? (
-                        <Hand className='size-[14px]' />
-                      ) : (
-                        <Cursor className='size-[14px]' />
-                      )}
-                    </Button>
-                  </Tooltip.Trigger>
-                  <Button
-                    aria-label='Change canvas mode'
-                    variant='ghost'
-                    className={cn(
-                      'size-[20px] rounded-sm p-0 pointer-coarse:size-11',
-                      chipHoverSurfaceClass
-                    )}
-                  >
-                    <ChevronDown
-                      className={cn(disclosureChevronClass, isCanvasModeOpen && 'rotate-180')}
-                    />
-                  </Button>
-                </div>
-              </PopoverTrigger>
-              <Tooltip.Content side='top'>{mode === 'hand' ? 'Mover' : 'Pointer'}</Tooltip.Content>
-            </Tooltip.Root>
-            <PopoverContent side='top' sideOffset={8} maxWidth={100} minWidth={100}>
-              <PopoverItem
-                onClick={() => {
-                  setMode('hand')
-                  setIsCanvasModeOpen(false)
-                }}
-              >
-                <Hand className='size-[14px]' />
-                <span>Mover</span>
-              </PopoverItem>
-              <PopoverItem
-                onClick={() => {
-                  setMode('cursor')
-                  setIsCanvasModeOpen(false)
-                }}
-              >
-                <Cursor className='size-[14px]' />
-                <span>Pointer</span>
-              </PopoverItem>
-            </PopoverContent>
-          </Popover>
-        )}
+    <div
+      role='group'
+      aria-label='Canvas controls'
+      className='absolute bottom-3 left-3 z-10 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1'
+    >
+      {!isMobile && (
+        <DropdownMenu open={isCanvasModeOpen} onOpenChange={setIsCanvasModeOpen}>
+          <Tooltip.Root>
+            <Tooltip.Trigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  aria-label={`Canvas mode: ${modeLabel}`}
+                  variant='quiet'
+                  className='h-7 gap-0.5 px-1.5 pointer-coarse:h-11'
+                >
+                  <ModeIcon className='size-3.5' />
+                  <ChevronDown
+                    className={cn(disclosureChevronClass, isCanvasModeOpen && 'rotate-180')}
+                  />
+                </Button>
+              </DropdownMenuTrigger>
+            </Tooltip.Trigger>
+            <Tooltip.Content>Canvas mode</Tooltip.Content>
+          </Tooltip.Root>
+          <DropdownMenuContent side='top' align='start' sideOffset={8}>
+            <MenuActionItems
+              actions={[
+                { label: 'Mover', checked: mode === 'hand', onSelect: () => setMode('hand') },
+                { label: 'Pointer', checked: mode === 'cursor', onSelect: () => setMode('cursor') },
+              ]}
+            />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
 
-        <div className='mx-1 hidden h-[20px] w-px bg-[var(--border)] md:block' />
+      {canEdit && (
+        <>
+          <div aria-hidden className='mx-1 hidden h-5 w-px bg-[var(--border)] md:block' />
 
-        <CanvasToolbarButton
-          label='Undo'
-          icon={Undo}
-          shortcut='⌘Z'
-          onClick={undo}
-          disabled={!canUndo}
-        />
-        <CanvasToolbarButton
-          label='Redo'
-          icon={Redo}
-          shortcut='⌘⇧Z'
-          onClick={redo}
-          disabled={!canRedo}
-        />
-      </CanvasToolbar>
+          <ToolbarButton
+            label='Undo'
+            icon={Undo}
+            shortcut={formatShortcut('Z')}
+            onClick={undo}
+            disabled={!canUndo || Boolean(pausedReason)}
+            disabledReason={pausedReason}
+          />
+          <ToolbarButton
+            label='Redo'
+            icon={Redo}
+            shortcut={formatShortcut('Z', { shift: true })}
+            onClick={redo}
+            disabled={!canRedo || Boolean(pausedReason)}
+            disabledReason={pausedReason}
+          />
+        </>
+      )}
 
-      <Popover
-        open={contextMenu !== null}
-        onOpenChange={(open) => !open && setContextMenu(null)}
-        size='sm'
-      >
-        <PopoverAnchor
-          style={{
-            position: 'fixed',
-            left: `${contextMenu?.x ?? 0}px`,
-            top: `${contextMenu?.y ?? 0}px`,
-            width: '1px',
-            height: '1px',
-          }}
-        />
-        <PopoverContent ref={menuRef} align='start' side='bottom' sideOffset={4}>
-          <PopoverItem onClick={handleHide}>Hide canvas controls</PopoverItem>
-        </PopoverContent>
-      </Popover>
-    </>
+      {(!isMobile || canEdit) && <div aria-hidden className='mx-1 h-5 w-px bg-[var(--border)]' />}
+      <ToolbarButton
+        label='Fit to view'
+        icon={SelectAll}
+        shortcut={formatShortcut('F', { shift: true })}
+        onClick={handleFitToView}
+      />
+    </div>
   )
 })

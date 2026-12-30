@@ -33,7 +33,6 @@ import type {
   BrowserPageReference,
   BrowserSiteInfo,
   BrowserToolbarCommand,
-  DesktopAppearanceTheme,
   SimDesktopBrowserAgentApi,
 } from '@sim/desktop-bridge'
 import { isPendingDesktopScopeId } from '@sim/desktop-bridge'
@@ -51,8 +50,6 @@ class BrowserOutcomeUnknownError extends Error {
 
 let initialized = false
 let activeScopeId: string | null = null
-/** Last VISIBLE rect per scope; a hidden/unmounted panel has no entry. */
-const latestPanelBoundsByScope = new Map<string, BrowserPanelBounds>()
 
 interface ActiveBrowserTool {
   toolCallId: string
@@ -76,7 +73,6 @@ function currentBrowserScopeId(): string {
 /** Applies the renderer half of a native suspension, regardless of its initiator. */
 function applyBrowserScopeSuspended(scopeId: string): void {
   useBrowserSessionStore.getState().suspendScope(scopeId)
-  latestPanelBoundsByScope.delete(scopeId)
   if (activeScopeId === scopeId) activeScopeId = null
 }
 
@@ -147,11 +143,6 @@ export async function migrateBrowserScope(fromScopeId: string, toScopeId: string
     if (activeTool.scopeId === fromScopeId) activeTool.scopeId = toScopeId
   }
   if (activeScopeId === fromScopeId) activeScopeId = toScopeId
-  const movedBounds = latestPanelBoundsByScope.get(fromScopeId)
-  latestPanelBoundsByScope.delete(fromScopeId)
-  if (movedBounds && !latestPanelBoundsByScope.has(toScopeId)) {
-    latestPanelBoundsByScope.set(toScopeId, movedBounds)
-  }
   useBrowserSessionStore.getState().setTabsState(tabs)
 }
 
@@ -159,7 +150,6 @@ export async function migrateBrowserScope(fromScopeId: string, toScopeId: string
 export async function discardBrowserScope(scopeId: string): Promise<void> {
   if (!isPendingDesktopScopeId(scopeId)) return
   useBrowserSessionStore.getState().discardScope(scopeId)
-  latestPanelBoundsByScope.delete(scopeId)
   if (activeScopeId === scopeId) activeScopeId = null
   await bridge()?.disposeScope(scopeId)
 }
@@ -403,13 +393,6 @@ export function reportBrowserTheme(theme: BrowserTheme): void {
   bridge()?.setTheme(theme)
 }
 
-/** Subscribes to browser appearance changes initiated by native desktop UI. */
-export function onBrowserAppearanceThemeChanged(
-  callback: (theme: DesktopAppearanceTheme) => void
-): () => void {
-  return bridge()?.onAppearanceThemeChanged(callback) ?? (() => {})
-}
-
 /** Reads one chat's recent browser downloads. */
 export async function loadBrowserDownloads(
   scopeId = currentBrowserScopeId()
@@ -635,11 +618,6 @@ export function reportBrowserPanelBounds(
   anchor: BrowserPanelAnchor | null = null,
   scopeId = currentBrowserScopeId()
 ): void {
-  if (bounds) {
-    latestPanelBoundsByScope.set(scopeId, bounds)
-  } else {
-    latestPanelBoundsByScope.delete(scopeId)
-  }
   bridge()?.setPanelBounds(bounds, anchor, scopeId)
 }
 
@@ -680,49 +658,6 @@ export function setBrowserPanelOccluded(
   force = false
 ): Promise<boolean> {
   return bridge()?.setPanelOccluded(occluded, scopeId, force) ?? Promise.resolve(false)
-}
-
-/**
- * Fast path for live divider drags. The measured pipeline (renderer layout →
- * ResizeObserver → report) can only start after the new panel width has laid
- * out, so the native view learns each rect milliseconds after the divider
- * moved and can miss the frame's composite deadline — the page visibly swims
- * against the divider. During a divider drag only the panel's left edge
- * moves, so the next rect is pure arithmetic: the rect measured at drag start
- * with its left edge shifted by the divider's travel. Call at drag start with
- * the divider position (the panel's left edge in viewport CSS pixels); the
- * returned predictor reports a rect per pointer move, before layout runs.
- * Pass the current scope with each prediction if a pending chat adopts its durable ID mid-drag.
- * Measured reports remain authoritative and correct any drift.
- *
- * Both `startDividerX` and every `dividerX` must be the panel's REAL viewport
- * left edge, clamps applied — never a width subtracted from `window.innerWidth`.
- * The panel is inset from the viewport by the workspace chrome's padding and
- * border, so that substitution reads as a constant offset in `dx`, which lands
- * wholly on the predicted rect's left edge: the native view then composites
- * beside the panel rather than on it, and alternates with the measured report
- * every frame. Derive `dividerX` from the same clamped width the caller writes
- * to the DOM and the two cannot disagree.
- */
-export function beginBrowserPanelDividerDrag(
-  startDividerX: number,
-  scopeId = currentBrowserScopeId()
-): ((dividerX: number, reportScopeId?: string) => void) | null {
-  const base = latestPanelBoundsByScope.get(scopeId)
-  if (!bridge() || !base) return null
-  return (dividerX: number, reportScopeId = scopeId) => {
-    const dx = Math.round(dividerX - startDividerX)
-    const width = base.width - dx
-    if (width <= 0) return
-    // The drag has pinned an inline px width, so the rate is flat and the
-    // viewport is whatever it already was — statable exactly, which keeps the
-    // rect and its anchor from ever describing different states.
-    reportBrowserPanelBounds(
-      { x: base.x + dx, y: base.y, width, height: base.height },
-      { viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, widthRatio: 0 },
-      reportScopeId
-    )
-  }
 }
 
 /** Reports whether renderer-owned browser chrome owns the interaction context. */

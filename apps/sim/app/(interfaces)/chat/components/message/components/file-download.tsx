@@ -1,10 +1,15 @@
 'use client'
 
 import { useState } from 'react'
-import { Button, Download, Loader } from '@sim/emcn'
+import { Button, cn, Download, FieldError, focusRingClass, Spinner } from '@sim/emcn'
 import { DefaultFileIcon, Music } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { sleep } from '@sim/utils/helpers'
+import {
+  ATTACHMENT_CARD_CLASS,
+  AttachmentCardContent,
+  describeAttachment,
+} from '@/components/chat/attachment-card'
 import { getDocumentIcon } from '@/components/icons/document-icons'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { saveBlob } from '@/lib/uploads/client/download'
@@ -35,14 +40,6 @@ async function fetchExternalFile(url: string): Promise<Response> {
     /** A navigation can download external files whose hosts do not allow CORS reads. */
     throw new DirectDownloadRequiredError(url)
   }
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return `${Math.round((bytes / k ** i) * 10) / 10} ${sizes[i]}`
 }
 
 function isAudioFile(mimeType: string, filename: string): boolean {
@@ -116,7 +113,7 @@ async function triggerDownload(file: ChatFile): Promise<void> {
   }
   if (!response.ok) {
     await response.body?.cancel()
-    throw new Error('Failed to download this file. Try again or request a new copy.')
+    throw new Error("Couldn't download this file. Try again or request a new copy.")
   }
 
   saveBlob(await response.blob(), file.name)
@@ -145,17 +142,11 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
     }
   }
 
-  const renderIcon = () => {
-    if (isAudioFile(file.type, file.name)) {
-      return <Music className='size-4 text-purple-500' />
-    }
-    if (isImageFile(file.type)) {
-      const ImageIcon = DefaultFileIcon
-      return <ImageIcon className='size-5' />
-    }
-    const DocumentIcon = getDocumentIcon(file.type, file.name)
-    return <DocumentIcon className='size-5' />
-  }
+  const icon = isAudioFile(file.type, file.name)
+    ? Music
+    : isImageFile(file.type)
+      ? DefaultFileIcon
+      : getDocumentIcon(file.type, file.name)
 
   return (
     <div className='flex max-w-full flex-col items-start gap-2'>
@@ -164,34 +155,39 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
           src={fileUrl}
           alt={file.name}
           loading='lazy'
-          className='max-h-[480px] max-w-full rounded-lg object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10'
+          className='max-h-120 max-w-full rounded-lg object-contain outline outline-1 -outline-offset-1 outline-[var(--border)]'
           onError={() => setFailedPreviewUrl(fileUrl)}
         />
       )}
-      <Button
-        variant='default'
+      <button
+        type='button'
+        aria-label={`Download ${file.name}`}
         onClick={handleDownload}
         disabled={isDownloading}
-        className='group flex h-auto w-[200px] gap-2 rounded-lg px-3 py-2'
+        className={cn(
+          ATTACHMENT_CARD_CLASS,
+          'group cursor-pointer disabled:cursor-default hover-hover:tint-hover',
+          focusRingClass
+        )}
       >
-        <div className='flex size-8 shrink-0 items-center justify-center'>{renderIcon()}</div>
-        <div className='min-w-0 flex-1 text-left'>
-          <div className='w-[100px] truncate text-xs'>{file.name}</div>
-          <div className='text-micro text-[var(--text-muted)]'>{formatFileSize(file.size)}</div>
-        </div>
-        <div className='shrink-0'>
+        <AttachmentCardContent
+          icon={icon}
+          name={file.name}
+          meta={describeAttachment(file.name, file.size)}
+        />
+        <span className='flex size-4 shrink-0 items-center justify-center text-[var(--text-icon)]'>
           {isDownloading ? (
-            <Loader className='size-3.5' animate />
+            <Spinner />
           ) : (
-            <Download className='size-3.5 opacity-0 transition-opacity group-hover:opacity-100' />
+            <Download className='size-4 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100' />
           )}
-        </div>
-      </Button>
+        </span>
+      </button>
       {downloadError && (
-        <p role='alert' className='text-xs text-[var(--text-error)]'>
+        <FieldError>
           {downloadError.directUrl ? (
             <>
-              Failed to download automatically.{' '}
+              Couldn't download automatically.{' '}
               <a
                 href={downloadError.directUrl}
                 download={file.name}
@@ -203,9 +199,9 @@ export function ChatFileDownload({ file }: ChatFileDownloadProps) {
               </a>
             </>
           ) : (
-            'Failed to download this file. Try again or request a new copy.'
+            "Couldn't download this file. Try again or request a new copy."
           )}
-        </p>
+        </FieldError>
       )}
     </div>
   )
@@ -250,23 +246,21 @@ export function ChatFileDownloadAll({ files }: ChatFileDownloadAllProps) {
   return (
     <div className='flex flex-col items-start gap-2'>
       <Button
+        type='button'
         aria-label='Download all files'
-        variant='ghost-secondary'
+        variant='quiet'
         onClick={handleDownloadAll}
+        size='icon'
         disabled={isDownloading}
-        className='p-0'
+        className='pointer-coarse:size-11'
       >
-        {isDownloading ? (
-          <Loader className='size-3' animate />
-        ) : (
-          <Download className='size-3' strokeWidth={2} />
-        )}
+        {isDownloading ? <Spinner /> : <Download className='size-4' />}
       </Button>
       {failedCount > 0 && (
-        <p role='alert' className='text-xs text-[var(--text-error)]'>
-          Failed to download {failedCount} {failedCount === 1 ? 'file' : 'files'}. Try downloading
+        <FieldError>
+          Couldn't download {failedCount} {failedCount === 1 ? 'file' : 'files'}. Try downloading
           them individually.
-        </p>
+        </FieldError>
       )}
     </div>
   )

@@ -317,10 +317,9 @@ export class TerminalRegistry {
             if (!ownerWindow || ownerWindow.isDestroyed()) return false
             const { response } = await showShellDialog(ownerWindow, {
               type: 'warning',
-              title: 'Close running terminal?',
-              message: `${describeRunningCommand(running, shell)} is still running.`,
-              detail: 'Closing this terminal will stop the process.',
-              buttons: ['Close Terminal', 'Cancel'],
+              title: 'Close terminal',
+              message: `${describeRunningCommand(running, shell)} is still running. Closing the terminal stops it`,
+              buttons: ['Close terminal', 'Cancel'],
               primaryVariant: 'destructive',
               defaultId: 1,
               cancelId: 1,

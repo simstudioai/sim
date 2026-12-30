@@ -1,9 +1,6 @@
 'use client'
 
-import {
-  type ErrorBoundaryProps,
-  ErrorState,
-} from '@/app/workspace/[workspaceId]/components/error/error'
+import { type ErrorBoundaryProps, ErrorState } from '@/app/workspace/[workspaceId]/components/error'
 
 export default function OrganizationError({ error, reset }: ErrorBoundaryProps) {
   return (
@@ -11,7 +8,6 @@ export default function OrganizationError({ error, reset }: ErrorBoundaryProps) 
       error={error}
       reset={reset}
       title='Something went wrong'
-      description='Try again or refresh the page.'
       loggerName='OrganizationError'
     />
   )

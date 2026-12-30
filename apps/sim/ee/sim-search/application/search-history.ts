@@ -26,8 +26,9 @@ export const searchHistoryOperations = {
     principalKinds: ['session'],
     capability: 'knowledge.use',
   }),
-  clear: defineOrganizationOperation({
-    id: 'knowledge.search.history.clear',
+  // audit-exempt: edits the person's own private navigation history, as record does.
+  removeSources: defineOrganizationOperation({
+    id: 'knowledge.search.history.remove_sources',
     minimumRole: 'member',
     principalKinds: ['session'],
     capability: 'knowledge.use',
@@ -38,7 +39,11 @@ interface SearchHistoryInput {
   organizationId: string
 }
 interface RecordSearchHistoryInput extends SearchHistoryInput {
-  event: SearchHistoryEvent
+  /** `query` comes only from tabs older than the current release and records nothing. */
+  event: Exclude<SearchHistoryEvent, { kind: 'remove-sources' }> | { kind: 'query' }
+}
+interface RemoveSearchHistorySourcesInput extends SearchHistoryInput {
+  urls: readonly string[]
 }
 
 /**
@@ -56,17 +61,19 @@ export const recordSearchHistory = defineAuthorizedOrganizationUseCase({
   operation: searchHistoryOperations.record,
   authorizeResource: ({ context }) => requireOrganizationSearchAvailable(context.organizationId),
   async execute({ input, context }: OrganizationUseCaseContext<RecordSearchHistoryInput>) {
-    if (input.event.kind === 'source' && !isKnowledgeSourceUrl(input.event.source.url))
+    if (input.event.kind === 'query') return { success: true as const }
+    if (!isKnowledgeSourceUrl(input.event.source.url))
       throw new OrchestrationError('validation', 'Source URL must be HTTP(S) without credentials')
     await updateSearchHistory(context, input.event)
     return { success: true as const }
   },
 })
-export const clearSearchHistory = defineAuthorizedOrganizationUseCase({
-  operation: searchHistoryOperations.clear,
+/** Takes documents off the person's Recents, each address that one chip stood for. */
+export const removeSearchHistorySources = defineAuthorizedOrganizationUseCase({
+  operation: searchHistoryOperations.removeSources,
   authorizeResource: ({ context }) => requireOrganizationSearchAvailable(context.organizationId),
-  async execute({ context }: OrganizationUseCaseContext<SearchHistoryInput>) {
-    await updateSearchHistory(context, null)
+  async execute({ input, context }: OrganizationUseCaseContext<RemoveSearchHistorySourcesInput>) {
+    await updateSearchHistory(context, { kind: 'remove-sources', urls: input.urls })
     return { success: true as const }
   },
 })

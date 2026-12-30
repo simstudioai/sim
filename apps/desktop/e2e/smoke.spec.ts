@@ -204,7 +204,7 @@ test.describe('desktop shell smoke', () => {
       await window.locator('#app-link').click()
       const prompt = await opened
       await expect(
-        prompt.getByRole('dialog', { name: 'Open Fixture Meetings?', exact: true })
+        prompt.getByRole('dialog', { name: 'Open Fixture Meetings', exact: true })
       ).toBeVisible()
       await expect(prompt.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
       await closeWith(prompt, () => prompt.keyboard.press('Enter'))
@@ -275,7 +275,7 @@ test.describe('desktop shell smoke', () => {
     const home = window.getByRole('link', { name: 'Home', exact: true })
     await expect(home).toBeVisible()
     await expect(home).toHaveAttribute('href', 'https://sim.ai')
-    await expect(window.locator('#title')).toHaveText('Can’t connect to Sim')
+    await expect(window.locator('#title')).toHaveText("Can't connect to Sim")
     // The real preload bridge must retain server recovery while hiding cloud-only status.
     await expect(window.locator('#server')).toBeVisible()
     await expect(window.locator('#status')).toBeHidden()
@@ -340,7 +340,7 @@ test.describe('desktop shell smoke', () => {
 
     await test.step('isolated dialog with Wait focused', async () => {
       await expect(
-        prompt.getByRole('dialog', { name: 'Sim isn’t responding', exact: true })
+        prompt.getByRole('dialog', { name: "Sim isn't responding", exact: true })
       ).toBeVisible()
       await expect(prompt.getByRole('button', { name: 'Wait', exact: true })).toBeFocused()
       await expect.poll(() => dialogFits(prompt)).toBe(true)
@@ -433,9 +433,9 @@ test.describe('desktop shell smoke', () => {
     await expect(picker.getByRole('status')).toHaveText('Already connected to this server.')
     await expect.poll(() => dialogFits(picker)).toBe(true)
 
-    // The picker follows the app's theme, not the system's.
+    // Offline, Sim's theme is unknown, so the picker follows the system's, like every shell page.
     await picker.emulateMedia({ colorScheme: 'dark' })
-    await expect(picker.locator('[data-auth-root]')).toHaveCSS('color-scheme', 'light')
+    await expect(picker.locator('[data-auth-root]')).toHaveCSS('color-scheme', 'dark')
 
     await closeWith(picker, () => picker.keyboard.press('Escape'))
     expect(app.windows()).toHaveLength(1)

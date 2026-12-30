@@ -73,7 +73,7 @@ The agent chooses which tools to call. A tool with a missing credential or requi
 
 ### Test and inspect the run
 
-Click **Open chat** beside the workflow's More actions menu. This opens the workflow test chat, which has an **Outputs** dropdown. The **Chat** tab in the panel is where you talk to Sim about building the workflow.
+Click **Open test chat** beside the workflow's More actions menu. This opens the workflow test chat, which has an **Outputs** dropdown. The **Chat** tab in the panel is where you talk to Sim about building the workflow.
 
 In **Outputs**, select **Agent → content**. Send:
 
@@ -118,8 +118,6 @@ In Agent's **Response Format**, paste this schema:
   }
 }
 ```
-
-You can also use the generation control beside **Response Format** to create a schema from a description. Check the generated schema before running it.
 
 `person` names the schema. Its properties become outputs directly on Agent; it does not add a nested `person` field. Replace the System message with:
 

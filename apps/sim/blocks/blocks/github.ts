@@ -1539,24 +1539,6 @@ export const GitHubBlock: BlockConfig = {
           'github_search_users',
         ],
       },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a GitHub search query based on the user's description.
-GitHub search supports these qualifiers:
-- For repos: language:python, stars:>1000, forks:>100, topic:react, user:owner, org:name, created:>2023-01-01
-- For code: repo:owner/name, path:src, extension:ts, language:javascript
-- For issues/PRs: is:issue, is:pr, is:open, is:closed, label:bug, author:user, assignee:user
-- For commits: repo:owner/name, author:user, committer:user, author-date:>2023-01-01
-- For users: type:user, type:org, followers:>100, repos:>10, location:city
-
-Examples:
-- "Python repos with more than 1000 stars" -> language:python stars:>1000
-- "Open bugs in facebook/react" -> repo:facebook/react is:issue is:open label:bug
-- "TypeScript files in src folder" -> language:typescript path:src
-
-Return ONLY the search query - no explanations.`,
-        placeholder: 'Describe what you want to search for...',
-      },
     },
     {
       id: 'sort',
@@ -1614,21 +1596,6 @@ Return ONLY the search query - no explanations.`,
       placeholder: 'ISO 8601: 2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: ['github_list_commits', 'github_list_gists'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "last week" -> Calculate 7 days ago at 00:00:00Z
-- "yesterday" -> Calculate yesterday's date at 00:00:00Z
-- "beginning of this month" -> First day of current month at 00:00:00Z
-- "30 days ago" -> Calculate 30 days before current time
-- "January 1st 2024" -> 2024-01-01T00:00:00Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start date (e.g., "last week", "beginning of month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'until',
@@ -1637,20 +1604,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'ISO 8601: 2024-12-31T23:59:59Z',
       condition: { field: 'operation', value: 'github_list_commits' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "now" -> Current timestamp
-- "end of today" -> Today's date at 23:59:59Z
-- "end of last week" -> Calculate end of last week
-- "yesterday" -> Yesterday's date at 23:59:59Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end date (e.g., "now", "end of yesterday")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'ref',
@@ -1717,21 +1670,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: '{"file.txt": {"content": "Hello"}}',
       required: true,
       condition: { field: 'operation', value: 'github_create_gist' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object for GitHub Gist files based on the user's description.
-The format is: {"filename.ext": {"content": "file contents"}}
-
-Examples:
-- "A Python hello world file" -> {"hello.py": {"content": "print('Hello, World!')"}}
-- "A README with project title" -> {"README.md": {"content": "# My Project\\n\\nDescription here"}}
-- "JavaScript function to add numbers" -> {"add.js": {"content": "function add(a, b) {\\n  return a + b;\\n}"}}
-- "Two files: index.html and style.css" -> {"index.html": {"content": "<!DOCTYPE html>..."}, "style.css": {"content": "body { margin: 0; }"}}
-
-Return ONLY valid JSON - no explanations, no markdown formatting.`,
-        placeholder: 'Describe the files you want to create...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'files',
@@ -1739,22 +1677,6 @@ Return ONLY valid JSON - no explanations, no markdown formatting.`,
       type: 'long-input',
       placeholder: '{"file.txt": {"content": "Updated"}}',
       condition: { field: 'operation', value: 'github_update_gist' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object for updating GitHub Gist files based on the user's description.
-The format is: {"filename.ext": {"content": "new contents"}}
-To delete a file, set its value to null: {"old-file.txt": null}
-To rename a file, set the new filename: {"old-name.txt": {"filename": "new-name.txt", "content": "..."}}
-
-Examples:
-- "Update hello.py to print goodbye" -> {"hello.py": {"content": "print('Goodbye!')"}}
-- "Delete the old readme" -> {"README.md": null}
-- "Rename script.js to main.js" -> {"script.js": {"filename": "main.js"}}
-
-Return ONLY valid JSON - no explanations, no markdown formatting.`,
-        placeholder: 'Describe the file changes...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'gist_public',
@@ -1852,21 +1774,6 @@ Return ONLY valid JSON - no explanations, no markdown formatting.`,
         value: ['github_create_milestone', 'github_update_milestone'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp for a milestone due date based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "end of this month" -> Last day of current month at 23:59:59Z
-- "next Friday" -> Calculate next Friday's date at 23:59:59Z
-- "in 2 weeks" -> Calculate 14 days from now at 23:59:59Z
-- "December 31st" -> 2024-12-31T23:59:59Z (current year)
-- "Q1 2025" -> 2025-03-31T23:59:59Z (end of Q1)
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the due date (e.g., "end of month", "next Friday")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'milestone_number',
@@ -3106,15 +3013,6 @@ export const GitHubV2Block: BlockConfig = {
       placeholder: 'ISO 8601: 2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'github_list_issue_comments' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the date (e.g., "last week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'pr_comments_sort',
@@ -3147,15 +3045,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'ISO 8601: 2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'github_list_pr_comments' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the date (e.g., "last week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'update_pr_base',
@@ -3232,16 +3121,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       condition: { field: 'operation', value: 'github_create_pr_review' },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of inline pull request review comments.
-Each item needs "path" (file path in the diff), "line" (line number), "side" ("RIGHT" for added or unchanged lines, "LEFT" for deleted lines), and "body" (the comment).
-For a multi-line comment also set "start_line" and "start_side".
-
-Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
-        placeholder: 'Describe the inline comments...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'create_issue_milestone',
@@ -3258,13 +3137,6 @@ Return ONLY the JSON array - no explanations, no markdown, no extra text.`,
       placeholder: 'bug,enhancement (replaces all labels; [] clears them)',
       condition: { field: 'operation', value: 'github_update_issue' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of GitHub label names based on the user's description.
-
-Return ONLY the comma-separated list - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the labels...',
-      },
     },
     {
       id: 'replace_assignees',
@@ -3273,13 +3145,6 @@ Return ONLY the comma-separated list - no explanations, no quotes, no extra text
       placeholder: 'octocat,hubot (replaces all assignees; [] clears them)',
       condition: { field: 'operation', value: 'github_update_issue' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of GitHub usernames based on the user's description.
-
-Return ONLY the comma-separated list - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the assignees...',
-      },
     },
     {
       id: 'update_issue_milestone',
@@ -3339,13 +3204,6 @@ Return ONLY the comma-separated list - no explanations, no quotes, no extra text
       placeholder: 'Comma-separated: bug,enhancement',
       condition: { field: 'operation', value: 'github_list_issues' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated list of GitHub label names based on the user's description.
-
-Return ONLY the comma-separated list - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the labels...',
-      },
     },
     {
       id: 'issues_milestone',
@@ -3362,15 +3220,6 @@ Return ONLY the comma-separated list - no explanations, no quotes, no extra text
       placeholder: 'ISO 8601: 2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'github_list_issues' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the date (e.g., "last week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'issues_sort',
@@ -3485,15 +3334,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: 'e.g., >=2024-01-01 or 2024-01-01..2024-01-31',
       condition: { field: 'operation', value: 'github_list_workflow_runs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a GitHub search date filter based on the user's description.
-Examples: >=2024-01-01, <2024-02-01, 2024-01-01..2024-01-31
-
-Return ONLY the date filter - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the date range (e.g., "since last Monday")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'runs_head_sha',

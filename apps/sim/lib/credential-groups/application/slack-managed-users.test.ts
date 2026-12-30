@@ -140,26 +140,6 @@ describe('scoped Slack setup', () => {
     expect(mocks.create).not.toHaveBeenCalled()
   })
 
-  it('preserves workspace authorization for workspace setup', async () => {
-    queueTableRows(credentialGroup, [
-      { ...group, workspaceId: 'workspace-1', organizationId: null },
-    ])
-    await startSlackCredentialGroupConfiguration.execute({
-      principal,
-      input: {
-        assertedWorkspaceId: 'workspace-1',
-        credentialGroupId: 'group-1',
-        slackBotCredentialId: 'bot-1',
-        clientId: 'client-1',
-        clientSecret: 'test-secret',
-      },
-    })
-    expect(mocks.workspaceAccess).toHaveBeenCalled()
-    expect(organizationAccess).not.toHaveBeenCalled()
-    expect(mocks.create.mock.calls[0][0]).toMatchObject({ workspaceId: 'workspace-1' })
-    expect(mocks.create.mock.calls[0][0]).not.toHaveProperty('organizationId')
-  })
-
   it('requires the initiating user before consuming an authorization attempt', async () => {
     mocks.load.mockResolvedValue({ ...attempt, userId: 'someone-else' })
     await expect(finish()).rejects.toMatchObject({ code: 'forbidden' })

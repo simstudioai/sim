@@ -2,6 +2,7 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Combobox as EditableCombobox } from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import { getSelectorManifestEntry, type SelectorKey } from '@/lib/selectors/manifest'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
@@ -17,7 +18,7 @@ import {
   useSelectorOptionMap,
   useSelectorOptions,
 } from '@/hooks/queries/selectors'
-import { useDebounce } from '@/hooks/use-debounce'
+import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 
 interface SelectorComboboxProps {
   blockId: string
@@ -94,9 +95,7 @@ export function SelectorCombobox({
    * from the full list, and waiting out the delay would leave the previous filtered results
    * on screen. This mirrors the shared debounced-search setter, which also flushes empty.
    */
-  const trimmedSearch = searchTerm.trim()
-  const debouncedSearch = useDebounce(trimmedSearch, SEARCH_DEBOUNCE_MS)
-  const activeSearch = trimmedSearch === '' ? '' : debouncedSearch
+  const activeSearch = useSearchFilterValue(searchTerm.trim(), SEARCH_DEBOUNCE_MS)
   const surfaceId = `${blockId}:${subBlock.id}`
   const listInteractionEnabled = !disabled && !isPreview && !readOnly
   const listHydrationEnabled =
@@ -106,12 +105,14 @@ export function SelectorCombobox({
   const {
     data: options = [],
     isLoading,
+    isFetching,
     isFetchingMore,
     isLoadingAll,
     hasMore,
     truncated,
     loadMore,
     loadAll,
+    refetch,
     error,
   } = useSelectorOptions(selectorKey, {
     context: selectorContext,
@@ -119,6 +120,7 @@ export function SelectorCombobox({
     enabled: listInteractionEnabled || listHydrationEnabled,
     surfaceId,
   })
+  const loadError = error ? getUserFacingErrorMessage(error, "Couldn't load options") : null
   const { data: detailOption, isLoading: isLoadingDetail } = useSelectorOptionDetail(selectorKey, {
     context: selectorContext,
     detailId,
@@ -223,6 +225,10 @@ export function SelectorCombobox({
     label: displayValue,
   })
 
+  /** A retry after a failed load shows the spinner until it settles. */
+  const isLoadingList = isLoading || isLoadingDetails || (Boolean(error) && isFetching)
+  const retry = () => void refetch()
+
   if (multiSelect) {
     return (
       <div className='w-full'>
@@ -240,7 +246,7 @@ export function SelectorCombobox({
           disabled={disabled || readOnly}
           editable={allowSearch}
           filterOptions={allowSearch}
-          isLoading={isLoading || isLoadingDetails}
+          isLoading={isLoadingList}
           isLoadingMore={isFetchingMore}
           isLoadingAll={isLoadingAll}
           hasMore={hasMore}
@@ -248,16 +254,17 @@ export function SelectorCombobox({
           searchActive={Boolean(activeSearch)}
           onLoadMore={loadMore}
           onLoadAll={loadAll}
-          error={error instanceof Error ? error.message : null}
+          error={loadError}
+          onRetry={retry}
         />
         {selectedValues.length > 0 && (
           <div className='mt-2 space-y-2'>
             {selectedValues.map((id) => (
               <div
                 key={id}
-                className='flex items-center justify-between gap-2 rounded-sm border border-[var(--border-1)] bg-[var(--surface-4)] px-2.5 py-[5px]'
+                className='flex items-center justify-between gap-2 rounded-lg border border-[var(--border-control)] bg-[var(--surface-2)] px-2 py-1.5'
               >
-                <span className='block min-w-0 flex-1 truncate text-sm text-[var(--text-tertiary)]'>
+                <span className='block min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]'>
                   {optionMap.get(id)?.label ?? id}
                 </span>
                 <Button
@@ -268,7 +275,7 @@ export function SelectorCombobox({
                   aria-label={`Remove ${optionMap.get(id)?.label ?? id}`}
                   onClick={() => handleMultiChange(selectedValues.filter((v) => v !== id))}
                 >
-                  <X className='size-[14px] text-[var(--text-icon)]' />
+                  <X className='size-3.5 text-[var(--text-icon)]' />
                 </Button>
               </div>
             ))}
@@ -308,7 +315,7 @@ export function SelectorCombobox({
                   setSearchTerm(newValue)
                 }
               }}
-              placeholder={placeholder || subBlock.placeholder || 'Select an option'}
+              placeholder={placeholder || subBlock.placeholder || 'Select option'}
               disabled={disabled || readOnly}
               editable={allowSearch}
               filterOptions={allowSearch}
@@ -316,9 +323,9 @@ export function SelectorCombobox({
               inputProps={{
                 onDrop: onDrop as (e: React.DragEvent<HTMLInputElement>) => void,
                 onDragOver: onDragOver as (e: React.DragEvent<HTMLInputElement>) => void,
-                className: showClearButton ? 'pr-[60px]' : undefined,
+                className: showClearButton ? 'pr-15' : undefined,
               }}
-              isLoading={isLoading || isLoadingDetails}
+              isLoading={isLoadingList}
               isLoadingMore={isFetchingMore}
               isLoadingAll={isLoadingAll}
               hasMore={hasMore}
@@ -326,7 +333,8 @@ export function SelectorCombobox({
               searchActive={Boolean(activeSearch)}
               onLoadMore={loadMore}
               onLoadAll={loadAll}
-              error={error instanceof Error ? error.message : null}
+              error={loadError}
+              onRetry={retry}
               overlayContent={
                 workflowSearchHighlight ? (
                   <span className='block truncate'>
@@ -340,10 +348,11 @@ export function SelectorCombobox({
                 aria-label='Clear selection'
                 type='button'
                 variant='ghost'
-                className='absolute top-1/2 right-[28px] z-10 size-6 -translate-y-1/2 p-0'
+                size='icon-sm'
+                className='absolute top-1/2 right-7 z-10 -translate-y-1/2'
                 onClick={handleClear}
               >
-                <X className='size-4 opacity-50 hover-hover:opacity-100' />
+                <X className='size-3.5' />
               </Button>
             )}
           </div>

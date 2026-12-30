@@ -32,7 +32,6 @@ export function ClientCredentialsFields({
         title='Client ID'
         value={clientId}
         onChange={onClientIdChange}
-        placeholder='Paste the client ID'
         autoComplete='off'
         required
         hint={clientIdHint}
@@ -43,7 +42,6 @@ export function ClientCredentialsFields({
             {...aria}
             value={clientSecret}
             onChange={onClientSecretChange}
-            placeholder='Paste the client secret'
             name={secretInputName}
             autoComplete='new-password'
             autoCorrect='off'

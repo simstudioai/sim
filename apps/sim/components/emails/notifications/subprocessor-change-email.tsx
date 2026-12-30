@@ -1,4 +1,5 @@
 import { Link, Text } from '@react-email/components'
+import { formatDate } from '@sim/utils/formatting'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
 
@@ -12,20 +13,11 @@ const CHANGE_TYPE_LABEL: Record<SubprocessorChangeType, string> = {
 }
 
 /**
- * Dates in a notice period have to be unambiguous, so the month is spelled out
- * rather than left to the recipient's locale ordering of a numeric date. The
- * zone is pinned because the notice window is contractual — the rendered day
- * must not shift with the server the send happens to run on.
+ * The notice window is contractual, so its days are pinned to UTC: the rendered day must not
+ * shift with the server the send happens to run on.
  */
-const NOTICE_DATE_FORMAT: Intl.DateTimeFormatOptions = {
-  month: 'long',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-}
-
 function formatNoticeDate(date: Date): string {
-  return date.toLocaleDateString('en-US', NOTICE_DATE_FORMAT)
+  return formatDate(date, 'UTC')
 }
 
 export interface SubprocessorChange {

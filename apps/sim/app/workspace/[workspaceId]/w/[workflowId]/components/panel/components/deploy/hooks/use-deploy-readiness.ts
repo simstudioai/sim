@@ -48,15 +48,15 @@ export function getDeployReadinessState(input: DeployReadinessInput) {
   if (input.hasPendingOperations) {
     return {
       status: 'saving' as const,
-      label: 'Saving...',
-      tooltip: 'Saving your changes...',
+      label: 'Saving…',
+      tooltip: 'Saving your changes…',
     }
   }
 
   if (input.hasActiveDiff) {
     return {
       status: 'reviewing-diff' as const,
-      label: 'Reviewing...',
+      label: 'Reviewing…',
       tooltip: 'Accept or reject the pending changes before deploying',
     }
   }
@@ -64,8 +64,8 @@ export function getDeployReadinessState(input: DeployReadinessInput) {
   if (input.hasPendingExternalUpdate || input.isReconciling) {
     return {
       status: 'syncing' as const,
-      label: 'Syncing...',
-      tooltip: 'Loading the latest changes...',
+      label: 'Syncing…',
+      tooltip: 'Syncing the latest changes',
     }
   }
 

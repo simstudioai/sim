@@ -262,7 +262,7 @@ test.describe('saved password autofill', () => {
       weight: getComputedStyle(element).fontWeight,
     }))
     expect(geometry).toMatchObject({ x: 0, fillsWindow: true, overflow: false, weight: '400' })
-    expect(geometry.font).toContain('Season Sans')
+    expect(geometry.font).toContain('Geist')
     // As wide as the field on screen, within the bounds a readable list needs.
     const fieldWidth = await app.evaluate(async ({ webContents }, site) => {
       const page = webContents
@@ -449,7 +449,7 @@ test.describe('saved password autofill', () => {
     // A failed fill keeps the picker open to show why.
     await accounts(menu).first().click()
     await expect(menu.getByRole('alert')).toHaveText(
-      'Could not fill this form. Try another account.'
+      "Couldn't fill this form. Try another account."
     )
     // One rejected account leaves the others available.
     await expect(accounts(menu).nth(1)).toBeEnabled()
@@ -516,7 +516,7 @@ test.describe('saved password autofill', () => {
     await expect.poll(pickerOpen).toBe(false)
 
     const prompt = await picker()
-    await expect(prompt.getByRole('dialog', { name: 'Save password?' })).toContainText(
+    await expect(prompt.getByRole('dialog', { name: 'Save password' })).toContainText(
       new URL(fixture.site).host
     )
     await expect(prompt.getByRole('dialog')).toContainText('new.person@example.test')
@@ -544,7 +544,7 @@ test.describe('saved password autofill', () => {
     const prompt = await picker()
     await expect(
       // The fixture is plain http, so it is named with its scheme.
-      prompt.getByRole('dialog', { name: `Let Sim sign in to ${new URL(fixture.site).origin}?` })
+      prompt.getByRole('dialog', { name: `Let Sim sign in to ${new URL(fixture.site).origin}` })
     ).toContainText('account1@example.test')
     // A press in the prompt's first moments is taken as aimed at the page beneath it.
     await prompt.waitForTimeout(1_000)
@@ -622,7 +622,7 @@ test.describe('saved password autofill', () => {
       await clickField('go')
       await expect.poll(pickerOpen).toBe(false)
       const save = await picker()
-      await expect(save.getByRole('dialog', { name: 'Save password?' })).toBeVisible()
+      await expect(save.getByRole('dialog', { name: 'Save password' })).toBeVisible()
       await capture(save, `save-${theme}`)
       await showConfiguration({
         kind: 'save',
@@ -630,7 +630,7 @@ test.describe('saved password autofill', () => {
         username: 'new.person@example.test',
         update: true,
       })
-      await expect(save.getByRole('dialog', { name: 'Update password?' })).toBeVisible()
+      await expect(save.getByRole('dialog', { name: 'Update password' })).toBeVisible()
       await capture(save, `update-${theme}`)
       await choose(save, save.getByRole('button', { name: 'Close' }))
 

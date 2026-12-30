@@ -128,7 +128,7 @@ export async function readJama(
   ) {
     throw new NativeSearchError(
       'unavailable',
-      'This Jama item is no longer available in the referenced project.'
+      'This Jama item is unavailable in the referenced project.'
     )
   }
   return document

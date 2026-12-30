@@ -291,13 +291,6 @@ export const ZoomInfoBlock: BlockConfig = {
       placeholder: '["VP Level Exec","Director","Manager"]',
       condition: { field: 'operation', value: 'search_contacts' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of strings for: ZoomInfo management levels, chosen from Board Member, C Level Exec, VP Level Exec, Director, Manager, Non Manager. Return ONLY the JSON array.',
-        placeholder: 'Describe the values...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'jobFunction',
@@ -338,13 +331,6 @@ export const ZoomInfoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'search_contacts' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string, no quotes or explanation.',
-        placeholder: 'Describe the date (e.g., "6 months ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'requiredFields',
@@ -407,13 +393,6 @@ export const ZoomInfoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: ['search_intent', 'enrich_intent'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string, no quotes or explanation.',
-        placeholder: 'Describe the date (e.g., "30 days ago")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'signalEndDate',
@@ -422,13 +401,6 @@ export const ZoomInfoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: ['search_intent', 'enrich_intent'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string, no quotes or explanation.',
-        placeholder: 'Describe the date (e.g., "today")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'signalScoreMin',
@@ -505,13 +477,6 @@ export const ZoomInfoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: ['search_news', 'enrich_news'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string, no quotes or explanation.',
-        placeholder: 'Describe the date (e.g., "last week")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'pageDateMax',
@@ -520,13 +485,6 @@ export const ZoomInfoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: ['search_news', 'enrich_news'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string, no quotes or explanation.',
-        placeholder: 'Describe the date (e.g., "today")...',
-        generationType: 'timestamp',
-      },
     },
 
     // Scoops
@@ -559,13 +517,6 @@ export const ZoomInfoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: ['search_scoops', 'enrich_scoops'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string, no quotes or explanation.',
-        placeholder: 'Describe the date (e.g., "last month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'publishedEndDate',
@@ -574,13 +525,6 @@ export const ZoomInfoBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: ['search_scoops', 'enrich_scoops'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a date in YYYY-MM-DD format. Return ONLY the date string, no quotes or explanation.',
-        placeholder: 'Describe the date (e.g., "today")...',
-        generationType: 'timestamp',
-      },
     },
 
     // Recommendations and insights

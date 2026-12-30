@@ -7,9 +7,8 @@ import {
   Code,
   CODE_LINE_HEIGHT_PX,
   getCodeEditorProps,
-  highlight,
-  languages,
 } from '@sim/emcn'
+import { highlight, languages } from '@sim/emcn/prism'
 import { escapeRegExp } from '@sim/utils/string'
 import Editor from 'react-simple-code-editor'
 import type { SchemaParameter } from '@/app/workspace/[workspaceId]/components/custom-tool-editor/custom-tool-schema'
@@ -113,8 +112,7 @@ export function CodeEditor({
           <div
             key={`${lineNumber}-${i}`}
             className={cn(
-              'text-xs tabular-nums',
-              `leading-[${CODE_LINE_HEIGHT_PX}px]`,
+              'text-xs leading-5.25 tabular-nums',
               i > 0 ? 'invisible' : 'text-[var(--code-line-number)]'
             )}
           >

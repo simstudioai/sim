@@ -158,16 +158,6 @@ export const GammaBlock: BlockConfig = {
       placeholder: 'e.g., 16x9, fluid, letter, a4',
       condition: { field: 'operation', value: 'generate' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate the correct card dimensions value for a Gamma generation.
-Valid values depend on the format:
-- Presentation: "fluid", "16x9", "4x3"
-- Document: "fluid", "pageless", "letter", "a4"
-- Social: "1x1", "4x5", "9x16"
-Return ONLY the dimension value string, nothing else.`,
-        placeholder: 'Describe the desired dimensions (e.g., "widescreen slides")...',
-      },
     },
     {
       id: 'imageSource',

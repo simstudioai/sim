@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { type PanelResizerKey, stepPanelSize } from '@sim/emcn'
 import { SIDEBAR_WIDTH } from '@/stores/constants'
 import { getMaxSidebarWidth, useSidebarStore } from '@/stores/sidebar/store'
 
@@ -29,6 +30,7 @@ import { getMaxSidebarWidth, useSidebarStore } from '@/stores/sidebar/store'
  * otherwise win over the committed `:root` value.
  */
 export function useSidebarResize() {
+  const sidebarWidth = useSidebarStore((s) => s.sidebarWidth)
   const setSidebarWidth = useSidebarStore((s) => s.setSidebarWidth)
   const teardownRef = useRef<(() => void) | null>(null)
 
@@ -94,5 +96,19 @@ export function useSidebarResize() {
 
   useEffect(() => () => teardownRef.current?.(), [])
 
-  return { handlePointerDown }
+  /** The edge handle's arrow and Home/End keys, clamped to the bounds a drag keeps. */
+  const handleStep = useCallback(
+    (key: PanelResizerKey) => {
+      setSidebarWidth(
+        stepPanelSize(key, useSidebarStore.getState().sidebarWidth, {
+          min: SIDEBAR_WIDTH.MIN,
+          max: getMaxSidebarWidth(window.innerWidth),
+          grows: 'right',
+        })
+      )
+    },
+    [setSidebarWidth]
+  )
+
+  return { handlePointerDown, handleStep, sidebarWidth }
 }

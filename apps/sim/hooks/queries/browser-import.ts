@@ -51,7 +51,7 @@ export function useBrowserImportProfiles(enabled: boolean) {
     // rq-lint-allow: a preload IPC call cannot be aborted
     queryFn: (): Promise<BrowserImportProfile[]> => {
       const listProfiles = browserImport()?.listChromeProfiles
-      if (!listProfiles) throw new Error('Browser import is not available on this device.')
+      if (!listProfiles) throw new Error('Browser import is not available on this device')
       return listProfiles()
     },
     enabled,
@@ -125,7 +125,7 @@ export function useBringSignInBack(scopeId: string) {
     mutationKey,
     mutationFn: async (): Promise<BrowserBringBackResult> => {
       const bringSignInBack = browserImport()?.bringSignInBack
-      if (!bringSignInBack) throw new Error('Browser import is not available on this device.')
+      if (!bringSignInBack) throw new Error('Browser import is not available on this device')
       return bringSignInBack(scopeId)
     },
     onSettled: () => invalidatePendingSignIns(queryClient),

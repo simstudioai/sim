@@ -276,29 +276,6 @@ const DROPDOWN_COLOR_OPTIONS = [
   { label: 'Red', id: 'red' },
 ]
 
-const FILTERS_WAND_PROMPT = `Generate an Affinity v2 search "filters" object.
-
-The shape is {"operator":"and"|"or","filters":[...]}. Each leaf is {"valueType":"...","fieldId":"...","operator":"...","value":...}, and a leaf may itself be a nested group with its own operator and filters.
-valueType names the field's value type — person, person-multi, company, company-multi, filterable-text, filterable-text-multi, number, number-multi, datetime, location, location-multi, text, ranked-dropdown, dropdown, dropdown-multi, formula-number, or interaction.
-Some leaves also take an "attributeId" when the filter applies to an attribute of the field rather than the field itself.
-Field IDs and the operators each field accepts come from the field metadata endpoints, so use IDs that were actually returned rather than guessing.
-
-Return ONLY the JSON object.`
-
-const FIELD_VALUE_WAND_PROMPT = `Generate an Affinity v2 field "value" object.
-
-The shape is {"type":"<valueType>","data":<value>}. Examples by type:
-text / filterable-text: {"type":"text","data":"Series B"}
-number: {"type":"number","data":42}
-datetime: {"type":"datetime","data":"2026-01-31T00:00:00Z"}
-dropdown / ranked-dropdown: {"type":"dropdown","data":{"dropdownOptionId":7}}
-person / company: {"type":"person","data":{"id":123}}
-person-multi / company-multi: {"type":"person-multi","data":[{"id":123},{"id":456}]}
-location: {"type":"location","data":{"streetAddress":null,"city":"Berlin","state":null,"country":"Germany","continent":"Europe"}}
-Pass "data": null to clear the field.
-
-Return ONLY the JSON object.`
-
 /**
  * Memoized lookup over the block's own tool list.
  *
@@ -822,11 +799,6 @@ export const AffinityBlock: BlockConfig = {
       placeholder: '{"type":"text","data":"Series B"}',
       condition: { field: 'operation', value: [...FIELD_VALUE_WRITE_OPERATIONS] },
       required: { field: 'operation', value: [...FIELD_VALUE_WRITE_OPERATIONS] },
-      wandConfig: {
-        enabled: true,
-        prompt: FIELD_VALUE_WAND_PROMPT,
-        generationType: 'json-object',
-      },
     },
     {
       id: 'fieldUpdates',
@@ -836,11 +808,6 @@ export const AffinityBlock: BlockConfig = {
       placeholder: '[{"id":"affinity-data-status","value":{"type":"text","data":"Active"}}]',
       condition: { field: 'operation', value: [...FIELD_BATCH_WRITE_OPERATIONS] },
       required: { field: 'operation', value: [...FIELD_BATCH_WRITE_OPERATIONS] },
-      wandConfig: {
-        enabled: true,
-        prompt: FIELD_VALUE_WAND_PROMPT,
-        generationType: 'json-array',
-      },
     },
     {
       id: 'searchFilters',
@@ -849,11 +816,6 @@ export const AffinityBlock: BlockConfig = {
       language: 'json',
       placeholder: '{"operator":"and","filters":[]}',
       condition: { field: 'operation', value: [...ENTITY_SEARCH_OPERATIONS] },
-      wandConfig: {
-        enabled: true,
-        prompt: FILTERS_WAND_PROMPT,
-        generationType: 'json-object',
-      },
     },
     {
       id: 'searchTerm',
@@ -1025,11 +987,6 @@ export const AffinityBlock: BlockConfig = {
       mode: 'advanced',
       placeholder: 'e.g. 2026-01-31T09:00:00Z',
       condition: { field: 'operation', value: 'create_note' },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'primaryId',
@@ -1068,11 +1025,6 @@ export const AffinityBlock: BlockConfig = {
         field: 'operation',
         value: 'create_reminder',
         and: { field: 'reminderType', value: 'one-time' },
-      },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
       },
     },
     {

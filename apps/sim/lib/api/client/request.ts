@@ -1,6 +1,6 @@
 import { CLIENT_ID_HEADER, getClientId } from '@/lib/api/client-id'
 import { CLIENT_INFO_HEADER, getClientInfoHeader } from '@/lib/api/client-info'
-import { ApiClientError } from '@/lib/api/client/errors'
+import { ApiClientError, readErrorBodyMessage } from '@/lib/api/client/errors'
 import type {
   AnyApiRouteContract,
   ApiSchema,
@@ -143,13 +143,7 @@ async function readResponseBody(response: Response): Promise<{ parsed: unknown; 
 }
 
 function messageFromErrorBody(body: unknown, fallback: string): string {
-  if (body && typeof body === 'object') {
-    const record = body as Record<string, unknown>
-    const message = record.message ?? record.error
-    if (typeof message === 'string' && message.length > 0) return message
-  }
-
-  return fallback
+  return readErrorBodyMessage(body) ?? fallback
 }
 
 function codeFromErrorBody(body: unknown): string | undefined {
@@ -191,8 +185,7 @@ function summarizeSchemaIssues(error: unknown): string {
 
 async function sendJsonRequest<C extends AnyApiRouteContract>(
   contract: C,
-  input: ApiClientRequest<C>,
-  extraHeaders?: Record<string, string>
+  input: ApiClientRequest<C>
 ): Promise<Response> {
   if (contract.response.mode !== 'json') {
     throw new Error(`Contract ${contract.method} ${contract.path} does not declare a JSON response`)
@@ -206,7 +199,7 @@ async function sendJsonRequest<C extends AnyApiRouteContract>(
 
   return fetch(url, {
     method: contract.method,
-    headers: { ...buildHeaders(parsedHeaders, hasBody), ...extraHeaders },
+    headers: buildHeaders(parsedHeaders, hasBody),
     body: hasBody ? JSON.stringify(parsedBody) : undefined,
     signal: input.signal,
     ...(input.keepalive === undefined ? {} : { keepalive: input.keepalive }),
@@ -255,34 +248,6 @@ export async function requestJson<C extends AnyApiRouteContract>(
   input: ApiClientRequest<C>
 ): Promise<ContractJsonResponse<C>> {
   return parseJsonResponse(contract, await sendJsonRequest(contract, input))
-}
-
-/** A conditional read's outcome: the representation the caller holds is current, or a new one. */
-type RevalidatedJson<C extends AnyApiRouteContract> =
-  | { notModified: true; etag: string }
-  | { notModified: false; body: ContractJsonResponse<C>; etag: string | null }
-
-/**
- * A JSON read for a route that answers with an `ETag`: with `etag` (the tag of the representation
- * the caller holds) it sends `If-None-Match`, and a `304` comes back as `notModified` with no body
- * read or parsed, so an unchanged resource transfers nothing.
- */
-export async function requestJsonRevalidated<C extends AnyApiRouteContract>(
-  contract: C,
-  input: ApiClientRequest<C>,
-  etag?: string | null
-): Promise<RevalidatedJson<C>> {
-  const response = await sendJsonRequest(
-    contract,
-    input,
-    etag ? { 'If-None-Match': etag } : undefined
-  )
-  if (response.status === 304 && etag) return { notModified: true, etag }
-  return {
-    notModified: false,
-    body: await parseJsonResponse(contract, response),
-    etag: response.headers.get('etag'),
-  }
 }
 
 /**

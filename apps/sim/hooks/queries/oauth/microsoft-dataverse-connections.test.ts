@@ -114,7 +114,7 @@ describe('Microsoft Dataverse OAuth connections', () => {
         bindingState: 'bound',
         credentialQueryFailed: true,
       })
-    ).toThrow('Failed to check this Dataverse connection')
+    ).toThrow("Couldn't check this Dataverse connection")
     expect(() =>
       assertMicrosoftDataverseReconnectAvailable({
         bindingState: 'invalid',

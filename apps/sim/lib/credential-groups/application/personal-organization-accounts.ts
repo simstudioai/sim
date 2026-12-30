@@ -171,7 +171,7 @@ export const reconnectPersonalOrganizationAccount = defineAuthorizedCredentialUs
             connectionIntent: { kind: 'reconnect', credentialId: account.credentialId },
           })
         }
-        throw new OrchestrationError('not_found', 'This account provider is no longer available')
+        throw new OrchestrationError('not_found', 'Account provider not found')
       })
     }
     const { invitationLink, invitationToken } = await createViewerCredentialGroupEnrollment({

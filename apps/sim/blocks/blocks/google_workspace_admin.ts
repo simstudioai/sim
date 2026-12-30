@@ -486,13 +486,6 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
       placeholder: '{"Employment": {"EmployeeType": "Contractor"}}',
       mode: 'advanced',
       condition: { field: 'operation', value: CREATE_OR_UPDATE_USER },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Google Workspace customSchemas JSON object keyed by custom schema name, each holding field name to value pairs, from the description. Return ONLY the JSON object.',
-        placeholder: 'Describe the custom fields to set...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'clientId',
@@ -675,13 +668,6 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
       tooltip: 'Gmail needs both a start and an end time, at most 30 days apart.',
       mode: 'advanced',
       condition: { field: 'operation', value: ACTIVITY_OPERATION },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the start of the time range',
-        prompt:
-          'Generate an RFC 3339 UTC timestamp for the start of an audit log time range, for example 2026-08-01T00:00:00.000Z. Return ONLY the timestamp - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endTime',
@@ -690,13 +676,6 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
       placeholder: 'Defaults to now',
       mode: 'advanced',
       condition: { field: 'operation', value: ACTIVITY_OPERATION },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the end of the time range',
-        prompt:
-          'Generate an RFC 3339 UTC timestamp for the end of an audit log time range, for example 2026-08-15T00:00:00.000Z. Return ONLY the timestamp - no explanations, no extra text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'eventName',
@@ -747,19 +726,6 @@ export const GoogleWorkspaceAdminBlock: BlockConfig = {
       placeholder: 'orgUnitPath=/Sales or email:jane*',
       mode: 'advanced',
       condition: { field: 'operation', value: 'google_workspace_admin_list_users' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a Google Workspace Directory API user search query from the description.
-Clauses are field operator value, separated by spaces, for example:
-- email:jane* (prefix match on email)
-- givenName:Jane familyName:Doe
-- orgUnitPath=/Sales
-- isSuspended=true
-- isAdmin=false
-- manager=boss@example.com
-Return ONLY the query string.`,
-        placeholder: 'Describe the users to find...',
-      },
     },
     {
       id: 'showDeleted',

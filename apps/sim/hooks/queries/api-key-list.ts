@@ -12,9 +12,10 @@ export type ApiKeyScope = 'combined' | 'personal' | 'workspace'
 export interface CombinedApiKeysData {
   workspaceKeys: ApiKey[]
   personalKeys: ApiKey[]
-  conflicts: string[]
   /** The scopes the viewer may put on a new personal key; empty where personal keys are not shown. */
   availableScopes: PersonalApiKeyScope[]
+  /** Whether a personal General API key works in any workspace the viewer can reach. */
+  generalApiUsable: boolean
 }
 
 export const apiKeysKeys = {
@@ -38,8 +39,8 @@ async function fetchApiKeys(
     return {
       workspaceKeys: [],
       personalKeys: data.keys,
-      conflicts: [],
       availableScopes: data.availableScopes,
+      generalApiUsable: data.generalApiUsable,
     }
   }
   if (scope === 'workspace') {
@@ -47,26 +48,23 @@ async function fetchApiKeys(
       params: { id: workspaceId },
       signal,
     })
-    return { workspaceKeys: data.keys, personalKeys: [], conflicts: [], availableScopes: [] }
+    return {
+      workspaceKeys: data.keys,
+      personalKeys: [],
+      availableScopes: [],
+      generalApiUsable: false,
+    }
   }
 
   const [workspaceData, personalData] = await Promise.all([
     requestJson(listWorkspaceApiKeysContract, { params: { id: workspaceId }, signal }),
     requestJson(listPersonalApiKeysContract, { signal }),
   ])
-  const workspaceKeys = workspaceData.keys
-  const personalKeys = personalData.keys
-  const workspaceKeyNames = new Set(workspaceKeys.map((key) => key.name))
-  const conflicts: string[] = []
-  for (const key of personalKeys) {
-    if (workspaceKeyNames.has(key.name)) conflicts.push(key.name)
-  }
-
   return {
-    workspaceKeys,
-    personalKeys,
-    conflicts,
+    workspaceKeys: workspaceData.keys,
+    personalKeys: personalData.keys,
     availableScopes: personalData.availableScopes,
+    generalApiUsable: personalData.generalApiUsable,
   }
 }
 

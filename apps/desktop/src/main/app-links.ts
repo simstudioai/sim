@@ -34,7 +34,7 @@ export async function openAppLinkWithConsent(
   try {
     const parent = BrowserWindow.fromWebContents(contents)
     const options = {
-      message: `Open ${appName}?`,
+      message: `Open ${appName}`,
       detail: 'This link opens another app on your computer.',
       buttons: ['Open', 'Cancel'],
       defaultId: 1,

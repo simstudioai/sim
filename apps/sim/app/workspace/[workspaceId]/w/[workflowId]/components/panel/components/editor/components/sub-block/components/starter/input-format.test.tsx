@@ -29,16 +29,20 @@ vi.mock('@sim/emcn', () => ({
   ...emcnMock,
   Badge: Passthrough,
   Button: Empty,
+  CollapsibleCardBody: Passthrough,
+  CollapsibleCardHeader: Passthrough,
+  CollapsibleCardRoot: Passthrough,
   Combobox: Empty,
   Expandable: Passthrough,
   ExpandableContent: Passthrough,
   Input: Empty,
   Label: Passthrough,
+  Spinner: Empty,
   Tooltip: { Root: Passthrough, Trigger: Passthrough, Content: Empty },
-  languages: {},
-  highlight: (code: string) => code,
+  focusRingOutsetClass: '',
   handleKeyboardActivation: () => {},
 }))
+vi.mock('@sim/emcn/prism', () => ({ languages: {}, highlight: (code: string) => code }))
 vi.mock('@sim/emcn/icons', () => emcnIconsMock)
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 vi.mock('@/lib/uploads/client/session-upload', () => ({
@@ -130,9 +134,8 @@ it('keeps JSON typed into a file field after the editor closed on a running uplo
   )
 
   expect(useSubBlockStore.getState().getValue('block-1', 'inputFormat')).toEqual(typed)
-  expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith(
-    'Uploaded files were not added to the block',
-    { description: 'Select them from your workspace files: slow.pdf' }
-  )
+  expect(emcnMockFns.mockToast.error).toHaveBeenCalledWith("Couldn't add files to block", {
+    description: 'Select them from your workspace files: slow.pdf',
+  })
   act(() => root.unmount())
 })

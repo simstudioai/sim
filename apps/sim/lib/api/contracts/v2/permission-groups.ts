@@ -20,6 +20,7 @@ import {
 import {
   releasedPermissionGroupReadShape,
   releasedPermissionGroupWriteShape,
+  removedPermissionGroupReadShape,
 } from '@/lib/permission-groups/fields'
 
 const v2PermissionGroupOrganizationParamsSchema = z.object({
@@ -29,7 +30,10 @@ const v2PermissionGroupParamsSchema = v2PermissionGroupOrganizationParamsSchema.
   groupId: nonEmptyIdSchema.describe('Permission group identifier.'),
 })
 
-export const v2PermissionGroupConfigSchema = z.object(releasedPermissionGroupReadShape)
+export const v2PermissionGroupConfigSchema = z.object({
+  ...releasedPermissionGroupReadShape,
+  ...removedPermissionGroupReadShape,
+})
 
 const v2PermissionGroupSchema = z
   .object({
@@ -71,7 +75,16 @@ const v2ListPermissionGroupsQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum permission groups to return per page.' }),
   })
   .strict()
-const configPatchSchema = z.object(releasedPermissionGroupWriteShape).strict()
+const configPatchSchema = z
+  .object({
+    ...releasedPermissionGroupWriteShape,
+    disableLogExport: z.boolean().optional().meta({
+      deprecated: true,
+      description:
+        'Deprecated and ignored: logs export was removed, so there is nothing to withhold.',
+    }),
+  })
+  .strict()
 
 export const v2CreatePermissionGroupBodySchema = createPermissionGroupBodySchema
   .safeExtend({

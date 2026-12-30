@@ -8,11 +8,18 @@ export interface SidebarState {
   renderedSidebarWidth: number
   /** Whether the sidebar is collapsed to icon-only mode */
   isCollapsed: boolean
+  /**
+   * Whether the sidebar is opened beside the page at a tablet width, where it otherwise docks
+   * off whatever the saved collapse. Lasts the session and never touches the saved preference.
+   */
+  tabletSidebarOpen: boolean
   _hasHydrated: boolean
   setWorkspaceDropdownOpen: (isOpen: boolean) => void
   setSidebarWidth: (width: number) => void
   /** Toggles sidebar between collapsed and expanded states */
   toggleCollapsed: () => void
+  /** Opens or closes the sidebar at a tablet width */
+  toggleTabletSidebar: () => void
   /**
    * Re-applies the `--sidebar-width` CSS variable from current state, clamped to
    * the viewport. Self-heals cases where the variable was left at its `0px`

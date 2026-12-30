@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react'
-import { chipHoverSurfaceClass, ChipTag, chipTagVariants, cn, OverflowText } from '@sim/emcn'
+import {
+  Badge,
+  badgeVariants,
+  chipHoverSurfaceClass,
+  cn,
+  focusRingClass,
+  focusRingOutsetClass,
+  OverflowText,
+} from '@sim/emcn'
 import { X } from '@sim/emcn/icons'
 
 interface ResourceMentionProps {
@@ -21,7 +29,7 @@ export function ResourceMention({
   ariaLabel,
   variant = 'mono',
 }: ResourceMentionProps) {
-  const classes = cn(chipTagVariants({ variant }), 'max-w-full align-middle')
+  const classes = cn(badgeVariants({ variant }), 'max-w-full align-middle')
   const content = (
     <>
       {icon}
@@ -30,7 +38,7 @@ export function ResourceMention({
   )
   if (onRemove) {
     return (
-      <ChipTag
+      <Badge
         variant={variant}
         className='max-w-full align-middle'
         rightIcon={X}
@@ -42,14 +50,14 @@ export function ResourceMention({
             type='button'
             onClick={onSelect}
             aria-label={ariaLabel}
-            className='inline-flex min-w-0 items-center gap-[3px]'
+            className={cn('inline-flex min-w-0 items-center gap-0.5', focusRingOutsetClass)}
           >
             {content}
           </button>
         ) : (
           content
         )}
-      </ChipTag>
+      </Badge>
     )
   }
   if (!onSelect) return <span className={classes}>{content}</span>
@@ -58,7 +66,12 @@ export function ResourceMention({
       type='button'
       onClick={onSelect}
       aria-label={ariaLabel}
-      className={cn(classes, 'cursor-pointer transition-colors', chipHoverSurfaceClass)}
+      className={cn(
+        classes,
+        'cursor-pointer transition-colors',
+        chipHoverSurfaceClass,
+        focusRingClass
+      )}
     >
       {content}
     </button>
