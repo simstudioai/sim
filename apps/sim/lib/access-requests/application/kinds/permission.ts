@@ -232,8 +232,10 @@ export const permissionKind: AccessRequestKindResolver = {
         if (preview.outcome === 'workspace_grant') {
           if (!row.workspaceId)
             throw new OrchestrationError('internal', 'The workspace grant names no workspace')
+          /** The request opened may be one this closes, so the grant comes from one it approves. */
+          const from = requests.find(({ id }) => id === row.id) ?? requests[0] ?? row
           const grant = await grantToWorkspace(
-            { ...application, row, reason: reasonOf(row) },
+            { ...application, row: from, reason: reasonOf(from) },
             { id: row.workspaceId, name: preview.impact.workspaceNames[0] ?? 'workspace' }
           )
           return { entry: entry(() => decisionFromPreview(preview, { grant })) }

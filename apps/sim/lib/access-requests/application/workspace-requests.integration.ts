@@ -646,6 +646,20 @@ describe('requests for a workspace', () => {
     }
   })
 
+  it('replaces an “every workspace” request once the workspace it was filed from is archived', async () => {
+    const forMe = { requestedFor: 'requester_everywhere' } as const
+    const request = await ask(memberId, SLACK, forMe)
+    const origin = eq(workspace.id, workspaceId)
+    await db.update(workspace).set({ archivedAt: new Date() }).where(origin)
+    try {
+      const again = await ask(memberId, SLACK, { ...forMe, in: otherWorkspaceId })
+      expect(again.id).not.toBe(request.id)
+      expect(await review(again.id, 'grant')).toMatchObject({ canApply: true })
+    } finally {
+      await db.update(workspace).set({ archivedAt: null }).where(origin)
+    }
+  })
+
   it('refuses an approval reviewed before someone else gained the workspace', async () => {
     const request = await ask(memberId, SCHEDULE)
     const theirs = and(eq(permissions.userId, outsiderId), eq(permissions.entityId, workspaceId))
@@ -864,8 +878,8 @@ describe('requests for a workspace', () => {
   })
 
   it('closes a joined request whose person lost the workspace, and approves the rest', async () => {
-    const gone = await ask(outsiderId, SCHEDULE)
-    const kept = await ask(peerId, SCHEDULE)
+    const gone = await ask(outsiderId, SCHEDULE, { reason: 'No longer needed' })
+    const kept = await ask(peerId, SCHEDULE, { reason: 'Nightly close' })
     const alsoKept = await ask(memberId, SCHEDULE)
     const lost = and(eq(permissions.userId, outsiderId), eq(permissions.entityId, workspaceId))
     const [permission] = await db.delete(permissions).where(lost).returning()
@@ -883,6 +897,7 @@ describe('requests for a workspace', () => {
           [alsoKept.id, 'fulfilled'],
         ].sort()
       )
+      expect(await workspaceGrants()).toMatchObject([{ reason: 'Nightly close' }])
     } finally {
       await db.insert(permissions).values(permission)
     }

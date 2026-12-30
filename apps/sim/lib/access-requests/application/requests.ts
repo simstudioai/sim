@@ -111,9 +111,30 @@ function ownRequestsIn(scope: AccessRequestScope, organizationId: string): SQL {
   return inArray(permissionAccessRequest.scopeKey, ownScopeKeys(scope, organizationId))
 }
 
+/** Whether the workspace a request was filed from is still the organization's and not archived. */
+async function isOriginActive(
+  executor: DbOrTx,
+  organizationId: string,
+  workspaceId: string
+): Promise<boolean> {
+  const [origin] = await executor
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(
+      and(
+        eq(workspace.id, workspaceId),
+        eq(workspace.organizationId, organizationId),
+        isNull(workspace.archivedAt)
+      )
+    )
+    .limit(1)
+  return Boolean(origin)
+}
+
 /**
- * Whether a person's open request for every workspace can still be decided: they are still in the
- * organization and in the workspace they filed it from, and the same group governs them there.
+ * Whether a person's open request for every workspace can still be decided: the workspace they
+ * filed it from is active, they are still in it and in the organization, and the same group
+ * governs them there.
  */
 async function isEverywhereRequestCurrent(
   executor: DbOrTx,
@@ -124,6 +145,7 @@ async function isEverywhereRequestCurrent(
   >
 ): Promise<boolean> {
   if (!pending.workspaceId) return false
+  if (!(await isOriginActive(executor, organizationId, pending.workspaceId))) return false
   const membership = await loadAccessRequestMembership(
     executor,
     pending.requesterId,
@@ -550,18 +572,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       pending.workspaceId &&
       pending.workspaceId !== requestWorkspaceId
     ) {
-      const [origin] = await executor
-        .select({ id: workspace.id })
-        .from(workspace)
-        .where(
-          and(
-            eq(workspace.id, pending.workspaceId),
-            eq(workspace.organizationId, organizationId),
-            isNull(workspace.archivedAt)
-          )
-        )
-        .limit(1)
-      const membership = origin
+      const membership = (await isOriginActive(executor, organizationId, pending.workspaceId))
         ? await loadAccessRequestMembership(
             executor,
             subjectUserId,
