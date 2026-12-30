@@ -43,7 +43,7 @@ import { executeTool } from '@/tools'
 import { getToolMetadata as getToolMetadataExport } from '@/tools/metadata'
 
 const getToolMetadata = vi.mocked(getToolMetadataExport)
-/** Randomized like the real cipher, and kept for the whole file: tools cache ciphertexts across calls. */
+/** Randomized like the real cipher, so only a reused ciphertext repeats. */
 const encryptedTokens = new Map<string, string>()
 let encryptions = 0
 encryptionMockFns.mockEncryptSecret.mockImplementation(async (plaintext: string) => {
@@ -453,9 +453,29 @@ describe('Workflow run connected-account secrets', () => {
     expect(registry.exportCheckpointProvenance().entries).toHaveLength(2)
   })
 
+  it("does not carry one run's token ciphertexts into another run", async () => {
+    const first = runContext()
+    const second = runContext()
+    const ciphertexts = async ({ ctx, registry }: ReturnType<typeof runContext>) => {
+      await executeTool(
+        'google_drive_get_file',
+        { credential: 'workspace-credential' },
+        {
+          executionContext: ctx,
+        }
+      )
+      return registry.exportCheckpointProvenance().entries.map((entry) => entry.encryptedValue)
+    }
+
+    const firstRun = await ciphertexts(first)
+    const secondRun = await ciphertexts(second)
+
+    expect(secondRun).toHaveLength(2)
+    expect(secondRun.some((value) => firstRun.includes(value))).toBe(false)
+  })
+
   it('still runs the tool but makes model calls refuse when a token cannot be tracked', async () => {
     const { ctx, registry } = runContext()
-    resolveToken.mockResolvedValue({ accessToken: 'untracked-token', credentialType: 'oauth' })
     encryptionMockFns.mockEncryptSecret.mockRejectedValueOnce(new Error('encryption unavailable'))
 
     const result = await executeTool(

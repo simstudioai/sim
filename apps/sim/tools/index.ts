@@ -8,7 +8,6 @@ import { describeError, getErrorMessage, toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isPlainRecord, isRecordLike, toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
-import { LRUCache } from 'lru-cache'
 import { getBYOKKey } from '@/lib/api-key/byok'
 import type { FunctionExecuteBody } from '@/lib/api/contracts'
 import type { InternalSandboxProfile } from '@/lib/auth/internal'
@@ -628,25 +627,33 @@ function enforceCopilotCredentialSelection(
 }
 
 /**
- * One ciphertext per account secret, keyed by its digest so no plaintext is held. Encryption is
- * randomized, and a registry keys entries by ciphertext: re-encrypting the same token on every
- * call would add an entry per call until a long run hit its provenance capacity.
+ * One ciphertext per account secret for the life of a run, keyed by the run's registry and the
+ * secret's digest so no plaintext is held. Encryption is randomized and a registry keys entries by
+ * ciphertext, so re-encrypting a token on every call would add an entry per call until a long run
+ * hit its provenance capacity. Held weakly, the ciphertexts go with the run.
  */
-const credentialSecretCiphertexts = new LRUCache<string, string>({ max: 1000 })
+const credentialSecretCiphertexts = new WeakMap<ResolvedSecretTraceRegistry, Map<string, string>>()
 
 /** Encrypts account secrets into a provenance envelope a registry can import. */
 async function credentialSecretProvenance(
-  tokens: readonly (string | undefined)[]
+  tokens: readonly (string | undefined)[],
+  runRegistry: ResolvedSecretTraceRegistry
 ): Promise<ResolvedSecretTraceProvenanceV1> {
   const { encryptSecret } = await import('@/lib/core/security/encryption')
+  let ciphertexts = credentialSecretCiphertexts.get(runRegistry)
+  if (!ciphertexts) {
+    ciphertexts = new Map()
+    credentialSecretCiphertexts.set(runRegistry, ciphertexts)
+  }
+  const runCiphertexts = ciphertexts
   const secrets = [...new Set(tokens.filter((token): token is string => Boolean(token)))]
   const entries = await Promise.all(
     secrets.map(async (token) => {
       const digest = sha256Hex(token)
-      let encryptedValue = credentialSecretCiphertexts.get(digest)
+      let encryptedValue = runCiphertexts.get(digest)
       if (!encryptedValue) {
         encryptedValue = (await encryptSecret(token)).encrypted
-        credentialSecretCiphertexts.set(digest, encryptedValue)
+        runCiphertexts.set(digest, encryptedValue)
       }
       return { encryptedValue }
     })
@@ -657,12 +664,14 @@ async function credentialSecretProvenance(
 /** Protects only the account secrets resolved for this Assistant call, including provider reflections. */
 async function registerAssistantCredentialSecrets(
   registry: ResolvedSecretTraceRegistry | undefined,
-  tokens: readonly (string | undefined)[]
+  tokens: readonly (string | undefined)[],
+  runRegistry: ResolvedSecretTraceRegistry | undefined
 ): Promise<void> {
   if (typeof window !== 'undefined' || !registry) {
     throw new Error('Assistant credential use requires a trusted secret projection registry')
   }
-  const imported = await registry.importProvenance(await credentialSecretProvenance(tokens), {
+  const provenance = await credentialSecretProvenance(tokens, runRegistry ?? registry)
+  const imported = await registry.importProvenance(provenance, {
     trusted: true,
     anonymous: true,
     origin: 'tools.assistantCredentials',
@@ -682,12 +691,14 @@ async function registerAssistantCredentialSecrets(
  */
 async function registerRunCredentialSecrets(
   registry: ResolvedSecretTraceRegistry | undefined,
-  tokens: readonly (string | undefined)[]
+  tokens: readonly (string | undefined)[],
+  runRegistry: ResolvedSecretTraceRegistry | undefined
 ): Promise<void> {
   if (!registry || registry.isPermanentlyIncomplete()) return
   let imported = false
   try {
-    imported = await registry.tryImportProvenance([await credentialSecretProvenance(tokens)], {
+    const provenance = await credentialSecretProvenance(tokens, runRegistry ?? registry)
+    imported = await registry.tryImportProvenance([provenance], {
       trusted: true,
       anonymous: true,
       origin: 'tools.runCredentials',
@@ -2020,6 +2031,14 @@ async function executeToolImplementation(
     executionContext?.resolvedSecretTraceRegistry ??
     suppliedOperationContext?.resolvedSecretTraceRegistry
   const effectiveSignal = signal ?? executionContext?.abortSignal
+  /**
+   * The run's own registry, which outlives the per-call fork a tool may execute against, so account
+   * secret ciphertexts are reused across the run's calls and released with it.
+   */
+  const runSecretRegistry =
+    executionContext?.resolvedSecretTraceRegistry ??
+    suppliedOperationContext?.resolvedSecretTraceRegistry ??
+    resolvedSecretTraceRegistry
   const operationContext = executionContext
     ? createInternalToolOperationContext(executionContext)
     : suppliedOperationContext
@@ -2308,7 +2327,11 @@ async function executeToolImplementation(
         assertedWorkspaceId: operationContext.workspaceId,
         expectedProviderId: tool.personalToken.provider,
       })
-      await registerAssistantCredentialSecrets(resolvedSecretTraceRegistry, [token.accessToken])
+      await registerAssistantCredentialSecrets(
+        resolvedSecretTraceRegistry,
+        [token.accessToken],
+        runSecretRegistry
+      )
       contextParams[tool.personalToken.tokenParam] = token.accessToken
       contextParams[tool.personalToken.hostParam] = token.instanceUrl
       contextParams.credential = undefined
@@ -2399,9 +2422,17 @@ async function executeToolImplementation(
 
           const credentialSecrets = [data.accessToken, data.idToken, data.applicationKey]
           if (operationContext?.requestMode === 'assistant') {
-            await registerAssistantCredentialSecrets(resolvedSecretTraceRegistry, credentialSecrets)
+            await registerAssistantCredentialSecrets(
+              resolvedSecretTraceRegistry,
+              credentialSecrets,
+              runSecretRegistry
+            )
           } else {
-            await registerRunCredentialSecrets(resolvedSecretTraceRegistry, credentialSecrets)
+            await registerRunCredentialSecrets(
+              resolvedSecretTraceRegistry,
+              credentialSecrets,
+              runSecretRegistry
+            )
           }
           authorizedServiceAccountCredential =
             data.credentialType === 'service_account' && credentialTool.oauth
