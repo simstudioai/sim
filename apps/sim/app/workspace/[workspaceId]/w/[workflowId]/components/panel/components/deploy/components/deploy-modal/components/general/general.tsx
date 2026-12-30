@@ -13,9 +13,7 @@ import {
   Label,
 } from '@sim/emcn'
 import { Eye } from '@sim/emcn/icons'
-import { createLogger } from '@sim/logger'
 import { LoadingStatus } from '@/components/ui'
-import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { WorkflowDeploymentVersionResponse } from '@/lib/workflows/persistence/utils'
 import {
   type ComparePair,
@@ -28,8 +26,6 @@ import { Preview, PreviewWorkflow } from '@/app/workspace/[workspaceId]/w/compon
 import { useDeploymentVersionState, useRevertToVersion } from '@/hooks/queries/workflows'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
-
-const logger = createLogger('GeneralDeploy')
 
 /** The comparison canvas is heavy and rarely opened, so it stays out of the editor's initial bundle. */
 const CompareVersionsModal = lazy(() =>
@@ -50,7 +46,6 @@ interface GeneralDeployProps {
   deployReadiness: DeployReadiness
   onPromoteToLive: (version: number) => Promise<void>
   onLoadDeploymentComplete: () => void
-  onLoadDeploymentError: (message: string | null) => void
 }
 
 type PreviewMode = 'active' | 'selected'
@@ -69,7 +64,6 @@ export function GeneralDeploy({
   deployReadiness,
   onPromoteToLive,
   onLoadDeploymentComplete,
-  onLoadDeploymentError,
 }: GeneralDeployProps) {
   const expandedPreviewDescriptionId = useId()
   const [comparePair, setComparePair] = useState<ComparePair | null>(null)
@@ -117,63 +111,36 @@ export function GeneralDeploy({
     setShowPromoteDialog(true)
   }
 
+  /**
+   * Each confirm returns its promise to `ChipConfirmModal`, which shows pending, closes on success
+   * and shows a failure inline.
+   */
   const confirmLoadDeployment = async () => {
     if (!versionToLoad) return
     const target = versionToLoad
+    const isTargetActive = () =>
+      workflowId === target.workflowId &&
+      useWorkflowRegistry.getState().activeWorkflowId === target.workflowId
     if (!(await deployReadiness.waitUntilReady())) {
-      if (
-        workflowId !== target.workflowId ||
-        useWorkflowRegistry.getState().activeWorkflowId !== target.workflowId
-      ) {
-        setShowLoadDialog(false)
-        setVersionToLoad(null)
-        return
-      }
-      onLoadDeploymentError(deployReadiness.tooltip)
+      if (isTargetActive()) throw new Error(deployReadiness.tooltip)
       return
     }
-    if (
-      workflowId !== target.workflowId ||
-      useWorkflowRegistry.getState().activeWorkflowId !== target.workflowId
-    ) {
-      setShowLoadDialog(false)
-      setVersionToLoad(null)
-      return
-    }
+    if (!isTargetActive()) return
 
-    setShowLoadDialog(false)
-    setVersionToLoad(null)
-    onLoadDeploymentError(null)
-
-    try {
-      await revertMutation.mutateAsync({ workflowId: target.workflowId, version: target.version })
-      onLoadDeploymentComplete()
-    } catch (error) {
-      if (useWorkflowRegistry.getState().activeWorkflowId !== target.workflowId) return
-      logger.error('Failed to load deployment:', error)
-      onLoadDeploymentError(getUserFacingErrorMessage(error, `Couldn't load v${target.version}`))
-    }
+    await revertMutation.mutateAsync({ workflowId: target.workflowId, version: target.version })
+    onLoadDeploymentComplete()
   }
 
   const confirmPromoteToLive = async () => {
-    if (!versionToPromote || isPromotingVersion) return
+    if (!versionToPromote) return
     const target = versionToPromote
-
-    setShowPromoteDialog(false)
-    setVersionToPromote(null)
-
     if (
       workflowId !== target.workflowId ||
       useWorkflowRegistry.getState().activeWorkflowId !== target.workflowId
     ) {
       return
     }
-
-    try {
-      await onPromoteToLive(target.version)
-    } catch (error) {
-      logger.error('Failed to promote version:', error)
-    }
+    await onPromoteToLive(target.version)
   }
 
   const workflowToShow =
@@ -288,8 +255,7 @@ export function GeneralDeploy({
         ]}
         confirm={{
           label: 'Load deployment',
-          onClick: () => void confirmLoadDeployment(),
-          pending: revertMutation.isPending,
+          onClick: confirmLoadDeployment,
         }}
       />
 
@@ -308,9 +274,8 @@ export function GeneralDeploy({
         ]}
         confirm={{
           label: 'Promote to live',
-          onClick: () => void confirmPromoteToLive(),
+          onClick: confirmPromoteToLive,
           variant: 'primary',
-          pending: isPromotingVersion,
         }}
       />
 

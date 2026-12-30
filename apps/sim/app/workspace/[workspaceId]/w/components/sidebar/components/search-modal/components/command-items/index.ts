@@ -1,9 +1,7 @@
 export {
   MemoizedActionItem,
   MemoizedCommandItem,
-  MemoizedFileItem,
   MemoizedIconItem,
-  MemoizedPageItem,
   MemoizedTaskItem,
   MemoizedWorkflowItem,
   MemoizedWorkspaceItem,

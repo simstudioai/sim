@@ -68,7 +68,6 @@ export function SortRuleRow({
   const renderHeader = () => (
     <CollapsibleCardHeader
       collapsed={rule.collapsed}
-      aria-label={`Sort ${index + 1}`}
       onToggle={() => onToggleCollapse(rule.id)}
       actions={
         rowEditing.hidden ? undefined : (

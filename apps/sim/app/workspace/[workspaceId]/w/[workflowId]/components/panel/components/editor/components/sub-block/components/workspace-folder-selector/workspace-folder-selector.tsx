@@ -79,7 +79,6 @@ export function WorkspaceFolderSelector({
       }}
       searchable
       searchPlaceholder='Search folders…'
-      emptyMessage='No matching folders'
       className='w-full'
     />
   )

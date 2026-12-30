@@ -20,18 +20,14 @@ import {
   useWorkflowScope,
 } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
 import {
+  BlocksGroup,
+  CANVAS_GROUP_HEADING_CLASSNAME,
   CommandFadedList,
   CommandSearch,
+  ToolsGroup,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/connection-block-selector/command-chrome'
 import { MemoizedCommandItem } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/command-items'
-import {
-  BlocksGroup,
-  ToolsGroup,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/components/search-groups'
-import {
-  CANVAS_GROUP_HEADING_CLASSNAME,
-  filterAndCap,
-} from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
+import { filterAndCap } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/search-modal/utils'
 import { usePostHog } from '@/hooks/use-posthog'
 import { useSearchModalStore } from '@/stores/modals/search/store'
 import type {

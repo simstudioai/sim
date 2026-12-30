@@ -210,7 +210,7 @@ interface CollapsedWorkflowFlyoutItemProps {
   onRename?: () => void
   /** Whether the viewer's role can rename; without it Rename is left out. */
   canRename?: boolean
-  /** Why Rename is disabled while the connection is down. */
+  /** Why Rename is disabled: the workflow or a folder above it is locked. */
   renameDisabledReason?: string
 }
 
@@ -487,7 +487,7 @@ interface CollapsedFolderItemsProps {
   onWorkflowOpenInNewTab?: (workflow: WorkflowMetadata) => void
   onWorkflowRename?: (workflow: WorkflowMetadata) => void
   canRenameWorkflow?: boolean
-  /** Why a workflow's Rename is disabled: the connection is down, or the workflow is locked. */
+  /** Why a workflow's Rename is disabled: the workflow or a folder above it is locked. */
   getRenameWorkflowDisabledReason?: (workflow: WorkflowMetadata) => string | undefined
 }
 

@@ -35,7 +35,6 @@ interface FilterRuleRowProps {
   logicalOptions: ComboboxOption[]
   isReadOnly: boolean
   rowEditing: CardRowEditing
-  disabled: boolean
   onAdd: () => void
   onRemove: (id: string) => void
   onUpdate: (id: string, field: keyof FilterRule, value: string) => void
@@ -108,7 +107,6 @@ export function FilterRuleRow({
   const renderHeader = () => (
     <CollapsibleCardHeader
       collapsed={rule.collapsed}
-      aria-label={`Condition ${index + 1}`}
       onToggle={() => onToggleCollapse(rule.id)}
       actions={
         rowEditing.hidden ? undefined : (

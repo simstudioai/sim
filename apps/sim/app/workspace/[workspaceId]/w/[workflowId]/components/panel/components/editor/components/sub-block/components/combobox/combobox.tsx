@@ -111,7 +111,7 @@ export const ComboBox = memo(function ComboBox({
   isPreview = false,
   previewValue,
   disabled,
-  placeholder = 'Type or select an option…',
+  placeholder = 'Type or select option',
   config,
   selectorKey,
   selectorExcludeSelf,
