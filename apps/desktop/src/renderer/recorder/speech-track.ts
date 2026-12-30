@@ -319,7 +319,6 @@ export class SpeechTrack {
     if (this.over || !this.stuck) return
     this.stuck = false
     this.unreadySinceMs = null
-    this.failures = 0
     this.report()
     if (!this.listener) void this.reconnect()
   }

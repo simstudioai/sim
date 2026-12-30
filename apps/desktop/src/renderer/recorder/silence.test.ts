@@ -69,8 +69,10 @@ it('leaves a track that is not live as it says', () => {
 })
 
 it('counts zeros from the first chunk a microphone hears, not from when anything was heard', () => {
+  hear({ me: 5_000, others: 5_000 }, SECOND)
   watch.report({ type: 'track', track: 'me', status: 'starting' })
-  nowMs += 5 * MINUTE
+  // Neither track hears anything for a while, though not long enough to count as a quiet meeting.
+  nowMs += 90 * SECOND
   watch.report({ type: 'track', track: 'me', status: 'live' })
   hear({ me: 0 }, CHUNK_MS)
   expect(statuses('me')).toEqual(['live', 'starting', 'live'])
