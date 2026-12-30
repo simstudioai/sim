@@ -47,7 +47,6 @@ const THIRD_PARTY: Record<string, string> = {
 const SECTION_SOURCES = [
   'apps/sim/components/settings/navigation.ts',
   'apps/sim/app/workspace/[workspaceId]/settings/navigation.ts',
-  'apps/sim/app/o/[organizationId]/settings/navigation.ts',
 ]
 
 /** The sources whose labels a settings path can name. */

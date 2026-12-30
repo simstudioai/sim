@@ -645,3 +645,107 @@ describe('hand-rolled-state', () => {
     ).toEqual([])
   })
 })
+
+describe('plain toast({ message }) calls', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('holds the message to the toast title rules, by its variant', () => {
+    const source = [
+      "toast({ message: 'Failed to save', variant: 'error' })",
+      "toast({ message: 'Key created.' })",
+      "toast({ message: 'Saved!', variant: 'success' })",
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'ui-copy')).toEqual([1, 2, 3])
+    expect(
+      hits(COMPONENT, "toast({ message: \"Couldn't save key\", variant: 'error' })", 'ui-copy')
+    ).toEqual([])
+  })
+
+  it('reads its shape and a hand-rolled error description', () => {
+    const shapes = [
+      "toast({ message: 'Sharing is now on', variant: 'success' })",
+      'toast({ message: `${moved} of ${total} files moved` })',
+      'toast({ message: `${moved} of ${total} files moved`, variant: "warning" })',
+    ].join('\n')
+    expect(lines(COMPONENT, shapes, 'toast-shape')).toEqual([1, 2])
+    const helper =
+      "toast({ message: \"Couldn't save\", variant: 'error', description: getUserFacingErrorMessage(error, '') })"
+    expect(lines(COMPONENT, helper, 'toast-error-helper')).toEqual([1])
+  })
+})
+
+describe('ui-copy failure articles', () => {
+  it("flags Couldn't <verb> the/a/an/that/this/your anywhere in apps/sim outside public pages", () => {
+    const source = [
+      'toastError("Couldn\'t load the changelog", error)',
+      'const a = <QueryLoadError fallback="Couldn\'t open a terminal" />',
+      "const b = getUserFacingErrorMessage(error, `Couldn't verify the ${label} connection`)",
+      "const c = <p>Couldn't load your workspaces</p>",
+      'throw new Error("Couldn\'t show that password")',
+      'const d = "Couldn\'t load this run"',
+    ].join('\n')
+    expect(
+      lines('apps/sim/app/workspace/[workspaceId]/files/files.tsx', source, 'ui-copy')
+    ).toEqual([1, 2, 3, 4, 5, 6])
+    expect(
+      lines(
+        'apps/sim/lib/knowledge/service.ts',
+        'const m = "Couldn\'t confirm the state"',
+        'ui-copy'
+      )
+    ).toEqual([1])
+  })
+
+  it('leaves the bare noun, public pages and tests alone', () => {
+    const copy = 'const a = "Couldn\'t load the changelog. Try again."'
+    expect(
+      hits(
+        'apps/sim/app/workspace/[workspaceId]/files/files.tsx',
+        'toastError("Couldn\'t load changelog", error)',
+        'ui-copy'
+      )
+    ).toEqual([])
+    expect(hits('apps/sim/app/unsubscribe/unsubscribe.tsx', copy, 'ui-copy')).toEqual([])
+    expect(hits('apps/sim/app/workspace/files.test.tsx', copy, 'ui-copy')).toEqual([])
+  })
+})
+
+describe('ui-copy gate', () => {
+  it('opens on any case of the wording it flags case-insensitively', () => {
+    const source = 'const a = <p>Saved SUCCESSFULLY</p>'
+    expect(
+      lines('apps/sim/app/workspace/[workspaceId]/files/files.tsx', source, 'ui-copy')
+    ).toEqual([1])
+  })
+})
+
+describe('hand-rolled-state loading and destructured reads', () => {
+  const COMPONENT = 'apps/sim/app/workspace/[workspaceId]/files/files.tsx'
+
+  it('flags a Spinner with an sr-only label as a status, and a load error from destructured fields', () => {
+    const source = [
+      "const a = <span role='status'><Spinner /><span className='sr-only'>Loading</span></span>",
+      "const b = <p role='status' className='mt-2'>",
+      '  <Spinner />',
+      "  <span className='sr-only'>Loading run…</span>",
+      '</p>',
+      'const { error, refetch, isFetching } = useThing(id)',
+      'const c = <ResourceLoadError message={m} isRetrying={isFetching} onRetry={() => refetch()} />',
+    ].join('\n')
+    expect(lines(COMPONENT, source, 'hand-rolled-state')).toEqual([1, 2, 7])
+  })
+
+  it('leaves a status with visible text, LoadingStatus itself and fields of two queries alone', () => {
+    const source = [
+      "const a = <span role='status'><Spinner />Saving</span>",
+      "const b = <span role='status'><Spinner /><span className='sr-only'>Loading</span><X /></span>",
+      'const { refetch } = useOne(id)',
+      'const { isFetching } = useTwo(id)',
+      'const c = <ResourceLoadError message={m} isRetrying={isFetching} onRetry={refetch} />',
+    ].join('\n')
+    expect(hits(COMPONENT, source, 'hand-rolled-state')).toEqual([])
+    const own =
+      "export const L = () => <span role='status'><Spinner /><span className='sr-only'>x</span></span>"
+    expect(hits('apps/sim/components/ui/loading-status.tsx', own, 'hand-rolled-state')).toEqual([])
+  })
+})

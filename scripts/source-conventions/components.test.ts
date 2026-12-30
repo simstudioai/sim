@@ -637,3 +637,47 @@ describe('offline-pause', () => {
     }
   })
 })
+
+describe('gates open on every form their finder reads', () => {
+  it('reads a conditional icon size on its own', () => {
+    const source = "const e = <Button size={md ? 'icon' : 'icon-sm'}><X /></Button>"
+    expect(lines('apps/sim/components/ui/toolbar.tsx', source, 'icon-only-label')).toEqual([1])
+  })
+
+  it('reads an aliased Chip or Button with no other trigger in the file', () => {
+    const chip =
+      "import { ChipLink as Link } from '@sim/emcn'\nconst a = <Link href='/x' className='mt-2'>Open</Link>"
+    expect(hits('apps/sim/components/ui/actions.tsx', chip, 'chip-chrome')).toEqual(['<Link> mt-2'])
+    const button =
+      "import { Button as Action } from '@sim/emcn'\nconst a = <Action variant='ghost'>Jump to error</Action>"
+    expect(
+      lines('apps/sim/app/workspace/[workspaceId]/logs/x.tsx', button, 'labelled-button')
+    ).toEqual([2])
+  })
+})
+
+describe('action-icon retry chips', () => {
+  const COMPONENT = 'apps/sim/components/ui/notice.tsx'
+  const IMPORT = "import { Button, Chip, ChipLink } from '@sim/emcn'\n"
+
+  it('flags a Try again or Retry control with no icon, literal or in a branch', () => {
+    const source = [
+      'const a = <Chip onClick={retry}>Try again</Chip>',
+      "const b = <Chip onClick={retry}>{retrying ? 'Retrying…' : 'Try again'}</Chip>",
+      "const c = <ChipLink href='/x'>Retry</ChipLink>",
+      "const d = <Button variant='ghost' onClick={retry}>Retry</Button>",
+    ].join('\n')
+    expect(lines(COMPONENT, IMPORT + source, 'action-icon')).toEqual([2, 3, 4, 5])
+  })
+
+  it('leaves a marked, spread or non-emcn retry and other labels alone', () => {
+    const source = [
+      'const a = <Chip leftIcon={RefreshCw} onClick={retry}>Try again</Chip>',
+      'const b = <Chip {...retryProps}>Try again</Chip>',
+      'const c = <AuthButton onClick={retry}>Try again</AuthButton>',
+      'const d = <Chip onClick={go}>Refresh list</Chip>',
+      "const e = <Chip leftIcon={kind === 'retry' ? RefreshCw : undefined}>Try again</Chip>",
+    ].join('\n')
+    expect(hits(COMPONENT, IMPORT + source, 'action-icon')).toEqual([])
+  })
+})
