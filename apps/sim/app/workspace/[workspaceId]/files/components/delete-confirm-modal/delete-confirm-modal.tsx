@@ -25,7 +25,7 @@ export const DeleteConfirmModal = memo(function DeleteConfirmModal({
   const hasFolders = folderCount > 0
   const nouns = folderCount === 0 ? 'files' : fileCount === 0 ? 'folders' : 'items'
   const title = deleteTitle(totalCount, fileName ?? (hasFolders ? 'folder' : 'file'), nouns)
-  const restore = `Restore ${totalCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
+  const restore = `You can restore ${totalCount === 1 ? 'it' : 'them'} from Recently deleted in Settings`
   const text = hasFolders
     ? `Everything inside ${totalCount === 1 ? 'it' : folderCount === 1 ? 'the selected folder' : 'the selected folders'} is deleted too. ${restore}`
     : restore

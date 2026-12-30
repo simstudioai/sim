@@ -38,7 +38,7 @@ export const DeleteKnowledgeBaseModal = memo(function DeleteKnowledgeBaseModal({
       open={isOpen}
       onOpenChange={onClose}
       title={`Delete ${knowledgeBaseName ?? 'knowledge base'}`}
-      text='Its documents are deleted too. Restore it from Recently deleted in Settings'
+      text='Its documents are deleted too. You can restore it from Recently deleted in Settings'
       confirm={{
         label: 'Delete',
         onClick: onConfirm,

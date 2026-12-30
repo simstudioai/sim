@@ -577,7 +577,6 @@ try {
     // No Salesforce OAuth client is configured here, so the account can't be reconnected and
     // Reconnect stays hidden rather than disabled.
     await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Disconnect', exact: true })).toBeVisible()
     await capture('integration-account-actions')
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
     await expect(page.getByRole('dialog', { name: /^Disconnect / })).toBeVisible()
