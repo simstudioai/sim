@@ -323,7 +323,7 @@ export default function ResumeExecutionPage({
           if (value === 'true') return { value: true }
           if (value === 'false') return { value: false }
           if (!value) return { value: null }
-          return { value: null, error: 'Select true or false.' }
+          return { value: null, error: 'Select yes or no.' }
         }
         case 'array':
         case 'object':
@@ -373,11 +373,11 @@ export default function ResumeExecutionPage({
             <ChipDropdown
               value={selectValue}
               onChange={(val) => handleFormFieldChange(field.name, val)}
-              placeholder={field.required ? 'Select true or false' : 'Select…'}
+              placeholder={field.required ? 'Select yes or no' : 'Select…'}
               options={[
                 ...(field.required ? [] : [{ label: 'Not set', value: '__unset__' }]),
-                { label: 'True', value: 'true' },
-                { label: 'False', value: 'false' },
+                { label: 'Yes', value: 'true' },
+                { label: 'No', value: 'false' },
               ]}
               matchTriggerWidth={false}
             />
@@ -442,7 +442,7 @@ export default function ResumeExecutionPage({
           : ''
       switch (field.type) {
         case 'boolean': {
-          const displayValue = rawValue === true ? 'True' : rawValue === false ? 'False' : 'Not set'
+          const displayValue = rawValue === true ? 'Yes' : rawValue === false ? 'No' : 'Not set'
           return <ChipInput value={displayValue} disabled />
         }
         case 'number':

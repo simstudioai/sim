@@ -66,7 +66,7 @@ function formatTransportLabel(transport: string): string {
         ? word.toUpperCase()
         : word.charAt(0).toUpperCase() + word.slice(1)
     )
-    .join('-')
+    .join(' ')
 }
 
 interface ServerRowProps {

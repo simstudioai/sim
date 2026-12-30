@@ -11,7 +11,7 @@ export default function PersonError({ error, reset }: ErrorBoundaryProps) {
 
   return (
     <ErrorState error={error} reset={reset} title="Couldn't load person" loggerName='PersonError'>
-      <ChipLink href={organizationRoutes(organizationId).people} leftIcon={ArrowLeft}>
+      <ChipLink href={organizationRoutes(organizationId).people} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>

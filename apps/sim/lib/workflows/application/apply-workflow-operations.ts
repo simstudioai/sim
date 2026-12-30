@@ -11,7 +11,6 @@ import { hasWorkspaceSandboxAccess } from '@/lib/billing/core/subscription'
 import { ForbiddenOperationError, principalAuditSource } from '@/lib/core/application'
 import { getBlockVisibility } from '@/lib/core/config/block-visibility'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { countLabel } from '@/lib/core/utils/count-label'
 import { MAX_PLAN_REQUIRED } from '@/lib/execution/remote-sandbox/entitlement'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import { principalHoldsGrants } from '@/lib/permission-groups/governed-subject'
@@ -480,7 +479,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
           resourceType: AuditResourceType.WORKFLOW,
           resourceId: context.workflowId,
           resourceName: result.workflowName,
-          description: `Applied ${countLabel(result.operationCount, 'edit operation')} to workflow "${result.workflowName}"`,
+          description: `Edited workflow "${result.workflowName}"`,
           metadata: {
             op: 'apply_operations',
             operationCount: result.operationCount,

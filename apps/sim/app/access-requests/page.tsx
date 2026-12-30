@@ -49,7 +49,7 @@ export default async function AccessRequestsPage({ searchParams }: AccessRequest
     return (
       <AuthShell>
         <AuthStatusContent
-          title='Choose an organization'
+          title='Access requests'
           description='Open Settings → Requests in an organization or workspace.'
         >
           <AuthLinkButton variant='primary' href={APP_ENTRY_PATH}>

@@ -200,7 +200,7 @@ export function People({ organizationId }: PeopleProps) {
           people &&
           !searchesServer && (
             // On a narrow bar the aside takes its own row, outset for a chip's inset: undo that.
-            <span className='flex items-center gap-1 @max-4xl/options:ml-2'>
+            <span className='flex items-center gap-1 @max-4xl/toolbar:ml-2'>
               <span role='status' className='text-sm whitespace-nowrap text-[var(--text-muted)]'>
                 {matches.length > 1 ? (
                   `${matchAt + 1} of ${countLabel(matches.length, 'person', 'people')}`

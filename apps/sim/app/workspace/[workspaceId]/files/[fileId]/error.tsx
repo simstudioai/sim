@@ -10,7 +10,7 @@ export default function FileError({ error, reset }: ErrorBoundaryProps) {
 
   return (
     <ErrorState error={error} reset={reset} title="Couldn't load file" loggerName='FileError'>
-      <ChipLink href={`/workspace/${workspaceId}/files`} leftIcon={ArrowLeft}>
+      <ChipLink href={`/workspace/${workspaceId}/files`} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>

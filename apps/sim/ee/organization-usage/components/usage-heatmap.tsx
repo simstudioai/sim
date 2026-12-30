@@ -163,7 +163,7 @@ export function UsageHeatmap({ days }: UsageHeatmapProps) {
         <span aria-live='polite'>
           {selectedDay
             ? formatDayUsage(selectedDay)
-            : `${formatApportionedCreditCost(total, hasCost)} in the last 365 days`}
+            : `${formatApportionedCreditCost(total, hasCost)} in the past 365 days`}
         </span>
         <div
           className='flex items-center gap-1'

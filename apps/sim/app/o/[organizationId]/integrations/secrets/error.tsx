@@ -11,7 +11,11 @@ export default function SecretsError({ error, reset }: ErrorBoundaryProps) {
 
   return (
     <ErrorState error={error} reset={reset} title="Couldn't load secrets" loggerName='SecretsError'>
-      <ChipLink href={organizationRoutes(organizationId).integrations} leftIcon={ArrowLeft}>
+      <ChipLink
+        href={organizationRoutes(organizationId).integrations}
+        leftIcon={ArrowLeft}
+        size='md'
+      >
         Back
       </ChipLink>
     </ErrorState>

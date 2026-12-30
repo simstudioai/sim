@@ -16,9 +16,7 @@ export function getServerToolsLabel(
   }
 
   if (connectionStatus === 'disconnected') {
-    return (
-      lastError?.trim() || (authType === 'oauth' ? 'OAuth authorization required' : 'Not connected')
-    )
+    return lastError?.trim() || (authType === 'oauth' ? 'Sign-in required' : 'Not connected')
   }
 
   const count = tools.length

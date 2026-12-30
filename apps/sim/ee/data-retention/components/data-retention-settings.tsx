@@ -855,7 +855,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
   function orgRowSummary(): string {
     return [
       `Logs ${dayValueLabel(logDays)}`,
-      `Soft-deletes ${dayValueLabel(softDeleteDays)}`,
+      `Deleted items ${dayValueLabel(softDeleteDays)}`,
       `Tasks ${dayValueLabel(taskCleanupDays)}`,
       defaultPii && anyStageHasContent(defaultPii.stages)
         ? `PII: ${stageSummary(defaultPii.stages)}`
@@ -868,7 +868,7 @@ function DataRetentionForm({ initialData: data, orgId, workspaces }: DataRetenti
     const pii = piiOverrides.find((p) => p.workspaceId === workspaceId)
     return [
       `Logs ${retentionLabel(ov?.logRetentionHours)}`,
-      `Soft-deletes ${retentionLabel(ov?.softDeleteRetentionHours)}`,
+      `Deleted items ${retentionLabel(ov?.softDeleteRetentionHours)}`,
       `Tasks ${retentionLabel(ov?.taskCleanupHours)}`,
       pii ? `PII: ${stageSummary(pii.stages)}` : 'PII inherited',
     ].join(' · ')

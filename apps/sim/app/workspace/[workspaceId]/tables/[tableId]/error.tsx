@@ -10,7 +10,7 @@ export default function TableError({ error, reset }: ErrorBoundaryProps) {
 
   return (
     <ErrorState error={error} reset={reset} title="Couldn't load table" loggerName='TableError'>
-      <ChipLink href={`/workspace/${workspaceId}/tables`} leftIcon={ArrowLeft}>
+      <ChipLink href={`/workspace/${workspaceId}/tables`} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>

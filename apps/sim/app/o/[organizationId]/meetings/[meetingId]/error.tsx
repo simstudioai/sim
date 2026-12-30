@@ -11,7 +11,7 @@ export default function MeetingError({ error, reset }: ErrorBoundaryProps) {
 
   return (
     <ErrorState error={error} reset={reset} title="Couldn't load meeting" loggerName='MeetingError'>
-      <ChipLink href={organizationRoutes(organizationId).meetings} leftIcon={ArrowLeft}>
+      <ChipLink href={organizationRoutes(organizationId).meetings} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>

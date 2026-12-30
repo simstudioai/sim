@@ -76,11 +76,11 @@ export function dashboardZoomRange(
 }
 
 export const DASHBOARD_RANGE_LABELS: Record<DashboardRange, string> = {
-  '1h': 'Last hour',
-  '24h': 'Last 24 hours',
-  '7d': 'Last 7 days',
-  '30d': 'Last 30 days',
-  '90d': 'Last 90 days',
+  '1h': 'Past hour',
+  '24h': 'Past 24 hours',
+  '7d': 'Past 7 days',
+  '30d': 'Past 30 days',
+  '90d': 'Past 90 days',
 }
 
 /** Compact dates for a range; times appear only when it starts and ends on the same day. */

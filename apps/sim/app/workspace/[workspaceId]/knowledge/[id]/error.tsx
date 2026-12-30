@@ -15,7 +15,7 @@ export default function KnowledgeBaseError({ error, reset }: ErrorBoundaryProps)
       title="Couldn't load knowledge base"
       loggerName='KnowledgeBaseError'
     >
-      <ChipLink href={`/workspace/${workspaceId}/knowledge`} leftIcon={ArrowLeft}>
+      <ChipLink href={`/workspace/${workspaceId}/knowledge`} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>

@@ -110,7 +110,7 @@ export function KeysList<T extends KeyListItem>({
           if (!open) setRevoking(null)
         }}
         title={`Revoke ${revoking?.name ?? noun}`}
-        text={`It stops working. ${revokeConsequence} This cannot be undone`}
+        text={`${revokeConsequence} This cannot be undone`}
         confirm={{
           label: 'Revoke',
           onClick: () => (revoking ? onRevoke(revoking) : undefined),

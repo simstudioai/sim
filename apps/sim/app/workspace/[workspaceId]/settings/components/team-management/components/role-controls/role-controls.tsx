@@ -371,7 +371,7 @@ export function useWorkspaceInvitationActions(organizationId: string | null) {
     revoke: ({ invitationId, workspaceId }) =>
       withdrawInvitation.mutateAsync({ invitationId, workspaceId, organizationId }),
     consequence: organizationId
-      ? 'Accepting it no longer adds them to this workspace'
+      ? "They can't use this invite to join this workspace"
       : REVOKED_INVITATION_CONSEQUENCE,
   })
   return {

@@ -447,7 +447,7 @@ function ServerDetailView({
         {activeServerTab === 'details' && (
           <>
             <SettingsSection label='Server'>
-              <SettingsField label='Transport'>Streamable-HTTP</SettingsField>
+              <SettingsField label='Transport'>Streamable HTTP</SettingsField>
               <SettingsField label='Access'>{server.isPublic ? 'Public' : 'Private'}</SettingsField>
 
               {server.description?.trim() && (

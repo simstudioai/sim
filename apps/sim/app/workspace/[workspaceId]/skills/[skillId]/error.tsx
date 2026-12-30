@@ -10,7 +10,7 @@ export default function SkillError({ error, reset }: ErrorBoundaryProps) {
 
   return (
     <ErrorState error={error} reset={reset} title="Couldn't load skill" loggerName='SkillError'>
-      <ChipLink href={`/workspace/${workspaceId}/skills`} leftIcon={ArrowLeft}>
+      <ChipLink href={`/workspace/${workspaceId}/skills`} leftIcon={ArrowLeft} size='md'>
         Back
       </ChipLink>
     </ErrorState>
