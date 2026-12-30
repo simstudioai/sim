@@ -16,18 +16,12 @@ const logger = createLogger('ChatStore')
  */
 const MAX_MESSAGES = 50
 
-/**
- * Floating chat dimensions
- */
-const DEFAULT_WIDTH = 305
-const DEFAULT_HEIGHT = 286
-
 function createInitialState() {
   return {
     isChatOpen: false,
     chatPosition: null,
-    chatWidth: DEFAULT_WIDTH,
-    chatHeight: DEFAULT_HEIGHT,
+    chatWidth: MIN_CHAT_WIDTH,
+    chatHeight: MIN_CHAT_HEIGHT,
     messages: [],
     selectedWorkflowOutputs: {},
     conversationIds: {},
@@ -238,20 +232,23 @@ export const useChatStore = create<ChatState>()(
       }),
       {
         name: 'chat-store',
-        version: 1,
+        version: 2,
         /**
          * v0 stored messages newest-first; v1 stores them in insertion
-         * (chronological) order, which consumers render without sorting.
+         * (chronological) order, which consumers render without sorting. v2 raised the minimum
+         * width, so a narrower stored width grows to it.
          */
         migrate: (persistedState, version) => {
+          let state = persistedState
           if ((version ?? 0) < 1) {
-            const state = persistedState as { messages?: ChatMessage[] } | null
-            return {
-              ...state,
-              messages: [...(state?.messages ?? [])].reverse(),
-            }
+            const v0 = state as { messages?: ChatMessage[] } | null
+            state = { ...v0, messages: [...(v0?.messages ?? [])].reverse() }
           }
-          return persistedState
+          if ((version ?? 0) < 2) {
+            const v1 = state as { chatWidth?: number } | null
+            state = { ...v1, chatWidth: Math.max(MIN_CHAT_WIDTH, v1?.chatWidth ?? MIN_CHAT_WIDTH) }
+          }
+          return state
         },
         /**
          * Persist only the durable chat state — message history (with transient

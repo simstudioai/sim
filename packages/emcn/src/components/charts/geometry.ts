@@ -40,8 +40,8 @@ export function resolveChartPadding(yAxisLabels: readonly string[]): ChartPaddin
   }
 }
 
-/** Round a nonnegative bar scale to readable intervals, leaving headroom above its peak. */
-export function resolveBarTickValues(peak: number): number[] {
+/** Round a nonnegative scale (bar or line) to readable intervals, leaving headroom above its peak. */
+export function resolveScaleTicks(peak: number): number[] {
   if (!Number.isFinite(peak) || peak <= 0) return [0, 1, 2, 3, 4]
   const ceiling = peak * 1.08
   const roughStep = ceiling / 4

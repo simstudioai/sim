@@ -14,6 +14,7 @@ import {
   chartPlotBand,
   formatTimeTick,
   resolveChartPadding,
+  resolveScaleTicks,
   resolveSpanMs,
   resolveTimeTickIndices,
 } from './geometry'
@@ -112,11 +113,12 @@ function LineChartComponent({
     const flatValues = allSeries.flatMap((s) => s.data.map((d) => d.value))
     const rawMax = Math.max(...flatValues, 1)
     const rawMin = Math.min(...flatValues, 0)
-    const paddedMax = rawMax === 0 ? 1 : rawMax * 1.1
-    const paddedMin = Math.min(0, rawMin)
+    const paddedMax = rawMax * 1.1
     const unitSuffixPre = (unit || '').trim().toLowerCase()
-    let maxVal = Math.ceil(paddedMax)
-    let minVal = Math.floor(paddedMin)
+    // A scale from zero tops out on a round tick, the same scale a bar chart draws.
+    const ticks = rawMin === 0 ? resolveScaleTicks(Math.max(...flatValues, 0)) : null
+    let maxVal = ticks ? ticks[ticks.length - 1] : Math.ceil(paddedMax)
+    let minVal = Math.floor(rawMin)
     if (unitSuffixPre === 'ms' || unitSuffixPre === 'latency') {
       minVal = 0
       if (paddedMax < 10) {
