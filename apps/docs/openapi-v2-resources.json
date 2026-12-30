@@ -38012,7 +38012,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Someone else’s open request for the workspace, which requesting joins; null when none exists."
+                  "description": "Someone else’s open request for the workspace, which requesting joins; null when none exists or the person cannot request it."
                 }
               },
               "required": ["requestedFor", "state", "reason", "pendingRequestId", "openEntry"],

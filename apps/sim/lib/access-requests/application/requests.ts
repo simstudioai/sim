@@ -391,9 +391,12 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
       )
     }
     const page = entries.slice(offset, offset + (input.limit ?? 50))
+    /** Who asked, and when, is only for someone who could join them. */
     const joinable = new Map(
-      page.flatMap(({ target, choices }) => {
-        const choice = choices.find(({ requestedFor }) => requestedFor === 'workspace')
+      (enabled ? page : []).flatMap(({ target, choices }) => {
+        const choice = choices.find(
+          ({ requestedFor, state }) => requestedFor === 'workspace' && state === 'requestable'
+        )
         return choice ? [[getAccessRequestTargetKey(target), { target, choice }] as const] : []
       })
     )

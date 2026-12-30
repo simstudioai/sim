@@ -677,7 +677,7 @@ function GrantForm({
                   const parent = item.includedForKey && describe(item.includedForKey).label
                   const note = parent ? null : itemNote(item.key)
                   const actions = [
-                    ...(grant
+                    ...(grant && !(forWorkspaces && grant.workspaceIds.length === 0)
                       ? [
                           {
                             label: 'Who has this',

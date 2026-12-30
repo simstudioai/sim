@@ -359,7 +359,7 @@ export const accessRequestDiscoveryEntrySchema = z.object({
           })
           .nullable()
           .describe(
-            'Someone else’s open request for the workspace, which requesting joins; null when none exists.'
+            'Someone else’s open request for the workspace, which requesting joins; null when none exists or the person cannot request it.'
           ),
       })
     )

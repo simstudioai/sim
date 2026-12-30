@@ -323,6 +323,10 @@ describe('requests for a workspace', () => {
         openEntry: { requestedBy: 'Antti' },
       },
     ])
+    /** Who asked is only for someone who could join them. */
+    expect((await choicesFor(viewerId, SCHEDULE)).choices).toMatchObject([
+      { requestedFor: 'workspace', state: 'unavailable', openEntry: null },
+    ])
     const second = await ask(peerId, SCHEDULE)
     expect(second.id).not.toBe(first.id)
 
