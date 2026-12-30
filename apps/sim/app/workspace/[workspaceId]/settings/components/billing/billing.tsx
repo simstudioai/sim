@@ -621,7 +621,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           )}
 
           {isTrialing && !isOrganizationScope && canManageBilling && !isCancelledAtPeriodEnd && (
-            <SettingsRow label='End trial' description='End the trial and start paying today'>
+            <SettingsRow label='End trial' description='Your card is charged today'>
               <Chip
                 variant='border-shadow'
                 disabled={endProTrial.isPending}
@@ -748,7 +748,7 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
         open={confirmingPaidPlan}
         onOpenChange={setConfirmingPaidPlan}
         title='Start paid plan'
-        text='Your free trial ends now and your card is charged for the plan today'
+        text='The trial ends now and your card is charged today'
         confirm={{
           label: 'Start paid plan',
           variant: 'primary',

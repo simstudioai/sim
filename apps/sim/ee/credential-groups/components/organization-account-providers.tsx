@@ -313,7 +313,7 @@ export function OrganizationAccountProviders({
             if (!open) setReapplyOpen(false)
           }}
           title='Re-apply app configuration'
-          text='This updates every integration. Some accounts may need to reconnect'
+          text='Every integration is updated. Some accounts may need to reconnect'
           confirm={{
             label: 'Re-apply',
             pendingLabel: 'Re-applying…',
@@ -329,7 +329,7 @@ export function OrganizationAccountProviders({
             if (!open) setRemoving(null)
           }}
           title={`Remove ${removingName}`}
-          text='This removes its connected accounts from the organization'
+          text='Its connected accounts are removed from the organization'
           defaultAction='none'
           confirm={{
             label: 'Remove',

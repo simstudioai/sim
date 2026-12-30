@@ -68,7 +68,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
             role='status'
           >
             <Spinner />
-            {isStarted ? 'Starting…' : "Looking through your company's Glean links…"}
+            {isStarted ? 'Starting…' : "Searching your company's Glean links…"}
           </p>
         </ChipModalBody>
       )
@@ -197,7 +197,7 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
                 note: problem
                   ? describeLinkReason(problem.reason, problem.detail)
                   : isInSim
-                    ? 'In Sim already. Glean has a newer version'
+                    ? 'Already in Sim. Glean has a newer version'
                     : null,
                 ownerName,
                 end: problem ? (
@@ -214,9 +214,9 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
         </div>
         <ChipModalError>
           {isOutdated
-            ? 'The links have changed since you looked, so nothing was added. Look again to see them as they are now'
+            ? 'The links changed since your search. Nothing was added. Look again to refresh'
             : isTooMany
-              ? `Sim can save up to ${formatCount(GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS)} changed selections at once. Change fewer, add those links, then look again for the rest`
+              ? `Max ${formatCount(GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS)} changed selections at once. Select fewer, add them, then look again for the rest`
               : start.error &&
                 getUserFacingErrorMessage(start.error, "Couldn't add links. Try again")}
         </ChipModalError>

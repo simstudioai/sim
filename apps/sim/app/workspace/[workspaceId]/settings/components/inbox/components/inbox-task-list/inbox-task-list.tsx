@@ -71,7 +71,7 @@ export function InboxTaskList() {
             isFiltered
               ? 'No matching tasks'
               : config?.address
-                ? `No email tasks yet; email ${config.address} to start one`
+                ? `No email tasks yet. Email ${config.address} to start one`
                 : 'No email tasks yet'
           }
         >

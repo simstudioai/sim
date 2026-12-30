@@ -579,7 +579,7 @@ function GrantForm({
             <p className='text-caption text-[var(--text-muted)]'>
               {forWorkspaces
                 ? 'Everyone working in the workspaces you choose, and their automated runs'
-                : 'The people you add, when they act themselves. Automated runs never use it'}
+                : 'The people you add, when acting themselves. Never automated runs'}
               {creating && ". You can't change this after creating the grant"}
             </p>
             {forWorkspaces && workspaceSelect}
@@ -681,7 +681,7 @@ function GrantForm({
                               ...(grant && viewable
                                 ? [
                                     {
-                                      label: 'Who has this',
+                                      label: 'People with access',
                                       icon: Users,
                                       primary: true,
                                       onSelect: () =>

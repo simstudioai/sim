@@ -212,7 +212,7 @@ export function RetiredWorkspaceReport({
         {notFound ? (
           <EmptyLine>Report not found</EmptyLine>
         ) : reportBlocked ? null : unrecorded ? (
-          <EmptyLine>There's no record of what this workspace held</EmptyLine>
+          <EmptyLine>No record of this workspace's contents</EmptyLine>
         ) : (
           <>
             {itemsBlocked ? (

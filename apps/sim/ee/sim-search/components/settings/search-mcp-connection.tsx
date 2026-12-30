@@ -52,13 +52,13 @@ const CLIENTS: readonly ClientOption[] = [
     value: 'claude',
     label: 'Claude',
     callbacks: ['https://claude.ai/api/mcp/auth_callback'],
-    hint: 'In Claude web or Desktop, add a custom connector with this URL, then sign in to Sim; on Team or Enterprise, an owner adds the connector first',
+    hint: 'In Claude web or Desktop, add a custom connector with this URL, then sign in to Sim. On Team or Enterprise, an owner adds the connector first',
   },
   {
     value: 'chatgpt',
     label: 'ChatGPT',
     callbacks: ['https://chatgpt.com/connector_platform_oauth_redirect'],
-    hint: 'In ChatGPT, add a custom app with this URL and choose OAuth, then sign in to Sim; on Business or Enterprise, a workspace admin allows custom apps first',
+    hint: 'In ChatGPT, add a custom app with this URL and choose OAuth, then sign in to Sim. On Business or Enterprise, a workspace admin allows custom apps first',
   },
   webApp(
     'gemini',

@@ -25,7 +25,7 @@ export function DisconnectGlean({ organizationId, credentialId }: DisconnectGlea
         open={isOpen}
         onOpenChange={setIsOpen}
         name='Glean'
-        text='Sim signs out of your Glean and stops importing from it. Everything already imported stays in Sim'
+        text='Sim signs out of your Glean and stops importing. Imported content is kept'
         onConfirm={() => disconnect.mutateAsync({ credentialId, organizationId })}
       />
     </>

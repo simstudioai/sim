@@ -130,7 +130,7 @@ export function GenericSecretSourceRow({ organizationId, source }: GenericSecret
         open={removing}
         onOpenChange={setRemoving}
         title='Remove Generic secrets source'
-        text='This deletes its organization and member secrets'
+        text='Its organization and member secrets are deleted'
         confirm={{
           label: 'Remove',
           pendingLabel: 'Removing…',

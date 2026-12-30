@@ -173,7 +173,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
         title='Access tokens'
         noun='token'
         empty='No tokens yet'
-        revokeConsequence='Your identity provider can no longer sync with it. If you are rotating, issue a new token first.'
+        revokeConsequence='Your identity provider stops syncing with it. To rotate, issue a new token first.'
         keys={connection.credentials.map((credential) => ({
           id: credential.id,
           name: `${credential.tokenPrefix}…`,
@@ -198,11 +198,7 @@ function ConnectionDetails({ organizationId, connection, active }: ConnectionDet
             <Chip
               onClick={handleIssue}
               disabled={issueCredential.isPending || atTokenLimit}
-              disabledReason={
-                atTokenLimit
-                  ? 'Revoke a token first: up to two stay active for rotation'
-                  : undefined
-              }
+              disabledReason={atTokenLimit ? 'Max two active tokens. Revoke one first' : undefined}
             >
               {issueCredential.isPending ? 'Issuing…' : 'Issue token'}
             </Chip>

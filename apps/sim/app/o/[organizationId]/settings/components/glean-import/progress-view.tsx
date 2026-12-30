@@ -59,13 +59,13 @@ export function ScanningView({ run, sections, account }: ScanningViewProps) {
     run.sections.find((row) => row.section === section)?.found ?? 0
   const isPaused = run.status === 'paused'
   return (
-    <SettingsSection label='Looking through your Glean' actions={account}>
+    <SettingsSection label='Scanning your Glean' actions={account}>
       <p
         className='flex items-start gap-2 text-sm text-pretty text-[var(--text-primary)]'
         role='status'
       >
         {!isPaused && <Spinner className='mt-0.75' />}
-        Nothing is copied yet. This can take a few minutes, and you can leave this page
+        Nothing is imported yet. This can take a few minutes. You can leave this page
       </p>
       <ProgressRows
         rows={sections.map((section) => ({
@@ -129,7 +129,7 @@ export function ImportingView({ run, sections, report, account }: ImportingViewP
           value:
             row.done === 0 && row !== current
               ? 'Waiting'
-              : `${formatCount(row.done)} of ${formatCount(row.total)}${row.missed > 0 ? `, ${formatCount(row.missed)} didn't come over` : ''}`,
+              : `${formatCount(row.done)} of ${formatCount(row.total)}${row.missed > 0 ? `, ${formatCount(row.missed)} not imported` : ''}`,
           state:
             row.done === row.total ? 'done' : row === current && !isPaused ? 'going' : 'waiting',
         }))}

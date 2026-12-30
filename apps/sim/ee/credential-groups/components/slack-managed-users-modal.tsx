@@ -55,8 +55,7 @@ function getSlackManagedUsersFailureNotification(reason?: string): {
 
 /** `optionActive` is undefined until the organization has a Slack sign-in option. */
 function memberAccountsMessage(previousAppSetup: boolean, optionActive: boolean | undefined) {
-  if (previousAppSetup)
-    return 'Remove app setup on the Slack source to clear the previous Slack app first'
+  if (previousAppSetup) return 'Remove the previous Slack app from the Slack source first'
   if (optionActive === undefined) return 'Verify member permissions in your Slack workspace'
   if (!optionActive) return 'Enable Slack in credential groups first'
   return 'Verify member permissions. Members must reconnect if the app or permissions change'

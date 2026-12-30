@@ -166,7 +166,7 @@ export function ManageCreditsModal({
             defaultLimit === null || hasNoCapOverride ? 'No limit' : 'Organization default'
           }
           hint={[
-            `Most credits per billing period; ${CREDIT_RATE_LABEL}`,
+            `Max credits per billing period. ${CREDIT_RATE_LABEL}`,
             isOwner
               ? 'A limit on the owner also stops scheduled and automated runs. Leave blank for no limit'
               : hasNoCapOverride

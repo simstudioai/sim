@@ -356,7 +356,7 @@ export function Forks() {
           if (!open) setConfirmUnlink(null)
         }}
         title={`Disconnect ${confirmUnlink?.name ?? 'fork'}`}
-        text='This permanently removes the fork relationship. Both workspaces are kept, but they can no longer sync and their mappings and sync history are deleted'
+        text='Both workspaces are kept, but they stop syncing and their mappings and sync history are deleted. This cannot be undone'
         confirm={{
           label: 'Disconnect',
           onClick: runUnlink,

@@ -87,7 +87,7 @@ function SeatUsageRows({
     return (
       <SeatRow
         label='Seats'
-        description='One for each member'
+        description='One per member'
         value={String(usedSeats)}
         badges={pendingBadge}
       />

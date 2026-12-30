@@ -131,7 +131,7 @@ export function UsageLimitField({
       <SettingsRow
         label='Credit limit'
         htmlFor='usage-limit'
-        description={`Most credits per billing period; ${CREDIT_RATE_LABEL}`}
+        description={`Max credits per billing period. ${CREDIT_RATE_LABEL}`}
       >
         {/*
         Text with a numeric input mode rather than `type='number'`: the native stepper
