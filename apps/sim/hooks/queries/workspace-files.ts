@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
-import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { backoffWithJitter } from '@sim/utils/retry'
 import {
@@ -17,7 +16,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { isApiClientError } from '@/lib/api/client/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import { ApiClientError, isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { fileStorageStatusContract } from '@/lib/api/contracts/storage-transfer'
 import {
@@ -567,11 +567,13 @@ export function useWorkspaceFileAtPath(
   workspaceId: string,
   path: string | undefined,
   options?: { enabled?: boolean }
-): { file: WorkspaceFileRecord | undefined; isFetching: boolean } {
+) {
   const lookup = useWorkspaceFileLookup(workspaceId, 'reference', path, options)
   return {
     file: findWorkspaceFileByPath(lookup.data ? [lookup.data] : undefined, path),
     isFetching: lookup.isFetching,
+    error: lookup.error,
+    refetch: lookup.refetch,
   }
 }
 
@@ -770,7 +772,7 @@ export function useWorkspaceImageDimensionsAdapter(
  */
 class StaleStorageKeyError extends FileDisplayError {
   constructor() {
-    super('This file is no longer available.')
+    super('File not found')
     this.name = 'StaleStorageKeyError'
   }
 }
@@ -849,6 +851,15 @@ export function useReresolveFileRecord(workspaceId: string, fileId: string): () 
   )
 }
 
+/** A failed content read, with its status, so a refused read counts as one and its text stays internal. */
+function fileContentError(response: Response): ApiClientError {
+  return new ApiClientError({
+    status: response.status,
+    message: `File content request failed with ${response.status}`,
+    body: null,
+  })
+}
+
 /**
  * Fetch file content as text via a content-source URL
  */
@@ -857,9 +868,7 @@ async function fetchWorkspaceFileContent(url: string, signal?: AbortSignal): Pro
   const response = await fetch(url, { signal, cache: 'no-store' })
 
   if (response.status === 404) throw new StaleStorageKeyError()
-  if (!response.ok) {
-    throw new Error('Failed to fetch file content')
-  }
+  if (!response.ok) throw fileContentError(response)
 
   return readFileText(response)
 }
@@ -930,9 +939,7 @@ async function fetchSampleKind(url: string, signal?: AbortSignal): Promise<FileS
   })
 
   if (response.status === 404) throw new StaleStorageKeyError()
-  if (!response.ok) {
-    throw new Error('Failed to fetch file content')
-  }
+  if (!response.ok) throw fileContentError(response)
 
   return sampleKind(await readResponseSample(response, TEXT_SAMPLE_BYTES))
 }
@@ -987,7 +994,7 @@ async function fetchFileRange(
   if (response.status === 404) throw new StaleStorageKeyError()
   if (response.status !== 206) {
     await response.body?.cancel().catch(() => {})
-    throw new Error('Failed to fetch file content')
+    throw fileContentError(response)
   }
   return new Uint8Array(await response.arrayBuffer())
 }
@@ -1101,7 +1108,7 @@ async function fetchWorkspaceFileBinary(
   const response = await fetch(url, init)
   if (response.status === 409) throw new DocNotReadyError()
   if (response.status === 404) throw new StaleStorageKeyError()
-  if (!response.ok) throw new Error('Failed to fetch file content')
+  if (!response.ok) throw fileContentError(response)
   return response.arrayBuffer()
 }
 
@@ -1287,16 +1294,14 @@ export function useUploadWorkspaceFile() {
     },
     onSuccess: (_data, variables) => {
       if (!variables.skipToast) {
-        toast.success(`Uploaded "${variables.file.name}"`)
+        toast.success(`"${variables.file.name}" uploaded`)
       }
     },
     onError: (error, variables) => {
       if (variables.signal?.aborted) return
       logger.error('Failed to upload file:', error)
       if (!variables.skipToast) {
-        toast.error(`Failed to upload "${variables.file.name}": ${error.message}`, {
-          duration: 5000,
-        })
+        toastError(`Couldn't upload "${variables.file.name}"`, error, { duration: 5000 })
       }
     },
   })
@@ -1446,7 +1451,7 @@ export function useReloadWorkspaceFileContent() {
       const recordOptions = getWorkspaceFileRecordQueryOptions(queryClient, workspaceId, fileId)
       await queryClient.cancelQueries({ queryKey: recordOptions.queryKey })
       const file = await queryClient.fetchQuery({ ...recordOptions, staleTime: 0 })
-      if (!file) throw new Error('File no longer exists')
+      if (!file) throw new Error('File not found')
       if (!file.contentUpdatedAt) throw new Error('The latest file version is unavailable')
       const { text, encoding } = await queryClient.fetchQuery({
         queryKey: workspaceFilesKeys.content(workspaceId, fileId, raw ? 'raw' : 'text', file.key),
@@ -1526,7 +1531,9 @@ export function useRenameWorkspaceFile() {
     },
     onError: (error, variables, context) => {
       if (context) restoreWorkspaceFileReads(queryClient, context.previous)
-      if (!variables.quiet) toast.error(error.message, { duration: 5000 })
+      if (!variables.quiet) {
+        toastError("Couldn't rename file", error, { duration: 5000 })
+      }
     },
     onSettled: (_data, error, { workspaceId }) =>
       error
@@ -1559,11 +1566,7 @@ export function useDeleteWorkspaceFile() {
     },
     onError: (error, _variables, context) => {
       if (context) restoreWorkspaceFileReads(queryClient, context.previous)
-      logger.error('Failed to delete file')
-      toast.error(toError(error).message)
-    },
-    onSuccess: () => {
-      toast.success('File moved to trash')
+      logger.error('Failed to delete file', { error })
     },
     onSettled: (_data, _error, variables) => {
       void invalidateAfterFileWrite(queryClient, variables.workspaceId)
@@ -1586,7 +1589,7 @@ export function useRestoreWorkspaceFile() {
       toast.success('File restored')
     },
     onError: (err) => {
-      toast.error(toError(err).message)
+      toastError("Couldn't restore file", err)
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: recentlyDeletedKeys.lists() })

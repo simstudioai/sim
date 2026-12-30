@@ -229,12 +229,6 @@ export const SSMBlock: BlockConfig = {
       placeholder: '{"commands":["df -h"]}',
       condition: { field: 'operation', value: ['send_command', 'start_automation_execution'] },
       required: false,
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate SSM document parameters as a JSON object mapping each parameter name to an array of string values. Return ONLY the JSON.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'documentVersion',

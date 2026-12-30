@@ -230,6 +230,19 @@ describe('permission groups across internal and public surfaces', () => {
       })
     )
   })
+  it('accepts the removed disableLogExport key from older clients, never stores it, and presents it as false', async () => {
+    authorize()
+    dbChainMockFns.returning.mockResolvedValueOnce([group])
+    const response = await PATCH(
+      request('PATCH', '', { config: { disableLogExport: true, disableCliAccess: true } }),
+      context
+    )
+    expect(response.status).toBe(200)
+    expect((await response.json()).data.config).toHaveProperty('disableLogExport', false)
+    const [written] = dbChainMockFns.set.mock.calls[0]
+    expect(written.config).toMatchObject({ disableCliAccess: true })
+    expect(written.config).not.toHaveProperty('disableLogExport')
+  })
   it('neither names nor accepts an unreleased restriction, and never clears one', async () => {
     authorize()
     const config = { ...DEFAULT_PERMISSION_GROUP_CONFIG, disableMeetingRecording: true }

@@ -343,7 +343,7 @@ export function useExecutionStream() {
           )
         }
         const error = new ExecutionStreamHttpError(
-          errorResponse.error || 'Failed to start execution',
+          errorResponse.error || "Couldn't start run",
           response.status
         )
         if (errorResponse && typeof errorResponse === 'object') {
@@ -449,7 +449,7 @@ export function useExecutionStream() {
           )
         }
         const error = new ExecutionStreamHttpError(
-          errorResponse.error || 'Failed to start execution',
+          errorResponse.error || "Couldn't start run",
           response.status
         )
         if (errorResponse && typeof errorResponse === 'object') {

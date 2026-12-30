@@ -1,10 +1,10 @@
 'use client'
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { getErrorMessage } from '@sim/utils/errors'
 import { toRecord } from '@sim/utils/object'
 import { getBrowserTimezone } from '@sim/utils/timezone'
 import { useIsFetching } from '@tanstack/react-query'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { DashboardRange, DashboardTime } from '@/lib/dashboards/spec'
 import {
   dashboardRangeFromCalendar,
@@ -80,7 +80,7 @@ export function useDashboardTime({
       if (!custom) throw new Error('Choose a custom range')
       range = parseDashboardCustomRange(custom.from, custom.to)
     } catch (error) {
-      rangeError = getErrorMessage(error, 'Choose a custom range')
+      rangeError = getUserFacingErrorMessage(error, 'Choose a custom range')
     }
   }
 
@@ -141,7 +141,7 @@ export function useDashboardTime({
           setState({ range: 'custom', ...selected })
           return true
         } catch (error) {
-          setInputError(getErrorMessage(error, 'Invalid range'))
+          setInputError(getUserFacingErrorMessage(error, 'Invalid range'))
           return false
         }
       },

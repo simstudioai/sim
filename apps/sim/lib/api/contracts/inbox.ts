@@ -83,13 +83,15 @@ const deleteInboxSenderBodySchema = z.object({
 export const inboxTasksQuerySchema = z.object({
   status: inboxTaskStatusSchema.optional(),
   cursor: z.string().optional(),
-  limit: z.preprocess(
-    (value) => (value === undefined || value === '' ? undefined : value),
-    z.coerce
-      .number()
-      .optional()
-      .transform((value) => (value === undefined ? undefined : Math.min(value, 50)))
-  ),
+  limit: z
+    .preprocess(
+      (value) => (value === undefined || value === '' ? undefined : value),
+      z.coerce
+        .number()
+        .optional()
+        .transform((value) => (value === undefined ? undefined : Math.min(value, 50)))
+    )
+    .optional(),
 })
 
 const inboxTaskSchema = z.object({
@@ -107,8 +109,6 @@ const inboxTaskSchema = z.object({
   createdAt: z.string(),
   completedAt: z.string().nullable(),
 })
-
-export type InboxTask = z.output<typeof inboxTaskSchema>
 
 const inboxTasksResponseSchema = z.object({
   tasks: z.array(inboxTaskSchema),

@@ -142,25 +142,6 @@ export const AlgoliaBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'category:electronics AND price < 100',
       condition: { field: 'operation', value: ['search', 'browse_records'] },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an Algolia filter expression based on the user's description.
-
-Available operators: AND, OR, NOT
-Comparison: =, !=, <, >, <=, >=
-Facet filters: attribute:value
-Numeric filters: attribute operator value
-Boolean filters: attribute:true / attribute:false
-Tag filters: _tags:value
-
-Examples:
-- "category:electronics AND price < 100"
-- "brand:Apple OR brand:Samsung"
-- "inStock:true AND NOT category:deprecated"
-- "(category:electronics OR category:books) AND price >= 10"
-
-Return ONLY the filter string, no quotes or explanation.`,
-      },
     },
     {
       id: 'attributesToRetrieve',
@@ -207,28 +188,6 @@ Return ONLY the filter string, no quotes or explanation.`,
       placeholder: '{"name": "Product", "price": 29.99}',
       condition: { field: 'operation', value: 'add_record' },
       required: { field: 'operation', value: 'add_record' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object for an Algolia record based on the user's description.
-
-### CONTEXT
-{context}
-
-### GUIDELINES
-- Return ONLY a valid JSON object starting with { and ending with }
-- Include relevant attributes as key-value pairs
-- Do NOT include objectID unless the user explicitly specifies one
-- Use appropriate types: strings, numbers, booleans, arrays
-
-### EXAMPLE
-User: "A product with name, price, and categories"
-Output:
-{"name": "Example Product", "price": 29.99, "categories": ["electronics", "gadgets"]}
-
-Return ONLY the JSON object.`,
-        placeholder: 'Describe the record to add...',
-        generationType: 'json-object',
-      },
     },
     // Partial update fields
     {
@@ -238,34 +197,6 @@ Return ONLY the JSON object.`,
       placeholder: '{"price": 24.99, "stock": {"_operation": "Decrement", "value": 1}}',
       condition: { field: 'operation', value: 'partial_update_record' },
       required: { field: 'operation', value: 'partial_update_record' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON object for an Algolia partial update based on the user's description.
-
-### CONTEXT
-{context}
-
-### GUIDELINES
-- Return ONLY a valid JSON object starting with { and ending with }
-- For simple updates, use key-value pairs: {"price": 24.99}
-- For built-in operations, use the _operation syntax:
-  - Increment: {"count": {"_operation": "Increment", "value": 1}}
-  - Decrement: {"stock": {"_operation": "Decrement", "value": 1}}
-  - Add to array: {"tags": {"_operation": "Add", "value": "new-tag"}}
-  - Remove from array: {"tags": {"_operation": "Remove", "value": "old-tag"}}
-  - AddUnique: {"tags": {"_operation": "AddUnique", "value": "unique-tag"}}
-  - IncrementFrom: {"version": {"_operation": "IncrementFrom", "value": 0}}
-  - IncrementSet: {"views": {"_operation": "IncrementSet", "value": 1}}
-
-### EXAMPLE
-User: "Decrease stock by 2 and add a sale tag"
-Output:
-{"stock": {"_operation": "Decrement", "value": 2}, "tags": {"_operation": "Add", "value": "sale"}}
-
-Return ONLY the JSON object.`,
-        placeholder: 'Describe the attributes to update...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'createIfNotExists',
@@ -288,34 +219,6 @@ Return ONLY the JSON object.`,
         '[{"action": "addObject", "body": {"name": "Item"}}, {"action": "deleteObject", "body": {"objectID": "123"}}]',
       condition: { field: 'operation', value: 'batch_operations' },
       required: { field: 'operation', value: 'batch_operations' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Algolia batch operations based on the user's description.
-
-### CONTEXT
-{context}
-
-### GUIDELINES
-- Return ONLY a valid JSON array starting with [ and ending with ]
-- Each item must have "action" and "body" properties
-- Valid actions: addObject, updateObject, partialUpdateObject, partialUpdateObjectNoCreate, deleteObject, delete, clear
-- For deleteObject, body must include objectID
-- For updateObject, body must include objectID
-- For addObject, objectID is optional (auto-generated if omitted)
-
-### EXAMPLE
-User: "Add two products and delete one with ID old-123"
-Output:
-[
-  {"action": "addObject", "body": {"name": "Product A", "price": 19.99}},
-  {"action": "addObject", "body": {"name": "Product B", "price": 29.99}},
-  {"action": "deleteObject", "body": {"objectID": "old-123"}}
-]
-
-Return ONLY the JSON array.`,
-        placeholder: 'Describe the batch operations to perform...',
-        generationType: 'json-object',
-      },
     },
     // Update settings fields
     {
@@ -326,34 +229,6 @@ Return ONLY the JSON array.`,
         '{"searchableAttributes": ["name", "description"], "customRanking": ["desc(popularity)"]}',
       condition: { field: 'operation', value: 'update_settings' },
       required: { field: 'operation', value: 'update_settings' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a valid Algolia index settings JSON object based on the user's description.
-
-### CONTEXT
-{context}
-
-### GUIDELINES
-- Return ONLY a valid JSON object starting with { and ending with }
-- Common settings include:
-  - searchableAttributes: array of attribute names (ordered by priority)
-  - attributesForFaceting: array of attributes for filtering/faceting (prefix with "filterOnly(" or "searchable(" as needed)
-  - customRanking: array of "asc(attr)" or "desc(attr)" expressions
-  - ranking: array of ranking criteria (e.g., "typo", "geo", "words", "filters", "proximity", "attribute", "exact", "custom")
-  - replicas: array of replica index names
-  - hitsPerPage: number of results per page
-  - paginationLimitedTo: max pagination depth
-  - highlightPreTag / highlightPostTag: HTML tags for highlighting
-
-### EXAMPLE
-User: "Make name and description searchable, add category faceting, rank by popularity"
-Output:
-{"searchableAttributes": ["name", "description"], "attributesForFaceting": ["category"], "customRanking": ["desc(popularity)"]}
-
-Return ONLY the JSON object.`,
-        placeholder: 'Describe the settings to apply...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'forwardToReplicas',
@@ -394,28 +269,6 @@ Return ONLY the JSON object.`,
       placeholder: '["settings", "synonyms", "rules"]',
       condition: { field: 'operation', value: 'copy_move_index' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Algolia copy scopes based on the user's description.
-
-### CONTEXT
-{context}
-
-### GUIDELINES
-- Return ONLY a valid JSON array
-- Valid scope values: "settings", "synonyms", "rules"
-- Omitting scope copies everything including records
-- Only applies to copy operations, not move
-
-### EXAMPLE
-User: "Copy only settings and synonyms"
-Output:
-["settings", "synonyms"]
-
-Return ONLY the JSON array.`,
-        placeholder: 'Describe what to copy...',
-        generationType: 'json-object',
-      },
     },
     // Delete by filter fields
     {
@@ -425,22 +278,6 @@ Return ONLY the JSON array.`,
       placeholder: 'category:outdated AND price < 10',
       condition: { field: 'operation', value: 'delete_by_filter' },
       required: { field: 'operation', value: 'delete_by_filter' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an Algolia filter expression for deleting records based on the user's description.
-
-Available operators: AND, OR, NOT
-Comparison: =, !=, <, >, <=, >=
-Facet filters: attribute:value
-Numeric filters: attribute operator value
-
-Examples:
-- "category:outdated AND price < 10"
-- "status:archived OR lastUpdated < 1609459200"
-- "NOT category:active"
-
-Return ONLY the filter string, no quotes or explanation.`,
-      },
     },
     {
       id: 'facetFilters',
@@ -506,28 +343,6 @@ Return ONLY the filter string, no quotes or explanation.`,
       placeholder: '[{"objectID": "id1"}, {"objectID": "id2", "attributesToRetrieve": ["name"]}]',
       condition: { field: 'operation', value: 'get_records' },
       required: { field: 'operation', value: 'get_records' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of Algolia get-records requests based on the user's description.
-
-### CONTEXT
-{context}
-
-### GUIDELINES
-- Return ONLY a valid JSON array starting with [ and ending with ]
-- Each item must have "objectID" (required)
-- Optionally include "indexName" to fetch from a different index
-- Optionally include "attributesToRetrieve" as an array of attribute names
-
-### EXAMPLE
-User: "Get products with IDs abc and xyz, only returning name and price"
-Output:
-[{"objectID": "abc", "attributesToRetrieve": ["name", "price"]}, {"objectID": "xyz", "attributesToRetrieve": ["name", "price"]}]
-
-Return ONLY the JSON array.`,
-        placeholder: 'Describe the records to retrieve...',
-        generationType: 'json-object',
-      },
     },
     // Get task status field
     {

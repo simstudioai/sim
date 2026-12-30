@@ -17,7 +17,7 @@ export type UpgradeReason = (typeof UPGRADE_REASONS)[number]
 export const UPGRADE_REASON_PARAM = 'reason' as const
 
 /** Header shown on the upgrade page when no (or an invalid) reason is present. */
-export const DEFAULT_UPGRADE_HEADER = 'Plans that scale with you' as const
+export const DEFAULT_UPGRADE_HEADER = 'Upgrade your plan' as const
 
 interface UpgradeReasonCopy {
   /** Upgrade-page `<h1>` header. */

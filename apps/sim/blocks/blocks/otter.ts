@@ -115,12 +115,6 @@ export const OtterBlock: BlockConfig = {
         'Comma-separated related data to include: action_items, insights, outline, transcript, or all.',
       required: { field: 'operation', value: 'get_conversation' },
       condition: { field: 'operation', value: 'get_conversation' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a comma-separated list of Otter conversation data to include, choosing only from: action_items, insights, outline, transcript, all. Use "all" only when everything is needed. Return ONLY the comma-separated list, with no spaces or extra text.',
-        placeholder: 'Describe what you need from the conversation...',
-      },
     },
     {
       id: 'fileUrl',

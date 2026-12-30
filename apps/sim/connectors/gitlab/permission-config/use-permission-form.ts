@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type {
   GitLabPermissionData,
   GitLabPermissionUploadInput,
@@ -69,14 +69,17 @@ export function useGitLabPermissionForm(initial?: GitLabPermissionData) {
     setFiles((previous) => ({ ...previous, [kind]: { loading: true } }))
     let selected: SelectedFile
     try {
-      if (file.size > GITLAB_CSV_MAX_BYTES) throw new Error('The file must be 8 MiB or smaller.')
+      if (file.size > GITLAB_CSV_MAX_BYTES) throw new Error('The file must be 8 MiB or smaller')
       const content = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
       const upload = { filename: file.name, content }
       const rows = parseGitLabCsv(upload, kind)
       selected = { upload, rowCount: rows.length }
     } catch (error) {
       selected = {
-        error: getErrorMessage(error, 'Could not read this CSV. Save it as UTF-8 and try again.'),
+        error: getUserFacingErrorMessage(
+          error,
+          "Couldn't read this CSV. Save it as UTF-8 and try again"
+        ),
       }
     }
     if (generation === generations.current[kind])

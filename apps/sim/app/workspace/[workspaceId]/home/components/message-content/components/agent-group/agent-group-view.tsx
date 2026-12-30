@@ -1,8 +1,8 @@
 'use client'
 
 import { type ComponentType, type ReactNode, useState } from 'react'
+import { Spinner } from '@sim/emcn'
 import { ActivityTextColumn } from '@/components/ui/activity-status'
-import { ThinkingLoader } from '@/components/ui/thinking-loader'
 import { isBrowserAgentAvailable } from '@/lib/browser-agent/transport'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { readCallActivity } from '@/lib/mothership/tools/activity'
@@ -210,7 +210,7 @@ export function AgentGroupView({
     isLaneLive || (isWorking && statusTool !== undefined && !isToolDone(statusTool.status))
   const agentIcon =
     headerActive && !statusTool ? (
-      <ThinkingLoader size={14} startVariant='corners' />
+      <Spinner />
     ) : agentName === 'browser' ? (
       <BrowserAgentIcon items={items} />
     ) : (
@@ -344,7 +344,7 @@ export function AgentGroupView({
       )}
       {error && (
         <ActivityTextColumn>
-          <p className='text-caption text-[var(--text-tertiary)]'>{error}</p>
+          <p className='text-sm text-[var(--text-error)]'>{error}</p>
         </ActivityTextColumn>
       )}
       {activeBrowserTakeover && (
@@ -371,7 +371,7 @@ function NarrationText({ content, isStreaming }: NarrationTextProps) {
   const revealed = useSmoothText(content, isStreaming)
 
   return (
-    <span className='text-base leading-5 text-[var(--text-tertiary)]'>
+    <span className='text-sm leading-body text-[var(--text-primary)]'>
       {renderInlineMarkdown(revealed.trim())}
     </span>
   )

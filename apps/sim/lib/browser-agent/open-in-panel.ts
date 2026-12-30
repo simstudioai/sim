@@ -26,10 +26,16 @@ export function shouldOpenInBrowserPanel(href: string | undefined): href is stri
   return Boolean(href) && /^https?:\/\//i.test(href as string) && isBrowserAgentEnabled()
 }
 
-/** Requests the chat surface to open the panel on this URL (fire-and-forget). */
-export function openInBrowserPanel(url: string): void {
-  window.dispatchEvent(
-    new CustomEvent<OpenInBrowserPanelDetail>(OPEN_IN_BROWSER_PANEL_EVENT, { detail: { url } })
+/**
+ * Asks the visible chat surface to open the panel on this URL. Returns whether one took it: with
+ * no chat panel showing (Search, a page without chat) the caller lets the link open normally.
+ */
+export function openInBrowserPanel(url: string): boolean {
+  return !window.dispatchEvent(
+    new CustomEvent<OpenInBrowserPanelDetail>(OPEN_IN_BROWSER_PANEL_EVENT, {
+      detail: { url },
+      cancelable: true,
+    })
   )
 }
 
@@ -38,6 +44,7 @@ export function onOpenInBrowserPanel(callback: (url: string) => void): () => voi
   const listener = (event: Event) => {
     const url = (event as CustomEvent<OpenInBrowserPanelDetail>).detail?.url
     if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+      event.preventDefault()
       callback(url)
     }
   }

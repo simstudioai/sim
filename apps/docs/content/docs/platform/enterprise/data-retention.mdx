@@ -41,7 +41,7 @@ Cleanup runs in scheduled passes, not at the exact expiry time. **Forever** turn
 
 An override covers one or more workspaces, and a workspace can be in only one override. Each retention field can **Inherit from organization** or set its own period. In the API, an omitted field inherits and `null` means Forever.
 
-PII redaction is inherited or overridden as a whole: an override replaces the organization's redaction settings for that workspace. Removing an override restores the organization's settings.
+PII redaction is inherited or overridden as a whole: turning on **Override redaction** replaces the organization's redaction settings for that workspace. Removing an override restores the organization's settings.
 
 <Image src="/static/enterprise/data-retention-override.png" alt="Workspace override with Log retention set to 30 days, other retention fields inherited, and a PII Inherit or Override choice" width={2000} height={1194} />
 

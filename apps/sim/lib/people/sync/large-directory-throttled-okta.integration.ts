@@ -83,7 +83,7 @@ it('resumes a throttled directory beyond 10,000 accounts and publishes the compl
       .where(eq(entry.organizationId, organizationId))
     expect(total).toBe(1)
     const branch = await db.transaction((tx) =>
-      getChartBranch(tx, organizationId, { memberId: directorId }, 1, 4)
+      getChartBranch(tx, organizationId, directorId, 1, 4)
     )
     expect(branch?.person.title).toBe('Founder')
     expect(branch?.totalReports).toBe(0)
@@ -114,9 +114,7 @@ it('resumes a throttled directory beyond 10,000 accounts and publishes the compl
   })
   expect(status.lastSuccessAt).toBeTruthy()
   expect(requested.filter((offset) => offset === 0)).toHaveLength(1)
-  const branch = await db.transaction((tx) =>
-    getChartBranch(tx, organizationId, { memberId: directorId }, 1, 4)
-  )
+  const branch = await db.transaction((tx) => getChartBranch(tx, organizationId, directorId, 1, 4))
   expect(branch?.person.title).toBe('Director')
   expect(branch?.totalReports).toBe(size - 1)
 }, 90_000)

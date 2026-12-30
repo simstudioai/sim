@@ -14,8 +14,10 @@ it('publishes asynchronous startup preferences and later settings changes to sub
     notificationsOnlyWhenUnfocused: true,
     launchAtLogin: false,
     autoDownloadUpdates: true,
+    trayEnabled: true,
     browserEnabled: false,
     terminalEnabled: true,
+    browserDownloadDirectory: '/tmp/downloads',
   }
   const pending = Promise.withResolvers<DesktopPreferences>()
   const getPreferences = vi.fn(() => pending.promise)

@@ -873,7 +873,7 @@ const resolveRing = (ringStyles: string) => {
           ? 'var(--text-error)'
           : ringStyles.includes('--brand-accent')
             ? 'var(--brand-accent)'
-            : 'var(--border-1)'
+            : 'var(--border)'
   return {
     color,
     width: ringStyles.includes('3.5px') ? 7 : 4.5,
@@ -1709,7 +1709,7 @@ export function WorkflowBlockBorder({
       ? (selectedSilhouetteColor ?? 'var(--text-secondary)')
       : hasRing && ring.solid
         ? ring.color
-        : 'var(--border-1)')
+        : 'var(--border)')
 
   return (
     <svg

@@ -162,18 +162,6 @@ export const GoogleContactsBlock: BlockConfig = {
       placeholder: '1990-04-15 or 04-15',
       condition: { field: 'operation', value: ['create', 'update'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Convert the user's description of a birthday into a date.
-Use YYYY-MM-DD when the year is known, or MM-DD when it is not.
-
-Examples:
-- "April 15th 1990" -> 1990-04-15
-- "March 3" -> 03-03
-
-Return ONLY the date - no explanations, no extra text.`,
-        placeholder: 'Describe the birthday...',
-      },
     },
 
     // Get / Update / Delete Fields

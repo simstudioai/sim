@@ -79,7 +79,7 @@ export function ServerModal({ server, configuration, initialError }: ServerModal
           <div className='au:[-webkit-app-region:drag]'>
             <AuthHeader
               title='Sim server'
-              description='Connect to your organization’s Sim deployment.'
+              description="Connect to your organization's Sim deployment."
             />
           </div>
           <form

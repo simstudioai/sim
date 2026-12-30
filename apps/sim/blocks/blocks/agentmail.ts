@@ -217,12 +217,6 @@ export const AgentMailBlock: BlockConfig = {
         value: ['send_message', 'forward_message', 'create_draft', 'update_draft'],
       },
       required: { field: 'operation', value: 'send_message' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a compelling email subject line based on the description. Keep it concise. Return ONLY the subject line.',
-        placeholder: 'Describe the email topic...',
-      },
     },
     {
       id: 'text',
@@ -232,12 +226,6 @@ export const AgentMailBlock: BlockConfig = {
       condition: {
         field: 'operation',
         value: ['send_message', 'reply_message', 'forward_message', 'create_draft', 'update_draft'],
-      },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate email content based on the description. Use clear formatting with short paragraphs. Return ONLY the email body.',
-        placeholder: 'Describe the email content...',
       },
     },
     {
@@ -428,12 +416,6 @@ export const AgentMailBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp to schedule sending',
       condition: { field: 'operation', value: ['create_draft', 'update_draft'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        placeholder: 'Describe when to send (e.g., "tomorrow at 9am")...',
-      },
     },
 
     // Create Inbox fields
@@ -518,12 +500,6 @@ export const AgentMailBlock: BlockConfig = {
       placeholder: 'Filter threads before this date',
       condition: { field: 'operation', value: 'list_threads' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        placeholder: 'Describe the date (e.g., "yesterday")...',
-      },
     },
     {
       id: 'after',
@@ -532,12 +508,6 @@ export const AgentMailBlock: BlockConfig = {
       placeholder: 'Filter threads after this date',
       condition: { field: 'operation', value: 'list_threads' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        placeholder: 'Describe the date (e.g., "last week")...',
-      },
     },
   ],
 

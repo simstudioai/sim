@@ -227,14 +227,6 @@ export const SecretsManagerBlock: BlockConfig = {
       condition: { field: 'operation', value: 'list_secrets' },
       required: false,
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an AWS Secrets Manager ListSecrets filters JSON array from the user's description.
-Each item is {"key": <one of description, name, tag-key, tag-value, primary-region, owning-service, all>, "values": [strings]}. Values match by prefix; prefix a value with ! to negate it.
-
-Return ONLY the JSON array - no explanations, no markdown code blocks.`,
-        placeholder: 'Describe which secrets to list...',
-      },
     },
     {
       id: 'sortBy',

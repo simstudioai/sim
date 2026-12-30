@@ -1,3 +1,4 @@
+import type { ChatMessageAttachment } from '@/components/chat/chat-message-attachments'
 import type { PersistedContentBlock } from '@/lib/api/contracts/copilot-messages'
 import { getMothershipAttachmentPreviewUrl } from '@/lib/mothership/chat/attachment-preview'
 import { isStoredAssistantMessage } from '@/lib/mothership/chat/live-message-id'
@@ -18,7 +19,6 @@ import { normalizeToolActivityDescription } from '@/lib/mothership/tools/display
 import {
   type ChatContextKind,
   type ChatMessage,
-  type ChatMessageAttachment,
   type ChatMessageContext,
   type ContentBlock,
   ContentBlockType,

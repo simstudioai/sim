@@ -186,12 +186,6 @@ export const WorkdayBlock: BlockConfig = {
       description:
         'Only workers with a change entered in Workday since this time (from the transaction log)',
       condition: { field: 'operation', value: 'list_workers' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date-time in UTC (YYYY-MM-DDTHH:MM:SSZ). Return ONLY the date-time string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'changedThrough',
@@ -202,12 +196,6 @@ export const WorkdayBlock: BlockConfig = {
         "When paging with Offset, set this to the first page's changedThrough output so every page searches the same window",
       condition: { field: 'operation', value: 'list_workers' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date-time in UTC (YYYY-MM-DDTHH:MM:SSZ). Return ONLY the date-time string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'effectiveSince',
@@ -218,12 +206,6 @@ export const WorkdayBlock: BlockConfig = {
         'Only workers with a change effective since this time, whenever it was entered, so future-dated terminations are found once they take effect',
       condition: { field: 'operation', value: 'list_workers' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date-time in UTC (YYYY-MM-DDTHH:MM:SSZ). Return ONLY the date-time string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'effectiveThrough',
@@ -234,12 +216,6 @@ export const WorkdayBlock: BlockConfig = {
         "May be in the future. When paging with Offset, set this to the first page's effectiveThrough output",
       condition: { field: 'operation', value: 'list_workers' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate an ISO 8601 date-time in UTC (YYYY-MM-DDTHH:MM:SSZ). Return ONLY the date-time string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'transactionTypes',
@@ -341,11 +317,6 @@ export const WorkdayBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'hire_employee' },
       required: { field: 'operation', value: 'hire_employee' },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 date (YYYY-MM-DD). Return ONLY the date string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'jobProfileId',
@@ -397,32 +368,6 @@ export const WorkdayBlock: BlockConfig = {
         'Demographic fields supported by Workday Change_Personal_Information (e.g. Date_of_Birth, Gender_Reference, Marital_Status_Reference, Ethnicity_Reference, Citizenship_Reference). Does not update business title or work contact info.',
       condition: { field: 'operation', value: 'update_worker' },
       required: { field: 'operation', value: 'update_worker' },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `Generate a Workday Personal_Information_Data payload as JSON for the Change_Personal_Information SOAP operation.
-
-### SUPPORTED FIELDS (demographics only)
-- Date_of_Birth: ISO date string (YYYY-MM-DD)
-- Gender_Reference: { ID: { attributes: { "wd:type": "Gender_Code" }, $value: "Male" | "Female" | ... } }
-- Marital_Status_Reference: { ID: { attributes: { "wd:type": "Marital_Status_ID" }, $value: "Married" | "Single" | ... } }
-- Citizenship_Reference: same reference shape, with the tenant's citizenship status ID
-- Ethnicity_Reference: { ID: { attributes: { "wd:type": "Ethnicity_ID" }, $value: "..." } }
-
-### NOT SUPPORTED BY THIS OPERATION
-- Business title (use Change_Job)
-- Work email / phone / manager (different SOAP ops)
-
-### RULES
-- Output ONLY valid JSON starting with { and ending with }
-- Include only fields that need updating
-- Keep keys in the order listed above (Workday rejects out-of-order elements)
-
-### EXAMPLE
-User: "Mark marital status as Married"
-Output: {"Marital_Status_Reference":{"ID":{"attributes":{"wd:type":"Marital_Status_ID"},"$value":"Married"}}}`,
-        generationType: 'json-object',
-      },
     },
 
     // Assign Onboarding
@@ -467,11 +412,6 @@ Output: {"Marital_Status_Reference":{"ID":{"attributes":{"wd:type":"Marital_Stat
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'change_job' },
       required: { field: 'operation', value: 'change_job' },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 date (YYYY-MM-DD). Return ONLY the date string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'reason',
@@ -490,11 +430,6 @@ Output: {"Marital_Status_Reference":{"ID":{"attributes":{"wd:type":"Marital_Stat
       placeholder: 'YYYY-MM-DD',
       condition: { field: 'operation', value: 'terminate_worker' },
       required: { field: 'operation', value: 'terminate_worker' },
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 date (YYYY-MM-DD). Return ONLY the date string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'notificationDate',

@@ -312,7 +312,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
         .limit(1)
     )
     if (!server || !server.url || !server.workspaceId) {
-      return respond('Server no longer exists.', false, 'server_gone', serverId)
+      return respond('Server not found.', false, 'server_gone', serverId)
     }
     if (server.workspaceId !== row.workspaceId) {
       return respond(

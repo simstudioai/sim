@@ -170,9 +170,12 @@ function buildSearchConditions(params: {
 }): SQL[] {
   const conditions: SQL[] = []
 
+  /** The plain-text search: a run ID or the run's workflow name, as the list shows them. */
   if (params.search) {
     const searchTerm = `%${params.search}%`
-    conditions.push(sql`${workflowExecutionLogs.executionId} ILIKE ${searchTerm}`)
+    conditions.push(
+      sql`(${workflowExecutionLogs.executionId} ILIKE ${searchTerm} OR ${workflow.name} ILIKE ${searchTerm})`
+    )
   }
 
   if (params.workflowName) {

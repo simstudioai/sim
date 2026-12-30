@@ -6,10 +6,16 @@ type StackedToast = Parameters<typeof orderToastStack>[0][number]
 function stacked(id: string, overrides: Partial<StackedToast> = {}): StackedToast {
   return {
     id,
+    dedupeKey: id,
+    aliases: [],
+    revision: 0,
     message: id,
     variant: 'default',
     duration: 5000,
     persistAcrossRoutes: false,
+    dismissible: true,
+    dismissCallbacks: [],
+    userDismissCallbacks: [],
     ...overrides,
   }
 }

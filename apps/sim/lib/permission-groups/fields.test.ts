@@ -7,6 +7,7 @@ import {
   PERMISSION_GROUP_FIELDS,
   type PermissionGroupConfig,
   permissionGroupConfigSchema,
+  removedPermissionGroupReadShape,
 } from '@/lib/permission-groups/fields'
 
 /**
@@ -147,6 +148,7 @@ const fixtures: readonly CoercionFixture[] = [
       hideDeployChatbot: true,
       allowedChatDeployAuthTypes: ['password'],
       disablePersonalApiKeys: true,
+      // A removed key: stored rows still carry it, and parsing drops it.
       disableLogExport: true,
       hideCostInfo: true,
       disableKnowledgeBaseCreation: true,
@@ -212,7 +214,6 @@ const fixtures: readonly CoercionFixture[] = [
       hideDeployChatbot: true,
       allowedChatDeployAuthTypes: ['password'],
       disablePersonalApiKeys: true,
-      disableLogExport: true,
       hideCostInfo: true,
       disableKnowledgeBaseCreation: true,
       disableKnowledgeBaseFileUpload: true,
@@ -335,9 +336,10 @@ describe('permission group config key coverage', () => {
     expect(Object.keys(permissionGroupConfigSchema.shape)).toEqual(
       Object.keys(DEFAULT_PERMISSION_GROUP_CONFIG)
     )
-    expect(Object.keys(permissionGroupFullConfigSchema.shape)).toEqual(
-      Object.keys(DEFAULT_PERMISSION_GROUP_CONFIG)
-    )
+    expect(Object.keys(permissionGroupFullConfigSchema.shape)).toEqual([
+      ...Object.keys(DEFAULT_PERMISSION_GROUP_CONFIG),
+      ...Object.keys(removedPermissionGroupReadShape),
+    ])
   })
 
   it('registers every boolean restriction as a platform feature', () => {

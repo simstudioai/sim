@@ -266,12 +266,6 @@ export const JotformBlock: BlockConfig = {
       placeholder: '{"thankurl": "https://example.com/thanks", "activeRedirect": "thankurl"}',
       required: { field: 'operation', value: 'update_form_properties' },
       condition: { field: 'operation', value: 'update_form_properties' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of Jotform form properties to update, such as thankurl, activeRedirect, formWidth, labelWidth, limitSubmission, or messageOfLimitedForm. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -281,12 +275,6 @@ export const JotformBlock: BlockConfig = {
       placeholder: '[{"type": "control_email", "text": "Email", "order": "1", "name": "email"}]',
       required: { field: 'operation', value: 'create_form' },
       condition: { field: 'operation', value: 'create_form' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Jotform question objects. Each object needs type (e.g. control_textbox, control_textarea, control_dropdown, control_radio, control_checkbox, control_fileupload, control_fullname, control_email, control_datetime), text, order, and name. Return ONLY the JSON array - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'newFormProperties',
@@ -295,12 +283,6 @@ export const JotformBlock: BlockConfig = {
       placeholder: '{"title": "Contact Us", "height": "600"}',
       condition: { field: 'operation', value: 'create_form' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of Jotform form properties, such as title and height. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'newFormEmails',
@@ -310,12 +292,6 @@ export const JotformBlock: BlockConfig = {
         '[{"type": "notification", "to": "team@example.com", "subject": "New submission"}]',
       condition: { field: 'operation', value: 'create_form' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Jotform email objects. Each object takes type (notification or autorespond), from, to, subject, html, and body. Return ONLY the JSON array - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -356,12 +332,6 @@ export const JotformBlock: BlockConfig = {
       placeholder: '{"required": "Yes", "validation": "Email"}',
       condition: { field: 'operation', value: ['create_question', 'update_question'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of extra Jotform question properties, such as required, validation, hint, size, or options. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -371,12 +341,6 @@ export const JotformBlock: BlockConfig = {
       placeholder: '{"3": {"first": "Bart", "last": "Simpson"}, "4": "Hello"}',
       required: { field: 'operation', value: ['create_submission', 'update_submission'] },
       condition: { field: 'operation', value: ['create_submission', 'update_submission'] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of Jotform submission answers keyed by question ID. Multi-field questions take an object of their sub-fields, e.g. {"3": {"first": "Bart", "last": "Simpson"}, "4": "Hello"}. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -437,12 +401,6 @@ export const JotformBlock: BlockConfig = {
       placeholder: '[{"1": {"text": "Answer 1"}, "2": {"text": "Answer 2"}}]',
       required: { field: 'operation', value: 'create_submissions' },
       condition: { field: 'operation', value: 'create_submissions' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Jotform submissions. Each entry maps a question ID to an object holding its answer, e.g. [{"1": {"text": "Answer 1"}, "2": {"text": "Answer 2"}}]. Return ONLY the JSON array - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'bulkQuestions',
@@ -451,12 +409,6 @@ export const JotformBlock: BlockConfig = {
       placeholder: '[{"type": "control_head", "text": "Section", "order": "1", "name": "section"}]',
       required: { field: 'operation', value: 'create_questions' },
       condition: { field: 'operation', value: 'create_questions' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Jotform question objects. Each object needs type (e.g. control_textbox, control_dropdown, control_email), text, order, and name. Return ONLY the JSON array - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
 
     {
@@ -497,12 +449,6 @@ export const JotformBlock: BlockConfig = {
       placeholder: '[{"id": "251464995493876", "type": "form"}]',
       required: { field: 'operation', value: [...LABEL_RESOURCE_OPERATIONS] },
       condition: { field: 'operation', value: [...LABEL_RESOURCE_OPERATIONS] },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Jotform label resources. Each entry needs an id and a type of form, workflow, sheet, or portal, e.g. [{"id": "251464995493876", "type": "form"}]. Return ONLY the JSON array - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'addResources',
@@ -621,12 +567,6 @@ export const JotformBlock: BlockConfig = {
       placeholder: '{"created_at:gt": "2024-01-01 00:00:00"}',
       condition: { field: 'operation', value: [...LIST_OPERATIONS] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Jotform filter JSON object. Supported forms include {"created_at:gt": "YYYY-MM-DD HH:MM:SS"}, {"new": "1"}, {"status": "ENABLED"}, {"formIDs": ["id"]}, and {"fullText": "search term"}. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
 
     {

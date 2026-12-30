@@ -13,7 +13,16 @@ const OrganizationContextValue = createContext<OrganizationSurfaceContext | null
 interface OrganizationProviderProps {
   children: ReactNode
   context: OrganizationSurfaceContext
+  /**
+   * Whether the organization's socket and chat events are live. The socket provider stays
+   * mounted either way, so turning this on (the extension's first send) never remounts the tree.
+   */
   connect?: boolean
+  /**
+   * Use the socket and chat events already above, opening none of its own. Set inside a
+   * workspace, whose socket must stay the one its children see.
+   */
+  inheritSocket?: boolean
 }
 
 /**
@@ -27,6 +36,7 @@ export function OrganizationProvider({
   children,
   context,
   connect = true,
+  inheritSocket = false,
 }: OrganizationProviderProps) {
   const { data: session } = useSession()
   useSeedDeploymentShape(context.deployment)
@@ -34,32 +44,34 @@ export function OrganizationProvider({
     context.mothershipAvailable || context.searchAccess.memberScoped
       ? { organizationId: context.organization.id }
       : undefined,
-    connect && context.deployment.chatEnabled
+    connect && !inheritSocket && context.deployment.chatEnabled
+  )
+  const content = context.searchAccess.memberScoped ? (
+    <SourceHistoryProvider organizationId={context.organization.id} userId={session?.user?.id}>
+      {children}
+    </SourceHistoryProvider>
+  ) : (
+    children
   )
   return (
     <OrganizationContextValue.Provider value={context}>
-      <SocketProvider
-        user={
-          connect && session?.user
-            ? {
-                id: session.user.id,
-                name: session.user.name ?? undefined,
-                email: session.user.email,
-              }
-            : undefined
-        }
-      >
-        {context.searchAccess.memberScoped ? (
-          <SourceHistoryProvider
-            organizationId={context.organization.id}
-            userId={session?.user?.id}
-          >
-            {children}
-          </SourceHistoryProvider>
-        ) : (
-          children
-        )}
-      </SocketProvider>
+      {inheritSocket ? (
+        content
+      ) : (
+        <SocketProvider
+          user={
+            connect && session?.user
+              ? {
+                  id: session.user.id,
+                  name: session.user.name ?? undefined,
+                  email: session.user.email,
+                }
+              : undefined
+          }
+        >
+          {content}
+        </SocketProvider>
+      )}
     </OrganizationContextValue.Provider>
   )
 }

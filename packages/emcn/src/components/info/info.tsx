@@ -2,18 +2,10 @@
 
 import { type ReactNode, useId, useState } from 'react'
 import { cn } from '../../lib/cn'
+import { focusRingClass, focusRingOutsetClass } from '../chip/chrome'
 import { Popover, PopoverContent, PopoverTrigger } from '../popover/popover'
+import { TOOLTIP_PANEL_SURFACE_CLASS } from '../tooltip/styles'
 import { FloatingTooltip, Tooltip, useFloatingTooltip } from '../tooltip/tooltip'
-
-/**
- * Tooltip placement side.
- */
-type InfoSide = 'top' | 'right' | 'bottom' | 'left'
-
-/**
- * Tooltip alignment along the chosen side.
- */
-type InfoAlign = 'start' | 'center' | 'end'
 
 interface InfoProps {
   /** Tooltip content rendered on hover. */
@@ -24,10 +16,6 @@ interface InfoProps {
   interactive?: boolean
   /** Optional class names applied to the badge. */
   className?: string
-  /** Preferred side for pinned help. Hover help follows the cursor. Defaults to `'top'`. */
-  side?: InfoSide
-  /** Alignment for pinned help. Hover help follows the cursor. Defaults to `'start'`. */
-  align?: InfoAlign
 }
 
 /**
@@ -42,14 +30,12 @@ interface InfoProps {
 export function Info({
   children,
   className,
-  side = 'top',
-  align = 'start',
   label = 'More information',
   interactive = false,
 }: InfoProps) {
   if (interactive) {
     return (
-      <InteractiveInfo label={label} className={className} side={side} align={align}>
+      <InteractiveInfo label={label} className={className}>
         {children}
       </InteractiveInfo>
     )
@@ -61,25 +47,27 @@ export function Info({
           type='button'
           aria-label={label}
           className={cn(
-            'inline-flex size-[14px] items-center justify-center text-[var(--text-icon)] focus-visible:outline-hidden',
+            'inline-flex size-3.5 items-center justify-center rounded-full text-[var(--text-icon)]',
+            focusRingOutsetClass,
             className
           )}
         >
           {INFO_ICON}
         </button>
       </Tooltip.Trigger>
-      <Tooltip.Content side={side} align={align} className='max-w-xs'>
+      <Tooltip.Content>
         <p>{children}</p>
       </Tooltip.Content>
     </Tooltip.Root>
   )
 }
 
-function InteractiveInfo({ children, className, side, align, label }: InfoProps) {
+/** Pinned help opens above, start-aligned; hover help follows the cursor. */
+function InteractiveInfo({ children, className, label }: InfoProps) {
   const contentId = useId()
   const [open, setOpen] = useState(false)
   const { state, handlers, dismiss } = useFloatingTooltip(() => !open, {
-    preferAbove: side === 'top',
+    preferAbove: true,
     revalidateKey: open,
     dismissOnEscape: true,
   })
@@ -97,25 +85,31 @@ function InteractiveInfo({ children, className, side, align, label }: InfoProps)
           aria-label={label}
           aria-describedby={!open && state.visible ? contentId : undefined}
           className={cn(
-            'inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-[var(--text-icon)] focus-visible:ring-2 focus-visible:ring-[var(--border)] focus-visible:outline-hidden focus-visible:ring-inset max-md:pointer-coarse:size-11',
+            'inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-[var(--text-icon)] max-md:pointer-coarse:size-11',
+            focusRingClass,
             className
           )}
           {...handlers}
           onClick={(event) => event.stopPropagation()}
         >
-          <span className='size-[14px]'>{INFO_ICON}</span>
+          <span className='size-3.5'>{INFO_ICON}</span>
         </button>
       </PopoverTrigger>
       {!open && (
-        <FloatingTooltip state={state} role='tooltip' id={contentId} className='max-w-xs'>
+        <FloatingTooltip
+          state={state}
+          role='tooltip'
+          id={contentId}
+          className={TOOLTIP_PANEL_SURFACE_CLASS}
+        >
           {children}
         </FloatingTooltip>
       )}
       <PopoverContent
         appearance='tooltip'
         maxWidth={320}
-        side={side}
-        align={align}
+        side='top'
+        align='start'
         aria-label={label}
       >
         {children}

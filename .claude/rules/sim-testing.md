@@ -21,7 +21,7 @@ What already catches bugs, in the order to reach for it:
 | Layer | What it proves | Where |
 |---|---|---|
 | Type-check, `next build` | shapes, imports, wiring (not apps/sim test files) | `bun run type-check`, CI build |
-| Repo audits | registry consistency, API contract boundaries, tool/block/icon invariants, migrations | `bun run check:audits` |
+| Repo audits | registry consistency, API contract boundaries, tool/block/icon invariants | `bun run check:audits`; migrations: `bun run check:migrations` |
 | E2E / integration | real Postgres/Redis, real HTTP, packaged desktop app | `*.integration.ts`, `apps/sim/scripts/test-*-e2e.ts`, `apps/desktop/e2e/*.spec.ts` |
 | Unit | one isolated unit's listed failure modes | `*.test.ts(x)` |
 
@@ -206,7 +206,6 @@ The suite's wall time is bound by the single Vite server thread that serves ever
    `@/triggers/registry`, `@/tools/generated/*`.
 4. No real timers: `vi.useFakeTimers()`, `flushMicrotasks()`, or `flushMacrotask()`.
    `check:test-patterns` (`real-wait`) fails on a new wall-clock wait in a unit test.
-5. Absolute imports only.
 
 ### Running
 

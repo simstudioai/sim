@@ -1,6 +1,6 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { authClientError } from '@/lib/api/client/errors'
 import { client } from '@/lib/auth/client'
 import { OAUTH_CREDENTIAL_DRAFT_CALLBACK_PARAM } from '@/lib/credentials/draft-constants'
 import { getDesktopBridge } from '@/lib/desktop'
@@ -50,7 +50,7 @@ function buildMicrosoftDataverseOAuthLinkRequest({
 /** Fails before a credential draft is created when this web-only flow cannot start. */
 export function assertMicrosoftDataverseWebOAuthAvailable(): void {
   if (getDesktopBridge()?.beginOAuthConnect) {
-    throw new Error('Connect Microsoft Dataverse in the Sim web app.')
+    throw new Error('Connect Microsoft Dataverse in the Sim web app')
   }
 }
 
@@ -64,11 +64,11 @@ export function assertMicrosoftDataverseReconnectAvailable({
   credentialQueryFailed,
 }: AssertMicrosoftDataverseReconnectAvailableParams): void {
   if (credentialQueryFailed) {
-    throw new Error('Failed to check this Dataverse connection. Try again.')
+    throw new Error("Couldn't check this Dataverse connection")
   }
   if (bindingState === 'invalid') {
     throw new Error(
-      'This Dataverse connection has an invalid environment and cannot be reconnected. Create a new one.'
+      'This Dataverse connection has an invalid environment and cannot be reconnected. Create a new one'
     )
   }
   if (bindingState === 'bound') assertMicrosoftDataverseWebOAuthAvailable()
@@ -83,14 +83,7 @@ export function useConnectMicrosoftDataverseOAuthService() {
       const request = buildMicrosoftDataverseOAuthLinkRequest(params)
 
       const result = await client.oauth2.link(request)
-      if (result.error) {
-        throw new Error(
-          getErrorMessage(
-            result.error.message,
-            result.error.statusText || 'Failed to connect Microsoft Dataverse'
-          )
-        )
-      }
+      if (result.error) throw authClientError(result.error)
       return { success: true }
     },
     onError: (error) => {

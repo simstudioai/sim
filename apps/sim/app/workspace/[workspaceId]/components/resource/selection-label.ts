@@ -1,3 +1,14 @@
+import { formatCount } from '@sim/utils/formatting'
+import { countLabel } from '@/lib/core/utils/count-label'
+
+/**
+ * The one delete-dialog title: `Delete {name}` for one item, `Delete N {nouns}` for several. The
+ * name lives only in the title; the dialog's body states the consequence.
+ */
+export function deleteTitle(count: number, name: string, nouns: string): string {
+  return count === 1 ? `Delete ${name}` : `Delete ${formatCount(count)} ${nouns}`
+}
+
 /**
  * Names a multi-row selection for a confirmation prompt: one row reads as itself, several read
  * as a count. Shared so the wording stays identical across every resource list — the phrasing
@@ -5,7 +16,7 @@
  */
 export function selectionLabel(count: number, firstName: string | undefined): string {
   if (count === 1) return firstName ?? 'selected item'
-  return `${count} selected items`
+  return `${formatCount(count)} selected items`
 }
 
 export function selectionActionLabel(
@@ -18,10 +29,10 @@ export function selectionActionLabel(
 }
 
 function countedSelectionActionLabel(action: string, count: number): string {
-  return `${action} ${count} ${count === 1 ? 'item' : 'items'}`
+  return `${action} ${countLabel(count, 'item')}`
 }
 
-interface SelectionToggleActionLabelOptions {
+interface SelectionToggleOptions {
   selectedCount: number
   enabledCount: number
   disabledCount: number
@@ -29,15 +40,23 @@ interface SelectionToggleActionLabelOptions {
   hasExactAffectedCount?: boolean
 }
 
-export function selectionToggleActionLabel({
+/**
+ * Whether the selection's toggle enables or disables, and its label: one item flips, a mixed
+ * selection enables the disabled ones (`Enable 2 items`).
+ */
+export function selectionToggle({
   selectedCount,
   enabledCount,
   disabledCount,
   isSelectedItemEnabled,
   hasExactAffectedCount = true,
-}: SelectionToggleActionLabelOptions): string {
-  if (selectedCount <= 1) return isSelectedItemEnabled ? 'Disable' : 'Enable'
-  const action = disabledCount > 0 ? 'Enable' : 'Disable'
-  if (!hasExactAffectedCount) return `${action} selected items`
-  return countedSelectionActionLabel(action, disabledCount > 0 ? disabledCount : enabledCount)
+}: SelectionToggleOptions): { enable: boolean; label: string } {
+  const enable = selectedCount <= 1 ? !isSelectedItemEnabled : disabledCount > 0
+  const action = enable ? 'Enable' : 'Disable'
+  if (selectedCount <= 1) return { enable, label: action }
+  if (!hasExactAffectedCount) return { enable, label: `${action} selected items` }
+  return {
+    enable,
+    label: countedSelectionActionLabel(action, enable ? disabledCount : enabledCount),
+  }
 }

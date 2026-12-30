@@ -353,7 +353,7 @@ async function flushVariableUpdate(
       pending.opToSocket.forEach((socketId, opId) => {
         io.to(socketId).emit('operation-failed', {
           operationId: opId,
-          error: 'Variable no longer exists',
+          error: 'Variable not found',
           retryable: true,
         })
       })

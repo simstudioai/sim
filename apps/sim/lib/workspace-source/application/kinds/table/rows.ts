@@ -50,7 +50,7 @@ export function unkeyedRows(rows: StoredRows, rowKey: string): RowData[] {
 /** The table's live row version, refusing a table that left the workspace. */
 export async function rowsVersion(ctx: SourceContext, tableId: string): Promise<number> {
   const version = await readCurrentRowsVersion(tableId, ctx.workspace.workspaceId)
-  if (version === null) throw new OrchestrationError('not_found', 'The table no longer exists.')
+  if (version === null) throw new OrchestrationError('not_found', 'Table not found.')
   return version
 }
 

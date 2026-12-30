@@ -276,7 +276,8 @@ export function isStandaloneAdvancedMode(mode: SubBlockConfig['mode']): boolean 
 }
 
 /**
- * Check if any advanced-only or canonical advanced values are present.
+ * Check if any advanced-only or canonical advanced values are present. A standalone advanced
+ * field still at its default (a switch left off) holds nothing the user set, so it doesn't count.
  */
 export function hasAdvancedValues(
   subBlocks: SubBlockConfig[],
@@ -297,12 +298,42 @@ export function hasAdvancedValues(
       continue
     }
 
-    if (isStandaloneAdvancedMode(subBlock.mode) && isNonEmptyValue(values[subBlock.id])) {
+    const value = values[subBlock.id]
+    if (
+      isStandaloneAdvancedMode(subBlock.mode) &&
+      isNonEmptyValue(value) &&
+      !isEqual(value, subBlock.defaultValue)
+    ) {
       return true
     }
   }
 
   return false
+}
+
+/** The basic/advanced pair a subblock is half of, if any. */
+function canonicalPairOf(subBlock: SubBlockConfig, canonicalIndex: CanonicalIndex) {
+  const canonicalId = canonicalIndex.canonicalIdBySubBlockId[subBlock.id]
+  const group = canonicalId ? canonicalIndex.groupsById[canonicalId] : undefined
+  return group && isCanonicalPair(group) ? group : undefined
+}
+
+/**
+ * Whether the editor can show a subblock, going by its mode alone: of a basic/advanced pair the
+ * half in use, and every field outside a pair whichever mode it declares (an advanced-only field
+ * sits under Additional fields, which a search target opens).
+ */
+export function isSubBlockShownInEditor(
+  subBlock: SubBlockConfig,
+  canonicalIndex: CanonicalIndex,
+  values: Record<string, unknown>,
+  overrides?: CanonicalModeOverrides
+): boolean {
+  const pair = canonicalPairOf(subBlock, canonicalIndex)
+  if (!pair) return true
+  return resolveCanonicalMode(pair, values, overrides) === 'advanced'
+    ? pair.advancedIds.includes(subBlock.id)
+    : pair.basicId === subBlock.id
 }
 
 /**
@@ -315,13 +346,8 @@ export function isSubBlockVisibleForMode(
   values: Record<string, unknown>,
   overrides?: CanonicalModeOverrides
 ): boolean {
-  const canonicalId = canonicalIndex.canonicalIdBySubBlockId[subBlock.id]
-  const group = canonicalId ? canonicalIndex.groupsById[canonicalId] : undefined
-
-  if (group && isCanonicalPair(group)) {
-    const mode = resolveCanonicalMode(group, values, overrides)
-    if (mode === 'advanced') return group.advancedIds.includes(subBlock.id)
-    return group.basicId === subBlock.id
+  if (canonicalPairOf(subBlock, canonicalIndex)) {
+    return isSubBlockShownInEditor(subBlock, canonicalIndex, values, overrides)
   }
 
   if (subBlock.mode === 'basic' && displayAdvancedOptions) return false

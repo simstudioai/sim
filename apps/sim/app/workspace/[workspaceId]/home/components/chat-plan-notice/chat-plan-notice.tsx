@@ -1,5 +1,6 @@
 'use client'
 
+import { cn, focusRingOutsetClass } from '@sim/emcn'
 import { useRouter } from 'next/navigation'
 import { CHAT_PLAN_REQUIRED_UPGRADE } from '@/lib/billing/chat-plan'
 import { PRO_TRIAL_DAYS } from '@/lib/billing/constants'
@@ -41,13 +42,16 @@ function ChatPlanNoticeContent() {
   }
 
   return (
-    <p className='mb-4 max-w-chat text-center text-small text-[var(--text-muted)]'>
+    <p className='mb-4 text-sm text-[var(--text-muted)]'>
       Chat with Sim is included with paid plans.{' '}
       {canManageBilling ? (
         <button
           type='button'
           onClick={openUpgrade}
-          className='text-[var(--text-body)] underline underline-offset-2'
+          className={cn(
+            'rounded-sm text-[var(--brand-blue)] hover-hover:underline',
+            focusRingOutsetClass
+          )}
         >
           {offersTrial ? `Start a ${PRO_TRIAL_DAYS}-day free trial` : 'Upgrade your plan'}
         </button>

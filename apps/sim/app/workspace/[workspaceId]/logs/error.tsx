@@ -4,12 +4,6 @@ import { type ErrorBoundaryProps, ErrorState } from '@/app/workspace/[workspaceI
 
 export default function LogsError({ error, reset }: ErrorBoundaryProps) {
   return (
-    <ErrorState
-      error={error}
-      reset={reset}
-      title='Failed to load logs'
-      description='Try again or refresh the page.'
-      loggerName='LogsError'
-    />
+    <ErrorState error={error} reset={reset} title="Couldn't load logs" loggerName='LogsError' />
   )
 }

@@ -248,7 +248,7 @@ export class SandboxOutputDirectoryMissingError extends Error {
 
   constructor(directoryPath: string) {
     super(
-      `The sandbox output directory ${directoryPath} no longer exists — the code deleted it. Write files into it rather than replacing it; no files could be returned from this run.`
+      `The sandbox output directory ${directoryPath} was not found — the code deleted it. Write files into it rather than replacing it; no files could be returned from this run.`
     )
     this.name = 'SandboxOutputDirectoryMissingError'
   }

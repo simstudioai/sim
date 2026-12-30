@@ -34,32 +34,6 @@ export const WebhookRequestBlock: BlockConfig = {
       type: 'code',
       placeholder: 'Enter JSON payload...',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert JSON programmer.
-Generate ONLY the raw JSON object based on the user's request.
-The output MUST be a single, valid JSON object, starting with { and ending with }.
-
-Current payload: {context}
-
-Do not include any explanations, markdown formatting, or other text outside the JSON object.
-
-You have access to the following variables you can use to generate the JSON payload:
-- Use angle brackets for workflow variables, e.g., '<blockName.output>'.
-- Use double curly braces for environment variables, e.g., '{{ENV_VAR_NAME}}'.
-
-Example:
-{
-  "event": "workflow.completed",
-  "data": {
-    "result": "<agent.content>",
-    "timestamp": "<function.result>"
-  }
-}`,
-        placeholder: 'Describe the webhook payload you need...',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'secret',

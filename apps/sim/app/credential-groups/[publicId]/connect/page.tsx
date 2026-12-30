@@ -54,7 +54,7 @@ function getSearchParam(
 }
 
 const UNAVAILABLE_MESSAGE =
-  'This link isn’t available. Ask whoever sent it to check it’s still set up.'
+  "This link isn't available. Ask whoever sent it to check it's still set up."
 const TRY_AGAIN_MESSAGE = 'Try again in a moment.'
 
 /**
@@ -186,7 +186,7 @@ export default async function CredentialGroupConnectPage({
     case 'wrong_account':
       return (
         <WrongAccount
-          description={`You’re signed in as ${session.email}. ${outcome.organizationName} asked ${outcome.maskedEmail} to connect.`}
+          description={`You're signed in as ${session.email}. ${outcome.organizationName} asked ${outcome.maskedEmail} to connect.`}
           callbackUrl={callbackUrl}
           slackHref={slackHref}
         />

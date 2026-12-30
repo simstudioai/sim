@@ -2,8 +2,8 @@
 
 import type React from 'react'
 import { memo, useRef, useState } from 'react'
-import { Button, ChipInput, cn } from '@sim/emcn'
-import { ChevronDown, ChevronRight, ChevronUp, Loader, Search, X } from '@sim/emcn/icons'
+import { Button, Chip, ChipInput, cn, MENU_STYLES, Spinner, Tooltip } from '@sim/emcn'
+import { ChevronDown, ChevronRight, ChevronUp, Search, X } from '@sim/emcn/icons'
 
 interface FindReplaceControls {
   value: string
@@ -37,7 +37,7 @@ export interface FindBarProps {
    * Whether the matches on screen belong to the term that was searched. False
    * while a term's own results are in flight, when the count still describes
    * the previous term and stepping through it would land on a cell the box no
-   * longer names. Defaults to true for surfaces that match synchronously.
+   * longer names. Defaults to `!isStale`.
    */
   canNavigate?: boolean
   /** Number of matches after dropping any the current view cannot show. */
@@ -46,9 +46,22 @@ export interface FindBarProps {
   currentIndex: number
   /** Whether the producer capped the match set. */
   truncated: boolean
-  isLoading: boolean
+  /** Whether matches are still being found, shown as a spinner over "No results". Defaults to `isStale`. */
+  isLoading?: boolean
   inputRef: React.RefObject<HTMLInputElement | null>
   replace?: FindReplaceControls
+  /**
+   * Renders in the surrounding layout's flow instead of floating top-right over
+   * the content — for a surface where a floating element would sit under a
+   * native view, such as the embedded browser.
+   */
+  docked?: boolean
+  /**
+   * Floats on the page gutter at the content's top, rather than in the container's corner: for a
+   * document whose page starts on the page's text edge (a file preview or editor).
+   */
+  onGutter?: boolean
+  autoFocus?: boolean
 }
 
 /**
@@ -56,7 +69,8 @@ export interface FindBarProps {
  * presentational and fully controlled: the surface owns the query, the match
  * model and the stepping; this renders the input, the tally and the
  * next/prev/close controls. Positioned absolutely against the nearest
- * relative container, top-right, the way an in-page find sits in Chrome.
+ * relative container, top-right, the way an in-page find sits in Chrome,
+ * unless `docked`.
  *
  * Memoized: while the bar is open it is a child of a view that re-renders on
  * scroll, hover and selection. Every prop is a primitive or a stable
@@ -71,13 +85,16 @@ export const FindBar = memo(function FindBar({
   onClose,
   onSubmit,
   isStale = false,
-  canNavigate = true,
+  canNavigate = !isStale,
   count,
   currentIndex,
   truncated,
-  isLoading,
+  isLoading = isStale,
   inputRef,
   replace,
+  docked = false,
+  onGutter = false,
+  autoFocus,
 }: FindBarProps) {
   const replaceInputRef = useRef<HTMLInputElement>(null)
   const [showReplace, setShowReplace] = useState(false)
@@ -106,10 +123,11 @@ export const FindBar = memo(function FindBar({
   function counterContent() {
     if (!hasQuery) return null
     if (hasMatches) return `${currentIndex + 1} of ${count}${truncated ? '+' : ''}`
-    return isLoading ? <Loader aria-hidden className='size-[13px] animate-spin' /> : 'No results'
+    return isLoading ? <Spinner /> : 'No results'
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- catches Escape as it bubbles from the find input inside it
     <div
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return
@@ -119,7 +137,13 @@ export const FindBar = memo(function FindBar({
         onClose()
       }}
       className={cn(
-        'absolute top-2 right-2 z-[var(--z-dropdown)] flex max-w-[calc(100%_-_1rem)] flex-col gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] p-1 shadow-medium',
+        'flex flex-col gap-1',
+        !docked &&
+          cn(
+            'absolute z-[var(--z-dropdown)] max-w-[calc(100%_-_1rem)] p-1',
+            onGutter ? 'top-6 right-4 md:right-page-inline' : 'top-2 right-2',
+            MENU_STYLES.surface
+          ),
         replace && 'w-[min(400px,calc(100%_-_1rem))]'
       )}
     >
@@ -128,24 +152,25 @@ export const FindBar = memo(function FindBar({
           <Button
             type='button'
             variant='ghost'
-            size='icon'
-            className='size-6 shrink-0'
+            size='icon-sm'
+            className='shrink-0'
             aria-label={showReplace ? 'Hide replace' : 'Show replace'}
             aria-expanded={showReplace}
             onClick={() => setShowReplace((visible) => !visible)}
           >
-            <ChevronRight className={showReplace ? 'size-[13px] rotate-90' : 'size-[13px]'} />
+            <ChevronRight className={showReplace ? 'size-3.5 rotate-90' : 'size-3.5'} />
           </Button>
         )}
         <ChipInput
           ref={inputRef}
+          autoFocus={autoFocus}
           value={query}
-          placeholder='Search'
+          placeholder='Find'
           aria-label={ariaLabel}
           spellCheck={false}
           autoComplete='off'
           icon={Search}
-          className={replace ? 'min-w-0 flex-1' : 'w-[200px]'}
+          className={replace ? 'min-w-0 flex-1' : 'w-50 min-w-0'}
           onChange={(e) => onQueryChange(e.target.value)}
           onKeyDown={handleKeyDown}
           endAdornment={
@@ -153,7 +178,7 @@ export const FindBar = memo(function FindBar({
               <Button
                 type='button'
                 variant='ghost'
-                size='icon'
+                size='icon-sm'
                 className='-mr-1 shrink-0'
                 aria-label='Clear search'
                 onClick={() => {
@@ -161,7 +186,7 @@ export const FindBar = memo(function FindBar({
                   inputRef.current?.focus()
                 }}
               >
-                <X className='size-[13px]' />
+                <X className='size-3.5' />
               </Button>
             ) : undefined
           }
@@ -171,45 +196,63 @@ export const FindBar = memo(function FindBar({
           inserted together with its text is announced unreliably. */}
         <span
           aria-live='polite'
-          className='flex min-w-[64px] shrink-0 items-center justify-end px-1 text-caption whitespace-nowrap text-[var(--text-muted)] tabular-nums'
+          className='flex min-w-16 shrink-0 items-center justify-end px-1 text-caption whitespace-nowrap text-[var(--text-muted)] tabular-nums'
         >
           {counterContent()}
         </span>
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon'
-          className='size-6 shrink-0'
-          aria-label='Previous match'
-          title='Previous match (Shift+Enter)'
-          disabled={!navEnabled}
-          onClick={onPrev}
-        >
-          <ChevronUp className='size-[13px]' />
-        </Button>
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon'
-          className='size-6 shrink-0'
-          aria-label='Next match'
-          title='Next match (Enter)'
-          disabled={!navEnabled}
-          onClick={onNext}
-        >
-          <ChevronDown className='size-[13px]' />
-        </Button>
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon'
-          className='size-6 shrink-0'
-          aria-label='Close find'
-          title='Close (Esc)'
-          onClick={onClose}
-        >
-          <X className='size-[13px]' />
-        </Button>
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              className='shrink-0'
+              aria-label='Previous match'
+              disabled={!navEnabled}
+              onClick={onPrev}
+            >
+              <ChevronUp className='size-3.5' />
+            </Button>
+          </Tooltip.Trigger>
+          <Tooltip.Content>
+            <Tooltip.Shortcut keys='Shift+Enter'>Previous match</Tooltip.Shortcut>
+          </Tooltip.Content>
+        </Tooltip.Root>
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              className='shrink-0'
+              aria-label='Next match'
+              disabled={!navEnabled}
+              onClick={onNext}
+            >
+              <ChevronDown className='size-3.5' />
+            </Button>
+          </Tooltip.Trigger>
+          <Tooltip.Content>
+            <Tooltip.Shortcut keys='Enter'>Next match</Tooltip.Shortcut>
+          </Tooltip.Content>
+        </Tooltip.Root>
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              className='shrink-0'
+              aria-label='Close find'
+              onClick={onClose}
+            >
+              <X className='size-3.5' />
+            </Button>
+          </Tooltip.Trigger>
+          <Tooltip.Content>
+            <Tooltip.Shortcut keys='Esc'>Close</Tooltip.Shortcut>
+          </Tooltip.Content>
+        </Tooltip.Root>
       </div>
       {replace && showReplace && (
         <div className='flex items-center gap-1.5'>
@@ -218,7 +261,7 @@ export const FindBar = memo(function FindBar({
             ref={replaceInputRef}
             value={replace.value}
             placeholder='Replace'
-            aria-label='Replace in document'
+            aria-label='Replace with'
             spellCheck={false}
             autoComplete='off'
             className='min-w-0 flex-1'
@@ -231,9 +274,7 @@ export const FindBar = memo(function FindBar({
               }
             }}
           />
-          <Button
-            type='button'
-            variant='quiet'
+          <Chip
             size='sm'
             disabled={!replace.canReplace}
             onClick={() => {
@@ -242,15 +283,11 @@ export const FindBar = memo(function FindBar({
             }}
           >
             Replace
-          </Button>
-          <Button
-            type='button'
-            variant='quiet'
+          </Chip>
+          <Chip
             size='sm'
-            title={
-              !replace.canReplaceAll && truncated ? 'Narrow the search to replace all' : undefined
-            }
             disabled={!replace.canReplaceAll}
+            disabledReason={truncated ? 'Narrow the search to replace all' : undefined}
             aria-label='Replace all matches'
             onClick={() => {
               replace.onReplaceAll()
@@ -258,7 +295,7 @@ export const FindBar = memo(function FindBar({
             }}
           >
             All
-          </Button>
+          </Chip>
         </div>
       )}
     </div>

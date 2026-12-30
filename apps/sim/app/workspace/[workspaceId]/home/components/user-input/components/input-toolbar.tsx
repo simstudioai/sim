@@ -8,11 +8,8 @@ interface InputToolbarProps {
   leadingControls: ReactNode
   showEffortSelector?: boolean
   plan?: boolean
-  selectionControl?: ReactNode
   voiceControl?: ReactNode
-  beforeSubmitControl?: ReactNode
   submitControl?: ReactNode
-  trailingControls?: ReactNode
   editor?: ReactNode
   expanded?: boolean
   leadingRef?: RefObject<HTMLDivElement | null>
@@ -24,11 +21,8 @@ export function InputToolbar({
   leadingControls,
   showEffortSelector = true,
   plan = false,
-  selectionControl,
   voiceControl,
-  beforeSubmitControl,
   submitControl,
-  trailingControls,
   editor,
   expanded = false,
   leadingRef,
@@ -38,14 +32,14 @@ export function InputToolbar({
     <div
       className={
         editor
-          ? '@container/input-toolbar grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-3'
+          ? '@container/input-toolbar grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-2'
           : '@container/input-toolbar flex flex-wrap items-center justify-between gap-y-1'
       }
     >
       <div
         ref={leadingRef}
         className={cn(
-          'flex min-h-[30px] shrink-0 items-center gap-1 @max-[280px]/input-toolbar:gap-0',
+          'flex min-h-7.5 shrink-0 items-center',
           editor && 'col-start-1',
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}
@@ -62,23 +56,18 @@ export function InputToolbar({
       <div
         ref={trailingRef}
         className={cn(
-          'ml-auto flex min-h-[30px] shrink-0 items-center gap-1 @max-[280px]/input-toolbar:gap-0',
+          'ml-auto flex min-h-7.5 shrink-0 items-center gap-0.5 @max-[280px]/input-toolbar:gap-0',
           editor && 'col-start-3',
           editor && (expanded ? 'row-start-2' : 'row-start-1')
         )}
       >
-        {trailingControls ?? (
-          <>
-            {(selectionControl || showEffortSelector || voiceControl) && (
-              <div className='flex items-center gap-[inherit]'>
-                {selectionControl ?? (showEffortSelector && <EffortSelector plan={plan} />)}
-                {voiceControl}
-              </div>
-            )}
-            {beforeSubmitControl}
-            {submitControl}
-          </>
+        {(showEffortSelector || voiceControl) && (
+          <div className='flex items-center gap-[inherit]'>
+            {showEffortSelector && <EffortSelector plan={plan} />}
+            {voiceControl}
+          </div>
         )}
+        {submitControl}
       </div>
     </div>
   )

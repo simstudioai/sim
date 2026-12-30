@@ -38,7 +38,7 @@ export const SIM_DIR = fileURLToPath(new URL('../../sim/', import.meta.url))
 
 /** Above the 5s an account teardown may legitimately hold `before-quit`. */
 const QUIT_DEADLINE_MS = 15_000
-const QUIT_PROMPT_TITLE = 'Quit Sim?'
+const QUIT_PROMPT_TITLE = 'Quit Sim'
 const OUTPUT_TAIL_BYTES = 64 * 1024
 
 export type DesktopBridge = typeof globalThis & { simDesktop: SimDesktopApi }
@@ -250,13 +250,13 @@ async function launchDesktop(options: LaunchOptions & { userData: string }): Pro
   return desktop
 }
 
-/** Answers the quit prompt with Quit Anyway when `window` is that prompt. */
+/** Answers the quit prompt with Quit anyway when `window` is that prompt. */
 async function quitAnyway(window: Page): Promise<void> {
   await window.waitForLoadState('domcontentloaded')
   if (!window.url().endsWith('/dialog.html')) return
   await window.getByRole('dialog').waitFor()
   if ((await window.title()) !== QUIT_PROMPT_TITLE) return
-  await window.getByRole('button', { name: 'Quit Anyway', exact: true }).click()
+  await window.getByRole('button', { name: 'Quit anyway', exact: true }).click()
 }
 
 /**
@@ -271,7 +271,7 @@ async function quitDesktop(
   if (hasExited(child)) return
   const exited = once(child, 'exit')
   // A test that leaves work running (a terminal command, a download) gets the quit prompt, which
-  // a user quitting deliberately answers with Quit Anyway.
+  // a user quitting deliberately answers with Quit anyway.
   desktop.app.on('window', (window) => void quitAnyway(window).catch(() => {}))
   // The exit event is the outcome; close() itself rejects once the process is gone.
   void desktop.app.close().catch(() => {})

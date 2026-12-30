@@ -192,12 +192,6 @@ export const DocuSignBlock: BlockConfig = {
       placeholder: '[{"roleName":"Signer","name":"John Doe","email":"john@example.com"}]',
       condition: { field: 'operation', value: 'create_from_template' },
       required: { field: 'operation', value: 'create_from_template' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of DocuSign template role objects. Each role needs: roleName (must match the template role name), name (full name), email (email address). Return ONLY the JSON array.',
-        generationType: 'json-object',
-      },
     },
 
     // Envelope ID field (shared across multiple operations)
@@ -244,11 +238,6 @@ export const DocuSignBlock: BlockConfig = {
       placeholder: 'ISO 8601 date (defaults to 30 days ago)',
       condition: { field: 'operation', value: 'list_envelopes' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'toDate',
@@ -257,11 +246,6 @@ export const DocuSignBlock: BlockConfig = {
       placeholder: 'ISO 8601 date',
       condition: { field: 'operation', value: 'list_envelopes' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'listEnvelopeStatus',

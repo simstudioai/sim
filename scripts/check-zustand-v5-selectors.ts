@@ -1,10 +1,24 @@
 #!/usr/bin/env bun
+/**
+ * Audits Zustand store reads in `apps/sim` for the v5 hazards that re-render or loop forever:
+ * a store hook called with no selector (it subscribes to the whole store), a v4-style second
+ * equality argument (v5 `create()` hooks ignore it), and a selector that returns a fresh value on
+ * every call (an object or array literal, `Object.keys/values/entries`, `.map`/`.filter`, a new
+ * `Set`/`Map`, an inline `?? []` fallback), which Zustand v5 compares by reference. It also fails a
+ * `persist` with no `partialize`, or one that returns the whole state or a deny-list spread
+ * (`.claude/rules/sim-stores.md`). `useShallow(…)` selectors and primitive-derived returns
+ * (`Object.keys(s.x).length`) pass. An intentional exception is marked on the line above with
+ * `// zustand-v5-safe: <reason>`.
+ *
+ * Run: `bun run check:zustand-v5`
+ */
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parse } from '@babel/parser'
 import { getErrorMessage } from '@sim/utils/errors'
 
-const ROOT = path.resolve(import.meta.dir, '..')
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APP_DIR = path.join(ROOT, 'apps/sim')
 
 const SKIP_DIRS = new Set(['node_modules', '.next', '.turbo', 'coverage', 'dist', 'build'])
@@ -211,10 +225,15 @@ function lineNumberAt(source: string, index: number): number {
   return line
 }
 
+/**
+ * Whether a `// zustand-v5-safe: <reason>` comment sits in the comment block directly above the
+ * line the call starts on (`const x = useStore(…)` included: that line's own code is skipped).
+ */
 function hasSafeAnnotation(source: string, callStart: number): boolean {
   const before = source.slice(0, callStart)
   const lines = before.split('\n')
-  for (let i = lines.length - 1; i >= Math.max(0, lines.length - 4); i--) {
+  const first = lines.length - 2
+  for (let i = first; i >= Math.max(0, first - 3); i--) {
     const trimmed = lines[i]?.trim()
     if (!trimmed) continue
     if (trimmed.includes(SAFE_ANNOTATION) && trimmed.split(SAFE_ANNOTATION)[1]?.trim()) {
@@ -231,7 +250,7 @@ function oneLineSnippet(source: string, start: number, end: number): string {
   return source.slice(start, end).replace(/\s+/g, ' ').trim().slice(0, 180)
 }
 
-function auditFile(file: string, source: string): Violation[] {
+export function auditFile(file: string, source: string): Violation[] {
   const violations: Violation[] = []
   STORE_HOOK_CALL_PATTERN.lastIndex = 0
 
@@ -434,7 +453,7 @@ function findPartialize(options: SyntaxNode): SyntaxNode | null {
  * Without one, zustand writes the whole state — transient flags, drag state, `_hasHydrated` —
  * to storage and rehydrates it on the next load.
  */
-function auditPersist(file: string, source: string): Violation[] {
+export function auditPersist(file: string, source: string): Violation[] {
   const persistImport = PERSIST_IMPORT.exec(source)
   if (!persistImport) return []
   const local = persistImport[1] ?? 'persist'
@@ -552,7 +571,9 @@ async function main() {
   process.exit(1)
 }
 
-void main().catch((error) => {
-  console.error('Zustand v5 selector audit failed:', error)
-  process.exit(1)
-})
+if (import.meta.main) {
+  void main().catch((error) => {
+    console.error('Zustand v5 selector audit failed:', error)
+    process.exit(1)
+  })
+}

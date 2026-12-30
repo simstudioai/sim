@@ -811,11 +811,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: 'ISO 8601 timestamp',
       condition: { field: 'operation', value: ['update_ticket', 'create_ticket'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an ISO 8601 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'customFields',
@@ -824,12 +819,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: '{"cf_field": "value"}',
       condition: { field: 'operation', value: ['update_ticket', 'create_ticket'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object mapping Zoho Desk custom field API names (they start with cf_) to values. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'href',
@@ -1020,13 +1009,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: '{"email": "person@example.com"}',
       condition: { field: 'operation', value: ['create_ticket', 'update_ticket'] },
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-object',
-        placeholder: 'Describe the contact',
-        prompt:
-          'New contact JSON: email or lastName is required; firstName is optional. Provide either this or ticketContactId. Return ONLY the JSON object.',
-      },
     },
     {
       id: 'uploads',
@@ -1036,13 +1018,6 @@ export const ZohoDeskBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_ticket', 'update_ticket'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-array',
-        placeholder: 'Describe the uploads',
-        prompt:
-          'File attachments in the ticket. For more information, refer to the Uploads section JSON array. Return ONLY the JSON array.',
-      },
     },
     {
       id: 'webUrl',
@@ -1060,13 +1035,6 @@ export const ZohoDeskBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_ticket', 'update_ticket'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-array',
-        placeholder: 'Describe the shared departments',
-        prompt:
-          'Departments to share the ticket with, as a JSON array of objects {"id": "<departmentId>", "type": "READ_ONLY" | "READ_WRITE" | "RESTRICTED_ACCESS"}. Return ONLY the JSON array.',
-      },
     },
     {
       id: 'teamId',
@@ -1084,12 +1052,6 @@ export const ZohoDeskBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_ticket', 'update_ticket'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-array',
-        placeholder: 'Describe the secondary contacts',
-        prompt: 'List of Secondary contacts JSON array. Return ONLY the JSON array.',
-      },
     },
     {
       id: 'entitySkills',
@@ -1099,13 +1061,6 @@ export const ZohoDeskBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_ticket', 'update_ticket'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-array',
-        placeholder: 'Describe the entity skills',
-        prompt:
-          'JSON array of up to 10 skill IDs, ordered from highest to lowest assignment priority. Return ONLY the JSON array.',
-      },
     },
     {
       id: 'ticketNumber',
@@ -1114,12 +1069,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: "The ticket's serial number exact match Comma-separated values.",
       condition: { field: 'operation', value: ['search_tickets'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          "The ticket's serial number exact match Comma-separated values. Return ONLY the comma-separated values.",
-      },
     },
     {
       id: 'accountName',
@@ -1155,13 +1104,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: '2026-01-01T00:00:00.000Z,2026-01-31T23:59:59.000Z',
       condition: { field: 'operation', value: ['search_tickets'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the date or time range',
-        prompt:
-          'Generate two comma-separated ISO 8601 timestamps. Return ONLY the comma-separated timestamps.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'createdTimeRange',
@@ -1173,13 +1115,6 @@ export const ZohoDeskBlock: BlockConfig = {
         value: ['search_tickets', 'search_contacts', 'search_accounts'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the date or time range',
-        prompt:
-          'Generate two comma-separated ISO 8601 timestamps. Return ONLY the comma-separated timestamps.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'accountId',
@@ -1188,12 +1123,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder:
         'ID of the account associated with the ticket exact match Comma-separated values.',
       condition: { field: 'operation', value: ['update_account', 'get_account'] },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'ID of the account associated with the ticket exact match Comma-separated values. Return ONLY the comma-separated values.',
-      },
       required: { field: 'operation', value: ['update_account', 'get_account'] },
     },
     {
@@ -1206,13 +1135,6 @@ export const ZohoDeskBlock: BlockConfig = {
         value: ['search_tickets', 'search_contacts', 'search_accounts'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the date or time range',
-        prompt:
-          'Generate two comma-separated ISO 8601 timestamps. Return ONLY the comma-separated timestamps.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'customerResponseTimeRange',
@@ -1221,13 +1143,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: '2026-01-01T00:00:00.000Z,2026-01-31T23:59:59.000Z',
       condition: { field: 'operation', value: ['search_tickets'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the date or time range',
-        prompt:
-          'Generate two comma-separated ISO 8601 timestamps. Return ONLY the comma-separated timestamps.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'tag',
@@ -1335,13 +1250,6 @@ export const ZohoDeskBlock: BlockConfig = {
       condition: { field: 'operation', value: ['update_comment', 'add_comment'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-array',
-        placeholder: 'Describe the attachment ids',
-        prompt:
-          'List of attachment IDs, applicable only for EMAIL channel. For information on how to retrieve attachment IDs, refer to the Uploads section. JSON array. Return ONLY the JSON array.',
-      },
     },
     {
       id: 'to',
@@ -1432,12 +1340,6 @@ export const ZohoDeskBlock: BlockConfig = {
         'Comma-separated array of role IDs. Maximum number of IDs allowed is 50. Comma-separated values.',
       condition: { field: 'operation', value: ['list_agents'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'Comma-separated array of role IDs. Maximum number of IDs allowed is 50. Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'cfSearchStr',
@@ -1523,12 +1425,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: 'Enter profile ids',
       condition: { field: 'operation', value: ['list_agents'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'Comma-separated array of profile IDs. Maximum number of IDs allowed is 50. Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'isConfirmed',
@@ -1586,11 +1482,6 @@ export const ZohoDeskBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Enter email',
       condition: { field: 'operation', value: ['search_tickets', 'search_contacts'] },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt: `The corresponding email address associated with the ticket. example: 1. email=jack* 2.email=\${notempty} 3.email=\${empty} wildcard search empty check not empty check Comma-separated values. Return ONLY the comma-separated values.`,
-      },
     },
     {
       id: 'searchPhone',
@@ -1599,12 +1490,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: 'Enter phone',
       condition: { field: 'operation', value: ['search_tickets', 'search_contacts'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'The phone number provided in the ticket wildcard search empty check not empty check Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'searchAccountName',
@@ -1640,12 +1525,6 @@ export const ZohoDeskBlock: BlockConfig = {
         'ID of the product associated with the ticket exact match Comma-separated values.',
       condition: { field: 'operation', value: ['search_tickets'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'ID of the product associated with the ticket exact match Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'searchContactId',
@@ -1653,12 +1532,6 @@ export const ZohoDeskBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'ID of the contact who raised the ticket exact match Comma-separated values.',
       condition: { field: 'operation', value: ['search_tickets'] },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'ID of the contact who raised the ticket exact match Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'searchPriority',
@@ -1667,12 +1540,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: 'Priority of the ticket exact match Comma-separated values.',
       condition: { field: 'operation', value: ['search_tickets'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'Priority of the ticket exact match Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'searchAssigneeId',
@@ -1682,12 +1549,6 @@ export const ZohoDeskBlock: BlockConfig = {
         'ID of the agent who is assigned to resolve the ticket exact match Comma-separated values.',
       condition: { field: 'operation', value: ['search_tickets'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'ID of the agent who is assigned to resolve the ticket exact match Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'searchAccountId',
@@ -1697,12 +1558,6 @@ export const ZohoDeskBlock: BlockConfig = {
         'ID of the account associated with the ticket exact match Comma-separated values.',
       condition: { field: 'operation', value: ['search_tickets'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'ID of the account associated with the ticket exact match Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'searchStatus',
@@ -1711,11 +1566,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: 'Enter status',
       condition: { field: 'operation', value: ['search_tickets'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt: `Status of the ticket inclusive of custom status. example: 1. status=open,in progress 2. status=\${open} exact match Comma-separated values. Return ONLY the comma-separated values.`,
-      },
     },
     {
       id: 'searchChannel',
@@ -1750,12 +1600,6 @@ export const ZohoDeskBlock: BlockConfig = {
         'Mobile number of the contact wildcard search empty check not empty check Comma-separated values.',
       condition: { field: 'operation', value: ['search_contacts'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'Mobile number of the contact wildcard search empty check not empty check Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'searchLastName',
@@ -1866,13 +1710,6 @@ export const ZohoDeskBlock: BlockConfig = {
       condition: { field: 'operation', value: ['send_reply'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-array',
-        placeholder: 'Describe the attachment ids',
-        prompt:
-          'List of attachment IDs, applicable only for EMAIL channel. For information on how to retrieve attachment IDs, refer to the Uploads section. JSON array. Return ONLY the JSON array.',
-      },
     },
     {
       id: 'ticketSearchSortBy',
@@ -1890,12 +1727,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: 'ID of the ticket. Exact match. Comma-separated values.',
       condition: { field: 'operation', value: ['search_tickets'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'ID of the ticket exact match Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'ticketSearchCustomField1',
@@ -2003,12 +1834,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: 'ID of the contact. Exact match. Comma-separated values.',
       condition: { field: 'operation', value: ['search_contacts'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'ID of the ticket exact match Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'contactSearchCustomField1',
@@ -2114,12 +1939,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: 'ID of the account. Exact match. Comma-separated values.',
       condition: { field: 'operation', value: ['search_accounts'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'ID of the ticket exact match Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'accountSearchCustomField1',
@@ -2316,12 +2135,6 @@ export const ZohoDeskBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Account to which the contact is mapped',
       condition: { field: 'operation', value: ['create_contact', 'update_contact'] },
-      wandConfig: {
-        enabled: true,
-        placeholder: 'Describe the values to include',
-        prompt:
-          'ID of the account associated with the ticket exact match Comma-separated values. Return ONLY the comma-separated values.',
-      },
     },
     {
       id: 'contactFirstName',
@@ -2408,12 +2221,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: '{"cf_field": "value"}',
       condition: { field: 'operation', value: ['create_contact', 'update_contact'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object mapping Zoho Desk custom field API names (they start with cf_) to values. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'contactCity',
@@ -2517,12 +2324,6 @@ export const ZohoDeskBlock: BlockConfig = {
       placeholder: '{"cf_field": "value"}',
       condition: { field: 'operation', value: ['create_account', 'update_account'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object mapping Zoho Desk custom field API names (they start with cf_) to values. Return ONLY the JSON object - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'accountCity',
@@ -2596,13 +2397,6 @@ export const ZohoDeskBlock: BlockConfig = {
       condition: { field: 'operation', value: ['create_account', 'update_account'] },
       mode: 'advanced',
       language: 'json',
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-array',
-        placeholder: 'Describe the associated slaids',
-        prompt:
-          'IDs of the SLAs associated with the account. An account can have multiple SLAs, but only one SLA per department can be mapped to it. JSON array. Return ONLY the JSON array.',
-      },
     },
     ...getTrigger('zoho_desk').subBlocks,
   ],

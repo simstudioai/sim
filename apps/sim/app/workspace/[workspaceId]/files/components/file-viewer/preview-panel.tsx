@@ -411,7 +411,7 @@ const HtmlPreview = memo(function HtmlPreview({
              which works in the sandbox but only on a real user click. */
           sandbox='allow-scripts'
           referrerPolicy='no-referrer'
-          title='HTML Preview'
+          title='HTML preview'
           className='min-h-0 w-full flex-1 border-0 bg-[var(--surface-2)]'
         />
       )}

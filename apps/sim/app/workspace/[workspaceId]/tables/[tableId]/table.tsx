@@ -1,15 +1,19 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { Chip, ChipConfirmModal, toast } from '@sim/emcn'
-import { Download, Lock, Pencil, Trash, Upload } from '@sim/emcn/icons'
+import { ChipConfirmModal, toast } from '@sim/emcn'
+import { Download, Lock, Upload } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { isEqual } from 'es-toolkit'
 import { useParams, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
+import { EmptyState } from '@/components/empty-state/empty-state'
+import { QueryLoadError } from '@/components/resource-states'
+import { type SettingsAction, SettingsActionChip } from '@/components/settings/settings-header'
+import { toastError } from '@/lib/api/client/error-toast'
 import type { MothershipTableViewContext } from '@/lib/api/contracts/mothership-resources'
 import type { RunLimit, RunMode, TableViewWire } from '@/lib/api/contracts/tables'
+import { countLabel } from '@/lib/core/utils/count-label'
 import { captureEvent } from '@/lib/posthog/client'
 import type {
   ColumnDefinition,
@@ -25,6 +29,7 @@ import type {
 import { getColumnId } from '@/lib/table/column-keys'
 import { withCellValueFilter } from '@/lib/table/query-builder/cell-filter'
 import { resolveWorkflowGroupDeploymentMode } from '@/lib/table/workflow-groups/deployment-mode'
+import { ErrorShell } from '@/app/workspace/[workspaceId]/components/error'
 import {
   folderBreadcrumbItems,
   FOLDERED_RESOURCE_HEADERS,
@@ -32,15 +37,24 @@ import {
   useFolderAncestors,
 } from '@/app/workspace/[workspaceId]/components/folders'
 import { PresenceAvatars } from '@/app/workspace/[workspaceId]/components/presence/presence-avatars'
-import type { BreadcrumbItem } from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
+import {
+  type BreadcrumbItem,
+  PENDING_CRUMB_LABEL,
+} from '@/app/workspace/[workspaceId]/components/resource/components/resource-header'
 import type {
   ColumnOption,
+  FilterTag,
   SortConfig,
 } from '@/app/workspace/[workspaceId]/components/resource/components/resource-options'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
+import {
+  deleteAction,
+  disabledBy,
+  renameAction,
+} from '@/app/workspace/[workspaceId]/components/row-actions'
 import { LogDetails } from '@/app/workspace/[workspaceId]/logs/components'
 import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/providers/global-commands-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import {
   getTableViewRevision,
   resolveTableViewConfig,
@@ -49,6 +63,7 @@ import {
   shouldApplyTableViewRevision,
   type TableViewRevision,
 } from '@/app/workspace/[workspaceId]/tables/[tableId]/view-state'
+import { DeleteTableModal } from '@/app/workspace/[workspaceId]/tables/components/delete-table-modal'
 import { ImportCsvDialog } from '@/app/workspace/[workspaceId]/tables/components/import-csv-dialog'
 import { ImportProgressMenu } from '@/app/workspace/[workspaceId]/tables/components/import-progress-menu'
 import { useLogByExecutionId } from '@/hooks/queries/logs'
@@ -76,7 +91,6 @@ import { useTableViewPinStore } from '@/stores/table/view-pin/store'
 import {
   type ColumnConfig,
   ColumnConfigSidebar,
-  ColumnDropdown,
   ColumnsMenu,
   EnrichmentDetails,
   EnrichmentsSidebar,
@@ -85,17 +99,18 @@ import {
   RunStatusControl,
   SaveViewModal,
   type SelectionSnapshot,
-  TableActionBar,
   TableFilter,
   TableGrid,
+  TableSelectionActions,
+  VIEWS_MENU_PLACEHOLDER,
   ViewsMenu,
   type WorkflowConfig,
   WorkflowSidebar,
 } from './components'
-import { COLUMN_SIDEBAR_WIDTH } from './components/table-grid/constants'
 import { columnTypeIcon } from './components/table-grid/headers'
 import { useTable, useTableEventStream, useTableRoom } from './hooks'
 import {
+  blockedReason,
   type BlockedTableAction,
   describeBlockedAction,
   LOCK_TOOLTIPS,
@@ -108,7 +123,7 @@ import {
   tableDetailUrlKeys,
 } from './search-params'
 import type { QueryOptions, RowInsertTarget } from './types'
-import { generateColumnName } from './utils'
+import { generateColumnName, tableFilterChips } from './utils'
 
 const logger = createLogger('Table')
 
@@ -187,7 +202,7 @@ interface ViewConfigKeep {
 /**
  * Page-level wrapper for the table detail view. Mirrors the shape of
  * `logs/logs.tsx`: a thin orchestrator that composes the data grid (`<TableGrid>`)
- * and the page-level surface (sidebars, modals, action bar, breadcrumbs).
+ * and the page-level surface (sidebars, modals, selection commands, breadcrumbs).
  *
  * Owns the at-most-one-open invariant for the three slideout panels (column
  * config, workflow config, execution details) via a single reducer. The grid
@@ -215,16 +230,16 @@ export function Table({
   // Plain function: `useTableEventStream` keeps it in a ref (its effect doesn't
   // depend on the identity), so a stable reference buys nothing here.
   const onUsageLimitReached = ({ message }: { dispatchId?: string; message: string }) => {
-    toast.error(message, {
+    toast.error("Couldn't run cells", {
+      description: message,
       action: { label: 'Upgrade', onClick: () => navigateToSettings({ section: 'billing' }) },
     })
   }
   useTableEventStream({ tableId, workspaceId, onUsageLimitReached })
 
   // Live table presence (cell-selection carets + avatars). Runs in both modes so the
-  // mothership chat panel shows collaborators' live selections too. The avatar stack lives
-  // only in the `!embedded` Resource.Header, so the embedded panel gets carets without avatars
-  // for free — matching the panel's own-chrome layout.
+  // mothership chat panel shows collaborators' live selections too. The avatar stack shows only
+  // on the page's control bar, so the embedded panel gets carets without avatars.
   const { otherUsers: presenceUsers, remoteSelections, emitCellSelection } = useTableRoom(tableId)
 
   const [slideout, dispatch] = useReducer(slideoutReducer, { kind: 'none' })
@@ -243,8 +258,7 @@ export function Table({
   } | null>(null)
   const [deletingColumns, setDeletingColumns] = useState<string[] | null>(null)
   const [selection, setSelection] = useState<SelectionSnapshot>({
-    actionBarRowIds: [],
-    runningInActionBarSelection: 0,
+    runningInSelection: 0,
     totalRunning: 0,
     hasRunningCell: false,
     hasActiveDispatch: false,
@@ -308,8 +322,8 @@ export function Table({
   const onCloseSlideout = () => dispatch({ type: 'CLOSE' })
   const onOpenRowModal = (row: TableRowType) => setEditingRow(row)
   const onOpenAddRowModal = (insertAt: RowInsertTarget = {}) => setAddRowTarget(insertAt)
-  // useCallback because <Resource.Header> is memo-wrapped — these flow into
-  // the breadcrumbs / headerActions memos, whose identity drives that re-render.
+  // useCallback: these flow into the memoized trail and header actions, whose identity
+  // drives the memo-wrapped <Resource.Header> re-render.
   const onRequestDeleteTable = useCallback(() => setShowDeleteTableConfirm(true), [])
   const onRequestImportCsv = useCallback(() => setIsImportCsvOpen(true), [])
   // Used inside grid's `useCallback` deps — identity stability prevents the
@@ -363,14 +377,8 @@ export function Table({
     ((previousName: string, newName: string) => void) | null
   >(null)
 
-  const {
-    data: viewsData,
-    isError: viewsErrored,
-    isFetching: viewsFetching,
-  } = useTableViews({
-    workspaceId,
-    tableId,
-  })
+  const viewsQuery = useTableViews({ workspaceId, tableId })
+  const { data: viewsData, isError: viewsErrored, isFetching: viewsFetching } = viewsQuery
   const views = viewsData ?? NO_VIEWS
   /** A views list exists — fresh or cached. A failed background refetch flips
    *  `isError` while the cached list stays perfectly usable (and every view
@@ -385,6 +393,8 @@ export function Table({
     columns,
     tableWorkflowGroups,
     workflows,
+    rowsBlocked,
+    isTableNotFound,
     // Server-bound scopes use this: a filter condition the current schema
     // invalidated is pruned from the rows query, so the delete must target the
     // same predicate the grid is displaying.
@@ -506,17 +516,19 @@ export function Table({
     (viewId: string | null) => {
       const patch = pendingLayoutPatchRef.current
       pendingLayoutPatchRef.current = null
-      if (!patch || !userPermissions.canEdit) return
+      if (!patch || !userPermissions.hasEditRole) return
       if (viewId) {
         updateViewMutation.mutate(
           { viewId, configPatch: patch },
-          { onError: (error) => toast.error(getErrorMessage(error, 'Failed to save layout')) }
+          {
+            onError: (error) => toastError("Couldn't save layout", error),
+          }
         )
         return
       }
       updateMetadataMutation.mutate(patch)
     },
-    [userPermissions.canEdit]
+    [userPermissions.hasEditRole]
   )
 
   /** What the user has already set by hand when the first view resolves. */
@@ -552,17 +564,17 @@ export function Table({
   const flushPendingViewConfig = useCallback(
     (viewId: string) => {
       const configPatch = pendingViewConfigRef.current
-      if (!configPatch || !userPermissions.canEdit) return
+      if (!configPatch || !userPermissions.hasEditRole) return
       pendingViewConfigRef.current = null
       updateViewMutation.mutate(
         { viewId, configPatch },
         {
           onSuccess: () => releasePersistedViewState(viewId, configPatch),
-          onError: (error) => toast.error(getErrorMessage(error, 'Failed to save view')),
+          onError: (error) => toastError("Couldn't save view", error),
         }
       )
     },
-    [userPermissions.canEdit, releasePersistedViewState]
+    [userPermissions.hasEditRole, releasePersistedViewState]
   )
 
   /**
@@ -816,7 +828,7 @@ export function Table({
     updateViewMutation.mutate(
       { viewId, isDefault: true },
       {
-        onError: (error) => toast.error(getErrorMessage(error, 'Failed to set default view')),
+        onError: (error) => toastError("Couldn't set default view", error),
       }
     )
   }, [])
@@ -834,7 +846,7 @@ export function Table({
    */
   const persistActiveViewConfig = useCallback(
     (configPatch: TableViewConfig) => {
-      if (!userPermissions.canEdit) return
+      if (!userPermissions.hasEditRole) return
       const viewId = activeView?.id ?? pendingCreatedViewIdRef.current
       if (!viewId) {
         if (!ownerResolvedRef.current) {
@@ -850,11 +862,11 @@ export function Table({
         { viewId, configPatch },
         {
           onSuccess: () => releasePersistedViewState(viewId, configPatch),
-          onError: (error) => toast.error(getErrorMessage(error, 'Failed to save view')),
+          onError: (error) => toastError("Couldn't save view", error),
         }
       )
     },
-    [activeView?.id, userPermissions.canEdit, releasePersistedViewState]
+    [activeView?.id, userPermissions.hasEditRole, releasePersistedViewState]
   )
 
   /**
@@ -890,7 +902,7 @@ export function Table({
       // The resize grip and drag handles stay live for read-only members, so
       // without this a resize fires a write-gated PATCH and an error toast. Local
       // layout still updates — only the persist is suppressed.
-      if (!userPermissions.canEdit) return
+      if (!userPermissions.hasEditRole) return
       // `owner` is stamped by the GRID — the layout source it was displaying
       // when the write happened — so routing no longer depends on when the
       // resolve effect ran relative to the grid's own effects. A write stamped
@@ -901,7 +913,9 @@ export function Table({
       if (target) {
         updateViewMutation.mutate(
           { viewId: target, configPatch: patch },
-          { onError: (error) => toast.error(getErrorMessage(error, 'Failed to save layout')) }
+          {
+            onError: (error) => toastError("Couldn't save layout", error),
+          }
         )
         return
       }
@@ -913,7 +927,7 @@ export function Table({
       }
       updateMetadataMutation.mutate(patch)
     },
-    [userPermissions.canEdit]
+    [userPermissions.hasEditRole]
   )
 
   const handleSubmitViewName = (name: string) => {
@@ -922,7 +936,7 @@ export function Table({
         { viewId: viewModal.viewId, name },
         {
           onSuccess: () => setViewModal(null),
-          onError: (error) => toast.error(getErrorMessage(error, 'Failed to rename view')),
+          onError: (error) => toastError("Couldn't rename view", error),
         }
       )
       return
@@ -950,24 +964,20 @@ export function Table({
           // the `view` write above into one URL update.
           applyViewConfig(view.config)
         },
-        onError: (error) => toast.error(getErrorMessage(error, 'Failed to create view')),
+        onError: (error) => toastError("Couldn't create view", error),
       }
     )
   }
 
   const handleDeleteView = useCallback(
     (viewId: string) => {
-      if (views.some((view) => view.id === viewId && view.isDefault)) {
-        toast.error('Set another view as default before deleting this view')
-        return
-      }
       deleteViewMutation.mutate(viewId, {
         onSuccess: () => {
           if (viewId !== activeViewId) return
           const defaultView = views.find((view) => view.isDefault && view.id !== viewId)
           setTableParams({ view: defaultView?.id ?? ALL_VIEW_PARAM })
         },
-        onError: (error) => toast.error(getErrorMessage(error, 'Failed to delete view')),
+        onError: (error) => toastError("Couldn't delete view", error),
       })
     },
     [activeViewId, views, setTableParams]
@@ -979,7 +989,7 @@ export function Table({
   const cancelRunsMutate = cancelRunsMutation.mutate
 
   // Canonical run dispatcher. Every UI gesture (column-header menu, per-row
-  // gutter, action-bar Play/Refresh, right-click context menu) reduces to a
+  // gutter, selection Play/Refresh, right-click context menu) reduces to a
   // (groupIds, rowIds?, runMode) triple. Empty groupIds = no-op.
   const runScope = useCallback(
     (args: {
@@ -1149,7 +1159,7 @@ export function Table({
    * list does one level up — and as a file's header does. Skipped in embedded mode, which
    * renders no header at all.
    */
-  const { ancestors: folderChain } = useFolderAncestors({
+  const { ancestors: folderChain, foldersSettled } = useFolderAncestors({
     resourceType: 'table',
     workspaceId,
     folderId: tableData?.folderId,
@@ -1172,14 +1182,6 @@ export function Table({
     onOpenColumnConfig({ mode: 'create', proposedName: generateColumnName(columns), type })
   }
 
-  const handleAddWorkflowColumn = () => {
-    onOpenWorkflowConfig({
-      mode: 'create',
-      kind: 'manual',
-      proposedName: generateColumnName(columns),
-    })
-  }
-
   const handleExportCsv = useCallback(async () => {
     if (!tableData) return
     try {
@@ -1187,7 +1189,7 @@ export function Table({
       if (exported.status === 'completed') {
         await downloadExportResult(workspaceId, exported.id)
       } else {
-        toast.success('Export started. The download will begin when it finishes.')
+        toast.success('Export started')
       }
       captureEvent(posthogRef.current, 'table_exported', {
         table_id: tableData.id,
@@ -1195,7 +1197,7 @@ export function Table({
       })
     } catch (err) {
       logger.error('Failed to export table:', err)
-      toast.error('Failed to export table')
+      toastError("Couldn't export table", err)
     }
   }, [tableData, workspaceId])
 
@@ -1203,7 +1205,7 @@ export function Table({
     {
       id: 'table-new-column',
       handler: () => {
-        if (!userPermissions.canEdit) return
+        if (!userPermissions.hasEditRole) return
         if (tableDataRef.current?.locks.schemaLocked) {
           showBlockedToast('add-column')
           return
@@ -1214,15 +1216,41 @@ export function Table({
     {
       id: 'table-export-csv',
       handler: () => {
-        if (!tableDataRef.current?.rowCount) return
+        const data = tableDataRef.current
+        if (!data) return
+        if (data.rowCount === 0) {
+          toast.error("Couldn't export table", { description: 'No rows to export' })
+          return
+        }
         void handleExportCsv()
       },
     },
     {
       id: 'table-import-csv',
       handler: () => {
-        if (!userPermissions.canEdit || tableDataRef.current?.locks.insertLocked) return
+        if (!userPermissions.hasEditRole) return
+        if (tableDataRef.current?.locks.insertLocked) {
+          showBlockedToast('add-row')
+          return
+        }
         onRequestImportCsv()
+      },
+    },
+    {
+      id: 'table-rename',
+      handler: () => {
+        if (userPermissions.hasEditRole) handleStartTableRename()
+      },
+    },
+    {
+      id: 'table-delete',
+      handler: () => {
+        if (!userPermissions.hasEditRole) return
+        if (tableDataRef.current?.locks.deleteLocked) {
+          showBlockedToast('delete-table')
+          return
+        }
+        onRequestDeleteTable()
       },
     },
   ])
@@ -1233,7 +1261,6 @@ export function Table({
         // `id` is the filter/sort field key (column id); `label` is what the user sees.
         id: getColumnId(col),
         label: col.name,
-        type: col.type,
         icon: columnTypeIcon(col.type),
       })),
     [columns]
@@ -1298,17 +1325,17 @@ export function Table({
     setFilterOpen(true)
   }
 
+  /** The trail lands in one piece: the leaf waits for the table and for its folder chain. */
+  const trailReady = tableData != null && (tableData.folderId == null || foldersSettled)
+
   const breadcrumbs = useMemo(
     (): BreadcrumbItem[] =>
       folderBreadcrumbItems({
         rootLabel: FOLDERED_RESOURCE_HEADERS.table.rootLabel,
-        rootIcon: FOLDERED_RESOURCE_HEADERS.table.rootIcon,
         breadcrumbs: folderChain,
         onNavigate: handleNavigateToFolder,
         trailing: [
-          // While the table loads, mirror this route's loading.tsx (terminal "…" crumb)
-          // so no empty-label / orphaned-chevron frame renders in between.
-          tableData
+          tableData && trailReady
             ? {
                 label: tableData.name,
                 editing: tableHeaderRename.editingId
@@ -1320,50 +1347,102 @@ export function Table({
                       onCancel: tableHeaderRename.cancelRename,
                     }
                   : undefined,
-                dropdownItems: [
-                  {
-                    label: 'Rename',
-                    icon: Pencil,
-                    onClick: handleStartTableRename,
-                    disabled: userPermissions.canEdit !== true,
-                  },
-                  ...(userPermissions.canAdmin
-                    ? [
-                        {
-                          label: 'Table security',
-                          icon: Lock,
-                          onClick: () => setShowLockSettings(true),
-                        },
-                      ]
-                    : []),
-                  {
-                    label: 'Delete',
-                    icon: Trash,
-                    onClick: onRequestDeleteTable,
-                    disabled: userPermissions.canEdit !== true || tableData.locks.deleteLocked,
-                  },
-                ],
               }
-            : { label: '…', terminal: true },
+            : { label: PENDING_CRUMB_LABEL },
         ],
       }),
     [
       folderChain,
       handleNavigateToFolder,
-      userPermissions.canAdmin,
-      userPermissions.canEdit,
       tableData,
+      trailReady,
       tableHeaderRename.editingId,
       tableHeaderRename.editValue,
       tableHeaderRename.setEditValue,
       tableHeaderRename.submitRename,
       tableHeaderRename.cancelRename,
-      handleStartTableRename,
-      onRequestDeleteTable,
     ]
   )
 
-  const canOpenLockSettings = userPermissions.canAdmin === true
+  /** A reader gets no record commands; a lock leaves its command disabled, with the reason. */
+  const { hasEditRole, hasAdminRole } = userPermissions
+  const deleteBlockedReason = blockedReason('delete', tableData?.locks)
+  const trailActions = useMemo(
+    (): SettingsAction[] => [
+      ...(hasEditRole ? [renameAction(handleStartTableRename)] : []),
+      ...(hasAdminRole
+        ? [
+            {
+              label: 'Security',
+              icon: Lock,
+              onSelect: () => setShowLockSettings(true),
+            },
+          ]
+        : []),
+      ...(hasEditRole ? [deleteAction(onRequestDeleteTable, disabledBy(deleteBlockedReason))] : []),
+    ],
+    [hasEditRole, hasAdminRole, handleStartTableRename, onRequestDeleteTable, deleteBlockedReason]
+  )
+
+  const importBlockedReason = blockedReason('insert', tableData?.locks)
+  const pageActions = useMemo(
+    (): SettingsAction[] =>
+      hasEditRole
+        ? [
+            {
+              label: 'Import CSV',
+              icon: Upload,
+              onSelect: onRequestImportCsv,
+              // Drawn while the table loads (the bar is inert), so Export never shifts when it
+              // arrives. An import always inserts, so the insert lock disables it outright rather
+              // than letting the dialog run to a server-side 423.
+              disabled: !tableAvailable || Boolean(importBlockedReason),
+              disabledReason: importBlockedReason,
+            },
+          ]
+        : [],
+    [hasEditRole, tableAvailable, onRequestImportCsv, importBlockedReason]
+  )
+
+  const rowCount = tableData?.rowCount ?? 0
+  const exportChip = useMemo(
+    () =>
+      canExport ? (
+        <SettingsActionChip
+          action={{
+            label: 'Export CSV',
+            icon: Download,
+            onSelect: () => void handleExportCsv(),
+            disabled: rowCount === 0 || rowsBlocked,
+            disabledReason: rowsBlocked
+              ? "Rows haven't loaded"
+              : tableAvailable && rowCount === 0
+                ? 'No rows to export'
+                : undefined,
+          }}
+          mobileIconOnly
+        />
+      ) : undefined,
+    [canExport, handleExportCsv, rowCount, rowsBlocked, tableAvailable]
+  )
+
+  const filterTags = useMemo(
+    (): FilterTag[] =>
+      tableFilterChips(effectiveFilter, columns).map((chip) =>
+        'compound' in chip
+          ? { label: chip.label, onOpen: () => setFilterOpen(true) }
+          : {
+              label: chip.label,
+              onRemove: () => {
+                replaceFilter(chip.without)
+                persistActiveViewConfig({ filter: chip.without })
+              },
+            }
+      ),
+    [effectiveFilter, columns, replaceFilter, persistActiveViewConfig]
+  )
+
+  const canOpenLockSettings = userPermissions.hasAdminRole
 
   /**
    * Explains why a table mutation is unavailable. A toast rather than a modal:
@@ -1428,64 +1507,17 @@ export function Table({
     blockedToastIdRef.current = null
   }, [canOpenLockSettings])
 
-  const headerActions = useMemo(() => {
-    if (!tableData) return undefined
-    return [
-      {
-        label: 'Import CSV',
-        icon: Upload,
-        onClick: onRequestImportCsv,
-        // An import always inserts, so the insert lock disables it outright
-        // rather than letting the dialog run to a server-side 423.
-        disabled: userPermissions.canEdit !== true || tableData.locks.insertLocked,
-      },
-      ...(canExport
-        ? [
-            {
-              label: 'Export CSV',
-              icon: Download,
-              onClick: () => void handleExportCsv(),
-              disabled: tableData.rowCount === 0,
-            },
-          ]
-        : []),
-    ]
-  }, [tableData, userPermissions.canEdit, canExport, handleExportCsv, onRequestImportCsv])
-
-  // Adding a column is a schema change. The trigger stays visible when the
-  // table is schema-locked and explains itself instead of disappearing.
-  const canMutateSchema = userPermissions.canEdit && !tableData?.locks.schemaLocked
-  const createTrigger = userPermissions.canEdit ? (
-    <ColumnDropdown
-      columns={columns}
-      trigger='header'
-      disabled={false}
-      blocked={!canMutateSchema}
-      onPickType={handleAddColumnOfType}
-      onPickWorkflow={handleAddWorkflowColumn}
-      onPickEnrichment={onOpenEnrichments}
-    />
-  ) : null
+  const canMutateSchema = userPermissions.hasEditRole && !tableData?.locks.schemaLocked
 
   const logPanelWidth = useLogDetailsUIStore((state) => state.panelWidth)
-  const sidebarReservedPx =
-    slideout.kind === 'column' || slideout.kind === 'workflow' || slideout.kind === 'enrichments'
-      ? COLUMN_SIDEBAR_WIDTH
-      : slideout.kind === 'execution' || slideout.kind === 'enrichment-details'
-        ? logPanelWidth
-        : 0
+  const sidebarReservedPx = slideout.kind === 'none' ? 0 : logPanelWidth
 
   const deleteTableMutation = useDeleteTable(workspaceId)
   const deleteRowsAsyncMutation = useDeleteTableRowsAsync({ workspaceId, tableId })
   const exportTableAsync = useExportTable({ workspaceId, tableId })
   const handleDeleteTable = async () => {
-    try {
-      await deleteTableMutation.mutateAsync(tableId)
-      setShowDeleteTableConfirm(false)
-      router.push(`/workspace/${workspaceId}/tables`)
-    } catch {
-      setShowDeleteTableConfirm(false)
-    }
+    await deleteTableMutation.mutateAsync(tableId)
+    router.push(`/workspace/${workspaceId}/tables`)
   }
 
   const handleConfirmDeleteColumns = () => {
@@ -1522,19 +1554,22 @@ export function Table({
     [filterOpen, effectiveFilter, handleToggleFilter]
   )
 
-  const runStatus =
-    embedded && (selection.totalRunning > 0 || selection.hasActiveDispatch) ? (
-      <RunStatusControl
-        running={selection.totalRunning}
-        queueing={!selection.hasRunningCell}
-        onStopAll={onStopAll}
-        isStopping={cancelRunsMutation.isPending}
-      />
-    ) : null
-
-  /** Right-aligned slot. Left `undefined` when absent so the options bar
-   *  doesn't render an empty flex row. */
-  const optionsTrailing = runStatus || undefined
+  const running = selection.totalRunning > 0 || selection.hasActiveDispatch
+  /** The run control (Stop all), then Export, at the bar's end before Import CSV. */
+  const optionsTrailing =
+    running || exportChip ? (
+      <>
+        {running && (
+          <RunStatusControl
+            running={selection.totalRunning}
+            queueing={!selection.hasRunningCell}
+            onStopAll={hasEditRole ? onStopAll : undefined}
+            isStopping={cancelRunsMutation.isPending}
+          />
+        )}
+        {exportChip}
+      </>
+    ) : undefined
 
   useEffect(() => {
     if (!embedded || !onViewContextChange || !tableAvailable || !viewsAvailable) return
@@ -1554,61 +1589,46 @@ export function Table({
     queryOptions.sort,
   ])
 
+  if (isTableNotFound) {
+    return embedded ? (
+      <EmptyState inset='page' title='Table not found' />
+    ) : (
+      <ErrorShell title='Table not found' />
+    )
+  }
+
   return (
     <Resource>
-      {!embedded && (
-        <Resource.Header
-          icon={FOLDERED_RESOURCE_HEADERS.table.rootIcon}
-          breadcrumbs={breadcrumbs}
-          aside={
-            <div className='flex items-center gap-1.5'>
-              {presenceUsers.length > 0 && (
-                <PresenceAvatars users={presenceUsers} className='mr-1' />
-              )}
-              <ImportProgressMenu workspaceId={workspaceId} tableId={tableId} />
-              {selection.totalRunning > 0 || selection.hasActiveDispatch ? (
-                <RunStatusControl
-                  running={selection.totalRunning}
-                  queueing={!selection.hasRunningCell}
-                  onStopAll={onStopAll}
-                  isStopping={cancelRunsMutation.isPending}
-                />
-              ) : null}
-              {headerActions?.map((action) => (
-                <Chip
-                  key={action.label}
-                  leftIcon={action.icon}
-                  mobileIconOnly
-                  onClick={action.onClick}
-                  disabled={action.disabled}
-                >
-                  {action.label}
-                </Chip>
-              ))}
-              {createTrigger}
-            </div>
-          }
-        />
+      {!embedded && <Resource.Header breadcrumbs={breadcrumbs} trailActions={trailActions} />}
+      {viewsQuery.error && tableAvailable && (
+        <QueryLoadError query={viewsQuery} fallback="Couldn't load views" />
       )}
-      {/* Sort + filter render in both modes. In embedded (mothership) mode there's no
-            Resource.Header, so the run/stop control rides in the options bar — pinned
-            right, opposite the menu cluster. */}
+      {/* The control bar renders in both modes; the embedded (mothership) panel has no header
+          and leaves out presence, import progress and Import CSV, as before. */}
       <Resource.Options
+        inert={!tableData}
         sort={sortConfig}
         filter={filterConfig}
+        filterTags={filterTags}
         aside={
-          viewsAvailable ? (
-            <ViewsMenu
-              views={views}
-              activeViewId={activeView?.id ?? null}
-              onSelect={handleSelectView}
-              onRename={handleRenameView}
-              onSetDefault={handleSetDefaultView}
-              onDelete={handleDeleteView}
-              onNewView={handleNewView}
-              canEdit={userPermissions.canEdit}
-            />
-          ) : undefined
+          <>
+            {!embedded && presenceUsers.length > 0 && <PresenceAvatars users={presenceUsers} />}
+            {!embedded && <ImportProgressMenu workspaceId={workspaceId} tableId={tableId} />}
+            {viewsAvailable ? (
+              <ViewsMenu
+                views={views}
+                activeViewId={activeView?.id ?? null}
+                onSelect={handleSelectView}
+                onRename={handleRenameView}
+                onSetDefault={handleSetDefaultView}
+                onDelete={handleDeleteView}
+                onNewView={handleNewView}
+                canEdit={userPermissions.hasEditRole}
+              />
+            ) : (
+              VIEWS_MENU_PLACEHOLDER
+            )}
+          </>
         }
         asideEnd={
           <ColumnsMenu
@@ -1618,7 +1638,73 @@ export function Table({
             onChange={handleHiddenColumnsChange}
           />
         }
+        selection={
+          userPermissions.hasEditRole ? (
+            <TableSelectionActions
+              selectedCellCount={
+                selection.selectedRunScope
+                  ? selection.selectedRunScope.groupIds.length * selection.selectedRunScope.rowCount
+                  : 0
+              }
+              runningCount={selection.runningInSelection}
+              hasWorkflowColumns={selection.hasWorkflowColumns}
+              showPlay={selection.selectionStats.hasIncompleteOrFailed}
+              showRefresh={selection.selectionStats.hasCompleted}
+              onPlay={() => {
+                const scope = selection.selectedRunScope
+                if (!scope) return
+                runScope({
+                  groupIds: scope.groupIds,
+                  rowIds: scope.allRows ? undefined : scope.rowIds,
+                  // `filter`/`excludeRowIds` are only populated on select-all.
+                  filter: scope.filter,
+                  excludeRowIds: scope.excludeRowIds,
+                  runMode: 'incomplete',
+                  source: 'rows',
+                })
+              }}
+              onRefresh={() => {
+                const scope = selection.selectedRunScope
+                if (!scope) return
+                runScope({
+                  groupIds: scope.groupIds,
+                  rowIds: scope.allRows ? undefined : scope.rowIds,
+                  filter: scope.filter,
+                  excludeRowIds: scope.excludeRowIds,
+                  runMode: 'all',
+                  source: 'rows',
+                })
+              }}
+              onStopWorkflows={() => {
+                const scope = selection.selectedRunScope
+                if (!scope) return
+                if (scope.allRows) {
+                  scope.filter || scope.excludeRowIds?.length
+                    ? onStopAllRows(scope.filter, scope.excludeRowIds)
+                    : onStopAll()
+                } else {
+                  onStopRows(scope.rowIds)
+                }
+              }}
+              onViewExecution={
+                selection.singleWorkflowCell?.canViewExecution &&
+                selection.singleWorkflowCell.executionId
+                  ? () => {
+                      const id = selection.singleWorkflowCell?.executionId
+                      if (id) onOpenExecutionDetails(id)
+                    }
+                  : selection.singleWorkflowCell?.canViewEnrichment
+                    ? () => {
+                        const cell = selection.singleWorkflowCell
+                        if (cell) onOpenEnrichmentDetails(cell.rowId, cell.groupId)
+                      }
+                    : undefined
+              }
+            />
+          ) : undefined
+        }
         trailing={optionsTrailing}
+        actions={embedded ? undefined : pageActions}
       />
       {filterOpen && (
         <TableFilter
@@ -1683,69 +1769,6 @@ export function Table({
         confirmDeleteColumnsSinkRef={confirmDeleteColumnsSinkRef}
         pushTableRenameUndoSinkRef={pushTableRenameUndoSinkRef}
       />
-      {userPermissions.canEdit && (
-        <TableActionBar
-          selectedCellCount={
-            selection.selectedRunScope
-              ? selection.selectedRunScope.groupIds.length * selection.selectedRunScope.rowCount
-              : 0
-          }
-          runningCount={selection.runningInActionBarSelection}
-          hasWorkflowColumns={selection.hasWorkflowColumns}
-          showPlay={selection.selectionStats.hasIncompleteOrFailed}
-          showRefresh={selection.selectionStats.hasCompleted}
-          onPlay={() => {
-            const scope = selection.selectedRunScope
-            if (!scope) return
-            runScope({
-              groupIds: scope.groupIds,
-              rowIds: scope.allRows ? undefined : scope.rowIds,
-              // `filter`/`excludeRowIds` are only populated on select-all.
-              filter: scope.filter,
-              excludeRowIds: scope.excludeRowIds,
-              runMode: 'incomplete',
-              source: 'rows',
-            })
-          }}
-          onRefresh={() => {
-            const scope = selection.selectedRunScope
-            if (!scope) return
-            runScope({
-              groupIds: scope.groupIds,
-              rowIds: scope.allRows ? undefined : scope.rowIds,
-              filter: scope.filter,
-              excludeRowIds: scope.excludeRowIds,
-              runMode: 'all',
-              source: 'rows',
-            })
-          }}
-          onStopWorkflows={() => {
-            const scope = selection.selectedRunScope
-            if (!scope) return
-            if (scope.allRows) {
-              scope.filter || scope.excludeRowIds?.length
-                ? onStopAllRows(scope.filter, scope.excludeRowIds)
-                : onStopAll()
-            } else {
-              onStopRows(scope.rowIds)
-            }
-          }}
-          onViewExecution={
-            selection.singleWorkflowCell?.canViewExecution &&
-            selection.singleWorkflowCell.executionId
-              ? () => {
-                  const id = selection.singleWorkflowCell?.executionId
-                  if (id) onOpenExecutionDetails(id)
-                }
-              : selection.singleWorkflowCell?.canViewEnrichment
-                ? () => {
-                    const cell = selection.singleWorkflowCell
-                    if (cell) onOpenEnrichmentDetails(cell.rowId, cell.groupId)
-                  }
-                : undefined
-          }
-        />
-      )}
       <ColumnConfigSidebar
         config={columnConfig}
         onClose={onCloseSlideout}
@@ -1762,7 +1785,7 @@ export function Table({
         readOnlyReason={
           tableData?.locks.schemaLocked
             ? LOCK_TOOLTIPS.schema
-            : 'You don’t have permission to change columns.'
+            : "You don't have permission to change columns"
         }
       />
       <EnrichmentsSidebar
@@ -1842,15 +1865,12 @@ export function Table({
         onOpenChange={(open) => {
           if (!open) setDeletingAll(null)
         }}
-        srTitle='Delete rows'
-        title='Delete rows'
-        text={`Delete ${deletingAll ? deletingAll.estimatedCount.toLocaleString() : 0} ${
-          deletingAll?.estimatedCount === 1 ? 'row' : 'rows'
-        }${effectiveFilter ? ' matching the current filter' : ''}? This cannot be undone.`}
+        title={`Delete ${countLabel(deletingAll?.estimatedCount ?? 0, 'row')}`}
+        text={`${effectiveFilter ? 'Every row matching the current filter is deleted. ' : ''}This cannot be undone`}
         confirm={{
           label: 'Delete',
           pending: deleteRowsAsyncMutation.isPending,
-          pendingLabel: 'Deleting...',
+          pendingLabel: 'Deleting…',
           onClick: () => {
             if (!deletingAll) return
             const { excludeRowIds, estimatedCount } = deletingAll
@@ -1884,54 +1904,41 @@ export function Table({
             ? `Delete ${deletingColumns.length} columns`
             : 'Delete column'
         }
-        defaultAction='dismiss'
-        text={[
-          'Delete ',
+        text={
           deletingColumns && deletingColumns.length > 1
-            ? { text: `${deletingColumns.length} columns`, bold: true }
-            : {
-                text:
-                  (deletingColumns &&
-                    columns.find((c) => getColumnId(c) === deletingColumns[0])?.name) ??
-                  deletingColumns?.[0] ??
-                  'this column',
-                bold: true,
-              },
-          '? ',
-          {
-            text: `All data in ${deletingColumns && deletingColumns.length > 1 ? 'these columns' : 'this column'} will be removed.`,
-            error: true,
-          },
-          ' You can undo this.',
-        ]}
+            ? 'All data in these columns is removed. You can undo this'
+            : [
+                'All data in ',
+                {
+                  text:
+                    (deletingColumns &&
+                      columns.find((c) => getColumnId(c) === deletingColumns[0])?.name) ??
+                    deletingColumns?.[0] ??
+                    'this column',
+                  bold: true,
+                },
+                ' is removed. You can undo this',
+              ]
+        }
         confirm={{
           label: 'Delete',
           onClick: handleConfirmDeleteColumns,
         }}
       />
       {!embedded && (
-        <ChipConfirmModal
+        <DeleteTableModal
           open={showDeleteTableConfirm}
           onOpenChange={setShowDeleteTableConfirm}
-          srTitle='Delete table'
-          title='Delete table'
-          defaultAction='dismiss'
-          text={[
-            'Delete ',
-            { text: tableData?.name ?? 'this table', bold: true },
-            '? ',
-            { text: `All ${tableData?.rowCount ?? 0} rows will be removed.`, error: true },
-            ' You can restore it from Recently deleted in Settings.',
-          ]}
+          name={tableData?.name}
+          rowCount={tableData?.rowCount ?? 0}
           confirm={{
             label: 'Delete',
             onClick: handleDeleteTable,
-            pending: deleteTableMutation.isPending,
-            pendingLabel: 'Deleting...',
+            pendingLabel: 'Deleting…',
           }}
         />
       )}
-      {tableData && userPermissions.canAdmin && (
+      {tableData && userPermissions.hasAdminRole && (
         <LockSettingsModal
           key={tableData.id}
           isOpen={showLockSettings}

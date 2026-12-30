@@ -111,7 +111,7 @@ export async function replayGapTerminal(
     requestId: resolvedRequestId,
     type: MothershipStreamV1EventType.error,
     payload: {
-      message: 'Replay history is no longer available. Some events may have been lost.',
+      message: 'Replay history is unavailable. Some events may have been lost.',
       code: 'replay_gap',
       data: {
         oldestAvailableSeq: oldestSeq,

@@ -96,7 +96,7 @@ export async function persistSlackSearchTurn(job: SlackSearchJob, expectedUserId
         chat.type !== 'mothership' ||
         chat.deletedAt)
     )
-      throw new OrchestrationError('not_found', 'The private conversation is no longer available')
+      throw new OrchestrationError('not_found', 'Conversation not found')
     if (duplicate) return duplicate.id
     const lastStopTs = chat
       ? slackSearchConversationSchema.parse(chat.externalConversationMetadata).lastStopTs

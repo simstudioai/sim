@@ -42,7 +42,12 @@ export const skillNameSchema = z
   .min(1, 'Skill name is required')
   .max(64)
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Name must be kebab-case (e.g. my-skill)')
-export const skillDescriptionSchema = z.string().min(1, 'Description is required').max(1024)
+/** The longest description a skill may have; the editor's field enforces it too. */
+export const SKILL_DESCRIPTION_MAX_LENGTH = 1024
+export const skillDescriptionSchema = z
+  .string()
+  .min(1, 'Description is required')
+  .max(SKILL_DESCRIPTION_MAX_LENGTH)
 export const skillContentSchema = z
   .string()
   .min(1, 'Content is required')

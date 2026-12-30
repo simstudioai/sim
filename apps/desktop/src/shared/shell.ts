@@ -3,7 +3,8 @@ import type { DesktopServerChangeResult, DesktopServerConfiguration } from '@sim
 export type ShellTheme = 'dark' | 'light'
 
 export interface ShellThemeApi {
-  get(): Promise<ShellTheme | undefined>
+  /** Read synchronously, so a page applies Sim's theme before its first paint. */
+  get(): ShellTheme | undefined
   onChange(callback: (theme: ShellTheme | undefined) => void): () => void
 }
 

@@ -80,7 +80,7 @@ import {
   useScopedWorkflowId,
   useWorkflowScope,
 } from '@/app/workspace/[workspaceId]/providers/workflow-scope-provider'
-import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-context'
 import { ActionBar } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/action-bar/action-bar'
 import {
   useBlockProperties,
@@ -267,7 +267,7 @@ function getBlockSunset(
       return {
         status: 'deprecated',
         kind: 'model',
-        tooltip: `${model} is no longer available. Click to switch models`,
+        tooltip: `${model} was retired. Click to switch models`,
         prompt: `The "${name}" block uses "${model}", which the provider has retired — calls to it now fail. Switch it to the latest equivalent model.`,
       }
     }
@@ -739,6 +739,8 @@ export const WorkflowBlock = memo(function WorkflowBlock({
 
   const userPermissions = useUserPermissionsContext()
   const canEditWorkflow = userPermissions.canEdit && !data.isWorkflowLocked
+  /** The action bar shows by role; while the connection is down its actions stay, disabled. */
+  const showActionBar = userPermissions.hasEditRole && !data.isWorkflowLocked
 
   const currentStoreBlock = currentWorkflow.getBlockById(id)
 
@@ -1311,9 +1313,9 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       childIsDeployed={childIsDeployed}
       childNeedsRedeploy={childNeedsRedeploy}
       isDeploying={isDeploying}
-      canAdmin={userPermissions.canAdmin}
+      canAdmin={userPermissions.hasAdminRole}
       onDeployChild={() => {
-        if (childWorkflowId && !isDeploying && userPermissions.canAdmin) {
+        if (childWorkflowId && !isDeploying && userPermissions.hasAdminRole) {
           deployChildWorkflow({ workflowId: childWorkflowId })
         }
       }}
@@ -1346,12 +1348,10 @@ export const WorkflowBlock = memo(function WorkflowBlock({
       onSelect={handleClick}
       contentRef={contentRef}
       actionBar={
-        !data.isPreview && !data.isEmbedded ? (
+        !data.isPreview && !data.isEmbedded && showActionBar ? (
           <ActionBar
             blockId={id}
             blockType={type}
-            disabled={!canEditWorkflow}
-            variant='swell'
             isRunning={isExecuting}
             isWorkflowRunning={isWorkflowRunning}
           />

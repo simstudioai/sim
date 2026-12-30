@@ -40,12 +40,11 @@ export function mountCard(card: HTMLElement): (() => void) | undefined {
   }
 }
 
-/** Uses Sim's resolved theme, falling back to the system before an app theme is known. */
-export async function initializeShellPage() {
+/** Applies Sim's resolved theme before the first paint, falling back to the system before an app theme is known. */
+export function initializeShellPage() {
   const api = (window as Window & { simShellTheme?: ShellThemeApi }).simShellTheme
   const system = window.matchMedia('(prefers-color-scheme: dark)')
-  let theme: ShellTheme | undefined
-  let receivedUpdate = false
+  let theme: ShellTheme | undefined = api?.get()
   const syncTheme = () => {
     const dark = theme ? theme === 'dark' : system.matches
     document.documentElement.classList.toggle('dark', dark)
@@ -53,13 +52,9 @@ export async function initializeShellPage() {
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
   }
   api?.onChange((next) => {
-    receivedUpdate = true
     theme = next
     syncTheme()
   })
-  syncTheme()
-  const initialTheme = await api?.get()
-  if (!receivedUpdate) theme = initialTheme
   syncTheme()
   system.addEventListener('change', syncTheme)
 }

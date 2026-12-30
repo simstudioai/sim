@@ -37,10 +37,7 @@ export async function lockInvitationResendPolicy(
   for (const grant of invitation.grants) {
     const workspace = await getWorkspaceWithOwner(grant.workspaceId, { executor: tx })
     if (!workspace)
-      throw new OrchestrationError(
-        'conflict',
-        'Invitation references a workspace that no longer exists'
-      )
+      throw new OrchestrationError('conflict', "This invitation's workspace was not found")
     workspaces.push(workspace)
   }
   const organizationIds = [

@@ -9,7 +9,6 @@ import {
   AuthHeader,
   AuthIdentity,
   AuthLinkButton,
-  AuthNavPrompt,
   AuthStack,
   AuthStatusContent,
 } from '@sim/auth-ui'
@@ -34,7 +33,7 @@ import { AuthFormMessage, AuthLegalFooter, AuthSubmitButton } from '@/app/(auth)
 import { useHydrated } from '@/hooks/use-hydrated'
 
 const logger = createLogger('SSOForm')
-const SSO_SIGN_IN_ERROR = 'Failed to start SSO. Check your email and try again.'
+const SSO_SIGN_IN_ERROR = "Couldn't start SSO. Check your email and try again."
 const SSO_NO_PROVIDER_ERROR = 'No SSO provider is configured for this email domain. Ask your admin.'
 const SSO_TEST_LINK_ERROR =
   'This sign-in link is not set up for your email domain. Ask your admin for the right link.'
@@ -45,9 +44,8 @@ const SSO_ERROR_MESSAGES = {
   access_denied:
     'Your identity provider denied access. Try again, or ask your admin for access to Sim.',
   account_not_found: 'No account found. Ask your admin to set up SSO access.',
-  sso_failed: 'Failed to sign in with SSO. Try again.',
-  invalid_provider:
-    'SSO could not be completed. Try again, or ask your admin to check the SSO setup.',
+  sso_failed: "Couldn't sign in with SSO. Try again.",
+  invalid_provider: "Couldn't complete SSO. Try again, or ask your admin to check the SSO setup.",
   sso_no_seats:
     'Your organization has no seats available. Ask an admin to add seats or remove an unused member.',
   sso_account_conflict:
@@ -57,7 +55,7 @@ const SSO_ERROR_MESSAGES = {
   'unable to link account': SSO_LINK_REFUSED_ERROR,
   unable_to_link_account: SSO_LINK_REFUSED_ERROR,
   sso_provisioning_failed:
-    'SSO worked, but your organization access could not be set up, so you were not signed in. Try again or ask your admin.',
+    "SSO worked, but your organization access couldn't be set up, so you weren't signed in. Try again or ask your admin.",
 } as const
 
 const validateEmailField = (emailValue: string): string[] => {
@@ -88,13 +86,11 @@ function withDesktopLoginHint(url: string, email: string): string {
 }
 
 interface SSOFormProps {
-  /** `REGISTRATION_MODE` closes self-serve registration. Hides the signup cross-link, which `/signup` blocks. */
-  registrationDisabled: boolean
   /** `REGISTRATION_MODE` leaves email/password sign-in on. Hides the email links when off. */
   emailPasswordEnabled: boolean
 }
 
-export default function SSOForm({ registrationDisabled, emailPasswordEnabled }: SSOFormProps) {
+export default function SSOForm({ emailPasswordEnabled }: SSOFormProps) {
   const searchParams = useSearchParams()
   const errorCode = searchParams ? readSsoErrorCode(searchParams) : null
   const initialError = errorCode
@@ -102,13 +98,12 @@ export default function SSOForm({ registrationDisabled, emailPasswordEnabled }: 
       ? SSO_ERROR_MESSAGES[errorCode as keyof typeof SSO_ERROR_MESSAGES]
       : isAccessRestrictedRedirect(errorCode)
         ? ACCESS_RESTRICTED_MESSAGE
-        : 'Failed to sign in with SSO. Try again.'
+        : "Couldn't sign in with SSO. Try again."
     : null
 
   return (
     <SSOFormContent
       key={searchParams?.toString() ?? ''}
-      registrationDisabled={registrationDisabled}
       emailPasswordEnabled={emailPasswordEnabled}
       initialEmail={searchParams?.get('email') ?? ''}
       initialError={initialError}
@@ -127,7 +122,6 @@ interface SSOFormContentProps extends SSOFormProps {
 }
 
 function SSOFormContent({
-  registrationDisabled,
   emailPasswordEnabled,
   initialEmail,
   initialError,
@@ -275,7 +269,7 @@ function SSOFormContent({
           variant='primary'
           fullWidth
           loading={isLoading}
-          loadingLabel='Opening your browser...'
+          loadingLabel='Opening your browser…'
           onClick={() => void startSso(submittedEmail)}
         >
           Open browser again
@@ -286,7 +280,7 @@ function SSOFormContent({
 
   return (
     <AuthStack>
-      <AuthHeader title='Sign in with SSO' description='Enter your work email to continue' />
+      <AuthHeader title='Sign in with SSO' />
       <form onSubmit={onSubmit} className='au:space-y-5'>
         {formError && <AuthFormMessage type='error'>{formError}</AuthFormMessage>}
         <AuthField
@@ -299,7 +293,6 @@ function SSOFormContent({
             name='email'
             type='email'
             required
-            placeholder='Enter your work email'
             value={email}
             onChange={handleEmailChange}
             error={hasEmailError}
@@ -308,7 +301,7 @@ function SSOFormContent({
         </AuthField>
         <AuthSubmitButton
           loading={isLoading}
-          loadingLabel='Redirecting to SSO provider...'
+          loadingLabel='Redirecting to SSO…'
           disabled={!hydrated || email.trim().length === 0}
         >
           Continue with SSO
@@ -316,18 +309,11 @@ function SSOFormContent({
       </form>
       {emailPasswordEnabled && (
         <>
-          <AuthDivider label='Or' />
+          <AuthDivider label='Or continue with' />
           <AuthLinkButton href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`} fullWidth>
             Sign in with email
           </AuthLinkButton>
         </>
-      )}
-      {emailPasswordEnabled && !registrationDisabled && (
-        <AuthNavPrompt
-          prompt="Don't have an account?"
-          href={`/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`}
-          linkLabel='Sign up'
-        />
       )}
       <AuthLegalFooter action='signing in' />
     </AuthStack>

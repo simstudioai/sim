@@ -53,7 +53,7 @@ export async function createViewerCredentialGroupEnrollment(input: {
       email
     )
     const identity = await authenticatePublicCredentialGroupEnrollment(result.invitationToken)
-    if (!identity) throw new Error('Enrollment is no longer available')
+    if (!identity) throw new Error('Enrollment not found')
     await bindCredentialGroupEnrollmentUser(identity, input.userId)
     return result
   } catch (error) {

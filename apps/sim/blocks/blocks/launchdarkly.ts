@@ -265,19 +265,6 @@ export const LaunchDarklyBlock: BlockConfig = {
       placeholder: 'proj/*:env/*:flag/*',
       condition: { field: 'operation', value: 'get_audit_log' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a LaunchDarkly audit log resource specifier filter based on the user's description.
-
-Resource specifier format: type/key:type/key:type/key, where each segment narrows the scope.
-- All flag changes account-wide: proj/*:env/*:flag/*
-- All changes in one project: proj/my-project
-- One flag in one environment: proj/my-project:env/production:flag/my-flag
-- All flags in an environment: proj/my-project:env/production:flag/*
-
-Return ONLY the resource specifier string - no explanations, no extra text.`,
-        placeholder: 'Describe what to filter (e.g. flag changes in production)',
-      },
     },
 
     {

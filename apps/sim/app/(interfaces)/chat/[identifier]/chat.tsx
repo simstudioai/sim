@@ -5,6 +5,8 @@ import { usePrefersReducedMotion } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import dynamic from 'next/dynamic'
+import { ApiClientError } from '@/lib/api/client/errors'
+import { countLabel } from '@/lib/core/utils/count-label'
 import {
   AGENT_STREAM_PROTOCOL_HEADER,
   AGENT_STREAM_PROTOCOL_V1,
@@ -28,10 +30,8 @@ import {
 } from '@/app/(interfaces)/chat/constants'
 import { useChatStreaming } from '@/app/(interfaces)/chat/hooks'
 import { readFileAsDataUrl } from '@/app/(interfaces)/chat/utils'
-import { InterfacesShell } from '@/app/(interfaces)/components'
 import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
 import { useDeployedChatConfig } from '@/hooks/queries/chats'
-import { useGitHubStars } from '@/hooks/queries/github-stars'
 import { useMobileViewport } from '@/hooks/use-mobile-viewport'
 
 /** Loaded only for a chat that requires SSO. */
@@ -71,7 +71,11 @@ function ChatViewport({ children }: ChatViewportProps) {
   )
 }
 
-export default function ChatClient({ identifier }: { identifier: string }) {
+interface ChatClientProps {
+  identifier: string
+}
+
+export default function ChatClient({ identifier }: ChatClientProps) {
   const prefersReducedMotion = usePrefersReducedMotion()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -85,7 +89,6 @@ export default function ChatClient({ identifier }: { identifier: string }) {
   const ignoreScrollRef = useRef(false)
 
   const { data: chatConfigResult, error: chatConfigError } = useDeployedChatConfig(identifier)
-  const { data: starCount } = useGitHubStars()
 
   const authRequired = chatConfigResult?.kind === 'auth' ? chatConfigResult.authType : null
   const chatConfig = chatConfigResult?.kind === 'config' ? chatConfigResult.config : null
@@ -225,11 +228,17 @@ export default function ChatClient({ identifier }: { identifier: string }) {
     const timeoutId = setTimeout(() => {
       abortController.abort(new DOMException('Chat request timed out', 'TimeoutError'))
     }, CHAT_REQUEST_TIMEOUT_MS)
-    const showError = (notice: string) => {
+    const showError = (text: string) => {
       setIsLoading(false)
       setMessages((prev) => [
         ...prev,
-        { id: generateId(), content: '', notice, type: 'assistant', timestamp: new Date() },
+        {
+          id: generateId(),
+          content: '',
+          notice: { kind: 'error', text },
+          type: 'assistant',
+          timestamp: new Date(),
+        },
       ])
     }
 
@@ -263,7 +272,7 @@ export default function ChatClient({ identifier }: { identifier: string }) {
       )
 
       const payload: ChatRequestPayload = {
-        input: messageToSend || `Sent ${files?.length ?? 0} file(s)`,
+        input: messageToSend || `Sent ${countLabel(files?.length ?? 0, 'file')}`,
         conversationId,
         ...(payloadFiles ? { files: payloadFiles } : {}),
       }
@@ -331,11 +340,11 @@ export default function ChatClient({ identifier }: { identifier: string }) {
 
   if (chatConfigError && !chatConfigResult) {
     logger.error('Error fetching chat config:', chatConfigError)
-    return (
-      <InterfacesShell>
-        <ChatErrorState error={CHAT_ERROR_MESSAGES.CHAT_UNAVAILABLE} />
-      </InterfacesShell>
-    )
+    const refusal =
+      chatConfigError instanceof ApiClientError
+        ? CHAT_REFUSAL_MESSAGES[chatConfigError.status]
+        : undefined
+    return <ChatErrorState error={refusal ?? CHAT_ERROR_MESSAGES.CHAT_UNAVAILABLE} />
   }
 
   if (chatConfigResult?.kind === 'verify_email') {
@@ -355,17 +364,13 @@ export default function ChatClient({ identifier }: { identifier: string }) {
   }
 
   if (!chatConfig) {
-    return (
-      <InterfacesShell>
-        <ChatLoadingState />
-      </InterfacesShell>
-    )
+    return <ChatLoadingState />
   }
 
   return (
     <ChatViewport>
       <DesktopTitleBarLane />
-      <ChatHeader chatConfig={chatConfig} starCount={starCount} />
+      <ChatHeader chatConfig={chatConfig} />
 
       <ChatMessageContainer
         messages={displayMessages}
@@ -378,7 +383,7 @@ export default function ChatClient({ identifier }: { identifier: string }) {
       />
 
       <div className='relative shrink-0 md:p-4 md:pb-6'>
-        <div className='relative mx-auto max-w-3xl md:max-w-[748px]'>
+        <div className='relative mx-auto max-w-thread'>
           <ChatInput
             onSubmit={handleSendMessage}
             isBusy={isLoading || isStreamingResponse}

@@ -144,9 +144,9 @@ test('the real MacUpdater waits for native staging, replaces old builds, retries
       const expectNotNowPrompt = async (count: number, message: string) => {
         await expect.poll(async () => (await read()).dialogs.length).toBe(count)
         expect((await read()).dialogs.at(-1)).toEqual({
-          title: 'Restart to install Sim 2.1.0?',
+          title: 'Restart to install Sim 2.1.0',
           message,
-          buttons: ['Restart and Update', 'Not Now'],
+          buttons: ['Restart and update', 'Not now'],
           defaultId: 0,
           cancelId: 1,
         })
@@ -175,7 +175,7 @@ test('the real MacUpdater waits for native staging, replaces old builds, retries
         "An agent is using the browser. A window isn't responding and may have unsaved changes."
       )
 
-      // Answering Not Now again would leave nothing installed if a prompt appeared.
+      // Answering Not now again would leave nothing installed if a prompt appeared.
       await installWith({ unloadListener: 'passive' }, 1)
       await expect.poll(async () => (await read()).installed).toEqual(['2.1.0'])
       expect((await read()).dialogs).toHaveLength(3)

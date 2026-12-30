@@ -26,14 +26,14 @@ export function renderInlineMarkdown(text: string): ReactNode[] {
 function renderToken(part: string, key: number): ReactNode {
   if (part.length > 6 && part.startsWith('***') && part.endsWith('***')) {
     return (
-      <strong key={key} className='font-semibold'>
+      <strong key={key} className='font-medium'>
         <em>{renderInlineMarkdown(part.slice(3, -3))}</em>
       </strong>
     )
   }
   if (part.length > 4 && part.startsWith('**') && part.endsWith('**')) {
     return (
-      <strong key={key} className='font-semibold'>
+      <strong key={key} className='font-medium'>
         {renderInlineMarkdown(part.slice(2, -2))}
       </strong>
     )

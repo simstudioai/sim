@@ -1,4 +1,3 @@
-import { toast } from '@sim/emcn'
 import { toError } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
@@ -16,6 +15,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { toastError } from '@/lib/api/client/error-toast'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
@@ -426,6 +426,33 @@ export function useOrganizationMothershipChats(
     enabled: options?.enabled ?? true,
     staleTime: MOTHERSHIP_CHAT_LIST_STALE_TIME,
   })
+}
+
+/**
+ * A chat's name as its owner's chat list carries it (the list a rename or a generated title
+ * refreshes), else as the chat's own history carries it (an archived chat, or one created since
+ * the list loaded): `undefined` while either loads or when the history read fails, `New chat` for a
+ * chat with no title.
+ */
+export function useMothershipChatName(owner: MothershipChatOwner, chatId: string | undefined) {
+  const organizationId = typeof owner === 'object' ? owner.organizationId : undefined
+  const workspaceChats = useMothershipChats(typeof owner === 'string' ? owner : undefined, {
+    enabled: !organizationId && Boolean(chatId),
+  })
+  const organizationChats = useOrganizationMothershipChats(organizationId ?? '', 'active', {
+    enabled: Boolean(organizationId && chatId),
+  })
+  const list = organizationId ? organizationChats : workspaceChats
+  const listed = chatId ? list.data?.find((chat) => chat.id === chatId) : undefined
+  const history = useQuery({
+    ...mothershipChatHistoryQueryOptions(chatId),
+    select: (chat) => chat.title,
+    enabled: Boolean(chatId) && !list.isPending && !listed,
+  })
+  if (!chatId) return 'New chat'
+  if (listed) return listed.name
+  if (list.isPending || history.isPending || history.isError) return undefined
+  return history.data ?? 'New chat'
 }
 
 const ORGANIZATION_CHAT_SEARCH_STALE_TIME = 30 * 1000
@@ -913,10 +940,10 @@ function chatEffortMutationOptions(queryClient: QueryClient, chatId: string | un
       if (!chatId) return undefined
       return { pick: useMothershipEffortStore.getState().setChatEffort(chatId, effort) }
     },
-    onError: (_error, _effort, context) => {
+    onError: (error, _effort, context) => {
       if (!chatId || !context) return
       if (useMothershipEffortStore.getState().dropChatEffort(chatId, context.pick)) {
-        toast.error('Failed to change reasoning effort')
+        toastError("Couldn't change reasoning effort", error)
       }
     },
     onSuccess: (_data, effort) => {

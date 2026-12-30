@@ -1,27 +1,14 @@
 'use client'
 
-import { useCallback, useState } from 'react'
-import {
-  ChipModal,
-  ChipModalBody,
-  ChipModalError,
-  ChipModalField,
-  ChipModalFooter,
-  ChipModalHeader,
-  toast,
-} from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
-import { quickValidateEmail } from '@/lib/messaging/email/validation'
+import { useState } from 'react'
+import { toast } from '@sim/emcn'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
+import { InviteDialog } from '@/app/workspace/[workspaceId]/components/invite-modal/invite-dialog'
 import { useInviteOrganizationAccountPeople } from '@/hooks/queries/organization-accounts'
 
 interface OrganizationAccountInviteModalProps {
   organizationId: string
   onClose: () => void
-}
-
-function validateEmail(email: string): string | null {
-  const result = quickValidateEmail(email)
-  return result.isValid ? null : (result.reason ?? 'Invalid email')
 }
 
 export function OrganizationAccountInviteModal({
@@ -33,19 +20,14 @@ export function OrganizationAccountInviteModal({
   const [deliveryError, setDeliveryError] = useState<string | null>(null)
   const canSubmit = emails.length > 0 && !invite.isPending
 
-  const handleEmailsChange = useCallback((next: string[]) => {
+  const handleEmailsChange = (next: string[]) => {
     setEmails(next)
     setDeliveryError(null)
-  }, [])
+  }
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (invite.isPending) return
     if (!nextOpen) onClose()
-    if (!nextOpen) {
-      setEmails([])
-      setDeliveryError(null)
-      invite.reset()
-    }
   }
 
   const handleSubmit = async () => {
@@ -79,39 +61,22 @@ export function OrganizationAccountInviteModal({
   }
 
   return (
-    <ChipModal
+    <InviteDialog
       open
       onOpenChange={handleOpenChange}
-      srTitle='Request account connections'
-      dismissDisabled={invite.isPending}
-    >
-      <ChipModalHeader onClose={() => handleOpenChange(false)}>
-        Request account connections
-      </ChipModalHeader>
-      <ChipModalBody>
-        <ChipModalField
-          type='emails'
-          title='Emails'
-          value={emails}
-          onChange={handleEmailsChange}
-          validate={validateEmail}
-          placeholder='Enter emails'
-          disabled={invite.isPending}
-        />
-        <ChipModalError>
-          {deliveryError ??
-            (invite.error ? getErrorMessage(invite.error, 'Failed to send requests') : null)}
-        </ChipModalError>
-      </ChipModalBody>
-      <ChipModalFooter
-        onCancel={() => handleOpenChange(false)}
-        cancelDisabled={invite.isPending}
-        primaryAction={{
-          label: invite.isPending ? 'Sending...' : 'Send requests',
-          onClick: handleSubmit,
-          disabled: !canSubmit,
-        }}
-      />
-    </ChipModal>
+      title='Request account connections'
+      emails={emails}
+      onEmailsChange={handleEmailsChange}
+      error={
+        deliveryError ??
+        (invite.error
+          ? getUserFacingErrorMessage(invite.error, "Couldn't send requests. Try again")
+          : null)
+      }
+      pending={invite.isPending}
+      canSubmit={canSubmit}
+      submitLabel='Send requests'
+      onSubmit={handleSubmit}
+    />
   )
 }

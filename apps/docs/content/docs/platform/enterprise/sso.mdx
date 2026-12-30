@@ -41,11 +41,11 @@ Use whichever your identity provider supports. The [provider guides](#provider-g
 | **Provider ID** | Letters, numbers, and dashes, unique across Sim, such as `acme-okta` |
 | **Issuer URL** | Your identity provider's HTTPS issuer URL |
 | **Domain** | The verified email domain served by this connection, such as `acme.com` |
-| **On first SSO sign-in** | **Automatic** adds new organization members; **Invite only** authenticates without adding membership. See [membership behavior](#membership-and-account-linking). |
+| **Join automatically** | On adds new organization members at first sign-in; off authenticates without adding membership. See [membership behavior](#membership-and-account-linking). |
 
-For OIDC, also enter **Client ID** and **Client secret**. Sim discovers authorization, token, UserInfo, and JWKS endpoints from `{issuer}/.well-known/openid-configuration`. **Advanced options** sets **Scopes** (default `openid,profile,email`) and can override the discovered endpoints.
+For OIDC, also enter **Client ID** and **Client secret**. Sim discovers authorization, token, UserInfo, and JWKS endpoints from `{issuer}/.well-known/openid-configuration`; the optional endpoint fields override them. **Scopes** defaults to `openid,profile,email`.
 
-For SAML, also enter **Entry point URL**, the provider's SSO service URL, and **Identity provider certificate**, its Base64 X.509 certificate. **Advanced options** sets Audience, Callback URL override, signed-assertion requirements, NameID format, and IdP metadata XML. Metadata doesn't replace the certificate.
+For SAML, also enter **Entry point URL**, the provider's SSO service URL, and **Identity provider certificate**, its Base64 X.509 certificate. The optional fields set Audience, Callback URL override, signed-assertion requirements, NameID format, and IdP metadata XML. Metadata doesn't replace the certificate.
 
 **Attribute mapping** overrides the claim names for email, name, and user ID; blank uses the protocol default.
 
@@ -131,7 +131,7 @@ See [Microsoft app registration](https://learn.microsoft.com/en-us/entra/identit
 2. Open **Single sign-on** and select **SAML**.
 3. In **Basic SAML Configuration**, set **Identifier (Entity ID)** to Sim's **SP entity ID**, and **Reply URL (Assertion Consumer Service URL)** to Sim's **ACS URL (Reply URL)**.
 4. Under **Attributes & Claims**, retain the standard schema claim URIs for email, name, and name identifier, or configure matching **Attribute mapping** in Sim.
-5. Under **SAML Certificates**, download **Certificate (Base64)** for Sim's required certificate field. You can also download **Federation Metadata XML** for **IdP metadata XML** under Advanced options; it does not replace the certificate.
+5. Under **SAML Certificates**, download **Certificate (Base64)** for Sim's required certificate field. You can also download **Federation Metadata XML** for **IdP metadata XML**; it does not replace the certificate.
 6. From the application's **Set up** panel, copy **Login URL** and **Microsoft Entra Identifier**.
 7. Under **Users and groups**, assign the people who should sign in. Entra rejects unassigned accounts before they reach Sim.
 
@@ -217,27 +217,27 @@ An OIDC dashboard tile can use the provider's **Initiate login URL**, which star
 
 ## Membership and account linking
 
-Under **First sign-in → On first SSO sign-in**, choose:
+Under **First sign-in**, set **Join automatically**:
 
-| Mode | Organization membership |
+| Setting | Organization membership |
 | --- | --- |
-| **Automatic** | Adds a new account as a **Member** without an invitation. A Team plan adds a billed seat for each new member; fixed-seat plans need a free seat. Identity provider role claims don't set the organization role. |
-| **Invite only** | Signs the account in without adding membership. |
+| On | Adds a new account as a **Member** without an invitation. **Access for new members** picks **Platform**, which uses a seat (a Team plan adds a billed seat for each new member; fixed-seat plans need a free seat), or **Search-only**, which uses none. Identity provider role claims don't set the organization role. |
+| Off | Signs the account in without adding membership. Invite or provision new members before they sign in. |
 
-Neither mode gives workspace access; an administrator grants it, or [SCIM](/platform/enterprise/scim) group mappings do. Pending invitations and external workspace access take precedence over automatic membership.
+Neither setting gives workspace access; an administrator grants it, or [SCIM](/platform/enterprise/scim) group mappings do. Pending invitations and external workspace access take precedence over automatic membership.
 
 When an SSO sign-in asserts the email of an existing Sim account, Sim links it, without needing an `email_verified` claim. It matches the exact email, not aliases or other user principal names, so keep sending the same email when switching providers.
 
 A provider can't sign in to every account on its domain:
 
 - **Accounts in another organization** are always refused, even with a pending invitation or external workspace access. Those people sign in another way, or leave the other organization first.
-- **The organization's owner** can use a provider only after an owner approves its current settings. A provider that an owner saves is approved, and so is one set up before approval was required. One that an admin adds, or whose identity settings an admin changes, isn't until an owner selects **Edit**, checks every setting, then selects **Update**. For SAML, IdP metadata XML overrides the entry point and certificate, so check it too. Rotating a client secret or changing first-sign-in membership keeps the approval; replacing a SAML certificate doesn't. When an owner approves through the API, the request must include the provider's stored UserInfo endpoint, audience, and signed-assertions setting. If it leaves one out, the provider stays unapproved.
+- **The organization's owner** can use a provider only after an owner approves its current settings. A provider that an owner saves is approved, and so is one set up before approval was required. One that an admin adds, or whose identity settings an admin changes, isn't until an owner opens it, checks every setting, then selects **Save**. For SAML, IdP metadata XML overrides the entry point and certificate, so check it too. Rotating a client secret or changing first-sign-in membership keeps the approval; replacing a SAML certificate doesn't. When an owner approves through the API, the request must include the provider's stored UserInfo endpoint, audience, and signed-assertions setting. If it leaves one out, the provider stays unapproved.
 
-An active SCIM connection can override **Automatic** with **Disable just-in-time provisioning**. See [Provisioning and SSO together](/platform/enterprise/scim#provisioning-and-sso-together).
+An active SCIM connection can override **Join automatically** with **Disable just-in-time provisioning**. See [Provisioning and SSO together](/platform/enterprise/scim#provisioning-and-sso-together).
 
 ## Require single sign-on
 
-In **Sign-in**, set **Allowed sign-in methods** to **Single sign-on**. This needs an identity provider on a verified domain.
+In **Sign-in requirement**, turn on **Require SSO**. This needs an identity provider on a verified domain.
 
 - It applies at sign-in, so current sessions stay active. To end them, use **Sign out all members** in **Settings → Organization → Security**.
 - Members who try password, email code, or social sign-in are sent to the identity provider.
@@ -253,7 +253,7 @@ Disabling an account in the identity provider stops future SSO sign-ins but does
 
 ## Edit or replace a provider
 
-Select a saved provider under **Sign-in**, then **Edit**. Everything but the **Provider ID** can change. Saved OIDC secrets stay masked; select **Replace** to enter a new one.
+Select a saved provider under **Sign-in** to open its settings. Everything but the **Provider ID** can change. Saved OIDC secrets stay masked; select **Replace** to enter a new one.
 
 Deleting a provider keeps accounts and memberships. If it was primary, another provider on the same domain becomes primary; otherwise members use another allowed sign-in method until a provider serves the domain again.
 

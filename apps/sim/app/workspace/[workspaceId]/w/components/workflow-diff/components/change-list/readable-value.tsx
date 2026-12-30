@@ -1,4 +1,4 @@
-import { ChipTag } from '@sim/emcn'
+import { Badge } from '@sim/emcn'
 import { isRecordLike } from '@sim/utils/object'
 
 interface ReadableValueProps {
@@ -44,6 +44,6 @@ export function ReadableValue({ value }: ReadableValueProps) {
       </span>
     )
   }
-  if (typeof value !== 'string') return <ChipTag variant='mono'>{String(value)}</ChipTag>
+  if (typeof value !== 'string') return <Badge variant='mono'>{String(value)}</Badge>
   return <span className='break-words whitespace-pre-wrap text-[var(--text-body)]'>{value}</span>
 }

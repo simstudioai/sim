@@ -7631,7 +7631,6 @@
                             "hideDeployChatbot": false,
                             "allowedChatDeployAuthTypes": null,
                             "disablePersonalApiKeys": false,
-                            "disableLogExport": false,
                             "hideCostInfo": false,
                             "disableKnowledgeBaseCreation": false,
                             "disableKnowledgeBaseFileUpload": false,
@@ -7657,7 +7656,8 @@
                             "invitationApproval": "none",
                             "disableBrowserTelemetry": false,
                             "allowSearchApi": false,
-                            "disableBrowserSavedLogins": false
+                            "disableBrowserSavedLogins": false,
+                            "disableLogExport": false
                           },
                           "isDefault": false,
                           "workspaceIds": ["workspace-123"],
@@ -7798,7 +7798,6 @@
                           "hideDeployChatbot": false,
                           "allowedChatDeployAuthTypes": null,
                           "disablePersonalApiKeys": false,
-                          "disableLogExport": false,
                           "hideCostInfo": false,
                           "disableKnowledgeBaseCreation": false,
                           "disableKnowledgeBaseFileUpload": false,
@@ -7824,7 +7823,8 @@
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
                           "allowSearchApi": false,
-                          "disableBrowserSavedLogins": false
+                          "disableBrowserSavedLogins": false,
+                          "disableLogExport": false
                         },
                         "isDefault": false,
                         "workspaceIds": ["workspace-123"],
@@ -7965,7 +7965,6 @@
                           "hideDeployChatbot": false,
                           "allowedChatDeployAuthTypes": null,
                           "disablePersonalApiKeys": false,
-                          "disableLogExport": false,
                           "hideCostInfo": false,
                           "disableKnowledgeBaseCreation": false,
                           "disableKnowledgeBaseFileUpload": false,
@@ -7991,7 +7990,8 @@
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
                           "allowSearchApi": false,
-                          "disableBrowserSavedLogins": false
+                          "disableBrowserSavedLogins": false,
+                          "disableLogExport": false
                         },
                         "isDefault": false,
                         "workspaceIds": ["workspace-123"],
@@ -8140,7 +8140,6 @@
                           "hideDeployChatbot": false,
                           "allowedChatDeployAuthTypes": null,
                           "disablePersonalApiKeys": false,
-                          "disableLogExport": false,
                           "hideCostInfo": false,
                           "disableKnowledgeBaseCreation": false,
                           "disableKnowledgeBaseFileUpload": false,
@@ -8166,7 +8165,8 @@
                           "invitationApproval": "none",
                           "disableBrowserTelemetry": false,
                           "allowSearchApi": false,
-                          "disableBrowserSavedLogins": false
+                          "disableBrowserSavedLogins": false,
+                          "disableLogExport": false
                         },
                         "isDefault": false,
                         "workspaceIds": ["workspace-123"],
@@ -26372,10 +26372,6 @@
             "description": "Language of a code field.",
             "type": "string"
           },
-          "generationType": {
-            "description": "Kind of content AI assistance generates here.",
-            "type": "string"
-          },
           "serviceId": {
             "description": "OAuth service this credential field authenticates.",
             "type": "string"
@@ -28335,10 +28331,6 @@
                 "type": "boolean",
                 "description": "Prevent members from using personal API keys in this group's workspaces."
               },
-              "disableLogExport": {
-                "type": "boolean",
-                "description": "Prevent members from exporting logs."
-              },
               "hideCostInfo": {
                 "type": "boolean",
                 "description": "Prevent members from seeing cost and token usage."
@@ -28527,6 +28519,13 @@
               "disableBrowserSavedLogins": {
                 "type": "boolean",
                 "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
+              },
+              "disableLogExport": {
+                "default": false,
+                "deprecated": true,
+                "description": "Deprecated: logs export was removed, so this is always false.",
+                "type": "boolean",
+                "const": false
               }
             },
             "required": [
@@ -28555,7 +28554,6 @@
               "hideDeployChatbot",
               "allowedChatDeployAuthTypes",
               "disablePersonalApiKeys",
-              "disableLogExport",
               "hideCostInfo",
               "disableKnowledgeBaseCreation",
               "disableKnowledgeBaseFileUpload",
@@ -28581,7 +28579,8 @@
               "invitationApproval",
               "disableBrowserTelemetry",
               "allowSearchApi",
-              "disableBrowserSavedLogins"
+              "disableBrowserSavedLogins",
+              "disableLogExport"
             ],
             "additionalProperties": false,
             "description": "Resolved group settings. True disables a boolean capability, except `allowSearchApi`, which it grants; null allowlists permit every value and empty allowlists permit none. defaultAgentModel selects the default for new Agent blocks without restricting model selection."
@@ -28690,7 +28689,6 @@
                   "hideDeployChatbot": false,
                   "allowedChatDeployAuthTypes": null,
                   "disablePersonalApiKeys": false,
-                  "disableLogExport": false,
                   "hideCostInfo": false,
                   "disableKnowledgeBaseCreation": false,
                   "disableKnowledgeBaseFileUpload": false,
@@ -28716,7 +28714,8 @@
                   "invitationApproval": "none",
                   "disableBrowserTelemetry": false,
                   "allowSearchApi": false,
-                  "disableBrowserSavedLogins": false
+                  "disableBrowserSavedLogins": false,
+                  "disableLogExport": false
                 },
                 "isDefault": false,
                 "workspaceIds": ["workspace-123"],
@@ -28774,7 +28773,6 @@
                 "hideDeployChatbot": false,
                 "allowedChatDeployAuthTypes": null,
                 "disablePersonalApiKeys": false,
-                "disableLogExport": false,
                 "hideCostInfo": false,
                 "disableKnowledgeBaseCreation": false,
                 "disableKnowledgeBaseFileUpload": false,
@@ -28800,7 +28798,8 @@
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
                 "allowSearchApi": false,
-                "disableBrowserSavedLogins": false
+                "disableBrowserSavedLogins": false,
+                "disableLogExport": false
               },
               "isDefault": false,
               "workspaceIds": ["workspace-123"],
@@ -28975,10 +28974,6 @@
               "disablePersonalApiKeys": {
                 "type": "boolean",
                 "description": "Prevent members from using personal API keys in this group's workspaces."
-              },
-              "disableLogExport": {
-                "type": "boolean",
-                "description": "Prevent members from exporting logs."
               },
               "hideCostInfo": {
                 "type": "boolean",
@@ -29162,6 +29157,11 @@
               "disableBrowserSavedLogins": {
                 "type": "boolean",
                 "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
+              },
+              "disableLogExport": {
+                "deprecated": true,
+                "description": "Deprecated and ignored: logs export was removed, so there is nothing to withhold.",
+                "type": "boolean"
               }
             },
             "additionalProperties": false,
@@ -29237,7 +29237,6 @@
                 "hideDeployChatbot": false,
                 "allowedChatDeployAuthTypes": null,
                 "disablePersonalApiKeys": false,
-                "disableLogExport": false,
                 "hideCostInfo": false,
                 "disableKnowledgeBaseCreation": false,
                 "disableKnowledgeBaseFileUpload": false,
@@ -29263,7 +29262,8 @@
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
                 "allowSearchApi": false,
-                "disableBrowserSavedLogins": false
+                "disableBrowserSavedLogins": false,
+                "disableLogExport": false
               },
               "isDefault": false,
               "workspaceIds": ["workspace-123"],
@@ -29319,7 +29319,6 @@
                 "hideDeployChatbot": false,
                 "allowedChatDeployAuthTypes": null,
                 "disablePersonalApiKeys": false,
-                "disableLogExport": false,
                 "hideCostInfo": false,
                 "disableKnowledgeBaseCreation": false,
                 "disableKnowledgeBaseFileUpload": false,
@@ -29345,7 +29344,8 @@
                 "invitationApproval": "none",
                 "disableBrowserTelemetry": false,
                 "allowSearchApi": false,
-                "disableBrowserSavedLogins": false
+                "disableBrowserSavedLogins": false,
+                "disableLogExport": false
               },
               "isDefault": false,
               "workspaceIds": ["workspace-123"],
@@ -29528,10 +29528,6 @@
                 "type": "boolean",
                 "description": "Prevent members from using personal API keys in this group's workspaces."
               },
-              "disableLogExport": {
-                "type": "boolean",
-                "description": "Prevent members from exporting logs."
-              },
               "hideCostInfo": {
                 "type": "boolean",
                 "description": "Prevent members from seeing cost and token usage."
@@ -29714,6 +29710,11 @@
               "disableBrowserSavedLogins": {
                 "type": "boolean",
                 "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
+              },
+              "disableLogExport": {
+                "deprecated": true,
+                "description": "Deprecated and ignored: logs export was removed, so there is nothing to withhold.",
+                "type": "boolean"
               }
             },
             "additionalProperties": false,
@@ -36248,10 +36249,6 @@
                     "type": "boolean",
                     "description": "Prevent members from using personal API keys in this group's workspaces."
                   },
-                  "disableLogExport": {
-                    "type": "boolean",
-                    "description": "Prevent members from exporting logs."
-                  },
                   "hideCostInfo": {
                     "type": "boolean",
                     "description": "Prevent members from seeing cost and token usage."
@@ -36440,6 +36437,13 @@
                   "disableBrowserSavedLogins": {
                     "type": "boolean",
                     "description": "Prevent Chat from filling logins members saved in Sim's desktop browser."
+                  },
+                  "disableLogExport": {
+                    "default": false,
+                    "deprecated": true,
+                    "description": "Deprecated: logs export was removed, so this is always false.",
+                    "type": "boolean",
+                    "const": false
                   }
                 },
                 "required": [
@@ -36468,7 +36472,6 @@
                   "hideDeployChatbot",
                   "allowedChatDeployAuthTypes",
                   "disablePersonalApiKeys",
-                  "disableLogExport",
                   "hideCostInfo",
                   "disableKnowledgeBaseCreation",
                   "disableKnowledgeBaseFileUpload",
@@ -36494,7 +36497,8 @@
                   "invitationApproval",
                   "disableBrowserTelemetry",
                   "allowSearchApi",
-                  "disableBrowserSavedLogins"
+                  "disableBrowserSavedLogins",
+                  "disableLogExport"
                 ],
                 "additionalProperties": false
               },
@@ -37723,7 +37727,6 @@
                       "hideDeployMcp",
                       "hideDeployChatbot",
                       "disablePersonalApiKeys",
-                      "disableLogExport",
                       "hideCostInfo",
                       "disableKnowledgeBaseCreation",
                       "disableKnowledgeBaseFileUpload",
@@ -38149,7 +38152,6 @@
                       "hideDeployMcp",
                       "hideDeployChatbot",
                       "disablePersonalApiKeys",
-                      "disableLogExport",
                       "hideCostInfo",
                       "disableKnowledgeBaseCreation",
                       "disableKnowledgeBaseFileUpload",
@@ -38797,7 +38799,6 @@
                       "hideDeployMcp",
                       "hideDeployChatbot",
                       "disablePersonalApiKeys",
-                      "disableLogExport",
                       "hideCostInfo",
                       "disableKnowledgeBaseCreation",
                       "disableKnowledgeBaseFileUpload",
@@ -39330,7 +39331,6 @@
                       "hideDeployMcp",
                       "hideDeployChatbot",
                       "disablePersonalApiKeys",
-                      "disableLogExport",
                       "hideCostInfo",
                       "disableKnowledgeBaseCreation",
                       "disableKnowledgeBaseFileUpload",
@@ -39796,7 +39796,6 @@
                           "hideDeployMcp",
                           "hideDeployChatbot",
                           "disablePersonalApiKeys",
-                          "disableLogExport",
                           "hideCostInfo",
                           "disableKnowledgeBaseCreation",
                           "disableKnowledgeBaseFileUpload",
@@ -40288,7 +40287,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 48,
             "type": "array",
             "items": {
               "type": "object",
@@ -40321,7 +40320,6 @@
                     "hideDeployChatbot",
                     "allowedChatDeployAuthTypes",
                     "disablePersonalApiKeys",
-                    "disableLogExport",
                     "hideCostInfo",
                     "disableKnowledgeBaseCreation",
                     "disableKnowledgeBaseFileUpload",
@@ -40718,7 +40716,6 @@
                           "hideDeployMcp",
                           "hideDeployChatbot",
                           "disablePersonalApiKeys",
-                          "disableLogExport",
                           "hideCostInfo",
                           "disableKnowledgeBaseCreation",
                           "disableKnowledgeBaseFileUpload",
@@ -41210,7 +41207,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 48,
             "type": "array",
             "items": {
               "type": "object",
@@ -41243,7 +41240,6 @@
                     "hideDeployChatbot",
                     "allowedChatDeployAuthTypes",
                     "disablePersonalApiKeys",
-                    "disableLogExport",
                     "hideCostInfo",
                     "disableKnowledgeBaseCreation",
                     "disableKnowledgeBaseFileUpload",
@@ -41491,7 +41487,6 @@
                           "hideDeployMcp",
                           "hideDeployChatbot",
                           "disablePersonalApiKeys",
-                          "disableLogExport",
                           "hideCostInfo",
                           "disableKnowledgeBaseCreation",
                           "disableKnowledgeBaseFileUpload",
@@ -41983,7 +41978,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 48,
             "type": "array",
             "items": {
               "type": "object",
@@ -42016,7 +42011,6 @@
                     "hideDeployChatbot",
                     "allowedChatDeployAuthTypes",
                     "disablePersonalApiKeys",
-                    "disableLogExport",
                     "hideCostInfo",
                     "disableKnowledgeBaseCreation",
                     "disableKnowledgeBaseFileUpload",
@@ -42316,7 +42310,6 @@
                           "hideDeployMcp",
                           "hideDeployChatbot",
                           "disablePersonalApiKeys",
-                          "disableLogExport",
                           "hideCostInfo",
                           "disableKnowledgeBaseCreation",
                           "disableKnowledgeBaseFileUpload",
@@ -42808,7 +42801,7 @@
             "description": "Access request being reviewed."
           },
           "changes": {
-            "maxItems": 49,
+            "maxItems": 48,
             "type": "array",
             "items": {
               "type": "object",
@@ -42841,7 +42834,6 @@
                     "hideDeployChatbot",
                     "allowedChatDeployAuthTypes",
                     "disablePersonalApiKeys",
-                    "disableLogExport",
                     "hideCostInfo",
                     "disableKnowledgeBaseCreation",
                     "disableKnowledgeBaseFileUpload",
@@ -44947,7 +44939,6 @@
                     "hideDeployChatbot",
                     "allowedChatDeployAuthTypes",
                     "disablePersonalApiKeys",
-                    "disableLogExport",
                     "hideCostInfo",
                     "disableKnowledgeBaseCreation",
                     "disableKnowledgeBaseFileUpload",

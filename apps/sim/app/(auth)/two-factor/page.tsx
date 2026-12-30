@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { TwoFactorForm } from '@/app/(auth)/two-factor/two-factor-form'
 
 export const metadata: Metadata = {
-  title: 'Two-Factor Authentication',
+  title: 'Two-factor authentication',
 }
 
 export const dynamic = 'force-dynamic'

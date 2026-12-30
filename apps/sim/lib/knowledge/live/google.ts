@@ -836,7 +836,7 @@ export async function readGmail(
       } catch (error) {
         options.signal.throwIfAborted()
         if (error instanceof NativeSearchError && error.httpStatus === 404)
-          return { omitted: 'some messages are no longer available' }
+          return { omitted: 'some messages were not found' }
         throw error
       }
       if (row.id !== candidateId || row.threadId !== threadId)

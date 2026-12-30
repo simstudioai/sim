@@ -138,21 +138,6 @@ export const TypeformBlock: BlockConfig = {
       type: 'short-input',
       placeholder: 'Retrieve responses on or after this date (ISO format)',
       condition: { field: 'operation', value: 'typeform_responses' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "yesterday" -> Calculate yesterday's date at 00:00:00Z
-- "last week" -> Calculate 7 days ago at 00:00:00Z
-- "beginning of this month" -> First day of current month at 00:00:00Z
-- "24 hours ago" -> Calculate exactly 24 hours before now
-- "last Monday at 9am" -> Calculate the most recent Monday at 09:00:00Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the start date (e.g., "last week", "beginning of month")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'until',
@@ -160,21 +145,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       type: 'short-input',
       placeholder: 'Retrieve responses on or before this date (ISO format)',
       condition: { field: 'operation', value: 'typeform_responses' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone).
-Examples:
-- "now" -> Current timestamp
-- "today at midnight" -> Today's date at 23:59:59Z
-- "end of this month" -> Last day of current month at 23:59:59Z
-- "yesterday" -> Yesterday's date at 23:59:59Z
-- "end of last week" -> Most recent Sunday at 23:59:59Z
-
-Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
-        placeholder: 'Describe the end date (e.g., "now", "end of yesterday")...',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'completed',
@@ -316,56 +286,6 @@ Return ONLY the timestamp string - no explanations, no quotes, no extra text.`,
       placeholder: '[{"op": "replace", "path": "/title", "value": "New Title"}]',
       condition: { field: 'operation', value: 'typeform_update_form' },
       required: true,
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert at creating JSON Patch operations (RFC 6902) for Typeform forms.
-Generate ONLY the JSON array of patch operations based on the user's request.
-The output MUST be a valid JSON array, starting with [ and ending with ].
-
-Current operations: {context}
-
-### JSON PATCH OPERATIONS
-Each operation is an object with:
-- "op": The operation type (usually "replace")
-- "path": One of the paths Typeform accepts (listed below)
-- "value": The new value
-
-### PATHS TYPEFORM ACCEPTS (no others are allowed)
-- /title - Form title (string)
-- /settings/is_public - Whether the form is public (true/false)
-- /settings/meta - Sharing metadata object: { "title", "description", "allow_indexing", "image": { "href" } }
-- /settings/google_analytics - Google Analytics tracking ID
-- /settings/google_tag_manager - Google Tag Manager ID
-- /settings/facebook_pixel - Facebook Pixel ID
-- /settings/enrichment_in_renderer - Enrichment setting
-- /settings/email_consent_notifications_config - Email consent notification settings
-- /theme - Theme reference: { "href": "https://api.typeform.com/themes/{theme_id}" }
-- /workspace - Workspace reference: { "href": "https://api.typeform.com/workspaces/{workspace_id}" }
-
-Fields, welcome screens, thank-you screens, and language cannot be changed with these operations. If the user asks for one of those, return only the operations for the paths above.
-
-### EXAMPLES
-
-**Change form title:**
-[{"op": "replace", "path": "/title", "value": "My Updated Form"}]
-
-**Make the form private:**
-[{"op": "replace", "path": "/settings/is_public", "value": false}]
-
-**Update sharing metadata:**
-[{"op": "replace", "path": "/settings/meta", "value": {"title": "Customer Feedback", "description": "Tell us how we did", "allow_indexing": false}}]
-
-**Move the form to another workspace and apply a theme:**
-[
-  {"op": "replace", "path": "/workspace", "value": {"href": "https://api.typeform.com/workspaces/abc123"}},
-  {"op": "replace", "path": "/theme", "value": {"href": "https://api.typeform.com/themes/xyz789"}}
-]
-
-Do not include any explanations, markdown formatting, or other text outside the JSON array.`,
-        placeholder: 'Describe how you want to update the form...',
-        generationType: 'json-object',
-      },
     },
     ...getTrigger('typeform_webhook').subBlocks,
   ],

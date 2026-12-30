@@ -283,12 +283,6 @@ export const QualysBlock: BlockConfig = {
         value: ['pm_list_jobs', 'pm_get_job_results', 'mtg_list_jobs'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a Qualys Patch Management QQL filter for what the user describes. Use Qualys QQL: token:value pairs, quoting values with spaces, joined with and/or. Examples: status:Completed, tags.name:"cloud agent". Return ONLY the QQL filter, no other text.',
-        placeholder: 'Describe which jobs or results to keep...',
-      },
     },
     {
       id: 'query',
@@ -300,12 +294,6 @@ export const QualysBlock: BlockConfig = {
         value: ['pm_list_assets', 'pm_list_patches', 'mtg_get_job_results'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          "Write a Qualys Patch Management QQL query for what the user describes. Use Qualys QQL: token:value pairs, quoting values with spaces, joined with and/or. Examples: name:'web-01', vendorSeverity:'Critical', status:Enabled. Return ONLY the QQL query, no other text.",
-        placeholder: 'Describe which devices or patches to list...',
-      },
     },
     {
       id: 'havingQuery',
@@ -314,12 +302,6 @@ export const QualysBlock: BlockConfig = {
       placeholder: 'e.g., appFamily:Firefox',
       condition: { field: 'operation', value: ['pm_list_assets', 'pm_list_patches'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write a Qualys Patch Management QQL query on the related records (patches for a device list, devices for a patch list) for what the user describes. Use Qualys QQL: token:value pairs, quoting values with spaces, joined with and/or. Example: appFamily:Firefox. Return ONLY the QQL query, no other text.',
-        placeholder: 'Describe the related patches or devices...',
-      },
     },
     {
       id: 'qids',
@@ -355,12 +337,6 @@ export const QualysBlock: BlockConfig = {
       placeholder: 'Comma-separated CVE IDs (e.g., CVE-2021-44228)',
       condition: { field: 'operation', value: 'get_cve_scores' },
       required: { field: 'operation', value: 'get_cve_scores' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'List the CVE IDs for the vulnerabilities the user names, in the form CVE-YYYY-NNNNN. Return ONLY the CVE IDs, comma-separated, no other text.',
-        placeholder: 'Name the vulnerabilities, e.g., Log4Shell...',
-      },
     },
     {
       id: 'qvsDetails',
@@ -396,12 +372,6 @@ export const QualysBlock: BlockConfig = {
       placeholder: 'YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ (UTC)',
       condition: { field: 'operation', value: 'list_host_detections' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a UTC timestamp in the format YYYY-MM-DDTHH:MM:SSZ for the date the user describes. Return ONLY the timestamp, no other text.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'tagNames',
@@ -470,13 +440,6 @@ export const QualysBlock: BlockConfig = {
       placeholder: '[{"field": "operatingSystem.category1", "operator": "EQUALS", "value": "Mac"}]',
       condition: { field: 'operation', value: ASSET_FILTER_OPERATIONS },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Write Qualys CyberSecurity Asset Management filters for what the user describes, as a JSON array of {"field", "operator", "value"} objects with string values. Fields include asset.name, operatingSystem.category1 (e.g., Mac, Linux), operatingSystem.lifecycle.stage (e.g., EOL, EOL/EOS), hardware.manufacturer, hardware.lifecycle.stage and agent.errorStatus. Text operators: EQUALS, NOT_EQUALS, CONTAINS, IN. Boolean fields take EQUALS with "true" or "false". Return ONLY the JSON array, no other text.',
-        placeholder: 'Describe the assets to find...',
-        generationType: 'json-array',
-      },
     },
     {
       id: 'filterOperation',

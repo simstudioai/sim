@@ -256,7 +256,7 @@ describe('organization workspace sharing administration', () => {
         principal,
         input: { organizationId: 'org-1', mcpServerId: 'another-server' },
       })
-    ).rejects.toThrow('no longer available')
+    ).rejects.toThrow('Account provider not found')
     expect(mocks.invite).toHaveBeenCalledTimes(1)
   })
 

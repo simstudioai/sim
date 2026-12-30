@@ -1,47 +1,32 @@
 'use client'
 
-import type { ComponentProps } from 'react'
+import type { RefObject } from 'react'
 import type { WorkspaceSummary } from '@/lib/api/contracts/workspaces'
 import { ContextMenu } from '@/app/workspace/[workspaceId]/w/components/sidebar/components/workflow-list/components/context-menu/context-menu'
 
-interface WorkspaceContextMenuProps extends Omit<
-  ComponentProps<typeof ContextMenu>,
-  | 'disableRename'
-  | 'disableDelete'
-  | 'disableUploadLogo'
-  | 'showLeave'
-  | 'showUploadLogo'
-  | 'showPin'
-  | 'showRename'
-> {
+interface WorkspaceContextMenuProps {
   workspace?: WorkspaceSummary | null
-  workspaceCount: number
-  sessionUserId?: string
+  isOpen: boolean
+  position: { x: number; y: number }
+  menuRef: RefObject<HTMLDivElement | null>
+  onClose: () => void
+  isPinned: boolean
+  onTogglePin: () => void
 }
 
-/** Uses the same workspace role policy in the switcher and organization sidebar. */
-export function WorkspaceContextMenu({
-  workspace,
-  workspaceCount,
-  sessionUserId,
-  ...props
-}: WorkspaceContextMenuProps) {
-  const canAdmin = workspace?.permissions === 'admin'
-  const canDelete = canAdmin && (!workspace?.managedByOrganization || workspace.isOrgAdmin)
-  const canLeave = Boolean(
-    workspace && sessionUserId && sessionUserId !== workspace.ownerId && !workspace.isOrgAdmin
-  )
-
+/**
+ * A workspace row's menu in the switcher and the organization sidebar: Pin and Open in new tab.
+ * Renaming, the logo, leaving and deleting are on the workspace's General settings page.
+ */
+export function WorkspaceContextMenu({ workspace, ...props }: WorkspaceContextMenuProps) {
   return (
     <ContextMenu
       {...props}
       showPin
-      showRename
-      showUploadLogo={Boolean(props.onUploadLogo)}
-      showLeave={canLeave && Boolean(props.onLeave)}
-      disableRename={!canAdmin}
-      disableUploadLogo={!canAdmin}
-      disableDelete={!canDelete || workspaceCount <= 1}
+      showOpenInNewTab
+      onOpenInNewTab={() => {
+        if (workspace) window.open(`/workspace/${workspace.id}`, '_blank', 'noopener,noreferrer')
+      }}
     />
   )
 }

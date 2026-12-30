@@ -19,7 +19,7 @@ interface UseFolderOperationsProps {
  * @returns Folder operations state and handlers
  */
 export function useFolderOperations({ workspaceId }: UseFolderOperationsProps) {
-  const createFolderMutation = useCreateFolder()
+  const { mutateAsync: createFolderAsync, isPending: isCreatingFolder } = useCreateFolder()
 
   const handleCreateFolder = useCallback(async (): Promise<string | null> => {
     if (!workspaceId) {
@@ -28,7 +28,7 @@ export function useFolderOperations({ workspaceId }: UseFolderOperationsProps) {
 
     try {
       const folderName = await generateFolderName(workspaceId)
-      const folder = await createFolderMutation.mutateAsync({
+      const folder = await createFolderAsync({
         name: folderName,
         workspaceId,
         id: generateId(),
@@ -39,11 +39,11 @@ export function useFolderOperations({ workspaceId }: UseFolderOperationsProps) {
       logger.error('Failed to create folder:', { error })
       return null
     }
-  }, [createFolderMutation, workspaceId])
+  }, [createFolderAsync, workspaceId])
 
   return {
     // State
-    isCreatingFolder: createFolderMutation.isPending,
+    isCreatingFolder,
 
     // Operations
     handleCreateFolder,

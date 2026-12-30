@@ -535,7 +535,7 @@ export const workflowOperations = {
     contentDelivery: 'none',
     ...WORKFLOW_READ_PRINCIPAL_POLICY,
   }),
-  // permission-group-exempt: an export returns the graph its reader can already open; logs.export withholds execution logs, not definitions
+  // permission-group-exempt: an export returns the graph its reader can already open, so there is nothing more for a group to withhold
   export: defineWorkspaceOperation({
     id: 'workflows.export',
     pageRead: false,

@@ -105,7 +105,9 @@ describe('user permission policy shared read', () => {
       }
       mocks.group.mockResolvedValue(group)
       const expected = { ...unrestricted, ...(entitled ? group : {}), entitled }
-      expect(await (await get()).json()).toEqual(expected)
+      expect(await (await get()).json()).toEqual(
+        entitled ? { ...expected, config: { ...group.config, disableLogExport: false } } : expected
+      )
       expect(
         await readUserPermissionConfig.execute({ principal, input: { workspaceId: 'workspace' } })
       ).toEqual(expected)

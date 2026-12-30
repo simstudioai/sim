@@ -12,13 +12,8 @@ import type { LogLevel, TimeRange, TriggerType } from '@/stores/logs/filters/typ
 const DEFAULT_TIME_RANGE: TimeRange = 'All time'
 
 /**
- * The logs filter state, sourced entirely from typed URL query params via nuqs.
- *
- * This replaces the former hand-rolled `useFilterStore` URL sync (`syncWithURL`
- * / `initializeFromURL` / `popstate`). The URL is now the single source of
- * truth — initialization, serialization, and back/forward navigation are all
- * handled by nuqs. The action surface mirrors the previous store so consumers
- * migrate with minimal churn.
+ * The logs filter state, held in typed URL query params (nuqs): the URL is the single
+ * source of truth, so a reload, a shared link and back/forward all restore it.
  */
 export interface UseLogFilters {
   timeRange: TimeRange
@@ -32,15 +27,11 @@ export interface UseLogFilters {
 
   setTimeRange: (timeRange: TimeRange) => void
   setDateRange: (startDate: string | undefined, endDate: string | undefined) => void
-  clearDateRange: () => void
   setLevel: (level: LogLevel) => void
   setWorkflowIds: (workflowIds: string[]) => void
-  toggleWorkflowId: (workflowId: string) => void
   setFolderIds: (folderIds: string[]) => void
-  toggleFolderId: (folderId: string) => void
   setSearchQuery: (query: string) => void
   setTriggers: (triggers: TriggerType[]) => void
-  toggleTrigger: (trigger: TriggerType) => void
   resetFilters: () => void
 }
 
@@ -74,10 +65,6 @@ export function useLogFilters(): UseLogFilters {
     [setFilters]
   )
 
-  const clearDateRange = useCallback(() => {
-    setFilters({ timeRange: DEFAULT_TIME_RANGE, startDate: null, endDate: null })
-  }, [setFilters])
-
   const setLevel = useCallback((level: LogLevel) => setFilters({ level }), [setFilters])
 
   const setWorkflowIds = useCallback(
@@ -85,33 +72,7 @@ export function useLogFilters(): UseLogFilters {
     [setFilters]
   )
 
-  const toggleWorkflowId = useCallback(
-    (workflowId: string) => {
-      setFilters((prev) => {
-        const current = prev.workflowIds
-        const next = current.includes(workflowId)
-          ? current.filter((id) => id !== workflowId)
-          : [...current, workflowId]
-        return { workflowIds: next }
-      })
-    },
-    [setFilters]
-  )
-
   const setFolderIds = useCallback((folderIds: string[]) => setFilters({ folderIds }), [setFilters])
-
-  const toggleFolderId = useCallback(
-    (folderId: string) => {
-      setFilters((prev) => {
-        const current = prev.folderIds
-        const next = current.includes(folderId)
-          ? current.filter((id) => id !== folderId)
-          : [...current, folderId]
-        return { folderIds: next }
-      })
-    },
-    [setFilters]
-  )
 
   /**
    * Debounces only the search param's URL write; the returned `filters.search`
@@ -125,19 +86,6 @@ export function useLogFilters(): UseLogFilters {
 
   const setTriggers = useCallback(
     (triggers: TriggerType[]) => setFilters({ triggers }),
-    [setFilters]
-  )
-
-  const toggleTrigger = useCallback(
-    (trigger: TriggerType) => {
-      setFilters((prev) => {
-        const current = prev.triggers
-        const next = current.includes(trigger)
-          ? current.filter((t) => t !== trigger)
-          : [...current, trigger]
-        return { triggers: next }
-      })
-    },
     [setFilters]
   )
 
@@ -167,30 +115,22 @@ export function useLogFilters(): UseLogFilters {
       searchQuery: filters.search,
       setTimeRange,
       setDateRange,
-      clearDateRange,
       setLevel,
       setWorkflowIds,
-      toggleWorkflowId,
       setFolderIds,
-      toggleFolderId,
       setSearchQuery,
       setTriggers,
-      toggleTrigger,
       resetFilters,
     }),
     [
       filters,
       setTimeRange,
       setDateRange,
-      clearDateRange,
       setLevel,
       setWorkflowIds,
-      toggleWorkflowId,
       setFolderIds,
-      toggleFolderId,
       setSearchQuery,
       setTriggers,
-      toggleTrigger,
       resetFilters,
     ]
   )

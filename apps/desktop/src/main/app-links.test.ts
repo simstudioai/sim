@@ -28,7 +28,7 @@ describe('openAppLinkWithConsent', () => {
       true
     )
     expect(mockShowShellDialog).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Open Zoom?' })
+      expect.objectContaining({ message: 'Open Zoom' })
     )
     expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith('zoommtg://zoom.us/join?confno=1')
   })
@@ -37,7 +37,7 @@ describe('openAppLinkWithConsent', () => {
     getApplicationNameForProtocol.mockReturnValue('Zoom\u202e\nexe.')
     await openAppLinkWithConsent('zoommtg://zoom.us/join', contents)
     expect(mockShowShellDialog).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Open Zoom exe.?' })
+      expect.objectContaining({ message: 'Open Zoom exe.' })
     )
   })
 

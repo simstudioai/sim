@@ -250,7 +250,7 @@ export function useSpeechToText({
           )
           return false
         }
-        throw err instanceof Error ? err : new Error('Failed to get a speech session')
+        throw err instanceof Error ? err : new Error("Couldn't start voice input")
       }
       if (generation !== generationRef.current) {
         release()

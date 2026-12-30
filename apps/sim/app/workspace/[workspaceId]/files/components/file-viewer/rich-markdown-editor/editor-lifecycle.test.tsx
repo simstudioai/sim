@@ -48,7 +48,6 @@ vi.mock('@/hooks/use-add-to-chat', () => ({ useAddToChat: () => vi.fn() }))
 vi.mock('@/hooks/use-file-content-source', () => ({
   useFileContentSource: () => ({ resolveImageSrc: (src: string) => src }),
 }))
-vi.mock('@/app/workspace/[workspaceId]/components', () => ({ FindBar: () => null }))
 vi.mock(
   '@/app/workspace/[workspaceId]/files/components/file-viewer/use-editable-file-content',
   () => ({ useEditableFileContent: editableFileContent })
@@ -684,9 +683,9 @@ describe('loaded rich editor lifecycle', () => {
     expect(editor.getText()).toContain('live local change')
     expect(editor.view.dom.closest('.hidden')).toBeNull()
     expect(container.textContent).not.toContain('stale opening snapshot')
-    expect(container.textContent).not.toContain('Reconnecting...')
+    expect(container.textContent).not.toContain('Reconnecting…')
     expect(container.querySelector('[role="status"]')?.textContent).toBe(
-      'You no longer have edit access to this document.'
+      'You no longer have edit access to this document'
     )
     expect(container.querySelector('button')).toBeNull()
     expect(container.querySelector('[role="alert"], [role="dialog"]')).toBeNull()
@@ -714,7 +713,7 @@ describe('loaded rich editor lifecycle', () => {
       })
     )
     expect(container.textContent).toContain('stored preview body')
-    expect(container.textContent).toContain('Reconnecting...')
+    expect(container.textContent).toContain('Reconnecting…')
     expect(doc.getMap(FILE_DOC_SEED.configMap).get(FILE_DOC_SEED.flag)).toBeUndefined()
     expect(doc.getXmlFragment('default').length).toBe(0)
     const editors = [...container.querySelectorAll('.tiptap')].map(
@@ -727,7 +726,7 @@ describe('loaded rich editor lifecycle', () => {
       provider.setSynced(true)
     })
     expect(container.textContent).not.toContain('stored preview body')
-    expect(container.textContent).not.toContain('Reconnecting...')
+    expect(container.textContent).not.toContain('Reconnecting…')
     expect(getEditor().isEditable).toBe(true)
     expect(onClientAutosaveChange).not.toHaveBeenCalledWith(true)
   })
@@ -759,11 +758,11 @@ describe('loaded rich editor lifecycle', () => {
       )
 
       expect(container.querySelector('[role="status"]')?.textContent).toBe(
-        'Live editing is unavailable.'
+        'Live editing is unavailable'
       )
       expect(container.querySelector('button')).toBeNull()
       expect(container.querySelector('[role="alert"], [role="dialog"]')).toBeNull()
-      expect(container.textContent).not.toContain('Reconnecting...')
+      expect(container.textContent).not.toContain('Reconnecting…')
       expect(toast.warning).not.toHaveBeenCalled()
       expect(toast.info).not.toHaveBeenCalled()
       expect(getEditor().isEditable).toBe(false)

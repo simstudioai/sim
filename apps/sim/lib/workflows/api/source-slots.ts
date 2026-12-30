@@ -10,13 +10,13 @@ import { v2Error } from '@/app/api/v2/lib/response'
 /**
  * Source requests of one lane this server process runs at once. Plans have a lane of their own,
  * so a read-role caller asking for a status never takes a slot an apply needs, and the editor's
- * Code tab reads in its own, so API and CLI gets and the editor never starve each other. A table
- * plan inside one slot may run a few workflow reads at once (`kinds/table`), so the bound is per
- * request, not per workflow load.
+ * reads (Download as code) run in their own, so API and CLI gets and the editor never starve
+ * each other. A table plan inside one slot may run a few workflow reads at once (`kinds/table`),
+ * so the bound is per request, not per workflow load.
  */
 const SOURCE_LANES = {
   read: { max: 4, noun: 'gets' },
-  editor: { max: 4, noun: 'Code tab reads' },
+  editor: { max: 4, noun: 'editor reads' },
   plan: { max: 4, noun: 'plans' },
   apply: { max: 4, noun: 'applies' },
 } as const

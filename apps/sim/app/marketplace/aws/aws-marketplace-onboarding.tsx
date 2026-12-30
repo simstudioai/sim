@@ -9,9 +9,11 @@ import {
   AuthTag,
   AuthTextLink,
 } from '@sim/auth-ui'
-import { formatDate } from '@sim/utils/formatting'
+import { formatCount, formatDate } from '@sim/utils/formatting'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 import { useRouter } from 'next/navigation'
+import { LoadingStatus } from '@/components/ui'
+import { getUserFacingErrorMessage } from '@/lib/api/client/errors'
 import type { AwsMarketplaceClaim } from '@/lib/api/contracts/aws-marketplace'
 import { client, useSession } from '@/lib/auth/client'
 import {
@@ -58,7 +60,7 @@ const REGISTRATION_ERROR_COPY: Record<
 }
 
 /** AWS's manual-setup guidance: being set up, wait to be contacted, turnaround, contact. */
-const BEING_SET_UP = `Your account is being set up. Please wait for us to contact you. We expect to finish ${AWS_MARKETPLACE_SETUP_TURNAROUND}.`
+const BEING_SET_UP = `Your account is being set up. We'll contact you when it's ready, usually ${AWS_MARKETPLACE_SETUP_TURNAROUND}.`
 
 const LICENSE_STATUS_LABELS = {
   active: 'Active',
@@ -110,7 +112,7 @@ function NoSetupInProgress({ supportContact, actions }: NoSetupInProgressProps) 
   if (isPending) {
     return (
       <InviteLayout>
-        <InviteStatusCard type='loading' title='' description='Loading your subscription...' />
+        <LoadingStatus>Loading account…</LoadingStatus>
       </InviteLayout>
     )
   }
@@ -119,7 +121,6 @@ function NoSetupInProgress({ supportContact, actions }: NoSetupInProgressProps) 
     return (
       <InviteLayout>
         <InviteStatusCard
-          type={underway ? 'success' : 'warning'}
           title='Your AWS Marketplace subscription'
           description={underway ? BEING_SET_UP : 'This subscription is no longer active.'}
           details={
@@ -136,7 +137,6 @@ function NoSetupInProgress({ supportContact, actions }: NoSetupInProgressProps) 
   return (
     <InviteLayout>
       <InviteStatusCard
-        type='warning'
         title='No setup in progress'
         description={`${RESTART_FROM_AWS} If you already finished setup, we will contact you ${AWS_MARKETPLACE_SETUP_TURNAROUND}.`}
         details={supportContact}
@@ -162,7 +162,7 @@ export function AwsMarketplaceOnboarding({
   const linkLicense = useLinkAwsMarketplaceLicense()
   const registerToAccount = useRegisterAwsMarketplaceLicenseToAccount()
   const supportContact = <SupportContact />
-  const returnHome = { label: 'Return home', onClick: () => router.push('/') }
+  const returnHome = { label: 'Back to Sim', onClick: () => router.push('/') }
 
   /** A revoked session's cookie would send `/login` straight to the app, losing the way back. */
   const goToAuth = async (path: '/login' | '/signup') => {
@@ -175,7 +175,6 @@ export function AwsMarketplaceOnboarding({
     return (
       <InviteLayout>
         <InviteStatusCard
-          type='error'
           title={copy.title}
           description={copy.description}
           details={supportContact}
@@ -188,7 +187,7 @@ export function AwsMarketplaceOnboarding({
   if (sessionPending) {
     return (
       <InviteLayout>
-        <InviteStatusCard type='loading' title='' description='Loading your subscription...' />
+        <LoadingStatus>Loading…</LoadingStatus>
       </InviteLayout>
     )
   }
@@ -197,7 +196,6 @@ export function AwsMarketplaceOnboarding({
     return (
       <InviteLayout>
         <InviteStatusCard
-          type='login'
           title='Set up your AWS Marketplace subscription'
           description={
             registrationDisabled
@@ -221,7 +219,6 @@ export function AwsMarketplaceOnboarding({
     return (
       <InviteLayout>
         <InviteStatusCard
-          type='success'
           title='Your account is being set up'
           description={BEING_SET_UP}
           details={
@@ -248,7 +245,7 @@ export function AwsMarketplaceOnboarding({
   if (claimQuery.isPending) {
     return (
       <InviteLayout>
-        <InviteStatusCard type='loading' title='' description='Loading your subscription...' />
+        <LoadingStatus>Loading setup…</LoadingStatus>
       </InviteLayout>
     )
   }
@@ -257,9 +254,8 @@ export function AwsMarketplaceOnboarding({
     return (
       <InviteLayout>
         <InviteStatusCard
-          type='error'
-          title='Failed to load your subscription'
-          description={claimQuery.error.message}
+          title="Couldn't load your subscription"
+          description={getUserFacingErrorMessage(claimQuery.error, 'Try again.')}
           details={supportContact}
           actions={[{ label: 'Try again', onClick: () => claimQuery.refetch() }, returnHome]}
         />
@@ -268,6 +264,7 @@ export function AwsMarketplaceOnboarding({
   }
 
   const claim = claimQuery.data
+  const setupError = linkLicense.error ?? registerToAccount.error
   if (claim.status === 'missing') {
     return <NoSetupInProgress supportContact={supportContact} actions={[returnHome]} />
   }
@@ -276,7 +273,6 @@ export function AwsMarketplaceOnboarding({
     return (
       <InviteLayout>
         <InviteStatusCard
-          type='warning'
           title='This subscription is already linked'
           description='A subscription can be linked to only one organization.'
           details={
@@ -307,7 +303,10 @@ export function AwsMarketplaceOnboarding({
       supportContact={supportContact}
       linking={linkLicense.isPending}
       registering={registerToAccount.isPending}
-      error={(linkLicense.error ?? registerToAccount.error)?.message ?? null}
+      error={
+        setupError &&
+        getUserFacingErrorMessage(setupError, "Couldn't set up your subscription. Try again.")
+      }
       onLink={(organizationId, contact) => {
         registerToAccount.reset()
         linkLicense.mutate({ licenseId: claim.license.id, organizationId, ...contact })
@@ -367,12 +366,19 @@ function ClaimCard({
   }
   const hasContact = contact.contactEmail.length > 0
   const pending = linking || registering || saveContact.isPending
+  const message =
+    error ??
+    (saveContact.error &&
+      getUserFacingErrorMessage(saveContact.error, "Couldn't save your details. Try again."))
 
   const rows = [
     { label: 'AWS account', value: license.awsAccount },
     { label: 'Signed in as', value: signedInAs },
     { label: 'Plan', value: license.dimension ?? 'Not specified' },
-    { label: 'Quantity', value: license.quantity?.toLocaleString() ?? 'Not specified' },
+    {
+      label: 'Quantity',
+      value: license.quantity == null ? 'Not specified' : formatCount(license.quantity),
+    },
     {
       label: 'Expires',
       value: license.expiresAt ? formatDate(new Date(license.expiresAt)) : 'No expiry',
@@ -419,7 +425,6 @@ function ClaimCard({
   return (
     <InviteLayout>
       <InviteStatusCard
-        type='invitation'
         title={
           hasOrganizations
             ? 'Link your AWS Marketplace subscription'
@@ -449,7 +454,7 @@ function ClaimCard({
                   options={organizations.map((org) => ({ label: org.name, value: org.id }))}
                   value={organizationId}
                   onChange={setOrganizationId}
-                  placeholder='Select an organization'
+                  placeholder='Select organization'
                   fullWidth
                 />
               </AuthField>
@@ -457,7 +462,7 @@ function ClaimCard({
             <AuthField htmlFor='aws-marketplace-contact-email' label='Contact email'>
               <AuthInput
                 id='aws-marketplace-contact-email'
-                placeholder='Enter your work email'
+                placeholder='you@company.com'
                 type='email'
                 autoComplete='email'
                 value={contactEmail}
@@ -468,7 +473,6 @@ function ClaimCard({
             <AuthField htmlFor='aws-marketplace-company' label='Company (optional)'>
               <AuthInput
                 id='aws-marketplace-company'
-                placeholder='Enter your company name'
                 autoComplete='organization'
                 value={companyName}
                 onChange={(event) => setCompanyName(event.target.value)}
@@ -479,9 +483,7 @@ function ClaimCard({
                 Details saved. AWS is still confirming your subscription.
               </AuthFormMessage>
             )}
-            {(error ?? saveContact.error?.message) && (
-              <AuthFormMessage type='error'>{error ?? saveContact.error?.message}</AuthFormMessage>
-            )}
+            {message && <AuthFormMessage type='error'>{message}</AuthFormMessage>}
             {supportContact}
           </div>
         }

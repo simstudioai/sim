@@ -1,4 +1,5 @@
 import { Link, Text } from '@react-email/components'
+import { formatCount } from '@sim/utils/formatting'
 import { baseStyles } from '@/components/emails/_styles'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
 
@@ -43,7 +44,7 @@ export function RetiredWorkspacesEmail({
       showUnsubscribe={true}
     >
       <Text style={baseStyles.paragraph}>
-        {single ? 'A member left ' : `${workspaces.length.toLocaleString()} members left `}
+        {single ? 'A member left ' : `${formatCount(workspaces.length)} members left `}
         <EmailStrong>{organizationName}</EmailStrong>.{' '}
         {single ? 'Their workspace is retired' : 'Their workspaces are retired'}: nothing in{' '}
         {single ? 'it' : 'them'} runs, and {single ? 'it' : 'each'} is deleted on the date shown

@@ -490,16 +490,6 @@ export const AshbyBlock: BlockConfig = {
       placeholder: 'e.g. 2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: ['create_candidate', 'update_candidate'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-Examples:
-- "last week" -> One week ago from today at 00:00:00Z
-- "January 1st 2024" -> 2024-01-01T00:00:00Z
-- "30 days ago" -> 30 days before today at 00:00:00Z
-Output only the ISO 8601 timestamp string, nothing else.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'candidateLocation',
@@ -650,17 +640,6 @@ Output only the ISO 8601 timestamp string, nothing else.`,
       placeholder: 'e.g. 2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'create_application' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-Examples:
-- "last week" -> One week ago from today at 00:00:00Z
-- "January 1st 2024" -> 2024-01-01T00:00:00Z
-- "30 days ago" -> 30 days before today at 00:00:00Z
-- "start of this month" -> First day of current month at 00:00:00Z
-Output only the ISO 8601 timestamp string, nothing else.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'note',
@@ -703,15 +682,6 @@ Output only the ISO 8601 timestamp string, nothing else.`,
       placeholder: 'e.g. 2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'create_note' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-Examples:
-- "yesterday" -> Yesterday at 00:00:00Z
-- "January 1st 2024" -> 2024-01-01T00:00:00Z
-Output only the ISO 8601 timestamp string, nothing else.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'filterStatus',
@@ -754,17 +724,6 @@ Output only the ISO 8601 timestamp string, nothing else.`,
         ],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-Examples:
-- "last week" -> One week ago from today at 00:00:00Z
-- "January 1st 2024" -> 2024-01-01T00:00:00Z
-- "30 days ago" -> 30 days before today at 00:00:00Z
-- "start of this month" -> First day of current month at 00:00:00Z
-Output only the ISO 8601 timestamp string, nothing else.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'openedAfter',
@@ -773,12 +732,6 @@ Output only the ISO 8601 timestamp string, nothing else.`,
       placeholder: 'e.g. 2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'list_jobs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-Output only the ISO 8601 timestamp string, nothing else.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'createdBefore',
@@ -795,12 +748,6 @@ Output only the ISO 8601 timestamp string, nothing else.`,
       placeholder: 'e.g. 2024-12-31T23:59:59Z',
       condition: { field: 'operation', value: 'list_jobs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-Output only the ISO 8601 timestamp string, nothing else.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'closedAfter',
@@ -809,12 +756,6 @@ Output only the ISO 8601 timestamp string, nothing else.`,
       placeholder: 'e.g. 2024-01-01T00:00:00Z',
       condition: { field: 'operation', value: 'list_jobs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-Output only the ISO 8601 timestamp string, nothing else.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'closedBefore',
@@ -823,12 +764,6 @@ Output only the ISO 8601 timestamp string, nothing else.`,
       placeholder: 'e.g. 2024-12-31T23:59:59Z',
       condition: { field: 'operation', value: 'list_jobs' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an ISO 8601 timestamp based on the user's description.
-Output only the ISO 8601 timestamp string, nothing else.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'jobStatus',
@@ -969,13 +904,6 @@ Output only the ISO 8601 timestamp string, nothing else.`,
       placeholder: 'Comma-separated or JSON array (e.g. ["a@x.com","b@x.com"])',
       condition: { field: 'operation', value: 'create_candidate' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a comma-separated or JSON array of email addresses based on the user's description.
-Examples:
-- "her work and personal emails" -> ["work@company.com","personal@example.com"]
-Output only the list, nothing else.`,
-      },
     },
     {
       id: 'socialLinks',
@@ -984,13 +912,6 @@ Output only the list, nothing else.`,
       placeholder: 'JSON array (e.g. [{"type":"Twitter","url":"https://twitter.com/x"}])',
       condition: { field: 'operation', value: 'update_candidate' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate a JSON array of social link objects ({"type","url"}) based on the user's description.
-Examples:
-- "his Twitter is @jane and portfolio is jane.dev" -> [{"type":"Twitter","url":"https://twitter.com/jane"},{"type":"Portfolio","url":"https://jane.dev"}]
-Output only the JSON array, nothing else.`,
-      },
     },
     {
       id: 'includeArchived',
@@ -1104,24 +1025,6 @@ Output only the JSON array, nothing else.`,
       required: { field: 'operation', value: 'set_custom_field_value' },
       placeholder: 'Plain value, or JSON for structured field types. Use null to clear.',
       condition: { field: 'operation', value: 'set_custom_field_value' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an Ashby custom field value matching the field's type.
-
-Rules:
-- Boolean: true or false
-- Number: a bare number, e.g. 42
-- String, LongText, Date, Url, ValueSelect: the plain text, e.g. Senior Engineer or 2026-03-01
-- MultiValueSelect: a JSON array of option values, e.g. ["Remote","Hybrid"]
-- Currency: {"value":150000,"currencyCode":"USD"}
-- NumberRange: {"type":"number-range","minValue":1,"maxValue":5}
-- CompensationRange: {"type":"compensation-range","minValue":120000,"maxValue":160000,"currencyCode":"USD","interval":"YEAR"}
-- Location: {"country":"United States","region":"California","city":"San Francisco"}
-- To clear the field, output exactly: null
-
-Output only the value. Do not wrap it in an object or add commentary.`,
-        placeholder: 'Describe the value to write...',
-      },
     },
     {
       id: 'fieldValues',
@@ -1130,21 +1033,6 @@ Output only the value. Do not wrap it in an object or add commentary.`,
       required: { field: 'operation', value: 'set_custom_field_values' },
       placeholder: '[{ "fieldId": "<uuid>", "fieldValue": "High" }]',
       condition: { field: 'operation', value: 'set_custom_field_values' },
-      wandConfig: {
-        enabled: true,
-        generationType: 'json-array',
-        prompt: `Generate a JSON array of Ashby custom field writes for one object.
-
-Each element is {"fieldId": "<custom field definition UUID>", "fieldValue": <value>}.
-fieldValue follows the field's type: boolean, number, plain string, a string array for
-MultiValueSelect, an object for Currency/NumberRange/CompensationRange/Location, or null to clear.
-
-Example:
-[{"fieldId":"11111111-1111-1111-1111-111111111111","fieldValue":"High"},{"fieldId":"22222222-2222-2222-2222-222222222222","fieldValue":true}]
-
-Output only the JSON array.`,
-        placeholder: 'Describe the fields to write...',
-      },
     },
     {
       id: 'unsetSource',

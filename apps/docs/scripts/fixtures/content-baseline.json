@@ -2014,8 +2014,8 @@
         {
           "lang": "text",
           "meta": null,
-          "sha256": "478efa2c264e981d6233b803b99e500b2ae01e83dbaf2b1a7b6c28371aff0b9c",
-          "bytes": 399,
+          "sha256": "1af2944db14251aabb3948dad616e064f01bf98918c78beedc684c2e3c5bcaa7",
+          "bytes": 403,
           "line": 33
         },
         {
@@ -18948,22 +18948,6 @@
             "type": "warn"
           },
           "line": 84
-        },
-        {
-          "name": "Image",
-          "attributes": {
-            "src": "/static/docs-captures/browser-settings.webp",
-            "alt": "Browser settings with web access, search suggestions, theme, and zoom controls",
-            "width": {
-              "expression": "1640"
-            },
-            "height": {
-              "expression": "560"
-            },
-            "variant": "overview",
-            "background": "san-francisco"
-          },
-          "line": 131
         }
       ],
       "expressions": [],
@@ -18999,19 +18983,6 @@
           "height": {
             "expression": "1200"
           }
-        },
-        {
-          "type": "Image",
-          "src": "/static/docs-captures/browser-settings.webp",
-          "alt": "Browser settings with web access, search suggestions, theme, and zoom controls",
-          "width": {
-            "expression": "1640"
-          },
-          "height": {
-            "expression": "560"
-          },
-          "variant": "overview",
-          "background": "san-francisco"
         }
       ]
     },
@@ -168490,11 +168461,6 @@
           "depth": 2
         },
         {
-          "title": "Open the run snapshot",
-          "url": "#open-the-run-snapshot",
-          "depth": 2
-        },
-        {
           "title": "Retention",
           "url": "#retention",
           "depth": 2
@@ -168506,45 +168472,10 @@
         }
       ],
       "explicitIds": [],
-      "imports": [
-        {
-          "source": "@/components/ui/image",
-          "names": [
-            {
-              "local": "Image",
-              "imported": "Image"
-            }
-          ]
-        }
-      ],
-      "components": [
-        {
-          "name": "Image",
-          "attributes": {
-            "src": "/static/docs-captures/logs.webp",
-            "alt": "Workspace Logs list with workflow, date, status, credits, trigger, and duration columns",
-            "width": {
-              "expression": "2400"
-            },
-            "height": {
-              "expression": "482"
-            },
-            "variant": "overview",
-            "background": "canyon"
-          },
-          "line": 16
-        }
-      ],
+      "imports": [],
+      "components": [],
       "expressions": [],
-      "codeFences": [
-        {
-          "lang": "text",
-          "meta": null,
-          "sha256": "b2a0295949210edfa70720fda01f5bec1c8eb49c5e9644fc5bcff8802af46a0e",
-          "bytes": 44,
-          "line": 10
-        }
-      ],
+      "codeFences": [],
       "links": [
         "/logs-debugging",
         "/platform/enterprise/access-control",
@@ -168555,21 +168486,7 @@
         "/platform/costs",
         "/api-reference/getting-started"
       ],
-      "media": [
-        {
-          "type": "Image",
-          "src": "/static/docs-captures/logs.webp",
-          "alt": "Workspace Logs list with workflow, date, status, credits, trigger, and duration columns",
-          "width": {
-            "expression": "2400"
-          },
-          "height": {
-            "expression": "482"
-          },
-          "variant": "overview",
-          "background": "canyon"
-        }
-      ]
+      "media": []
     },
     {
       "source": "mcp/authentication.mdx",
@@ -230328,11 +230245,6 @@
       "sha256": "eb240fc1fb45ba79bb56158f85c8176d24b1e9b5daaedc480f96a8eaf7f37e11"
     },
     {
-      "path": "static/docs-captures/browser-settings.webp",
-      "bytes": 24790,
-      "sha256": "c630e4beff072a383f28049fe344974a53f715082d60aa99e1f78a20b4d35c7a"
-    },
-    {
       "path": "static/docs-captures/connections-picker.webp",
       "bytes": 17914,
       "sha256": "d293681237069c17a4fdd5eea671aaab9a8fb56d00e0b1ad2092cc7f54efb493"
@@ -230379,13 +230291,8 @@
     },
     {
       "path": "static/docs-captures/log-trace.webp",
-      "bytes": 28450,
-      "sha256": "1ce05c19abfef214cbfe9a2029f333daddec65f799d8afe7c66e1e6e82dbd503"
-    },
-    {
-      "path": "static/docs-captures/logs.webp",
-      "bytes": 15320,
-      "sha256": "11d66fcb0b7ef0b3b35543942c97778e07a23305c44f2c1672fc2a2d2c398efa"
+      "bytes": 19140,
+      "sha256": "5324fd4b6edc595e0407dd5f0adf8b1a93df2427bcc6daa93aedb583df77a6f7"
     },
     {
       "path": "static/docs-captures/tables.webp",

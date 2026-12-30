@@ -9,7 +9,7 @@ interface ChipChevronDownProps {
 
 /**
  * Canonical trailing chevron adornment for chip-style dropdown triggers — a
- * 16px hidden-from-AT slot centering the 14px {@link ChevronDown} glyph in
+ * 16px hidden-from-AT slot holding the 16px {@link ChevronDown} glyph in
  * `--text-icon`, matching the chevron `ChipDropdown` owns internally. Use it
  * inside hand-built `chipVariants` triggers (breadcrumb dropdowns, header
  * "New column"-style buttons) instead of re-deriving the span + icon markup.
@@ -23,7 +23,7 @@ interface ChipChevronDownProps {
 export function ChipChevronDown({ className }: ChipChevronDownProps) {
   return (
     <span aria-hidden className={cn(chipIconSlotClass, 'text-[var(--text-icon)]', className)}>
-      <ChevronDown className='size-[14px]' />
+      <ChevronDown className='size-4' />
     </span>
   )
 }

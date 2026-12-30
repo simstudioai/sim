@@ -1,15 +1,14 @@
 'use client'
 
 import { Badge, ChipModal, ChipModalBody, ChipModalHeader } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
 import { LinkTable } from '@/app/o/[organizationId]/settings/components/glean-import/link-table'
-import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   byOutcome,
   describeImported,
   describeLinkReason,
   OUTCOMES,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { useGleanOrganizationResults } from '@/hooks/queries/glean-import'
 
 interface LinkResultsModalProps {
@@ -35,7 +34,6 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
         <div className='flex flex-col gap-3 px-2'>
           {results.data ? (
             <LinkTable
-              endLabel='Result'
               rows={[...results.data]
                 .sort(byOutcome)
                 .map(({ id, name, url, outcome, detail, notes, owner }) => ({
@@ -46,28 +44,18 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
                     describeLinkReason(outcome, detail) ??
                     describeImported(owner?.name ?? null, notes),
                   ownerName: owner?.name ?? '',
-                  end: (
-                    <Badge variant={OUTCOMES[outcome].variant} size='sm'>
-                      {OUTCOMES[outcome].label}
-                    </Badge>
-                  ),
+                  end: <Badge variant={OUTCOMES[outcome].variant}>{OUTCOMES[outcome].label}</Badge>,
                   isTicked: null,
                 }))}
             />
           ) : results.data === null ? (
-            <p className='py-4 text-sm text-pretty text-[var(--text-body)]'>
+            <p className='py-4 text-sm text-pretty text-[var(--text-primary)]'>
               Another admin started adding links since. Close this, and look at the results when
               that finishes.
             </p>
           ) : results.isError ? (
-            <LoadFailed
-              message="Couldn't load the links"
-              isRetrying={results.isFetching}
-              onRetry={() => void results.refetch()}
-            />
-          ) : (
-            <SettingsEmptyState variant='inline'>Loading the links</SettingsEmptyState>
-          )}
+            <QueryLoadError query={results} fallback="Couldn't load the links" />
+          ) : null}
         </div>
       </ChipModalBody>
     </ChipModal>

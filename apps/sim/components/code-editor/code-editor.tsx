@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { CodeViewFileItem, SupportedLanguages } from '@pierre/diffs'
+import { type CodeViewFileItem, DIFFS_TAG_NAME, type SupportedLanguages } from '@pierre/diffs'
 import {
   type EditCompletionDecision,
   type Editor,
@@ -72,10 +72,10 @@ const MUTATING_EVENTS = [
 
 /**
  * The editor's chrome in the app's own roles rather than Pierre's VS Code-like defaults:
- * selections and the current search match take the app-wide `::selection` tint, other matches
- * the app's find highlight (as chat's find does), a matched bracket a quiet fill with no
- * underline, and the caret's line a full-width `--surface-hover` band with its number in body
- * text instead of an outlined row.
+ * selections take the app-wide `::selection` tint, search matches the app-wide find tints
+ * (`--highlight-search`, and `--highlight-search-active` for the current one, as chat's find
+ * does), a matched bracket a quiet fill with no underline, and the caret's line a full-width
+ * `--surface-hover` band with its number in body text instead of an outlined row.
  *
  * Pierre declares these unlayered inside its shadow root and layers `unsafeCSS` beneath them,
  * so every declaration here is important; nothing else outranks them from outside.
@@ -83,8 +83,8 @@ const MUTATING_EVENTS = [
 const EDITOR_CHROME_CSS = `
   :host {
     --diffs-editor-selection-bg: var(--selection-muted) !important;
-    --diffs-editor-match-bg: var(--selection-muted) !important;
-    --diffs-editor-match-highlight-bg: var(--highlight-match-bg) !important;
+    --diffs-editor-match-bg: var(--highlight-search-active) !important;
+    --diffs-editor-match-highlight-bg: var(--highlight-search) !important;
     --diffs-editor-bracket-match-border: transparent !important;
     --diffs-editor-bracket-match-bg: var(--surface-active) !important;
     --diffs-editor-line-highlight-border: transparent !important;
@@ -98,6 +98,24 @@ const EDITOR_CSS = `${EDITOR_CHROME_CSS}
   }
   [data-column-number][data-editor-active-line] { color: var(--text-primary) !important; }
 `
+
+/**
+ * The page gutter: line numbers start on the text edge, as wide as the longest of them, with the
+ * code beside them, and the caret's line reaches `0.5rem` past that edge as a table row's fill
+ * does. {@link PAGE_GUTTER_CLASS} insets the scroller by the rest of the gutter, so its scrollbar
+ * keeps the page's edge.
+ */
+const PAGE_GUTTER_CSS = `
+  [data-column-number], [data-gutter-buffer] {
+    padding-left: 0.5rem !important;
+    border-right: 0 !important;
+    text-align: left !important;
+  }
+  [data-search-panel] [data-editor-widget] { margin-inline-end: 0.5rem !important; }
+`
+
+/** The table inset (`resource.tsx`): the page gutter less the row's `0.5rem` overhang. */
+const PAGE_GUTTER_CLASS = 'px-2 md:px-[calc(var(--spacing-page-inline)-0.5rem)]'
 
 /** Read-only marks no caret line, and search keeps its find half without the replace half. */
 const READ_ONLY_CSS = `${EDITOR_CHROME_CSS}
@@ -137,6 +155,10 @@ export interface CodeEditorHandle {
   replaceSelection(text: string): void
   selectAll(): void
   focus(): void
+  /** Opens the editor's own search, as its shortcut does, whether or not the editor has focus. */
+  openFind(): void
+  /** Closes the editor's search, if it's open, as its close button does. */
+  closeFind(): void
 }
 
 interface CodeEditorProps {
@@ -154,6 +176,8 @@ interface CodeEditorProps {
   autoFocus?: boolean
   /** While the document grows, keep its end in view unless the reader has scrolled away. */
   followOutput?: boolean
+  /** Sit on the page's text edge, as a full-page file does, instead of Pierre's own gutter. */
+  pageGutter?: boolean
   className?: string
   ref?: Ref<CodeEditorHandle>
 }
@@ -168,13 +192,20 @@ function offsetAt(text: string, { line, character }: Position): number {
   return Math.min(offset + character, text.length)
 }
 
-const isHighSurrogate = (code: number) => code >= 0xd800 && code <= 0xdbff
-const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff
+/** Whether `offset` falls inside a pair the editor has no position within: a surrogate pair or a CRLF. */
+function splitsPair(text: string, offset: number): boolean {
+  const before = text.charCodeAt(offset - 1)
+  const after = text.charCodeAt(offset)
+  return (
+    (before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff) ||
+    (before === 0x0d && after === 0x0a)
+  )
+}
 
 /**
  * The one span that differs between `before` and `after`: everything between their common
  * prefix and suffix, as `[start, end)` offsets into `before` and its replacement. Null when they
- * are equal. Never splits a surrogate pair, so both ends map to character positions.
+ * are equal. Never splits a surrogate pair or a CRLF, so both ends map to character positions.
  */
 function differingSpan(
   before: string,
@@ -182,13 +213,13 @@ function differingSpan(
 ): { start: number; end: number; text: string } | null {
   if (before === after) return null
   /* A stream appends: settle it with one native comparison instead of a scan. */
-  if (after.startsWith(before) && !isHighSurrogate(before.charCodeAt(before.length - 1))) {
+  if (after.startsWith(before) && !splitsPair(after, before.length)) {
     return { start: before.length, end: before.length, text: after.slice(before.length) }
   }
   const shorter = Math.min(before.length, after.length)
   let prefix = 0
   while (prefix < shorter && before.charCodeAt(prefix) === after.charCodeAt(prefix)) prefix++
-  if (prefix > 0 && isHighSurrogate(before.charCodeAt(prefix - 1))) prefix--
+  if (splitsPair(before, prefix) || splitsPair(after, prefix)) prefix--
   let suffix = 0
   while (
     suffix < shorter - prefix &&
@@ -196,7 +227,8 @@ function differingSpan(
   ) {
     suffix++
   }
-  if (suffix > 0 && isLowSurrogate(before.charCodeAt(before.length - suffix))) suffix--
+  if (splitsPair(before, before.length - suffix) || splitsPair(after, after.length - suffix))
+    suffix--
   return {
     start: prefix,
     end: before.length - suffix,
@@ -207,6 +239,22 @@ function differingSpan(
 function endOf(text: string): Position {
   const lines = text.split('\n')
   return { line: lines.length - 1, character: lines.at(-1)?.length ?? 0 }
+}
+
+/** The find shortcut on a Mac and elsewhere; the editor answers the one its platform uses. */
+const FIND_SHORTCUTS: readonly KeyboardEventInit[] = [{ metaKey: true }, { ctrlKey: true }]
+
+/** Pierre opens its search from its own shortcut alone, so this presses it on the editor's text. */
+function pressFindShortcut(scroller: HTMLElement | null) {
+  const target = scroller
+    ?.querySelector(DIFFS_TAG_NAME)
+    ?.shadowRoot?.querySelector('[contenteditable="true"]')
+  if (!target) return
+  for (const modifier of FIND_SHORTCUTS) {
+    const press = new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', ...modifier })
+    if (resolveEditorCommandFromKeyboardEvent(press) === 'openSearchPanel')
+      target.dispatchEvent(press)
+  }
 }
 
 /** Whether an event belongs to a form field inside the editor, such as the search box. */
@@ -228,6 +276,7 @@ export function CodeEditor({
   onChange,
   autoFocus = false,
   followOutput = false,
+  pageGutter = false,
   className,
   ref,
 }: CodeEditorProps) {
@@ -357,6 +406,12 @@ export function CodeEditor({
         ])
       },
       focus: () => editorRef.current?.focus({ preventScroll: true }),
+      openFind: () => pressFindShortcut(scrollerRef.current),
+      closeFind: () =>
+        scrollerRef.current
+          ?.querySelector(DIFFS_TAG_NAME)
+          ?.shadowRoot?.querySelector<HTMLButtonElement>('[data-search-close]')
+          ?.click(),
     }),
     [editorText]
   )
@@ -423,9 +478,9 @@ export function CodeEditor({
       themeType,
       disableFileHeader: true,
       overflow: 'wrap' as const,
-      unsafeCSS: readOnly ? READ_ONLY_CSS : EDITOR_CSS,
+      unsafeCSS: `${readOnly ? READ_ONLY_CSS : EDITOR_CSS}${pageGutter ? PAGE_GUTTER_CSS : ''}`,
     }),
-    [themeType, readOnly]
+    [themeType, readOnly, pageGutter]
   )
 
   const handleScroll = useCallback((scrollTop: number) => {
@@ -470,7 +525,7 @@ export function CodeEditor({
         <CodeView
           ref={viewRef}
           items={items}
-          className='h-full overflow-auto'
+          className={cn('h-full overflow-auto', pageGutter && PAGE_GUTTER_CLASS)}
           editorOptions={editorOptions}
           options={options}
           containerRef={scrollerRef}

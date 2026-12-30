@@ -303,11 +303,6 @@ export const SquareBlock: BlockConfig = {
       placeholder: 'RFC 3339 timestamp',
       condition: { field: 'operation', value: ['list_payments', 'list_refunds'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an RFC 3339 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'endTime',
@@ -316,11 +311,6 @@ export const SquareBlock: BlockConfig = {
       placeholder: 'RFC 3339 timestamp',
       condition: { field: 'operation', value: ['list_payments', 'list_refunds'] },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an RFC 3339 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
 
     // Customers
@@ -448,8 +438,7 @@ export const SquareBlock: BlockConfig = {
     },
 
     // Search query — shared across the three search operations. The placeholder
-    // stays schema-neutral (each endpoint expects a different query shape) and
-    // the examples for each are spelled out in the wand prompt.
+    // stays schema-neutral, since each endpoint expects a different query shape.
     {
       id: 'query',
       title: 'Query (JSON)',
@@ -461,12 +450,6 @@ export const SquareBlock: BlockConfig = {
         value: ['search_customers', 'search_orders', 'search_catalog_objects'],
       },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Square search query JSON object for the selected operation. For Search Customers use a filter like {"filter":{"email_address":{"exact":"a@b.com"}}}; for Search Orders use {"filter":{"state_filter":{"states":["OPEN"]}}}; for Search Catalog Objects use {"text_query":{"keywords":["coffee"]}}. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
 
     // Orders
@@ -479,12 +462,6 @@ export const SquareBlock: BlockConfig = {
         '{"location_id": "L123", "line_items": [{"name": "Coffee", "quantity": "1", "base_price_money": {"amount": 250, "currency": "USD"}}]}',
       condition: { field: 'operation', value: 'create_order' },
       required: { field: 'operation', value: 'create_order' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Square order JSON object with a location_id and line_items. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'orderId',
@@ -534,12 +511,6 @@ export const SquareBlock: BlockConfig = {
         '{"location_id": "L123", "order_id": "O123", "primary_recipient": {"customer_id": "C123"}, "payment_requests": [{"request_type": "BALANCE"}]}',
       condition: { field: 'operation', value: 'create_invoice' },
       required: { field: 'operation', value: 'create_invoice' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Square invoice JSON object with location_id, order_id, primary_recipient, and payment_requests. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'invoiceId',
@@ -576,12 +547,6 @@ export const SquareBlock: BlockConfig = {
       placeholder: '{"type": "ITEM", "id": "#Coffee", "item_data": {"name": "Coffee"}}',
       condition: { field: 'operation', value: 'upsert_catalog_object' },
       required: { field: 'operation', value: 'upsert_catalog_object' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a Square catalog object JSON for upsert. Use a temporary id like "#Name" for new objects. Return ONLY the JSON object.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'objectId',
@@ -619,11 +584,6 @@ export const SquareBlock: BlockConfig = {
       placeholder: 'RFC 3339 timestamp',
       condition: { field: 'operation', value: 'batch_retrieve_inventory_counts' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: 'Generate an RFC 3339 timestamp. Return ONLY the timestamp string.',
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'includeRelatedObjects',

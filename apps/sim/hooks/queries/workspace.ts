@@ -33,6 +33,7 @@ import {
   normalizeWorkspacesResponse,
   WORKSPACE_LIST_STALE_TIME,
 } from '@/hooks/queries/utils/workspace-list-query'
+import { workspaceHostKeys } from '@/hooks/queries/workspace-host'
 
 /**
  * Query key factory for workspace-related queries.
@@ -51,6 +52,13 @@ export const workspaceKeys = {
 }
 
 export type { WorkspaceCreationPolicy, WorkspaceMember, WorkspacePermissions, WorkspaceSummary }
+
+/** Refreshes every read that shows a workspace's name or logo after either changes. */
+export function invalidateWorkspaceIdentity(queryClient: QueryClient, workspaceId: string) {
+  queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
+  queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(workspaceId) })
+  queryClient.invalidateQueries({ queryKey: workspaceHostKeys.detail(workspaceId) })
+}
 
 const WORKSPACE_PERMISSIONS_STALE_TIME = 30 * 1000
 const WORKSPACE_SETTINGS_STALE_TIME = 30 * 1000
@@ -385,10 +393,8 @@ export function useUpdateWorkspace() {
       const body = updates.name !== undefined ? { ...updates, name: updates.name.trim() } : updates
       return requestJson(updateWorkspaceContract, { params: { id: workspaceId }, body })
     },
-    onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(variables.workspaceId) })
-    },
+    onSettled: (_data, _error, variables) =>
+      invalidateWorkspaceIdentity(queryClient, variables.workspaceId),
   })
 }
 

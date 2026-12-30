@@ -2,14 +2,18 @@ import { useCallback, useState } from 'react'
 import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { toastError } from '@/lib/api/client/error-toast'
+import {
+  releaseDeployAction,
+  tryAcquireDeployAction,
+} from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/hooks/deploy-action-lock'
 import { runPreDeployChecks } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/hooks/predeploy-checks'
+import type { DeployReadiness } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/deploy/hooks/use-deploy-readiness'
 import { useDeployWorkflow } from '@/hooks/queries/deployments'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { syncLocalDraftFromServer } from '@/stores/workflows/sync-local-draft'
 import { mergeSubblockState } from '@/stores/workflows/utils'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
-import { releaseDeployAction, tryAcquireDeployAction } from './deploy-action-lock'
-import type { DeployReadiness } from './use-deploy-readiness'
 
 const logger = createLogger('UseDeployment')
 
@@ -48,7 +52,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
       }
       if (!isReady) {
         if (deployReadiness.status === 'error') {
-          toast.error(deployReadiness.tooltip)
+          toast.error("Couldn't deploy workflow", { description: deployReadiness.tooltip })
         } else {
           toast({ message: deployReadiness.tooltip })
         }
@@ -65,7 +69,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
         workflowId,
       })
       if (!checkResult.passed) {
-        toast.error(checkResult.error || 'Failed to validate workflow')
+        toast.error("Couldn't deploy workflow", { description: checkResult.error })
         return { success: false, shouldOpenModal: false }
       }
 
@@ -75,8 +79,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
         if (useWorkflowRegistry.getState().activeWorkflowId !== workflowId) {
           return { success: false, shouldOpenModal: false }
         }
-        const errorMessage = toError(error).message || 'Failed to deploy workflow'
-        toast.error(errorMessage)
+        toastError("Couldn't deploy workflow", error)
         return { success: false, shouldOpenModal: false }
       }
 
@@ -85,7 +88,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
         if (!syncedActiveWorkflow) {
           if (useWorkflowRegistry.getState().activeWorkflowId === workflowId) {
             logger.warn('Workflow deployed, but local draft sync was deferred', { workflowId })
-            toast({ message: 'Workflow deployed. Refresh if the status looks out of date.' })
+            toast({ message: 'Workflow deployed, refresh if its status looks out of date' })
           }
           return { success: true, shouldOpenModal: false }
         }
@@ -97,7 +100,7 @@ export function useDeployment({ workflowId, isDeployed, deployReadiness }: UseDe
           workflowId,
           error: toError(error).message,
         })
-        toast({ message: 'Workflow deployed. Refresh if the status looks out of date.' })
+        toast({ message: 'Workflow deployed, refresh if its status looks out of date' })
       }
 
       return { success: true, shouldOpenModal: true }

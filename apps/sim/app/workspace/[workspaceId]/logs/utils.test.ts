@@ -36,7 +36,7 @@ describe('getLogWorkflowLabel', () => {
 
   it('labels a hard-deleted workflow, which leaves no workflow id, as deleted', () => {
     expect(getLogWorkflowLabel({ trigger: 'manual', workflowId: null, workflow: null })).toBe(
-      'Deleted Workflow'
+      'Deleted workflow'
     )
   })
 })

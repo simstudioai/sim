@@ -1,4 +1,5 @@
 import type { PageSnapshot } from '@sim/browser-extension-protocol'
+import type { ChatMessageAttachment } from '@/components/chat/chat-message-attachments'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge/search'
 import type { MothershipChat } from '@/lib/api/contracts/mothership-chats'
 import type { ManagedMcpConnectorId } from '@/lib/credential-groups/managed-mcp-connectors'
@@ -152,14 +153,6 @@ export interface ContentBlock {
   parentSpanId?: string
 }
 
-export interface ChatMessageAttachment {
-  id: string
-  filename: string
-  media_type: string
-  size: number
-  previewUrl?: string
-}
-
 export interface ChatMessageContext {
   kind: ChatContextKind
   label: string
@@ -197,6 +190,12 @@ export interface ChatMessageContext {
   url?: string
   terminalId?: string
   selection?: BrowserTextSelection | TerminalTextSelection
+}
+
+/** A chat failure as its toast reads: a fixed `Couldn't …` title, and any detail under it. */
+export interface ChatError {
+  title: string
+  description?: string
 }
 
 export interface ChatMessage {

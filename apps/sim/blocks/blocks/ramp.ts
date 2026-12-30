@@ -260,12 +260,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'to_date',
@@ -278,12 +272,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'transaction_state',
@@ -467,12 +455,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'to_due_date',
@@ -482,12 +464,6 @@ export const RampBlock: BlockConfig = {
       required: false,
       mode: 'advanced',
       placeholder: '2026-01-01T00:00:00Z',
-      wandConfig: {
-        enabled: true,
-        generationType: 'timestamp',
-        prompt: 'Generate an ISO 8601 timestamp for the requested date. Return ONLY the timestamp.',
-        placeholder: 'Describe the date and time',
-      },
     },
     {
       id: 'draft_bill_id',

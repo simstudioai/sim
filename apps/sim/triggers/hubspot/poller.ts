@@ -163,22 +163,6 @@ export const hubspotPollingTrigger: TriggerConfig = {
       required: false,
       mode: 'trigger',
       condition: { field: 'objectType', value: 'list_membership', not: true },
-      wandConfig: {
-        enabled: true,
-        maintainHistory: true,
-        prompt: `You are an expert HubSpot CRM developer. Generate a JSON array of HubSpot search filters based on the user's request.
-
-Each filter is { propertyName, operator, value }. Filters are AND-combined. The available operators are: EQ, NEQ, CONTAINS_TOKEN, NOT_CONTAINS_TOKEN, GT, GTE, LT, LTE, BETWEEN, IN, NOT_IN, HAS_PROPERTY, NOT_HAS_PROPERTY.
-
-Dates use millisecond epoch values as strings. Strings are exact (case-sensitive) for EQ/NEQ.
-
-User context:
-{context}
-
-Return ONLY the JSON array — no explanations, no markdown, no code fences.`,
-        placeholder: 'Describe the records you want…',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'maxRecordsPerPoll',

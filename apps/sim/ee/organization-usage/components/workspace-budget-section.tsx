@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
-import { Chip, Skeleton } from '@sim/emcn'
+import { type ReactNode, useState } from 'react'
+import { Chip } from '@sim/emcn'
+import { type LoadErrorQuery, QueryLoadError } from '@/components/resource-states'
+import { SettingsSection } from '@/components/settings/settings-section'
+import { readableData } from '@/lib/api/client/errors'
 import type { WorkspaceBudgetData } from '@/lib/api/contracts/workspace-budgets'
-import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
-import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { WorkspaceBudgetMeter } from '@/ee/organization-usage/components/workspace-budget-meter'
 import { WorkspaceBudgetModal } from '@/ee/organization-usage/components/workspace-budget-modal'
 import { useOrganizationWorkspaceBudget } from '@/hooks/queries/workspace-budgets'
@@ -20,10 +21,9 @@ export function WorkspaceBudgetSection({
   workspaceId,
 }: WorkspaceBudgetSectionProps) {
   const [modalOpen, setModalOpen] = useState(false)
-  const { data, error, isError, isFetching, refetch } = useOrganizationWorkspaceBudget(
-    organizationId,
-    workspaceId
-  )
+  const budgetQuery = useOrganizationWorkspaceBudget(organizationId, workspaceId)
+  const { error, isError } = budgetQuery
+  const data = readableData(budgetQuery)
 
   /**
    * A deleted workspace, still listed for its past usage, has no budget to manage, and a member
@@ -38,19 +38,17 @@ export function WorkspaceBudgetSection({
       : 'Set budget'
 
   return (
-    <SettingsSection
-      label={teamWorkspace ? 'Monthly budget' : 'Monthly budget (member workspace)'}
-      action={
-        <Chip onClick={() => setModalOpen(true)} disabled={!data}>
-          {actionLabel}
-        </Chip>
-      }
-    >
-      <WorkspaceBudgetBody
+    <>
+      <BudgetSection
+        label={teamWorkspace ? 'Workspace budget' : 'Member workspace budget'}
+        action={
+          <Chip onClick={() => setModalOpen(true)} disabled={!data}>
+            {actionLabel}
+          </Chip>
+        }
         budget={data}
         error={isError ? error : null}
-        isRetrying={isFetching}
-        onRetry={() => void refetch()}
+        query={budgetQuery}
       />
       <WorkspaceBudgetModal
         open={modalOpen}
@@ -59,47 +57,42 @@ export function WorkspaceBudgetSection({
         workspaceId={workspaceId}
         teamWorkspace={teamWorkspace}
       />
-    </SettingsSection>
+    </>
   )
 }
 
-interface WorkspaceBudgetBodyProps {
+interface BudgetSectionProps {
+  label: string
+  /** Set, edit or request a higher budget, by who is looking. */
+  action?: ReactNode
   budget: WorkspaceBudgetData | undefined
+  /** Shown as the load notice while set. */
   error: unknown
-  isRetrying: boolean
-  onRetry: () => void
+  /** The budget read, retried from the load notice. */
+  query: LoadErrorQuery
 }
 
-function WorkspaceBudgetBody({ budget, error, isRetrying, onRetry }: WorkspaceBudgetBodyProps) {
-  if (!budget) {
-    return error ? (
-      <SettingsQueryErrorState
-        variant='inline'
-        error={error}
-        fallback='Failed to load the budget'
-        isRetrying={isRetrying}
-        onRetry={onRetry}
-      />
-    ) : (
-      <Skeleton className='h-[44px] w-[200px]' />
-    )
-  }
+/**
+ * The one workspace budget row: credits used of the monthly budget as a figure and a meter, its
+ * reset date, and the viewer's action. Teammates, Insights and Workspace people all render it.
+ */
+export function BudgetSection({ label, action, budget, error, query }: BudgetSectionProps) {
   return (
-    <div className='flex flex-col gap-3'>
-      {error ? (
-        <SettingsQueryErrorState
-          variant='inline'
-          error={error}
-          fallback='Failed to refresh the budget'
-          isRetrying={isRetrying}
-          onRetry={onRetry}
-        />
-      ) : null}
-      {budget.creditLimit === null ? (
-        <span className='text-small text-[var(--text-muted)]'>No budget</span>
+    <SettingsSection label={label} actions={action}>
+      {!budget ? (
+        error ? (
+          <QueryLoadError query={query} fallback="Couldn't load the budget" />
+        ) : null
       ) : (
-        <WorkspaceBudgetMeter budget={{ ...budget, creditLimit: budget.creditLimit }} />
+        <div className='flex flex-col gap-3'>
+          {error ? <QueryLoadError query={query} fallback="Couldn't refresh the budget" /> : null}
+          {budget.creditLimit === null ? (
+            <span className='text-caption text-[var(--text-muted)]'>No budget</span>
+          ) : (
+            <WorkspaceBudgetMeter budget={{ ...budget, creditLimit: budget.creditLimit }} />
+          )}
+        </div>
       )}
-    </div>
+    </SettingsSection>
   )
 }

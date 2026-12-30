@@ -5,7 +5,10 @@ import {
 } from '@/lib/api/contracts/v2/permission-groups'
 import { presentPermissionGroup } from '@/lib/api/server/permission-group-presenters'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
-import { v2PermissionGroupErrorPolicy } from '@/lib/api/server/routes/permission-groups'
+import {
+  v2PermissionGroupErrorPolicy,
+  withoutRemovedConfigKeys,
+} from '@/lib/api/server/routes/permission-groups'
 import { permissionGroupOperations } from '@/lib/permission-groups/application/operations'
 import {
   deletePermissionGroup,
@@ -30,7 +33,7 @@ export const PATCH = defineV2JsonRoute({
   operation: permissionGroupOperations.update,
   rateLimit: v2RateLimits.publicApi,
   errorPolicy: v2PermissionGroupErrorPolicy,
-  mapInput: ({ params, body }) => ({ ...params, changes: body }),
+  mapInput: ({ params, body }) => ({ ...params, changes: withoutRemovedConfigKeys(body) }),
   useCase: updatePermissionGroup,
   present: ({ group }) => ({ data: presentPermissionGroup(group) }),
 })

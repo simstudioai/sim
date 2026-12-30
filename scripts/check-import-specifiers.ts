@@ -10,7 +10,7 @@
  * Running real resolution rather than matching that one mistake covers the whole
  * "Module not found" class: bad extensions, typo'd paths, stale importers of moved files,
  * dead `@/` aliases, and `@sim/*` subpaths a package does not export. That last case is also how
- * a package keeps its internals private: `@sim/emcn` exports its barrel, `./icons`,
+ * a package keeps its internals private: `@sim/emcn` exports its barrel, `./icons`, `./prism`,
  * `./syntax-theme` and the code stylesheet, and no wildcard, so a deep component import fails
  * here (`.claude/rules/sim-styling.md`: never deep-import other component subpaths).
  *

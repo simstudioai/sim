@@ -1,6 +1,8 @@
 'use client'
 
 import { Chip, ChipLink } from '@sim/emcn'
+import { QueryLoadError } from '@/components/resource-states'
+import { toastError } from '@/lib/api/client/error-toast'
 import {
   useRetrySlackSearchOnboarding,
   useSlackSearchOnboarding,
@@ -19,11 +21,7 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
   const retry = useRetrySlackSearchOnboarding(userId)
   if (status.isPending) return null
   if (status.isError)
-    return (
-      <p role='alert' className='text-caption text-[var(--text-error)]'>
-        {status.error.message}
-      </p>
-    )
+    return <QueryLoadError query={status} fallback="Couldn't check the Slack connection" />
   const data = status.data
   if (!('organizationId' in data) || data.organizationId !== organizationId)
     return <ChipLink href={slackSearchOnboardingPath(token)}>Finish Slack setup</ChipLink>
@@ -33,29 +31,24 @@ export function SlackSearchActions({ organizationId, token, userId }: SlackSearc
       {!retried &&
         (data.status === 'ready' ? (
           <Chip
-            variant='primary'
             disabled={retry.isPending}
-            onClick={() => retry.mutate({ token })}
+            onClick={() =>
+              retry.mutate(
+                { token },
+                { onError: (error) => toastError("Couldn't retry the question in Slack", error) }
+              )
+            }
           >
-            {retry.isPending ? 'Queuing' : 'Retry question in Slack'}
+            {retry.isPending ? 'Queuing…' : 'Retry question in Slack'}
           </Chip>
         ) : (
           <Chip disabled={status.isFetching} onClick={() => void status.refetch()}>
-            {status.isFetching ? 'Checking' : 'Check connection'}
+            {status.isFetching ? 'Checking…' : 'Check connection'}
           </Chip>
         ))}
-      <ChipLink
-        variant={retried ? 'primary' : undefined}
-        href={data.slackUrl}
-        referrerPolicy='no-referrer'
-      >
+      <ChipLink href={data.slackUrl} referrerPolicy='no-referrer'>
         Return to Slack
       </ChipLink>
-      {retry.isError && (
-        <p role='alert' className='text-caption text-[var(--text-error)]'>
-          {retry.error.message}
-        </p>
-      )}
     </div>
   )
 }

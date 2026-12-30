@@ -400,7 +400,7 @@ describe('billing application use cases', () => {
   /**
    * A personal key reports the person holding it, so naming a workspace narrows
    * that person's own events rather than opening the whole workspace ledger. The
-   * ledger carries Wand, Chat, voice, enrichment, and knowledge-base spend that
+   * ledger carries Chat, voice, enrichment, and knowledge-base spend that
    * no other surface publishes at the workspace `read` role, so widening this to
    * the resolved scope would be a privilege expansion, not a fix. The reported
    * `scope` is what tells the caller which of the two sets it received.

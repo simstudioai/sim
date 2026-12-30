@@ -186,7 +186,6 @@ export const v2BlockFieldSchema = z
     password: z.boolean().optional().describe('Whether the stored value is masked in the editor.'),
     multiSelect: z.boolean().optional().describe('Whether more than one option may be selected.'),
     language: z.string().optional().describe('Language of a code field.'),
-    generationType: z.string().optional().describe('Kind of content AI assistance generates here.'),
     serviceId: z.string().optional().describe('OAuth service this credential field authenticates.'),
     requiredScopes: z
       .array(z.string())

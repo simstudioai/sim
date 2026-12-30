@@ -32,8 +32,8 @@ import {
 
 /** A hand-edit's trailing comma: read fine, but not JSON. */
 const CORRUPT_SETTINGS = '{\n  "origin": "https://example.com",\n}\n'
-const UNUSABLE = 'Sim could not use its settings'
-const UNREADABLE = 'Sim could not read its settings'
+const UNUSABLE = "Couldn't use Sim's settings"
+const UNREADABLE = "Couldn't read Sim's settings"
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const settingsPath = (userData: string) => join(userData, 'settings.json')
@@ -62,13 +62,13 @@ test.describe('settings file problems at launch', () => {
     await expect(window.getByRole('heading')).toHaveText('Startup fixture')
   }
 
-  test('Not Now, the default, leaves a corrupt settings file byte for byte', async ({
+  test('Not now, the default, leaves a corrupt settings file byte for byte', async ({
     desktop,
   }) => {
     const launched = await desktop.launch({ origin: fixture.origin, settings: CORRUPT_SETTINGS })
     const prompt = await shellDialog(launched.app, UNUSABLE)
-    await expect(prompt.getByRole('button', { name: 'Reset Settings', exact: true })).toBeVisible()
-    await expect(prompt.getByRole('button', { name: 'Not Now', exact: true })).toBeFocused()
+    await expect(prompt.getByRole('button', { name: 'Reset settings', exact: true })).toBeVisible()
+    await expect(prompt.getByRole('button', { name: 'Not now', exact: true })).toBeFocused()
     await answerWithDefault(prompt)
 
     await expectUsable(launched)
@@ -79,7 +79,7 @@ test.describe('settings file problems at launch', () => {
     expect(backups(launched.userData)).toEqual([])
   })
 
-  test('Reset Settings keeps a copy of the corrupt file, rewrites it, and restarts', async ({
+  test('Reset settings keeps a copy of the corrupt file, rewrites it, and restarts', async ({
     desktop,
   }) => {
     const launched = await desktop.launch({ origin: fixture.origin, settings: CORRUPT_SETTINGS })
@@ -95,7 +95,7 @@ test.describe('settings file problems at launch', () => {
     const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
 
     await prompt
-      .getByRole('button', { name: 'Reset Settings', exact: true })
+      .getByRole('button', { name: 'Reset settings', exact: true })
       .click()
       .catch(ignorePageClosed)
     await exited
@@ -119,7 +119,7 @@ test.describe('settings file problems at launch', () => {
 
     const prompt = await shellDialog(launched.app, UNREADABLE)
     await expect(prompt.getByRole('button', { name: 'OK', exact: true })).toBeFocused()
-    await expect(prompt.getByRole('button', { name: 'Reset Settings', exact: true })).toHaveCount(0)
+    await expect(prompt.getByRole('button', { name: 'Reset settings', exact: true })).toHaveCount(0)
     await answerWithDefault(prompt)
     await expectUsable(launched)
 

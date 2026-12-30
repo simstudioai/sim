@@ -146,17 +146,6 @@ export const GoogleTasksBlock: BlockConfig = {
       type: 'short-input',
       placeholder: '2025-06-03T00:00:00.000Z',
       condition: { field: 'operation', value: 'create' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an RFC 3339 timestamp in UTC based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS.000Z (UTC timezone).
-Examples:
-- "tomorrow" -> Calculate tomorrow's date at 00:00:00.000Z
-- "next Friday" -> Calculate the next Friday's date at 00:00:00.000Z
-- "June 15" -> 2025-06-15T00:00:00.000Z
-
-Return ONLY the timestamp - no explanations, no extra text.`,
-      },
     },
     {
       id: 'status',
@@ -215,17 +204,6 @@ Return ONLY the timestamp - no explanations, no extra text.`,
       type: 'short-input',
       placeholder: '2025-06-03T00:00:00.000Z',
       condition: { field: 'operation', value: 'update' },
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an RFC 3339 timestamp in UTC based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS.000Z (UTC timezone).
-Examples:
-- "tomorrow" -> Calculate tomorrow's date at 00:00:00.000Z
-- "next Friday" -> Calculate the next Friday's date at 00:00:00.000Z
-- "June 15" -> 2025-06-15T00:00:00.000Z
-
-Return ONLY the timestamp - no explanations, no extra text.`,
-      },
     },
     {
       id: 'status',
@@ -299,14 +277,6 @@ Return ONLY the timestamp - no explanations, no extra text.`,
       placeholder: '2025-06-01T00:00:00.000Z',
       condition: { field: 'operation', value: 'list' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an RFC 3339 timestamp in UTC based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS.000Z (UTC timezone).
-
-Return ONLY the timestamp - no explanations, no extra text.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'dueMax',
@@ -315,14 +285,6 @@ Return ONLY the timestamp - no explanations, no extra text.`,
       placeholder: '2025-06-30T00:00:00.000Z',
       condition: { field: 'operation', value: 'list' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an RFC 3339 timestamp in UTC based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS.000Z (UTC timezone).
-
-Return ONLY the timestamp - no explanations, no extra text.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'completedMin',
@@ -331,14 +293,6 @@ Return ONLY the timestamp - no explanations, no extra text.`,
       placeholder: '2025-06-01T00:00:00.000Z',
       condition: { field: 'operation', value: 'list' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an RFC 3339 timestamp in UTC based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS.000Z (UTC timezone).
-
-Return ONLY the timestamp - no explanations, no extra text.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'completedMax',
@@ -347,14 +301,6 @@ Return ONLY the timestamp - no explanations, no extra text.`,
       placeholder: '2025-06-30T00:00:00.000Z',
       condition: { field: 'operation', value: 'list' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an RFC 3339 timestamp in UTC based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS.000Z (UTC timezone).
-
-Return ONLY the timestamp - no explanations, no extra text.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'updatedMin',
@@ -363,14 +309,6 @@ Return ONLY the timestamp - no explanations, no extra text.`,
       placeholder: '2025-06-01T00:00:00.000Z',
       condition: { field: 'operation', value: 'list' },
       mode: 'advanced',
-      wandConfig: {
-        enabled: true,
-        prompt: `Generate an RFC 3339 timestamp in UTC based on the user's description.
-The timestamp should be in the format: YYYY-MM-DDTHH:MM:SS.000Z (UTC timezone).
-
-Return ONLY the timestamp - no explanations, no extra text.`,
-        generationType: 'timestamp',
-      },
     },
     {
       id: 'pageToken',

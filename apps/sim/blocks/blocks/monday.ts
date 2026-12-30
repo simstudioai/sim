@@ -266,12 +266,6 @@ export const MondayBlock: BlockConfig = {
       placeholder: '[{"column_id":"status","column_values":["Done"]}]',
       condition: { field: 'operation', value: 'search_items' },
       required: { field: 'operation', value: 'search_items' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON array of Monday.com column filters. Each object needs column_id and column_values array. Return ONLY the JSON array - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'columnValues',
@@ -283,12 +277,6 @@ export const MondayBlock: BlockConfig = {
         value: ['create_item', 'update_item', 'create_subitem'],
       },
       required: { field: 'operation', value: 'update_item' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of Monday.com column values. Keys are column IDs and values depend on column type. Return ONLY the JSON object string - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'updateBody',
@@ -329,12 +317,6 @@ export const MondayBlock: BlockConfig = {
       placeholder: '{"label":"Done"}',
       condition: { field: 'operation', value: 'change_column_value' },
       required: { field: 'operation', value: 'change_column_value' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON value for a single Monday.com column. The shape depends on the column type (e.g., {"label":"Done"} for status, {"date":"2024-01-01"} for date). Return ONLY the JSON value - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'createLabelsIfMissing',
@@ -443,12 +425,6 @@ export const MondayBlock: BlockConfig = {
       placeholder: '{"labels":{"0":"To Do","1":"Done"}}',
       mode: 'advanced',
       condition: { field: 'operation', value: 'create_column' },
-      wandConfig: {
-        enabled: true,
-        prompt:
-          'Generate a JSON object of default settings for a Monday.com column (e.g., status labels). Return ONLY the JSON object string - no explanations, no extra text.',
-        generationType: 'json-object',
-      },
     },
     {
       id: 'limit',

@@ -93,7 +93,12 @@ export function usePageContext(origins: string[], scopeKey: string) {
     const receive = (event: MessageEvent<unknown>) => {
       if (event.source !== window.parent || !origins.includes(event.origin)) return
       const parsed = extensionToAppMessageSchema.safeParse(event.data)
-      if (!parsed.success || parsed.data.sessionId !== sessionId) return
+      if (
+        !parsed.success ||
+        parsed.data.type === 'top-sites' ||
+        parsed.data.sessionId !== sessionId
+      )
+        return
       if (parsed.data.type === 'connected') {
         bridgeRef.current = { origin: event.origin, sessionId }
         dispatch({ type: 'connected', scopeKey })

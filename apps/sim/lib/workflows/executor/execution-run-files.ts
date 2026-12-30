@@ -224,7 +224,7 @@ export async function describeWorkflowRunFiles(
        */
       throw classifyRunFileStorageError(
         error,
-        `File "${file.name}" is no longer available in storage; its bytes have been removed by retention.`
+        `File "${file.name}" is unavailable: retention removed its bytes from storage.`
       )
     }
     inlinedBytes += content.length

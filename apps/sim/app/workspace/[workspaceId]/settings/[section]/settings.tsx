@@ -3,11 +3,11 @@
 import dynamic from 'next/dynamic'
 import { PermissionAccessBoundary } from '@/components/access-requests/permission-access-boundary'
 import { getSettingsPermissionConfigKey } from '@/components/settings/navigation'
+import { SettingsSectionProvider } from '@/components/settings/settings-panel'
 import { useSession } from '@/lib/auth/client'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { useWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { General } from '@/app/workspace/[workspaceId]/settings/components/general/general'
-import { SettingsSectionProvider } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
 import {
   getSettingsSectionMeta,
   type SettingsSection,
@@ -19,16 +19,14 @@ const Admin = dynamic(() => SECTION_MODULES.admin().then((m) => m.Admin))
 const ApiKeys = dynamic(() => SECTION_MODULES.apikeys().then((m) => m.ApiKeys))
 const BYOK = dynamic(() => SECTION_MODULES.byok().then((m) => m.BYOK))
 const Forks = dynamic(() => SECTION_MODULES.forks().then((m) => m.Forks))
-const Secrets = dynamic(() => SECTION_MODULES.secrets().then((m) => m.Secrets))
+const SecretsManager = dynamic(() => SECTION_MODULES.secrets().then((m) => m.SecretsManager))
 const Sandboxes = dynamic(() => SECTION_MODULES.sandboxes().then((m) => m.Sandboxes))
 const CustomTools = dynamic(() => SECTION_MODULES['custom-tools']().then((m) => m.CustomTools))
 const Inbox = dynamic(() => SECTION_MODULES.inbox().then((m) => m.Inbox))
 const MCP = dynamic(() => SECTION_MODULES.mcp().then((m) => m.MCP))
-const Mothership = dynamic(() => SECTION_MODULES.mothership().then((m) => m.Mothership))
 const RecentlyDeleted = dynamic(() =>
   SECTION_MODULES['recently-deleted']().then((m) => m.RecentlyDeleted)
 )
-const SelfHost = dynamic(() => SECTION_MODULES['self-host']().then((m) => m.SelfHost))
 const Billing = dynamic(() => SECTION_MODULES.billing().then((m) => m.Billing))
 const Teammates = dynamic(() => SECTION_MODULES.teammates().then((m) => m.Teammates))
 const WorkflowMcpServers = dynamic(() =>
@@ -40,7 +38,7 @@ const AccessRequestsSettings = dynamic(() =>
 const CustomBlocks = dynamic(() => SECTION_MODULES['custom-blocks']().then((m) => m.CustomBlocks))
 const Desktop = dynamic(() => SECTION_MODULES.desktop().then((m) => m.Desktop))
 const Browser = dynamic(() => SECTION_MODULES.browser().then((m) => m.Browser))
-const Terminal = dynamic(() => SECTION_MODULES.terminal().then((m) => m.Terminal))
+const WorkspaceGeneral = dynamic(() => SECTION_MODULES.workspace().then((m) => m.WorkspaceGeneral))
 
 interface SettingsPageProps {
   section: SettingsSection
@@ -62,16 +60,12 @@ function SettingsPageContent({ section }: SettingsPageProps) {
   const { billingEnabled } = useDeploymentShape()
 
   const isAdminRole = session?.user?.role === 'admin'
-  const normalizedSection: SettingsSection =
-    (section as string) === 'subscription' ? 'billing' : section
   const effectiveSection =
-    !billingEnabled && normalizedSection === 'billing'
+    !billingEnabled && section === 'billing'
       ? 'general'
-      : normalizedSection === 'admin' && !sessionLoading && !isAdminRole
+      : section === 'admin' && !sessionLoading && !isAdminRole
         ? 'general'
-        : normalizedSection === 'mothership' && !sessionLoading && !isAdminRole
-          ? 'general'
-          : normalizedSection
+        : section
   const organizationId = hostContext.hostOrganizationId
   const meta = getSettingsSectionMeta(effectiveSection)
 
@@ -113,14 +107,14 @@ function SettingsSectionBody({
   switch (section) {
     case 'general':
       return <General />
+    case 'workspace':
+      return <WorkspaceGeneral />
     case 'desktop':
       return <Desktop />
     case 'browser':
       return <Browser />
-    case 'terminal':
-      return <Terminal />
     case 'secrets':
-      return <Secrets />
+      return <SecretsManager />
     case 'requests':
       return organizationId ? (
         <AccessRequestsSettings
@@ -131,7 +125,7 @@ function SettingsSectionBody({
     case 'custom-blocks':
       return <CustomBlocks />
     case 'apikeys':
-      return <ApiKeys scope='combined' />
+      return <ApiKeys scope='workspace' />
     case 'billing':
       return (
         <Billing
@@ -171,12 +165,8 @@ function SettingsSectionBody({
       return <Inbox />
     case 'recently-deleted':
       return <RecentlyDeleted />
-    case 'self-host':
-      return <SelfHost />
     case 'admin':
       return <Admin />
-    case 'mothership':
-      return <Mothership />
     default:
       section satisfies never
       return null

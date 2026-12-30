@@ -1,14 +1,10 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import {
-  isEmailPasswordAuthEnabled,
-  isSelfServeRegistrationClosed,
-  isSsoEnabled,
-} from '@/lib/core/config/env-flags'
+import { isEmailPasswordAuthEnabled, isSsoEnabled } from '@/lib/core/config/env-flags'
 import SSOForm from '@/ee/sso/components/sso-form'
 
 export const metadata: Metadata = {
-  title: 'Single Sign-On',
+  title: 'Single sign-on',
 }
 
 export const dynamic = 'force-dynamic'
@@ -18,10 +14,5 @@ export default async function SSOPage() {
     redirect('/login')
   }
 
-  return (
-    <SSOForm
-      registrationDisabled={isSelfServeRegistrationClosed}
-      emailPasswordEnabled={isEmailPasswordAuthEnabled}
-    />
-  )
+  return <SSOForm emailPasswordEnabled={isEmailPasswordAuthEnabled} />
 }
