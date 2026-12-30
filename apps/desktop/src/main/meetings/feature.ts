@@ -304,6 +304,7 @@ export function createMeetings(deps: MeetingsDeps) {
       closeNotification()
       offer = null
     }
+    if (isNew) calendar.recording(recording ? Date.parse(recording.startedAt) : null)
     // A meeting that began during the recording may be offered now.
     if (isUnfinished(before) && !isUnfinished(recording)) calendar.retry()
     if (!recording) meetingWindow.close()
@@ -464,6 +465,7 @@ export function createMeetings(deps: MeetingsDeps) {
    * offered while it starts; once it has, or has not, one held back may be.
    */
   async function record(calendarEvent?: CalendarEventReference): Promise<void> {
+    calendar.recordAsked(calendarEvent ?? null)
     starting += 1
     try {
       await startRecording(calendarEvent)

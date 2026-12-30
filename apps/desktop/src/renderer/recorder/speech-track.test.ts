@@ -370,6 +370,27 @@ describe('saying whether it transcribes', () => {
     expect(asked).toBe(asking + 1)
     expect(statuses().slice(-2)).toEqual(['reconnecting', 'live'])
   })
+
+  it('asks no more often after a retry that fails than before it', async () => {
+    connects = false
+    /** Lets the meeting go on while every session closes before it is ready. */
+    const failing = async (seconds: number) => {
+      for (let i = 0; i < seconds; i += 1) {
+        await listen(SECOND)
+        for (const session of sessions) if (!session.closed) session.die()
+      }
+    }
+    await failing(180)
+    expect(statuses().at(-1)).toBe('untranscribed')
+    const beforeRetry = asked
+    await failing(120)
+    const askedBefore = asked - beforeRetry
+    track.retry()
+    const afterRetry = asked
+    await failing(120)
+    // The retry's own ask, and then the same pace as before.
+    expect(asked - afterRetry).toBeLessThanOrEqual(askedBefore + 1)
+  })
 })
 
 describe('silence', () => {

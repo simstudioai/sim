@@ -104,14 +104,16 @@ NSString* Text(id value) {
   return text.length > 0 ? text : nil;
 }
 
-id Attribute(AXUIElementRef element, NSString* attribute) {
+/**
+ * An element's attribute, nil when it has none or it could not be read; `unanswered`, when given, is
+ * set when the app did not answer in time, as distinct from having none.
+ */
+id Attribute(AXUIElementRef element, NSString* attribute, BOOL* unanswered = nullptr) {
   AXUIElementSetMessagingTimeout(element, kMessagingTimeoutSeconds);
   CFTypeRef value = nullptr;
-  if (AXUIElementCopyAttributeValue(element, (__bridge CFStringRef)attribute, &value) !=
-          kAXErrorSuccess ||
-      !value) {
-    return nil;
-  }
+  AXError error = AXUIElementCopyAttributeValue(element, (__bridge CFStringRef)attribute, &value);
+  if (error == kAXErrorCannotComplete && unanswered) *unanswered = YES;
+  if (error != kAXErrorSuccess || !value) return nil;
   return CFBridgingRelease(value);
 }
 
@@ -245,9 +247,11 @@ AXUIElementRef FindSurface(AXUIElementRef app, const Chat& chat, NSSet<NSString*
     }
     AXUIElementRef candidate = (__bridge AXUIElementRef)window;
     if (chat.window) {
-      if ([Text(Attribute(candidate, kIdentifierAttribute)) isEqualToString:chat.window]) {
-        return (AXUIElementRef)CFRetain(candidate);
-      }
+      BOOL unanswered = NO;
+      NSString* identifier = Text(Attribute(candidate, kIdentifierAttribute, &unanswered));
+      if ([identifier isEqualToString:chat.window]) return (AXUIElementRef)CFRetain(candidate);
+      // A window that did not say what it is might have been the call.
+      if (unanswered) *unreadable = YES;
       continue;
     }
     NSArray* pages = FindAll(
@@ -391,8 +395,8 @@ NSInteger CountShown(AXUIElementRef surface, AXUIElementRef input, NSString* tex
 }
 
 /**
- * Sends the notice from the chat's input; `posted`, or why not. `wrote`: the input was written to,
- * after it was seen empty.
+ * Sends the notice from the chat's input; `posted`, or why not. `wrote`: Sim wrote to the input,
+ * after it was seen empty, whether or not the write said it worked.
  */
 NSString* Send(AXUIElementRef app, pid_t pid, AXUIElementRef surface, AXUIElementRef input,
                const Chat& chat, NSString* text, Clock::time_point deadline, BOOL* wrote) {
@@ -402,9 +406,13 @@ NSString* Send(AXUIElementRef app, pid_t pid, AXUIElementRef surface, AXUIElemen
   if (typed.length > 0) return @"draft";
   Boolean settable = false;
   if (AXUIElementIsAttributeSettable(input, kAXValueAttribute, &settable) != kAXErrorSuccess ||
-      !settable || !(*wrote = SetValue(input, text)) || ![Value(input) isEqualToString:text]) {
+      !settable) {
     return @"not_settable";
   }
+  // A write that reports failure may still have been made, so what the input holds is what counts.
+  *wrote = YES;
+  SetValue(input, text);
+  if (![Value(input) isEqualToString:text]) return @"not_settable";
   // A notice already in the chat, from an earlier recording of this call, is not this one.
   NSInteger before = CountShown(surface, input, text, deadline);
   NSArray* senders = FindAll(
@@ -475,9 +483,11 @@ NSString* PostIn(AXUIElementRef app, pid_t pid, AXUIElementRef surface, const Ch
   }
   BOOL wrote = NO;
   status = Send(app, pid, surface, input, chat, text, deadline, &wrote);
-  // A notice that did not go, even one the app reworded, stays out of the input, so the person
-  // never sends it by accident: it held nothing before.
-  if (wrote && ![status isEqualToString:@"posted"]) SetValue(input, @"");
+  // A notice that did not go stays out of the input, so the person never sends it by accident.
+  // Only the notice, word for word: anything else there may be what the person typed meanwhile.
+  if (wrote && ![status isEqualToString:@"posted"] && [Value(input) isEqualToString:text]) {
+    SetValue(input, @"");
+  }
   CFRelease(input);
   return status;
 }

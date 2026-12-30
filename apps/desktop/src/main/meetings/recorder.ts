@@ -12,6 +12,7 @@ import type { SpeechSession } from '@sim/speech-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
+import { omit } from '@sim/utils/object'
 import { AudioUploader, type PutAudio } from '@/main/meetings/audio-uploader'
 import type { AudioVault } from '@/main/meetings/audio-vault'
 import {
@@ -180,6 +181,8 @@ export class MeetingRecorder {
   private unansweredStart: { organizationId: string; id: string; at: number } | null = null
   /** Why each track was last refused a speech-to-text session, until it is given one. */
   private readonly sessionRefusals = new Map<DesktopMeetingTrack, string>()
+  /** Why each track's last session never became ready, until one does. */
+  private readonly sessionFailures = new Map<DesktopMeetingTrack, string>()
   /** When who the meeting app showed speaking was last kept to send. */
   private turnsTakenAt = 0
   private readonly uploader: MeetingUploader
@@ -442,11 +445,12 @@ export class MeetingRecorder {
       case 'speaker-names':
         this.nameSpeakers(meeting, event.session, event.names)
         break
-      case 'speaker-stats': {
-        const { type: _type, ...stats } = event
-        logger.info('A speech-to-text session told speakers apart', { meetingId, ...stats })
+      case 'speaker-stats':
+        logger.info('A speech-to-text session told speakers apart', {
+          meetingId,
+          ...omit(event, ['type']),
+        })
         break
-      }
       case 'keyterms-rejected':
         logger.warn('Speech-to-text kept its key terms', {
           track: event.track,
@@ -454,20 +458,22 @@ export class MeetingRecorder {
         })
         break
       case 'session-failed':
+        // Once for each reason in a row: a track that cannot get one tries every few seconds.
+        if (this.sessionFailures.get(event.track) === event.reason) return
+        this.sessionFailures.set(event.track, event.reason)
         logger.warn('A speech-to-text session never became ready', {
           meetingId,
           track: event.track,
           reason: event.reason,
         })
         break
-      case 'speech-summary': {
-        const { type: _type, ...summary } = event
-        logger.info('A meeting track was transcribed', { meetingId, ...summary })
+      case 'speech-summary':
+        logger.info('A meeting track was transcribed', { meetingId, ...omit(event, ['type']) })
         break
-      }
       case 'track': {
         if (meeting.phase !== 'recording') return
         const { track, status } = event
+        if (status === 'live') this.sessionFailures.delete(track)
         if (meeting.tracks[track] !== status) {
           logger.info('A meeting track changed status', { meetingId, track, status })
         }
@@ -705,6 +711,7 @@ export class MeetingRecorder {
     const elapsedMs = meeting.clock.now()
     meeting.tracks = { ...OPENING }
     this.sessionRefusals.clear()
+    this.sessionFailures.clear()
     meeting.heardUntilMs = { me: Math.round(elapsedMs), others: Math.round(elapsedMs) }
     this.deps.capture.start(elapsedMs, meeting.keepsAudio)
     this.changed()

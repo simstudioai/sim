@@ -799,17 +799,98 @@ describe('meetings on the calendar', () => {
   })
 
   it('is offered once a recording that ran into it is saved, though Sim no longer lists it', async () => {
-    fake.upcoming = [meetingIn(3)]
+    // Twenty minutes on, so the recording is not of it.
+    fake.upcoming = [meetingIn(20)]
     allow(true)
-    show({})
-    await vi.advanceTimersByTimeAsync(0)
+    show({ startedAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(21 * MINUTE)
     fake.upcoming = []
-    await vi.advanceTimersByTimeAsync(15 * MINUTE)
+    await vi.advanceTimersByTimeAsync(10 * MINUTE)
     show({ phase: 'saving' })
     await vi.advanceTimersByTimeAsync(0)
     expect(offered()).toBeNull()
     show({ phase: 'stopped' })
     await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(OFFER)
+  })
+
+  it('is not offered again once recorded, though the recording stopped before it ended', async () => {
+    fake.upcoming = [meetingIn(3)]
+    allow(true)
+    show({ startedAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(15 * MINUTE)
+    show({ phase: 'stopped' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toBeNull()
+  })
+
+  it('is not offered once recorded, though the recording stopped before it began', async () => {
+    fake.upcoming = [meetingIn(5)]
+    allow(true)
+    show({ startedAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(2 * MINUTE)
+    show({ phase: 'stopped' })
+    await vi.advanceTimersByTimeAsync(10 * MINUTE)
+    expect(offered()).toBeNull()
+  })
+
+  it('offers the meeting right after the one recorded from its offer', async () => {
+    fake.upcoming = [meetingIn(1, 'standup', 'Standup'), meetingIn(11)]
+    allow(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(['Record Standup?', 'Record', 'Not now'])
+    pill.press('record')
+    show({ startedAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(10 * MINUTE)
+    show({ phase: 'stopped' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(OFFER)
+  })
+
+  it('takes a recording started by hand for the meeting nearest it, not one turned down', async () => {
+    fake.upcoming = [meetingIn(1, 'standup', 'Standup'), meetingIn(8)]
+    allow(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(['Record Standup?', 'Record', 'Not now'])
+    pill.press('not-now')
+    await vi.advanceTimersByTimeAsync(6 * MINUTE)
+    show({ startedAt: new Date().toISOString() })
+    await vi.advanceTimersByTimeAsync(5 * MINUTE)
+    show({ phase: 'stopped' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toBeNull()
+  })
+
+  it('looks again a minute after it could not, so a meeting about to begin is not missed', async () => {
+    fake.upcoming = new Error('Sim is out of reach')
+    allow(true)
+    await vi.advanceTimersByTimeAsync(0)
+    fake.upcoming = [meetingIn(3)]
+    await vi.advanceTimersByTimeAsync(2 * MINUTE)
+    expect(offered()).toEqual(OFFER)
+  })
+
+  it('offers on time after the Mac sleeps, though the look as it wakes fails', async () => {
+    fake.upcoming = [meetingIn(10)]
+    allow(true)
+    meetings.start()
+    await vi.advanceTimersByTimeAsync(2 * MINUTE)
+    // Timers stand still while the Mac sleeps; only the clock moves on.
+    vi.setSystemTime(Date.now() + 6 * MINUTE)
+    fake.upcoming = new Error('The network is not back yet')
+    power.wake()
+    await vi.advanceTimersByTimeAsync(MINUTE - 1_000)
+    expect(offered()).toBeNull()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(offered()).toEqual(OFFER)
+  })
+
+  it('stays up through a meeting that goes on for weeks', async () => {
+    fake.upcoming = [{ ...meetingIn(1), endsAt: Date.now() + 40 * 24 * 60 * MINUTE }]
+    allow(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(offered()).toEqual(OFFER)
+    await vi.advanceTimersByTimeAsync(MINUTE)
     expect(offered()).toEqual(OFFER)
   })
 

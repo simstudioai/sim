@@ -94,11 +94,15 @@ export function describeRecording(recording: DesktopMeetingRecording): MeetingMe
     }
     if (me === 'silent') {
       // Only a call that is heard tells the microphone apart as what hears nothing.
-      const text =
-        others === 'live'
-          ? "Sim can't hear your microphone. Check it isn't muted."
-          : "Sim hasn't heard anything for a while"
-      return { text, settings: 'microphone' }
+      if (others === 'live') {
+        return {
+          text: "Sim can't hear your microphone. Check it isn't muted.",
+          settings: 'microphone',
+        }
+      }
+      // A call that is quiet too is a quiet meeting, which no microphone setting changes.
+      const text = "Sim hasn't heard anything for a while"
+      return others === 'silent' ? { text } : { text, settings: 'microphone' }
     }
   }
   if (connection === 'reconnecting' && isLivePhase(phase)) {
