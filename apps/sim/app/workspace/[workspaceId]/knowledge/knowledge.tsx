@@ -381,7 +381,8 @@ function KnowledgeContent() {
   const [bulkDeleteTarget, setBulkDeleteTarget] = useState<{
     knowledgeBaseIds: string[]
     folderIds: string[]
-  }>({ knowledgeBaseIds: [], folderIds: [] })
+    firstName: string | undefined
+  }>({ knowledgeBaseIds: [], folderIds: [], firstName: undefined })
   const [isTagsModalOpen, setIsTagsModalOpen] = useState(false)
 
   const [activeFolder, setActiveFolder] = useState<WorkflowFolder | null>(null)
@@ -800,13 +801,9 @@ function KnowledgeContent() {
 
   const bulkDeleteCount =
     bulkDeleteTarget.knowledgeBaseIds.length + bulkDeleteTarget.folderIds.length
-  const bulkDeleteFirstName =
-    bulkDeleteTarget.knowledgeBaseIds.length > 0
-      ? knowledgeBases.find((kb) => kb.id === bulkDeleteTarget.knowledgeBaseIds[0])?.name
-      : folders.find((folder) => folder.id === bulkDeleteTarget.folderIds[0])?.name
   const bulkDeleteTitle = deleteTitle(
     bulkDeleteCount,
-    bulkDeleteFirstName ?? 'item',
+    bulkDeleteTarget.firstName ?? 'item',
     bulkDeleteTarget.folderIds.length === 0
       ? 'knowledge bases'
       : bulkDeleteTarget.knowledgeBaseIds.length === 0
@@ -1136,13 +1133,27 @@ function KnowledgeContent() {
     setBulkDeleteTarget({
       knowledgeBaseIds: selectedKnowledgeBaseIds,
       folderIds: selectedFolderIds,
+      firstName:
+        selectedKnowledgeBaseIds.length > 0
+          ? knowledgeBases.find((kb) => kb.id === selectedKnowledgeBaseIds[0])?.name
+          : folders.find((folder) => folder.id === selectedFolderIds[0])?.name,
     })
     setIsBulkDeleteModalOpen(true)
-  }, [selectedKnowledgeBaseIds, selectedFolderIds, exceedsBatchCap, canDeleteSelection])
+  }, [
+    selectedKnowledgeBaseIds,
+    selectedFolderIds,
+    exceedsBatchCap,
+    canDeleteSelection,
+    knowledgeBases,
+    folders,
+  ])
 
   const confirmBulkDelete = useCallback(async () => {
     if (!canDeleteSelection) return
-    const result = await bulkDeleteKnowledgeBases.mutateAsync(bulkDeleteTarget)
+    const result = await bulkDeleteKnowledgeBases.mutateAsync({
+      knowledgeBaseIds: bulkDeleteTarget.knowledgeBaseIds,
+      folderIds: bulkDeleteTarget.folderIds,
+    })
     clearSelection()
     reportBulkOutcome(result, 'delete')
     // mutation objects are unstable; mutateAsync is stable in v5
