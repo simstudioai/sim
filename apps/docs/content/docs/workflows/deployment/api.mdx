@@ -33,7 +33,7 @@ Generate keys in **Settings → Personal API keys**, the workspace's **Settings 
 
 ### API info and public access
 
-Open **Deploy → API → Edit API Info** to set a description and choose **API Key** or **Public** access. API-key access is the default.
+Open **Deploy → API → Edit API info** to set a description and choose **API key** or **Public** access. API-key access is the default.
 
 <Callout type="warn">
 A public endpoint lets an anonymous caller run the deployed workflow. Restrict what input can do and what output reveals before enabling it. Public access is subject to deployment and organization policy; anonymous callers cannot start async or manual draft runs. They can use `selectedOutputs` only on the Response block, or on the blocks that end the workflow when there is no Response block, so intermediate block outputs stay private.

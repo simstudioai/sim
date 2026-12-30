@@ -10,7 +10,7 @@ Zoom Search finds past meetings and reads their transcripts, notes, and summarie
 Zoom Search must be enabled for your deployment and organization. If Zoom is missing, ask your admin.
 
 1. An admin adds **Zoom → Member accounts** in **Settings → Search sources**.
-2. Open [Zoom in Sim Cloud](https://www.sim.ai/marketplace/zoom) or go to **Integrations → Zoom** on your deployment. Select **Connect Zoom** and authorize the read permissions. Your Zoom admin may need to approve the app.
+2. Open [Zoom in Sim Cloud](https://www.sim.ai/marketplace/zoom) or open **Connect** on your deployment and choose **Zoom**. Select **Connect** and authorize the read permissions. Your Zoom admin may need to approve the app.
 3. Search a known meeting.
 
 ### What Zoom needs
@@ -23,7 +23,7 @@ A workflow Zoom connection does not authorize Search, and connecting or reconnec
 
 ## Search and read meetings
 
-Open **Search → Assistant** and ask Sim: “Search Zoom for deployment rollback decisions last week and cite the transcript.” Use short plain keywords such as `deployment rollback`. Zoom matches topics, agendas, and available meeting content.
+Open **Home → Assistant** and ask Sim: “Search Zoom for deployment rollback decisions last week and cite the transcript.” Use short plain keywords such as `deployment rollback`. Zoom matches topics, agendas, and available meeting content.
 
 Results identify past occurrences by UUID rather than recurring meeting number. Use native kind `meeting` when sending multiple queries to one account. `startDate` and `endDate` use actual start time, with an exclusive end. Continue `nextCursor` with the same account, query, and filters. A continuation expires after 15 minutes; search again if it has expired.
 
@@ -49,7 +49,7 @@ Sim requests only those two read scopes and never creates, changes, or deletes Z
 
 ## Disconnect and troubleshoot
 
-Disconnecting Zoom in **Integrations** also removes access for workflows using this managed connection; blocks with a separate Zoom OAuth connection keep theirs. Disconnecting doesn't delete meetings, recordings, or Sim conversations.
+Disconnecting Zoom in **Connect** also removes access for workflows using this managed connection; blocks with a separate Zoom OAuth connection keep theirs. Disconnecting doesn't delete meetings, recordings, or Sim conversations.
 
 To remove the app's authorization in Zoom too, open **Zoom App Marketplace → My Library**, find the Search app, and select **More → Remove**. Account admins may control removal. [Zoom removal instructions](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0062865).
 
